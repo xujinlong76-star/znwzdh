@@ -7,7 +7,7 @@
  * 成 404。分类判定须与 loadCategoryPage 同口径（含整包 doc 回落：
  * 中枢缺类目但整包达标时放行，如 short-drama 22 站）。
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   decideCategoryGate,
@@ -15,8 +15,13 @@ import {
   decideSiteGate,
   decideTagsGate,
   decideVideoGate,
+  gateDetailRequest,
   planDetailGate,
 } from "../src/lib/detail-gate";
+import {
+  resetGateVerdictCacheForTests,
+  setGateCacheClockForTests,
+} from "../src/lib/gate-verdict-cache";
 import { notFoundHtml } from "../src/lib/not-found-html";
 
 describe("planDetailGate：路径分诊与语法闸", () => {
@@ -357,5 +362,142 @@ describe("decideSiteGate：旧 UUID 单跳 301 到 slug（2026-12-24 slug 化）
   it("planDetailGate 把 /site/<段> 分诊为 site 判定", () => {
     expect(planDetailGate("/site/" + uuid)).toEqual({ kind: "site", segment: uuid });
     expect(planDetailGate("/site/baidu")).toEqual({ kind: "site", segment: "baidu" });
+  });
+});
+
+/**
+ * 线61 §5 守卫 gate 级 IO 组（线69）：fetch mock + 注入假时钟，
+ * 断言五类探针经 verdict 缓存后的探针计数与抖动态判定。
+ * 旧代码（898b606c）零缓存：G1 fetch 3 次、G2/G3 抖动回 pass、
+ * G9 第二次仍 3 次 fetch——红探针证据见
+ * verify-logs/cloud10-1225/69-gate-cache-impl/red-probe.log。
+ */
+describe("gateDetailRequest IO：verdict 缓存接线（G1/G2/G3/G5/G9/G12）", () => {
+  let now = 1_700_000_000_000;
+
+  function jsonResponse(status: number, body: unknown): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+  }
+
+  beforeEach(() => {
+    now = 1_700_000_000_000;
+    resetGateVerdictCacheForTests();
+    setGateCacheClockForTests(() => now);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setGateCacheClockForTests(null);
+    resetGateVerdictCacheForTests();
+  });
+
+  it("G1 同 segment 连打 3 次 fetch 只调用 1 次", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { slug: "baidu" }));
+    vi.stubGlobal("fetch", fetchMock);
+    for (let i = 0; i < 3; i++) {
+      expect(await gateDetailRequest("/site/baidu")).toBe("pass");
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("G2 prime notfound 过期后探针失败仍真 404，且有 stale 不重试", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(404, { error: "not found" }))
+      .mockRejectedValue(new Error("hub down"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await gateDetailRequest("/site/nope-69")).toBe("notfound");
+    now += 31_000; // 过负缓存 TTL，进 stale 窗口
+    expect(await gateDetailRequest("/site/nope-69")).toBe("notfound");
+    // prime 1 次 + stale 探针 1 次（有 stale 不重试，不付第二次超时）
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("G3 prime uuid redirect 过期后探针失败仍回 301 目标", async () => {
+    const uuid = "22222222-2222-4222-8222-222222222222";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(200, { id: uuid, slug: "baidu" }))
+      .mockRejectedValue(new Error("hub down"));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await gateDetailRequest("/site/" + uuid)).toEqual({ redirect: "/site/baidu" });
+    now += 86_401_000; // 过 redirect TTL，进 stale 窗口
+    expect(await gateDetailRequest("/site/" + uuid)).toEqual({ redirect: "/site/baidu" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("G5 fail-open 不缓存：探针失败放行后 hub 恢复 404 立即真 404", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("hub down"))
+      .mockRejectedValueOnce(new Error("hub down")) // 无 stale 时重试一次
+      .mockResolvedValue(jsonResponse(404, { error: "not found" }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await gateDetailRequest("/site/flaky-69")).toBe("pass");
+    expect(await gateDetailRequest("/site/flaky-69")).toBe("notfound");
+  });
+
+  it("G9 同分类页连打 2 次，第二次 fetch 0 次（首打 3 次）", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/api/categories/counts")) {
+        return jsonResponse(200, { counts: [{ categoryId: "reg-ai", sites: 120 }] });
+      }
+      if (url.includes("/api/categories")) {
+        return jsonResponse(200, [
+          { id: "reg-ai", slug: "ai", title: "AI", enabled: true, parentId: null },
+        ]);
+      }
+      return jsonResponse(200, {
+        hits: Array.from({ length: 60 }, () => ({ site: { status: "active" } })),
+        hasMore: true,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await gateDetailRequest("/category/ai")).toBe("pass");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(await gateDetailRequest("/category/ai")).toBe("pass");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("G12 大小写变体与规范 slug verdict 不串、fetch 各 1 次", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { slug: "abc" }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await gateDetailRequest("/site/ABC")).toEqual({ redirect: "/site/abc" });
+    expect(await gateDetailRequest("/site/abc")).toBe("pass");
+    expect(await gateDetailRequest("/site/ABC")).toEqual({ redirect: "/site/abc" });
+    expect(await gateDetailRequest("/site/abc")).toBe("pass");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("probe/tags/marketplace-catalog 三类探针同样命中缓存", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/api/collections/")) return jsonResponse(404, { error: "not found" });
+      if (url.includes("/api/search")) {
+        return jsonResponse(200, { hits: [{ site: { status: "active" } }], hasMore: false });
+      }
+      if (url.includes("/api/tags/resolve")) {
+        return jsonResponse(200, { tag: { slug: "ai" } });
+      }
+      if (url.includes("/api/plugins?")) {
+        return jsonResponse(200, { items: [{ slug: "x" }], total: 500 });
+      }
+      return jsonResponse(500, { error: "unexpected " + url });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await gateDetailRequest("/collections/nope-69")).toBe("notfound");
+    expect(await gateDetailRequest("/collections/nope-69")).toBe("notfound");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    expect(await gateDetailRequest("/tags/ai")).toBe("pass");
+    expect(await gateDetailRequest("/tags/ai")).toBe("pass");
+    expect(fetchMock).toHaveBeenCalledTimes(3); // tags 首打 search+resolve 2 次
+
+    expect(await gateDetailRequest("/marketplace/categories/all/4")).toBe("pass");
+    expect(await gateDetailRequest("/marketplace/categories/all/4")).toBe("pass");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

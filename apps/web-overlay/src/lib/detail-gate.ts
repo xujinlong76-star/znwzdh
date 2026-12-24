@@ -21,6 +21,16 @@
  * 纯判定函数与 IO 分离：判定表由 test/detail-gate.test.ts 钉住，
  * IO 层只负责把 hub 响应翻译成判定输入。
  */
+import {
+  cachedGateVerdict,
+  GATE_MAX_KEY_SEGMENT_LENGTH,
+  GATE_PROBE_TIMEOUT_MS,
+  SHORT_GATE_POLICY,
+  SIMILAR_GATE_POLICY,
+  SITE_GATE_POLICY,
+  type GateLoadResult,
+  type GateVerdict,
+} from '@/lib/gate-verdict-cache'
 import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
 import { hubBaseUrl } from '@/lib/hub-base-url'
 import {
@@ -48,7 +58,7 @@ import type { NavigationData } from '@/types/navigation'
 /** 分类分页每页条数（与 category-board 的 PAGE_SIZE 同值，改一处须同步） */
 const CATEGORY_PAGE_SIZE = 60
 
-export type GateVerdict = 'pass' | 'notfound' | { redirect: string }
+export type { GateVerdict }
 
 export type DetailGatePlan =
   | { kind: 'pass' }
@@ -347,14 +357,25 @@ interface HubFetchResult {
   data: unknown
 }
 
-async function hubFetch(path: string, timeoutMs = 4000): Promise<HubFetchResult> {
+async function hubFetch(
+  path: string,
+  timeoutMs = GATE_PROBE_TIMEOUT_MS,
+  options?: { retry?: boolean },
+): Promise<HubFetchResult> {
   // 传输失败重试一次：proxy 冷启动首个请求要付模块图加载成本，
   // 首批 fetch 可能在发出前就被超时中止（2026-12-11 冷启动矩阵实测：
   // 首两个 IO 判定 fail-open 成软 404，API 侧无请求到达记录）。
   // 重试只针对传输层失败，不改变「只有 hub 确认 404 才拦」的口径。
+  // 有 stale verdict 兜底时不重试（线61 §2.3）：一次失败即回 stale，
+  // 不付第二次超时；worst-case 挡 proxy 冷段约 5s、暖段 2.5s。
   const first = await hubFetchOnce(path, timeoutMs)
-  if (first.status !== null) return first
+  if (first.status !== null || options?.retry === false) return first
   return hubFetchOnce(path, timeoutMs)
+}
+
+/** 传输失败/5xx 计入熔断；hub 明确回 200/404 等不算 */
+function isTransportFailure(status: number | null): boolean {
+  return status === null || status >= 500
 }
 
 async function hubFetchOnce(path: string, timeoutMs: number): Promise<HubFetchResult> {
@@ -386,13 +407,19 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null
 }
 
-async function gateCategory(ref: string, page: number): Promise<GateVerdict> {
+async function gateCategory(
+  ref: string,
+  page: number,
+  retry: boolean,
+): Promise<GateLoadResult> {
   const offset = (page - 1) * CATEGORY_PAGE_SIZE
   const [catsRes, countsRes, searchRes] = await Promise.all([
-    hubFetch('/api/categories'),
-    hubFetch('/api/categories/counts'),
+    hubFetch('/api/categories', GATE_PROBE_TIMEOUT_MS, { retry }),
+    hubFetch('/api/categories/counts', GATE_PROBE_TIMEOUT_MS, { retry }),
     hubFetch(
       `/api/search?q=&status=active&categoryId=${encodeURIComponent(resolveCategoryAliasRef(ref))}&limit=${CATEGORY_PAGE_SIZE}&offset=${offset}`,
+      GATE_PROBE_TIMEOUT_MS,
+      { retry },
     ),
   ])
 
@@ -425,7 +452,7 @@ async function gateCategory(ref: string, page: number): Promise<GateVerdict> {
   const doc = baselineNavigation as unknown as NavigationData
   const hit = doc && Array.isArray(doc.navigationItems) ? findDocCategoryHitByRef(doc, ref) : null
 
-  return decideCategoryGate({
+  const verdict = decideCategoryGate({
     categories,
     counts,
     search,
@@ -433,12 +460,26 @@ async function gateCategory(ref: string, page: number): Promise<GateVerdict> {
     ref,
     page,
   })
+  // 分类列表与搜索都取到才算 hub 确认；degraded 判定不入缓存，
+  // 抖动态由 stale 顶住、无 stale 时维持既有 degraded 口径。
+  // 熔断只算「未确认且有传输失败」：counts 单点失败但判定已确认
+  // 时 hub 并非宕机，不应累计熔断。
+  const confirmed = categories !== null && search !== null
+  return {
+    verdict,
+    confirmed,
+    transportFailure:
+      !confirmed &&
+      (isTransportFailure(catsRes.status) ||
+        isTransportFailure(countsRes.status) ||
+        isTransportFailure(searchRes.status)),
+  }
 }
 
-async function gateTags(slug: string): Promise<GateVerdict> {
+async function gateTags(slug: string, retry: boolean): Promise<GateLoadResult> {
   const [searchRes, resolveRes] = await Promise.all([
-    hubFetch('/api/search?q=&status=active&tag=' + encodeURIComponent(slug) + '&limit=100'),
-    hubFetch('/api/tags/resolve?q=' + encodeURIComponent(slug)),
+    hubFetch('/api/search?q=&status=active&tag=' + encodeURIComponent(slug) + '&limit=100', GATE_PROBE_TIMEOUT_MS, { retry }),
+    hubFetch('/api/tags/resolve?q=' + encodeURIComponent(slug), GATE_PROBE_TIMEOUT_MS, { retry }),
   ])
   const searchBody = asRecord(searchRes.data)
   const searchOk = Boolean(searchBody && Array.isArray(searchBody.hits))
@@ -451,13 +492,26 @@ async function gateTags(slug: string): Promise<GateVerdict> {
   const resolveBody = asRecord(resolveRes.data)
   const tag = resolveBody ? asRecord(resolveBody.tag) : null
   const resolveTagSlug = tag && typeof tag.slug === 'string' ? tag.slug : null
-  return decideTagsGate({
+  const verdict = decideTagsGate({
     searchOk,
     activeHits,
     resolveTagSlug,
     isSynonymAlias: isTagSynonymAlias(slug),
     slug,
   })
+  // 搜索成功才确认；0 命中时 resolve 也须明确回（404 算明确），
+  // 否则同义词别名可能被 resolve 抖动误判 notfound 并被负缓存钉住。
+  // 熔断口径同 category：已确认判定不累计传输失败。
+  const confirmed =
+    searchOk &&
+    (activeHits > 0 || (resolveRes.status !== null && resolveRes.status < 500))
+  return {
+    verdict,
+    confirmed,
+    transportFailure:
+      !confirmed &&
+      (isTransportFailure(searchRes.status) || isTransportFailure(resolveRes.status)),
+  }
 }
 
 /** 视频读模式（与 lib/video-catalog-read 的 videoReadMode 同口径） */
@@ -525,43 +579,48 @@ async function gateVideo(id: string): Promise<GateVerdict> {
   })
 }
 
-// 相似站判定缓存：lookup 对未收录域名会实抓外站（上限 3.2s），爬虫
-// 对同一域名重复探测时不重复付这笔成本。只缓存 hub 确认过的判定
-// （lookupOk），fail-open 不缓存，故障恢复后立即回到真判定。
-const SIMILAR_GATE_TTL_MS = 60_000
-const SIMILAR_GATE_CACHE_MAX = 512
-const similarGateCache = new Map<string, { at: number; verdict: GateVerdict }>()
-
+// 相似站判定缓存已迁入 gate-verdict-cache 通用实现（TTL 60s/上限
+// 512 口径不变，stale 窗口 0 保持 fail-open 行为）：lookup 对未收录
+// 域名会实抓外站（上限 3.2s），爬虫对同一域名重复探测时不重复付
+// 这笔成本。只缓存 hub 确认过的判定（lookupOk），fail-open 不缓存。
 async function gateSimilar(domain: string): Promise<GateVerdict> {
-  const cached = similarGateCache.get(domain)
-  if (cached && Date.now() - cached.at < SIMILAR_GATE_TTL_MS) return cached.verdict
-
-  // limit=1 只问「有没有命中」；超时给足外站实抓上限（3.2s）+ 计算余量，
-  // 超时即 fail-open（hubFetch 传输失败重试一次后仍失败才放行）。
-  const res = await hubFetch(
-    '/api/similar/lookup?q=' + encodeURIComponent(domain) + '&limit=1',
-    5000,
+  return cachedGateVerdict(
+    'similar',
+    'similar:' + domain,
+    SIMILAR_GATE_POLICY,
+    async ({ hasStale }) => {
+      // limit=1 只问「有没有命中」；超时给足外站实抓上限（3.2s）+ 计算余量，
+      // 超时即 fail-open（无 stale 时 hubFetch 传输失败重试一次后仍失败才放行）。
+      const res = await hubFetch(
+        '/api/similar/lookup?q=' + encodeURIComponent(domain) + '&limit=1',
+        5000,
+        { retry: !hasStale },
+      )
+      const body = asRecord(res.data)
+      const lookupOk = res.status === 200 && body !== null && Array.isArray(body.items)
+      return {
+        verdict: decideSimilarGate({
+          lookupOk,
+          itemCount: lookupOk ? (body!.items as unknown[]).length : 0,
+          hasTarget: lookupOk ? body!.target != null : false,
+        }),
+        confirmed: lookupOk,
+        transportFailure: isTransportFailure(res.status),
+      }
+    },
+    { bypassCache: domain.length > GATE_MAX_KEY_SEGMENT_LENGTH },
   )
-  const body = asRecord(res.data)
-  const lookupOk = res.status === 200 && body !== null && Array.isArray(body.items)
-  const verdict = decideSimilarGate({
-    lookupOk,
-    itemCount: lookupOk ? (body!.items as unknown[]).length : 0,
-    hasTarget: lookupOk ? body!.target != null : false,
-  })
-  if (lookupOk) {
-    if (similarGateCache.size >= SIMILAR_GATE_CACHE_MAX) {
-      const oldest = similarGateCache.keys().next().value
-      if (oldest !== undefined) similarGateCache.delete(oldest)
-    }
-    similarGateCache.set(domain, { at: Date.now(), verdict })
-  }
-  return verdict
 }
 
 /**
  * proxy 入口：对公开详情路径做存在性判定。
  * 返回 'notfound' 时 proxy 回真 404；其余放行给页面渲染/跳转/降级。
+ *
+ * site/probe/category/tags/marketplace-catalog 五类探针经
+ * gate-verdict-cache 缓存 hub 确认判定（线61 §2：分池/TTL 分档/
+ * stale-if-error/inflight 合并/熔断）；键大小写敏感（变体须 301、
+ * 规范须 pass，是两个 verdict，不得归一化合并）；段长超帽不入
+ * 缓存仍走探针。video idmap 缓存保持原样不动。
  */
 export async function gateDetailRequest(pathname: string): Promise<GateVerdict> {
   const plan = planDetailGate(pathname)
@@ -570,22 +629,90 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
       return 'pass'
     case 'notfound':
       return 'notfound'
-    case 'probe': {
-      const res = await hubFetch(plan.path)
-      return decideProbeGate(res.status)
-    }
-    case 'site': {
-      const res = await hubFetch('/api/sites/' + encodeURIComponent(plan.segment))
-      return decideSiteGate(plan.segment, res.status, res.data)
-    }
+    case 'probe':
+      return cachedGateVerdict(
+        'probe',
+        'probe:' + plan.path,
+        SHORT_GATE_POLICY,
+        async ({ hasStale }) => {
+          const res = await hubFetch(plan.path, GATE_PROBE_TIMEOUT_MS, {
+            retry: !hasStale,
+          })
+          return {
+            verdict: decideProbeGate(res.status),
+            // 404 明确不存在、2xx 明确存在才确认；其余 fail-open 不缓存
+            confirmed:
+              res.status === 404 ||
+              (res.status !== null && res.status >= 200 && res.status < 300),
+            transportFailure: isTransportFailure(res.status),
+          }
+        },
+        { bypassCache: plan.path.length > GATE_MAX_KEY_SEGMENT_LENGTH },
+      )
+    case 'site':
+      return cachedGateVerdict(
+        'site',
+        'site:' + plan.segment,
+        SITE_GATE_POLICY,
+        async ({ hasStale }) => {
+          const res = await hubFetch(
+            '/api/sites/' + encodeURIComponent(plan.segment),
+            GATE_PROBE_TIMEOUT_MS,
+            { retry: !hasStale },
+          )
+          const body = asRecord(res.data)
+          const slug = body && typeof body.slug === 'string' ? body.slug.trim() : ''
+          return {
+            verdict: decideSiteGate(plan.segment, res.status, res.data),
+            // 404 确认不存在；200 且带 slug 确认 pass/redirect。
+            // 200 无 slug 是形状异常（页面 308 兜底），不缓存该 pass，
+            // 避免把 301 缺席钉住 300s
+            confirmed: res.status === 404 || (res.status === 200 && slug.length > 0),
+            transportFailure: isTransportFailure(res.status),
+          }
+        },
+        { bypassCache: plan.segment.length > GATE_MAX_KEY_SEGMENT_LENGTH },
+      )
     case 'category':
-      return gateCategory(plan.ref, plan.page)
-    case 'marketplace-catalog': {
-      const res = await hubFetch(marketplaceCatalogQuery(plan.page, 1))
-      return marketplaceCatalogIsMissing(res.status, res.data, plan.page) ? 'notfound' : 'pass'
-    }
+      return cachedGateVerdict(
+        'category',
+        `cat:${plan.ref}:${plan.page}`,
+        SHORT_GATE_POLICY,
+        ({ hasStale }) => gateCategory(plan.ref, plan.page, !hasStale),
+        { bypassCache: plan.ref.length > GATE_MAX_KEY_SEGMENT_LENGTH },
+      )
+    case 'marketplace-catalog':
+      return cachedGateVerdict(
+        'mpcat',
+        'mpcat:' + plan.page,
+        SHORT_GATE_POLICY,
+        async ({ hasStale }) => {
+          const res = await hubFetch(marketplaceCatalogQuery(plan.page, 1), GATE_PROBE_TIMEOUT_MS, {
+            retry: !hasStale,
+          })
+          const body = asRecord(res.data)
+          return {
+            verdict: marketplaceCatalogIsMissing(res.status, res.data, plan.page)
+              ? 'notfound'
+              : 'pass',
+            // 200 且 items/total 形状合法才确认；其余 fail-open 不缓存
+            confirmed:
+              res.status === 200 &&
+              body !== null &&
+              Array.isArray(body.items) &&
+              typeof body.total === 'number',
+            transportFailure: isTransportFailure(res.status),
+          }
+        },
+      )
     case 'tags':
-      return gateTags(plan.slug)
+      return cachedGateVerdict(
+        'tags',
+        'tags:' + plan.slug,
+        SHORT_GATE_POLICY,
+        ({ hasStale }) => gateTags(plan.slug, !hasStale),
+        { bypassCache: plan.slug.length > GATE_MAX_KEY_SEGMENT_LENGTH },
+      )
     case 'video':
       return gateVideo(plan.id)
     case 'similar':

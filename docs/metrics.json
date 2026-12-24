@@ -39,7 +39,7 @@
   "restRoutes": 429,
   "bffRoutes": 69,
   "pages": 112,
-  "testFiles": 1853,
+  "testFiles": 1852,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -49,7 +49,7 @@
   "e2eSpecs": 58,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1781
+    "collectedApprox": 1780
   },
   "tables": 96,
   "tablesDrizzle": 63,

@@ -139,6 +139,9 @@ describe('短描述治理入口', () => {
       'siteMetaDescription(site, categoryName, decision?.toolFacts?.fields, {',
     )
     expect(page).toContain('brokenSummary: brokenNotice ? brokenNotice.summary : null')
+    // 2026-12-24 复核修复：JSON-LD description 与 meta 同口径传 brokenSummary，
+    // 两处调用都必须带失效明示（此前 JSON-LD 一处未传，结构化数据把死站装成活站）。
+    expect(page.match(/brokenSummary:/g)).toHaveLength(2)
     // 2026-10-22：短描述判定已下沉到 siteMetaDescription 内部（SITE_DESCRIPTION_MIN
     // 不再出现在页面文件里）；页面侧现在**无条件**解析分类名——它同时用于标题后缀，
     // 是 71 组同标题站点的消歧依据，不能只在描述过短时才取。
@@ -437,6 +440,41 @@ describe('siteMetaDescription 扩写（2026-12-24 ㉓规格：门槛120/真实�
       null,
     )
     expect(empty).not.toContain('常用入口')
+  })
+
+  it('子站槽「等」只在有未展示 label 时出现，label 去重（2026-12-24 复核必修）', () => {
+    const base = { title: '示例站', url: 'https://example.com/', description: '一个示例站点。', tags: [] }
+    // 2 label 全展示：不加「等」（旧判据 allLabels.length>1 误加，暗示还有未列入口）
+    const allShown = siteMetaDescription(
+      { ...base, actions: [action('查文档', 90), action('社区', 80)] },
+      null,
+    )
+    expect(allShown).toContain('常用入口：查文档、社区。')
+    expect(allShown).not.toContain('社区等')
+    // 5 label 截断取 4：有未展示者，加「等」
+    const truncated = siteMetaDescription(
+      {
+        ...base,
+        actions: [action('文档', 90), action('社区', 80), action('下载', 70), action('定价', 60), action('支持', 50)],
+      },
+      null,
+    )
+    expect(truncated).toContain('常用入口：文档、社区、下载、定价等。')
+    expect(truncated).not.toContain('支持')
+    // 同 label 不同 URL 去重后全展示：只出现一次且不加「等」
+    const dedup = siteMetaDescription(
+      {
+        ...base,
+        actions: [
+          { id: 'docs-a', label: '文档', urlTemplate: 'https://example.com/docs', popularity: 90 },
+          { id: 'docs-b', label: '文档', urlTemplate: 'https://example.com/help', popularity: 80 },
+          action('社区', 70),
+        ],
+      },
+      null,
+    )
+    expect(dedup).toContain('常用入口：文档、社区。')
+    expect(dedup.match(/文档/g)).toHaveLength(1)
   })
 
   it('红线词与价格：无核验事实时不出现流量/排名宣称与价格数字', () => {

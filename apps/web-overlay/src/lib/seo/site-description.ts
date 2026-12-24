@@ -98,9 +98,14 @@ export function siteMetaDescription(
   // 子站 label：知名度前 4；label 与站名相同、或为站名子串（不提供新
   // 信息）时剔除；「百度地图」这类站名+功能名的 label 保留——按字面
   // 「互为子串」会把生态大站子站槽整槽剔空，与规格意图相悖。
-  const allLabels = sortSubLinks(directSubLinks(site.actions))
-    .map((link) => link.label.trim())
-    .filter((label) => label && label !== title && !title.includes(label))
+  // 同 label 不同 URL 去重（2026-12-24 复核小瑕疵）：摘要里重复入口名是噪音。
+  const allLabels = [
+    ...new Set(
+      sortSubLinks(directSubLinks(site.actions))
+        .map((link) => link.label.trim())
+        .filter((label) => label && label !== title && !title.includes(label)),
+    ),
+  ]
   const labels = allLabels.slice(0, 4)
 
   const seedSentence = raw
@@ -122,7 +127,9 @@ export function siteMetaDescription(
   const build = (): string => {
     const subSlot =
       useLabels.length > 0
-        ? `常用入口：${useLabels.join('、')}${allLabels.length > 1 ? '等' : ''}。`
+        ? // 「等」只在有未展示 label 时加（截断取 4 或超长减 label 后）；
+          // 全展示仍加「等」会暗示还有未列入口（2026-12-24 复核必修）。
+          `常用入口：${useLabels.join('、')}${allLabels.length > useLabels.length ? '等' : ''}。`
         : ''
     const catTagSlot = !includeCategorySlot
       ? ''

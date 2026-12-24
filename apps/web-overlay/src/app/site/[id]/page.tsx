@@ -456,6 +456,11 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   // 绝不读 headers 把详情页拖出 ISR）；取数失败（site=null）不输出，
   // 降级壳是 noindex，给它盖结构化数据只会污染索引信号。
   const origin = configuredSiteOrigin()
+  // JSON-LD description 与 meta 同口径传 brokenSummary（2026-12-24 复核
+  // 存量不一致同批小修）：broken 站结构化数据摘要同样明示已失效。
+  const ldBrokenNotice = site
+    ? brokenSiteNotice({ status: site.status, health: site.health })
+    : null
   // 日期守卫时钟：'use cache' 注入，预渲染不直读 Date.now()（#901 ISR 红）
   const serverNowMs = await loadNowMs()
   const webPageLd =
@@ -465,7 +470,9 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           slug: site.slug,
           title: site.title,
           url: site.url,
-          description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields),
+          description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields, {
+            brokenSummary: ldBrokenNotice ? ldBrokenNotice.summary : null,
+          }),
           createdAt: site.createdAt,
           updatedAt: site.updatedAt,
         }, serverNowMs)

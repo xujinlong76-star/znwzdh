@@ -21,14 +21,14 @@ vi.mock('@/lib/server/brief', () => ({
 
 import { GET } from '../src/app/api/brief/history/route'
 import { mergeHistoryDays } from '../src/app/brief/brief-timeline'
-import type { HubBriefHistoryDay } from '@/lib/server/brief'
+import type { BriefTimelineDay } from '../src/lib/brief-history-projection'
 
-function day(date: string): HubBriefHistoryDay {
+function day(date: string): BriefTimelineDay {
   return {
     date,
-    generatedAt: 0,
     opening: '',
-    openingMode: 'template',
+    newSiteCount: 0,
+    hotPickCount: 0,
     newSites: [],
     newSitesScope: 'recent',
     hotPicks: [],

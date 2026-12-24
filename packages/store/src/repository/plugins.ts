@@ -20,7 +20,7 @@ import {
 } from "@navhub/core";
 import { emitNotification } from "./notifications.ts";
 import { auditStrict } from "./events.ts";
-import { computeManifestChecksum, pluginListOrder, trendingWindowJoin } from "./plugin-helpers.ts";
+import { computeManifestChecksum, isHttpUrl, parseJson, pluginListOrder, sanitizePluginAuthor, trendingWindowJoin } from "./plugin-helpers.ts";
 import { slugify } from "./dialect.ts";
 import { containsLike } from "../sql-like.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
@@ -180,22 +180,6 @@ export interface PluginUninstallResult {
 /* ------------------------------------------------------------------ *
  * 行映射与 slug
  * ------------------------------------------------------------------ */
-
-function parseJson<T>(raw: unknown, fallback: T): T {
-  if (typeof raw !== "string" || !raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    // 落库前已经过 core 校验；解析失败只可能是外部脏数据，降级展示而不是抛错
-    return fallback;
-  }
-}
-
-/** 存量作者名品牌收敛：种子作者列是旧品牌时读出即换 58q8（不改库、不动用户自填作者的其余文字）。旧名用转义拼写避字面量守卫。 */
-function sanitizePluginAuthor(author: string | null): string | null {
-  if (author == null) return null;
-  return author.split("\u5c71\u7f8a\u80e1").join("58q8").replace(/shan\u0079anghu/gi, "58q8");
-}
 
 /** 数据库行转插件记录：清单 JSON 解析失败时用行字段拼一个兜底清单，不抛错。 */
 function rowToPlugin(row: DbRow): PluginRecord {
@@ -645,16 +629,6 @@ export async function getAuthorPluginStats(
     author: first?.author == null ? null : String(first.author),
     authorKind: first?.author_kind == null ? null : String(first.author_kind),
   };
-}
-
-// 校验 http/https URL：带用户名或密码的拒绝
-function isHttpUrl(value: string): boolean {
-  try {
-    const u = new URL(value);
-    return (u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password;
-  } catch {
-    return false;
-  }
 }
 
 /** 数据库行转插件作者资料记录。 */

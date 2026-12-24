@@ -18,6 +18,7 @@ import { normalizeSearchQuery } from '@/lib/search-page'
 import { parseDomain } from '@/lib/rank-mode'
 import { hotMetaDescription } from '@/lib/seo/site-description'
 import HotView from './hot-view'
+import { projectHotSites } from '@/lib/hot-site-projection'
 
 /**
  * 榜单页（服务端取数 + 客户端岛）。
@@ -276,8 +277,8 @@ async function HotBody({
         />
       ) : null}
       <HotView
-        initialTrending={trending}
-        initialFresh={fresh}
+        initialTrending={projectHotSites(trending)}
+        initialFresh={projectHotSites(fresh)}
         recomputedAt={recomputedAt}
         degraded={degraded}
         initialPluginRankings={pluginRankings}

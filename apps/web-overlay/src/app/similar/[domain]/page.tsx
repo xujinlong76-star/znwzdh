@@ -12,6 +12,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { Footer } from '@/components/footer'
 import { JsonLd } from '@/components/json-ld'
 import { SimilarHubClient } from '@/components/similar-hub-client'
+import { projectSimilarReport } from '@/lib/similar-report-card'
 import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -165,7 +166,7 @@ export default async function SimilarDomainPage({
         >
           <SimilarHubClient
             initialQuery={decoded}
-            initialReport={report}
+            initialReport={projectSimilarReport(report)}
             heading={`${displayName} 类似网站与平替推荐`}
           />
         </Suspense>

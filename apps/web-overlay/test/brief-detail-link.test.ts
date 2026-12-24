@@ -140,9 +140,9 @@ describe('简报详情可点', () => {
     const { BriefTimeline } = await import('../src/app/brief/brief-timeline')
     const day = {
       date: '2026-12-20',
-      generatedAt: 1700000000000,
       opening: '开场白',
-      openingMode: 'template' as const,
+      newSiteCount: 0,
+      hotPickCount: 0,
       newSites: [],
       newSitesScope: 'recent' as const,
       hotPicks: [],

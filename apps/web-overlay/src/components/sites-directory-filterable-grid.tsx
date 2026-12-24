@@ -55,8 +55,8 @@ export function filterSitesByQuery(
 }
 
 interface SitesDirectoryFilterableGridProps {
-  /** 当前页 60 条：无查询时照常渲染分页 */
-  initialSites: HubSite[]
+  /** 当前页 60 条（六字段投影，与 searchableSites 同形）：无查询时照常渲染分页 */
+  initialSites: SearchableSite[]
   /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
   searchableSites: SearchableSite[]
   /**

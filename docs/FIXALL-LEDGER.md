@@ -64,3 +64,8 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+## 2026-12-25 00:17 CST fixall 周期
+- main `898b606c44315106f16eafa3007243bb60aba5d5`；open PR 124、issue 18；CodeQL 3（#359/#358 已有修复 PR、#252 待重扫）、dependabot 0；runner 1/4 online，main CI pending 约 2.3h，E2E/Regen failure。
+- 线上首页 200/529,057B 慢且传输不稳，health degraded build `7ba899c0` 落后 main，sitemap.xml 500/0B，robots 静态影子，apex 301 正常——服务器侧用户项，不代做部署/回滚。流量无数据源标无。
+- 本轮修复（#844 认领 8039277732）：`/similar?q=` noindex 态关闭 BreadcrumbList（parseSimilarQuery 同源判定 + Suspense 隔离面包屑，静态壳不动态化），守卫测试补一条。面包屑 LD 门控面至此全覆盖（余面均在途 PR）。本地无 node_modules，vitest 未运行，断言 Python 复刻 10/10，CI 以 PR 为准。报告 docs/strategy/fixall-20261225-0017.md。只开 PR 等逐单验收，不合并、不部署。

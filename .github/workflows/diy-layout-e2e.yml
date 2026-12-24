@@ -106,10 +106,15 @@ jobs:
         run: node -e "console.log('AUTH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
 
       # 生产构建比 dev server 更稳定，避免 HMR 干扰拖拽坐标与 CLS 断言
+      # NEXT_DIST_DIR 必须与 playwright.config.ts 的 webServer env（默认
+      # .next-e2e）对齐：e2e-prod-server.mjs 只认 apps/web/.next-e2e/BUILD_ID
+      # 复用构建，产物落默认 .next 时它会二次 next build——main run
+      # 51493219378 双 job 正是死在二次构建的 2048 堆 OOM，用例一条没跑。
       - name: Build web application
         run: pnpm --filter navsphere build
         env:
           NODE_ENV: production
+          NEXT_DIST_DIR: .next-e2e
 
       - name: Run DIY Layout Playwright tests
         id: e2e

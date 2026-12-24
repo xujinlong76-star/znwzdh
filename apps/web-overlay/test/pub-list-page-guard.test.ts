@@ -42,7 +42,7 @@ describe('F-09：/pub 无列表页（by-design）', () => {
     expect(block).not.toContain("'/pub'")
     expect(block).not.toContain('"/pub"')
     expect(block).not.toContain("'/pub/")
-    expect(overlaySource('src/app/sitemap.ts')).not.toContain('/pub')
+    expect(overlaySource('src/lib/seo/sitemap-server.ts')).not.toContain('/pub')
   })
 
   it('站内导航与底栏不链裸 /pub（公开页只以分享链接出现）', () => {

@@ -267,9 +267,9 @@ describe('sitemap 分类条目必须走后代聚合（W289 回归钉子）', () 
     expect(regressed.map((e) => e.url)).not.toContain(`${base}/category/root`)
   })
 
-  it('sitemap.ts 仍调用 categoryEntries，且第三参是 descendantSiteCounts 聚合', () => {
+  it('sitemap-server.ts 仍调用 categoryEntries，且第三参是 descendantSiteCounts 聚合', () => {
     // 盖住「删掉调用」这一类：行为式复用的是纯函数，调用处被删它测不出来。
-    const source = overlayFile('src/app/sitemap.ts')
+    const source = overlayFile('src/lib/seo/sitemap-server.ts')
     expect(source).toContain('categoryEntries(')
     // 第三参必须是 descendantSiteCounts(categories, countCategorySites(...))
     // 2026-12-23 sitemap 500 修复后 categories 先经 Array.isArray 形状守卫

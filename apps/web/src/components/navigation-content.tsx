@@ -61,7 +61,10 @@ import {
   normalizeSettings,
   type FeatureKey,
 } from '@/lib/site-settings'
-import { readLocalHiddenHomeModules } from '@/lib/personal-home-modules'
+import {
+  readLocalHiddenHomeModules,
+  subscribeLocalHiddenHomeModules,
+} from '@/lib/personal-home-modules'
 import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
 import { Button } from '@/registry/new-york/ui/button'
@@ -362,7 +365,9 @@ export function NavigationContent({
   // 个人设置优先于全站默认。水合后再读本机值，避免 SSR/CSR 首帧不一致。
   const [personalHidden, setPersonalHidden] = useState<ReadonlySet<FeatureKey>>(new Set())
   useEffect(() => {
-    setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    const reread = () => setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    reread()
+    return subscribeLocalHiddenHomeModules(reread)
   }, [])
   const sectionOn = useCallback(
     (key: FeatureKey) => homeControl.features[key] && !personalHidden.has(key),

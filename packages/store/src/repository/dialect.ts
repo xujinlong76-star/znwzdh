@@ -160,6 +160,8 @@ export function rowToSite(row: DbRow): Site {
     titleEn: strOrNull(row.title_en),
     description: strOrNull(row.description),
     descriptionEn: strOrNull(row.description_en),
+    hoverDescription: strOrNull(row.hover_description),
+    seoDescription: strOrNull(row.seo_description),
     iconKey: strOrNull(row.icon_key),
     screenshotKey: strOrNull(row.screenshot_key),
     // 未归类站点 category_id 为 NULL：直转 String 会得到字面量 "null" 污染契约

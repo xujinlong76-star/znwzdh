@@ -921,6 +921,7 @@ export function SiteDetailView({
           site={site}
           decision={initialDecision}
           categoryTitle={category?.title ?? null}
+          categorySlug={category?.slug ?? null}
           alternatives={relations
             .filter((r) => r.relationType === 'alternative')
             .map((r) => ({ title: r.targetTitle, siteId: r.targetSiteId ?? null,

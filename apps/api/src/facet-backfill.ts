@@ -13,10 +13,8 @@
  *   「可在线访问的网址」，见覆盖表文件头与 backfill 脚本同一口径）；
  * - 本服务失败不该拖垮调用方主流程：调用点各自 try/catch 只记日志。
  */
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
 import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
+import pricingOverridesJson from "../../../packages/core/src/pricing-overrides.json" with { type: "json" };
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -25,28 +23,15 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 }
 
 /**
- * 人工核实覆盖表：进程启动时读一次（core 零 IO，覆盖表由宿主注入）。
- * 寻址走 @navhub/core 包入口所在目录（pricing-overrides.json 与 core
- * 源码同目录），不依赖本文件所在位置——开发与生产都直跑 TS 源码，
- * 但包入口解析比相对路径更不怕将来构建形态变化。
- * 注意：不能 resolve "@navhub/core/package.json"，该包 exports 只开放
- * "." 子路径。读不到/解析失败时响亮失败：绝不静默降级为空表，否则回填
- * 会把应命中覆盖表的站写成 unknown，而 fill-if-absent 会让错误值永久粘住。
+ * 人工核实覆盖表：与 core 源码同目录的 pricing-overrides.json 直引导入，
+ * esbuild 打包进单文件 main.mjs（2026-12-24 both 部署 #333 教训：原
+ * require.resolve("@navhub/core") 运行时寻址在服务器单文件形态下
+ * MODULE_NOT_FOUND，顶层加载直接拖垮 api 启动；且 external 静态 import
+ * 同样在服务器缺包。覆盖表必须随 bundle 走，不依赖服务器文件布局）。
+ * 直引即编译期存在性保证，不再有静默降级为空表的路径——缺文件构建即红，
+ * 回填不会把应命中覆盖表的站写成 unknown 粘住。
  */
-
-
-function loadPricingOverrides(): PricingOverrides {
-  const coreRequire = createRequire(import.meta.url);
-  const coreEntry = coreRequire.resolve("@navhub/core");
-  const jsonPath = join(dirname(coreEntry), "pricing-overrides.json");
-  try {
-    return JSON.parse(readFileSync(jsonPath, "utf8")) as Record<string, PricingOverride>;
-  } catch (err) {
-    throw new Error(`pricing 覆盖表加载失败（${jsonPath}）：${(err as Error).message}；回填拒绝静默降级为空表`, { cause: err });
-  }
-}
-
-const PRICING_OVERRIDES = loadPricingOverrides();
+const PRICING_OVERRIDES = pricingOverridesJson as unknown as PricingOverrides;
 
 export interface FacetBackfillSite {
   id: string;

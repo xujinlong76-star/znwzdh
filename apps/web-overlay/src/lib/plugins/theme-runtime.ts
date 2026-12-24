@@ -68,7 +68,16 @@ export function applyThemeTokens(
 
   // 1. 注入 CSS 变量（深色模式下跳过，见上）
   if (!isDarkMode() && tokens && typeof tokens === 'object') {
+    // G2（2026-12-24）：--radius 归风格轴。data-visual-style 存在时
+    // （双风格 editorial 全直角）皮肤行内 --radius 会盖过风格轴的
+    // --radius:0，破卡片壳直角——此时跳过注入并清掉先前残留的内联值。
+    // 无该属性（双风格合流前现状）皮肤圆角照常生效，行为不变。
+    const styleAxisOwnsRadius = root.hasAttribute('data-visual-style')
+    if (styleAxisOwnsRadius) {
+      root.style.removeProperty('--radius')
+    }
     for (const [key, val] of Object.entries(tokens)) {
+      if (styleAxisOwnsRadius && key === '--radius') continue
       // 注入前按清单口径复验值形态：持久化的旧主题可能带非法值（如 --radius 被写成 hsl()），跳过不注入
       if (VALID_VARS_SET.has(key) && typeof val === 'string' && isValidThemeTokenValue(key, val)) {
         root.style.setProperty(key, val.trim())

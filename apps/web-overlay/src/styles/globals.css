@@ -560,7 +560,11 @@
    位置刻意在 @layer 之外：未分层声明优先于全部分层规则（:root/.dark 在
    @layer base、bg-card/85 等工具类在 @layer utilities），故 token 覆盖与
    下面的透明度归一都不需要 !important 即可压过默认值与工具类；关闭态
-   （无 data-high-contrast 属性）零新增规则、零副作用。
+   （无 data-high-contrast 属性）零新增规则、零副作用。例外（2026-12-24
+   G1）：与皮肤白名单重叠的四项（--muted-foreground/--border/--input/
+   --ring）带 !important——皮肤 tokens 以行内样式注入 html，行内普通声明
+   压过样式表规则，不带则开皮肤时高对比在这四项上静默失效；关高对比后
+   摘属性即恢复皮肤值，不丢皮肤选择。守卫 skin-contrast-guard.test.ts。
    数值口径：WCAG 对比度公式 calculateContrastRatio（原 visual-fingerprint 已随算法实验室删除）
   （WCAG 2.1，(L1+0.05)/(L2+0.05)，保留两位小数；本块数值由同口径脚本
    实算，见轮次笔记 evolution-round-2026-11-23-0022-w5.md）。
@@ -573,16 +577,16 @@
 [data-high-contrast="on"] {
   /* 次要文字：沿用现值 —— 浅色 #62626A 对白 6.04:1（对 --muted 底 5.50:1），
      本就 ≥4.5:1；本次修的是下面的透明度变体，不是 token 本身。 */
-  --muted-foreground: 240 4% 40%;
+  --muted-foreground: 240 4% 40% !important;
   /* 边框：现值 #E4E4E7 对白仅 1.27:1（WCAG 1.4.11 要求 ≥3:1）。
      取 240 5% 55% #878792，对白 3.55:1（不用既有 --border-strong 的 58%，
      其 3.20:1 余量太薄）；--border-strong 再提一档到 46%。 */
-  --border: 240 5% 55%;
+  --border: 240 5% 55% !important;
   --border-strong: 240 5% 46%; /* #6F6F7B，对白 4.96:1 */
-  --input: 240 5% 46%; /* #6F6F7B，对白 4.96:1（与 --ring 同值） */
+  --input: 240 5% 46% !important; /* #6F6F7B，对白 4.96:1（与 --ring 同值） */
   --sidebar-border: 240 5% 55%;
   /* 焦点环：现值 240 5% 46% 对白 4.96:1 已 ≥3:1，沿用；环形见下方重申规则。 */
-  --ring: 240 5% 46%;
+  --ring: 240 5% 46% !important;
   /* 卡片不透明度意图值。注意 precedence：--card-alpha 由
      navigation-content.tsx 以行内 style 注入（clamp 0.88~1.0），行内样式
      优先于任何样式表规则，故本行只作意图声明，真正生效的归一在下方
@@ -593,15 +597,15 @@
 .dark[data-high-contrast="on"] {
   /* 次要文字：沿用现值 —— 深色 #A1A1AA 对深底 7.76:1（对 --muted 底 5.81:1），
      本就 ≥4.5:1；修的是透明度变体。 */
-  --muted-foreground: 240 5% 64.9%;
+  --muted-foreground: 240 5% 64.9% !important;
   /* 边框：现值 #27272A 对深底仅 1.34:1。取 240 4% 46% #71717A，对深底
      4.12:1（不用既有 --border-strong 的 39%，其 3.14:1 余量太薄）。 */
-  --border: 240 4% 46%;
+  --border: 240 4% 46% !important;
   --border-strong: 240 5% 64.9%; /* #A1A1AA，对深底 7.76:1 */
-  --input: 240 5% 64.9%; /* #A1A1AA，对深底 7.76:1 */
+  --input: 240 5% 64.9% !important; /* #A1A1AA，对深底 7.76:1 */
   --sidebar-border: 240 4% 46%;
   /* 焦点环：现值 240 4.9% 83.9% 对深底 13.46:1，沿用。 */
-  --ring: 240 4.9% 83.9%;
+  --ring: 240 4.9% 83.9% !important;
   --card-alpha: 1;
 }
 

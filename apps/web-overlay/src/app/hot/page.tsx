@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { cacheLife, cacheTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageShell } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
@@ -34,13 +35,16 @@ import { projectHotSites } from '@/lib/hot-site-projection'
 /** 榜单条目数实算（use cache 60s，与页面 loadHot 同源同缓存）：数字只来自真实返回长度 */
 async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: number } | null> {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const [trending, plugins] = await Promise.all([
     hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 0, 3000, 0),
     hubGetWithRetry<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 0, 3000, 0),
   ])
-  if (!trending || !Array.isArray(trending.hits)) return null
+  // 失败结果短命（与首页 homeCacheLife 同口径）：null 被 30/60/600 缓存时
+  // 正文榜单已恢复、metadata 仍 noindex+兜底描述（2026-12-24 线上实测）。
+  const failed = !trending || !Array.isArray(trending.hits)
+  cacheLife(homeCacheLife(failed))
+  if (failed) return null
   return {
     siteEntries: trending.hits.length,
     pluginEntries: plugins && Array.isArray(plugins.items) ? plugins.items.length : 0,

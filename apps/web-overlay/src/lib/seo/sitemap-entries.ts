@@ -214,6 +214,28 @@ export function countCategorySites(sites: SiteRef[]): Map<string, number> {
 }
 
 /**
+ * 每分类成员站真实更新时间的最大值（毫秒），与 `countCategorySites` 同口径：
+ * 只认主指针、停用站不算。站点真实日期与 `siteEntries` 同口径
+ * （updatedAt → createdAt 回退，非法/未来不计）。
+ * 无真实日期的分类不入表——调用方据此省略 lastmod，绝不造假。
+ * 根分类要含后代成员，调用方再走 `descendantMaxTimestamps` 聚合
+ * （与计数走 `descendantSiteCounts` 对称）。
+ */
+export function categoryMemberMaxTimestamps(sites: SiteRef[]): Map<string, number> {
+  const max = new Map<string, number>()
+  for (const site of sites ?? []) {
+    if (site?.enabled === false) continue
+    const id = site.categoryId
+    if (typeof id !== 'string' || !id.trim()) continue
+    const date = toDate(site.updatedAt) ?? toDate(site.createdAt)
+    if (!date) continue
+    const ms = date.getTime()
+    if (ms > (max.get(id) ?? 0)) max.set(id, ms)
+  }
+  return max
+}
+
+/**
  * 分类 hub 条目：只收录 enabled 且存活站点数达标的分类。
  *
  * URL 用 slug 形态（`/category/{slug}`）：sitemap 是「告诉爬虫哪批 URL 值得
@@ -223,12 +245,19 @@ export function countCategorySites(sites: SiteRef[]): Map<string, number> {
  * 原始计数里每个根都是 0，不聚合就是「18 个根全站缺席」。
  * 详情页对未达标分类直接 404，这里若照单全收就是主动提交死链。
  * 「未分类」不提交：它是归类失败的兜底桶，不是可浏览入口。
+ *
+ * lastmod = max(分类行 updatedAt, 成员站真实 max)：只取行日期时成员
+ * 增删改不反映，分类页长期虚假陈旧（115 缺陷 B）。`memberMaxTimestamps`
+ * 由调用方给后代聚合值（`descendantMaxTimestamps(categories,
+ * categoryMemberMaxTimestamps(sites))`，与计数聚合对称）；未给时退回
+ * 行日期。两者皆无真实日期则省略，绝不拿生成时刻造假。
  */
 export function categoryEntries(
   origin: string,
   categories: CategoryRef[],
   counts: Map<string, number> | null,
   minSites: number = MIN_SITES_FOR_CATEGORY_INDEX,
+  memberMaxTimestamps?: Map<string, number> | null,
 ): MetadataRoute.Sitemap {
   const seen = new Set<string>()
   const out: MetadataRoute.Sitemap = []
@@ -239,7 +268,7 @@ export function categoryEntries(
     if (seen.has(key)) continue
     if ((counts?.get(id) ?? 0) < minSites) continue
     seen.add(key)
-    const lastModified = toDate(c.updatedAt)
+    const lastModified = toDate(maxTimestamp([c.updatedAt, memberMaxTimestamps?.get(id)]))
     out.push({
       url: `${normOrigin(origin)}/category/${encodeURIComponent(key)}`,
       ...(lastModified ? { lastModified } : {}),

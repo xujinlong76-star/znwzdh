@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   STATIC_PATHS,
   categoryEntries,
+  categoryMemberMaxTimestamps,
   collectionEntries,
   countCategorySites,
   sceneEntries,
@@ -12,7 +13,7 @@ import {
   staticEntries,
   tagEntries,
 } from '../src/lib/seo/sitemap-entries'
-import { descendantSiteCounts } from '../src/lib/seo/category-totals'
+import { descendantMaxTimestamps, descendantSiteCounts } from '../src/lib/seo/category-totals'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '../src/lib/seo/thresholds'
 
 const base = 'https://navhub.example.com'
@@ -322,5 +323,129 @@ describe('主 sitemap lastmod 真实来源（2026-12-23 缺口）', () => {
     )
     expect(byPath.get('/about')!.lastModified).toBeUndefined()
     expect(byPath.get('/privacy')!.lastModified).toBeUndefined()
+  })
+})
+
+/**
+ * category 成员 max 聚合守卫（2026-12-24 单 S2-B，115 缺陷 B）：
+ * 分类 lastmod 旧实现只取分类行 updatedAt，成员站增删改不反映，
+ * 分类页长期虚假陈旧。口径：lastmod = max(分类行 updatedAt,
+ * 成员站真实 max)，根分类含全部后代成员；成员全无真实日期且分类行
+ * 也无时省略，绝不造假。成员口径与计数一致：只认主指针 categoryId、
+ * 停用站不算；站点真实日期与 siteEntries 同口径 updatedAt→createdAt。
+ */
+describe('category lastmod 成员 max 聚合（S2-B）', () => {
+  const OLD_ROW = 1_600_000_000_000
+  const MEMBER_NEW = 1_700_000_000_000
+
+  function leafSites() {
+    return [
+      { id: 'newest', categoryId: 'leaf', updatedAt: MEMBER_NEW },
+      { id: 'seed', categoryId: 'leaf', updatedAt: 0, createdAt: 1_650_000_000_000 },
+      // 停用站再新也不算：search 不可见，不能把分类页顶成刚更新
+      { id: 'disabled-newer', categoryId: 'leaf', updatedAt: 1_800_000_000_000, enabled: false },
+      // 副指针不算（与 countCategorySites 同口径，防子树重复）
+      { id: 'sub-only', categoryId: null, subCategoryId: 'leaf', updatedAt: 1_900_000_000_000 },
+      ...Array.from({ length: MIN_SITES_FOR_CATEGORY_INDEX }, (_, i) => ({
+        id: `filler${i}`,
+        categoryId: 'leaf',
+        updatedAt: 1_610_000_000_000,
+      })),
+    ]
+  }
+
+  it('分类行旧、成员站新 → lastmod = 成员 max（停用/副指针不顶）', () => {
+    const sites = leafSites()
+    const entries = categoryEntries(
+      base,
+      [{ id: 'leaf', slug: 'leaf', updatedAt: OLD_ROW }],
+      countCategorySites(sites),
+      MIN_SITES_FOR_CATEGORY_INDEX,
+      categoryMemberMaxTimestamps(sites),
+    )
+    expect(entries).toHaveLength(1)
+    expect(new Date(entries[0]!.lastModified!).getTime()).toBe(MEMBER_NEW)
+  })
+
+  it('分类行比成员新 → lastmod = 分类行（双向取 max，不被成员拖旧）', () => {
+    const sites = leafSites()
+    const entries = categoryEntries(
+      base,
+      [{ id: 'leaf', slug: 'leaf', updatedAt: 1_750_000_000_000 }],
+      countCategorySites(sites),
+      MIN_SITES_FOR_CATEGORY_INDEX,
+      categoryMemberMaxTimestamps(sites),
+    )
+    expect(new Date(entries[0]!.lastModified!).getTime()).toBe(1_750_000_000_000)
+  })
+
+  it('根分类含后代成员：root>mid>leaf，根与中间层 lastmod 都是叶子成员 max', () => {
+    const categories = [
+      { id: 'root', parentId: null, updatedAt: OLD_ROW },
+      { id: 'mid', parentId: 'root', updatedAt: OLD_ROW },
+      { id: 'leaf', parentId: 'mid', updatedAt: OLD_ROW },
+    ]
+    const sites = leafSites()
+    const memberMax = descendantMaxTimestamps(categories, categoryMemberMaxTimestamps(sites))
+    expect(memberMax!.get('root')).toBe(MEMBER_NEW)
+    expect(memberMax!.get('mid')).toBe(MEMBER_NEW)
+    const entries = categoryEntries(
+      base,
+      categories,
+      descendantSiteCounts(categories, countCategorySites(sites)),
+      MIN_SITES_FOR_CATEGORY_INDEX,
+      memberMax,
+    )
+    const byUrl = new Map(entries.map((e) => [e.url, e]))
+    expect(new Date(byUrl.get(`${base}/category/root`)!.lastModified!).getTime()).toBe(MEMBER_NEW)
+    expect(new Date(byUrl.get(`${base}/category/mid`)!.lastModified!).getTime()).toBe(MEMBER_NEW)
+    expect(new Date(byUrl.get(`${base}/category/leaf`)!.lastModified!).getTime()).toBe(MEMBER_NEW)
+  })
+
+  it('成员全无真实日期且分类行也无 → 省略 lastmod 不造假；条目本身仍在', () => {
+    const sites = Array.from({ length: MIN_SITES_FOR_CATEGORY_INDEX }, (_, i) => ({
+      id: `s${i}`,
+      categoryId: 'leaf',
+      updatedAt: 0,
+      createdAt: null,
+    }))
+    const entries = categoryEntries(
+      base,
+      [{ id: 'leaf', slug: 'leaf', updatedAt: 0 }],
+      countCategorySites(sites),
+      MIN_SITES_FOR_CATEGORY_INDEX,
+      categoryMemberMaxTimestamps(sites),
+    )
+    expect(entries).toHaveLength(1)
+    expect(entries[0]!.lastModified).toBeUndefined()
+  })
+
+  it('categoryMemberMaxTimestamps：秒级归一毫秒、未来/非法不计、无真实日期的分类不入表', () => {
+    const max = categoryMemberMaxTimestamps([
+      { id: 'a', categoryId: 'leaf', updatedAt: 1_700_000_000 },
+      { id: 'b', categoryId: 'leaf', updatedAt: Date.now() + 7 * 24 * 3600_000 },
+      { id: 'c', categoryId: 'empty', updatedAt: 0, createdAt: 0 },
+      { id: 'd', categoryId: '  ', updatedAt: 1_700_000_000_000 },
+    ])
+    expect(max.get('leaf')).toBe(1_700_000_000_000)
+    expect(max.has('empty')).toBe(false)
+    expect(max.size).toBe(1)
+  })
+
+  it('descendantMaxTimestamps：null 直通（取数失败保持降级）、环不死循环', () => {
+    expect(descendantMaxTimestamps([{ id: 'x' }], null)).toBeNull()
+    const cyclic = [
+      { id: 'x', parentId: 'y' },
+      { id: 'y', parentId: 'x' },
+    ]
+    const max = descendantMaxTimestamps(cyclic, new Map([['x', MEMBER_NEW]]))
+    expect(max!.get('x')).toBe(MEMBER_NEW)
+  })
+
+  it('sitemap-server.ts 把成员 max 聚合传进 categoryEntries（防调用处被删/退回行日期）', () => {
+    const source = overlayFile('src/lib/seo/sitemap-server.ts')
+    expect(source).toMatch(
+      /descendantMaxTimestamps\(\s*categories\s*,\s*categoryMemberMaxTimestamps\(\s*sites\s*\)\s*\)/,
+    )
   })
 })

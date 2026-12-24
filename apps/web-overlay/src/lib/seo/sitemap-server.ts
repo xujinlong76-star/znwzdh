@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
-import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import { descendantMaxTimestamps, descendantSiteCounts } from '@/lib/seo/category-totals'
 import {
   SITEMAP_DEADLINE_MS,
   createLastGoodStore,
@@ -15,6 +15,7 @@ import { selectCnDirect } from '@/lib/cn-direct'
 import { CHANGELOG_DAYS } from '@/app/changelog/changelog-data'
 import {
   categoryEntries,
+  categoryMemberMaxTimestamps,
   cnDirectEntries,
   collectionEntries,
   countCategorySites,
@@ -223,11 +224,14 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
       entries: [
         ...tagEntries(origin, tags, MIN_SITES_FOR_TAG_INDEX),
         // 根页计数必须是后代聚合，原始计数 18 个根全被门槛挡掉。
+        // lastmod 同理取成员真实 max 的后代聚合（复用已加载 sites，
+        // 零新查询），只取分类行日期会让分类页虚假陈旧（115 缺陷 B）。
         ...categoryEntries(
           origin,
           categories,
           descendantSiteCounts(categories, countCategorySites(sites)),
           MIN_SITES_FOR_CATEGORY_INDEX,
+          descendantMaxTimestamps(categories, categoryMemberMaxTimestamps(sites)),
         ),
         ...collectionEntries(origin, collections),
         ...sceneEntries(origin, scenes),

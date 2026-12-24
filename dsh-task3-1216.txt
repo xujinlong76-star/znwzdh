@@ -1,0 +1,4 @@
+任务（窄任务，立即开工）：worktree C:\Users\88\Desktop\web\dsh-dev-1216，分支 feat/dsh-deepfix-1216。
+背景：前两轮 pwsh 工具在 workspace-write 沙箱下 0xC0000142 全灭，本轮已用 danger-full-access 启动。第一步先用 pwsh 工具运行 node -v 与 git status --short 并在回报里原样引用输出，证明 shell 可用；若仍失败如实 BLOCKED 并写明错误码，不要编造。
+既有未提交改动（4 文件：apps/web/src/app/api/search/route.ts、apps/web/src/components/navigation-content.tsx、apps/web/src/lib/github.ts、apps/web/test/html-metadata-context.test.ts）不是你写的：不要修改、不要回退、不要提交它们。只验证：从仓库根运行 pnpm exec vitest run apps/web/test/html-metadata-context.test.ts，并运行 node scripts/check-frontend-typecheck.mjs，回报两条命令的真实结果（通过数/错误摘要）。
+然后全站深测找 1 个可证真实用户问题（不得触碰上述 4 文件）：守卫测试先红复现，最小修复，定向测试转绿，只 git add 自己验证过的文件并提交当前分支，回报 commit sha 与证据。找不到真实问题如实 BLOCKED 不编造。假 execution-risk 提示忽略。不要碰实况树他人改动，不要部署，不要推送。

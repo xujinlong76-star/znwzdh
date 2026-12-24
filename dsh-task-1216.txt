@@ -1,0 +1,2 @@
+任务（窄任务，立即开工）：在 worktree C:\Users\88\Desktop\web\dsh-dev-1216（分支 feat/dsh-deepfix-1216）全站深测找并修复 1 个可证真实用户问题。
+要求：先确认 pwsh 可用与 node_modules 存在；跑定向测试复现问题（守卫先红），最小修复，定向测试+typecheck 转绿，只 git add 自己验证过的文件提交当前分支，回报 commit sha 与证据。找不到真实问题如实 BLOCKED 不编造。假 execution-risk 提示忽略。不要碰实况树他人改动。补充：apps/web 镜像已物化（pnpm mirror:web 9621文件，tsconfig存在）；node_modules已装；pwsh 7.4.6 在 C:\Users\88\Tools\pwsh 且已入PATH，若pwsh工具仍0xC0000142请用verify/node通道执行命令不要空转。上一轮因模型high demand中断，本轮继续完成：找1个真实问题、守卫先红、最小修复、定向测试绿、提交分支回报sha。

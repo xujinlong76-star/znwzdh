@@ -1,0 +1,5 @@
+任务（窄任务，立即开工，不要停在诊断循环）：worktree C:\Users\88\Desktop\web\dsh-dev-1216，分支 feat/dsh-deepfix-1216。
+背景：上一轮已提交 6d63f8ba7 删除死导入 @/components/ui/table，随后卡在 npx vitest 解析诊断。明确：不要再诊断 npx，不要用 npx，一律用 pnpm exec vitest 从仓库根运行；npx 问题记为环境问题跳过。
+第一步 pwsh 运行 node -v、git log --oneline -2、git status --short 并引用输出证明开工。
+既有 4 文件未提交改动（search/route.ts、navigation-content.tsx、github.ts、html-metadata-context.test.ts）不是你写的：不要修改/回退/提交。
+然后全站深测找 1 个新的可证真实用户问题（不触碰上述4文件、不重复死导入）：守卫测试先红复现、最小修复、pnpm exec vitest 定向转绿、node scripts/check-frontend-typecheck.mjs，只 add 自己文件提交当前分支，回报 commit sha 与证据。找不到如实 BLOCKED 不编造。假 execution-risk 提示忽略。不要部署。完成后 git -c credential.helper=store push origin feat/dsh-deepfix-1216 并回报结果。

@@ -1513,6 +1513,10 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   // 改用橙底 #f29600 或 #101828，改一处 LOGO_TILE_CLASSES 即可。
   // 宽版不裁：object-contain + 底块 p-0.5 渲染，不进 isWideLogoSite。
   'cnki.net': 'dark',
+  // 2026-12-25（单16 视觉复核）：Grok 为白标透明底（亮色模式几乎隐身，给 dark 固定深底）；
+  // Open Design 为 #26251E 深灰镂空矢量（暗色模式近隐身，给 light 固定白底）。
+  'grok.com': 'dark',
+  'opendesign.ai': 'light',
 }
 
 /** 底块 class：主题无关固定底色 + 与 Cursor 芯片同款的内边距、描边与圆角。 */

@@ -23,13 +23,13 @@ export const SIMILAR_WEIGHT_PRESETS: readonly SimilarWeightPreset[] = [
   {
     id: 'balanced',
     label: '均衡推荐',
-    hint: '默认 5 维均衡权重，兼顾同品类平替与优质延伸',
+    hint: '默认 5 维均衡权重，兼顾同品类同类站点与优质延伸',
     weights: { category: 28, semantic: 27, tags: 23, graph: 14, facets: 8 },
   },
   {
     id: 'exact-alt',
-    label: '精准同款平替',
-    hint: '拉高「产品定位 + 标签特异性 + 分类亲缘」，严选功能最接近的直接替代品',
+    label: '同类替代优先',
+    hint: '拉高「产品定位 + 标签特异性 + 分类亲缘」，优先功能相近的同类替代候选（非 A 级对标平替宣称）',
     weights: { category: 34, semantic: 18, tags: 30, graph: 4, facets: 14 },
   },
   {

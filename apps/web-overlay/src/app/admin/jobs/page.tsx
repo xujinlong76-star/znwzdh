@@ -105,7 +105,7 @@ const KIND_CONFIG: Record<
   },
   site_self_healing: {
     label: '死链自愈',
-    desc: '触发故障诊断，分析死链根因并基于图谱匹配健康替代品',
+    desc: '触发故障诊断，分析死链根因并基于图谱匹配同类替代候选（未做新鲜巡检可用宣称）',
     icon: Sparkles,
   },
   token_audit: {

@@ -322,6 +322,7 @@ export function commitThemeTryout(): void {
 
 let modeObserver: MutationObserver | null = null
 let lastModeDark: boolean | null = null
+let lastStyleAxis: boolean | null = null
 
 /**
  * 当前是否有主题/试用因深色模式被暂停（派生状态，不另存标志，防漂移）。
@@ -366,24 +367,51 @@ function syncThemeWithMode(): void {
 }
 
 /**
- * 监听 <html> class 变化（next-themes 的深色开关、系统跟随变化都走这一处）。
- * 只启动一次；SSR 与无 MutationObserver 环境直接跳过。
+ * G2 顺序补丁（2026-12-24，168 复核 ISSUES-2）：applyThemeTokens 只在
+ * 换肤那一刻按 data-visual-style 跳过 --radius；皮肤先注入、风格轴属性
+ * 后挂上（双风格切换只挂属性、不重跑换肤）时行内 radius 会残留盖过
+ * 风格轴 --radius:0。观察者在此清残留；摘属性时按当前试用/主题恢复
+ * 皮肤 radius（深色下 applyThemeTokens 自带守卫，不注入）。只动
+ * --radius，不碰颜色 token 与 data-accent；不派发事件（圆角归属变化
+ * 不是主题变更）。
+ */
+function syncRadiusWithStyleAxis(): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  const styleAxis = root.hasAttribute('data-visual-style')
+  if (lastStyleAxis !== null && lastStyleAxis === styleAxis) return
+  lastStyleAxis = styleAxis
+  if (styleAxis) {
+    root.style.removeProperty('--radius')
+  } else if (activeTryout) {
+    applyThemeTokens(activeTryout.tokens, activeTryout.accent)
+  } else {
+    const active = getActiveTheme()
+    if (active) applyThemeTokens(active.tokens, active.accent)
+  }
+}
+
+/**
+ * 监听 <html> class 变化（next-themes 的深色开关、系统跟随变化都走这一处）
+ * 与 data-visual-style 挂摘（风格轴圆角归属，见 syncRadiusWithStyleAxis）。
+ * 只启动一次；SSR 与无 MutationObserver 环境直接跳过。启动时先对齐一次
+ * 风格轴：属性在水合前已挂上、皮肤 radius 已注入的顺序也清残留。
  */
 function startModeObserver(): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') return
   if (modeObserver || typeof MutationObserver === 'undefined') return
   lastModeDark = isDarkMode()
+  syncRadiusWithStyleAxis()
   modeObserver = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
-        syncThemeWithMode()
-        return
-      }
+      if (mutation.type !== 'attributes') continue
+      if (mutation.attributeName === 'class') syncThemeWithMode()
+      else if (mutation.attributeName === 'data-visual-style') syncRadiusWithStyleAxis()
     }
   })
   modeObserver.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class'],
+    attributeFilter: ['class', 'data-visual-style'],
   })
 }
 

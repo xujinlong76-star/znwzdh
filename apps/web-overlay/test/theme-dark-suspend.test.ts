@@ -60,7 +60,7 @@ describe("B12 后半句：插件主题与深色模式冲突", () => {
     const runtime = read("src/lib/plugins/theme-runtime.ts");
     expect(runtime).toContain("startModeObserver()");
     expect(runtime).toContain("new MutationObserver");
-    expect(runtime).toContain("attributeFilter: ['class']");
+    expect(runtime).toContain("attributeFilter: ['class', 'data-visual-style']"); // 172: 观察者扩听风格轴属性清 --radius 残留，class 监听不变
     expect(runtime).toContain("mutation.attributeName === 'class'");
     expect(runtime).toContain("function syncThemeWithMode()");
     // 深色暂停、浅色恢复，且恢复时试用优先于已存主题

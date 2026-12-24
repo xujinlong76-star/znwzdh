@@ -78,6 +78,8 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
+import { TOPIC_COLLECTIONS, resolveActiveTopicId } from './plugin-market-board-topics'
+export { resolveActiveTopicId } from './plugin-market-board-topics'
 
 const PAGE_SIZE = 24
 

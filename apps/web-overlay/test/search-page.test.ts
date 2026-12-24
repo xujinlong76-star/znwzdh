@@ -523,7 +523,7 @@ describe('U-189：超限页码服务端 redirect 到归一化 URL', () => {
   })
 
   it('redirect 目标由 searchHref 生成且透传 nocorrect', () => {
-    expect(searchPage).toContain('searchHref({ q, page: overLimit, tag, category, facets, nocorrect })')
+    expect(searchPage).toContain('searchHref({ q, page: overLimit, tag, category, facets, nocorrect')
   })
 
   it('redirect 判断在取数之前，不浪费一次中枢往返', () => {

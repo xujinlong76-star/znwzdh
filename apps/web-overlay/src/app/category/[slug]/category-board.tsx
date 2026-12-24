@@ -52,6 +52,14 @@ import {
   type HubCategory,
 } from '@/lib/server/categories'
 import { siteDetailPath } from '@/lib/seo/site-url'
+import {
+  classifySiteRegion,
+  rankSitesByRegion,
+  resolveRegionRankContext,
+} from '@/lib/site-locale/site-locale-rank'
+
+/** 分类页中文试点地区上下文（SSR 与首帧一致）。 */
+const CATEGORY_REGION_CTX = resolveRegionRankContext({ manual: 'CN', lang: 'zh' })
 
 /**
  * 分类 hub 的服务端取数与主体视图，由 `/category/{slug}`（第 1 页）与
@@ -191,7 +199,12 @@ async function loadCategoryPageFromDoc(
     }
   }
   // 同一站挂多个子叶时整包拼列表会重复（呈现层去重，见 dedupeCategorySites）
-  const dedupedSites = dedupeCategorySites(allSites)
+  // 整包回落与中枢 browse 同口径接入地区优先（本国优先、unknown 不沉底、全球兜底）。
+  const dedupedSites = rankSitesByRegion(
+    dedupeCategorySites(allSites),
+    CATEGORY_REGION_CTX,
+    (s) => ({ url: s.url, tags: s.tags }),
+  )
   if (dedupedSites.length === 0) return null
   // 分页与中枢口径一致：第 1 页看总量是否达标，第 2 页起无站点即 404。
   const start = (page - 1) * PAGE_SIZE
@@ -245,7 +258,7 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
   const resolvedRef = resolveCategoryAliasRef(ref)
   let [categories, res, rawCounts] = await Promise.all([
     loadCategories(300),
-    loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 60),
+    loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 60, { region: 'CN', lang: 'zh' }),
     loadActiveCategoryCounts(60),
   ])
   const evaluate = () =>
@@ -276,7 +289,7 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
     refetch: async () => {
       const [freshCategories, freshRes, freshRawCounts] = await Promise.all([
         loadCategories(0),
-        loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 0),
+        loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 0, { region: 'CN', lang: 'zh' }),
         loadActiveCategoryCounts(0),
       ])
       if (freshCategories === null || freshRes === null) return null
@@ -700,11 +713,18 @@ export async function CategoryBoard({
           )}
 
           <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {sites.map((site, siteIndex) => (
+            {sites.map((site, siteIndex) => {
+              const regionInfo = classifySiteRegion(
+                { url: site.url, tags: site.tags, facets: site.facets },
+                CATEGORY_REGION_CTX,
+              )
+              return (
               <li
                 key={site.id}
                 data-site-item=""
                 data-index={siteIndex}
+                data-region-kind={regionInfo.kind}
+                data-region-tier={regionInfo.tier}
                 data-trend-score={site.trendScore ?? 0}
                 data-visit-count={site.visitCount ?? 0}
                 data-category-id={site.categoryId ?? ''}
@@ -772,7 +792,8 @@ export async function CategoryBoard({
                   </div>
                 </div>
               </li>
-            ))}
+              )
+            })}
           </ul>
 
           {sites.length === 0 ? (

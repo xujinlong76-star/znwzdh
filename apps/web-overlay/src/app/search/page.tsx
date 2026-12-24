@@ -6,8 +6,10 @@ import {
   filterSearchFacetGroups,
   normalizeSearchCategory,
   normalizeSearchFacets,
+  normalizeSearchLang,
   normalizeSearchPage,
   normalizeSearchQuery,
+  normalizeSearchRegion,
   normalizeSearchTag,
   overLimitSearchPage,
   searchHref,
@@ -120,6 +122,12 @@ async function SearchBody({ searchParams }: SearchPageProps) {
   const tag = normalizeSearchTag(sp.tag)
   const category = normalizeSearchCategory(sp.category)
   const facets = normalizeSearchFacets(sp)
+  const rawRegion = normalizeSearchRegion(sp.region)
+  const rawLang = normalizeSearchLang(sp.lang)
+  // INT-09 中英试点默认：未显式传参时默认中文国内优先（CN+zh）；
+  // /en 入口或显式 lang=en 时默认全球国际优先（GLOBAL+en）。
+  const effectiveLang: 'zh' | 'en' = rawLang ?? 'zh'
+  const effectiveRegion: string = rawRegion ?? (effectiveLang === 'en' ? 'GLOBAL' : 'CN')
   // nocorrect=1：纠正横幅「不是这个？搜原来的」回退——原样透传给中枢，
   // 关掉自动纠正，只走 didYouMean 建议。
   const nocorrect = sp.nocorrect === '1' || (Array.isArray(sp.nocorrect) && sp.nocorrect[0] === '1')
@@ -127,7 +135,7 @@ async function SearchBody({ searchParams }: SearchPageProps) {
   // 目标页码恒为 searchMaxPage()，是不动点，最多一跳（见 lib/search-page.ts 的 overLimitSearchPage 注释）。
   const overLimit = overLimitSearchPage(sp.page)
   if (overLimit !== null) {
-    redirect(searchHref({ q, page: overLimit, tag, category, facets, nocorrect }))
+    redirect(searchHref({ q, page: overLimit, tag, category, facets, nocorrect, region: rawRegion, lang: rawLang }))
   }
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
   // 分面爬取防御小步 4①：原始 URL 带 f_ 参数、归一化后却无任何有效筛选
@@ -141,7 +149,7 @@ async function SearchBody({ searchParams }: SearchPageProps) {
 
   const [{ result, failed, unavailable, plugins }, facetGroups, trending, categories, hotwordsData] = await Promise.all([
     hasFilter
-      ? loadSearchPage(q, page, tag, { category, facets, nocorrect })
+      ? loadSearchPage(q, page, tag, { category, facets, nocorrect, region: effectiveRegion, lang: effectiveLang })
       : Promise.resolve({ result: null, failed: false, unavailable: [], plugins: null }),
     // 分面分布按当前作用域统计：分类内只统计该分类，避免给出「点了一定空」的选项。
     // 取数失败返回 null → 整块不渲染，不阻塞结果。
@@ -190,6 +198,8 @@ async function SearchBody({ searchParams }: SearchPageProps) {
       recommended={recommended}
       hotwords={hotwordsData?.hotwords ?? []}
       externalRel={externalRel}
+      region={effectiveRegion}
+      lang={effectiveLang}
     />
   )
 }

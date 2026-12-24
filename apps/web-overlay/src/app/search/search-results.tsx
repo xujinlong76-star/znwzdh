@@ -67,6 +67,9 @@ interface SearchResultsProps {
   hotwords?: string[]
   /** 收录站点外链 rel（站点级设置，服务端透传）；缺省 nofollow */
   externalRel?: string
+  /** INT-09 当前地区偏好与语言视角（供显式切换条与重搜表单透传） */
+  region?: string
+  lang?: 'zh' | 'en'
 }
 
 /** 只展示「为什么这条会被搜到」里不直观的通道；exact/fts 是用户预期内的 */
@@ -75,6 +78,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   semantic: '语义',
   personal: '个性化',
   ctr: '点击偏好',
+  region: '地区优先',
 }
 
 // 取站点 URL 的域名（去 www. 前缀），非法 URL 返回 null。
@@ -847,6 +851,8 @@ export function SearchResults({
   recommended = [],
   hotwords = [],
   externalRel = 'nofollow noopener noreferrer',
+  region = 'CN',
+  lang = 'zh',
 }: SearchResultsProps) {
   const hits = result?.hits ?? []
   // 分类中文名：page.tsx 已用类目表解析；未解析/取数失败时退回 slug 原样
@@ -971,6 +977,8 @@ export function SearchResults({
               {/* 重搜改词时保留分类与分面筛选；不保留 page，重搜回到第 1 页。
                   分面逐值一个 hidden input（name="f_<key>"），与 normalizeSearchFacets 口径一致。 */}
               {category ? <input type="hidden" name="category" value={category} aria-hidden="true" /> : null}
+              {region ? <input type="hidden" name="region" value={region} aria-hidden="true" /> : null}
+              {lang === 'en' ? <input type="hidden" name="lang" value="en" aria-hidden="true" /> : null}
               {Object.entries(facets).flatMap(([key, values]) =>
                 values.map((value) => (
                   <input key={`f_${key}-${value}`} type="hidden" name={`f_${key}`} value={value} aria-hidden="true" />
@@ -993,6 +1001,30 @@ export function SearchResults({
               <code className="rounded bg-muted px-1 py-0.5">@开发工具 编辑器</code>、
               <code className="rounded bg-muted px-1 py-0.5">笔记 -广告</code>。
             </p>
+            <nav aria-label="地区排序视角" className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-[11px] text-muted-foreground">地区排序：</span>
+              {(
+                [
+                  { id: 'cn', label: '国内优先', href: searchHref({ q, tag, category, facets, region: 'CN', lang: 'zh' }), active: lang !== 'en' && region === 'CN' },
+                  { id: 'intl', label: '国际 · EN', href: searchHref({ q, tag, category, facets, region: 'GLOBAL', lang: 'en' }), active: lang === 'en' },
+                  { id: 'global', label: '全球默认', href: searchHref({ q, tag, category, facets, region: 'GLOBAL', lang: 'zh' }), active: lang !== 'en' && region === 'GLOBAL' },
+                ] as const
+              ).map((opt) => (
+                <Link
+                  key={opt.id}
+                  rel="nofollow"
+                  href={opt.href}
+                  aria-current={opt.active ? 'true' : undefined}
+                  className={
+                    opt.active
+                      ? 'inline-flex min-h-11 sm:min-h-7 items-center rounded-full border border-primary/40 bg-primary/10 px-3 text-[11px] font-medium text-primary'
+                      : 'inline-flex min-h-11 sm:min-h-7 items-center rounded-full border border-border/70 bg-background px-3 text-[11px] text-muted-foreground hover:border-primary/30 hover:text-foreground'
+                  }
+                >
+                  {opt.label}
+                </Link>
+              ))}
+            </nav>
           </header>
 
           {facetGroups && facetGroups.length > 0 ? (

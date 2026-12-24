@@ -31,6 +31,11 @@ import {
   FACET_MISSING_VALUE,
   FACET_UNKNOWN_VALUE,
   isFacetMissingBucketValue,
+  rankSitesByRegion,
+  rerankSearchHitsByRegion,
+  resolveRegionRankContext,
+  type RegionRankContext,
+  type RegionSiteSignal,
 } from "@navhub/core";
 import type { Db } from "./driver.ts";
 import type { FullTextStore } from "./fts.ts";
@@ -827,12 +832,17 @@ export class SearchEngine {
       hasInferredFacets || Boolean(parsedIntent.inferredTag) || Boolean(parsedIntent.inferredCategory);
 
     // 空查询 = 浏览模式：按 featured/trend_score/sort 出列表，不经过 RRF
+    // INT-09 地区优先：仅在显式传 region/lang 时启用有界重排，未传保持既有全序。
+    const regionCtx = resolveRegionRankContext({
+      manual: q.region?.country ?? undefined,
+      lang: q.region?.lang ?? undefined,
+    });
     let literalFallback = false;
     if (effectiveQuery.length === 0) {
-      const browse = await this.browse(effectiveOpt, limit, offset);
+      const browse = await this.browse(effectiveOpt, limit, offset, regionCtx);
       const browseResult: SearchResult = {
         hits: browse.hits,
-        channelsUsed: [],
+        channelsUsed: browse.regionApplied ? (["region"] as SearchChannel[]) : [],
         semanticAvailable: this.semanticAvailable,
         tookMs: Date.now() - started,
         offset,
@@ -1079,11 +1089,23 @@ export class SearchEngine {
       }
     }
 
-    const hits: SearchHit[] = fuse(candidates, weights, pool);
+    const fusedHits: SearchHit[] = fuse(candidates, weights, pool);
+    let hits: SearchHit[] = fusedHits;
+    const used = new Set(candidates.map((c) => c.channel));
+    if (regionCtx.mode !== "none" && fusedHits.length > 0) {
+      try {
+        const regionSignals = await this.loadRegionSignals(fusedHits.map((h) => h.siteId));
+        const exactTitleIds = new Set(candidates.filter((c) => c.exactTitle).map((c) => c.siteId));
+        const reranked = rerankSearchHitsByRegion(fusedHits, regionSignals, regionCtx, exactTitleIds);
+        hits = reranked.hits;
+        if (reranked.applied) used.add("region");
+      } catch {
+        // 容错降级：地区信号读取失败时回退既有融合顺序，不阻断搜索主路径
+      }
+    }
     // D1#2 召回触顶且本页取满：hasMore 保持 true 并标 truncated，不谎报终页。
     const truncated = recall >= 500 && offset < hits.length && offset + limit >= hits.length && hits.length >= limit;
 
-    const used = new Set(candidates.map((c) => c.channel));
     // 兼容旧调用方（getLastTimings）；请求内请优先读 result.channelTimings ——
     // 实例字段在并发下会被其它请求覆盖，只有返回值是本请求自己的。
     this.lastTimings = timings;
@@ -1596,7 +1618,12 @@ export class SearchEngine {
   }
 
   /** 浏览模式：多取 1 条用于判断 hasMore（避免 COUNT 往返） */
-  private async browse(q: SearchQuery, limit: number, offset: number): Promise<{ hits: SearchHit[]; hasMore: boolean }> {
+  private async browse(
+    q: SearchQuery,
+    limit: number,
+    offset: number,
+    regionCtx: RegionRankContext = { mode: "none", country: null, lang: null, source: "none", shouldRedirect: false },
+  ): Promise<{ hits: SearchHit[]; hasMore: boolean; regionApplied: boolean }> {
     // 浏览排序（方案 A）：pin（官方入口）> 知名度(popularity_score) >
     // 编辑精选(featured) > 热度(trend_score) > 手工序(sort) > id 决胜。
     // popularity 为 0（未评估）时自然退化为 featured/trend/sort 旧序，
@@ -1623,7 +1650,7 @@ export class SearchEngine {
         wheres.push(`category_id IN (${[...ids].map(() => "?").join(",")})`);
         params.push(...ids);
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, regionApplied: false };
       }
     }
 
@@ -1641,7 +1668,7 @@ export class SearchEngine {
           params.push(...ids);
         }
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, regionApplied: false };
       }
     }
 
@@ -1652,7 +1679,7 @@ export class SearchEngine {
         wheres.push('id IN (' + [...ids].map(() => "?").join(",") + ')');
         params.push(...ids);
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, regionApplied: false };
       }
     }
 
@@ -1662,25 +1689,103 @@ export class SearchEngine {
         wheres.push(`id IN (${[...ids].map(() => "?").join(",")})`);
         params.push(...ids);
       } else {
-        return { hits: [], hasMore: false };
+        return { hits: [], hasMore: false, regionApplied: false };
       }
     }
 
     // D1#4 纯排除词 browse 同样过滤（谓词与 postFilter 同口径）。
     for (const term of q.excludedTerms ?? []) { const like = containsLike(term.toLowerCase()); wheres.push(EXCLUDED_TERM_SQL); params.push(like, like, like); }
 
-    // 多取 1 条 = hasMore 探针；browse 是排行榜而非 RRF，offset 直接下推 SQL
-    params.push(limit + 1, offset);
+    // SQL ORDER BY 保持与 sites_browse_idx_v2 严格一致（browse-index 守卫）：
+    // 地区优先启用时只在有界窗口内做内存稳定重排，不改索引键、不扫全表。
+    const useRegion = regionCtx.mode !== "none";
+    const useWindow = useRegion && offset <= 440;
+    const queryLimit = useWindow ? Math.min(offset + limit + 60, 500) : limit + 1;
+    const queryOffset = useWindow ? 0 : offset;
+    params.push(queryLimit, queryOffset);
     const rows = await this.rawRows(
       `SELECT id, url, title, description, category_id AS categoryid,
               pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
+              ${useRegion ? ", popularity_pin AS popularitypin, popularity_score AS popularityscore, featured, trend_score AS trendscore, sort" : ""}
          FROM sites WHERE ${wheres.join(" AND ")}
         ORDER BY popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC, id ASC LIMIT ? OFFSET ?`,
       params,
     );
-    const hasMore = rows.length > limit;
-    const page = hasMore ? rows.slice(0, limit) : rows;
-    return { hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })), hasMore };
+    if (!useRegion) {
+      const hasMore = rows.length > limit;
+      const page = hasMore ? rows.slice(0, limit) : rows;
+      return { hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })), hasMore, regionApplied: false };
+    }
+    const langById = await this.loadLanguageFacetsBySiteIds(rows.map((r) => r.id));
+    const reordered = rankSitesByRegion(rows, regionCtx, (r) => {
+      const row = r as typeof r & {
+        popularitypin?: unknown;
+        popularityscore?: unknown;
+        featured?: unknown;
+        trendscore?: unknown;
+        sort?: unknown;
+      };
+      const languages = langById.get(row.id);
+      return {
+        url: row.url,
+        facets: languages ? { language: languages } : undefined,
+        popularityPin: Boolean(row.popularitypin),
+        popularityScore: Number(row.popularityscore ?? 0),
+        featured: Boolean(row.featured),
+        trendScore: Number(row.trendscore ?? 0),
+        sort: Number(row.sort ?? 0),
+      };
+    });
+    const hasMore = useWindow ? queryOffset + rows.length > offset + limit : rows.length > limit;
+    const sliceStart = useWindow ? offset : 0;
+    const page = reordered.slice(sliceStart, sliceStart + limit);
+    return {
+      hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })),
+      hasMore,
+      regionApplied: page.length > 0,
+    };
+  }
+
+  /** 批量加载站点语言分面（供 INT-09 地区优先重排使用；空集直接返回）。 */
+  private async loadLanguageFacetsBySiteIds(ids: string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (ids.length === 0) return out;
+    for (const chunk of chunkList(ids)) {
+      const rows = (await this.rawRows(
+        `SELECT site_id AS siteid, facet_value AS val FROM site_facets WHERE LOWER(facet_key) = 'language' AND site_id IN (${chunk.map(() => "?").join(",")})`,
+        chunk,
+      )) as unknown as Array<{ siteid?: unknown; val?: unknown }>;
+      for (const r of rows) {
+        const sid = String(r.siteid ?? "");
+        const val = String(r.val ?? "").trim().toLowerCase();
+        if (!sid || !val) continue;
+        let list = out.get(sid);
+        if (!list) { list = []; out.set(sid, list); }
+        if (!list.includes(val)) list.push(val);
+      }
+    }
+    return out;
+  }
+
+  /** 批量加载关键词命中站点的地区信号（url + site_facets.language）。 */
+  private async loadRegionSignals(ids: string[]): Promise<Map<string, RegionSiteSignal>> {
+    const map = new Map<string, RegionSiteSignal>();
+    if (ids.length === 0) return map;
+    const langById = await this.loadLanguageFacetsBySiteIds(ids);
+    for (const chunk of chunkList(ids)) {
+      const rows = await this.rawRows(
+        `SELECT id, url FROM sites WHERE id IN (${chunk.map(() => "?").join(",")}) AND deleted_at IS NULL`,
+        chunk,
+      );
+      for (const r of rows) {
+        const languages = langById.get(r.id);
+        map.set(r.id, {
+          url: r.url,
+          facets: languages ? { language: languages } : undefined,
+        });
+      }
+    }
+    return map;
   }
 
 // 批量取站点的类目与标签，供个性化重排用；空 id 列表直接返回空 Map

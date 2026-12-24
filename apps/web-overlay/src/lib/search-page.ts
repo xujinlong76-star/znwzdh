@@ -238,6 +238,23 @@ function appendFacetParams(params: URLSearchParams, facets?: Record<string, stri
   }
 }
 
+/** 归一化地区参数：仅认合法 ISO-2 大写国家码或 GLOBAL，非法值返回 null。 */
+export function normalizeSearchRegion(raw: string | string[] | undefined | null): string | null {
+  const first = Array.isArray(raw) ? raw[0] : raw
+  if (typeof first !== 'string') return null
+  const val = first.trim().toUpperCase()
+  if (val === 'GLOBAL') return 'GLOBAL'
+  return /^[A-Z]{2}$/.test(val) ? val : null
+}
+
+/** 归一化语言视角参数：仅认 zh / en，非法值返回 null。 */
+export function normalizeSearchLang(raw: string | string[] | undefined | null): 'zh' | 'en' | null {
+  const first = Array.isArray(raw) ? raw[0] : raw
+  if (typeof first !== 'string') return null
+  const val = first.trim().toLowerCase()
+  return val === 'zh' || val === 'en' ? val : null
+}
+
 /** 结果页 URL：第 1 页省略 page，空查询且无标签就是 /search */
 export function searchHref(
   input: {
@@ -255,12 +272,17 @@ export function searchHref(
     nocorrect?: boolean
     /** 内部补查不记账（record=0）：同一次用户搜索的补取不双记 */
     record?: boolean
+    /** INT-09 地区偏好（ISO-2 或 GLOBAL）与语言视角（zh / en） */
+    region?: string | null
+    lang?: 'zh' | 'en' | null
   } = {},
 ): string {
   const q = normalizeSearchQuery(input.q)
   const tag = normalizeSearchTag(input.tag ?? undefined)
   const category = normalizeSearchCategory(input.category ?? undefined)
   const page = normalizeSearchPage(input.page === undefined ? undefined : String(input.page))
+  const region = normalizeSearchRegion(input.region)
+  const lang = normalizeSearchLang(input.lang)
   const params = new URLSearchParams()
   if (q) params.set('q', q)
   if (tag) params.set('tag', tag)
@@ -268,6 +290,8 @@ export function searchHref(
   appendFacetParams(params, input.facets)
   if (page > 1) params.set('page', String(page))
   if (input.nocorrect) params.set('nocorrect', '1')
+  if (region) params.set('region', region)
+  if (lang) params.set('lang', lang)
   const qs = params.toString()
   return qs ? `/search?${qs}` : '/search'
 }
@@ -291,6 +315,9 @@ export function searchApiPath(
     nocorrect?: boolean
     /** 内部补查不记账（record=0）：同一次用户搜索的补取不双记 */
     record?: boolean
+    /** INT-09 地区偏好（ISO-2 或 GLOBAL）与语言视角（zh / en） */
+    region?: string | null
+    lang?: 'zh' | 'en' | null
   } = {},
 ): string {
   const params = new URLSearchParams({
@@ -301,6 +328,10 @@ export function searchApiPath(
   })
   if (opts.nocorrect) params.set('nocorrect', '1')
   if (opts.record === false) params.set('record', '0')
+  const region = normalizeSearchRegion(opts.region)
+  const lang = normalizeSearchLang(opts.lang)
+  if (region) params.set('region', region)
+  if (lang) params.set('lang', lang)
   const normalizedTag = normalizeSearchTag(tag ?? undefined)
   if (normalizedTag) params.set('tag', normalizedTag)
   const category = normalizeSearchCategory(opts.category ?? undefined)

@@ -745,3 +745,14 @@ export function isAdminScope(ctx: AppContext, req: { auth?: { kind?: string; sco
   if (!auth?.scopes?.includes("admin")) return false;
   return true;
 }
+
+/**
+ * status 查询白名单：与 core 的 SiteStatus 取值保持一致。
+ * 非法值按不过滤处理，避免任意字符串透入仓储过滤条件。
+ */
+export const SITE_STATUS_FILTERS = ["active", "pending", "broken", "archived"] as const;
+export function parseStatusFilter(v: unknown): (typeof SITE_STATUS_FILTERS)[number] | undefined {
+  return typeof v === "string" && (SITE_STATUS_FILTERS as readonly string[]).includes(v)
+    ? (v as (typeof SITE_STATUS_FILTERS)[number])
+    : undefined;
+}

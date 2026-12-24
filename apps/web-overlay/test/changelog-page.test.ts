@@ -361,18 +361,20 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
 
   // 富排版守卫（2026-12-24，52 号复核 ISSUES-1）：12-23 /changelog 曾退回约 92KB
   // 简单版（统计卡/里程碑/筛选/搜索全丢），而当时守卫对这些区块零断言、删光仍全绿。
-  // 本组锁四锚点（id + aria-labelledby 配对）+ 搜索框 + 五组标签，任一区块被删/
-  // 简化即变红；已按 R7 在简单版形态（四区块缺失）上证伪会红后才合入。
-  describe('富排版区块守卫（统计卡/里程碑/筛选/搜索/日记，防简单版回归）', () => {
+  // 本组锁五锚点（id + aria-labelledby 配对）+ 搜索框 + 五组标签 + 时间线列表，
+  // 任一区块被删/简化即变红；已按 R7 在简单版形态（区块缺失）与去掉时间线
+  // 锚点形态上证伪会红后才合入（84 号复核残余、94 号规格 §4 补第五锚点）。
+  describe('富排版区块守卫（统计卡/里程碑/筛选/搜索/日记/时间线，防简单版回归）', () => {
     const page = read(PAGE)
     const code = stripComments(page)
 
-    it('四锚点齐全且 id 与 aria-labelledby 各恰一处配对', () => {
+    it('五锚点齐全且 id 与 aria-labelledby 各恰一处配对', () => {
       for (const anchor of [
         'changelog-diary-heading',
         'changelog-stats-heading',
         'changelog-releases-heading',
         'changelog-filter-heading',
+        'changelog-timeline-heading',
       ]) {
         expect(code.match(new RegExp(`id="${anchor}"`, 'g')) ?? [], `${anchor} id 缺失或重复`).toHaveLength(1)
         expect(
@@ -412,6 +414,15 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       expect(code).toContain('搜索更新日志关键词或 commit sha')
       expect(code).toContain('name="q"')
       expect(code).toContain('filterChangelogScope(file,')
+    })
+
+    it('时间线列表区在位（paged.days 逐日渲染 DaySection + 分页导航，防只留空壳标题）', () => {
+      expect(code).toContain('paged.days.map(')
+      expect(code).toContain('<DaySection')
+      expect(code).toContain('aria-label="更新日志分页"')
+      // 动态标题不锁死全文，只锁两分支字面量（带引号，注释/他处文案不能冒充）
+      expect(code).toContain("'最近更新'")
+      expect(code).toContain("'筛选结果'")
     })
 
     it('五组标签真值齐全（新增/修复/优化/安全/其他，顺序冻结）', async () => {

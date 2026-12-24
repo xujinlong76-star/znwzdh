@@ -79,11 +79,16 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function MarketplaceCategoriesPage() {
   const totals = await loadKindTotals()
+  // 与 generateMetadata 同口径：已证空目录时 noindex，BreadcrumbList
+  // 同步不发（Breadcrumbs 契约：noindex 页 jsonLd={false}，#844）；
+  // totals 取不到（降级）保持可索引，JSON-LD 照常。
+  const allEmpty = totals !== null && [...totals.values()].every((total) => total === 0)
 
   return (
     <Container as="main" id="main-content">
       <div className="py-6 sm:py-10 space-y-8">
         <Breadcrumbs
+          jsonLd={!allEmpty}
           items={[
             { label: '首页', path: '/' },
             { label: '插件市场', path: '/marketplace' },

@@ -14,7 +14,7 @@
  *  - POST   /api/me/diagnostics          执行云端账户数据完整性自检与自动修复
  *  - GET    /api/me/plugins              聚合当前用户的已安装插件、星标插件与已发表插件评价
  *  - POST   /api/me/import               合并式导入备份：收藏夹/收藏去重复用，搜索历史按上限分批并申报截断
- *  - POST   /api/me/prune                按域精细化清理云端个人数据（历史/事件画像/金库/CRDT/AI配置）
+ *  - POST   /api/me/prune                按域精细化清理云端个人数据（历史/事件画像/金库/CRDT/AI配置/追剧）
  *  - GET    /api/me/export               导出全部个人数据（JSON）
  *  - GET    /api/me/export/bookmarks.html 导出浏览器标准 Netscape 书签（HTML）
  *  - GET    /api/me/activity             我的操作记录
@@ -1203,9 +1203,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
       const schema = z.object({
         domains: z
-          .array(z.enum(["search_history", "events_profile", "vault", "crdt", "llm_config"]))
+          .array(z.enum(["search_history", "events_profile", "vault", "crdt", "llm_config", "watchlist"]))
           .min(1)
-          .max(5),
+          .max(6),
       });
 
       const parsed = schema.safeParse(req.body ?? {});
@@ -1235,6 +1235,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
             "DELETE FROM user_vault_sync WHERE user_id = ?",
             ["crdt:" + canonical],
           );
+        } else if (domain === "watchlist") {
+          // 清除触发点（209 单 B 预实施）：同事务软删追剧条目 + 物理删
+          // 集数基线 + 审计；「清全部个性化」从此真清追剧云端。epoch+1
+          // 防离线回灌待 243 的 clear_epoch 列合入后接线，在此之前不
+          // 宣称防复活。收藏域独立，清追剧不清收藏、反之亦然。
+          const cleared = await ctx.repo.clearWatchlist(canonical, { ip: req.ip, via: "prune" });
+          pruned.watchlist = cleared.removed;
+          pruned.watchlist_check_states = cleared.checkStatesRemoved;
         } else if (domain === "llm_config") {
           pruned.llm_config = await ctx.repo.runCount(
             "DELETE FROM user_llm_configs WHERE identity = ?",
@@ -1817,6 +1825,11 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           at: z.number().optional(),
         })).max(500),
         since: z.number().optional(),
+        // clearEpoch（209 单 B 预实施，线形按 243 收藏契约预留）：可选，
+        // 旧客户端不带视为 0；结构非法整批 400，与结构字段同口径，不让
+        // 脏代际静默降级成 0。243 的 clear_epoch 列合入前服务端未启用
+        // 门控（响应恒 0），接线后旧代际整批拒绝、pull 照常。
+        clearEpoch: z.number().int().min(0).max(1_000_000_000).optional(),
         // 3d 分页：传 limit 或 cursor 才进入分页模式；不传 = 旧协议全量返回
         limit: z.number().int().min(1).max(5000).optional(),
         cursor: z.string().max(4096).optional(),
@@ -1849,7 +1862,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           ? { limit: parsed.data.limit, cursor: parsed.data.cursor }
           : undefined;
       try {
-        applied = await ctx.repo.applyWatchOps(canonical, ops);
+        applied = await ctx.repo.applyWatchOps(canonical, ops, parsed.data.clearEpoch ?? 0);
         slice = await ctx.repo.listWatchSince(canonical, parsed.data.since ?? 0, page);
       } catch (err) {
         if (err instanceof InvalidKeysetCursorError) {
@@ -1886,6 +1899,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         applied: applied.applied,
         // 3c：被钳进 [now−30d, now+5min] 的 op 数，客户端据此校时
         clampedOps: applied.clampedOps,
+        // 恒带当前代际（含 pull-only）：新客户端学习 epoch 的唯一通道；
+        // 243 合入接线前恒 0 / epochRejected 恒 0（未启用门控，见
+        // applyWatchOps 注释），接线后 epochRejected>0 = 整批旧代际
+        // ops 被拒，客户端须丢弃本地队列全量重拉（单 C）、不得自动重推。
+        clearEpoch: applied.clearEpoch,
+        epochRejected: applied.epochRejected,
         version: page ? slice.version : Math.max(applied.version, slice.version),
         hasMore: slice.hasMore,
         nextCursor: slice.nextCursor,

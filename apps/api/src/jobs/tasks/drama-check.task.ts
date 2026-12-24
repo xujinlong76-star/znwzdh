@@ -219,6 +219,15 @@ export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDe
  summary.guarded.push({ title: drama.title, dramaKey, userId, from: prevEpisode, to: latest});
  continue;
 }
+ // 回退护栏（209 单 B）：资料站集数变小同样是口径变化信号——基线跟随
+ // 新值（后续真增长才有可比基线），但不通知、last_error 留痕待复核，
+ // 不许静默清错冒充无事发生，更不断言「已更新/更新至第 N 集」。
+ if (prevEpisode!== null && latest < prevEpisode) {
+ const reason = `集数回退 ${prevEpisode}→${latest} 集，疑似资料站口径变化，只记基线未通知，待人工复核`;
+ await ctx.repo.upsertDramaCheckState(userId, dramaKey, { latestEpisode: latest, lastCheckedAt: now, lastError: reason}, now);
+ summary.guarded.push({ title: drama.title, dramaKey, userId, from: prevEpisode, to: latest});
+ continue;
+}
  const shouldNotify = remind && prevEpisode!== null && latest > prevEpisode;
  await ctx.repo.upsertDramaCheckState(userId, dramaKey, { latestEpisode: latest, lastCheckedAt: now, lastError: null}, now);
  if (shouldNotify) {

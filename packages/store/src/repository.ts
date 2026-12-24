@@ -1211,9 +1211,14 @@ async savedPluginEmbeddings(filter?: {
     return watchlistRepo.listWatchSince(this, userId, since, page);
   }
 
-  /** 批量应用客户端追剧 ops（与收藏同一套 LWW + 墓碑协议；3c：回传被钳制的 op 数） */
-  async applyWatchOps(userId: string, ops: watchlistRepo.WatchOp[]): Promise<{ applied: number; version: number; clampedOps: number }> {
-    return watchlistRepo.applyWatchOps(this, userId, ops);
+  /** 批量应用客户端追剧 ops（与收藏同一套 LWW + 墓碑协议；3c：回传被钳制的 op 数；209 单 B 预留 clearEpoch 线形，门控待 243 合入） */
+  async applyWatchOps(userId: string, ops: watchlistRepo.WatchOp[], requestClearEpoch = 0): Promise<{ applied: number; version: number; clampedOps: number; clearEpoch: number; epochRejected: number }> {
+    return watchlistRepo.applyWatchOps(this, userId, ops, requestClearEpoch);
+  }
+
+  /** 清空云端追剧（209 单 B：软删墓碑 + 删集数基线 + 审计同事务）；epoch 递增待 243 合入接线。 */
+  async clearWatchlist(userId: string, audit?: { ip?: string | undefined; via: string }): Promise<watchlistRepo.ClearWatchlistResult> {
+    return watchlistRepo.clearWatchlist(this, userId, audit);
   }
 
 /** 软删某用户的全部追剧条目，返回删除数。 */

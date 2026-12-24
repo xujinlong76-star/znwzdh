@@ -106,7 +106,16 @@ export async function applyWatchOps(
   repo: Repository,
   userId: string,
   ops: WatchOp[],
-): Promise<{ applied: number; version: number; clampedOps: number }> {
+  // 请求携带的清除代际（209 单 B 预实施）：线形按 243 收藏 clear_epoch
+  // 契约预留，旧客户端不带 = 0。243 的 user_sync_state.clear_epoch 列
+  // 合入前本域未启用门控：不比对、不拒绝，响应恒回 clearEpoch=0 /
+  // epochRejected=0；243 合入后在此同事务比对 domain='watchlist' 行，
+  // 旧代际整批拒绝（epochRejected=ops 数）、pull 照常，与收藏同法。
+  // 在此之前离线旧设备仍可能以清除后时间戳 LWW 复活，缺口如实登记，
+  // 客户端不得据恒 0 值做丢弃本地队列的决策。
+  requestClearEpoch = 0,
+): Promise<{ applied: number; version: number; clampedOps: number; clearEpoch: number; epochRejected: number }> {
+  void requestClearEpoch;
   return repo.withTransaction(async () => {
     let applied = 0;
     let clampedOps = 0;
@@ -231,17 +240,56 @@ export async function applyWatchOps(
     }
 
     const version = await currentVersion(repo, userId, 0);
-    return { applied, version, clampedOps };
+    return { applied, version, clampedOps, clearEpoch: 0, epochRejected: 0 };
   });
 }
 
-/** 清空云端追剧清单（供数据管理域调用）；软删墓碑供其它端同步删除 */
+export interface ClearWatchlistResult {
+  removed: number;
+  checkStatesRemoved: number;
+}
+
+/**
+ * 清空云端追剧清单（209 单 B 预实施，prune watchlist 域触发点）：
+ * 同一事务内条目全软删墓碑（供其它端增量同步删除）+ drama_check_states
+ * 物理删（集数基线是个人数据，「已清除」后不留云端残留、也不再参与
+ * 通知比对）+ 审计（auditStrict，与清除原子提交）。收藏域不触碰，
+ * 两域清除互不影响、文案逐域列明（209 §3）。
+ * epoch+1 同事务递增待 243 的 clear_epoch 列合入后接线（domain=
+ * 'watchlist' 独立行）；在此之前本清除不防离线旧设备 LWW 回灌，
+ * 不得对外宣称防复活已生效。本地 localStorage 由前端自行处理（单 C）。
+ */
+export async function clearWatchlist(
+  repo: Repository,
+  userId: string,
+  audit?: { ip?: string | undefined; via: string },
+): Promise<ClearWatchlistResult> {
+  return repo.withTransaction(async () => {
+    const now = Date.now();
+    const removed = await repo.runCount(
+      "UPDATE watch_entries SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL",
+      [now, now, userId],
+    );
+    const checkStatesRemoved = await repo.runCount(
+      "DELETE FROM drama_check_states WHERE user_id = ?",
+      [userId],
+    );
+    await repo.auditStrict({
+      ip: audit?.ip,
+      actor: userId,
+      actorKind: "user",
+      action: "user.watchlist_clear",
+      target: userId,
+      diff: { via: audit?.via ?? "clear", removed, checkStatesRemoved },
+    });
+    return { removed, checkStatesRemoved };
+  });
+}
+
+/** 清空云端追剧清单（旧门面兼容）；软删墓碑供其它端同步删除 */
 export async function clearWatchEntries(repo: Repository, userId: string): Promise<number> {
-  const now = Date.now();
-  return repo.runCount(
-    "UPDATE watch_entries SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL",
-    [now, now, userId],
-  );
+  const { removed } = await clearWatchlist(repo, userId, { via: "clear" });
+  return removed;
 }
 
 export { parseWatchCadence };

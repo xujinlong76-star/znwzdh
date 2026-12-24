@@ -236,6 +236,23 @@ describe("handleDramaUpdateCheck", () => {
  expect(state?.lastError).toBeNull();
 });
 
+ it("集数回退（资料站口径变化）只记基线+last_error 留痕、不通知，不断言已更新", async () => {
+ const user = "drama-test-shrink";
+ const d = drama();
+ await followDrama(user, d);
+ await ctx.repo.upsertDramaCheckState(user, dramaKeyFor(d.platformSiteId, d.title), { latestEpisode: 70, lastCheckedAt: NOW - 1000, lastError: null}, NOW - 1000);
+ const { impl} = fakeFetch(new Map([[RANK_URL, { status: 200, body: rankHtml("为白月光弃我，孟小姐离婚不回头", 65)}]]));
+ await handleDramaUpdateCheck(ctx, { fetchImpl: impl, dramas: [d], now: () => NOW});
+ expect(await outboxFor(user)).toHaveLength(0);
+ const state = await ctx.repo.getDramaCheckState(user, dramaKeyFor(d.platformSiteId, d.title));
+ // 基线跟随资料站新值（后续真增长才有可比基线），但回退须留痕待复核，
+ // 不许静默清 last_error 冒充无事发生（209 单 B 通知触发守卫）。
+ expect(state?.latestEpisode).toBe(65);
+ expect(state?.lastError).toContain("回退");
+ expect(state?.lastError).toContain("70");
+ expect(state?.lastError).toContain("65");
+});
+
  it("抓取失败保旧值、记 last_error、不通知、整轮继续", async () => {
  const user = "drama-test-fail";
  const d = drama();

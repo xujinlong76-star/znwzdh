@@ -531,6 +531,9 @@ export async function importUserData(
   }
 
   // 9. 恢复追剧清单（走 applyWatchOps upsert：墓碑语义/上限校验与正常写入一致）
+  // 显式批量写路径标注（209 单 B）：导入是用户显式动作，现以 epoch=0
+  // 预留线形应用；243 clear_epoch 门控接线后，此处须带当前 epoch 或
+  // 走确认流程，防清除后旧备份全量复活，不得静默绕过门控。
   const watchItems = payload.watchEntries ?? [];
   if (watchItems.length > 0) {
     const existingWatch = await repo.listWatchEntries(identity);

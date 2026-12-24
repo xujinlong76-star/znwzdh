@@ -307,7 +307,7 @@ export function SiteCard({
         {/* 底部通栏操作区（位置由组件统一）：覆盖层式贴底全宽，容器不吞点击，
             按钮可见性/pointer-events 规则由调用方内容自管（悬浮渐隐或触屏常显）。 */}
         {actionBar ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">{actionBar}</div>
+          <div className="pointer-events-none relative z-10 mt-2 -mx-[var(--density-card-padding,0.5rem)] -mb-[var(--density-card-padding,0.5rem)] pointer-fine:absolute pointer-fine:inset-x-0 pointer-fine:bottom-0 pointer-fine:z-20 pointer-fine:m-0">{actionBar}</div>
         ) : null}
         {decorations ? (
           <div className="pointer-events-none absolute inset-0 z-10">{decorations}</div>
@@ -343,7 +343,7 @@ export function SiteCard({
             <span className="min-w-0 flex-1">
               <span className={cn(TITLE.row, titleClassName)} title={title}>{title}</span>
               {description ? <span className={DESC.row}>{description}</span> : null}
-              {meta ? <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{meta}</span> : null}
+              {meta ? <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{meta}</span> : null}
             </span>
           </Link>
         ) : (
@@ -352,7 +352,7 @@ export function SiteCard({
             <span className="min-w-0 flex-1">
               <span className={cn(TITLE.row, titleClassName)} title={title}>{title}</span>
               {description ? <span className={DESC.row}>{description}</span> : null}
-              {meta ? <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{meta}</span> : null}
+              {meta ? <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{meta}</span> : null}
             </span>
           </span>
         )}

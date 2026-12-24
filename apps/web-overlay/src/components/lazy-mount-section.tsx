@@ -208,7 +208,7 @@ export function LazySectionPlaceholder({
               el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
             })
           }}
-          className="inline-flex items-center gap-1 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary cursor-pointer shrink-0"
+          className="inline-flex min-h-11 sm:min-h-0 items-center gap-1 rounded-lg border border-border/70 bg-background/80 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary cursor-pointer shrink-0"
         >
           <ChevronDown className="w-3.5 h-3.5" />
           <span>滚动加载该分类</span>

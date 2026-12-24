@@ -1149,6 +1149,42 @@ img {
   border-radius: 0 !important;
 }
 
+/* 移动端 390px 全局触控 >=44px 与防右缘浮标压卡兜底（单4，2026-12-24）。 */
+@media (max-width: 639px) {
+  footer nav a,
+  footer button[type="submit"],
+  footer input[type="email"] {
+    min-height: 2.75rem;
+  }
+  main nav[aria-label*="分页"] a {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  nav[aria-label="面包屑"] a {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  main nav[aria-label="站内目录"] a {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+  }
+  [data-testid="similar-sites-explorer"] button:not([data-chart-bar="true"]),
+  [data-testid="similar-sites-explorer"] select {
+    min-height: 2.75rem;
+  }
+  #xiaomaomao .xm-tab,
+  button.xm-tab {
+    display: none !important;
+  }
+}
+
 /* 详情页官网子站快捷入口（2026-12-24 谷歌88样板 + 百度13同步，九类导航与悬停/点按说明弹窗）：
    类串收敛进 CSS，SSR 增量预算 ≤30KB / DOM ≤400（连同谷歌全量 88 条均守住，见 site-sub-links.test.ts）。
    直角、悬停明显、域名走 ::after 省节点、弹窗仅用语义 token 兼容深浅双风格。 */

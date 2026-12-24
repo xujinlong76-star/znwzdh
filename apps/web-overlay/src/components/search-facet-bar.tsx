@@ -136,7 +136,7 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
             type="button"
             onClick={() => setMobileExpanded((v) => !v)}
             aria-expanded={mobileExpanded}
-            className="inline-flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
+            className="inline-flex min-h-11 sm:min-h-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2.5 sm:px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
           >
             {mobileExpanded ? '收起' : '展开'}
             <ChevronDown className={cn('h-3 w-3 transition-transform', mobileExpanded && 'rotate-180')} aria-hidden />

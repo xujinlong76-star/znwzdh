@@ -560,7 +560,7 @@ export async function CategoryBoard({
           {/* 分类页此前没有任何搜索入口，却在「翻不到更后面」的提示里让用户
               「用页内搜索」——指着一个不存在的控件。这里挂全站搜索面板：
               分类翻页有深度上限，搜索是唯一能真正找到长尾站点的路径。 */}
-          <SearchPalette placeholder="没找到想要的？搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
+          <SearchPalette placeholder="搜索全部站点（中文/拼音）" />
 
           {origin && indexable ? (
             // 根页的结构化数据列**子分类页**（它是目录，不是终点）；
@@ -625,7 +625,7 @@ export async function CategoryBoard({
           <section
             data-testid="category-related-plugins"
             aria-label="相关插件"
-            className="flex flex-row items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
+            className="flex flex-col items-stretch sm:flex-row sm:items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="min-w-0">
@@ -637,12 +637,12 @@ export async function CategoryBoard({
                 </span>
               </span>
             </div>
-            {/* 移动端首屏（P0-2）：动作列竖排贴右，卡高 94→~68；sm 起横排 */}
-            <div className="flex flex-col items-end gap-1 shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            {/* 移动端首屏（P0-2）：动作列铺满换行，不挤撞右缘浮标；sm 起横排 */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0 sm:gap-3">
               {relatedPlugin && href ? (
                 <Link
                   href={href}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
+                  className="inline-flex min-h-11 sm:min-h-0 items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
                 >
                   <span>在插件市场搜「{relatedPlugin.queryLabel}」</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -650,7 +650,7 @@ export async function CategoryBoard({
               ) : null}
               <Link
                 href={MARKETPLACE_CATEGORIES_PATH}
-                className="text-primary hover:underline"
+                className="inline-flex min-h-11 sm:min-h-0 items-center text-primary hover:underline"
               >
                 按分类浏览插件
               </Link>
@@ -720,7 +720,7 @@ export async function CategoryBoard({
                   >
                     {/* 行卡图标 24→32（同行设计 P0-5）：32×32 圆角 8 muted/40 底，favicon 24px 居中，
                         无图时首字母徽标 14px；行高由文字两行决定，图标盒不撑高行卡 */}
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40 dark:bg-zinc-200/90">
                       <SiteFavicon
                         title={site.title}
                         url={site.url}

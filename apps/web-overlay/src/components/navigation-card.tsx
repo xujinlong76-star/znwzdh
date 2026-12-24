@@ -1138,7 +1138,7 @@ export function SiteCardBody({
         }
         actionBar={
           isEditingLayout ? undefined : (
-            <div className="nav-card-actionbar absolute bottom-0 left-0 right-0 z-10 flex items-center gap-0.5 px-1.5 pt-1.5 pb-1 bg-card/98 dark:bg-card/95 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-border before:to-transparent transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
+            <div className="nav-card-actionbar absolute bottom-0 left-0 right-0 z-10 flex items-center gap-0.5 px-1.5 pt-1.5 pb-1 bg-secondary border-t border-border transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
               <span className="flex flex-1 items-center gap-0.5">
                 {renderDragControls('h-11 w-11 rounded-lg')}
                 <Button
@@ -1450,7 +1450,7 @@ export function SiteCardBody({
             actionBar={
               isEditingLayout || (!engaged && !isCoarsePointer) ? undefined : (
               <div
-                className="nav-card-actionbar flex items-center gap-0.5 px-1.5 pt-1.5 pb-1 bg-card/98 dark:bg-card/95 before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-border before:to-transparent transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
+                className="nav-card-actionbar flex items-center gap-0.5 px-1.5 pt-1.5 pb-1 bg-secondary border-t border-border transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
               >
                 <span className="flex flex-1 items-center gap-0.5">
                 {renderDragControls('h-11 w-11 rounded-lg')}

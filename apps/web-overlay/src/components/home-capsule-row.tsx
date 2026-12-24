@@ -174,12 +174,12 @@ export function HomeCapsuleRow({
 
   return (
     <>
-      {/* P2-5 移动端首屏瘦身融合（<md）：品牌主标题与工作区/快捷下拉合为单行，立省 ~48px */}
+      {/* P2-5 移动端首屏瘦身融合（<md）：保留 sr-only 语义标题避免与顶栏品牌重复，工作区与快捷坞单行居中 */}
       <div className="flex min-w-0 items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
-        <p role="heading" aria-level={1} className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-foreground">
+        <p role="heading" aria-level={1} className="sr-only">
           58q8导航
         </p>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex w-full shrink-0 items-center justify-between gap-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button

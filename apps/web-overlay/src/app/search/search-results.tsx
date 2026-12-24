@@ -94,7 +94,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
     <>
       {segments.map((seg, i) =>
         seg.hit ? (
-          <mark key={i} className="rounded-sm bg-primary/15 px-0.5 text-foreground">
+          <mark key={i} className="rounded-sm bg-primary/15 px-0 text-foreground">
             {seg.text}
           </mark>
         ) : (
@@ -243,7 +243,7 @@ export function ResultRow({
               // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），
               // 读屏与自动化按完整标题定位都会落空；aria-label 钉死完整标题。
               aria-label={site.title}
-              className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+              className="inline-block min-h-6 max-w-full truncate align-middle leading-6 text-sm font-semibold text-foreground hover:text-primary hover:underline"
             >
               <Highlight text={site.title} query={q} />
             </Link>
@@ -674,7 +674,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
               <Link
                 href={pluginDetailHref(plugin.slug, plugin.status)}
                 title={plugin.name}
-                className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                className="inline-block min-h-6 max-w-full truncate align-middle leading-6 text-sm font-semibold text-foreground hover:text-primary hover:underline"
               >
                 <Highlight text={plugin.name} query={q} />
               </Link>
@@ -978,7 +978,7 @@ export function SearchResults({
               )}
               <button
                 type="submit"
-                className="h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                className="h-11 sm:h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 搜索
               </button>

@@ -364,7 +364,7 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={() => setMobileExpanded(true)}
             aria-expanded={false}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-0 shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2.5 sm:px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
           >
             筛选
             <ChevronDown className="h-3 w-3" aria-hidden />

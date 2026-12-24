@@ -333,7 +333,7 @@ describe("S1 首页迁移槽位（2026-11-26 施工单 P0-1 §3）", () => {
       }),
     );
     expect(html).toContain("底栏占位");
-    expect(src).toContain("pointer-events-none absolute inset-x-0 bottom-0 z-10");
+    expect(src).toContain("pointer-fine:absolute pointer-fine:inset-x-0 pointer-fine:bottom-0");
     expect(html.indexOf("底栏站")).toBeLessThan(html.indexOf("底栏占位"));
   });
 

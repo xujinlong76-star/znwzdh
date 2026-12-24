@@ -633,7 +633,7 @@ export function PluginMarketBoard({
             <div
               role="group"
               aria-label="市场操作"
-              className="flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent_100%)] pr-4 sm:pr-0"
+              className="grid grid-cols-2 gap-2 shrink-0 sm:grid-cols-3"
             >
               <Button asChild size="sm" variant="outline" className={`h-8 gap-1.5 text-xs justify-center shrink-0 ${HERO_BUTTON_FOCUS_VISIBLE}`}>
                 <Link href="/marketplace/installed">

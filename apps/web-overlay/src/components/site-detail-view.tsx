@@ -708,7 +708,7 @@ export function SiteDetailView({
                     type="button"
                     onClick={handleLivePing}
                     disabled={pinging}
-                    className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="inline-flex min-h-11 sm:min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
                     title="点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟"
                   >
                     {pinging ? (
@@ -771,7 +771,7 @@ export function SiteDetailView({
                         : '复制链接'
                   }
                   className={cn(
-                    'text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
+                    'inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
                     copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
                   )}
                 >
@@ -856,7 +856,7 @@ export function SiteDetailView({
                   「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
                   （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
                   改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
-              <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
+              <Button asChild size="sm" className="h-11 sm:h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
                 <a
                   href={safeHref(site.url)}
                   target="_blank"
@@ -872,7 +872,7 @@ export function SiteDetailView({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyMarkdown}
-                className="h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
+                className="h-11 sm:h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
                 title="复制为 Markdown 引用格式：[标题](网址) - 简介"
                 aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
               >
@@ -898,7 +898,7 @@ export function SiteDetailView({
                 variant="ghost"
                 size="sm"
                 onClick={() => openReportDialog()}
-                className="h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
+                className="h-11 sm:h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
                 aria-label="报告本站信息有误"
               >
                 <Flag className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1195,7 +1195,7 @@ export function SiteDetailView({
               <button
                 type="button"
                 onClick={scrollToRelated}
-                className="inline-block min-h-6 py-0.5 text-primary hover:underline"
+                className="inline-flex min-h-11 sm:min-h-6 items-center py-0.5 text-primary hover:underline"
                 title="去相关站点区勾选同类站点，横向对比（不用登录）"
               >
                 可横向对比
@@ -1290,7 +1290,7 @@ export function SiteDetailView({
                               ? '已加入对比，点击取消'
                               : '加入对比（不用登录）'
                           }
-                          className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
                         >
                           {comparePicked.includes(alt.targetSiteId) ? (
                             <CheckSquare className="w-4 h-4 text-primary" />
@@ -1379,7 +1379,7 @@ export function SiteDetailView({
                             ? '已加入对比，点击取消'
                             : '加入对比（不用登录）'
                         }
-                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                        className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
                       >
                         {comparePicked.includes(alt.id) ? (
                           <CheckSquare className="w-4 h-4 text-primary" />
@@ -1582,7 +1582,7 @@ export function SiteDetailView({
                         title={
                           comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比（不用登录）'
                         }
-                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
+                        className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
                       >
                         {comparePicked.includes(s.id) ? (
                           <CheckSquare className="w-4 h-4 text-primary" />

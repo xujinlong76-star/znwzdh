@@ -52,10 +52,15 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
       expect(e.evidence ?? '', e.title).toContain('Deploy #340')
     }
   })
-  it('仅本收尾条目未上线（进行中），其余全已上线', () => {
+  it('部署回读收尾已上线；12-24 补录 30 条未上线项如实标注', () => {
+    // 2026-12-24 补录：收尾条目随 PR #1460 合入并已上线改实；
+    // 同日补录 30 条（已合并未部署 8 + 进行中 22）不得写成已上线。
+    const closing = all.find((e) => e.title.includes('部署回读收尾'))
+    expect(closing?.status).toBe('已上线')
+    expect(closing?.evidence ?? '').toContain('PR #1460')
     const pending = all.filter((e) => e.status !== '已上线')
-    expect(pending).toHaveLength(1)
-    expect(pending[0].title).toContain('部署回读收尾')
-    expect(pending[0].status).toBe('进行中')
+    expect(pending).toHaveLength(30)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(8)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(22)
   })
 })

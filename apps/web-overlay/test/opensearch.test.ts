@@ -26,6 +26,24 @@ describe('OpenSearch 描述', () => {
     expect(buildOpenSearchXml('https://www.58q8.com', '  ')).toContain('<ShortName>58q8</ShortName>')
   })
 
+  it('ShortName 限 16 字：超长品牌回退 58q8，恰 16 字保留，Description 保留全称', () => {
+    // OpenSearch 1.1 规范 ShortName 须 ≤16 字符；basic.title 上限
+    // 120 字，完整标题作品牌时超限会让浏览器拒绝注册搜索引擎。
+    const longBrand = '58q8网址导航 - AI工具与网址大全'
+    expect([...longBrand].length).toBeGreaterThan(16)
+    const xml = buildOpenSearchXml('https://www.58q8.com', longBrand)
+    expect(xml).toContain('<ShortName>58q8</ShortName>')
+    expect(xml).toContain(`<Description>${longBrand} 站内搜索`)
+    const exact16 = '1234567890123456'
+    expect(buildOpenSearchXml('https://www.58q8.com', exact16)).toContain(
+      `<ShortName>${exact16}</ShortName>`,
+    )
+    const over17 = '12345678901234567'
+    expect(buildOpenSearchXml('https://www.58q8.com', over17)).toContain(
+      '<ShortName>58q8</ShortName>',
+    )
+  })
+
   it('路由只读配置 origin（缺配置 503）且 layout 有 rel=search 发现链接', () => {
     const route = fs.readFileSync(
       path.resolve(HERE, '..', 'src', 'app', 'opensearch.xml', 'route.ts'),

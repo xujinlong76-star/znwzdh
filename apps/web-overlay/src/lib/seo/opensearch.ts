@@ -9,12 +9,16 @@ import { escapeXml } from './feed'
  */
 export function buildOpenSearchXml(origin: string, brand: string): string {
   const base = origin.replace(/\/+$/, '')
-  const name = brand.trim() || '58q8'
+  const brandName = brand.trim() || '58q8'
+  // OpenSearch 1.1 规范 ShortName 须 ≤16 字符；basic.title 上限
+  // 120 字，完整标题作品牌会超限致浏览器拒绝注册，故超限回退
+  // 短名（Description 无此限，仍保留品牌全称）。
+  const name = [...brandName].length > 16 ? '58q8' : brandName
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">',
     `  <ShortName>${escapeXml(name)}</ShortName>`,
-    `  <Description>${escapeXml(`${name} 站内搜索：AI 工具与网址导航`)}</Description>`,
+    `  <Description>${escapeXml(`${brandName} 站内搜索：AI 工具与网址导航`)}</Description>`,
     '  <InputEncoding>UTF-8</InputEncoding>',
     `  <Image width="16" height="16" type="image/x-icon">${escapeXml(`${base}/favicon.ico`)}</Image>`,
     `  <Url type="text/html" template="${escapeXml(`${base}/search?q={searchTerms}`)}"/>`,

@@ -23,7 +23,8 @@
  */
 
 import type { LocalFavorite } from '@/hooks/useFavorites'
-import type { LocalFolder } from './favorites-folders'
+import { LOCAL_FOLDERS_STORAGE_KEY, parseLocalFolders, type LocalFolder } from './favorites-folders'
+import { readRaw } from './browser-storage'
 
 /** 回滚快照的独立 IndexedDB 库（参照 `favorites-sync-outbox.ts` 的独立库模式，勿混用同一库） */
 export const IMPORT_ROLLBACK_DB_NAME = 'navhub_import_rollback_v1'
@@ -423,6 +424,19 @@ export async function deleteImportRollbackSnapshot(id: string, deps?: ImportRoll
 /* ==========================================================================
  * 落库前入口：抓快照 → 委托提供方 / 持久化基线；无快照不落库
  * ========================================================================== */
+
+/**
+ * 导入前读当前文件夹：读不出来返回 null，调用方按「快照建不出来」拦住落库。
+ * （parseLocalFolders 本身不抛：损坏的夹子列表按空处理；这里只防 getItem 抛错。）
+ * 原私有于 bookmark-importer.tsx，PR1 抽出供统一入口与主链共用，逻辑逐字等价。
+ */
+export function readCurrentFoldersForRollback(): LocalFolder[] | null {
+  try {
+    return parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY))
+  } catch {
+    return null
+  }
+}
 
 /**
  * 导入执行前必须先调的入口（`executeImport` 在任何写入之前调它）。

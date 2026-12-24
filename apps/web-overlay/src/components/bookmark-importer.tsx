@@ -96,6 +96,7 @@ import {
   isImportRollbackProviderAvailable,
   prepareImportRollbackPoint,
   pruneImportRollbackSnapshots,
+  readCurrentFoldersForRollback,
   restoreImportRollbackSnapshot,
   type ImportRollbackPoint,
 } from '@/lib/import-rollback-snapshot'
@@ -877,18 +878,6 @@ export function BookmarkImporter({
       setHealthProbeError('体检请求超时或繁忙，已保留已完成的体检结果。')
     } finally {
       setIsHealthProbing(false)
-    }
-  }
-
-  /**
-   * 导入前读当前文件夹：读不出来返回 null，调用方按「快照建不出来」拦住落库。
-   * （parseLocalFolders 本身不抛：损坏的夹子列表按空处理；这里只防 getItem 抛错。）
-   */
-  const readCurrentFoldersForRollback = (): LocalFolder[] | null => {
-    try {
-      return parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY))
-    } catch {
-      return null
     }
   }
 

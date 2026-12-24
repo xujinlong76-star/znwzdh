@@ -75,10 +75,11 @@ export async function migrateHoverSeoFields(db: MigrationDb): Promise<number> {
     const hover = row.hover_description == null ? copy.hoverDescription : null;
     const seo = row.seo_description == null ? copy.seoDescription : null;
     if (hover == null && seo == null) continue;
+    // 内容补齐同事务 bump updated_at，推进 sitemap lastmod（PR-B 写纪律）。
     await writeRow(
       db,
-      "UPDATE sites SET hover_description = COALESCE(hover_description, ?), seo_description = COALESCE(seo_description, ?) WHERE id = ?",
-      [hover, seo, String(row.id)],
+      "UPDATE sites SET hover_description = COALESCE(hover_description, ?), seo_description = COALESCE(seo_description, ?), updated_at = ? WHERE id = ?",
+      [hover, seo, Date.now(), String(row.id)],
     );
     written += 1;
   }
@@ -100,8 +101,8 @@ export async function rollbackHoverSeoFields(db: MigrationDb): Promise<number> {
     if (!clearHover && !clearSeo) continue;
     await writeRow(
       db,
-      `UPDATE sites SET ${clearHover ? "hover_description = NULL" : "hover_description = hover_description"}, ${clearSeo ? "seo_description = NULL" : "seo_description = seo_description"} WHERE id = ?`,
-      [String(row.id)],
+      `UPDATE sites SET ${clearHover ? "hover_description = NULL" : "hover_description = hover_description"}, ${clearSeo ? "seo_description = NULL" : "seo_description = seo_description"}, updated_at = ? WHERE id = ?`,
+      [Date.now(), String(row.id)],
     );
     cleared += 1;
   }

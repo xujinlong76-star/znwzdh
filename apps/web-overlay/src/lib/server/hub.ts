@@ -103,7 +103,7 @@ export async function hubGet<T>(
     // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
     const load = async (): Promise<T | null> => {
       const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-      if (!res.ok) { void res.body?.cancel().catch(() => {}); return null }
+      if (!res.ok) { void res.body?.cancel().catch(() => { /* 取消失败无碍：连接由运行时回收，早退结果不变 */ }); return null }
       // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
       // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
       const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
@@ -180,8 +180,8 @@ export async function hubGetProbe<T>(
     // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
     const load = async (): Promise<HubProbe<T>> => {
       const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-      if (res.status === 404) { void res.body?.cancel().catch(() => {}); return { status: 'miss' } }
-      if (!res.ok) { void res.body?.cancel().catch(() => {}); return { status: 'failed' } }
+      if (res.status === 404) { void res.body?.cancel().catch(() => { /* 取消失败无碍：连接由运行时回收，早退结果不变 */ }); return { status: 'miss' } }
+      if (!res.ok) { void res.body?.cancel().catch(() => { /* 取消失败无碍：连接由运行时回收，早退结果不变 */ }); return { status: 'failed' } }
       // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
       // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
       const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)

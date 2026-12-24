@@ -32,7 +32,7 @@ import {
 import { formatHotValue, localizeHotLabel } from '@/lib/format-hot-value'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { isBriefFresh } from '@/lib/homepage-slim'
-import { formatFreshness, formatFullTimestamp, formatHotlistSubline, isHotlistCacheExpired, STALE_ESCALATION_MS } from '@/lib/relative-time'
+import { formatFreshness, formatFullTimestamp, formatHotlistSubline, hotlistSourceBadge, isHotlistCacheExpired, shouldFoldHotlistSource, STALE_ESCALATION_MS } from '@/lib/relative-time'
 import BriefWatch from './brief-watch'
 import BriefResurface from './brief-resurface'
 import HotlistFreshness from './hotlist-freshness'
@@ -160,10 +160,34 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
   // 过期旧缓存（≥48h）不再整列展示：828 小时前的知乎榜单挂在「全网
   // 热榜」里会被误读成今日榜单；只报失败、上次成功时间与官方入口。
   const cacheExpired = isHotlistCacheExpired(source.status, source.fetchedAt)
+  // 分源状态徽标（199 B 单）：升级/折叠/过期/暂无数据档位与源名同行
+  // 打标，fresh 与 stale<2h 只靠副行说明、不加徽标噪音（204 G2 口径）。
+  const badge = hotlistSourceBadge(source.status, source.fetchedAt)
+  // stale ≥6h 默认折叠（199 B 单）：旧榜单不再整列占据版面，details
+  // 原生展开、无 JS 依赖；≥48h 走下方过期隐藏分支、不折叠。
+  const foldStale = shouldFoldHotlistSource(source.status, source.fetchedAt)
+  const visibleItems = source.items.slice(0, 30)
+  const itemList = (
+    <ol className="space-y-0.5">
+      {visibleItems.map((item) => (
+        <HotRow key={`${source.id}-${item.rank}`} item={{ ...item, source: source.id, sourceName: source.name, fetchedAt: source.fetchedAt ?? 0 }} />
+      ))}
+    </ol>
+  )
   return (
     <section aria-label={source.name} className="min-w-0 rounded-xl border bg-card p-4">
       <header className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold">{source.name}</h3>
+        <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+          <span className="truncate">{source.name}</span>
+          {badge ? (
+            <span
+              data-hotlist-badge={badge.tier}
+              className="shrink-0 rounded-full bg-pinned/15 px-1.5 py-0.5 text-[10px] font-medium text-pinned-foreground"
+            >
+              {badge.label}
+            </span>
+          ) : null}
+        </h3>
         <a
           href={safeHref(source.homeUrl)}
           target="_blank"
@@ -195,11 +219,16 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           </a>
         </div>
       ) : source.items.length > 0 ? (
-        <ol className="space-y-0.5">
-          {source.items.slice(0, 30).map((item) => (
-            <HotRow key={`${source.id}-${item.rank}`} item={{ ...item, source: source.id, sourceName: source.name, fetchedAt: source.fetchedAt ?? 0 }} />
-          ))}
-        </ol>
+        foldStale ? (
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted-foreground hover:text-foreground">
+              展开旧榜单（{visibleItems.length} 条，{clock ? `本站 ${clock} 抓取` : '抓取时间未知'}）
+            </summary>
+            {itemList}
+          </details>
+        ) : (
+          itemList
+        )
       ) : (
         <div className="py-4 text-center space-y-2">
           <p className="text-xs text-muted-foreground">{hotlistSourceEmptyCopy(source).why}</p>
@@ -242,7 +271,11 @@ export default function BriefPage() {
 
         {/* 今日专注是简报的第一块内容：本机岛，挂载前渲染静态骨架（U-61，
             与终态同高不跳动）、SSR 不带用户数据。
-            放在条件之外——哪怕中枢不可达、简报降级成说明壳，今天的专注也还在。 */}
+            放在条件之外——哪怕中枢不可达、简报降级成说明壳，今天的专注也还在。
+            顺序裁决（199 B 单）：本卡与下方问问收藏卡是 139 六段外的页头
+            附属，登记为有意偏差保留在简报主体前（专注/问答入口优先、
+            降级壳时仍可用），位置由 brief-stale-fold-b 守卫锁定；
+            六段本体顺序（页头→精选→新收录→分源→个性化三岛→历史）已移正。 */}
         <DailyFocus />
 
         {/* 问问我的收藏：只是一张跳转卡片，不在简报页内嵌问答；点进去到 /ask 再问。 */}
@@ -319,8 +352,9 @@ async function BriefBody() {
     }
     return (
       <>
-        <BriefIslands />
         <HotlistSection hotlist={hotlist} />
+        {/* 个性化三岛在分源之后（139 六段定版⑤，199 B 单顺序裁决） */}
+        <BriefIslands />
       </>
     )
   }
@@ -345,8 +379,6 @@ async function BriefBody() {
         </div>
         <p className="text-base leading-relaxed sm:text-lg">{humanizeBriefOpening(brief.opening)}</p>
       </section>
-
-      <BriefIslands />
 
       {brief.hotPicks.length > 0 ? (
         <section aria-label="今日热榜精选">
@@ -412,6 +444,10 @@ async function BriefBody() {
       <Suspense fallback={<Skeleton className="h-64 rounded-xl" aria-hidden />}>
         <HotlistSection />
       </Suspense>
+
+      {/* 个性化三岛（在追/重温/待读）在分源之后、历史时间线之前
+          （139 六段定版⑤；199 B 单裁决：原挂精选之前为顺序偏差，已移正） */}
+      <BriefIslands />
     </>
   )
 }

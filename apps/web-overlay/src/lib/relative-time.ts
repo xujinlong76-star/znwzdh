@@ -24,6 +24,14 @@ export const STALE_ESCALATION_MS = 2 * 60 * 60_000
  */
 export const HOTLIST_CACHE_EXPIRED_MS = 48 * 60 * 60_000
 
+/**
+ * stale 折叠阈值（199 派单包 B 单 = 126 D）：漏掉 ≥ 6 个刷新周期
+ * （每小时一轮）的旧缓存默认折叠、可展开，不再整列占据版面冒充
+ * 今日榜单；≥48h 走过期隐藏（HOTLIST_CACHE_EXPIRED_MS），不折叠。
+ * 边界 6 小时整按折叠算（`>=`，与升级/过期阈值同一口径）。
+ */
+export const STALE_FOLD_MS = 6 * 60 * 60_000
+
 /** stale 源缓存是否已过期到不应再展示条目（ok/empty/无时间不算）。 */
 export function isHotlistCacheExpired(
   status: HotlistSourceStatus,
@@ -141,4 +149,73 @@ export function formatHotlistSubline(
   }
   if (fresh === null) return '暂无数据（等待本站首次抓取）'
   return `本站 ${fresh}更新`
+}
+
+/**
+ * 分源 stale 档位（199 B 单，204 G2 四档定版）：
+ *  - fresh：ok 态，副行「本站 X 更新」，无徽标不折叠；
+ *  - stale-recent：stale 且 <2h，副行暂时失败，无徽标不折叠；
+ *  - stale-escalated：stale 2–6h，副行升级 + 状态徽标，不折叠；
+ *  - stale-folded：stale 6–48h，默认折叠可展开 + 折叠徽标；
+ *  - expired：stale ≥48h，条目隐藏（isHotlistCacheExpired 分支）；
+ *  - stale-unknown：stale 但 fetchedAt 无效，年龄不可证——不折叠、
+ *    不冒充档位，副行已明说「时间未知的缓存」；
+ *  - empty：暂无数据诚实空态 + 徽标。
+ */
+export type HotlistStaleTier =
+  | 'fresh'
+  | 'stale-recent'
+  | 'stale-escalated'
+  | 'stale-folded'
+  | 'expired'
+  | 'stale-unknown'
+  | 'empty'
+
+export function hotlistStaleTier(
+  status: HotlistSourceStatus,
+  fetchedAt: number | null | undefined,
+  now: number = Date.now(),
+): HotlistStaleTier {
+  if (status === 'empty') return 'empty'
+  if (status === 'ok') return 'fresh'
+  if (fetchedAt == null || !Number.isFinite(fetchedAt) || fetchedAt <= 0) return 'stale-unknown'
+  const ageMs = Math.max(0, now - fetchedAt)
+  if (ageMs >= HOTLIST_CACHE_EXPIRED_MS) return 'expired'
+  if (ageMs >= STALE_FOLD_MS) return 'stale-folded'
+  if (ageMs >= STALE_ESCALATION_MS) return 'stale-escalated'
+  return 'stale-recent'
+}
+
+/** ≥6h 且 <48h 的 stale 源默认折叠（过期隐藏与未知年龄不折叠）。 */
+export function shouldFoldHotlistSource(
+  status: HotlistSourceStatus,
+  fetchedAt: number | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  return hotlistStaleTier(status, fetchedAt, now) === 'stale-folded'
+}
+
+/**
+ * 分源状态徽标（与源名同行）：只给需要用户注意的档位打标——
+ * fresh/stale-recent/stale-unknown 由副行如实说明、不加徽标噪音；
+ * 升级/折叠/过期/暂无数据给徽标，文案与副行档位一致不打架。
+ */
+export function hotlistSourceBadge(
+  status: HotlistSourceStatus,
+  fetchedAt: number | null | undefined,
+  now: number = Date.now(),
+): { label: string; tier: HotlistStaleTier } | null {
+  const tier = hotlistStaleTier(status, fetchedAt, now)
+  switch (tier) {
+    case 'stale-escalated':
+      return { label: '数据已过期', tier }
+    case 'stale-folded':
+      return { label: '旧缓存已折叠', tier }
+    case 'expired':
+      return { label: '旧缓存已过期', tier }
+    case 'empty':
+      return { label: '暂无数据', tier }
+    default:
+      return null
+  }
 }

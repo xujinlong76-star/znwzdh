@@ -63,6 +63,7 @@ export async function GET(request: Request) {
     // 与 x-request-id 在搜索入口被丢）；缓存策略维持本层口径，不透传中枢的
     const resHeaders = { ...pickResponseHeaders(res.headers), 'cache-control': 'no-store' };
     if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
       return NextResponse.json(
         { error: 'Search failed', status: res.status },
         { status: res.status, headers: resHeaders },

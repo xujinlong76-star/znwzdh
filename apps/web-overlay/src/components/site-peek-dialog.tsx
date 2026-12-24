@@ -475,7 +475,7 @@ export function SitePeekDialog({
                   )}
                 </DialogTitle>
                 <DialogDescription className="text-xs sm:text-sm text-muted-foreground line-clamp-2 mt-1 leading-relaxed">
-                  {item.description || '无详细描述'}
+                  {item.hoverDescription || item.description || '无详细描述'}
                 </DialogDescription>
               </div>
             </div>

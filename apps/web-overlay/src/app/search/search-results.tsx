@@ -115,6 +115,7 @@ function FailedNotice({ q, page, tag, category, facets }: { q: string; page: num
       <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
       <span>检索服务本次没有响应（不是「没有收录这个站点」）。稍后重试，或先按分类 / 标签浏览。</span>
       <Link
+        rel="nofollow"
         href={searchHref({ q, page, tag, category, facets })}
         className="font-medium underline underline-offset-2 hover:no-underline"
       >
@@ -268,6 +269,7 @@ export function ResultRow({
               // U-112 残留裁决：只丢 q（有意行为，注释在案），分类与分面保留——
               // 站内导航不得静默丢掉用户已设的作用域。
               <Link
+                rel="nofollow"
                 key={tag}
                 href={searchHref({ tag, category, facets })}
                 className="inline-flex min-h-6 items-center rounded bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20"
@@ -447,7 +449,7 @@ function EmptyResults({
           不用翻过 AI 找站 / 待找收藏 / 相关分类四组出口；第 1 页零结果顺序不变。 */}
       {page > 1 ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link href={searchHref({ q, tag, category, facets })} className="text-xs text-primary hover:underline">
+          <Link rel="nofollow" href={searchHref({ q, tag, category, facets })} className="text-xs text-primary hover:underline">
             回到第 1 页
           </Link>
         </div>
@@ -475,7 +477,7 @@ function EmptyResults({
       ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {tag ? (
-          <Link href={searchHref({ q, category, facets })} className="text-xs text-primary hover:underline">
+          <Link rel="nofollow" href={searchHref({ q, category, facets })} className="text-xs text-primary hover:underline">
             去掉标签筛选
           </Link>
         ) : null}
@@ -486,6 +488,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             {suggestions.map((item) => (
               <Link
+                rel="nofollow"
                 key={item}
                 href={searchHref({ q: item, category, facets })}
                 className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
@@ -502,6 +505,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             {popular.map((item) => (
               <Link
+                rel="nofollow"
                 key={item}
                 href={searchHref({ q: item, tag, category, facets })}
                 className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
@@ -715,6 +719,7 @@ function Pagination({
     <nav aria-label="搜索结果分页" className="flex flex-wrap items-center gap-2 pt-2">
       {page > 1 ? (
         <Link
+          rel="nofollow"
           href={searchHref({ q, page: page - 1, tag, category, facets })}
           prefetch
           className={linkClass}
@@ -724,6 +729,7 @@ function Pagination({
       ) : null}
       {pages.map((n) => (
         <Link
+          rel="nofollow"
           key={n}
           href={searchHref({ q, page: n, tag, category, facets })}
           aria-current={n === page ? 'page' : undefined}
@@ -738,6 +744,7 @@ function Pagination({
       ))}
       {hasMore && page < searchMaxPage() ? (
         <Link
+          rel="nofollow"
           href={searchHref({ q, page: page + 1, tag, category, facets })}
           prefetch
           className={linkClass}
@@ -777,6 +784,7 @@ function SearchRelatedTags({
       </span>
       {displayTags.map((t) => (
         <Link
+          rel="nofollow"
           key={t.slug}
           href={searchHref({ q: q || undefined, tag: t.slug, category, facets })}
           className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
@@ -1029,6 +1037,7 @@ export function SearchResults({
                     标签：{tag}
                   </span>
                   <Link
+                    rel="nofollow"
                     href={searchHref({ q, category, facets })}
                     className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
                   >
@@ -1043,6 +1052,7 @@ export function SearchResults({
                     分类：{categoryName}
                   </span>
                   <Link
+                    rel="nofollow"
                     href={searchHref({ q, tag, facets })}
                     aria-label={`去掉分类「${categoryName}」筛选`}
                     className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
@@ -1059,6 +1069,7 @@ export function SearchResults({
                 <>
                   {facetChips.map((chip) => (
                     <Link
+                      rel="nofollow"
                       key={`${chip.key}:${chip.value}`}
                       href={searchHref({ q, tag, category, facets: removeFacetValue(facets, chip.key, chip.value) })}
                       aria-label={`去掉分面「${chip.keyLabel}：${chip.valueLabel}」`}
@@ -1070,6 +1081,7 @@ export function SearchResults({
                     </Link>
                   ))}
                   <Link
+                    rel="nofollow"
                     href={searchHref({ q, tag, category })}
                     className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
                   >
@@ -1096,6 +1108,7 @@ export function SearchResults({
               </span>
               {tag ? (
                 <Link
+                  rel="nofollow"
                   href={searchHref({ q, category, facets })}
                   className="font-medium underline underline-offset-2 hover:no-underline"
                 >
@@ -1176,6 +1189,7 @@ export function SearchResults({
                 >
                   <span>已替你纠正为：</span>
                   <Link
+                    rel="nofollow"
                     href={searchHref({ q: correction.corrected, tag: tagApplied ? tag : null, category, facets })}
                     className="font-bold text-primary underline hover:text-primary/80"
                   >
@@ -1183,6 +1197,7 @@ export function SearchResults({
                   </Link>
                   <span>不是这个？</span>
                   <Link
+                    rel="nofollow"
                     href={searchHref({ q: correction.original, tag: tagApplied ? tag : null, category, facets, nocorrect: true })}
                     className="font-medium text-primary underline underline-offset-2 hover:no-underline"
                   >
@@ -1192,7 +1207,7 @@ export function SearchResults({
               ) : !failed && didYouMean ? (
                 <div className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs text-foreground">
                   <span>您是不是想搜：</span>
-                  <Link href={searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets })} className="font-bold text-primary underline hover:text-primary/80">
+                  <Link rel="nofollow" href={searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets })} className="font-bold text-primary underline hover:text-primary/80">
                     {didYouMean}
                   </Link>
                   <span>？</span>

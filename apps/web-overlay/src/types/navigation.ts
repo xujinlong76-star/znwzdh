@@ -170,6 +170,8 @@ export interface NavigationSubItemRaw {
   href: string
   url?: string
   description?: string
+  /** 卡片悬停/速览长说明；缺省退回 description */
+  hoverDescription?: string
   icon?: string
   useDefaultIcon?: boolean
   enabled: boolean
@@ -240,6 +242,8 @@ export interface NavigationSubItem {
   title: string
   href: string
   description?: string
+  /** 卡片悬停/速览长说明；缺省即无，消费方退回 description，不得直读为恒有 */
+  hoverDescription?: string
   icon?: string
   useDefaultIcon?: boolean
   /**

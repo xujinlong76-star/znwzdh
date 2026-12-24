@@ -82,17 +82,22 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const offset = Math.min(Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0), 10000);
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
     if (cursor) markCursorPaginationDeprecated(reply);
-    const facetFilter = clampFacets(q.facets);
-    if (facetFilter.error) return badRequest(reply, "参数无效", facetFilter.error);
-    const requestedStatus = parseStatusFilter(q.status);
     /**
      * 数据面最小化：只读集成方看不到 pending / archived。
      *
      * 待审与已归档是编辑工作面的中间态（可能还没上线、或已下架），
      * 不属于 read 令牌应有的可见范围。显式指定这两种状态时返回空集
      * 而不是报错：调用方无权知道它们是否存在，404/403 会反过来泄露存在性。
+     *
+     * 同一判据兼作分面白名单的内部/公开分界（小步 5）：管理特权调用方
+     * （管理台分面治理页经 BFF 管理员会话取样）保留动态轴/非受控值过滤，
+     * 否则治理样例静默变未过滤全量；只读令牌与匿名走受控词表白名单，
+     * 未知轴/值丢弃不进检索。/api/search 是公开面，恒白名单不走此分界。
      */
     const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
+    const facetFilter = clampFacets(q.facets, { allowUncontrolled: maySeeUnpublished });
+    if (facetFilter.error) return badRequest(reply, "参数无效", facetFilter.error);
+    const requestedStatus = parseStatusFilter(q.status);
     if (!maySeeUnpublished && requestedStatus && requestedStatus !== "active" && requestedStatus !== "broken") {
       return [];
     }

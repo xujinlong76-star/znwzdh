@@ -46,16 +46,29 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     const deployed = all.filter((e) =>
       /hreflang 去重|全站逐页测试修复|图标二阶段|主 sitemap 冷生成|详情页场景错标|站点接口分页参数|主 sitemap 补真实 lastmod|主 sitemap lastmod 补真实来源/.test(e.title),
     )
-    expect(deployed.length).toBeGreaterThanOrEqual(8)
+    // 2026-12-24 日记补录：主 sitemap lastmod 同工作双记合并为一条
+    // （保留两证据），命中数由 8 降为 7，断言按新真相改写不删除。
+    expect(deployed.length).toBe(7)
     for (const e of deployed) {
       expect(e.status, e.title).toBe('已上线')
       expect(e.evidence ?? '', e.title).toContain('Deploy #340')
     }
   })
-  it('仅本收尾条目未上线（进行中），其余全已上线', () => {
-    const pending = all.filter((e) => e.status !== '已上线')
-    expect(pending).toHaveLength(1)
-    expect(pending[0].title).toContain('部署回读收尾')
-    expect(pending[0].status).toBe('进行中')
+  it('未上线条目状态如实：已合并未部署与进行中子状态证据齐全', () => {
+    // 2026-12-24 日记补录后未上线不再只有收尾一条：甲组已部署待
+    // 公网回读、丙组已推未合并/已审核未入库枚举无档暂标进行中，
+    // 乙组标已合并未部署。守卫改锁计数与子状态注明，防冒充已上线。
+    const merged = all.filter((e) => e.status === '已合并未部署')
+    const ongoing = all.filter((e) => e.status === '进行中')
+    expect(merged).toHaveLength(9)
+    expect(ongoing).toHaveLength(11)
+    for (const e of ongoing) {
+      expect(e.evidence ?? '', e.title).toMatch(
+        /已部署待公网回读|已推未合并|未推送未合并|已审核未入库|已推未合并未部署/,
+      )
+    }
+    const closing = ongoing.find((e) => e.title.includes('部署回读收尾'))
+    expect(closing?.evidence ?? '').toContain('PR #1460')
+    expect(closing?.evidence ?? '').toContain('Deploy #343')
   })
 })

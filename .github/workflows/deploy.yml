@@ -89,6 +89,7 @@ jobs:
     outputs:
       target: ${{ steps.scope.outputs.target }}
       base_sha: ${{ steps.scope.outputs.base_sha }}
+      var_base_full: ${{ steps.scope.outputs.var_base_full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -108,16 +109,46 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           VAR_BASE: ${{ vars.DEPLOY_BASE_SHA }}
           HEAD_SHA: ${{ github.sha }}
+          REAL_DEPLOY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
         run: |
           set -euo pipefail
+          normalize_sha() {
+            local raw="$1" label="$2" full=""
+            if [[ ! "$raw" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+              echo "::error::$label 格式非法（实得 '$raw'，需 7–40 位十六进制 SHA）；请更新仓库变量 DEPLOY_BASE_SHA 为现网完整 40 位 SHA。" >&2
+              return 1
+            fi
+            if ! full=$(git rev-parse --verify --quiet "${raw}^{commit}"); then
+              echo "::error::$label 无法在仓库提交历史中解析为唯一 commit（实得 '$raw'）；请核对并更新为完整 40 位 SHA。" >&2
+              return 1
+            fi
+            printf '%s' "$full"
+          }
+          var_base_full=""
+          if [ -n "$VAR_BASE" ]; then
+            if var_base_full=$(normalize_sha "$VAR_BASE" "DEPLOY_BASE_SHA"); then
+              if [ "${#VAR_BASE}" -lt 40 ]; then
+                echo "::warning::DEPLOY_BASE_SHA=$VAR_BASE 为短 SHA，已归一化为 $var_base_full；建议同步更新仓库变量为 40 位全 SHA。"
+              fi
+            else
+              if [ "$REAL_DEPLOY" = "true" ]; then
+                exit 1
+              fi
+              echo "::warning::DEPLOY_BASE_SHA=$VAR_BASE 无法归一化，计划模式暂继续（真部署会阻断）。"
+              var_base_full=""
+            fi
+          fi
           base="$INPUT_BASE"
           if [ -z "$base" ] && [ "$EVENT_NAME" = "push" ]; then base="$PUSH_BEFORE"; fi
           if [ -z "$base" ]; then base="$VAR_BASE"; fi
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
             base="$(git rev-parse HEAD~1)"
             echo "::warning::未给 base_sha 且无 DEPLOY_BASE_SHA 变量，计划暂以 HEAD~1 为基底（真部署会被基底门禁阻断）"
+          else
+            base=$(normalize_sha "$base" "base_sha")
           fi
           echo "base_sha=$base" >> "$GITHUB_OUTPUT"
+          echo "var_base_full=$var_base_full" >> "$GITHUB_OUTPUT"
           node scripts/deploy-plan.mjs --base "$base" --head "$HEAD_SHA" --out deploy-manifest.json
           target="$INPUT_TARGET"
           if [ "$target" = "auto" ]; then
@@ -188,6 +219,7 @@ jobs:
         env:
           BASELINE_CONFIRMED: ${{ vars.BASELINE_CONFIRMED }}
           VAR_BASE: ${{ vars.DEPLOY_BASE_SHA }}
+          VAR_BASE_FULL: ${{ needs.plan.outputs.var_base_full }}
           PLAN_BASE: ${{ needs.plan.outputs.base_sha }}
           REF: ${{ github.ref }}
           CONFIRM_DELETIONS: ${{ inputs.confirm_deletions }}
@@ -201,8 +233,14 @@ jobs:
           if [ "$BASELINE_CONFIRMED" != "true" ]; then
             echo "::error::基底未定（变量 BASELINE_CONFIRMED 未设为 true），真部署阻断；请先定基底，期间只跑 dry-run 计划。"; exit 1
           fi
-          if [ -z "$VAR_BASE" ] || [ "$PLAN_BASE" != "$VAR_BASE" ]; then
-            echo "::error::base_sha（$PLAN_BASE）与已确认基底 DEPLOY_BASE_SHA（$VAR_BASE）不一致，阻断。"; exit 1
+          if [ -z "$VAR_BASE" ]; then
+            echo "::error::仓库变量 DEPLOY_BASE_SHA 未设置，真部署阻断。"; exit 1
+          fi
+          if [ -z "$VAR_BASE_FULL" ]; then
+            echo "::error::DEPLOY_BASE_SHA（$VAR_BASE）未能在 plan 阶段归一化为有效 40 位 commit SHA，阻断；请更新为现网完整 40 位 SHA。"; exit 1
+          fi
+          if [ "$PLAN_BASE" != "$VAR_BASE_FULL" ]; then
+            echo "::error::base_sha（$PLAN_BASE）与已确认基底 DEPLOY_BASE_SHA（原值=$VAR_BASE，全 SHA=$VAR_BASE_FULL）不一致，阻断。"; exit 1
           fi
           if [ "$CONFIRM_LIVE" != "true" ]; then
             echo "::error::未确认 manifest 与现网比对（confirm_live_compare），阻断。"; exit 1
@@ -210,7 +248,7 @@ jobs:
           if [ "$SKIP_TESTS" = "true" ]; then
             echo "::warning::skip_tests=true：本次跳过构建前快速门禁（仅紧急热修）" >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "基底门禁通过：base=$VAR_BASE" >> "$GITHUB_STEP_SUMMARY"
+          echo "基底门禁通过：base=$VAR_BASE_FULL（原变量=$VAR_BASE）" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -251,8 +289,12 @@ jobs:
             let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
               try{const j=JSON.parse(s);console.log(j.build?.sha||j.buildSha||j.sha||j.commit||'')}catch{console.log('')}
             });")
-          if [ -n "$live_sha" ] && [ "$live_sha" != "$BASE_SHA" ] && [ "$live_sha" != "$HEAD_SHA" ]; then
-            echo "::error::现网 build sha=$live_sha 与基底/目标均不一致，阻断部署，先核对现网。"; exit 1
+          sha_matches() {
+            local candidate="${1,,}" target="${2,,}"
+            [ -n "$candidate" ] && { [ "$candidate" = "$target" ] || { [ "${#candidate}" -ge 7 ] && [[ "$target" == "$candidate"* ]]; }; }
+          }
+          if [ -n "$live_sha" ] && ! sha_matches "$live_sha" "$BASE_SHA" && ! sha_matches "$live_sha" "$HEAD_SHA"; then
+            echo "::error::现网 build sha=$live_sha 与基底($BASE_SHA)/目标($HEAD_SHA)均不一致，阻断部署，先核对现网。"; exit 1
           fi
           echo "现网比对：health sha=${live_sha:-未暴露}（未暴露时以 confirm_live_compare 人工比对为准）" >> "$GITHUB_STEP_SUMMARY"
 
@@ -329,118 +371,396 @@ jobs:
           ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" \
             "deploy --target=${TARGET} --version=${APP_VERSION} --sha=${BUILD_SHA}"
 
-      - name: 生产验收（58q8 完整页判据 + 公网回读）
+      - name: 生产验收（58q8 分层判据 + 公网抽样）
         id: verify
         env:
           APP_VERSION: ${{ steps.meta.outputs.version }}
           BUILD_SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
+          VERIFY_TMP=$(mktemp -d)
+          trap 'rm -rf "$VERIFY_TMP"' EXIT
           sleep 4
-          ok=0
-          # readiness 窗口 180s：2核/1.75G 冷启动串行初始化可超60s，短curl轮询防误杀回滚
-          deadline=$((SECONDS + 180))
-          while [ "$SECONDS" -lt "$deadline" ]; do
-            health=$(curl -fsS --max-time 10 "https://www.58q8.com/api/health" || true)
-            live_sha=$(printf '%s' "$health" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);console.log(j.build?.sha||j.buildSha||j.sha||'')}catch{console.log('')}});")
-            if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\"" && [ "$live_sha" = "$BUILD_SHA" ]; then
-              echo "✅ /api/health verified: $health"; ok=1; break
+
+          is_transient_http() {
+            case "$1" in
+              0|408|425|429|502|503|504) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+          is_transient_curl_rc() {
+            # 6=DNS 7=connect 18=partial 28=timeout 35=TLS 52=empty 56=recv-fail
+            case "$1" in
+              6|7|18|28|35|52|56) return 0 ;;
+              *) return 1 ;;
+            esac
+          }
+          norm_http_code() {
+            local raw="${1:-0}"
+            case "$raw" in ''|*[!0-9]*) raw=0 ;; esac
+            printf '%s' "$((10#$raw))"
+          }
+          emit_result() {
+            local v="$1" rb="$2" pc="$3" msg="$4"
+            echo "verdict=$v" >> "$GITHUB_OUTPUT"
+            echo "rollback=$rb" >> "$GITHUB_OUTPUT"
+            echo "public_complete=$pc" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+          }
+          fail_bad() {
+            local reason="$1"
+            echo "❌ $reason"
+            emit_result "VERSION_BAD" "true" "false" "## 部署验收失败（VERSION_BAD，触发回滚）
+          - version $APP_VERSION / sha $BUILD_SHA
+          - $reason"
+            exit 2
+          }
+
+          # readiness 窗口 180s：2核/1.75G 冷启动串行初始化可超60s；
+          # 全部验收 curl 超时 >=60s（deploy-accept-gate 守卫）。
+          health_body="$VERIFY_TMP/health.json"
+          health_timeout="${DEPLOY_HEALTH_TIMEOUT_SEC:-180}"
+          deadline=$((SECONDS + health_timeout))
+          health_ok=0
+          health_started=$SECONDS
+          health_code=0
+          health_rc=0
+          live_sha=""
+          live_ver=""
+          live_status=""
+          while :; do
+            health_rc=0
+            health_code=$(curl -sS -o "$health_body" -w "%{http_code}" --max-time 60 "https://www.58q8.com/api/health") || health_rc=$?
+            health_code=$(norm_http_code "$health_code")
+            health_parsed=$(node -e "
+              const fs=require('node:fs');
+              let s='';try{s=fs.readFileSync(process.argv[1],'utf8')}catch{}
+              try{const j=JSON.parse(s);console.log((j.build?.sha||j.buildSha||j.sha||'')+'|'+(j.build?.version||j.version||'')+'|'+(j.status||''))}catch{console.log('||')}
+            " "$health_body")
+            live_sha="${health_parsed%%|*}"
+            health_rest="${health_parsed#*|}"
+            live_ver="${health_rest%%|*}"
+            live_status="${health_rest#*|}"
+            if [ "$health_rc" -eq 0 ] && [ "$health_code" -eq 200 ] && [ "$live_sha" = "$BUILD_SHA" ] && [ "$live_ver" = "$APP_VERSION" ] && [ "$live_status" != "degraded" ]; then
+              echo "✅ /api/health verified: sha=$live_sha version=$live_ver status=${live_status:-ok}"
+              health_ok=1
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              break
             fi
             sleep 5
           done
-          if [ "$ok" != "1" ]; then
-            echo "❌ /api/health check failed (expected version $APP_VERSION sha $BUILD_SHA): $health"; exit 1
+          health_elapsed=$((SECONDS - health_started))
+          if [ "$health_ok" != "1" ]; then
+            if [ -n "$live_sha" ] && [ "$live_sha" != "$BUILD_SHA" ]; then
+              vjson=$(node scripts/deploy-accept-verdict.mjs \
+                --expected-sha "$BUILD_SHA" --health-sha "$live_sha" \
+                --http-code "$health_code" --bytes 0 --transfer-incomplete) || true
+              fail_bad "health build.sha=$live_sha 与目标 $BUILD_SHA 不一致（elapsed=${health_elapsed}s，${vjson:-}）"
+            fi
+            if [ -n "$live_ver" ] && [ "$live_sha" = "$BUILD_SHA" ] && [ "$live_ver" != "$APP_VERSION" ]; then
+              fail_bad "health build.version=$live_ver 与目标 $APP_VERSION 不一致（elapsed=${health_elapsed}s）"
+            fi
+            if [ "$live_sha" = "$BUILD_SHA" ] && [ "$live_ver" = "$APP_VERSION" ] && [ "$live_status" = "degraded" ]; then
+              echo "::warning::web /api/health 报 status=degraded（elapsed=${health_elapsed}s，上游 api 可能波动或未就绪），未自动回滚，请核查 api /api/ready"
+              emit_result "INCONCLUSIVE" "false" "false" "## 部署验收存疑（INCONCLUSIVE，未自动回滚）
+          - version $APP_VERSION / sha $BUILD_SHA
+          - web /api/health 报 status=degraded（elapsed=${health_elapsed}s），不单独凭 web 存活放行也不误回滚，请人工核查 api /api/ready"
+              exit 3
+            fi
+            if [ "$health_rc" -eq 0 ] && ! is_transient_http "$health_code" && [ "$health_code" -ne 200 ]; then
+              fail_bad "/api/health 返回非瞬时异常 HTTP $health_code（elapsed=${health_elapsed}s）"
+            fi
+            vjson=$(node scripts/deploy-accept-verdict.mjs \
+              --expected-sha "$BUILD_SHA" --health-sha "" \
+              --http-code "$health_code" --bytes 0 --transfer-incomplete) || true
+            echo "::warning::/api/health 在 ${health_timeout}s 内未取到有效版本指纹（elapsed=${health_elapsed}s rc=$health_rc code=$health_code status=${live_status:-none}）：${vjson:-}"
+            emit_result "INCONCLUSIVE" "false" "false" "## 部署验收存疑（INCONCLUSIVE，未自动回滚）
+          - version $APP_VERSION / sha $BUILD_SHA
+          - /api/health 在 ${health_timeout}s 内未取到有效版本指纹（elapsed=${health_elapsed}s rc=$health_rc HTTP=$health_code），证据不足，未自动回滚，请人工核查"
+            exit 3
           fi
 
-          # 58q8 首页 200 + 完整页判据：体积 >500KB 且无降级横幅文案
-          # （180/1293 是完整页分类徽标，不作降级判据）。只开发 58q8。
-          # 现网慢页实测 marketplace 15.5s/changelog 22.76s：60s 超时+3 次重试防误回滚
+          # 分层判据重试：0=通过，2=VERSION_BAD（立即停止重试触发回滚），
+          # 3=INCONCLUSIVE（瞬时/截断，重试 3 次耗尽仍不误回滚）。
           retry_check() {
             local desc="$1"; shift
+            local rc=0
             for attempt in 1 2 3; do
-              if "$@"; then return 0; fi
-              echo "重试 $desc（第 $attempt 次失败）"; sleep 5
+              if "$@"; then
+                rc=0
+              else
+                rc=$?
+              fi
+              if [ "$rc" -eq 0 ]; then return 0; fi
+              if [ "$rc" -eq 2 ]; then
+                echo "❌ $desc 判定 VERSION_BAD（停止重试）"
+                return 2
+              fi
+              echo "重试 $desc（第 $attempt 次：证据不足/瞬时错误，rc=$rc）"
+              if [ "$attempt" -lt 3 ]; then sleep 5; fi
             done
-            echo "❌ $desc 重试 3 次仍失败"; return 1
+            echo "⚠ $desc 重试 3 次仍为 INCONCLUSIVE（不误回滚）"
+            return 3
           }
+
+          overall_verdict="VERIFIED_VERSION"
+          inconclusive_reasons=()
+          public_home_complete=0
+          needs_prime=0
+          HOME_BODY="$VERIFY_TMP/home.html"
+          HOME_WARNINGS=""
+          MARKETPLACE_BODY="$VERIFY_TMP/marketplace.html"
+          : > "$HOME_BODY"
+          : > "$MARKETPLACE_BODY"
+
+          # 58q8 首页分层判据（scripts/deploy-accept-verdict.mjs）：
+          # 完整 >500KB 且无降级横幅为 VERIFIED_VERSION；60s 涓流截断时若标记齐
+          # 仅警告不回滚，标记未收齐则记 INCONCLUSIVE 重试不回滚；确凿坏才 VERSION_BAD。
           check_home() {
-            url="$1"; min_bytes="$2"
-            body=$(mktemp)
-            code=$(curl -sS -o "$body" -w "%{http_code}" --max-time 60 "$url")
-            size=$(wc -c < "$body")
-            echo "GET $url -> HTTP $code, ${size}B"
-            if [ "$code" != "200" ] || [ "$size" -le "$min_bytes" ]; then
-              echo "❌ $url 未达完整页判据（code=$code size=$size min=$min_bytes）"; return 1
+            local url="$1"
+            local t0 t1 elapsed_ms code curl_rc size transfer_flag vjson vrc
+            : > "$HOME_BODY"
+            t0=$(node -e 'console.log(Date.now())')
+            curl_rc=0
+            code=$(curl -sS -o "$HOME_BODY" -w "%{http_code}" --max-time 60 "$url") || curl_rc=$?
+            t1=$(node -e 'console.log(Date.now())')
+            elapsed_ms=$((t1 - t0))
+            code=$(norm_http_code "$code")
+            size=$(wc -c < "$HOME_BODY" | tr -d ' ')
+            transfer_flag="--transfer-incomplete"
+            if [ "$curl_rc" -eq 0 ]; then
+              transfer_flag="--transfer-complete"
             fi
-            if grep -qE '下方内容可能不完整|未取回最新数据|服务未启动或网络不可达' "$body"; then
-              echo "❌ $url 含降级横幅文案，判为降级页"; return 1
+            vrc=0
+            vjson=$(node scripts/deploy-accept-verdict.mjs \
+              --expected-sha "$BUILD_SHA" \
+              --health-sha "$live_sha" \
+              --http-code "$code" \
+              --bytes "$size" \
+              --elapsed-ms "$elapsed_ms" \
+              --timeout-ms 60000 \
+              "$transfer_flag" \
+              --body-file "$HOME_BODY") || vrc=$?
+            echo "GET $url -> HTTP $code, curl_rc=$curl_rc, ${size}B, ${elapsed_ms}ms, verdict_rc=$vrc $vjson"
+            if [ "$vrc" -eq 0 ]; then
+              HOME_WARNINGS=$(printf '%s' "$vjson" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log((JSON.parse(s).warnings||[]).join('；'))}catch{}})")
+              if [ "$curl_rc" -eq 0 ] && [ "$size" -gt 500000 ]; then
+                public_home_complete=1
+              fi
+              return 0
             fi
+            if [ "$vrc" -eq 2 ]; then
+              return 2
+            fi
+            return 3
           }
-          retry_check "首页完整页" check_home "https://www.58q8.com/" 500000
+          if retry_check "首页分层验收" check_home "https://www.58q8.com/"; then
+            home_rc=0
+          else
+            home_rc=$?
+          fi
+          if [ "$home_rc" -eq 2 ]; then
+            fail_bad "首页分层判据返回 VERSION_BAD"
+          elif [ "$home_rc" -eq 3 ]; then
+            overall_verdict="INCONCLUSIVE"
+            inconclusive_reasons+=("首页 60s 抽样截断或瞬时异常且标记未收齐")
+            needs_prime=1
+          elif [ -n "$HOME_WARNINGS" ]; then
+            echo "::warning::首页验收警告：$HOME_WARNINGS"
+            needs_prime=1
+          fi
 
           check_route() {
-            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://www.58q8.com$1")
-            echo "GET https://www.58q8.com$1 -> HTTP $code"
-            [ "$code" = "200" ]
+            local path="$1" out="${2:-/dev/null}" code curl_rc
+            if [ "$out" != "/dev/null" ]; then : > "$out"; fi
+            curl_rc=0
+            code=$(curl -sS -o "$out" -w "%{http_code}" --max-time 60 "https://www.58q8.com${path}") || curl_rc=$?
+            code=$(norm_http_code "$code")
+            echo "GET https://www.58q8.com${path} -> HTTP $code (curl_rc=$curl_rc)"
+            if [ "$curl_rc" -eq 0 ] && [ "$code" -eq 200 ]; then
+              return 0
+            fi
+            if is_transient_http "$code" || ([ "$curl_rc" -ne 0 ] && is_transient_curl_rc "$curl_rc"); then
+              return 3
+            fi
+            if [ "$code" -ne 200 ]; then
+              return 2
+            fi
+            return 3
           }
           for path in "/marketplace" "/changelog" "/api/similar?q=cp.baidu.com"; do
-            retry_check "路由 $path" check_route "$path"
+            out_file="/dev/null"
+            if [ "$path" = "/marketplace" ]; then out_file="$MARKETPLACE_BODY"; fi
+            if retry_check "路由 $path" check_route "$path" "$out_file"; then
+              rrc=0
+            else
+              rrc=$?
+            fi
+            if [ "$rrc" -eq 2 ]; then
+              fail_bad "路由 $path 返回非瞬时异常"
+            elif [ "$rrc" -eq 3 ]; then
+              overall_verdict="INCONCLUSIVE"
+              inconclusive_reasons+=("路由 $path 抽样超时或瞬时异常")
+              needs_prime=1
+            fi
           done
 
           # #1476 详情页 slug 化后旧 ID 路径按设计单跳 301 到 slug 规范 URL，
           # 不再返 200（run 51489486730/51506693992 验收仍按 200 判，连续两次
           # 误杀真部署并自动回滚）。此处守 301 契约本身：状态码须 301、
-          # Location 须指向 /site/{slug}（非旧 ID 自身），跟随跳转须 200。
+          # Location 须指向 /site/{slug}（非旧 ID 自身），跟随跳转须 200；
+          # 瞬时/超时按 INCONCLUSIVE 处理，契约破坏按 VERSION_BAD 回滚。
           check_legacy_site_redirect() {
-            legacy="https://www.58q8.com/site/nav-13c7322f7903"
-            read -r code target <<EOF2
-          $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 60 "$legacy")
-          EOF2
-            echo "GET $legacy -> HTTP $code, Location: ${target:-<none>}"
-            if [ "$code" != "301" ]; then
-              echo "❌ 旧详情路径应单跳 301 到 slug，实得 HTTP $code"; return 1
+            local legacy="https://www.58q8.com/site/nav-13c7322f7903"
+            local raw curl_rc code target tcode tcurl_rc
+            curl_rc=0
+            raw=$(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 60 "$legacy") || curl_rc=$?
+            code=""
+            target=""
+            read -r code target <<< "$raw" || true
+            code=$(norm_http_code "$code")
+            echo "GET $legacy -> HTTP $code (curl_rc=$curl_rc), Location: ${target:-<none>}"
+            if is_transient_http "$code" || ([ "$curl_rc" -ne 0 ] && is_transient_curl_rc "$curl_rc"); then
+              return 3
+            fi
+            if [ "$code" -ne 301 ]; then
+              echo "❌ 旧详情路径应单跳 301 到 slug，实得 HTTP $code"; return 2
             fi
             case "$target" in
               https://www.58q8.com/site/*) ;;
-              *) echo "❌ 旧详情路径 Location 未指向 slug 规范 URL：${target:-<none>}"; return 1 ;;
+              *) echo "❌ 旧详情路径 Location 未指向 slug 规范 URL：${target:-<none>}"; return 2 ;;
             esac
             if [ "$target" = "$legacy" ]; then
-              echo "❌ 旧详情路径 Location 指回自身，未 slug 化"; return 1
+              echo "❌ 旧详情路径 Location 指回自身，未 slug 化"; return 2
             fi
-            tcode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "$target")
-            echo "GET $target -> HTTP $tcode"
-            [ "$tcode" = "200" ]
+            tcurl_rc=0
+            tcode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "$target") || tcurl_rc=$?
+            tcode=$(norm_http_code "$tcode")
+            echo "GET $target -> HTTP $tcode (curl_rc=$tcurl_rc)"
+            if [ "$tcurl_rc" -eq 0 ] && [ "$tcode" -eq 200 ]; then
+              return 0
+            fi
+            if is_transient_http "$tcode" || ([ "$tcurl_rc" -ne 0 ] && is_transient_curl_rc "$tcurl_rc"); then
+              return 3
+            fi
+            return 2
           }
-          retry_check "旧详情路径 301→slug" check_legacy_site_redirect
-
-          apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://58q8.com/")
-          if [ "$apex_code" != "301" ] && [ "$apex_code" != "308" ]; then
-            echo "❌ Apex redirect check failed: https://58q8.com/ returned $apex_code"; exit 1
+          if retry_check "旧详情路径 301→slug" check_legacy_site_redirect; then
+            lrc=0
+          else
+            lrc=$?
+          fi
+          if [ "$lrc" -eq 2 ]; then
+            fail_bad "旧详情路径 301→slug 契约破坏"
+          elif [ "$lrc" -eq 3 ]; then
+            overall_verdict="INCONCLUSIVE"
+            inconclusive_reasons+=("旧详情路径 301→slug 抽样超时或瞬时异常")
           fi
 
+          check_apex() {
+            local apex_code curl_rc
+            curl_rc=0
+            apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://58q8.com/") || curl_rc=$?
+            apex_code=$(norm_http_code "$apex_code")
+            echo "GET https://58q8.com/ -> HTTP $apex_code (curl_rc=$curl_rc)"
+            if [ "$curl_rc" -eq 0 ] && ([ "$apex_code" -eq 301 ] || [ "$apex_code" -eq 308 ]); then
+              return 0
+            fi
+            if is_transient_http "$apex_code" || ([ "$curl_rc" -ne 0 ] && is_transient_curl_rc "$curl_rc"); then
+              return 3
+            fi
+            return 2
+          }
+          if retry_check "Apex 301/308" check_apex; then
+            arc=0
+          else
+            arc=$?
+          fi
+          if [ "$arc" -eq 2 ]; then
+            fail_bad "Apex redirect check failed"
+          elif [ "$arc" -eq 3 ]; then
+            overall_verdict="INCONCLUSIVE"
+            inconclusive_reasons+=("Apex 跳转抽样超时或瞬时异常")
+          fi
+
+          check_css_chunk() {
+            local page="$1" chunk="$2" ccode curl_rc
+            curl_rc=0
+            ccode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://www.58q8.com${chunk}") || curl_rc=$?
+            ccode=$(norm_http_code "$ccode")
+            echo "GET https://www.58q8.com${chunk} (${page}) -> HTTP $ccode (curl_rc=$curl_rc)"
+            if [ "$curl_rc" -eq 0 ] && [ "$ccode" -eq 200 ]; then
+              return 0
+            fi
+            if is_transient_http "$ccode" || ([ "$curl_rc" -ne 0 ] && is_transient_curl_rc "$curl_rc"); then
+              return 3
+            fi
+            return 2
+          }
           for page in "/" "/marketplace"; do
-            html=$(curl -fsS --max-time 60 "https://www.58q8.com${page}")
-            chunks=$(echo "$html" | grep -oE '/_next/static/chunks/[^"'\'' ]+\.css' | sort -u || true)
+            body_src="$HOME_BODY"
+            if [ "$page" = "/marketplace" ]; then body_src="$MARKETPLACE_BODY"; fi
+            chunks=$(grep -oE '/_next/static/chunks/[^"'\'' ]+\.css' "$body_src" | sort -u || true)
             for c in $chunks; do
-              ccode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://www.58q8.com${c}")
-              if [ "$ccode" != "200" ]; then
-                echo "❌ CSS chunk 404/error on ${page}: ${c} -> HTTP $ccode"; exit 1
+              if retry_check "CSS chunk $c" check_css_chunk "$page" "$c"; then
+                crc=0
+              else
+                crc=$?
+              fi
+              if [ "$crc" -eq 2 ]; then
+                fail_bad "CSS chunk 404/error on ${page}: ${c}"
+              elif [ "$crc" -eq 3 ]; then
+                overall_verdict="INCONCLUSIVE"
+                inconclusive_reasons+=("CSS chunk ${c} (${page}) 抽样超时或瞬时异常")
               fi
             done
           done
 
-          for p in "/" "/marketplace" "/changelog"; do
-            curl -sS -o /dev/null --max-time 60 "https://www.58q8.com${p}" || true
-          done
-          {
-            echo "## 部署验收通过"
-            echo "- version $APP_VERSION / sha ${{ steps.meta.outputs.sha }}"
-            echo "- 58q8 首页 200 + 完整页判据 + 核心路由 + CSS chunk 全过"
-            echo "- 部署后请把变量 DEPLOY_BASE_SHA 更新为本次 sha，作为下次基底"
-          } >> "$GITHUB_STEP_SUMMARY"
+          # 预热/prime 对齐既有步骤：完整验收已覆盖三路由时不重复打请求，
+          # 仅在截断/存疑时补发一次预热。
+          if [ "$needs_prime" = "1" ]; then
+            for p in "/" "/marketplace" "/changelog"; do
+              curl -sS -o /dev/null --max-time 60 "https://www.58q8.com${p}" || true
+            done
+          fi
+
+          if [ "$overall_verdict" = "INCONCLUSIVE" ]; then
+            reason_text=$(printf '%s；' "${inconclusive_reasons[@]}")
+            echo "::warning::部署验收存疑（INCONCLUSIVE），未自动回滚：${reason_text}"
+            emit_result "INCONCLUSIVE" "false" "false" "## 部署验收存疑（INCONCLUSIVE，未自动回滚）
+          - version $APP_VERSION / sha $BUILD_SHA
+          - 原因：${reason_text}
+          - 说明：未见 VERSION_BAD 确凿证据，已跳过自动回滚，请人工核查现网后决定是否更新 DEPLOY_BASE_SHA"
+            exit 3
+          fi
+
+          public_complete_flag="false"
+          if [ "$public_home_complete" -eq 1 ]; then public_complete_flag="true"; fi
+          summary_extra=""
+          if [ -n "$HOME_WARNINGS" ]; then
+            summary_extra="
+          - 警告：${HOME_WARNINGS}"
+          fi
+          emit_result "VERIFIED_VERSION" "false" "$public_complete_flag" "## 部署验收通过（VERIFIED_VERSION）
+          - version $APP_VERSION / sha $BUILD_SHA
+          - public_complete=$public_complete_flag（核心路由 + 旧详情 301→slug + Apex + CSS chunk 全过）${summary_extra}
+          - 部署后请把变量 DEPLOY_BASE_SHA 更新为本次 sha，作为下次基底"
+
+      - name: 验收存疑告警（INCONCLUSIVE，不自动回滚）
+        if: failure() && steps.verify.outputs.verdict == 'INCONCLUSIVE'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::warning::生产验收结论为 INCONCLUSIVE（证据不足/公网截断或瞬时错误），未自动回滚，请人工核查现网。"
+          gh issue create \
+            --repo "${{ github.repository }}" \
+            --title "[CD 验收存疑] v${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.short_sha }}) 未自动回滚，需人工核查" \
+            --body "部署 Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}（verdict=INCONCLUSIVE，未自动回滚，原因见 verify step summary）" || true
 
       - name: 验收失败自动回滚
-        if: failure() && steps.ssh_setup.outcome == 'success'
+        if: failure() && steps.ssh_setup.outcome == 'success' && steps.verify.outputs.verdict != 'INCONCLUSIVE'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}

@@ -292,6 +292,7 @@ async function ChangelogBody({
                 <Link
                   href={changelogFilterHref({ month: view.month, lang, group: selectedGroup, q: query })}
                   prefetch={false}
+                  rel="nofollow"
                   className="inline-flex min-h-11 items-center rounded-md px-3 text-xs font-medium text-link underline-offset-4 hover:underline"
                 >
                   查看全部版本
@@ -309,6 +310,7 @@ async function ChangelogBody({
                     <Link
                       href={href}
                       prefetch={false}
+                      rel="nofollow"
                       aria-current={isSelected ? 'true' : undefined}
                       className={
                         isSelected
@@ -356,6 +358,7 @@ async function ChangelogBody({
               <Link
                 href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, q: query })}
                 prefetch={false}
+                rel="nofollow"
                 aria-current={selectedGroup === 'all' ? 'page' : undefined}
                 className={
                   selectedGroup === 'all'
@@ -370,6 +373,7 @@ async function ChangelogBody({
                   key={g}
                   href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: g, q: query })}
                   prefetch={false}
+                  rel="nofollow"
                   aria-current={selectedGroup === g ? 'page' : undefined}
                   className={
                     selectedGroup === g
@@ -424,6 +428,7 @@ async function ChangelogBody({
             <Link
               href={changelogHref(view.month, 'all')}
               prefetch={false}
+              rel="nofollow"
               aria-current={lang === 'all' ? 'page' : undefined}
               className={
                 lang === 'all'
@@ -436,6 +441,7 @@ async function ChangelogBody({
             <Link
               href={changelogHref(view.month, 'zh')}
               prefetch={false}
+              rel="nofollow"
               aria-current={lang === 'zh' ? 'page' : undefined}
               className={
                 lang === 'zh'
@@ -448,6 +454,7 @@ async function ChangelogBody({
             <Link
               href={changelogHref(view.month, 'en')}
               prefetch={false}
+              rel="nofollow"
               aria-current={lang === 'en' ? 'page' : undefined}
               className={
                 lang === 'en'

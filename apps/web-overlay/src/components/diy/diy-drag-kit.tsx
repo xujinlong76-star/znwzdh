@@ -41,7 +41,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/react'
 import { useSortable } from '@dnd-kit/react/sortable'
-import { GripVertical } from 'lucide-react'
+import { Folder, GripVertical, Globe } from 'lucide-react'
 import {
   getHomeDiySelectionSnapshot,
   useDiyActiveDragLayer,
@@ -118,6 +118,43 @@ function readSortableProjection(raw: unknown): SortableProjection | null {
     group: rec.group != null ? String(rec.group) : undefined,
     initialGroup: rec.initialGroup != null ? String(rec.initialGroup) : undefined,
   }
+}
+
+/**
+ * 拖拽叠层徽章图标：真实 favicon 优先，无 favicon 或加载失败换 lucide 图标，绝不留字母。
+ * 约定：site 卡 icon 非空走 favicon，folder 卡无 icon 走 Folder；加载失败按 state 式兜底。
+ * @param icon site 卡 favicon URL（folder 卡传 undefined）
+ * @param nodeKind 节点类型（'folder' 时强制走 Folder 图标）
+ * @returns 图标节点（h-7 w-7 适配叠层徽章）
+ */
+function DiyDragOverlayIcon({
+  icon,
+  nodeKind,
+}: {
+  icon?: string
+  nodeKind?: 'site' | 'folder'
+}) {
+  const [imgFailed, setImgFailed] = useState(false)
+  const isFolder = (nodeKind ?? 'site') === 'folder'
+  const src = isFolder ? undefined : icon
+  const showImg = !imgFailed && !!src
+  return (
+    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+      {showImg ? (
+        <img
+          src={src}
+          alt=""
+          aria-hidden="true"
+          className="h-7 w-7 rounded-lg"
+          onError={() => setImgFailed(true)}
+        />
+      ) : isFolder ? (
+        <Folder className="h-4 w-4" aria-hidden="true" />
+      ) : (
+        <Globe className="h-4 w-4" aria-hidden="true" />
+      )}
+    </span>
+  )
 }
 
 /**
@@ -846,9 +883,7 @@ export function DiyDragProvider({
                   已选 {activeCard.batchSiteIds.length} 项
                 </span>
               )}
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-xs font-bold text-primary">
-                {(activeCard.title || '?').slice(0, 1)}
-              </span>
+              <DiyDragOverlayIcon icon={activeCard.icon} nodeKind={activeCard.nodeKind} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-semibold text-foreground">{activeCard.title}</div>
                 <div className="truncate text-[10px] text-muted-foreground">

@@ -7,7 +7,7 @@
 
 import type { DegradedHandler } from '../degrade'
 import { degrade, readSignal } from './core'
-import type { HubSite } from './types'
+import type { HubAlternativeHealthGate, HubAlternativeTier, HubSite } from './types'
 
 /* ---------------------- SimilarSites 多信号相似发现 ---------------------- */
 
@@ -76,6 +76,10 @@ export interface HubSimilarSiteMatch {
   uniqueTags: string[]
   sharedFacets: string[]
   reasons: string[]
+  /** 平替分级：alternative 边=A「对标平替」，无边=C「同类站点」；老中枢缺字段不升级宣称 */
+  tier?: HubAlternativeTier
+  claimLabel?: string
+  healthGate?: HubAlternativeHealthGate
   matchSummary?: string
   decision?: HubSimilarDecisionAttributes
   breakdown: HubSimilarSignalBreakdown
@@ -117,6 +121,8 @@ export interface HubSimilarSitesReport {
   target: HubSimilarTargetProfile | null
   summary: HubSimilarSitesSummary
   items: HubSimilarSiteMatch[]
+  /** 返回集至少一条 usableClaim 才成立的「仍可正常使用」宣称资格（core 同口径） */
+  carryoverUsable?: boolean
   ecosystemItems?: HubSimilarSiteMatch[]
   appliedConstraints?: HubSimilarAppliedConstraints | null
   externalPreview?: HubSimilarExternalPreview | null
@@ -151,6 +157,10 @@ export interface HubSimilarSuggestion {
     url: string
     iconKey: string | null
     similarityPercent: number
+    /** suggestions 恒 tier=C「同类站点」，永不冒充 A */
+    tier?: HubAlternativeTier
+    claimLabel?: string
+    healthGate?: HubAlternativeHealthGate
   }>
 }
 

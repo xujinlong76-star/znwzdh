@@ -8,8 +8,13 @@
  *      `/api/sites`、`/api/categories`、`/api/rank/similar/:id`、`/api/sites/:id/relations`
  *      在服务端 60s 内存快照上实时运行同款 5 维多信号打分算法，做到零报错、零等待升级。
  *
- * 注：apps/web 不直接依赖 @navhub/core，因此本模块保持完全自包含。
+ * 平替健康门槛（A2，2026-12-24）：本地降级候选与 core/api 同用单源谓词
+ * @navhub/core/alternative-gate（server-only 子路径导入，禁复制谓词、
+ * 禁拿 isHealthySite 凑数——其口径更严会误杀 suspect-bot 保留语义）。
+ * dead/broken 池化/打分/截断前剔除零文案；suspect-bot 保留 tier 按边、
+ * usableClaim=false；alternative 边 tier=A、无边/suggestions 恒 tier=C。
  */
+import { alternativeHealthGate, isExcludedAlternativeTarget } from '@navhub/core/alternative-gate'
 import { hubGet } from '@/lib/server/hub'
 import { safeFetch } from '@/lib/ssrf-guard'
 import { formatDisplayTarget } from '@/lib/similar-helpers'
@@ -140,7 +145,23 @@ function isOpenSourceSite(site: HubSite): boolean {
   return h === 'github.com' || h === 'gitlab.com' || h === 'codeberg.org'
 }
 
-// 判断站点当前是否健康：非 active 状态或巡检明确失败即不健康
+/**
+ * 门槛接入点：池化/打分/截断前剔除 broken/dead，保留行随行 healthGate 结论。
+ * 导出仅供守卫直构快照外状态夹具（pending/archived 等快照路径不含）。
+ */
+export function filterAlternativeCandidates<T extends HubSite>(
+  sites: readonly T[],
+  now: number,
+): Array<{ site: T; healthGate: ReturnType<typeof alternativeHealthGate> }> {
+  const out: Array<{ site: T; healthGate: ReturnType<typeof alternativeHealthGate> }> = []
+  for (const site of sites) {
+    if (isExcludedAlternativeTarget(site, now)) continue
+    out.push({ site, healthGate: alternativeHealthGate(site, now) })
+  }
+  return out
+}
+
+// 判断站点当前是否健康：非 active 状态或巡检明确失败即不健康（healthyOnly 专用，与门槛正交）
 function isHealthySite(site: HubSite): boolean {
   if (site.status && site.status !== 'active') return false
   if (site.health && site.health.ok === false) return false
@@ -331,9 +352,13 @@ function computeLocalTargetReport(
     }
   }
 
-  const rankings = buildRankings(sites)
+  const now = Date.now()
+  const gated = filterAlternativeCandidates(sites, now)
+  const gatedSites = gated.map((g) => g.site)
+  const healthGateById = new Map(gated.map((g) => [g.site.id, g.healthGate]))
+  const rankings = buildRankings(gatedSites)
   const df = new Map<string, number>()
-  for (const s of sites) {
+  for (const s of gatedSites) {
     const seen = new Set<string>()
     for (const raw of s.tags ?? []) {
       const n = raw.trim().toLowerCase()
@@ -344,8 +369,8 @@ function computeLocalTargetReport(
   }
   const tagIdf = new Map<string, number>()
   for (const [k, v] of df.entries()) {
-    const rawIdf = Math.log(1 + sites.length / (1 + v))
-    const isGenericTag = sites.length >= 50 && v / sites.length > 0.04
+    const rawIdf = Math.log(1 + gatedSites.length / (1 + v))
+    const isGenericTag = gatedSites.length >= 50 && v / gatedSites.length > 0.04
     tagIdf.set(k, isGenericTag ? rawIdf * 0.35 : rawIdf)
   }
 
@@ -369,7 +394,7 @@ function computeLocalTargetReport(
   const hasAnyVector = vectorSimById.size > 0
   const scored: HubSimilarSiteMatch[] = []
 
-  for (const cand of sites) {
+  for (const cand of gatedSites) {
     if (cand.id === target.id) continue
     const candCat = resolveCat(cand.categoryId)
     const sameCategory = Boolean(target.categoryId && cand.categoryId === target.categoryId)
@@ -404,7 +429,7 @@ function computeLocalTargetReport(
     }
     sharedPairs.sort((a, b) => b.idf - a.idf)
     const sharedTags = sharedPairs.map((p) => p.label)
-    const specificityScale = Math.min(1, interW / (sites.length >= 50 ? 5.2 : 1.4))
+    const specificityScale = Math.min(1, interW / (gatedSites.length >= 50 ? 5.2 : 1.4))
     const tagScore =
       unionW > 0 && sharedTags.length > 0
         ? Math.min(1, (interW / unionW) * specificityScale * 1.35 + Math.min(0.22, sharedTags.length * 0.05))
@@ -521,6 +546,9 @@ function computeLocalTargetReport(
       uniqueTags,
       sharedFacets: [...new Set(sharedFacets)].slice(0, 4),
       reasons: reasons.slice(0, 3),
+      tier: rel?.relationType === 'alternative' ? 'A' : 'C',
+      claimLabel: rel?.relationType === 'alternative' ? '对标平替' : '同类站点',
+      healthGate: healthGateById.get(cand.id),
       matchSummary,
       decision: candDecision,
       breakdown: {
@@ -643,6 +671,7 @@ function computeLocalTargetReport(
       signalMode: hasAnyVector ? 'hybrid-vector' : 'hybrid-lexical',
     },
     items: filtered.slice(0, limit),
+    carryoverUsable: filtered.slice(0, limit).some((i) => i.healthGate?.usableClaim),
     ecosystemItems,
   }
 }
@@ -730,10 +759,13 @@ function computeLocalTopicReport(
   const qTokens = extractTokens(q.replace(/^https?:\/\//i, '').replace(/^www\./i, ''))
   const catById = new Map<string, RawCategory>()
   for (const c of categories) catById.set(c.id, c)
-  const rankings = buildRankings(sites)
+  const gated = filterAlternativeCandidates(sites, Date.now())
+  const gatedSites = gated.map((g) => g.site)
+  const healthGateById = new Map(gated.map((g) => [g.site.id, g.healthGate]))
+  const rankings = buildRankings(gatedSites)
 
   const items: HubSimilarSiteMatch[] = []
-  for (const cand of sites) {
+  for (const cand of gatedSites) {
     const lexical = diceSim(qTokens, extractTokens(siteBlob(cand)))
     const matchedTags = (cand.tags ?? []).filter((t) => {
       const tl = t.toLowerCase()
@@ -773,6 +805,9 @@ function computeLocalTopicReport(
       uniqueTags: (cand.tags ?? []).filter((t) => !matchedTags.includes(t)).slice(0, 5),
       sharedFacets: [],
       reasons: reasons.slice(0, 3),
+      tier: 'C',
+      claimLabel: '同类站点',
+      healthGate: healthGateById.get(cand.id),
       matchSummary: matchedTags.length > 0 ? `命中主题：${matchedTags.slice(0, 2).join(' + ')}` : '主题语义高相关站点',
       decision: deriveDecisionAttributes(cand),
       breakdown: {
@@ -818,6 +853,7 @@ function computeLocalTopicReport(
       signalMode: 'hybrid-lexical',
     },
     items: pool.slice(0, limit),
+    carryoverUsable: pool.slice(0, limit).some((i) => i.healthGate?.usableClaim),
   }
 }
 
@@ -970,7 +1006,10 @@ export async function getSimilarSuggestionsServer(
     const used = perScenario.get(scenarioGroup) ?? 0
     if (used >= perScenarioCap) continue
     perScenario.set(scenarioGroup, used + 1)
-    const sameCatPeers = (byCat.get(s.categoryId ?? 'other') ?? []).filter((p) => p.id !== s.id && !isSameBrand(s, p))
+    const sameCatPeers = filterAlternativeCandidates(
+      (byCat.get(s.categoryId ?? 'other') ?? []).filter((p) => p.id !== s.id && !isSameBrand(s, p)),
+      Date.now(),
+    )
     items.push({
       id: s.id,
       title: s.title,
@@ -983,12 +1022,15 @@ export async function getSimilarSuggestionsServer(
       scenarioGroup,
       decision: deriveDecisionAttributes(s),
       similarCount: sameCatPeers.length,
-      topAlternatives: sameCatPeers.slice(0, 3).map((p, idx) => ({
+      topAlternatives: sameCatPeers.slice(0, 3).map(({ site: p, healthGate }, idx) => ({
         id: p.id,
         title: p.title,
         url: p.url,
         iconKey: p.iconKey ?? null,
         similarityPercent: Math.max(70, 88 - idx * 4),
+        tier: 'C' as const,
+        claimLabel: '同类站点',
+        healthGate,
       })),
     })
     if (items.length >= limit) break

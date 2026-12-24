@@ -7,7 +7,7 @@
  *   - 主 CTA 品牌强调色提权 + Hero 5 维可拆解透明权重微缩条
  *   - 搜索前高频过滤胶囊（仅看免费 / 国内直连 / 开源 / 免登录 / 原生中文）
  *   - 实时联想下拉（支持子产品路径粒度、分类标签、键盘漫游）
- *   - 热门入口 6 大场景分组 Tab（精选标杆 / AI 与编程 / 办公效率 / 影音内容 / 云与商业 / 跨境电商）+ 卡片底部高分平替剧透
+ *   - 热门入口 6 大场景分组 Tab（精选标杆 / AI 与编程 / 办公效率 / 影音内容 / 云与商业 / 跨境电商）+ 卡片底部同类站点剧透
  *   - 未收录外部域名实时页面语义解析横幅 + 一键投稿收录入口（/submit）
  *   - 自然语言约束型找平替解析横幅（如「类似 Cursor 的免费国产平替」）
  */
@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react'
 import { fetchSimilarSuggestions, lookupSimilarSites, type HubSimilarScenarioGroup, type HubSimilarSuggestion } from '@/lib/navhub-api/similar'
+import { alternativeHealthLabel } from '@/lib/navhub-api/types'
 import { projectSimilarReport, type SimilarReportCard } from '@/lib/similar-report-card'
 import {
   SimilarSitesExplorer,
@@ -831,7 +832,7 @@ export function SimilarHubClient({
           onExploreSite={(q) => runLookup(q, false)}
         />
       ) : (
-        /* 空查询态：6 大场景分组 Tab + 卡片底部高分平替剧透 */
+        /* 空查询态：6 大场景分组 Tab + 卡片底部同类站点剧透 */
         <section aria-labelledby="similar-seeds-heading" className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -839,7 +840,7 @@ export function SimilarHubClient({
                 热门网站相似发现入口
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                按圈层场景一键切换，每张卡片直出高分平替预览与国内直连/开源标识
+                按圈层场景一键切换，每张卡片直出同类站点预览与国内直连/开源标识
               </p>
             </div>
             {/* 6 大场景分组胶囊 */}
@@ -955,7 +956,7 @@ export function SimilarHubClient({
                     </div>
                   </button>
 
-                  {/* 卡片底部：高分平替微缩剧透条 + 独立 pSEO 报告页直达 */}
+                  {/* 卡片底部：同类站点微缩剧透条 + 独立 pSEO 报告页直达 */}
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-2.5 text-[11px]">
                     {alts.length > 0 ? (
                       <button
@@ -963,7 +964,8 @@ export function SimilarHubClient({
                         onClick={() => runLookup(targetLabel || item.title, true)}
                         className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-muted-foreground hover:text-foreground cursor-pointer"
                       >
-                        <span className="shrink-0 font-semibold text-primary">高分平替</span>
+                        {/* tier 渲染：suggestions 恒 C「同类站点」；老中枢缺 claimLabel 降级同类、不升级为平替宣称 */}
+                        <span className="shrink-0 font-semibold text-primary">{alts[0]?.claimLabel ?? '同类站点'}</span>
                         <span className="flex -space-x-1 shrink-0">
                           {alts.slice(0, 3).map((a) => (
                             <span
@@ -980,7 +982,10 @@ export function SimilarHubClient({
                           ))}
                         </span>
                         <span className="truncate">
-                          {alts.map((a) => a.title).join(' · ')}
+                          {alts.map((a) => {
+                            const label = alternativeHealthLabel(a.healthGate)
+                            return label && !a.healthGate?.usableClaim ? `${a.title}（${label}）` : a.title
+                          }).join(' · ')}
                           {typeof item.similarCount === 'number' && item.similarCount > alts.length
                             ? ` 等 ${item.similarCount} 个`
                             : ''}

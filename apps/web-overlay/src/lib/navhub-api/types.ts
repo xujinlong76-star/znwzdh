@@ -19,6 +19,35 @@ import type {
 import type { SearchResponse, SitePayload } from '../rest-contracts.generated'
 import type { SiteToolFacts } from '../site-decision'
 
+/** 平替分级（core alternative-gate 语义）：A 策展对标 / B 向量同类替代 / C 同类站点，永不冒充 */
+export type HubAlternativeTier = 'A' | 'B' | 'C'
+
+/** 平替目标存活门槛结论（core alternativeHealthGate 形状）；老中枢缺字段时整块缺席，前端降级不升级宣称 */
+export interface HubAlternativeHealthGate {
+  state: 'fresh-accessible' | 'suspect-bot' | 'stale' | 'unchecked' | 'suspect' | 'dead' | (string & {})
+  usableClaim: boolean
+  lastCheckedAt: number | null
+}
+
+/**
+ * healthGate 状态标注文案：usableClaim 才可宣称可用；suspect-bot 等保留行
+ * 强制标注状态、不宣称可用。缺字段（老中枢）返回 null，不升级宣称。
+ */
+export function alternativeHealthLabel(gate?: HubAlternativeHealthGate | null): string | null {
+  if (!gate) return null
+  if (gate.usableClaim) return '近期巡检可用'
+  switch (gate.state) {
+    case 'suspect-bot':
+      return '巡检被拒，可用性未证实'
+    case 'stale':
+      return '巡检已过期，可用性未证实'
+    case 'unchecked':
+      return '未巡检，可用性未证实'
+    default:
+      return '可用性未证实'
+  }
+}
+
 export interface HubSiteRelation {
   id: string
   sourceSiteId: string
@@ -35,6 +64,10 @@ export interface HubSiteRelation {
   sourceSite?: HubSite | null
   /** 目标站核验事实（战略轮次19，API 按 targetUrl 命中 tool-facts，未命中 null） */
   targetToolFacts?: SiteToolFacts | null
+  /** 平替分级（A2 前端消费）：仅 tier='A' 可写「互为对标」；老中枢缺字段降级为同类关联 */
+  tier?: HubAlternativeTier
+  claimLabel?: string
+  healthGate?: HubAlternativeHealthGate
 }
 
 export interface HubSiteRelationsPayload {

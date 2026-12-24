@@ -21,6 +21,7 @@ import { SearchPaletteSimilarTab } from '@/components/search/search-palette-simi
 import { relaxedPricingNotice, searchHref } from '@/lib/search-page'
 import { SiteFavicon } from '@/components/site-favicon'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
+import { alternativeHealthLabel } from '@/lib/navhub-api/types'
 import { spotlightHotkeyHint } from '@/lib/user-preferences'
 import type { DiyPaletteActionId, DiyPaletteActionItem } from '@/lib/modular/diy-palette-actions'
 import { resolveAiModeInput, writeSearchAiMode } from '@/lib/search-ai-mode'
@@ -1482,7 +1483,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                 <div className="p-3 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border-b border-amber-500/20">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400 mb-2">
                     <GitFork className="w-3.5 h-3.5 text-amber-500" />
-                    <span>知识图谱关联对标：与 “{query}” 互为同类对标</span>
+                    <span>知识图谱关联推荐：与 “{query}” 相关</span>
                   </div>
                   <div className="space-y-2">
                     {relationHits.map((rel) => (
@@ -1496,11 +1497,19 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                               {rel.sourceSite?.title || '推荐站点'}
                             </span>
                             <span className="text-[11px] text-muted-foreground truncate">
-                              与 {rel.targetTitle} 互为对标
+                              {rel.tier === 'A'
+                                ? `与 ${rel.targetTitle} 互为对标`
+                                : `与 ${rel.targetTitle} ${rel.claimLabel ?? '同类关联'}`}
+                              {alternativeHealthLabel(rel.healthGate) && !rel.healthGate?.usableClaim
+                                ? ` · ${alternativeHealthLabel(rel.healthGate)}`
+                                : ''}
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground truncate mt-0.5">
-                            {rel.sourceSite?.description || `与 ${rel.targetTitle} 属于同类对标工具`}
+                            {rel.sourceSite?.description ||
+                              (rel.tier === 'A'
+                                ? `与 ${rel.targetTitle} 属于对标工具`
+                                : `与 ${rel.targetTitle} 属于同类工具`)}
                           </p>
                         </div>
                         <div className="flex items-center gap-1 flex-shrink-0">

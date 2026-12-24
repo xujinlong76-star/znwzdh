@@ -110,6 +110,18 @@ const EXCEPTIONS = [
     expires: "2027-06-30",
     owner: "安全线（SSRF 三处收敛为单一实现后删除本例外）",
   },
+  {
+    file: "apps/web-overlay/src/lib/server/similar-fallback.ts",
+    rule: "vendored-no-workspace-pkg",
+    spec: "@navhub/core/alternative-gate",
+    reason:
+      "平替 A2（2026-12-24）：server-only fallback 必须与 core/api 同用单源健康门槛谓词，" +
+      "禁复制谓词、禁 isHealthySite 凑数；仅 alternative-gate 子路径（仿 html-metadata 避 barrel），" +
+      "Dockerfile.web 已恢复 COPY packages/core/src、@navhub/core 已迁 dependencies，镜像可解析；" +
+      "其余 @navhub/* 导入仍被本规则拦截",
+    expires: "2027-06-30",
+    owner: "平替 A2 线（fallback 门槛收口后评审续期或收口）",
+  },
   // packages/mcp 历史包袱：stdio/http 启动器作为常驻进程直连 Fastify AppContext。
   // 显式登记技术债，防止破坏性反向蔓延至 packages/core 或 packages/store
 ];

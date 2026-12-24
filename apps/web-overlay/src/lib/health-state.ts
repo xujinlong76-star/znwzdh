@@ -4,8 +4,9 @@
  *
  * 为什么要复制（2026-12-07 订正，DEBT-21）：历史原因是 Web 生产镜像只含 overlay、
  * 镜像里没有 packages/core，前端直接 import @navhub/core 会让镜像构建 TS2307。
- * 现状：docker/Dockerfile.web 已把 packages/core/src 拷入镜像（供 @navhub/core 解析），
- * 且 #478 后 overlay 已无 @navhub/core 直接引用——本文件仍保留为同构副本（改动须双侧
+ * 现状：docker/Dockerfile.web 已把 packages/core/src 拷入镜像（2026-12-24 A2 为
+ * server-only fallback 的 @navhub/core/alternative-gate 子路径恢复 COPY），但
+ * overlay 其余源码仍禁 import @navhub/core——本文件仍保留为同构副本（改动须双侧
  * 同步），彻底去副本需另立重构（改 import + 撤 parity 测试），不在本次清理内。
  * 仓库既有同类处理（category-url.ts / shortlink-target.ts）也是「同构复制 + 用例对齐」。
  *

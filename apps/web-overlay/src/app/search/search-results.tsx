@@ -17,7 +17,7 @@ import {
 } from '@/lib/search-page'
 import { removeFacetValue } from '@/lib/facet-editing'
 import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins';
-import type { HubSearchHit, HubSearchResult, HubSite } from '@/lib/navhub-api/types';
+import { alternativeHealthLabel, type HubSearchHit, type HubSearchResult, type HubSite } from '@/lib/navhub-api/types';
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 import { Fragment } from 'react'
 import { highlightParts } from '@/lib/highlight'
@@ -159,7 +159,14 @@ function RelationBand({
               >
                 {site.title}
               </Link>
-              <span className="text-[11px] text-muted-foreground">对标 {rel.targetTitle}</span>
+              <span className="text-[11px] text-muted-foreground">
+                {rel.tier === 'A' ? `对标 ${rel.targetTitle}` : `${rel.claimLabel ?? '同类关联'} ${rel.targetTitle}`}
+              </span>
+              {alternativeHealthLabel(rel.healthGate) && !rel.healthGate?.usableClaim ? (
+                <span className="rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                  {alternativeHealthLabel(rel.healthGate)}
+                </span>
+              ) : null}
               {rel.isFreeOrOpenSource ? (
                 <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                   开源/免费

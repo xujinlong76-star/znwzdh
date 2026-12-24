@@ -7,29 +7,18 @@ import { canonicalUserId } from '@/lib/me-identity'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 import { forwardCorrelationHeaders, pickResponseHeaders, sanitizeForwardedFor } from '@/lib/hub-proxy'
 import { guardedFetch, hubGuardOptions } from '@/lib/ssrf-guard'
-import {
-    SubmissionData,
-    SubmissionIssue,
-    SUBMISSION_LABELS,
-    generateIssueBody,
-    parseSubmissionFromIssueBody
-} from '@/types/submission'
+import { SubmissionData } from '@/types/submission'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
 
-const GITHUB_API = 'https://api.github.com'
-const GITHUB_OWNER = process.env.GITHUB_OWNER!
-const GITHUB_REPO = process.env.GITHUB_REPO!
-const GITHUB_PAT = process.env.GITHUB_PAT!
-
-/** NavHub 中枢地址（投稿回退通道用） */
+/** NavHub 中枢地址（投稿唯一通道：中枢为唯一投稿/审核队列） */
 const HUB_BASE = hubBaseUrl()
 
 /**
  * 服务端调用中枢管理/读取接口的委托凭据：
  * 当中枢开启 NAVHUB_AUTH_REQUIRED=true 时，GET /api/submissions 需要至少 read 权限，
- * 必须携带服务端管理凭据，否则后台投稿管理页在中枢回退通道下会 401 死锁。
+ * 必须携带服务端管理凭据，否则后台投稿管理页会 401 死锁。
  */
 function hubServiceToken(): string | undefined {
   return (
@@ -56,17 +45,7 @@ function claimedAnonIdentity(request: NextRequest): string | null {
   return identity.startsWith('anon-') ? identity : null
 }
 
-/**
- * 是否配置了 GitHub 投稿通道。
- * NavHub 默认部署（STORAGE_ADAPTER=http）没有 GitHub 配置，
- * 上游的「建 Issue」流程会直接失败——因此提供中枢回退：
- * 投稿落库为 status=pending 的站点，走 /api/sites?status=pending 审核。
- */
-function hasGithubChannel(): boolean {
-    return Boolean(GITHUB_OWNER && GITHUB_REPO && GITHUB_PAT)
-}
-
-/** 中枢回退：落库为待审核站点（透传清洗后的 X-Forwarded-For 避免全站访客共用同一限流桶） */
+/** 中枢落库：待审核站点（透传清洗后的 X-Forwarded-For 避免全站访客共用同一限流桶） */
 async function submitToHub(data: SubmissionData, request: NextRequest): Promise<NextResponse> {
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',
@@ -127,8 +106,8 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
 /** 投稿状态白名单（SSRF 2026-11-25）：status 进中枢查询串前先过白名单，未列入的值不进 URL。 */
 const ALLOWED_SUBMISSION_STATUS = new Set(['pending', 'approved', 'rejected', 'all'])
 
-/** 中枢回退：获取待审核/已审核投稿并转成 SubmissionIssue 形状。
- * 走中枢的 GET /api/submissions（返回与 GitHub 通道同形状 ok+submissions，
+/** 中枢查询：获取待审核/已审核投稿并转成 SubmissionIssue 形状。
+ * 走中枢的 GET /api/submissions（返回 ok+submissions，
  * 且只含 source=submission 的站点、number 由中枢按与本端一致的 hash 规则算出）。 */
 async function getSubmissionsFromHub(status: string): Promise<NextResponse> {
     try {
@@ -160,7 +139,7 @@ async function getSubmissionsFromHub(status: string): Promise<NextResponse> {
             return NextResponse.json({ success: false, message: '获取投稿列表失败' }, { status: 502 })
         }
         // 边界归一（2026-11-24）：中枢老进程的映射可能缺 labels（管理台 getStatusBadge 直接
-        // labels.some 崩过）。按 _label 补出 GitHub 通道同形状 labels，两条通道对调用方同形。
+        // labels.some 崩过）。按 _label 补出同形状 labels。
         const normalized = (body.submissions as Array<Record<string, unknown>>).map((s) => {
           if (Array.isArray(s.labels)) return s;
           const label = typeof s._label === "string" && s._label ? s._label : "pending";
@@ -204,45 +183,8 @@ export async function POST(request: NextRequest) {
             )
         }
 
-        // NavHub 部署（无 GitHub 配置）走中枢落库
-        if (!hasGithubChannel()) {
-            return await submitToHub(data, request)
-        }
-
-        // 创建 GitHub Issue
-        const response = await fetchWithTimeout(`${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues`, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${GITHUB_PAT}`,
-                'Accept': 'application/vnd.github+json',
-                'Content-Type': 'application/json',
-                'X-GitHub-Api-Version': '2022-11-28'
-            },
-            body: JSON.stringify({
-                title: `[投稿] ${data.title}`,
-                body: generateIssueBody(data),
-                labels: [SUBMISSION_LABELS.SUBMISSION, SUBMISSION_LABELS.PENDING]
-            })
-        })
-
-        if (!response.ok) {
-            const error = await readJsonLimited(response).catch(() => { /* 错误体非 JSON 时只记状态，不阻断错误响应 */ return null })
-            console.error('GitHub API Error:', error)
-            return NextResponse.json(
-                { success: false, message: '提交失败，请稍后重试' },
-                { status: 500 }
-            )
-        }
-
-        const issue = (await readJsonLimited(response)) as { number?: number; html_url?: string } | null
-
-        return NextResponse.json({
-            success: true,
-            message: '投稿成功！我们会尽快审核您的投稿',
-            issueNumber: issue?.number,
-            issueUrl: issue?.html_url
-        })
-
+        // 中枢为唯一投稿通道（GITHUB_* 三变量只供存储/资源功能，不控制投稿）
+        return await submitToHub(data, request)
     } catch (error) {
         console.error('Submission error:', error)
         return NextResponse.json(
@@ -266,8 +208,7 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url)
         const status = searchParams.get('status') || 'pending' // pending, approved, rejected, all
 
-        // SSRF 2026-11-25：status 白名单校验（两条通道共用入口，未列入的值直接 400，
-        // 不进中枢查询串、也不进 GitHub 标签过滤）。
+        // SSRF 2026-11-25：status 白名单校验（未列入的值直接 400，不进中枢查询串）。
         if (!ALLOWED_SUBMISSION_STATUS.has(status)) {
             return NextResponse.json(
                 { success: false, message: '无效的投稿状态' },
@@ -275,56 +216,7 @@ export async function GET(request: NextRequest) {
             )
         }
 
-        // NavHub 部署（无 GitHub 配置）走中枢查询
-        if (!hasGithubChannel()) {
-            return await getSubmissionsFromHub(status)
-        }
-
-        // 构建标签过滤
-        let labels = SUBMISSION_LABELS.SUBMISSION
-        if (status === 'pending') {
-            labels = `${SUBMISSION_LABELS.SUBMISSION},${SUBMISSION_LABELS.PENDING}`
-        } else if (status === 'approved') {
-            labels = `${SUBMISSION_LABELS.SUBMISSION},${SUBMISSION_LABELS.APPROVED}`
-        } else if (status === 'rejected') {
-            labels = `${SUBMISSION_LABELS.SUBMISSION},${SUBMISSION_LABELS.REJECTED}`
-        }
-
-        const response = await fetchWithTimeout(
-            `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/issues?labels=${labels}&state=all&per_page=100`,
-            {
-                headers: {
-                    'Authorization': `Bearer ${GITHUB_PAT}`,
-                    'Accept': 'application/vnd.github+json',
-                    'X-GitHub-Api-Version': '2022-11-28'
-                }
-            }
-        )
-
-        if (!response.ok) {
-            throw new Error('Failed to fetch issues')
-        }
-
-        const issues = (await readJsonLimited(response)) as SubmissionIssue[] | null
-        if (!Array.isArray(issues)) throw new Error('Failed to fetch issues')
-
-        // 解析投稿数据
-         
-        const submissions: SubmissionIssue[] = issues.map((issue: any) => ({
-            id: issue.id,
-            number: issue.number,
-            title: issue.title,
-            body: issue.body,
-            state: issue.state,
-            labels: issue.labels,
-            created_at: issue.created_at,
-            updated_at: issue.updated_at,
-            html_url: issue.html_url,
-            submissionData: parseSubmissionFromIssueBody(issue.body) ?? undefined
-        }))
-
-        return NextResponse.json({ success: true, submissions })
-
+        return await getSubmissionsFromHub(status)
     } catch (error) {
         console.error('Get submissions error:', error)
         return NextResponse.json(

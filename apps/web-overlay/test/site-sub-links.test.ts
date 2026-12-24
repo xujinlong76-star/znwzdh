@@ -469,3 +469,111 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
     expect(component).not.toContain('aggregateRating')
   })
 })
+
+describe('单24 大公司子站扩充（微软/阿里巴巴/360/腾讯/字节）', () => {
+  it('五家首页命中验活子站、九类词表更多=0、无重复id/url、人工域名模板归ecosystem', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const cases = [
+      ['https://www.microsoft.com/', 19],
+      ['https://www.alibaba.com/', 17],
+      ['https://www.360.cn/', 13],
+      ['https://www.tencent.com/', 19],
+      ['https://www.bytedance.com/', 15],
+    ] as const
+    for (const [url, expectedCount] of cases) {
+      const actions = getEnhancedSiteData(url).actions ?? []
+      expect(actions, url).toHaveLength(expectedCount)
+      expect(resolveSubLinkTemplate({ siteUrl: url, links: actions }), url).toBe('ecosystem')
+      const groups = groupSubLinks(actions, 'ecosystem')
+      expect(groups.find((g) => g.group === '更多')?.links.length ?? 0, url).toBe(0)
+      for (const g of groups) expect(g.links.length, `${url}:${g.group}`).toBeLessThanOrEqual(20)
+      const ids = new Set<string>()
+      const urls = new Set<string>()
+      for (const a of actions) {
+        expect(a.urlTemplate, a.id).not.toContain('{q}')
+        expect(a.description?.trim(), a.id).toBeTruthy()
+        expect(a.usage?.trim(), a.id).toBeTruthy()
+        expect(a.popularity, a.id).toBeUndefined()
+        expect(ids.has(a.id), `dup id ${a.id}`).toBe(false)
+        ids.add(a.id)
+        const normUrl = a.urlTemplate.toLowerCase().replace(/\/+$/, '')
+        expect(urls.has(normUrl), `dup url ${a.urlTemplate}`).toBe(false)
+        urls.add(normUrl)
+      }
+    }
+    // 仿冒域与子页面不命中
+    expect(getEnhancedSiteData('https://microsoft.com.evil.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://www.microsoft.com/edge').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://360.cn.evil.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://tencent.com.evil.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://bytedance.com.evil.com/').actions).toBeUndefined()
+    // Gemini 缺口保持已补齐（继承单22）
+    const google = getEnhancedSiteData('https://www.google.com/').actions ?? []
+    expect(google.some((a) => a.id === 'gemini-google-com')).toBe(true)
+    expect(resolveSubLinkIcon(google.find((a) => a.id === 'gemini-google-com')!)).toBe('/brand-icons/gemini.svg')
+  })
+
+  it('五家 SSR/DOM 预算（≤30KB/≤400 节点）、胶囊计数和=总数、ItemList 同源同序、零重复本地图标哈希', async () => {
+    const React = await import('react')
+    const { renderToString } = await import('react-dom/server')
+    const { SiteSubLinks } = await import('../src/components/site-sub-links')
+    const { subLinksItemListLd } = await import('../src/lib/seo/json-ld')
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const publicDir = fileURLToPath(new URL('../public', import.meta.url))
+
+    const hashOwner = new Map<string, string>()
+    const allCases = [
+      ['Google', 'https://www.google.com/', 89],
+      ['百度', 'https://www.baidu.com/', 13],
+      ['Microsoft', 'https://www.microsoft.com/', 19],
+      ['阿里巴巴', 'https://www.alibaba.com/', 17],
+      ['360', 'https://www.360.cn/', 13],
+      ['腾讯', 'https://www.tencent.com/', 19],
+      ['字节跳动', 'https://www.bytedance.com/', 15],
+    ] as const
+
+    for (const [title, url, count] of allCases) {
+      const actions = getEnhancedSiteData(url).actions ?? []
+      expect(actions, title).toHaveLength(count)
+      for (const a of actions) {
+        const src = resolveSubLinkIcon(a)
+        expect(src, `${title}:${a.id}`).not.toContain('google.com/s2/favicons')
+        if (src.startsWith('/brand-icons/')) {
+          const fp = join(publicDir, src.slice(1))
+          expect(existsSync(fp), `${title}:${a.id}->${src}`).toBe(true)
+          const digest = createHash('sha256').update(readFileSync(fp)).digest('hex').slice(0, 12)
+          expect(hashOwner.has(digest), `${a.id} 与 ${hashOwner.get(digest)} 撞同一图标 ${src}`).toBe(false)
+          hashOwner.set(digest, a.id)
+        }
+      }
+      if (title === 'Google' || title === '百度') continue
+      const html = renderToString(
+        React.createElement(SiteSubLinks, {
+          siteTitle: title,
+          siteUrl: url,
+          actions,
+          externalRel: 'noopener noreferrer',
+        }),
+      )
+      expect(new TextEncoder().encode(html).length, title).toBeLessThanOrEqual(30 * 1024)
+      expect((html.match(/<[a-z]/g) ?? []).length, title).toBeLessThanOrEqual(400)
+      expect(html.match(/<a /g), title).toHaveLength(count)
+      expect(html, title).toContain('data-sub-links-nav')
+      expect(html, title).not.toContain('data-sub-links-pill="更多"')
+      const pillCounts = [...html.matchAll(/data-sub-links-pill="[^"]+"[^>]*data-count="(\d+)"/g)].map((m) => Number(m[1]))
+      expect(pillCounts.reduce((a, b) => a + b, 0), title).toBe(count)
+      expect(html, title).not.toContain('aggregateRating')
+
+      const sorted = sortSubLinks(directSubLinks(actions))
+      const ld = subLinksItemListLd(`${title} 旗下产品与服务`, sorted) as {
+        '@type': string
+        numberOfItems: number
+        itemListElement: Array<{ position: number; name: string; url: string }>
+      }
+      expect(ld['@type']).toBe('ItemList')
+      expect(ld.numberOfItems).toBe(count)
+      expect(ld.itemListElement.map((x) => x.url)).toEqual(sorted.map((x) => x.urlTemplate))
+      expect(JSON.stringify(ld)).not.toContain('aggregateRating')
+    }
+  })
+})

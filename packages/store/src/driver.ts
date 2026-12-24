@@ -1948,6 +1948,8 @@ export async function openDb(config: {
   databaseUrl?: string | undefined;
   /** 停用「孤儿插件类目」启动清扫（NAVHUB_SKIP_ORPHAN_CLEANUP=1）。类目树迁移窗口必须停用。 */
   skipOrphanCleanup?: boolean;
+  /** boot 分段分界（㊼）：基础 DDL 完成后、迁移链开始前回调一次，供调用方计时 open_db/migrations 两段。 */
+  onMigrationsStart?: () => void;
 }): Promise<Db> {
   if (config.dialect === "sqlite") {
     const mod = await import("better-sqlite3");
@@ -1994,6 +1996,7 @@ export async function openDb(config: {
       raw.exec(DDL_SQLITE);
     }
 
+    config.onMigrationsStart?.();
     // 结构修复（2026-11-25）：列迁移不能只在 DDL 抛错时跑——DDL 全是 IF NOT EXISTS，
     // 表与索引都齐全时 exec 成功、migrateColumns 永不执行；而版本化迁移
     // 20261001_column_alters 早已记账只跑一次，之后新登记的列（consecutive_failures /
@@ -2069,6 +2072,7 @@ export async function openDb(config: {
     console.warn("[driver] pg_trgm 不可用，子串检索降级全表扫描:", err instanceof Error ? err.message : String(err));
   }
 
+  config.onMigrationsStart?.();
   // 同 sqlite 分支的结构修复：无条件跑幂等列迁移，兜住版本化迁移记账后新增的列。
   await migrateColumns(db);
 

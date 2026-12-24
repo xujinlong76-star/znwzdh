@@ -91,7 +91,14 @@ wait_ready() {
       fi
       sleep 3
     done
-    echo "[deploy-atomic] Local readiness OK: $svc ($url)"
+    if [[ "$svc" == "api" ]]; then
+      # ㊼ §4.4：成功也要记录耗时样本，供阈值校准；取不到记 unknown 不阻断部署
+      local boot_cum_ms
+      boot_cum_ms=$(docker compose logs --tail=200 api 2>/dev/null | grep -Eo 'phase=summary event=end cum_ms=[0-9]+' | tail -n 1 | grep -Eo '[0-9]+$' || true)
+      echo "[deploy-atomic] Local readiness OK: $svc ($url) boot_cum_ms=${boot_cum_ms:-unknown}"
+    else
+      echo "[deploy-atomic] Local readiness OK: $svc ($url)"
+    fi
   done
 }
 

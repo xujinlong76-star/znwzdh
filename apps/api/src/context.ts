@@ -9,7 +9,7 @@
  *   - embedding 模型缺失   -> 同上，并在 /api/health 里如实上报
  *   - LLM 无 Key          -> 富化走启发式，并在结果里标 provenance=heuristic
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 import { createEmbeddingService, type EmbeddingService } from "@navhub/ai";
 import { createMailTransport, type MailTransport, type ChatOptions, type ChatResult } from "@navhub/ai";
@@ -21,7 +21,7 @@ import type { ResolvedLlm as McpResolvedLlm, LlmConfig as McpLlmConfig } from "@
 import { searchPluginsSemantic } from "./plugins-search.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { removePluginIndex } from "./index-plugin.ts";
-import { bootLog } from "./boot.ts";
+import { createBootTimer, type BootTimer } from "./boot.ts";
 
 export interface Capabilities {
   semantic: boolean;
@@ -71,7 +71,8 @@ export interface AppContext {
  * @param config 已加载的应用配置
  * @returns 完整 AppContext；sqlite-vec 不可用时向量检索降级为内存实现
  */
-export async function createContext(config: AppConfig): Promise<AppContext> {
+export async function createContext(config: AppConfig, bootTimer?: BootTimer): Promise<AppContext> {
+  const timer = bootTimer ?? createBootTimer();
   const notes: string[] = [];
 
   // ---- 数据库 ----
@@ -88,14 +89,24 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
       notes.push(`物理恢复暂存被拒绝：${restored.reason ?? "未知原因"}（已以当前库启动）`);
     }
   }
-  const openDbStartedAt = Date.now();
-  const db = await openDb({
-    dialect: config.mode === "lite" ? "sqlite" : "pg",
-    sqlitePath: config.sqlitePath,
-    databaseUrl: config.databaseUrl ?? undefined,
-    skipOrphanCleanup: config.skipOrphanCleanup,
-  });
-  bootLog("open-db", openDbStartedAt);
+  let finishBootPhase = timer.begin("open_db");
+  let db: Db;
+  try {
+    db = await openDb({
+      dialect: config.mode === "lite" ? "sqlite" : "pg",
+      sqlitePath: config.sqlitePath,
+      databaseUrl: config.databaseUrl ?? undefined,
+      skipOrphanCleanup: config.skipOrphanCleanup,
+      onMigrationsStart: () => {
+        finishBootPhase(true, config.mode === "lite" ? { db_bytes: sqliteBytes(config.sqlitePath) } : undefined);
+        finishBootPhase = timer.begin("migrations");
+      },
+    });
+  } catch (err) {
+    finishBootPhase(false, undefined, err);
+    throw err;
+  }
+  finishBootPhase(true);
 
   const repo = new Repository(db);
 
@@ -105,9 +116,9 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
   let fts: FullTextStore | null = null;
 
   if (config.mode === "lite") {
-    let vectorStageStartedAt = Date.now();
-    let sitesVectorLogged = false;
-    let pluginsVectorLogged = false;
+    const finishVector = timer.begin("vector_rehydrate");
+    let vectorOk = true;
+    let vectorRebuilt = false;
     try {
       const sqliteVec: any = await import("sqlite-vec");
       sqliteVec.load(db.sqlite as never);
@@ -119,32 +130,31 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       // 先只读 site_id 恢复映射；只有计数不一致（迁移 / 跨进程写 / 残留）时才拉全量
       // 向量重灌 —— 避免「计数一致」这一常态启动就把全部向量 BLOB 读进内存（O(N×dim)）。
       if (store.rehydrateIndex(await repo.savedEmbeddingIndex(vectorFilter))) {
+        vectorRebuilt = true;
         store.rebuildVectors(await repo.savedEmbeddings(vectorFilter));
       }
       vectors = store;
-      bootLog("sites-vector", vectorStageStartedAt);
-      sitesVectorLogged = true;
-      vectorStageStartedAt = Date.now();
       // 插件向量：同一数据库、独立 vec0 表；持久层 plugin_embeddings 为唯一事实源
       const pluginStore = new SqliteVecStore({ db: db.sqlite as never, gateDb: db, dim: config.embedding.dim, table: "plugins_vec" });
       pluginStore.init();
       if (pluginStore.rehydrateIndex(await repo.savedPluginEmbeddingIndex(vectorFilter))) {
+        vectorRebuilt = true;
         pluginStore.rebuildVectors(await repo.savedPluginEmbeddings(vectorFilter));
       }
       pluginVectors = pluginStore;
-      bootLog("plugins-vector", vectorStageStartedAt);
-      pluginsVectorLogged = true;
       notes.push("sqlite-vec 已加载，向量维度 " + config.embedding.dim);
     } catch (err) {
+      vectorOk = false;
       notes.push("sqlite-vec 不可用，语义检索降级：" + msg(err));
       const { MemoryVectorStore } = await import("@navhub/store");
       vectors = new MemoryVectorStore(config.embedding.dim);
       pluginVectors = new MemoryVectorStore(config.embedding.dim);
     } finally {
-      if (!sitesVectorLogged) bootLog("sites-vector", vectorStageStartedAt);
-      else if (!pluginsVectorLogged) bootLog("plugins-vector", vectorStageStartedAt);
+      finishVector(vectorOk, { rebuilt: vectorRebuilt });
     }
-    const ftsStartedAt = Date.now();
+    const finishFts = timer.begin("fts_init");
+    let ftsOk = true;
+    let ftsRows = 0;
     try {
       const store = new SqliteFtsStore(db.sqlite as never);
       // 首次初始化虚拟表结构，但**不**每次启动都强制全表 DELETE+INSERT 重建：
@@ -152,6 +162,7 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       // 仅当 sites 表非空而 sites_fts 为空（例如首次升级）时才触发全量 rebuild。
       store.init(false);
       const siteCount = (db.sqlite!.prepare("SELECT COUNT(*) AS n FROM sites WHERE deleted_at IS NULL").get() as { n: number })?.n ?? 0;
+      ftsRows = siteCount;
       if (siteCount === 0) {
         console.error("[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）");
       }
@@ -167,15 +178,16 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       fts = store;
       notes.push("FTS5 全文索引就绪（CJK 二元分词）");
     } catch (err) {
+      ftsOk = false;
       notes.push("FTS5 不可用，全文通道降级：" + msg(err));
       fts = null;
     } finally {
-      bootLog("fts", ftsStartedAt);
+      finishFts(ftsOk, { rows: ftsRows });
     }
   } else {
-    let vectorStageStartedAt = Date.now();
-    let sitesVectorLogged = false;
-    let pluginsVectorLogged = false;
+    const finishVector = timer.begin("vector_rehydrate");
+    let vectorOk = true;
+    let vectorRebuilt = false;
     try {
       const { PgVectorStore } = await import("@navhub/store");
       const store = new PgVectorStore({ db: db.pg as never, dim: config.embedding.dim });
@@ -185,31 +197,29 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       // 会残留在 HNSW 里静默污染 KNN。只取当前模型/维度，计数一致时不读向量。
       const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim };
       if (await store.rehydrateIndex(await repo.savedEmbeddingIndex(vectorFilter))) {
+        vectorRebuilt = true;
         await store.rebuildVectors(await repo.savedEmbeddings(vectorFilter));
       }
       vectors = store;
-      bootLog("sites-vector", vectorStageStartedAt);
-      sitesVectorLogged = true;
-      vectorStageStartedAt = Date.now();
       const pluginStore = new PgVectorStore({ db: db.pg as never, dim: config.embedding.dim, table: "plugins_vec" });
       await pluginStore.init();
       if (await pluginStore.rehydrateIndex(await repo.savedPluginEmbeddingIndex(vectorFilter))) {
+        vectorRebuilt = true;
         await pluginStore.rebuildVectors(await repo.savedPluginEmbeddings(vectorFilter));
       }
       pluginVectors = pluginStore;
-      bootLog("plugins-vector", vectorStageStartedAt);
-      pluginsVectorLogged = true;
       notes.push("pgvector (HNSW) 就绪");
     } catch (err) {
+      vectorOk = false;
       notes.push("pgvector 不可用，语义检索降级：" + msg(err));
       const { MemoryVectorStore } = await import("@navhub/store");
       vectors = new MemoryVectorStore(config.embedding.dim);
       pluginVectors = new MemoryVectorStore(config.embedding.dim);
     } finally {
-      if (!sitesVectorLogged) bootLog("sites-vector", vectorStageStartedAt);
-      else if (!pluginsVectorLogged) bootLog("plugins-vector", vectorStageStartedAt);
+      finishVector(vectorOk, { rebuilt: vectorRebuilt });
     }
-    const ftsStartedAt = Date.now();
+    const finishFts = timer.begin("fts_init");
+    let ftsOk = true;
     // standard 模式的全文通道：PostgreSQL tsvector（语料仍用 navhub 的 CJK 二元分词）
     try {
       const { PgFtsStore } = await import("@navhub/store");
@@ -218,10 +228,11 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       fts = store;
       notes.push("PostgreSQL tsvector 全文索引就绪（CJK 二元分词 + GIN 表达式索引）");
     } catch (err) {
+      ftsOk = false;
       notes.push("PostgreSQL 全文索引不可用：" + msg(err));
       fts = null;
     } finally {
-      bootLog("fts", ftsStartedAt);
+      finishFts(ftsOk);
     }
   }
 
@@ -257,13 +268,15 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
     { semanticMinSimilarity: config.search.semanticMinSimilarity },
   );
 
-  const linucbStartedAt = Date.now();
+  const finishLinucb = timer.begin("linucb_init");
+  let linucbOk = true;
   try {
     await search.initLinUCB();
   } catch (err) {
+    linucbOk = false;
     notes.push("LinUCB 初始化异常（使用默认权重）：" + msg(err));
   } finally {
-    bootLog("linucb", linucbStartedAt);
+    finishLinucb(linucbOk);
   }
 
   const capabilities: Capabilities = {
@@ -311,13 +324,24 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
   };
 
   // 系统级 LLM 配置（管理端写入）优先于环境变量；读取失败不阻断启动
-  const refreshLlmStartedAt = Date.now();
+  const finishLlm = timer.begin("llm_capability");
   try {
     await refreshLlmCapability(context);
-  } finally {
-    bootLog("refresh-llm", refreshLlmStartedAt);
+  } catch (err) {
+    finishLlm(false, undefined, err);
+    throw err;
   }
+  finishLlm(true);
   return context;
+}
+
+// boot 计数 db_bytes：只打字节数不打路径；:memory:/不存在记 0
+function sqliteBytes(path: string): number {
+  try {
+    return path === ":memory:" ? 0 : statSync(path).size;
+  } catch {
+    return 0;
+  }
 }
 
 // 取错误信息：Error 取 message，其他值转字符串

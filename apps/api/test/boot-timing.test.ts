@@ -1,44 +1,183 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BOOT_STAGES, bootLog } from "../src/boot.ts";
+import {
+  BOOT_PHASES,
+  BOOT_PHASE_REGISTRY,
+  bootVerdict,
+  createBootTimer,
+  runPostListenBoot,
+  waitForBackground,
+} from "../src/boot.ts";
+import { createContext } from "../src/context.ts";
+import { loadConfig } from "../src/config.ts";
 
 const mainSrc = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 const contextSrc = readFileSync(new URL("../src/context.ts", import.meta.url), "utf8");
 const bootSrc = readFileSync(new URL("../src/boot.ts", import.meta.url), "utf8");
 
-describe("boot 分段计时（fix/api-coldstart-1223 提交1）", () => {
-  it("bootLog 输出统一格式 [navhub-boot] <段> <ms>ms", () => {
+const LINE_RE =
+  /^\[navhub-boot(-post)?\] phase=[a-z_]+ event=(end|progress) dur_ms=\d+ cum_ms=\d+ ok=[01]( [a-z_]+=[A-Za-z0-9._:-]+)*$/;
+const SUMMARY_RE =
+  /^\[navhub-boot\] phase=summary event=end cum_ms=\d+ slowest=[a-z_]+:\d+ budget_ms=180000 verdict=(ok|warn|critical)$/;
+
+function phasesOf(lines: string[]): string[] {
+  return lines
+    .filter((l) => l.includes("event=end"))
+    .map((l) => /phase=([a-z_]+)/.exec(l)![1]);
+}
+
+describe("boot 分段日志规格（㊼ G1-G8，2026-12-24）", () => {
+  it("G1 分段完整性：空库 createContext + build/listen/summary 九段各一行、顺序固定", async () => {
     const lines: string[] = [];
-    bootLog("open-db", Date.now() - 42, (line) => lines.push(line));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^\[navhub-boot\] open-db \d+ms$/);
+    const timer = createBootTimer({ log: (l) => lines.push(l) });
+    timer.start();
+    const ctx = await createContext(
+      loadConfig({ mode: "lite", sqlitePath: ":memory:", embedding: { enabled: false } }),
+      timer,
+    );
+    try {
+      await timer.phase("build_server", async () => {});
+      await timer.phase("listen", async (report) => report({ port: 8787 }));
+      timer.summary();
+    } finally {
+      await ctx.close();
+    }
+    expect(phasesOf(lines)).toEqual([...BOOT_PHASES]);
+    expect(new Set(phasesOf(lines)).size).toBe(BOOT_PHASES.length);
+    const summary = lines[lines.length - 1];
+    expect(summary).toMatch(SUMMARY_RE);
+    const cum = Number(/cum_ms=(\d+)/.exec(summary)![1]);
+    const durSum = lines
+      .filter((l) => l.includes("dur_ms="))
+      .reduce((s, l) => s + Number(/dur_ms=(\d+)/.exec(l)![1]), 0);
+    // cum 为自入口累计，须覆盖各段 dur 之和（5% 容差防取整）
+    expect(cum * 1.05).toBeGreaterThanOrEqual(durSum);
+    expect(lines.length).toBeLessThanOrEqual(20);
+  }, 60_000);
+
+  it("G2 失败必打点：段抛错打 ok=0 err=类名 并原样上抛，后续段无行", async () => {
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l) });
+    timer.start();
+    class MigrationBoom extends Error {}
+    await expect(
+      timer.phase("migrations", async () => {
+        throw new MigrationBoom("secret detail must not leak");
+      }),
+    ).rejects.toBeInstanceOf(MigrationBoom);
+    expect(lines.some((l) => l.includes("phase=migrations") && l.includes("ok=0") && l.includes("err=MigrationBoom"))).toBe(true);
+    expect(lines.join("\n")).not.toContain("secret detail");
+    expect(phasesOf(lines)).toEqual(["process_start", "migrations"]);
   });
 
-  it("context.ts 覆盖 openDb/向量/FTS/LinUCB/refreshLlm 各段", () => {
-    for (const stage of ["open-db", "sites-vector", "plugins-vector", "fts", "linucb", "refresh-llm"]) {
-      expect(BOOT_STAGES).toContain(stage);
-      expect(contextSrc, `context.ts 缺 boot 段 ${stage}`).toContain(`"${stage}"`);
-    }
+  it("G3 格式守卫：k=v 无空格、无连接串/凭据字样，敏感计数键丢弃、值净化", async () => {
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l) });
+    timer.start();
+    await timer.phase("open_db", async (report) =>
+      report({ db_bytes: 123, password: "hunter2", note: "a b://x" } as never),
+    );
+    timer.summary();
+    for (const line of lines.slice(0, -1)) expect(line).toMatch(LINE_RE);
+    expect(lines[lines.length - 1]).toMatch(SUMMARY_RE);
+    const joined = lines.join("\n");
+    expect(joined).not.toContain("://");
+    expect(joined).not.toMatch(/password|secret|token/i);
+    expect(joined).not.toContain("hunter2");
+    expect(joined).toContain("db_bytes=123");
   });
 
-  it("main.ts 覆盖 createContext/buildServer/listen 段, audit/taps/seed 段在后台链计时", () => {
-    // 提交2 后 audit/taps/seed 移入 listen 后串行链, 其 boot 计时由
-    // boot.ts 的链包装器统一打点, main.ts 只传步骤函数。
-    for (const stage of ["create-context", "build-server", "listen"]) {
-      expect(BOOT_STAGES).toContain(stage);
-      expect(mainSrc, `main.ts 缺 boot 段 ${stage}`).toContain(`"${stage}"`);
+  it("G4 预算判定：60/120s 三档边界与 slowest 选取", async () => {
+    expect(bootVerdict(60_000)).toBe("ok");
+    expect(bootVerdict(60_001)).toBe("warn");
+    expect(bootVerdict(120_000)).toBe("warn");
+    expect(bootVerdict(120_001)).toBe("critical");
+    let now = 0;
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l), now: () => now });
+    timer.start();
+    await timer.phase("open_db", async () => { now += 5_000; });
+    await timer.phase("vector_rehydrate", async () => { now += 70_000; });
+    timer.summary();
+    expect(lines[lines.length - 1]).toContain("slowest=vector_rehydrate:70000");
+    expect(lines[lines.length - 1]).toContain("verdict=warn");
+    expect(lines[lines.length - 1]).toContain("cum_ms=75000");
+  });
+
+  it("G5 心跳：长段每 15s progress、上限 12、结束后清除定时器", async () => {
+    let tick: (() => void) | null = null;
+    let cleared = false;
+    const lines: string[] = [];
+    const timer = createBootTimer({
+      log: (l) => lines.push(l),
+      heartbeatMs: 15_000,
+      setIntervalFn: (fn) => { tick = fn; return 1 as never; },
+      clearIntervalFn: () => { cleared = true; },
+    });
+    timer.start();
+    let release!: () => void;
+    const pending = timer.phase("vector_rehydrate", () => new Promise<void>((r) => { release = r; }));
+    expect(tick).not.toBeNull();
+    for (let i = 0; i < 15; i++) tick!();
+    const progress = lines.filter((l) => l.includes("event=progress"));
+    expect(progress.length).toBe(12);
+    for (const l of progress) expect(l).toContain("phase=vector_rehydrate");
+    release();
+    await pending;
+    expect(cleared).toBe(true);
+  });
+
+  it("G6 listen 前新增 await 守卫：登记表与源码打点同源、main 顶层 await 清单锁定", () => {
+    const srcByFile: Record<string, string> = { "main.ts": mainSrc, "context.ts": contextSrc, "boot.ts": bootSrc };
+    for (const entry of BOOT_PHASE_REGISTRY) {
+      const src = srcByFile[entry.file];
+      expect(src, `登记表文件未知 ${entry.file}`).toBeDefined();
+      expect(src.split(entry.token).length - 1, `${entry.phase} 打点 ${entry.token} 出现次数`).toBe(entry.occurrences ?? 1);
     }
-    for (const stage of ["audit", "taps", "seed"]) {
-      expect(BOOT_STAGES).toContain(stage);
-      expect(bootSrc, `boot.ts 链缺 boot 段 ${stage}`).toContain(`run("${stage}"`);
-      expect(mainSrc, `main.ts 未把 ${stage} 步传给后台链`).toContain(`${stage}:`);
-    }
+    expect(BOOT_PHASE_REGISTRY.map((e) => e.phase)).toEqual([...BOOT_PHASES]);
+    // main.ts listen 前顶层 await 只允许已登记三处；新增未打点 await 在此红。
+    const beforeListen = mainSrc.slice(0, mainSrc.indexOf("timer.phase(\"listen\""));
+    const awaits = [...beforeListen.matchAll(/^const .* = await ([A-Za-z.]+)\(/gm)].map((m) => m[1]);
+    expect(awaits).toEqual(["createContext", "timer.phase"]); // buildServer 在 timer.phase("build_server") 内
+    expect(mainSrc).toContain("await timer.phase(\"listen\"");
+  });
+
+  // G7 生产量级冷启动：无 311MB fixture 时 skip 并在报告记 INCONCLUSIVE，不假绿。
+  const fixture = process.env.NAVHUB_BOOT_COLDSTART_FIXTURE;
+  it.skipIf(!fixture)("G7 opt-in：生产量级 fixture 存在（冷启动计时手动/夜间跑）", () => {
+    expect(existsSync(fixture!)).toBe(true);
+  });
+
+  it("G8 post 段不阻塞：summary 先于 post 行、post 用独立前缀且不计 budget", async () => {
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l) });
+    timer.start();
+    await timer.phase("listen", async (report) => report({ port: 8787 }));
+    timer.summary();
+    let seedDone = false;
+    const chain = runPostListenBoot(
+      {
+        audit: async () => {},
+        taps: async () => {},
+        seed: async () => { await new Promise((r) => setTimeout(r, 40)); seedDone = true; },
+        startRunner: () => {},
+      },
+      { log: (l) => lines.push(l) },
+    );
+    // listen/summary 已打出时 seed 尚未完成（ready 先 200，锁 #1417）
+    expect(seedDone).toBe(false);
+    expect(lines.some((l) => l.includes("phase=summary"))).toBe(true);
+    await chain;
+    const summaryIdx = lines.findIndex((l) => l.includes("phase=summary"));
+    const postIdx = lines.findIndex((l) => l.startsWith("[navhub-boot-post]"));
+    expect(postIdx).toBeGreaterThan(summaryIdx);
+    expect(phasesOf(lines.filter((l) => l.startsWith("[navhub-boot-post]")))).toEqual([
+      "audit", "taps", "seed", "post_listen",
+    ]);
   });
 });
 
-import { runPostListenBoot, waitForBackground } from "../src/boot.ts";
-
-describe("listen 后后台串行链（提交2）", () => {
+describe("listen 后后台串行链（既有语义保持）", () => {
   it("顺序 audit→taps→seed→runner, 串行不并行", async () => {
     const order: string[] = [];
     const step = (name: string, ms: number) => async () => {
@@ -46,12 +185,15 @@ describe("listen 后后台串行链（提交2）", () => {
       await new Promise((r) => setTimeout(r, ms));
       order.push(`${name}:end`);
     };
-    await runPostListenBoot({
-      audit: step("audit", 15),
-      taps: step("taps", 1),
-      seed: step("seed", 10),
-      startRunner: () => order.push("runner:start"),
-    });
+    await runPostListenBoot(
+      {
+        audit: step("audit", 15),
+        taps: step("taps", 1),
+        seed: step("seed", 10),
+        startRunner: () => order.push("runner:start"),
+      },
+      { log: () => {} },
+    );
     expect(order).toEqual([
       "audit:start", "audit:end",
       "taps:start", "taps:end",
@@ -60,42 +202,21 @@ describe("listen 后后台串行链（提交2）", () => {
     ]);
   });
 
-  it("慢 seed 不阻塞 listen: listen 先完成(ready 先 200)", async () => {
-    let seedDone = false;
-    const chain = runPostListenBoot({
-      audit: async () => {},
-      taps: async () => {},
-      seed: async () => { await new Promise((r) => setTimeout(r, 60)); seedDone = true; },
-      startRunner: () => {},
-    });
-    // 模拟 main: 先 listen 再 kick 后台链且不 await
-    const listenResult = await Promise.resolve("listening");
-    expect(listenResult).toBe("listening");
-    expect(seedDone).toBe(false);
-    await chain;
-    expect(seedDone).toBe(true);
-  });
-
-  it("seed 失败仍启动 runner 且链不 reject", async () => {
+  it("seed/audit 失败仍启动 runner 且链不 reject，失败段 ok=0", async () => {
     const order: string[] = [];
-    await expect(runPostListenBoot({
-      audit: async () => { order.push("audit"); },
-      taps: async () => { order.push("taps"); },
-      seed: async () => { order.push("seed"); throw new Error("seed boom"); },
-      startRunner: () => order.push("runner"),
-    })).resolves.toBeUndefined();
+    const lines: string[] = [];
+    await expect(runPostListenBoot(
+      {
+        audit: async () => { order.push("audit"); throw new Error("audit boom"); },
+        taps: async () => { order.push("taps"); },
+        seed: async () => { order.push("seed"); throw new Error("seed boom"); },
+        startRunner: () => order.push("runner"),
+      },
+      { log: (l) => lines.push(l) },
+    )).resolves.toBeUndefined();
     expect(order).toEqual(["audit", "taps", "seed", "runner"]);
-  });
-
-  it("audit 失败不阻断后续 taps/seed/runner", async () => {
-    const order: string[] = [];
-    await runPostListenBoot({
-      audit: async () => { throw new Error("audit boom"); },
-      taps: async () => { order.push("taps"); },
-      seed: async () => { order.push("seed"); },
-      startRunner: () => order.push("runner"),
-    });
-    expect(order).toEqual(["taps", "seed", "runner"]);
+    expect(lines.some((l) => l.includes("phase=audit") && l.includes("ok=0"))).toBe(true);
+    expect(lines.some((l) => l.includes("phase=seed") && l.includes("ok=0"))).toBe(true);
   });
 
   it("shutdown 等后台链: 链完成则等到, 永不完成则超时不挂死", async () => {
@@ -110,12 +231,13 @@ describe("listen 后后台串行链（提交2）", () => {
     await waitForBackground(null, 30);
   });
 
-  it("main.ts: app.listen 在后台链启动之前, runner.start 只在链内", () => {
-    const listenIdx = mainSrc.indexOf("await app.listen");
+  it("main.ts: listen 在后台链启动之前, runner.start 只在链内, summary 在 listen 后链前", () => {
+    const listenIdx = mainSrc.indexOf("await timer.phase(\"listen\"");
+    const summaryIdx = mainSrc.indexOf("timer.summary()");
     const chainIdx = mainSrc.indexOf("runPostListenBoot(");
     expect(listenIdx).toBeGreaterThanOrEqual(0);
-    expect(chainIdx).toBeGreaterThan(listenIdx);
-    // listen 期间收到停机信号则不再 kick 后台链（fresh 复核 ISSUE-2）
+    expect(summaryIdx).toBeGreaterThan(listenIdx);
+    expect(chainIdx).toBeGreaterThan(summaryIdx);
     expect(mainSrc).toContain("backgroundChain = shuttingDown ? null : runPostListenBoot(");
     const runnerStarts = [...mainSrc.matchAll(/runner\.start\(\)/g)];
     expect(runnerStarts).toHaveLength(1);

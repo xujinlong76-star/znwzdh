@@ -19,7 +19,7 @@ import { createStoreAlertDeduper } from "./alert-dedupe.ts";
 import { reconcileVideoCatalogOnBoot } from "./video-catalog-boot.ts";
 import { ensureNavigationShardsFresh } from "./storage.ts";
 import { resolveSceneSummaries } from "./scene-resolve.ts";
-import { bootLog, runPostListenBoot, waitForBackground } from "./boot.ts";
+import { createBootTimer, runPostListenBoot, waitForBackground } from "./boot.ts";
 
 // 本地/容器启动时加载仓库根目录的 .env（Node 原生能力，零依赖）。
 // 注意：dev-all 以 apps/api 为 CWD 启动，默认的 loadEnvFile() 会找 apps/api/.env，
@@ -35,13 +35,11 @@ try {
   }
 }
 
+const timer = createBootTimer();
+timer.start();
 const config = loadConfig();
-const createContextStartedAt = Date.now();
-const ctx = await createContext(config);
-bootLog("create-context", createContextStartedAt);
-const buildServerStartedAt = Date.now();
-const app = await buildServer(ctx);
-bootLog("build-server", buildServerStartedAt);
+const ctx = await createContext(config, timer);
+const app = await timer.phase("build_server", () => buildServer(ctx));
 // 响应压缩：必须早于 listen()（Fastify 在 ready 时固化钩子链）。
 // 见 http-compression.ts 的文件头——插件列表单次响应 1.16MB，默认部署没有反代压缩。
 registerCompression(app);
@@ -166,9 +164,11 @@ const shutdown = async (signal: string) => {
 process.on("SIGINT", () => void shutdown("SIGINT"));
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
-const listenStartedAt = Date.now();
-await app.listen({ port: config.port, host: config.host });
-bootLog("listen", listenStartedAt);
+await timer.phase("listen", async (report) => {
+  await app.listen({ port: config.port, host: config.host });
+  report({ port: config.port });
+});
+timer.summary();
 
 // 冷启动异步化：audit/taps/seed/Runner 启动移到 listen 后后台串行链，
 // health/ready 先 200，不再被迁移与分类收敛拖到 readiness 超时。
@@ -184,7 +184,7 @@ backgroundChain = shuttingDown ? null : runPostListenBoot({
     if (!shuttingDown && runner) runner.start();
   },
   onStepError: (step, err) => {
-    console.error(`[navhub-boot] 后台启动链 ${step} 步失败（不阻断服务）`, err);
+    console.error(`[navhub-boot-post] 后台启动链 ${step} 步失败（不阻断服务）`, err);
   },
 });
 

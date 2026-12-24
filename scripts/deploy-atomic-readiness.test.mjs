@@ -20,7 +20,7 @@ function runWaitReady({ curlExit, timeoutSec }) {
   const harness = `
 set -uo pipefail
 curl() { return ${curlExit}; }
-docker() { echo "stub-container-log $*"; }
+docker() { echo "stub-container-log $*"; echo "[navhub-boot] phase=summary event=end cum_ms=12345 slowest=open_db:9000 budget_ms=180000 verdict=ok"; }
 sleep() { :; }
 ${extractFunctions()}
 DEPLOY_READY_TIMEOUT_SEC=${timeoutSec} wait_ready api
@@ -43,11 +43,12 @@ describe("deploy-atomic readiness 门禁", () => {
     expect(script).toContain("http://127.0.0.1:3000/api/health");
   });
 
-  it("readiness 成功即放行，不 dump 日志", () => {
+  it("readiness 成功即放行并记录 boot_cum_ms 样本（㊼ §4.4），不 dump 全量日志", () => {
     const out = runWaitReady({ curlExit: 0, timeoutSec: 180 });
     expect(out).toContain("Local readiness OK: api");
+    expect(out).toContain("boot_cum_ms=12345");
     expect(out).toContain("wait_ready exit=0");
-    expect(out).not.toContain("stub-container-log");
+    expect(out).not.toContain("readiness timeout");
   });
 
   it("readiness 超时先 dump api/web 容器日志再失败退出", () => {

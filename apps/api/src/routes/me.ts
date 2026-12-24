@@ -365,8 +365,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         expiresAt: Date.now() + VERIFY_TTL_MS,
       });
       const safeName = outcome.user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      await sendVerificationMail(ctx, ctx.mail, outcome.user.email, safeName, buildVerifyUrl(ctx, token));
-      verificationSent = true;
+      // 账号-G3 同型收口（线168 扩面）：改绑邮箱同样按真实投递结果
+      // 上报，未配 SMTP/发送失败不再谎报 verificationSent=true。
+      verificationSent = await sendVerificationMail(ctx, ctx.mail, outcome.user.email, safeName, buildVerifyUrl(ctx, token));
     }
 
     return {

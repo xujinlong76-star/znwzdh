@@ -179,14 +179,19 @@ function buildResetUrl(ctx: AppContext, token: string): string {
   return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/reset-password?token=${encodeURIComponent(token)}`;
 }
 
-/** 发送验证邮件；失败只记审计，不改变注册结果（用户可重新发送） */
+/**
+ * 发送验证邮件；失败只记审计，不改变注册结果（用户可重新发送）。
+ * 账号-G3：返回是否真实投递——先查 isConfigured()，未配 SMTP 时
+ * LogMailTransport 的 sendMail 恒 ok 但用户收不到，必须回 false 不谎报。
+ */
 export async function sendVerificationMail(
   ctx: AppContext,
   mail: AppContext["mail"],
   email: string,
   username: string,
   link: string,
-): Promise<void> {
+): Promise<boolean> {
+  if (!mail.isConfigured()) return false;
   const text = [
     `${username} 你好：`,
     "",
@@ -202,10 +207,11 @@ export async function sendVerificationMail(
       actor: "system",
       actorKind: "system",
       action: "account.verify_mail_failed",
-      target: email,
+      // 审计 target 收口：不记邮箱明文（线168 订正），错误原因留 diff。
       diff: { error: result.error ?? "unknown" },
     });
   }
+  return result.ok;
 }
 
 /** 发送密码重置邮件 */
@@ -230,7 +236,7 @@ async function sendResetMail(
       actor: "system",
       actorKind: "system",
       action: "account.reset_mail_failed",
-      target: email,
+      // 同 verify_mail_failed：审计 target 不记邮箱明文。
       diff: { error: result.error ?? "unknown" },
     });
   }
@@ -308,7 +314,16 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       });
       // P0-3：username 用户可控 → HTML escape 防邮件内容注入/钓鱼（与 resend 路径同口径）
       const safeName = result.user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      await sendVerificationMail(ctx, ctx.mail, email, safeName, buildVerifyUrl(ctx, token));
+      // 账号-G3 注册三态：先查 isConfigured 区分未配置与发送失败，
+      // 文案与机器字段如实上报；三态只暴露服务器邮件状态、不暴露
+      // 邮箱存在性，防枚举口径不变（冲突分支文案不动）。
+      const mailConfigured = ctx.mail.isConfigured();
+      const mailSent = await sendVerificationMail(ctx, ctx.mail, email, safeName, buildVerifyUrl(ctx, token));
+      const emailVerification = !mailConfigured
+        ? "mail_not_configured"
+        : mailSent
+          ? "sent"
+          : "send_failed";
 
       await ctx.repo.audit({
         actor: result.user.id,
@@ -321,7 +336,13 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       return {
         ok: true,
         user: { id: result.user.id, username: result.user.username, email: result.user.email },
-        message: "注册成功，请查收邮箱完成验证",
+        emailVerification,
+        message:
+          emailVerification === "sent"
+            ? "注册成功，请查收邮箱完成验证"
+            : emailVerification === "mail_not_configured"
+              ? "注册成功，但本站未配置邮件发送，暂时无法完成邮箱验证登录，请联系管理员"
+              : "注册成功，验证邮件发送失败，请稍后在登录页重新发送",
       };
     },
   );

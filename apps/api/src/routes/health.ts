@@ -70,6 +70,9 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     }
     return {
       ok: true,
+      // 账号-G7：登录锁定/CSRF 等 auth 存储为进程内 Map，多副本部署前
+      // 必须先做共享存储改造；此处只暴露边界字符串，不暴露 env 值。
+      authStores: "process-local",
       build: buildInfo(),
       mode: ctx.config.mode,
       capabilities: { ...ctx.capabilities, semantic: Boolean(ctx.embedding && ctx.vectors && ctx.embedding.ready()) },

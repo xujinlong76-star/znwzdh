@@ -144,3 +144,48 @@ describe("严格模式（带 subject 头）不变", () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe("账号-G2/G4 auth-nh 字段与镜像自愈（PR1）", () => {
+  it("G2-c auth-nh 会话响应含 emailVerified 字段（已验证用户为 true）", async () => {
+    const res = await fetch(base + "/api/auth-nh/session", { headers: { cookie: cookieA } });
+    expect(res.status).toBe(200);
+    const gov = (await res.json()) as Record<string, unknown>;
+    expect(gov.emailVerified).toBe(true);
+  });
+
+  it("G4-a users 行缺失 → GET auth-nh 后补行且 email_verified 与 provider 一致；二次不重复", async () => {
+    await ctx.repo.run("DELETE FROM users WHERE id = ?", [idB]);
+    const before = await ctx.repo.raw("SELECT id FROM users WHERE id = ?", [idB]);
+    expect(before).toHaveLength(0);
+    const res = await fetch(base + "/api/auth-nh/session", { headers: { cookie: cookieB } });
+    expect(res.status).toBe(200);
+    const rows = await ctx.repo.raw("SELECT id, email_verified FROM users WHERE id = ?", [idB]);
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].email_verified)).toBe(1);
+    const again = await fetch(base + "/api/auth-nh/session", { headers: { cookie: cookieB } });
+    expect(again.status).toBe(200);
+    expect(await ctx.repo.raw("SELECT id FROM users WHERE id = ?", [idB])).toHaveLength(1);
+  });
+
+  it("G4-b 镜像补行抛错 → 会话仍 200 且审计 account.oauth_mirror_failed（target 不含邮箱明文）", async () => {
+    await ctx.repo.run("DELETE FROM users WHERE id = ?", [idB]);
+    const repoAny = ctx.repo as unknown as Record<string, unknown>;
+    repoAny.upsertOauthUser = async () => { throw new Error("mirror down 186"); };
+    try {
+      const res = await fetch(base + "/api/auth-nh/session", { headers: { cookie: cookieB } });
+      expect(res.status).toBe(200);
+    } finally {
+      delete repoAny.upsertOauthUser;
+    }
+    const audits = await ctx.repo.raw(
+      "SELECT target FROM audit_logs WHERE action = 'account.oauth_mirror_failed' ORDER BY id DESC LIMIT 1",
+      [],
+    );
+    expect(audits).toHaveLength(1);
+    expect(String(audits[0].target ?? "")).not.toContain(USER_B.email);
+    // 恢复自愈，避免后续用例受缺行影响
+    const healed = await fetch(base + "/api/auth-nh/session", { headers: { cookie: cookieB } });
+    expect(healed.status).toBe(200);
+    expect(await ctx.repo.raw("SELECT id FROM users WHERE id = ?", [idB])).toHaveLength(1);
+  });
+});

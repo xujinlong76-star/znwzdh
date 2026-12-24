@@ -26,7 +26,7 @@ const USER_PUBLIC_COLUMNS = "id, username, role, email, avatar, source, email_ve
  * **绑定策略：只认 provider 身份（`id` = `provider:providerId`）与 username 精确匹配，
  * 不再按 email 兜底绑定。**
  */
-export async function upsertOauthUser(repo: Repository, input: { id?: string; username: string; email?: string | null | undefined; avatar?: string | null | undefined; source?: string | undefined}): Promise<UserRecord> {
+export async function upsertOauthUser(repo: Repository, input: { id?: string; username: string; email?: string | null | undefined; avatar?: string | null | undefined; source?: string | undefined; emailVerified?: boolean | undefined}): Promise<UserRecord> {
   // 认领判定只需要 id，不整行读回（含 password_hash 的行对象不进本函数）。
   const byId = input.id ? (await repo.raw("SELECT id FROM users WHERE id = ? LIMIT 1", [input.id]))[0] : undefined;
   // username 兜底的认领边界（T7-1）：
@@ -65,6 +65,11 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
         [String(row.id), input.id, Date.now()],
       );
     }
+    // 账号-G2：镜像 email_verified 只许 0→1 升级、绝不降级（provider
+    // 本次未验证不抹掉已验证事实）；缺省不传（identity 同步调用方）不动。
+    if (input.emailVerified === true) {
+      await repo.run("UPDATE users SET email_verified = 1 WHERE id = ?", [String(row.id)]);
+    }
     const updated = (await repo.raw(`SELECT ${USER_PUBLIC_COLUMNS} FROM users WHERE id = ?`, [String(row.id)]))[0];
     if (!updated) throw new Error("更新用户后无法读回");
     return rowToUser(updated);
@@ -74,7 +79,9 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
   const insert = async (username: string, email: string | null): Promise<void> => {
     await repo.run(
       "INSERT INTO users (id, username, password_hash, role, email, avatar, source, email_verified, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-      [id, username, "", "user", email, input.avatar ?? null, input.source ?? "github", 1, Date.now()],
+      // 账号-G2：显式传验证状态时如实落镜像（未验证记 0，不再恒 1 造假）；
+      // 缺省保持旧行为 1，兼容 routes/identity.ts 同步调用方。
+      [id, username, "", "user", email, input.avatar ?? null, input.source ?? "github", input.emailVerified === undefined ? 1 : input.emailVerified ? 1 : 0, Date.now()],
     );
   };
   // username 全局唯一：插入失败逐层降级——原用户名+email → 原用户名+null email
@@ -101,7 +108,7 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
     await insert(disambiguated, null);
     storedUsername = disambiguated;
   }
-  return { id, username: storedUsername, role: "user", email: storedEmail, avatar: input.avatar ?? null, source: input.source ?? "github", emailVerified: true, passwordVersion: 0 };
+  return { id, username: storedUsername, role: "user", email: storedEmail, avatar: input.avatar ?? null, source: input.source ?? "github", emailVerified: input.emailVerified === undefined ? true : input.emailVerified, passwordVersion: 0 };
 }
 
 // 按 id 或用户名取用户；找不到返回 null

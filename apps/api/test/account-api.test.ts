@@ -123,6 +123,35 @@ describe("账号生命周期 API", () => {
     expect(captured[0].text).toContain("验证");
   });
 
+  it("账号-G3 注册三态：已配置且发送成功 → emailVerification=sent + 原文案（对照）", async () => {
+    const res = await post("/api/account/register", {
+      username: "sent186", email: "sent186@example.com", password: "Sent186Pass123!",
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().emailVerification).toBe("sent");
+    expect(res.json().message).toContain("查收");
+  });
+
+  it("账号-G3 注册三态：已配置但发送失败 → send_failed 文案，不谎报查收", async () => {
+    const originalMail = ctx.mail;
+    (ctx as { mail: MailTransport }).mail = {
+      isConfigured: () => true,
+      describe: () => "test://failing186",
+      sendMail: async () => ({ ok: false, error: "smtp down" }),
+    };
+    try {
+      const res = await post("/api/account/register", {
+        username: "failreg186", email: "failreg186@example.com", password: "FailReg186Pass123!",
+      });
+      expect(res.statusCode).toBe(201);
+      expect(res.json().emailVerification).toBe("send_failed");
+      expect(res.json().message).not.toContain("请查收");
+      expect(res.json().message).toContain("发送失败");
+    } finally {
+      (ctx as { mail: MailTransport }).mail = originalMail;
+    }
+  });
+
   it("重复注册返回 409，且不泄露「是用户名还是邮箱被占用」（防枚举 S-6）", async () => {
     const byEmail = await post("/api/account/register", {
       username: "alice2",
@@ -683,6 +712,16 @@ describe("未配置邮件发送（isConfigured: () => false）", () => {
     await unconfiguredApp.close();
     await unconfiguredCtx.close();
     rmSync(unconfiguredDir, { recursive: true, force: true });
+  });
+
+  it("账号-G3 注册三态：未配置邮件（isConfigured=false、sendMail 恒 ok）→ mail_not_configured，不谎报查收", async () => {
+    const res = await unconfiguredPost("/api/account/register", {
+      username: "reg186", email: "reg186@example.com", password: "Reg186Pass123!",
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().emailVerification).toBe("mail_not_configured");
+    expect(res.json().message).not.toContain("查收");
+    expect(res.json().message).toContain("未配置邮件");
   });
 
   it("忘记密码：已注册邮箱返回不谎报的文案且 ok: true", async () => {

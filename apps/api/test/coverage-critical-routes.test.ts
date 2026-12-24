@@ -176,12 +176,26 @@ describe("me：邮箱改绑下发验证邮件", () => {
     );
     if (!user.ok) throw new Error("seed user failed");
     const H = { "x-navhub-user-id": user.user.id };
-    const res = await app.inject({
-      method: "PATCH",
-      url: "/api/me/profile",
-      headers: H,
-      payload: { email: "cov-mail-new@example.com" },
-    });
+    // 账号-G3 同型收口后 verificationSent 只在真实投递时为 true：
+    // 默认 LogMailTransport 未配 SMTP 恒 false（旧断言钉的是谎报行为），
+    // 这里注入已配置捕获发送器，断言真实发送路径仍为 true。
+    const originalMail = ctx.mail;
+    (ctx as { mail: AppContext["mail"] }).mail = {
+      isConfigured: () => true,
+      describe: () => "test://capture186",
+      sendMail: async () => ({ ok: true, messageId: "test-cov-186" }),
+    };
+    let res;
+    try {
+      res = await app.inject({
+        method: "PATCH",
+        url: "/api/me/profile",
+        headers: H,
+        payload: { email: "cov-mail-new@example.com" },
+      });
+    } finally {
+      (ctx as { mail: AppContext["mail"] }).mail = originalMail;
+    }
     expect(res.statusCode).toBe(200);
     expect(res.json().verificationSent).toBe(true);
     expect(res.json().user.email).toBe("cov-mail-new@example.com");

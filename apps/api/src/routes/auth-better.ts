@@ -94,7 +94,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       // email/name 是 better-auth user 标准字段（user 表现成列，零新查询）。
       const raw = result as {
         session?: { sid?: string | null; issuedAt?: number | Date | null };
-        user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
+        user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null; emailVerified?: unknown };
       };
       const subject =
         tokenSubject != null && tokenSubject.length > 0
@@ -145,6 +145,39 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
         provider = typeof pid === "string" && pid.length > 0 ? pid : null;
       } catch {
         provider = null;
+      }
+      // 账号-G4 自愈：better-auth 会话有效但复数 users 镜像行缺失（hook
+      // 曾失败/存量缺行）时 best-effort 补行，email_verified 与 gov 的
+      // 真列状态一致；补行失败审计留痕（target 只记 userId）且仍返回
+      // 会话，绝不因镜像问题拒登录。并发双请求靠 upsert 降级链幂等。
+      try {
+        // 历史行被 canonical 身份认领时 users.id 仍是旧 UUID、别名表记
+        // 旧 id→canonical：两处任一命中都算镜像存在，避免每请求重复 upsert。
+        const mirror = await ctx.repo.raw(
+          "SELECT id FROM users WHERE id = ? OR id IN (SELECT alias FROM identity_aliases WHERE canonical = ?) LIMIT 1",
+          [gov.userId, gov.userId],
+        );
+        if (mirror.length === 0) {
+          await ctx.repo.upsertOauthUser({
+            id: gov.userId,
+            username: gov.name ?? gov.email?.split("@")[0] ?? gov.userId,
+            email: gov.email,
+            source: provider ?? "github",
+            emailVerified: gov.emailVerified,
+          });
+        }
+      } catch {
+        console.error("[navhub-auth] OAuth 用户镜像自愈补行失败（会话不受影响）");
+        try {
+          await ctx.repo.audit({
+            actor: "system",
+            actorKind: "system",
+            action: "account.oauth_mirror_failed",
+            target: gov.userId,
+          });
+        } catch {
+          // 忽略：审计是尽力而为，失败不阻断会话结论。
+        }
       }
       return jsonResponse(200, { ...gov, provider });
     }

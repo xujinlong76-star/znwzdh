@@ -1610,7 +1610,7 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   /* ------------------------- 用户 ------------------------- */
 
-  async upsertOauthUser(input: { id?: string; username: string; email?: string | null | undefined; avatar?: string | null | undefined; source?: string | undefined}): Promise<UserRecord> {
+  async upsertOauthUser(input: { id?: string; username: string; email?: string | null | undefined; avatar?: string | null | undefined; source?: string | undefined; emailVerified?: boolean | undefined}): Promise<UserRecord> {
     return usersRepo.upsertOauthUser(this, input);
   }
 

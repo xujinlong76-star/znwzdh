@@ -608,8 +608,8 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
           // R44/R45：经 better-auth 建用户的路径（现为 GitHub OAuth）创建用户后，
           // 把用户镜像进复数 users 表——否则 isSessionRevoked 在 users 表查无此人、
           // 恒判吊销，OAuth 用户登录后处处 401。尽力而为：失败不否决登录。
-          // email_verified：OAuth 邮箱由 provider 核验，镜像行记 1（与
-          // upsertOauthUser 既有行为一致）。
+          // email_verified：同步 provider 的真实验证状态（账号-G2），镜像
+          // 不再恒记 1；管理员判定只读 better-auth 真列，镜像仅止假数据扩散。
           after: async (user) => {
             try {
               const email = typeof user.email === "string" ? user.email : null;
@@ -617,9 +617,25 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
                 typeof user.name === "string" && user.name.length > 0
                   ? user.name
                   : (email?.split("@")[0] ?? user.id);
-              await ctx.repo.upsertOauthUser({ id: user.id, username: name, email, source: "github" });
+              await ctx.repo.upsertOauthUser({
+                id: user.id, username: name, email, source: "github",
+                emailVerified: (user as { emailVerified?: unknown }).emailVerified === true,
+              });
             } catch {
-              // 忽略：镜像失败只影响该用户的吊销核对，不否决登录
+              // 账号-G4 可见性：镜像失败不再静默——审计留痕（target 只记
+              // user.id、不记邮箱明文），但绝不否决登录（best-effort 不变）；
+              // 审计自身失败再嵌套吞掉，缺行由 auth-nh 自愈补齐。
+              console.error("[navhub-auth] OAuth 用户镜像写入失败（登录不受影响）");
+              try {
+                await ctx.repo.audit({
+                  actor: "system",
+                  actorKind: "system",
+                  action: "account.oauth_mirror_failed",
+                  target: user.id,
+                });
+              } catch {
+                // 忽略：审计是尽力而为，失败不阻断登录结论。
+              }
             }
           },
         },
@@ -640,6 +656,13 @@ export interface SessionGovernance {
   userId: string;
   /** 管理员白名单判定输入（isAdminAccessAllowed）：user 表现成列，零新查询 */
   email: string | null;
+  /**
+   * 邮箱验证状态（账号-G2）：better-auth user.email_verified 真列，仅
+   * ===true 为 true。PR1 只加字段不改判定——未验证会话照常返回，
+   * fail-closed 严判在 web PR2（api 字段上线回读后才合，防锁管理员）。
+   * 镜像 users.email_verified 绝不作判定源。
+   */
+  emailVerified: boolean;
   name: string | null;
   sid: string | null;
   issuedAt: number | null;
@@ -659,7 +682,7 @@ const SESSION_ABSOLUTE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
  */
 export function readSessionGovernance(
   session: {
-    user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null };
+    user?: { id?: string; email?: string | null; name?: string | null; passwordVersion?: number | null; emailVerified?: unknown };
     session?: {
       sid?: string | null;
       issuedAt?: number | Date | string | null;
@@ -696,6 +719,7 @@ export function readSessionGovernance(
   return {
     userId,
     email: typeof email === "string" && email.length > 0 ? email : null,
+    emailVerified: session.user.emailVerified === true,
     name: typeof name === "string" && name.length > 0 ? name : null,
     sid: typeof sid === "string" && sid.length > 0 ? sid : null,
     // issued_at 列是 timestamp_ms：drizzle 读回 Date，JSON 层是 ISO 串，

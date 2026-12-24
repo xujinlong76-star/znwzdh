@@ -5,7 +5,7 @@
  * 消除各路由样板代码，保障全站状态码与响应体格式的高度一致性。
  */
 import type { FastifyReply } from "fastify";
-import { clampFacetFilter, type FacetFilterResult } from "@navhub/core";
+import { clampFacetFilter, type FacetFilterOptions, type FacetFilterResult } from "@navhub/core";
 import { sendError, type ErrorEnvelope } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
 import { isPubliclyVisibleSite } from "../storage.ts";
@@ -216,10 +216,13 @@ export {
  *  - 旧实现把「解析失败」静默当成「没传 filters」：客户端以为自己在按 pricing 筛选，
  *    实际拿到的是**未过滤的全量列表**。错误输入必须回 400，不能回错数据。
  *
- * @returns `error` 非空时调用方直接回 400；否则 `facets` 已去空、去重、转小写
+ * @returns `error` 非空时调用方直接回 400；否则 `facets` 已去空、去重、转小写，
+ *   并已过受控词表白名单（未知轴/值丢弃，见 core clampFacetFilter 小步 5）。
+ *   `allowUncontrolled` 只许管理特权入口传（/api/sites 治理取样），
+ *   公开检索与只读令牌不得传。
  */
-export function clampFacets(input: unknown): FacetFilterResult {
-  return clampFacetFilter(input);
+export function clampFacets(input: unknown, options?: FacetFilterOptions): FacetFilterResult {
+  return clampFacetFilter(input, options);
 }
 
 /* ------------------------------------------------------------------ *

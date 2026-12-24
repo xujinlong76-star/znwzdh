@@ -1,13 +1,13 @@
 /**
- * 详情页「官网子站与快捷入口」纯逻辑（2026-12-24 谷歌样板）。
+ * 详情页「官网子站与快捷入口」纯逻辑（2026-12-24 谷歌样板 + 九类分类导航与真实图标）。
  *
  * 数据通道：样板期复用 SiteAction / ECOSYSTEM_MAP（详情 API 已透传 actions），
  * 正式一期迁 sub_links 表时组件 props 与本文件类型同形，不返工 UI。
  * 只收直达子站链接：带 {q} 的是搜索型微动作，不是子站，过滤掉。
  *
  * 类型模板引擎（William 2026-12-24 定 + 设计方案线C design-scheme.md）：
- * 类型决定骨架、数据决定密度、知名度决定顺序。9 类 + generic 兜底；
- * 判定优先级：数据显式 template（人工标）> 分类/标签关键词 > 子链接构成反推 > generic。
+ * 类型决定骨架、数据决定密度、知名度/使用频次决定顺序。9 类 + generic 兜底；
+ * 判定优先级：数据显式 template（人工标）> 人工域名模板 > 分类/标签关键词 > 子链接构成反推 > generic。
  * 模板只决定 h2 文案、分组词表/组序、默认展开态；链接本身永远数据驱动、不编造。
  */
 
@@ -31,8 +31,10 @@ export interface SiteSubLink {
   icon?: string
   /** 分组（取该类型受控词表内值，词表外归「更多」） */
   group?: string
-  /** 一句话说明：这个子站做什么 */
+  /** 一句话说明：这个子站做什么（SSR 直出可索引） */
   description?: string
+  /** 详细功能与使用说明（悬停/聚焦/点按弹窗展示，不编造评分/徽标） */
+  usage?: string
   /** 知名度分（越大越知名）；缺失=未评估，退化为策划序 */
   popularity?: number
 }
@@ -73,9 +75,24 @@ export const SUB_LINK_TEMPLATE_TITLES: Record<SiteSubLinkTemplate, string> = {
   generic: '官网子站与快捷入口',
 }
 
-/** 各类型分组受控词表与固定组序（设计方案 §1.3；组序稳定不随数据跳动） */
+/**
+ * 各类型分组受控词表与固定组序（按使用频次从高到低排列，稳定不随数据跳动）。
+ * ecosystem 已升级为九类方案（2026-12-24 William 定），「更多」仅作未策展数据兜底，
+ * 策展站（google.com / baidu.com）必须为 0。
+ */
 export const SUB_LINK_GROUP_VOCAB: Record<SiteSubLinkTemplate, readonly string[]> = {
-  ecosystem: ['常用', '办公与创作', 'AI', '开发与云', '广告与站长', '账号与安全', '更多'],
+  ecosystem: [
+    '常用',
+    '办公与创作',
+    'AI与研究',
+    '生活出行与消费',
+    '娱乐媒体与社区',
+    '账号支付与设备',
+    '开发与云',
+    '商家广告与站长',
+    '公司与帮助',
+    '更多',
+  ],
   ecommerce: ['频道', '类目精选', '会员与权益', '交易与售后', '商家', 'APP与小程序', '更多'],
   video: ['分区', '直播', '会员', '创作中心', '活动', 'APP', '更多'],
   tool: ['功能', '模板与资源', '定价', '下载', '帮助与社区', '更多'],
@@ -85,6 +102,94 @@ export const SUB_LINK_GROUP_VOCAB: Record<SiteSubLinkTemplate, readonly string[]
   gov: ['办事大厅', '查询', '预约', '指南与政策', '咨询投诉', '更多'],
   edu: ['招生', '学院与专业', '课程', '考试', '图书馆与服务', '更多'],
   generic: ['常用', '更多'],
+}
+
+/**
+ * 经 SHA-256 去重核验的官方本地品牌图标（public/brand-icons/，零通用占位重复簇）。
+ * 未命中或非策展子站一律回落既有 SSRF 安全代理 `/api/hub/assets/icon?url=...`，
+ * 禁用第三方 favicon 服务（google.com/s2/favicons、icons.duckduckgo.com）。
+ */
+export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
+  // Google（27 个唯一真实品牌图标；已剔除 1291B/1339B 通用登录/G 重复图）
+  'www-youtube-com': '/brand-icons/youtube-com.png',
+  'translate-google-com': '/brand-icons/translate-google-com.png',
+  'play-google-com': '/brand-icons/play-google-com.png',
+  'news-google-com': '/brand-icons/news-google-com.png',
+  'meet-google-com': '/brand-icons/meet-google-com.svg',
+  'scholar-google-com': '/brand-icons/scholar-google-com.png',
+  'workspace-google-com': '/brand-icons/workspace-google-com.svg',
+  'cloud-google-com': '/brand-icons/cloud-google-com.png',
+  'aistudio-google-com': '/brand-icons/aistudio-google.png',
+  'notebooklm-google-com': '/brand-icons/notebooklm-google.svg',
+  'www-kaggle-com': '/brand-icons/kaggle-com.png',
+  'firebase-google-com': '/brand-icons/firebase-google-com.png',
+  'developers-google-com': '/brand-icons/developers-google-com.png',
+  'analytics-google-com': '/brand-icons/analytics.webp',
+  'ads-google-com': '/brand-icons/gads.webp',
+  'trends-google-com': '/brand-icons/trends-google-com.png',
+  'fonts-google-com': '/brand-icons/google-fonts.svg',
+  'lookerstudio-google-com': '/brand-icons/lookerstudio-google-com.svg',
+  'flutter-dev': '/brand-icons/flutter-dev.png',
+  'www-tensorflow-org': '/brand-icons/tensorflow.png',
+  'go-dev': '/brand-icons/go.svg',
+  'angular-dev': '/brand-icons/angular-dev.svg',
+  'web-dev': '/brand-icons/web-dev.png',
+  'chromewebstore-google-com': '/brand-icons/chromewebstore-google-com.png',
+  'deepmind-google': '/brand-icons/deepmind-google.svg',
+  'ai-google': '/brand-icons/ai-google.svg',
+  'music-youtube-com': '/brand-icons/music-youtube-com.png',
+  // 百度（8 个唯一真实品牌图标；已剔除 2554B/1067B 通用熊掌重复图）
+  'zhidao-baidu-com': '/brand-icons/zhidao-baidu-com.svg',
+  'pan-baidu-com': '/brand-icons/pan-baidu-com.png',
+  'map-baidu-com': '/brand-icons/baidumap.png',
+  'fanyi-baidu-com': '/brand-icons/fanyi-baidu-com.png',
+  'wenku-baidu-com': '/brand-icons/wenku-baidu-com.svg',
+  'news-baidu-com': '/brand-icons/news-baidu-com.png',
+  'yiyan-baidu-com': '/brand-icons/wenxin.png',
+  'cloud-baidu-com': '/brand-icons/cloud-baidu-com.png',
+  // 淘宝直播（唯一官方图标）
+  'live-taobao-com': '/brand-icons/live-taobao-com.png',
+}
+
+const DISALLOWED_THIRD_PARTY_ICON_RE =
+  /google\.com\/s2\/favicons|icons\.duckduckgo\.com\/ip3/i
+
+function isSafeCustomSubLinkIcon(value: string): boolean {
+  const v = value.trim()
+  if (!v || DISALLOWED_THIRD_PARTY_ICON_RE.test(v)) return false
+  if (/[\u0000-\u001f\u007f]/.test(v)) return false
+  if (v.startsWith('//') || v.startsWith('/\\')) return false
+  if (v.startsWith('/brand-icons/') || v.startsWith('/assets/') || v.startsWith('/icons/')) return true
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' && !u.username && !u.password
+  } catch {
+    return false
+  }
+}
+
+/** 同源官网图标代理兜底（SSRF 安全、只取目标站真实 favicon/apple-touch-icon）。 */
+export function subLinkProxyIconUrl(urlTemplate: string): string {
+  try {
+    const u = new URL(urlTemplate)
+    const host = u.hostname.toLowerCase().replace(/^www\./, '')
+    if (host) return `/api/hub/assets/icon?domain=${encodeURIComponent(host)}`
+  } catch {
+    // 非法 URL 退回 url 参数交由代理校验
+  }
+  return `/api/hub/assets/icon?url=${encodeURIComponent(urlTemplate)}`
+}
+
+/**
+ * 解析子站真实官网图标：
+ * 1. 安全的自定义 icon URL（拒绝第三方 favicon 服务）；
+ * 2. 已去重核验的本地官方品牌图标（SUB_LINK_LOCAL_ICONS）；
+ * 3. 同源图标代理兜底 `/api/hub/assets/icon?url=...`。
+ */
+export function resolveSubLinkIcon(link: SiteSubLink): string {
+  if (link.icon && isSafeCustomSubLinkIcon(link.icon)) return link.icon.trim()
+  if (Object.hasOwn(SUB_LINK_LOCAL_ICONS, link.id)) return SUB_LINK_LOCAL_ICONS[link.id]!
+  return subLinkProxyIconUrl(link.urlTemplate)
 }
 
 /** 只保留可直达的 http(s) 子站链接（过滤 {q} 搜索微动作与非法 scheme）。 */
@@ -133,9 +238,28 @@ export interface SiteSubLinkGroup {
   links: SiteSubLink[]
 }
 
+export interface SiteSubLinkCategoryPill {
+  group: string
+  slug: string
+  count: number
+}
+
+/** 分类锚点 slug（确定性、仅含安全 ASCII/下标，避免中文选择器转义坑）。 */
+export function subLinkGroupSlug(index: number): string {
+  return `sl-group-${index}`
+}
+
+/** 分类导航胶囊数据：与分组同序，只用于定位导航、不过滤隐藏。 */
+export function subLinkCategoryPills(groups: readonly SiteSubLinkGroup[]): SiteSubLinkCategoryPill[] {
+  return groups.map((g, index) => ({
+    group: g.group,
+    slug: subLinkGroupSlug(index),
+    count: g.links.length,
+  }))
+}
+
 /**
- * 分组卡片墙：组序按类型词表固定序（词表外组归「更多」垫底），组内知名度序。
- * 无模板时按组内最高知名度排（兼容旧数据）。
+ * 分组卡片墙：组序按类型词表固定序（词表外组归「更多」垫底），组内知名度/策划序。
  */
 export function groupSubLinks(
   links: readonly SiteSubLink[],
@@ -166,10 +290,6 @@ const TEMPLATE_KEYWORDS: Array<[SiteSubLinkTemplate, RegExp]> = [
   ['tool', /工具|效率|在线工具|tool|utility/i],
 ]
 
-/**
- * 数据驱动选模板：显式 template（人工标）优先；其次分类/标签/域名关键词；
- * 最后子链接构成反推——子站多且分组多是生态型大站，条数少是工具直达。
- */
 /**
  * 头部站人工域名模板（人工标注的样板期形态）：条数/分类推断对头部站不可靠
  * （百度 13 条 <15 推不出生态型、淘宝分类未必含电商词），人工标优先于推断。

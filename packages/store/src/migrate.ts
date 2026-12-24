@@ -109,6 +109,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 站点详情 URL 标识（/site/{slug}，2026-12-24 SEO slug 化）。可空：
   // 存量行由 migrateSiteSlugs 回填（启动期幂等只补 NULL），回填前读路径退回 id。
   { table: "sites", column: "slug", sqlite: "TEXT", pg: "TEXT" },
+  // 悬停/SEO 文案新字段（2026-12-24 方案A）：可空，缺失退回 description。
+  { table: "sites", column: "hover_description", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "seo_description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },

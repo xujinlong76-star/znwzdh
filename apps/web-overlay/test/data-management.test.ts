@@ -110,7 +110,7 @@ describe('灌入判定 seedStatus', () => {
 })
 
 describe('基线数字钉住仓库事实源', () => {
-  it('站点基线 = navigation.json 实测（14 一级 / 113 二级 / 1636 站）', () => {
+  it('站点基线 = navigation.json 实测（14 一级 / 113 二级 / 1649 站）', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json') as {
       navigationItems: Array<{ subCategories?: unknown[] }>
     }
@@ -130,9 +130,10 @@ describe('基线数字钉住仓库事实源', () => {
     // 2026-12-08 REG-28：ai-safety-and-alignment 补导航入口，二级 112→113、站点 1636 不变（新叶 items 为空）
     // 2026-12-16 删除污染条目 Magician（href 指向博彩站），站点 1636→1635
     // 2026-12-17 收录 Character.AI（对话助手），站点 1635→1636
+    // 2026-12-24 国内榜单补录 13 主站，站点 1636→1649
     expect(subs).toBe(113)
-    expect(sites).toBe(1636)
-    expect(BASELINE_SITES).toBe(1636)
+    expect(sites).toBe(1649)
+    expect(BASELINE_SITES).toBe(1649)
   })
 
   it('视频基线 = videos.json 实测 2265 条', () => {

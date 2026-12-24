@@ -38,6 +38,7 @@ import { AlgorithmHudBadge } from '../algorithm-hud-badge'
 import type { SearchPaletteController } from '@/hooks/use-search-palette-controller'
 import { humanizeCollectionDescription } from '@/lib/public-copy'
 import { siteDetailPath } from '@/lib/seo/site-url'
+import { buildZeroResultEngines } from '@/lib/zero-result-engines'
 
 /** 添加自定义站点弹窗（P1 #8）：与 navigation-content 同款懒加载，Radix Dialog 不进首屏 */
 const AddSiteDialog = dynamic(
@@ -470,7 +471,7 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
             <kbd
               aria-hidden="true"
               title="按 / 快速搜索"
-              className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden"
+              className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden 2xl:hidden"
             >
               /
             </kbd>
@@ -489,7 +490,7 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-spotlight'))}
-            className="hidden min-h-6 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
+            className="hidden shrink-0 whitespace-nowrap min-h-6 select-none items-center gap-0.5 rounded-md border border-border/50 bg-muted/60 px-1.5 font-mono text-xs font-semibold text-muted-foreground opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs hover:bg-muted cursor-pointer"
             title={spotlightHotkeyHint(preferences.spotlightShortcut, modKey) + ' 呼出超级搜索（点击打开）'}
             aria-label="打开超级搜索"
           >
@@ -1741,42 +1742,18 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         <span>一键全网聚合搜索「{query.trim()}」：</span>
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-2">
-                        <a
-                          href={safeHref(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setIsFocused(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors font-medium"
-                        >
-                          Google
-                        </a>
-                        <a
-                          href={safeHref(`https://github.com/search?q=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setIsFocused(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-neutral-500/10 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-500/20 border border-neutral-500/20 transition-colors font-medium"
-                        >
-                          GitHub
-                        </a>
-                        <a
-                          href={safeHref(`https://www.baidu.com/s?wd=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setIsFocused(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition-colors font-medium"
-                        >
-                          百度
-                        </a>
-                        <a
-                          href={safeHref(`https://www.bing.com/search?q=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setIsFocused(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/20 transition-colors font-medium"
-                        >
-                          Bing
-                        </a>
+                        {buildZeroResultEngines(query.trim()).map((engine) => (
+                          <a
+                            key={engine.id}
+                            href={safeHref(engine.url)}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            onClick={() => setIsFocused(false)}
+                            className="text-xs px-2.5 py-1 rounded-lg bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors font-medium"
+                          >
+                            {engine.name}
+                          </a>
+                        ))}
                       </div>
                     </div>
                   )}
@@ -2000,42 +1977,18 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                       <ExternalLink className="h-3 w-3 text-primary shrink-0" />
                       <span>全网搜索：</span>
                     </span>
-                    <a
-                      href={safeHref(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setIsFocused(false)}
-                      className="px-1.5 py-0.5 rounded text-[11px] bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 font-medium"
-                    >
-                      Google
-                    </a>
-                    <a
-                      href={safeHref(`https://github.com/search?q=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setIsFocused(false)}
-                      className="px-1.5 py-0.5 rounded text-[11px] bg-neutral-500/10 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-500/20 font-medium"
-                    >
-                      GitHub
-                    </a>
-                    <a
-                      href={safeHref(`https://www.baidu.com/s?wd=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setIsFocused(false)}
-                      className="px-1.5 py-0.5 rounded text-[11px] bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 font-medium"
-                    >
-                      百度
-                    </a>
-                    <a
-                      href={safeHref(`https://www.bing.com/search?q=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setIsFocused(false)}
-                      className="px-1.5 py-0.5 rounded text-[11px] bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/20 font-medium"
-                    >
-                      Bing
-                    </a>
+                    {buildZeroResultEngines(query.trim()).map((engine) => (
+                      <a
+                        key={engine.id}
+                        href={safeHref(engine.url)}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        onClick={() => setIsFocused(false)}
+                        className="px-2 py-0.5 rounded text-[11px] bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors font-medium"
+                      >
+                        {engine.name}
+                      </a>
+                    ))}
                   </div>
                   <Link
                     href={searchHref({ q: query })}

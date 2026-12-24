@@ -45,7 +45,8 @@ describe('分类页结构', () => {
     expect(page).toContain('safeDecodeParam')
     expect(page).toContain('notFound()')
     // 站点内链在主体视图里渲染（page.tsx 只是壳）
-    expect(board).toContain('/site/${encodeURIComponent(site.id)}')
+    // 2026-12-24 实查：详情内链统一走 siteDetailPath(site)（slug 优先）
+    expect(board).toContain('href={siteDetailPath(site)}')
   })
 
   it('H1 只渲染分类名，不再硬拼「工具」后缀', () => {
@@ -124,7 +125,7 @@ describe('分类页结构', () => {
   })
 
   it('sitemap 接入达标分类条目', () => {
-    const src = overlayFile('src/app/sitemap.ts')
+    const src = overlayFile('src/lib/seo/sitemap-server.ts')
     expect(src).toContain('categoryEntries')
     expect(src).toContain('countCategorySites')
     expect(src).toContain('/api/categories')
@@ -138,7 +139,7 @@ describe('分类页结构', () => {
       'src/app/category/[slug]/page.tsx',
       'src/app/category/[slug]/category-board.tsx',
       'src/app/site/[id]/page.tsx',
-      'src/app/sitemap.ts',
+      'src/lib/seo/sitemap-server.ts',
       'src/app/category/[slug]/opengraph-image.tsx',
     ]) {
       expect(overlayFile(rel), rel).toContain('descendantSiteCounts')
@@ -163,7 +164,7 @@ describe('分类页结构', () => {
 
     // sitemap 的站点列表同时决定站点 URL 与类目计数，必须与路由缓存一起缩短：
     // 'use cache' 300s 一档（原段级 revalidate=300 的等价物）。
-    const sitemap = overlayFile('src/app/sitemap.ts')
+    const sitemap = overlayFile('src/lib/seo/sitemap-server.ts')
     expect(sitemap).not.toContain('export const revalidate')
     expect(sitemap).toContain("'use cache'")
     expect(sitemap).toMatch(/cacheLife\(\{[^}]*revalidate: 300/)

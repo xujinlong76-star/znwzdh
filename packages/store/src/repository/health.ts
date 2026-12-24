@@ -262,12 +262,14 @@ export async function pruneHealthChecks(repo: Repository, before: number): Promi
   return repo.runCount("DELETE FROM health_checks WHERE checked_at < ?", [before]);
 }
 
-// 点击计数 +1 并刷新最后访问时间
+// 点击计数 +1 并刷新最后访问时间。**不碰 updated_at**：计数不是内容变更，
+// bump 会把 sitemap lastmod 慢性刷新成假新鲜，并短路 refetch 的新鲜度判定
+// （与 setTrendScores 同纪律，守卫 site-updated-at-discipline.test.ts）。
 export async function bumpVisit(repo: Repository, siteId: string): Promise<void> {
   const now = Date.now();
   await repo.run(
-    "UPDATE sites SET visit_count = visit_count + 1, last_visited_at = ?, updated_at = ? WHERE id = ?",
-    [now, now, siteId],
+    "UPDATE sites SET visit_count = visit_count + 1, last_visited_at = ? WHERE id = ?",
+    [now, siteId],
   );
 }
 

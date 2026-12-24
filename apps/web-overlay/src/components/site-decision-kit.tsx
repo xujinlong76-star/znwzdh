@@ -23,6 +23,7 @@ import {
   ALT_ATTRIBUTION_KEY,
   buildAlternativeDirectAnswer,
   buildDecisionFaq,
+  faqPageJsonLd,
   buildSuitabilityLine,
   platformLabelsOf,
   popularityDisplay,
@@ -87,12 +88,15 @@ export function SiteDecisionKit({
   site,
   decision,
   categoryTitle,
+  categorySlug = null,
   alternatives,
   onReportFact,
 }: {
   site: HubSite
   decision: SiteDecision | null
   categoryTitle: string | null
+  /** 分类 slug（FAQ 分类问拼分类页路由；无则该句不拼路由） */
+  categorySlug?: string | null
   /** 真实替代关系（relations 的 alternative），无则空数组 */
   alternatives: AlternativeCandidate[]
   /** 核验事实纠错入口：传入预填详情，由详情页打开既有纠错弹窗；不传则不渲染 */
@@ -139,6 +143,11 @@ export function SiteDecisionKit({
     ? buildDecisionFaq(decision, {
         title: site.title,
         alternativeTitles: alternatives.map((a) => a.title),
+        url: site.url,
+        subLinkTitles: (site.actions ?? []).map((a) => a.label),
+        categoryTitle,
+        categorySlug,
+        facets: site.facets,
       })
     : []
 
@@ -393,15 +402,7 @@ export function SiteDecisionKit({
             type="application/ld+json"
             nonce={cspNonce}
             dangerouslySetInnerHTML={{
-              __html: jsonLdScript({
-                '@context': 'https://schema.org',
-                '@type': 'FAQPage',
-                mainEntity: faq.map((item) => ({
-                  '@type': 'Question',
-                  name: item.q,
-                  acceptedAnswer: { '@type': 'Answer', text: item.a },
-                })),
-              }),
+              __html: jsonLdScript(faqPageJsonLd(faq)),
             }}
           />
         </div>

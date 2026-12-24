@@ -2,7 +2,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { GlobalTopBar } from '@/components/global-top-bar'
+import { JsonLd } from '@/components/json-ld'
+import { organizationLd, webSiteLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+
+const TITLE = '58q8 — AI Tools & Website Directory (English)'
+const DESCRIPTION =
+  '58q8 is a curated directory of AI tools and useful websites, organized by category and task scenario, with verified pricing, free-tier and availability notes.'
 
 /**
  * 英文入口 /en（INT 波次，2026-12-23）：此前公网 404。
@@ -11,9 +18,8 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 并链回真实存在的中文分区，英文详情随真译批次逐步上线。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const title = '58q8 — AI Tools & Website Directory (English)'
-  const description =
-    '58q8 is a curated directory of AI tools and useful websites, organized by category and task scenario, with verified pricing, free-tier and availability notes.'
+  const title = TITLE
+  const description = DESCRIPTION
   return {
     title: { absolute: title },
     description,
@@ -37,8 +43,27 @@ const SECTIONS: ReadonlyArray<{ href: string; label: string; note: string }> = [
 ]
 
 export default function EnglishEntryPage() {
+  // 与中文首页等价的结构化数据（SEO 审计 2026-12-24：/en 此前零 JSON-LD）：
+  // WebSite 指 /en 且 inLanguage=en，Organization 同一实体（同 @id）；
+  // 描述与 metadata 同源英文文案，不编造 sameAs/评分。origin 只读配置，
+  // 未配置整份不输出（与首页同口径，相对 URL 的 JSON-LD 无效宁缺勿错）。
+  const origin = configuredSiteOrigin()
   return (
     <>
+      {origin ? (
+        <>
+          <JsonLd
+            data={webSiteLd(
+              origin,
+              '58q8',
+              DESCRIPTION,
+              `${origin.replace(/\/+$/, '')}/search?q={search_term_string}`,
+              { path: '/en', inLanguage: 'en' },
+            )}
+          />
+          <JsonLd data={organizationLd(origin, '58q8', '/icons/icon-512.png', DESCRIPTION)} />
+        </>
+      ) : null}
       {/* html lang 由根布局预绘脚本按 pathname 改 en（lib/html-lang-prepaint，
           哈希已登记 CSP 白名单）；main 同步标 lang=en。SSR 首字节 html
           lang 仍 zh-CN 为已知残余（根布局全站共用）。 */}

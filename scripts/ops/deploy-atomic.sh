@@ -22,6 +22,7 @@ PROD_ENV="$ROOT/prod.env"
 
 MODE="deploy"
 TARGET="both"
+ROLLBACK_SCOPE="auto"
 WEB_TAR=""
 API_FILE=""
 APP_VERSION=""
@@ -30,6 +31,7 @@ BUILD_SHA=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --rollback) MODE="rollback"; shift ;;
+    --rollback-scope=*) ROLLBACK_SCOPE="${1#*=}"; shift ;;
     --logs) MODE="logs"; shift ;;
     --target=*) TARGET="${1#*=}"; shift ;;
     --web-tar=*) WEB_TAR="${1#*=}"; shift ;;
@@ -39,6 +41,11 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown arg: $1" >&2; exit 2 ;;
   esac
 done
+
+case "$ROLLBACK_SCOPE" in
+  auto|both|web|api) ;;
+  *) echo "[deploy-atomic] ERROR: --rollback-scope invalid: $ROLLBACK_SCOPE" >&2; exit 2 ;;
+esac
 
 # 参数二次校验：入口脚本已校验，这里防绕过入口直调时传入任意路径。
 if [[ "$MODE" == "deploy" ]]; then
@@ -74,24 +81,45 @@ dump_container_logs() {
 }
 
 wait_ready() {
-  local timeout_sec="${DEPLOY_READY_TIMEOUT_SEC:-180}"
-  local deadline=$(( $(date +%s) + timeout_sec ))
-  local svc url
+  local timeout_sec="${DEPLOY_READY_TIMEOUT_SEC:-}"
+  if [[ -z "$timeout_sec" && -f "${PROD_ENV:-/nonexistent}" ]]; then
+    local env_timeout
+    env_timeout=$(grep -E '^DEPLOY_READY_TIMEOUT_SEC=' "$PROD_ENV" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)
+    if [[ "$env_timeout" =~ ^[0-9]+$ ]] && [[ "$env_timeout" -ge 30 && "$env_timeout" -le 600 ]]; then
+      timeout_sec="$env_timeout"
+    fi
+  fi
+  if [[ ! "$timeout_sec" =~ ^[0-9]+$ ]]; then
+    timeout_sec="${DEPLOY_READY_TIMEOUT_SEC:-180}"
+  fi
+  if [[ ! "$timeout_sec" =~ ^[0-9]+$ ]]; then
+    timeout_sec=180
+  fi
+  local started deadline svc url last_code curl_rc
   for svc in "$@"; do
     case "$svc" in
       api) url="http://127.0.0.1:8787/api/ready" ;;
       web) url="http://127.0.0.1:3000/api/health" ;;
       *) continue ;;
     esac
-    until curl -fsS --max-time 5 "$url" >/dev/null 2>&1; do
+    started=$(date +%s)
+    deadline=$(( started + timeout_sec ))
+    last_code="000"
+    curl_rc=0
+    while :; do
+      curl_rc=0
+      last_code=$(curl -fsS --max-time 5 -o /dev/null -w "%{http_code}" "$url" 2>/dev/null) || curl_rc=$?
+      if [[ "$curl_rc" -eq 0 ]]; then
+        break
+      fi
       if [[ $(date +%s) -ge $deadline ]]; then
-        echo "[deploy-atomic] ERROR: Local readiness timeout for $svc ($url)" >&2
+        echo "[deploy-atomic] ERROR: Local readiness timeout for $svc ($url, elapsed=$(( $(date +%s) - started ))s, timeout=${timeout_sec}s, last_http=${last_code:-000}, curl_rc=$curl_rc)" >&2
         dump_container_logs
         return 1
       fi
       sleep 3
     done
-    echo "[deploy-atomic] Local readiness OK: $svc ($url)"
+    echo "[deploy-atomic] Local readiness OK: $svc ($url, elapsed=$(( $(date +%s) - started ))s)"
   done
 }
 
@@ -99,6 +127,148 @@ purge_nginx_cache() {
   if [[ -d "$NGINX_CACHE" ]]; then
     rm -rf "${NGINX_CACHE:?}"/*
     echo "[deploy-atomic] Purged Nginx proxy cache"
+  fi
+}
+
+# 本地直连分层验收（2026-12-24）：回环直连不受公网涓流影响，此处真判版本好坏；
+# 只校验本次实际重建的服务（target=api 不误读未重启的旧 web 指纹）。
+# 不依赖 node/jq，纯 bash+curl+grep+sed。服务器须 root install -m 0755 同步后生效。
+verify_local() {
+  local timeout_sec="${DEPLOY_LOCAL_VERIFY_TIMEOUT_SEC:-60}"
+  local min_bytes="${DEPLOY_LOCAL_MIN_BYTES:-500000}"
+  local attempt svc ok=0
+  local web_status="skipped" api_status="skipped"
+  local failed_services=()
+  local checked_services=()
+  local_check_health() {
+    local url="$1" label="$2" body=""
+    body=$(curl -fsS --max-time "$timeout_sec" "$url" 2>/dev/null) || {
+      echo "[deploy-atomic] ERROR: local health failed for $label ($url)" >&2
+      return 1
+    }
+    if [[ "$label" == "web" ]] && printf '%s' "$body" | grep -qiE '"status"[[:space:]]*:[[:space:]]*"degraded"'; then
+      echo "[deploy-atomic] ERROR: local web /api/health reports status=degraded (hub unreachable): $body" >&2
+      return 1
+    fi
+    if [[ -n "$BUILD_SHA" ]] && ! printf '%s' "$body" | grep -qiE "\"sha\"[[:space:]]*:[[:space:]]*\"${BUILD_SHA}\""; then
+      echo "[deploy-atomic] ERROR: local health build.sha mismatch for $label (expected $BUILD_SHA): $body" >&2
+      return 1
+    fi
+    if [[ -n "$APP_VERSION" ]]; then
+      local esc_ver
+      esc_ver=$(printf '%s' "$APP_VERSION" | sed 's/\./\\./g')
+      if ! printf '%s' "$body" | grep -qE "\"version\"[[:space:]]*:[[:space:]]*\"${esc_ver}\""; then
+        echo "[deploy-atomic] ERROR: local health version mismatch for $label (expected $APP_VERSION): $body" >&2
+        return 1
+      fi
+    fi
+    echo "[deploy-atomic] Local health fingerprint OK: $label ($url)"
+  }
+  local_check_web() {
+    local body code size path legacy raw target tpath tcode
+    local_check_health "http://127.0.0.1:3000/api/health" "web" || return 1
+    body=$(mktemp)
+    code=$(curl -sS -o "$body" -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:3000/" 2>/dev/null || echo "000")
+    size=$(wc -c < "$body" | tr -d ' ')
+    if [[ "$code" != "200" || "$size" -le "$min_bytes" ]]; then
+      echo "[deploy-atomic] ERROR: local home incomplete (code=$code size=$size min=$min_bytes)" >&2
+      rm -f "$body"; return 1
+    fi
+    if grep -qE '下方内容可能不完整|未取回最新数据|服务未启动或网络不可达' "$body"; then
+      echo "[deploy-atomic] ERROR: local home contains degraded banner" >&2
+      rm -f "$body"; return 1
+    fi
+    if ! grep -qiE '<title[^>]*>[^<]*58q8' "$body" || ! grep -qE '(^|[>"'\''[:space:]])(180|1,?29[34])([<"'\''[:space:]]|·|$)' "$body"; then
+      echo "[deploy-atomic] ERROR: local home missing title or badge markers" >&2
+      rm -f "$body"; return 1
+    fi
+    rm -f "$body"
+    for path in "/marketplace" "/changelog" "/api/similar?q=cp.baidu.com"; do
+      code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:3000${path}" 2>/dev/null || echo "000")
+      if [[ "$code" != "200" ]]; then
+        echo "[deploy-atomic] ERROR: local route $path returned HTTP $code" >&2
+        return 1
+      fi
+    done
+    legacy="http://127.0.0.1:3000/site/nav-13c7322f7903"
+    raw=$(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" --max-time "$timeout_sec" "$legacy" 2>/dev/null || echo "000 ")
+    code=""
+    target=""
+    read -r code target <<< "$raw" || true
+    if [[ "$code" != "301" ]]; then
+      echo "[deploy-atomic] ERROR: local legacy site expected 301, got HTTP $code" >&2
+      return 1
+    fi
+    tpath=$(printf '%s' "$target" | sed -E 's|^https?://[^/]+||')
+    if [[ ! "$tpath" =~ ^/site/.+ || "$tpath" == "/site/nav-13c7322f7903" ]]; then
+      echo "[deploy-atomic] ERROR: local legacy site redirect invalid: ${target:-<none>}" >&2
+      return 1
+    fi
+    tcode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:3000${tpath}" 2>/dev/null || echo "000")
+    if [[ "$tcode" != "200" ]]; then
+      echo "[deploy-atomic] ERROR: local legacy target $tpath returned HTTP $tcode" >&2
+      return 1
+    fi
+    echo "[deploy-atomic] Local web verification OK"
+  }
+  local_check_api() {
+    local code
+    local_check_health "http://127.0.0.1:8787/api/health" "api" || return 1
+    code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:8787/api/ready" 2>/dev/null || echo "000")
+    if [[ "$code" != "200" ]]; then
+      echo "[deploy-atomic] ERROR: local api /api/ready returned HTTP $code" >&2
+      return 1
+    fi
+    code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:8787/api/similar/lookup?q=cp.baidu.com" 2>/dev/null || echo "000")
+    if [[ "$code" != "200" ]]; then
+      echo "[deploy-atomic] ERROR: local api /api/similar/lookup returned HTTP $code" >&2
+      return 1
+    fi
+    echo "[deploy-atomic] Local api verification OK"
+  }
+  # web 与 api 独立判定，不在第一个失败时短路，以便明确记录部分成功并避免连带误回滚。
+  for svc in "$@"; do
+    checked_services+=("$svc")
+    ok=0
+    for attempt in 1 2 3; do
+      case "$svc" in
+        web) if local_check_web; then ok=1; break; fi ;;
+        api) if local_check_api; then ok=1; break; fi ;;
+        *) ok=1; break ;;
+      esac
+      echo "[deploy-atomic] Retry local verify for $svc (attempt $attempt failed)" >&2
+      if [[ "$attempt" -lt 3 ]]; then sleep 3; fi
+    done
+    if [[ "$ok" == "1" ]]; then
+      if [[ "$svc" == "web" ]]; then web_status="ok"; fi
+      if [[ "$svc" == "api" ]]; then api_status="ok"; fi
+    else
+      if [[ "$svc" == "web" ]]; then web_status="fail"; fi
+      if [[ "$svc" == "api" ]]; then api_status="fail"; fi
+      failed_services+=("$svc")
+      echo "[deploy-atomic] ERROR: Local verification failed for $svc" >&2
+    fi
+  done
+  local verify_result="FULL_OK"
+  if [[ ${#failed_services[@]} -gt 0 ]]; then
+    if [[ "$web_status" == "ok" && "$api_status" == "fail" ]]; then
+      verify_result="PARTIAL_WEB_ONLY"
+    elif [[ "$api_status" == "ok" && "$web_status" == "fail" ]]; then
+      verify_result="PARTIAL_API_ONLY"
+    else
+      verify_result="FAILED"
+    fi
+  fi
+  local services_csv="" failed_csv=""
+  services_csv=$(IFS=,; echo "${checked_services[*]}")
+  failed_csv=$(IFS=,; echo "${failed_services[*]}")
+  echo "LOCAL_VERIFY_WEB=$web_status"
+  echo "LOCAL_VERIFY_API=$api_status"
+  echo "LOCAL_VERIFY_RESULT=$verify_result"
+  write_deploy_meta "$TARGET" "$services_csv" "$BUILD_SHA" "$verify_result" "$failed_csv"
+  if [[ ${#failed_services[@]} -gt 0 ]]; then
+    dump_container_logs
+    return 1
   fi
 }
 
@@ -149,6 +319,42 @@ update_env_version() {
 # 部署开始先快照三指纹键，--rollback 时恢复（原本缺失的键删除）。
 ENV_VERSION_KEYS=(NAVHUB_BUILD_SHA NAVHUB_APP_VERSION NAVHUB_VERSION)
 ENV_VERSION_SNAPSHOT="$ROOT/rollback/env-version.prev"
+LAST_DEPLOY_META="$ROOT/rollback/last-deploy.meta"
+
+write_deploy_meta() {
+  local target="$1" services_csv="$2" sha="$3" verify_result="$4" failed_csv="$5"
+  mkdir -p "$ROOT/rollback"
+  local tmp_meta
+  tmp_meta=$(mktemp)
+  {
+    printf 'LAST_DEPLOY_TARGET=%s\n' "$target"
+    printf 'LAST_DEPLOY_SERVICES=%s\n' "$services_csv"
+    printf 'LAST_DEPLOY_SHA=%s\n' "$sha"
+    printf 'VERIFY_RESULT=%s\n' "$verify_result"
+    printf 'FAILED_SERVICES=%s\n' "$failed_csv"
+  } > "$tmp_meta"
+  chmod 600 "$tmp_meta"
+  mv -f "$tmp_meta" "$LAST_DEPLOY_META"
+}
+
+read_meta_key() {
+  local key="$1"
+  [[ -f "$LAST_DEPLOY_META" ]] || return 0
+  grep -E "^${key}=" "$LAST_DEPLOY_META" 2>/dev/null | tail -n 1 | cut -d= -f2- || true
+}
+
+print_post_rollback_fingerprints() {
+  local svc url body
+  for svc in "$@"; do
+    case "$svc" in
+      web) url="http://127.0.0.1:3000/api/health" ;;
+      api) url="http://127.0.0.1:8787/api/health" ;;
+      *) continue ;;
+    esac
+    body=$(curl -fsS --max-time 5 "$url" 2>/dev/null || echo "<unreachable>")
+    echo "[deploy-atomic] Post-rollback fingerprint ($svc): $body"
+  done
+}
 
 snapshot_env_version() {
   [[ -f "$PROD_ENV" ]] || return 0
@@ -197,29 +403,84 @@ if [[ "$MODE" == "logs" ]]; then
 fi
 
 if [[ "$MODE" == "rollback" ]]; then
-  echo "[deploy-atomic] === Rolling back to latest rollback snapshot ==="
-  LATEST_WEB=$(ls -1t "$ROOT"/rollback/next-*.tgz 2>/dev/null | head -n 1 || true)
-  if [[ -n "$LATEST_WEB" ]]; then
-    rm -rf "$WEB_APP/.next-stage" "$WEB_APP/.next-bak"
-    mkdir -p "$WEB_APP/.next-stage"
-    tar -xzf "$LATEST_WEB" -C "$WEB_APP/.next-stage"
-    if [[ -d "$WEB_APP/.next" ]]; then
-      mv "$WEB_APP/.next" "$WEB_APP/.next-bak"
-    fi
-    mv "$WEB_APP/.next-stage" "$WEB_APP/.next"
-    rm -rf "$WEB_APP/.next-bak"
-    echo "[deploy-atomic] Restored .next from $LATEST_WEB"
+  echo "[deploy-atomic] === Rolling back (scope=${ROLLBACK_SCOPE}) ==="
+  META_SERVICES=$(read_meta_key "LAST_DEPLOY_SERVICES")
+  META_RESULT=$(read_meta_key "VERIFY_RESULT")
+  META_FAILED=$(read_meta_key "FAILED_SERVICES")
+  RB_WEB=1
+  RB_API=1
+  PARTIAL_RB=0
+  case "$ROLLBACK_SCOPE" in
+    both) RB_WEB=1; RB_API=1 ;;
+    web) RB_WEB=1; RB_API=0 ;;
+    api) RB_WEB=0; RB_API=1 ;;
+    auto)
+      if [[ "$META_RESULT" == "PARTIAL_API_ONLY" && "$META_FAILED" == "web" ]]; then
+        RB_WEB=1; RB_API=0; PARTIAL_RB=1
+      elif [[ "$META_RESULT" == "PARTIAL_WEB_ONLY" && "$META_FAILED" == "api" ]]; then
+        RB_WEB=0; RB_API=1; PARTIAL_RB=1
+      elif [[ "$META_SERVICES" == "web" ]]; then
+        RB_WEB=1; RB_API=0
+      elif [[ "$META_SERVICES" == "api" ]]; then
+        RB_WEB=0; RB_API=1
+      fi
+      ;;
+  esac
+  if [[ "$META_SERVICES" == "web,api" || "$META_SERVICES" == "api,web" ]]; then
+    if [[ "$RB_WEB" != "$RB_API" ]]; then PARTIAL_RB=1; fi
   fi
-  if [[ -f "$API_ROOT/main.mjs.bak-prev" ]]; then
+
+  if [[ "$RB_WEB" == "1" ]]; then
+    LATEST_WEB=$(ls -1t "$ROOT"/rollback/next-*.tgz 2>/dev/null | head -n 1 || true)
+    if [[ -n "$LATEST_WEB" ]]; then
+      rm -rf "$WEB_APP/.next-stage" "$WEB_APP/.next-bak"
+      mkdir -p "$WEB_APP/.next-stage"
+      tar -xzf "$LATEST_WEB" -C "$WEB_APP/.next-stage"
+      if [[ -d "$WEB_APP/.next" ]]; then
+        mv "$WEB_APP/.next" "$WEB_APP/.next-bak"
+      fi
+      mv "$WEB_APP/.next-stage" "$WEB_APP/.next"
+      rm -rf "$WEB_APP/.next-bak"
+      echo "[deploy-atomic] Restored .next from $LATEST_WEB"
+    fi
+  fi
+  if [[ "$RB_API" == "1" && -f "$API_ROOT/main.mjs.bak-prev" ]]; then
     cp -f "$API_ROOT/main.mjs.bak-prev" "$API_ROOT/main.mjs.stage"
     mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
     echo "[deploy-atomic] Restored api/main.mjs from main.mjs.bak-prev"
   fi
-  restore_env_version
-  cd "$ROOT"
-  docker compose up -d --force-recreate --no-deps api web
-  wait_ready api web
+
+  RB_SVCS=()
+  if [[ "$RB_WEB" == "1" && "$RB_API" == "1" ]]; then
+    restore_env_version
+    cd "$ROOT"
+    docker compose up -d --force-recreate --no-deps api web
+    wait_ready api web
+    RB_SVCS=(api web)
+  elif [[ "$RB_API" == "1" ]]; then
+    if [[ "$PARTIAL_RB" == "1" ]]; then
+      echo "[deploy-atomic] PARTIAL_ROLLBACK_ENV_KEPT: web remains on new SHA; prod.env not reverted"
+    else
+      restore_env_version
+    fi
+    cd "$ROOT"
+    docker compose up -d --force-recreate --no-deps api
+    wait_ready api
+    RB_SVCS=(api)
+  elif [[ "$RB_WEB" == "1" ]]; then
+    if [[ "$PARTIAL_RB" == "1" ]]; then
+      echo "[deploy-atomic] PARTIAL_ROLLBACK_ENV_KEPT: api remains on new SHA; prod.env not reverted"
+    else
+      restore_env_version
+    fi
+    cd "$ROOT"
+    docker compose up -d --force-recreate --no-deps web
+    wait_ready web
+    RB_SVCS=(web)
+  fi
   purge_nginx_cache
+  echo "ROLLBACK_SCOPE_APPLIED=web:${RB_WEB},api:${RB_API} PARTIAL=${PARTIAL_RB}"
+  print_post_rollback_fingerprints "${RB_SVCS[@]}"
   echo "[deploy-atomic] Rollback completed"
   exit 0
 fi
@@ -317,12 +578,19 @@ fi
 
 # 4. 更新版本指纹并重建容器 + 清缓存
 update_env_version
+if [[ ${#SERVICES[@]} -gt 0 ]]; then
+  PENDING_CSV=$(IFS=,; echo "${SERVICES[*]}")
+  write_deploy_meta "$TARGET" "$PENDING_CSV" "$BUILD_SHA" "PENDING" ""
+fi
 cd "$ROOT"
 if [[ ${#SERVICES[@]} -gt 0 ]]; then
   docker compose up -d --force-recreate --no-deps "${SERVICES[@]}"
   wait_ready "${SERVICES[@]}"
 fi
 purge_nginx_cache
+if [[ ${#SERVICES[@]} -gt 0 ]]; then
+  verify_local "${SERVICES[@]}"
+fi
 
 # 5. 清理任何历史遗留垃圾
 rm -f /tmp/release-*.tar.gz /tmp/api-main-*.mjs 2>/dev/null || true

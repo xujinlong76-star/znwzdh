@@ -69,20 +69,24 @@ export function webSiteLd(
   name: string,
   description?: string | null,
   searchTargetTemplate?: string | null,
+  options?: { path?: string; inLanguage?: string },
 ): Record<string, unknown> {
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const target = (searchTargetTemplate ?? '').trim()
   const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
+  // 语言变体（/en 英文入口）：url/@id 指该语言入口、inLanguage 如实标注；
+  // publisher 仍指同一 Organization 实体（/#organization），不另造组织。
+  const pageUrl = absUrl(origin, options?.path ?? '/')
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    '@id': `${absUrl(origin, '/')}#website`,
+    '@id': `${pageUrl}#website`,
     name: entityName,
     ...(alternateName.length ? { alternateName } : {}),
-    url: absUrl(origin, '/'),
-    inLanguage: 'zh-CN',
+    url: pageUrl,
+    inLanguage: options?.inLanguage ?? 'zh-CN',
     publisher: { '@id': `${absUrl(origin, '/')}#organization` },
     ...(cleanDesc ? { description: cleanDesc.slice(0, 300) } : {}),
     ...(target

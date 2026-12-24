@@ -14,8 +14,8 @@ import { SiteCard } from "../src/components/site-card";
  *   1) 两个真实消费方（hot 网格卡、sites 行卡）都走 SiteCard，不再自绘解剖；
  *   2) 三变体（grid / row / compact）在同一个文件里定义，壳/图标/标题/描述配方单源；
  *   3) 渲染契约：标题内链、描述、meta/actions 槽位、无 href 时标题退化为纯文本；
- *   4) 站内详情链文案（href={`/site/${...}`}）留在调用方源码——collection-detail
- *      测试按字面量扫 hot-view。
+ *   4) 站内详情链（href={siteDetailPath(site)}）留在调用方源码——hot-view
+ *      经 siteDetailPath 生成 /site/{id} 内链，不再手写字面量。
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -44,8 +44,9 @@ describe("SiteCard 结构收编", () => {
     expect(src).toContain("from '@/components/site-card'");
     expect(src).toContain('variant="grid"');
     expect(src, "网格卡壳配方已收进原语").not.toContain("hover:-translate-y-0.5 p-[var(--density-card-padding,0.875rem)]");
-    // collection-detail 钉子：站内详情链字面量留在调用方
-    expect(src).toContain("href={`/site/${encodeURIComponent(site.id)}`}");
+    // 站内详情链钉子：调用方经 siteDetailPath 生成 /site/{id} 内链
+    expect(src).toContain("import { siteDetailPath } from '@/lib/seo/site-url'");
+    expect(src).toContain("href={siteDetailPath(site)}");
   });
 
   it("/sites 行卡走 SiteCard row，不再自绘行壳", () => {

@@ -98,6 +98,8 @@ export interface SiteAction {
   group?: string | undefined;
   /** 子站一句话说明 */
   description?: string | undefined;
+  /** 子站详细功能与常见使用说明（供详情页悬停/聚焦/点按弹窗展示，不编造评分） */
+  usage?: string | undefined;
   /** 子站知名度分（越大越靠前；缺失=未评估，退化为策划序） */
   popularity?: number | undefined;
 }
@@ -151,6 +153,10 @@ export interface Site {
   titleEn?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
+  /** 卡片悬停/速览长说明（2026-12-24 方案A）；可空，缺失退回 description */
+  hoverDescription?: string | null;
+  /** 详情页 meta 专用说明（120–160字）；可空，缺失退回 description 合成 */
+  seoDescription?: string | null;
   iconKey?: string | null;
   /**
    * 历史图标直链字段：旧数据/导入 JSON 可能带 `icon`（完整 URL），

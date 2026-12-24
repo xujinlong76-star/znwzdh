@@ -1,4 +1,69 @@
 {
+ "wx.qq.com": {
+  "pricing": "free",
+  "evidence": "微信官方网页版扫码登录页，免费使用（登录可用性受账号限制）；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "微信网页版"
+ },
+ "tencent.com": {
+  "pricing": "free",
+  "evidence": "集团官网免费开放浏览；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "腾讯集团"
+ },
+ "bytedance.com": {
+  "pricing": "free",
+  "evidence": "集团官网免费开放浏览；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "字节跳动"
+ },
+ "netease.com": {
+  "pricing": "free",
+  "evidence": "集团官网免费开放浏览；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "网易集团"
+ },
+ "alibabagroup.com": {
+  "pricing": "free",
+  "evidence": "集团官网免费开放浏览；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "阿里巴巴集团"
+ },
+ "antgroup.com": {
+  "pricing": "free",
+  "evidence": "集团官网免费开放浏览；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "蚂蚁集团"
+ },
+ "xiaomi.com": {
+  "pricing": "free",
+  "evidence": "品牌官网免费开放浏览，商品购买另计；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "小米官网"
+ },
+ "360.cn": {
+  "pricing": "free",
+  "evidence": "集团官网免费开放浏览；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "360官网"
+ },
+ "10086.cn": {
+  "pricing": "free",
+  "evidence": "运营商网上营业厅免费使用，套餐与话费另计；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "中国移动"
+ },
+ "10010.com": {
+  "pricing": "free",
+  "evidence": "运营商网上营业厅免费使用，套餐与话费另计；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "中国联通"
+ },
+ "189.cn": {
+  "pricing": "free",
+  "evidence": "运营商网上营业厅免费使用，套餐与话费另计；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "中国电信"
+ },
+ "huawei.com": {
+  "pricing": "free",
+  "evidence": "品牌官网免费开放浏览，商品购买另计；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "华为"
+ },
+ "ele.me": {
+  "pricing": "free",
+  "evidence": "外卖平台消费者端免费使用，餐品与配送另计；2026-12-24 补录，未直连验活待电脑侧复核",
+  "title": "饿了么"
+ },
  "chatgpt.com": {
   "pricing": "freemium",
   "evidence": "官网设免费层与 Plus/Pro 付费档",

@@ -14,6 +14,7 @@ import {
   parseAltAttribution,
   resolveAltAttribution,
   buildDecisionFaq,
+  faqPageJsonLd,
   buildSuitabilityLine,
   computeCategoryRanks,
   popularityDisplay,
@@ -345,5 +346,110 @@ describe('平替跨页归因（战略轮次20）', () => {
     expect(parseAltAttribution('not-json')).toBeNull()
     expect(parseAltAttribution(JSON.stringify({ targetSiteId: 'x', source: 'evil', at: 1 }))).toBeNull()
     expect(parseAltAttribution(JSON.stringify(attr))).toEqual(attr)
+  })
+})
+
+describe('buildDecisionFaq 扩问 PR-A：模板问句保留、答案只拼真实字段（2026-12-24）', () => {
+  const richInput = {
+    title: '谷歌',
+    alternativeTitles: ['必应'],
+    url: 'https://www.google.com/',
+    subLinkTitles: ['Gmail', 'YouTube', 'Google Maps', 'Google Drive', 'Google Docs', 'Google 日历', 'Google 翻译', 'Google 新闻', 'Google 相册'],
+    categoryTitle: '搜索引擎',
+    categorySlug: 'search-engines',
+    facets: {
+      feature: ['no_login'],
+      platform: ['web', 'android', 'ios'],
+      language: ['multilingual'],
+      access: ['proxy_required'],
+    },
+  }
+
+  it('有数据源扩到 5-7 问：入口域名/子站/分类等真实字段拼答，总数封顶 7', () => {
+    const faq = buildDecisionFaq(fullDecision, richInput)
+    expect(faq.length).toBeGreaterThanOrEqual(5)
+    expect(faq.length).toBeLessThanOrEqual(7)
+    const text = faq.map((f) => `${f.q} ${f.a}`).join('\n')
+    expect(text).toContain('www.google.com')
+    expect(text).toContain('Gmail')
+    expect(faq.some((f) => f.q.includes('子站') || f.q.includes('常用入口'))).toBe(true)
+    // 子站名单封顶展示并报真实总数，不把 9 个全塞进答案冒充完整清单
+    const sub = faq.find((f) => f.q.includes('子站') || f.q.includes('常用入口'))!
+    expect(sub.a).toContain('9')
+  })
+
+  it('无数据源问不生成：无 url/子站/分类/facets 时仍只有原三问（+平替）', () => {
+    expect(buildDecisionFaq(fullDecision, { title: '示例站' })).toHaveLength(3)
+    const faq = buildDecisionFaq(fullDecision, {
+      title: '示例站',
+      url: 'not-a-url',
+      subLinkTitles: [],
+      categoryTitle: null,
+      facets: {},
+    })
+    expect(faq).toHaveLength(3)
+    expect(faq.some((f) => f.q.includes('官网') || f.q.includes('子站') || f.q.includes('分类'))).toBe(false)
+  })
+
+  it('守卫一+二：占位符/待核字样绝不进 FAQ（脏输入过滤，整问省略）', () => {
+    const faq = buildDecisionFaq(fullDecision, {
+      title: '示例站',
+      url: 'https://example.com/{path}',
+      subLinkTitles: ['{子站A}', '待核入口', 'TODO', '真实入口'],
+      categoryTitle: '{分类}',
+      alternativeTitles: ['{平替}', '真实平替'],
+      facets: { feature: ['no_login'] },
+    })
+    const text = faq.map((f) => `${f.q} ${f.a}`).join('\n')
+    expect(text).not.toMatch(/[{}]/)
+    expect(text).not.toContain('待核')
+    expect(text).not.toMatch(/TODO|placeholder/i)
+    expect(text).toContain('真实入口')
+    expect(text).toContain('真实平替')
+  })
+
+  it('守卫三：无已核验价格时不编造金额/排名词', () => {
+    const faq = buildDecisionFaq(fullDecision, richInput)
+    const text = faq.map((f) => `${f.q} ${f.a}`).join('\n')
+    expect(text).not.toMatch(/[¥￥$]|人民币|美元|\d+\s*元/)
+    expect(text).not.toMatch(/排名第|全球第|行业第一|最受欢迎|流量第一/)
+  })
+
+  it('守卫四：FAQPage JSON-LD 与可见问答逐字一致（同一 faq 数组派生）', () => {
+    const faq = buildDecisionFaq(fullDecision, richInput)
+    const ld = faqPageJsonLd(faq) as {
+      '@type': string
+      mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }>
+    }
+    expect(ld['@type']).toBe('FAQPage')
+    expect(ld.mainEntity.map((e) => e.name)).toEqual(faq.map((f) => f.q))
+    expect(ld.mainEntity.map((e) => e.acceptedAnswer.text)).toEqual(faq.map((f) => f.a))
+  })
+
+  it('免注册/平台/语言/国内可达/商用：有标注或已核验字段才生成对应问', () => {
+    const faq = buildDecisionFaq(fullDecision, {
+      title: '示例站',
+      facets: { feature: ['no_login'], platform: ['web'], language: ['zh'], access: ['cn_direct'] },
+    })
+    const text = faq.map((f) => `${f.q} ${f.a}`).join('\n')
+    expect(text).toContain('免注册')
+    expect(text).toContain('Web 网页端')
+    expect(text).toContain('中文')
+    expect(text).toContain('国内')
+    // 未标注免注册时不反推「需要注册」
+    const bare = buildDecisionFaq(fullDecision, { title: '示例站', facets: { platform: ['web'] } })
+    expect(bare.some((f) => f.q.includes('注册'))).toBe(false)
+    // 商用只认已核验未过期 toolFacts
+    const withFacts: SiteDecision = {
+      ...fullDecision,
+      toolFacts: {
+        level: 'basic',
+        fields: [
+          { field: 'commercialUse', status: 'verified', value: 'allowed', verifiedAt: '2026-12-16', sourceUrl: 'https://example.com/terms', note: null, stale: false },
+        ],
+      },
+    }
+    const com = buildDecisionFaq(withFacts, { title: '示例站' })
+    expect(com.some((f) => f.q.includes('商用') && f.a.includes('可商用'))).toBe(true)
   })
 })

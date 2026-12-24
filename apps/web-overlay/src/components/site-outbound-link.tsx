@@ -1,6 +1,13 @@
 'use client'
 
-import type { CSSProperties, ReactNode } from 'react'
+import type {
+  CSSProperties,
+  FocusEventHandler,
+  MouseEvent,
+  MouseEventHandler,
+  PointerEventHandler,
+  ReactNode,
+} from 'react'
 import { getIdentity } from '@/lib/identity'
 import { reportClick, type ClickReportContext } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
@@ -25,11 +32,19 @@ export function SiteOutboundLink({
   context,
   className,
   ariaLabel,
+  ariaDescribedBy,
   linkTitle,
   rel = 'noopener noreferrer',
   target = '_blank',
   style,
   tabIndex,
+  dataHost,
+  onClick,
+  onPointerEnter,
+  onPointerLeave,
+  onPointerDown,
+  onFocus,
+  onBlur,
   children,
 }: {
   siteId?: string | null
@@ -39,6 +54,7 @@ export function SiteOutboundLink({
   context?: ClickReportContext
   className?: string
   ariaLabel?: string
+  ariaDescribedBy?: string
   linkTitle?: string
   rel?: string
   /** 外部链接打开方式偏好（useExternalLinkTarget）；缺省新窗口 */
@@ -47,10 +63,20 @@ export function SiteOutboundLink({
   style?: CSSProperties
   /** 视觉折叠时移出 Tab 序；缺省不输出 */
   tabIndex?: number
+  /** 可选域名属性（详情页子站卡以 CSS ::after 展示，节省 DOM 节点） */
+  dataHost?: string
+  onClick?: MouseEventHandler<HTMLAnchorElement>
+  onPointerEnter?: PointerEventHandler<HTMLAnchorElement>
+  onPointerLeave?: PointerEventHandler<HTMLAnchorElement>
+  onPointerDown?: PointerEventHandler<HTMLAnchorElement>
+  onFocus?: FocusEventHandler<HTMLAnchorElement>
+  onBlur?: FocusEventHandler<HTMLAnchorElement>
   children: ReactNode
 }) {
   const safeTarget = safeHref(href, '')
-  const handleClick = () => {
+  const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(e)
+    if (e.defaultPrevented) return
     // 只对 http(s) 绝对地址上报：调用方常以 safeHref(url) 默认 '#' fallback
     // 预清洗，被拦 href 到这里是 '#'（相对锚点），不能当真实出站（第 39 轮 P1）
     if (!siteId || !isSafeHttpUrl(safeTarget)) return
@@ -64,14 +90,21 @@ export function SiteOutboundLink({
       rel={rel}
       className={className}
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       title={linkTitle}
       style={style}
       tabIndex={tabIndex}
+      data-host={dataHost}
       onClick={handleClick}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onPointerDown={onPointerDown}
+      onFocus={onFocus}
+      onBlur={onBlur}
       // 中键打开同样是真实访问（第 36 轮 F-N5-5）：auxclick 只认中键，
       // 右键菜单「在新标签页打开」浏览器不给事件，如实漏记不编造。
       onAuxClick={(e) => {
-        if (e.button === 1) handleClick()
+        if (e.button === 1) handleClick(e as unknown as MouseEvent<HTMLAnchorElement>)
       }}
     >
       {children}

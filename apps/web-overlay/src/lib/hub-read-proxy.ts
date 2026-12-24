@@ -70,25 +70,62 @@ function staleWaitMs(): number {
   const n = Number(process.env.NAVHUB_HUB_READ_STALE_WAIT_MS)
   return Number.isFinite(n) && n > 0 ? n : 2_500
 }
-/** 条目上限与单条字节上限：limit=1000 实测约 1.1MB，2MB 够装且封顶内存。 */
+/** 条目上限、单条字符上限与总估算字节上限：V8 UTF-16 字符串按 2 字节/字符估算，
+ *  避免 64 × 2M 字符膨胀至 ~256MiB 堆内存（768MiB 容器占比 1/3）。 */
 const CACHE_MAX_ENTRIES = 64
 const CACHE_MAX_BODY_BYTES = 2 * 1024 * 1024
+const CACHE_MAX_TOTAL_BYTES = 32 * 1024 * 1024
 
 type CachedRead = { status: number; headers: Record<string, string>; text: string; storedAt: number }
+type UpstreamResult =
+  | { kind: 'response'; response: Response }
+  | { kind: 'text'; status: number; headers: Record<string, string>; text: string }
+
 const readCache = new Map<string, CachedRead>()
+let readCacheBytes = 0
+const inflightStaleRefreshes = new Map<string, Promise<UpstreamResult>>()
+
+function estimateEntryBytes(entry: CachedRead): number {
+  return entry.text.length * 2
+}
+
+function cacheDelete(key: string): void {
+  const existing = readCache.get(key)
+  if (!existing) return
+  readCacheBytes -= estimateEntryBytes(existing)
+  readCache.delete(key)
+}
 
 export function __resetHubReadCacheForTests(): void {
   readCache.clear()
+  readCacheBytes = 0
+  inflightStaleRefreshes.clear()
+}
+
+export function __getHubReadCacheStatsForTests(): {
+  entries: number
+  estimatedBytes: number
+  maxEntries: number
+  maxTotalBytes: number
+} {
+  return {
+    entries: readCache.size,
+    estimatedBytes: readCacheBytes,
+    maxEntries: CACHE_MAX_ENTRIES,
+    maxTotalBytes: CACHE_MAX_TOTAL_BYTES,
+  }
 }
 
 function cacheStore(key: string, entry: CachedRead): void {
-  if (entry.text.length > CACHE_MAX_BODY_BYTES) return
-  readCache.delete(key)
+  const entryBytes = estimateEntryBytes(entry)
+  if (entry.text.length > CACHE_MAX_BODY_BYTES || entryBytes > CACHE_MAX_TOTAL_BYTES) return
+  cacheDelete(key)
   readCache.set(key, entry)
-  while (readCache.size > CACHE_MAX_ENTRIES) {
+  readCacheBytes += entryBytes
+  while (readCache.size > CACHE_MAX_ENTRIES || readCacheBytes > CACHE_MAX_TOTAL_BYTES) {
     const oldest = readCache.keys().next().value
     if (oldest === undefined) break
-    readCache.delete(oldest)
+    cacheDelete(oldest)
   }
 }
 
@@ -128,20 +165,20 @@ export async function proxyHubRead(
     }
   }
   const stale = cached && ageMs <= STALE_MAX_MS ? cached : undefined
-  const deadline = createDeadline(timeoutMs)
+  // stale 非条件请求单飞复用在途后台回源，防止慢上游窗口内并发重复建连与多份 2MB~32MB 缓冲。
+  const canCoalesceStale = Boolean(stale && !ifNoneMatch)
+  const existingPending = canCoalesceStale ? inflightStaleRefreshes.get(cacheKey) : undefined
+  const deadline = existingPending ? null : createDeadline(timeoutMs)
   /**
    * 客户端断开也要能掐断上游——但有 stale 时例外：前台有界等待超时后供
    * stale，底层请求要继续后台填充缓存（#1316 同口径），客户端随后断开
    * 不该把填充也掐掉；它仍受 deadline/guardedFetch 总超时封顶。
    */
-  const upstreamSignal = stale
-    ? deadline.signal
-    : AbortSignal.any([deadline.signal, request.signal])
+  const upstreamSignal = deadline
+    ? (stale ? deadline.signal : AbortSignal.any([deadline.signal, request.signal]))
+    : null
 
-  type UpstreamResult =
-    | { kind: 'response'; response: Response }
-    | { kind: 'text'; status: number; headers: Record<string, string>; text: string }
-  const pending: Promise<UpstreamResult> = (async () => {
+  const pending: Promise<UpstreamResult> = existingPending ?? (async () => {
     const target = buildPinnedHubUrl(normalizedBase, segments, url.search).toString()
     const headers: Record<string, string> = { Accept: 'application/json' }
     if (ifNoneMatch) headers['if-none-match'] = ifNoneMatch
@@ -154,7 +191,7 @@ export async function proxyHubRead(
         ...hubGuardOptions(normalizedBase),
         timeoutMs,
         maxBytes: MAX_UPSTREAM_RESPONSE_BYTES,
-        signal: upstreamSignal,
+        signal: upstreamSignal ?? undefined,
       },
       { method: 'GET', headers, cache: 'no-store' },
     )
@@ -176,27 +213,44 @@ export async function proxyHubRead(
     const bytes = await readBodyLimited(upstream.body, MAX_UPSTREAM_RESPONSE_BYTES, upstream.headers)
     return { kind: 'text', status: upstream.status, headers: responseHeaders, text: decodeBody(bytes) }
   })()
-  // 后台填充：无论前台等不等得到，200 落缓存、404 逐出；失败只记日志不抛
-  // （前台路径另行处理同一 pending 的结果，这里防 unhandled rejection）。
-  void pending.then(
-    (result) => {
-      if (result.kind !== 'text') return
-      if (result.status === 200) {
-        cacheStore(cacheKey, { status: 200, headers: result.headers, text: result.text, storedAt: Date.now() })
-      } else if (result.status === 404) {
-        readCache.delete(cacheKey)
+
+  if (!existingPending) {
+    if (canCoalesceStale) {
+      inflightStaleRefreshes.set(cacheKey, pending)
+    }
+    // 后台填充：无论前台等不等得到，200 落缓存、404 逐出；失败只记日志不抛
+    // （前台路径另行处理同一 pending 的结果，这里防 unhandled rejection）；
+    // 底层结算即清 deadline 定时器与单飞登记（不在前台提前清，保留后台总超时封顶）。
+    void pending.then(
+      (result) => {
+        if (result.kind !== 'text') return
+        if (result.status === 200) {
+          cacheStore(cacheKey, { status: 200, headers: result.headers, text: result.text, storedAt: Date.now() })
+        } else if (result.status === 404) {
+          cacheDelete(cacheKey)
+        }
+      },
+      () => {},
+    ).finally(() => {
+      deadline?.clear()
+      if (canCoalesceStale && inflightStaleRefreshes.get(cacheKey) === pending) {
+        inflightStaleRefreshes.delete(cacheKey)
       }
-    },
-    () => {},
-  )
+    })
+  }
 
   try {
     let result: UpstreamResult
     if (stale) {
+      let waitTimer: ReturnType<typeof setTimeout> | undefined
       const raced = await Promise.race([
         pending,
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), staleWaitMs())),
-      ])
+        new Promise<null>((resolve) => {
+          waitTimer = setTimeout(() => resolve(null), staleWaitMs())
+        }),
+      ]).finally(() => {
+        if (waitTimer !== undefined) clearTimeout(waitTimer)
+      })
       if (raced === null) return cachedResponse(stale, 'stale')
       result = raced
     } else {
@@ -225,7 +279,7 @@ export async function proxyHubRead(
       console.info('[hub-read-proxy] client closed before upstream answered:', segments.join('/'))
       return new NextResponse(null, { status: 499, headers: { 'cache-control': 'no-store' } })
     }
-    const timedOut = deadline.signal.aborted
+    const timedOut = Boolean(deadline?.signal.aborted)
     console.error('[hub-read-proxy] upstream ' + (timedOut ? 'timeout' : 'unavailable') + ':', error)
     if (stale) return cachedResponse(stale, 'stale-if-error')
     return NextResponse.json(
@@ -240,8 +294,7 @@ export async function proxyHubRead(
       { status: timedOut ? 504 : 502, headers: { 'cache-control': 'no-store' } },
     )
   } finally {
-    // 有 stale 时 pending 可能还在后台填充：deadline 定时器不能清，
-    // 否则填充失去总超时封顶；它到期自清，guardedFetch 亦有 timeoutMs。
-    if (!stale) deadline.clear()
+    // 有 stale 时 pending 可能还在后台填充：由 pending.finally() 在结算时统一清理 deadline。
+    if (!stale) deadline?.clear()
   }
 }

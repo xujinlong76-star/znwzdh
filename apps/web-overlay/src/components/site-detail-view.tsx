@@ -79,7 +79,7 @@ import { SiteDecisionKit } from '@/components/site-decision-kit'
 import { SiteSubLinks } from '@/components/site-sub-links'
 import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
-import { brokenSiteNotice, buildDeadLinkWaybackUrl, isDetailDeadLink } from '@/lib/dead-link'
+import { brokenSiteNotice, buildDeadLinkWaybackUrl, hasUsableCarryoverTarget, isDetailDeadLink } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
@@ -605,6 +605,14 @@ export function SiteDetailView({
     // 同类候选确有才宣称同类承接（分类链接本身不算同类站点存在）
     hasAlternatives: alternatives.length > 0 || alternativesFallback.length > 0,
     hasRelated: relatedCandidates.length > 0,
+    // 149 §5：存在性之上再实测目标存活——至少一条 active+accessible+7天
+    // 新鲜才许「仍可正常使用」，broken/stale/未巡检目标不冒充可用；
+    // 关系平替目标事实取 r.site（缺席按未证实），兜底平替取其自身字段
+    alternativesUsable: hasUsableCarryoverTarget(
+      [...alternatives.map((r) => r.site ?? {}), ...alternativesFallback],
+      Number.isFinite(serverNowMs) ? serverNowMs : undefined,
+    ),
+    relatedUsable: hasUsableCarryoverTarget(relatedCandidates, Number.isFinite(serverNowMs) ? serverNowMs : undefined),
   })
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
   // 用户看到的是收录时样子的页面，而不是站下线/改版后的最新快照。
@@ -921,6 +929,7 @@ export function SiteDetailView({
           site={site}
           decision={initialDecision}
           categoryTitle={category?.title ?? null}
+          categorySlug={category?.slug ?? null}
           alternatives={relations
             .filter((r) => r.relationType === 'alternative')
             .map((r) => ({ title: r.targetTitle, siteId: r.targetSiteId ?? null,
@@ -1033,7 +1042,7 @@ export function SiteDetailView({
                   ，原站链接可能无法打开。{brokenNotice.carryover}
                 </span>
               ) : (
-                <span>当前站点巡检或本机测速不可达，建议调取历史网页快照，或查阅下方的对标平替与生态方案。</span>
+                <span>当前站点巡检或本机测速不可达，建议调取历史网页快照，或查阅下方平替与同类站点（如有）。</span>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -1083,7 +1092,7 @@ export function SiteDetailView({
                   onClick={scrollToRelated}
                   className="h-8 text-xs font-medium cursor-pointer"
                 >
-                  <span>查看同类可用站点</span>
+                  <span>查看同类站点</span>
                 </Button>
               ) : null}
             </div>
@@ -1323,7 +1332,7 @@ export function SiteDetailView({
             <div className="flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
                 <GitFork className="w-4 h-4 text-amber-500" />
-                <span>可用的替代站点</span>
+                <span>替代站点</span>
               </h2>
               <span className="text-xs text-muted-foreground font-mono">{alternativesFallback.length} 个</span>
             </div>

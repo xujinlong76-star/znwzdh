@@ -550,9 +550,9 @@ export async function CategoryBoard({
                   平替与相似工具
                 </Link>
               </nav>
-              {/* 全站搜索收进页头右下角，宽屏给足宽度防止占位符被快捷键徽标裁切 */}
-              <div className="w-full sm:w-80 lg:w-96 min-[1536px]:w-[32rem] shrink-0">
-                <SearchPalette placeholder="全站检索（中文/拼音）" />
+              {/* 全站搜索收进页头右下角，宽屏用标准 2xl 断点（避免任意断点被 lg:w-96 覆盖） */}
+              <div className="w-full sm:w-80 lg:w-96 2xl:w-[36rem] shrink-0">
+                <SearchPalette placeholder="搜索全部站点（按 / 快速搜索）" />
               </div>
             </div>
           </header>

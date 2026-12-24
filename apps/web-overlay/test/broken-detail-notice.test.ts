@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { brokenSiteNotice } from '../src/lib/dead-link'
+import { brokenSiteNotice, hasUsableCarryoverTarget } from '../src/lib/dead-link'
 
 /**
  * broken 失效站详情保留收录（2026-12-23 拍板）：不加 noindex（与 #1270
@@ -75,11 +75,23 @@ describe('brokenSiteNotice 纯判定', () => {
   })
 
   it('文案分级：无平替不宣称可用平替，无同类不宣称同类承接', () => {
-    const alt = brokenSiteNotice({ status: 'broken', hasAlternatives: true, hasRelated: true })
+    // 149 §5 新口径（断言按新行为改写、未删除）：仅有平替存在性不够，
+    // 「可用/仍可正常使用」须另有 alternativesUsable 实测（目标 accessible+fresh）
+    const alt = brokenSiteNotice({
+      status: 'broken',
+      hasAlternatives: true,
+      hasRelated: true,
+      alternativesUsable: true,
+    })
     expect(alt?.summary).toBe('该站点已失效，本页保留存档信息与可用平替。')
     expect(alt?.carryover).toContain('下方平替仍可正常使用')
 
-    const relatedOnly = brokenSiteNotice({ status: 'broken', hasAlternatives: false, hasRelated: true })
+    const relatedOnly = brokenSiteNotice({
+      status: 'broken',
+      hasAlternatives: false,
+      hasRelated: true,
+      relatedUsable: true,
+    })
     expect(relatedOnly?.summary).toBe('该站点已失效，本页保留存档信息与同类站点。')
     expect(relatedOnly?.summary).not.toContain('平替')
     expect(relatedOnly?.carryover).toContain('下方同类站点仍可正常使用')
@@ -91,6 +103,67 @@ describe('brokenSiteNotice 纯判定', () => {
     expect(none?.summary).not.toContain('同类')
     expect(none?.carryover).not.toContain('平替')
     expect(none?.carryover).not.toContain('同类')
+  })
+
+  it('149守卫2：平替存在但未证实可用时不宣称「可用/仍可正常使用」', () => {
+    const unverified = brokenSiteNotice({ status: 'broken', hasAlternatives: true })
+    expect(unverified?.summary).not.toContain('可用平替')
+    expect(unverified?.summary).toContain('平替入口')
+    expect(unverified?.carryover).not.toContain('仍可正常使用')
+    expect(unverified?.carryover).toContain('下方列有平替')
+
+    const relatedUnverified = brokenSiteNotice({ status: 'broken', hasRelated: true })
+    expect(relatedUnverified?.carryover).not.toContain('仍可正常使用')
+    expect(relatedUnverified?.carryover).toContain('下方列有同类站点')
+  })
+
+  it('149守卫2：可用承接目标须 active+巡检 accessible+7天内新鲜，broken/dead/stale/未巡检/反爬不算', () => {
+    const now = Date.UTC(2026, 11, 24, 12, 0, 0)
+    const freshOk = { ok: true, httpStatus: 200, lastCheckedAt: now - 86_400_000 }
+    expect(hasUsableCarryoverTarget([{ status: 'active', health: freshOk }], now)).toBe(true)
+    // broken 平替目标被剔除（注入 broken 仍宣称可用须红）
+    expect(hasUsableCarryoverTarget([{ status: 'broken', health: freshOk }], now)).toBe(false)
+    expect(hasUsableCarryoverTarget([{ status: 'archived', health: freshOk }], now)).toBe(false)
+    expect(hasUsableCarryoverTarget([{ health: freshOk }], now)).toBe(false)
+    // dead 档（连续失败>=2+404）
+    expect(
+      hasUsableCarryoverTarget(
+        [{ status: 'active', health: { ok: false, httpStatus: 404, consecutiveFailures: 2, lastCheckedAt: now - 1000 } }],
+        now,
+      ),
+    ).toBe(false)
+    // stale >7天 / 未巡检 / 反爬 403 / 未来时间戳：都不冒充可用
+    expect(
+      hasUsableCarryoverTarget(
+        [{ status: 'active', health: { ...freshOk, lastCheckedAt: now - 8 * 86_400_000 } }],
+        now,
+      ),
+    ).toBe(false)
+    expect(hasUsableCarryoverTarget([{ status: 'active', health: { ok: true } }], now)).toBe(false)
+    expect(
+      hasUsableCarryoverTarget(
+        [{ status: 'active', health: { ok: false, httpStatus: 403, lastCheckedAt: now - 1000 } }],
+        now,
+      ),
+    ).toBe(false)
+    expect(
+      hasUsableCarryoverTarget(
+        [{ status: 'active', health: { ...freshOk, lastCheckedAt: now + 86_400_000 } }],
+        now,
+      ),
+    ).toBe(false)
+    expect(hasUsableCarryoverTarget([], now)).toBe(false)
+    expect(hasUsableCarryoverTarget(null, now)).toBe(false)
+    // 一条可用即可宣称（其余 broken 不拖累）
+    expect(
+      hasUsableCarryoverTarget(
+        [
+          { status: 'broken', health: freshOk },
+          { status: 'active', health: freshOk },
+        ],
+        now,
+      ),
+    ).toBe(true)
   })
 
   it('无巡检字段时证据为 null，不编日期/状态码', () => {
@@ -140,6 +213,9 @@ describe('broken 详情 SSR 明示与保留收录（源码锁）', () => {
   it('横幅由 initialSite 状态直出（SSR），不依赖本机测速', () => {
     expect(view).toContain('hasAlternatives: alternatives.length > 0 || alternativesFallback.length > 0')
     expect(view).toContain('hasRelated: relatedCandidates.length > 0')
+    // 149 §5：可用宣称须经目标存活实测接线，不得只凭存在性
+    expect(view).toContain('alternativesUsable: hasUsableCarryoverTarget(')
+    expect(view).toContain('relatedUsable: hasUsableCarryoverTarget(relatedCandidates')
     expect(view).toContain('brokenNotice.carryover')
     // 横幅不得无条件宣称平替与同类都可用（无平替/无同类时是假承接）
     expect(view).not.toContain('下方平替与同类站点仍可正常使用')
@@ -153,6 +229,10 @@ describe('broken 详情 SSR 明示与保留收录（源码锁）', () => {
     const anchors = view.match(/id="alternatives-section"/g) ?? []
     expect(anchors.length).toBeGreaterThanOrEqual(2)
     expect(view).toContain('查看平替方案')
-    expect(view).toContain('查看同类可用站点')
+    // 149 §5 按新行为改写：同类未证实可用前按钮不宣称「可用」
+    expect(view).toContain('查看同类站点')
+    expect(view).not.toContain('查看同类可用站点')
+    // 非 broken 死链横幅不得把兜底冒充「对标平替」（149 §5 B级不冒充）
+    expect(view).not.toContain('对标平替与生态方案')
   })
 })

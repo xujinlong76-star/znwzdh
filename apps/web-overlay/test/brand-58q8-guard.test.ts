@@ -10,6 +10,10 @@ import { fileURLToPath } from "node:url";
  * 历史文档（docs/、README、EVIDENCE 等）是史实记录，不在本守卫范围。
  * popularity-data.json 是外部排名证据（某域名自身的 tranco/majestic
  * 记录），不是品牌文案，排除。
+ * changelog.json 是生成式历史（禁手改）：旧品牌词只允许出现在
+ * 定则日（2026-12-20）之前的 days[].commits[].t 历史标题里（史实
+ * 放行）；定则日及以后条目、或文件其他区（releases/stats/summary
+ * 等）出现旧词照样判红——结构化日期闸，不是整文件豁免。
  */
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../..");
@@ -32,6 +36,35 @@ const SCAN_DIRS = [
   "scripts",
 ];
 const SCAN_FILES = [".env.example"];
+const CHANGELOG_REL = "apps/web-overlay/src/navsphere/content/changelog.json";
+/** William 定则日：此前历史标题放行，含当日及以后不放行。 */
+const BRAND_CUTOFF = "2026-12-20";
+
+/**
+ * changelog 结构化日期闸：把定则日前 days[].commits[].t 抹掉后，
+ * 剩余全文（定则日及以后标题、releases/stats/summary 等其他区）
+ * 仍含旧品牌词即违规。日期缺失/格式异常的条目不抹、照样判红
+ * （fail-closed）。返回违规标记数组，空数组=放行。
+ */
+function changelogViolations(data: unknown): string[] {
+  const clone: unknown = JSON.parse(JSON.stringify(data ?? null));
+  if (clone && typeof clone === "object") {
+    const days = (clone as { days?: unknown }).days;
+    if (Array.isArray(days)) {
+      for (const day of days) {
+        if (!day || typeof day !== "object") continue;
+        const d = day as { date?: unknown; commits?: unknown };
+        // YYYY-MM-DD 字典序即日期序；非字符串日期不豁免
+        if (typeof d.date !== "string" || d.date >= BRAND_CUTOFF) continue;
+        if (!Array.isArray(d.commits)) continue;
+        for (const c of d.commits) {
+          if (c && typeof c === "object") (c as { t?: unknown }).t = "";
+        }
+      }
+    }
+  }
+  return OLD_BRAND.test(JSON.stringify(clone)) ? ["non-exempt"] : [];
+}
 const TEXT_EXT = /\.(ts|tsx|js|mjs|cjs|json|html|svg|yml|yaml|md|css)$/;
 
 function walk(dir: string, out: string[]): void {
@@ -53,10 +86,51 @@ describe("品牌词统一 58q8", () => {
       const rel = relative(ROOT, f);
       if (EXCLUDE.has(rel)) continue;
       const text = readFileSync(f, "utf8");
+      if (rel === CHANGELOG_REL) {
+        // 生成式历史走日期闸；解析失败 fail-closed 判红
+        let violations: string[];
+        try {
+          violations = changelogViolations(JSON.parse(text));
+        } catch {
+          violations = ["unparseable"];
+        }
+        if (violations.length > 0) hits.push(`${rel}:1`);
+        continue;
+      }
       text.split("\n").forEach((line, i) => {
         if (OLD_BRAND.test(line)) hits.push(`${rel}:${i + 1}`);
       });
     }
     expect(hits).toEqual([]);
+  });
+
+  // 日期闸合成证伪（fixture 不落真实数据）：证明闸真拦得住
+  it("日期闸证伪①：定则日后标题含旧品牌词判红", () => {
+    const data = { days: [{ date: "2026-12-21", commits: [{ t: "山羊胡新标题" }] }] };
+    expect(changelogViolations(data)).not.toEqual([]);
+  });
+
+  it("日期闸证伪②：恰定则日标题含旧品牌词判红（闸为 <2026-12-20 放行）", () => {
+    const data = { days: [{ date: "2026-12-20", commits: [{ t: "shanyanghu 标题" }] }] };
+    expect(changelogViolations(data)).not.toEqual([]);
+  });
+
+  it("日期闸证伪③：定则日前标题含旧品牌词放行（史实）", () => {
+    const data = { days: [{ date: "2026-12-19", commits: [{ t: "山羊胡旧标题" }] }] };
+    expect(changelogViolations(data)).toEqual([]);
+  });
+
+  it("日期闸证伪④：旧品牌词在非标题区（releases/stats）判红，日期不豁免", () => {
+    const inReleases = {
+      days: [{ date: "2026-12-19", commits: [{ t: "山羊胡旧标题" }] }],
+      releases: [{ version: "1.0", notes: "山羊胡" }],
+    };
+    expect(changelogViolations(inReleases)).not.toEqual([]);
+    const inStats = { days: [], stats: { label: "shanyanghu" } };
+    expect(changelogViolations(inStats)).not.toEqual([]);
+    const inSummary = {
+      days: [{ date: "2026-12-19", summary: "山羊胡", commits: [{ t: "干净标题" }] }],
+    };
+    expect(changelogViolations(inSummary)).not.toEqual([]);
   });
 });

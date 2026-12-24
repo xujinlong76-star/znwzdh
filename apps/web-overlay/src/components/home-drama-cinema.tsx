@@ -241,7 +241,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
                 key={e.key}
                 href={safeHref(e.playUrl)}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="nofollow noopener noreferrer"
                 className="flex w-56 shrink-0 flex-col rounded-2xl border border-white/10 bg-white/5 p-3 transition-colors hover:bg-white/10"
                 title={`去${e.platformTitle}首页搜《${e.title}》`}
               >

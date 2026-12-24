@@ -1,0 +1,319 @@
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:7: * 但只有 title/description；无自指 canonical、无 og:url（生产实测 0/0），
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:8: * 与 scripts/seo-audit.mjs 的「每页 canonical 齐全、canonical 与 og:url 同源同路径」不符。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:12: * 断三页各自的 canonical 与 og:url 路径一致、均指向本页且只写相对路径。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:44: alternates?: { canonical?: unknown };
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:78: it.each(PAGES)("$path 的 canonical 与 og:url 同路径、自指、相对路径", async ({ path, load }) => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:81: const canonical = md.alternates?.canonical;
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:83: expect(canonical).toBe(path);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:86: expect(new URL(String(canonical), ORIGIN).pathname).toBe(new URL(String(ogUrl), ORIGIN).pathname);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\about-privacy-terms-seo.test.ts:88: expect(String(canonical)).not.toMatch(/^https?:\/\//);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\apex-canonical-guard.test.ts:4: * canonical 规范域名为 www.58q8.com，apex 已 301 跳 www。站内示例/模板/
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\auth-nh-subject-header.test.ts:99: it("透传 auth-nh/session 的 provider，canonical 身份不误加 github: 前缀（DS1204-A8）", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\auth-nh-subject-header.test.ts:108: const { canonicalUserId } = await import("../src/lib/me-identity");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\auth-nh-subject-header.test.ts:109: expect(canonicalUserId(session?.user)).toBe("credentials:baUser1");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\auth-route-forward.test.ts:16: *      客户端/服务端 canonical 身份分裂），还原成 `{ user, expires }`，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\auth-session-endpoint.test.ts:11: * 客户端/服务端 canonical 身份不一致），响应体换回 `{ user, expires } | null`。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\auth-themes-unified-1218.test.ts:12: *     走 auth-nh/session（带 provider+治理）——canonical 身份不一致，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\bili-parse-route.test.ts:26: canonicalUrl: string
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\bili-parse-route.test.ts:42: canonicalUrl:
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\brief-detail-link.test.ts:216: it('非法日期页面与 metadata 都 404，不生成 canonical', async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\brief-detail-link.test.ts:224: expect(meta.alternates?.canonical).toBe('/brief/2026-12-20')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:7: * canonical 覆盖守卫（2026-10-21）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:9: * 收录型页面必须自指 canonical，否则同一个内容会被 query/分页/别名拆成
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:10: * 多个 URL 竞争同一关键词。这里锁住「谁负责写 canonical」与写法：
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:11: *   - 动态页 canonical 必须由**运行时参数**拼出来，不能是写死的字面量；
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:12: *   - 分页页 canonical 自指（第 2 页不回指第 1 页），与 noindex 口径一致；
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:13: *   - canonical 只写相对路径，origin 统一交给 metadataBase（避免硬编码域名）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:15: * 首页 canonical 由 /page.tsx 的 generateMetadata 提供（'/'），单独校验。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:29: // 无 canonical/og:url（/about 同型问题在 fix/about-seo-meta-1217 单独修）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:30: { file: "src/app/privacy/page.tsx", snippet: "canonical: '/privacy'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:31: { file: "src/app/terms/page.tsx", snippet: "canonical: '/terms'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:32: { file: "src/app/hot/page.tsx", snippet: "canonical: '/hot'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:33: { file: "src/app/category/page.tsx", snippet: "canonical: '/category'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:34: { file: "src/app/collections/layout.tsx", snippet: "canonical: '/collections'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:35: { file: "src/app/tags/page.tsx", snippet: "canonical: '/tags'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:37: // 此前无 canonical/og:url，裸域与 www 双 200 时会被拆成两个 URL 竞争。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:38: { file: "src/app/about/page.tsx", snippet: "canonical: '/about'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:39: { file: "src/app/privacy/page.tsx", snippet: "canonical: '/privacy'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:40: { file: "src/app/terms/page.tsx", snippet: "canonical: '/terms'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:41: { file: "src/app/drama/page.tsx", snippet: "canonical: '/drama'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:42: { file: "src/app/weather/page.tsx", snippet: "canonical: '/weather'" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:43: { file: "src/app/sites/page.tsx", snippet: "const canonical = sitesPageHref(1)" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:44: { file: "src/app/tags/[slug]/page.tsx", snippet: "const canonical = `/tags/${encodeURIComponent(canonicalSlug)}`" },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:47: snippet: "const canonical = `/collections/${encodeURIComponent(safeSlug)}`",
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:51: snippet: "const canonical = categoryHref(data.category ?? safeRef, 1)",
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:55: snippet: "const canonical = categoryHref(urlKey, n)",
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:59: // F-2 星标是 per-identity 视图，不进 canonical（也不被索引），只保留通用筛选。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:60: snippet: "const canonical = `/marketplace${buildMarketplaceQuery({ ...state, starred: false })}`",
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:64: describe("收录型页面的 canonical", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:69: expect(src).toMatch(/alternates:\s*\{\s*canonical/);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:72: it("canonical 一律相对路径（origin 交给 metadataBase，禁止写死域名）", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:75: const matches = src.match(/canonical[^\n]{0,120}/g) ?? [];
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:77: expect(line, `${file} 的 canonical 不应包含硬编码域名：${line}`).not.toMatch(/https?:\/\//);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:82: it("分页 ≥2 页自指 canonical，且与 noindex,follow 同口径", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:84: // DYNAMIC_SERVER_USAGE），第 1 页只保留裸 `/sites` 一个 canonical。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:87: expect(sitesPaged).toContain("const canonical = sitesPageHref(page)");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:89: // 归一规则必须元信息与页面本体共用同一个函数，否则 canonical 与落地 URL 分叉。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:96: // 分类第 N 页（`/category/{slug}/p/{n}`）：canonical 自指，不是回第 1 页
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:98: expect(category).toContain("const canonical = categoryHref(urlKey, n)");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:100: // 少写第二个参数 = canonical 指回第 1 页，后续页会被判重复内容
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:101: expect(category).not.toMatch(/canonical\s*=\s*categoryHref\([^,)]+\)/);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:102: // 第 1 页的 canonical 也必须显式写页码 1，不能省略参数留给人猜
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:104: expect(first).toContain("const canonical = categoryHref(data.category ?? safeRef, 1)");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:120: it("首页 canonical 为 '/'（唯一允许的根路径）", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:122: expect(home).toContain("canonical: '/'");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:125: it("/vm/[mode] 首页变体透传首页 canonical/og/twitter，不与首页竞争", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\canonical-coverage.test.ts:127: expect(vm).toContain("alternates: base.alternates");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-hub.test.ts:18: * 3. 页 ≥2 的 canonical 回指第 1 页（后续页站点永远不被单独收录）；
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-hub.test.ts:36: /** 第 2 页起：路径段分页，noindex,follow + canonical 自指 */
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-hub.test.ts:87: it('页 ≥2 自指 canonical + noindex,follow；页 1 输出 ItemList', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-hub.test.ts:91: expect(page).toContain('canonical')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-hub.test.ts:92: // 第 2 页起由 p/{n} 承担：自指 canonical + noindex,follow（降级时保持可索引）
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-hub.test.ts:93: expect(pageN).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-hub.test.ts:123: expect(src).toContain("alternates: { canonical: '/category' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\category-url.test.ts:69: // /category/ai-tools（slug 形）双双 200，canonical 指向 slug 形，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\changelog-page.test.ts:143: it('metadata 含 title/description/canonical（§3.9）', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\changelog-page.test.ts:148: expect(code).toContain('canonical')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\cn-direct.test.ts:10: * 3. 页面与 sitemap：canonical/直答/无假评分、条件收录同频。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\cn-direct.test.ts:225: it("canonical、直答首段、ItemList 齐全，无假评分", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\cn-direct.test.ts:226: expect(page).toContain("alternates: { canonical: CN_DIRECT_PATH }");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\compare-page-guard.test.ts:61: it('layout 下发 robots noindex, follow + canonical 收敛参数变体', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\compare-page-guard.test.ts:69: expect(code).toContain("canonical: '/compare'")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:98: fallbackSnippet: "pageShareMetadata({ url: canonical, title, description })",
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:104: fallbackSnippet: "pageShareMetadata({ url: canonical, title: fallback.title, description: fallback.description })",
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:123: alternates?: { canonical?: unknown };
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:144: it("/brief 取不到简报：og:url/title 与 canonical 同源、noindex", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:148: expect(md.alternates?.canonical).toBe("/brief");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:156: it("/scenes 取不到场景：og:url/title 与 canonical 同源、noindex", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:159: expect(md.alternates?.canonical).toBe("/scenes");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:167: it("/scenes/[id] 取数失败：og:url 为编码后 canonical、通用题不编造场景名", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:172: const canonical = "/scenes/" + encodeURIComponent("ppt 制作");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:174: expect(md.alternates?.canonical).toBe(canonical);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:175: expect(md.openGraph?.url).toBe(canonical);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:181: it("/pub/compare/[slug] 取数失败：og:url 为 canonical、分享卡题与页题同源", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:186: const canonical = "/pub/compare/" + encodeURIComponent("abc 123");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:188: expect(md.alternates?.canonical).toBe(canonical);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\degraded-share-og.test.ts:190: expect(md.openGraph?.url).toBe(canonical);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\en-entry-1223.test.ts:26: it('canonical 自指 /en + hreflang 双向（zh-CN 首页 / en 本页 / x-default）', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\en-entry-1223.test.ts:28: expect(en).toContain("canonical: '/en'")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:20: canonicalFacets,
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:83: describe('canonicalFacets：提交形状必须可比较、可复现', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:86: canonicalFacets({ Platform: ['IOS', 'web', 'ios'], pricing: ['  '], scene: ['dev'] }),
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:91: expect(canonicalFacets({ scene: ['dev'], pricing: ['free'] })).toEqual(
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:92: canonicalFacets({ pricing: ['free'], scene: ['dev'] }),
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:97: expect(canonicalFacets(undefined)).toEqual({})
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:98: expect(canonicalFacets({})).toEqual({})
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:234: // 提交的是 canonicalFacets 后的完整草稿，而不是某一个维度的增量
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:235: expect(src).toContain('const payload = canonicalFacets(draft)')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\facet-editing.test.ts:267: expect(src).toContain('setDraft(canonicalFacets(site.facets))')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-merge.test.ts:82: * 只产一行 canonical id；胜者按水位（服务端 updatedAt），展示字段取 canonical 行快照。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-merge.test.ts:108: it('旧 id 行 + 新 id 行合并为一行：siteId 写 canonical，用户字段取水位胜者，展示字段取新站快照', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:2: * 写路径 canonical 化回归测试（S0 / T1 / T2）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:9: *   - skipped-restore 的 canonical 化（F3 代码已做）没有任何新增测试锁定。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:11: *   T2：ops 生成与匿名逐条写 canonical id；旧 id 行发出 remove op / 墓碑清理；
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:12: *   T1：服务端跳过 canonical op 时，skipped-restore 仍按 canonical id 找回
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:20: *         ② 为 S-G1 加固——同批另有 canonical 墓碑（他设备真删）时守卫不放回。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:21: *   T-G2：已删行的双 remove（登录批量 ops 含 remove(旧 id) + remove(canonical)）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:27: *         createdAt，云端行几乎总赢（①）；平局 canonical 行优先仍成立（②）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:29: *       与 canonical id 各一次，否则云端 NEW 行下次同步复活。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:36: * 镜像：本文件须与 apps/web/test/favorites-sync-canonical.test.ts
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:191: describe("T2：写路径按 canonical id（S0 回归）", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:192: it("① 登录批量 ops：旧 id 本地行只产生 canonical add + 一次旧 id remove（墓碑清理）", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:208: // add 只写 canonical id：旧行绝不能再以 add 被推回云端（复活源头）
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:216: // 全量合并后本地只剩一行 canonical id
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:254: it("③ 匿名逐条：add 只推 canonical id，绝不推旧 id", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:283: describe("T1：skipped-restore 按 canonical id（F3 未覆盖）", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:284: it("① 被跳过的 canonical add：本机改动不被云端覆盖，脏标记保留可重试", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:285: // 本地旧 id 行刚改过备注；服务端跳过的是 canonical id 的 add op
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:286: // （服务端回执的 skippedSiteIds 跟 ops 走，ops 已 canonical 化）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:309: it("② 被跳过的 canonical add + 云端墓碑删行：本机改动仍放回 nextItems", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:339: // 回包守卫须把本机仍持有的这行（改写为 canonical id）放回原位。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:368: it("② S-G1 加固：同批另有 canonical 墓碑（他设备真删）时守卫不放回", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:369: // 与①同一批回包，但另一台设备同时删了该收藏（canonical 墓碑也在批里）：
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:399: it("本地已删的迁移行：ops 同时含 remove(旧 id) + remove(canonical)，新设备不复活", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:437: // 服务端按 updated_at 升序回包，墓碑恒排在 add 之后。没有 canonical
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:438: // 墓碑同批出现时，旧 id 墓碑只是迁移清理，不能删 canonical 行。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:468: // 真删除的写路径一定同时推 remove(旧 id) + remove(canonical)：
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:469: // 同批出现 canonical 墓碑，旧 id 墓碑才有删 canonical 行的效力。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:495: it("③ 本地 NEW 行 + 单条旧 id 墓碑：没有 canonical 墓碑时不删行", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:565: it("② 平局时 canonical 行优先仍成立", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:566: // 两行水位相同（updatedAt 均为 200）：pickWinner 平局裁决取 canonical 行，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:594: it("toggle 取消旧 id 收藏：DELETE 旧 id 与 canonical id 各一次", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync-canonical.test.ts:597: // 删旧 id 行时必须同时 DELETE canonical id。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync.test.ts:367: it("旧站点 ID 的脏标记映射到仍存在的 canonical 收藏，不误删且保留备注", async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync.test.ts:369: const canonicalId = "nav-6f5f8bed5bfb"
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync.test.ts:372: "navhub.favorites.v1": JSON.stringify([{ siteId: canonicalId, title: "Pixlr", href: "https://pixlr.com/remove-background/", createdAt: 1, folderId: "folder-1", note: "保留这条备注", tags: ["抠图"] }]),
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync.test.ts:381: expect(calls[1]?.url).toContain(canonicalId)
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync.test.ts:999: it('同批旧 id + 新 id 两次 add 只产一行 canonical id', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync.test.ts:1069: it('旧 id 墓碑（同批无 canonical 墓碑）不删已归一到新 id 的本地行', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-sync.test.ts:1071: // 同时带 canonical 墓碑；单条旧 id 墓碑是清理不是删除，忽略——
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\favorites-toggle-serialize.test.ts:7: * 修复：同一 canonicalId 的云端写排成串行链，前一个 settle 后才发
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\feed.test.ts:18: *   4. feed 自动发现全站一份（根布局显式 link；子页 alternates 浅合并会冲掉
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\fullscan-l-residuals.test.ts:813: it('normalizeTag/canonicalizeTag 对原型名标签返回字符串不崩溃', async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\fullscan-l-residuals.test.ts:814: const { normalizeTag, canonicalizeTag } = await import('../src/lib/tag-hygiene')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\fullscan-l-residuals.test.ts:817: expect(canonicalizeTag('constructor')).toBe('constructor')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\fullscan-l-residuals.test.ts:818: expect(typeof canonicalizeTag('c#')).toBe('string')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hot-filter-url.test.ts:19: *  7. canonical 仍固定 /hot，?fq=/?tab= 变体由 canonical 收敛。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hot-filter-url.test.ts:131: it("非法 tab 回落 trending；canonical 仍固定 /hot", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hot-filter-url.test.ts:133: expect(pageSrc).toContain("canonical: '/hot'");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hot-tag-display.test.ts:2: import { canonicalizeTag, filterDisplayTags, normalizeTag } from '../src/lib/tag-hygiene'
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hot-tag-display.test.ts:11: describe('canonicalizeTag 大小写规范', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hot-tag-display.test.ts:26: expect(canonicalizeTag(input)).toBe(expected)
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hub-breadcrumbs.test.ts:151: it("/pub 与 /pub/compare 面包屑无重复 URL（中间级与末级同 canonical 已删）", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hub-breadcrumbs.test.ts:152: // 2026-12-18：两页中间级与末级同为 canonical，BreadcrumbList 与可见
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\hub-csrf.test.ts:238: // 无 provider 时 canonicalUserId 默认 github，与 hub 路由的派生口径一致
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:63: // canonical 仍自指：收敛别名变体，有命中时保持可索引
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:64: expect(page).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:96: it('/similar 平替承接页进 sitemap，?q= 变体 noindex 且 canonical 归一', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:99: // noindex,follow，canonical/og:url 恒 /similar，不随 q 自指。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:102: expect(page).toMatch(/alternates:\s*\{\s*canonical:\s*'\/similar'\s*\}/)
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:108: it('/vm 变体 canonical 回指首页且不带 noindex（重写服务于 /）', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:110: // 现行实现透传首页 metadata 的 alternates（canonical '/'），不在本文件写死字面量
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:111: expect(page).toMatch(/alternates:\s*base\.alternates/)
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\indexation-policy.test.ts:123: // /similar 无 ?q= 时可索引、canonical 自指（#884），是 P0 平替词簇
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\json-ld.test.ts:310: it('输出 WebPage 实体：url/@id/isPartOf 与详情页 canonical 同口径', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\list-degraded-noindex.test.ts:12: * 取数失败或空数据 → noindex,follow，正常分支与 canonical 不变。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\list-degraded-noindex.test.ts:24: expect(page).toContain("alternates: { canonical: '/hot' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\list-degraded-noindex.test.ts:31: expect(page).toContain("alternates: { canonical: '/tags' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\list-degraded-noindex.test.ts:38: expect(page).toContain("alternates: { canonical: '/collections' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\list-degraded-noindex.test.ts:47: expect(page).toContain("alternates: { canonical: '/category' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\main-landmark.test.ts:76: "src/app/sites/page.tsx": "站点目录主体在 app/sites/sites-directory.tsx（第 1 页壳只负责取数与 canonical）",
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\marketplace-catalog-route.test.ts:17: it('outputs actual HTML anchors to long-tail detail pages and pagination, with its own canonical', async () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\marketplace-catalog-route.test.ts:33: alternates: { canonical: '/marketplace/categories/all/3' },
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\marketplace-catalog-route.test.ts:46: expect(meta.alternates).toEqual({ canonical: '/marketplace/categories/all/1' })
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\marketplace-catalog.test.ts:19: it('bounds offsets and rejects noncanonical pages without querying the hub', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\marketplace-categories-noindex.test.ts:10: * 索引不误杀；正常态 canonical 不变。与 /videos、/sites 降级壳同口径。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\marketplace-categories-noindex.test.ts:27: it('canonical 不变，generateMetadata 与页面共用 cache 去重的取数', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\marketplace-categories-noindex.test.ts:28: expect(page).toContain('alternates: { canonical: MARKETPLACE_CATEGORIES_PATH }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:2: import { canonicalUserId, isAnonId } from '@/lib/me-identity'
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:6: expect(canonicalUserId({ id: '12345', provider: 'github' })).toBe('github:12345')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:7: expect(canonicalUserId({ id: 'admin', provider: 'credentials' })).toBe('credentials:admin')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:10: it('已是 canonical 形态时不重复加前缀', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:11: expect(canonicalUserId({ id: 'github:12345' })).toBe('github:12345')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:12: expect(canonicalUserId({ id: 'credentials:admin' })).toBe('credentials:admin')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:16: expect(canonicalUserId({ id: 'admin' })).toBe('credentials:admin')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:17: expect(canonicalUserId({ id: '999' })).toBe('github:999')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:21: expect(canonicalUserId({ id: 'baUser1', provider: 'credential' })).toBe('credentials:baUser1')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:25: expect(canonicalUserId(null)).toBeNull()
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:26: expect(canonicalUserId({})).toBeNull()
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\me-identity.test.ts:27: expect(canonicalUserId({ id: '   ' })).toBeNull()
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-metadata.test.ts:193: // 自指 og:url、robots 仍 noindex,follow、不新增 canonical；文案静态
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-metadata.test.ts:213: it("四页 robots 仍为 noindex,follow 且不新增 canonical", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-metadata.test.ts:219: expect(src, rel + " 不应新增 canonical").not.toMatch(/canonical\s*:/);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-share-image.test.ts:72: // 分类页第 2 页起 canonical 带 ?page=N，直接拼会产出打不开的 URL
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-share-image.test.ts:121: describe("og:image 与 canonical 同源", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-share-image.test.ts:137: expect(src).toContain("imageUrl: ogImageUrl(canonical)");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-share-image.test.ts:139: const hits = src.match(/imageUrl: ogImageUrl\(canonical\)/g) ?? [];
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\og-share-image.test.ts:147: expect(src).not.toContain("imageUrl: ogImageUrl(canonical)");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\origin-headers.test.ts:11: * canonical / sitemap / OG 的 origin 只能来自可信格式的 Host 头。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\origin-headers.test.ts:14: * `Host: user@evil.com` 把整站 canonical 指到外部；这里守住格式收敛边界。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\origin-headers.test.ts:44: * canonical/sitemap/OG 整站指向本机且静默——生产必须 fail-loud。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\plugin-market-categories.test.ts:21: * 服务端渲染、地标与 canonical、空 kind 不给死链），不复述业务逻辑。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\plugin-market-categories.test.ts:165: it('自指 canonical + 主内容地标（新 page.tsx 须过 main-landmark 门禁）', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\plugin-market-categories.test.ts:166: expect(page).toContain("canonical: MARKETPLACE_CATEGORIES_PATH")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\route-titles.test.ts:318: // noindex,follow、不新增 canonical（noindex 页 canonical 是冲突信号）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\route-titles.test.ts:339: it("五页 robots 仍为 noindex,follow 且不新增 canonical", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\route-titles.test.ts:345: expect(src, rel + " 不应新增 canonical").not.toMatch(/canonical\s*:/);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-admin-share.test.ts:13: * canonical/alternates。诚实口径：后台 client 子页无自有 metadata，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-admin-share.test.ts:48: it('robots 显式 noindex,follow 且不新增 alternates', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-admin-share.test.ts:51: expect(src, '不应新增 alternates').not.toContain('alternates')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-brief-stale-empty-noindex.test.ts:9: * 标题进索引；新鲜且有内容保持可索引、canonical 不变。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-brief-stale-empty-noindex.test.ts:36: it('降级分支下发 noindex,follow 且 canonical 仍自指 /brief', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-brief-stale-empty-noindex.test.ts:38: expect(metadata).toContain("alternates: { canonical: '/brief' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-collections-empty-noindex.test.ts:9: * 消失。非空合集保持可索引、canonical 不变。静默回归（少判空态）
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-collections-empty-noindex.test.ts:32: it('canonical 仍自指合集详情路径', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-collections-empty-noindex.test.ts:33: expect(metadata).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-hot-index-itemlist.test.ts:13: * 1. 只列默认视图可见集（trending 且无 fq/domain 筛选），canonical
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-index-loop.test.ts:165: // （平替枢纽可索引、canonical 自指，#884 登记跟进），此前基线未同步。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-invariants.test.ts:111: // 仍 noindex,follow、不新增 canonical/alternates。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-invariants.test.ts:131: it('四页 robots 仍为 noindex,follow 且不新增 alternates', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-invariants.test.ts:137: expect(src, rel + ' 不应新增 alternates').not.toContain('alternates')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-llms-txt.test.ts:48: it('页面级 noindex,follow + 自指 canonical', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-llms-txt.test.ts:51: expect(src).toContain("alternates: { canonical: '/search' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-marketplace-degraded-noindex.test.ts:10: * canonical 不变。静默回归（metadata 不再取数）运行时不报错，故读
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-marketplace-degraded-noindex.test.ts:44: it('canonical 仍走同一套归一化', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-marketplace-degraded-noindex.test.ts:45: expect(metadata).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-marketplace-preview-share.test.ts:13: * robots 不动（index:false, follow:false）、不新增 canonical/alternates；
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-marketplace-preview-share.test.ts:56: it('robots 口径不动、不新增 alternates、不传 imageUrl', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-marketplace-preview-share.test.ts:61: expect(src, '不应新增 alternates').not.toContain('alternates')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-me-share.test.ts:13: * 不新增 canonical/alternates。十四路由必须全覆盖：只给父层
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-me-share.test.ts:67: it('十四页 robots 显式 noindex,follow 且不新增 alternates', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-me-share.test.ts:73: expect(src, rel + ' 不应新增 alternates').not.toContain('alternates')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-compare-empty-noindex.test.ts:12: * 站点保持可索引、canonical 不变。静默回归运行时不报错，故读
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-compare-empty-noindex.test.ts:39: it('canonical 与分享卡不变', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-compare-empty-noindex.test.ts:40: expect(metadata).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-compare-empty-noindex.test.ts:42: '...(await pageShareMetadata({ url: canonical, title, description }))',
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-compare-share.test.ts:7: * 「A vs B 对照表」，分享卡走 pageShareMetadata 工厂（url=canonical）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-compare-share.test.ts:42: it('分享卡 spread 工厂且 url=canonical，title/description 同源', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-compare-share.test.ts:43: expect(page).toContain('...(await pageShareMetadata({ url: canonical, title, description }))')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-empty-noindex.test.ts:11: * 可索引、canonical 不变。静默回归运行时不报错，故读源码锁住
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-empty-noindex.test.ts:36: it('canonical 不变，有条目仍走真实标题', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-pub-empty-noindex.test.ts:37: expect(metadata).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-scene-detail-degraded-noindex.test.ts:11: * noindex,follow；完整场景保持可索引、canonical 不变。静默回归
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-scene-detail-degraded-noindex.test.ts:37: it('canonical 不变，完整场景仍走真实标题描述', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-scene-detail-degraded-noindex.test.ts:38: expect(metadata).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-scenes-degraded-noindex.test.ts:11: * 清单保持可索引、canonical 不变。静默回归运行时不报错，故读
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-scenes-degraded-noindex.test.ts:41: it('canonical 不变，正常分支仍走计数描述', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-scenes-degraded-noindex.test.ts:42: expect(metadata).toContain('alternates: { canonical: CANONICAL }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-similar-hub.test.ts:9: * - ?q= 变体无 canonical 归一、无 robots 限制，og:url 带查询串，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-similar-hub.test.ts:15: * 口径：无 q 枢纽页可索引、canonical 自指；?q= 变体 noindex,follow
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-similar-hub.test.ts:16: * 且 canonical 归一 /similar（同 /search），长尾由 /similar/[domain]
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-similar-hub.test.ts:25: it('canonical 恒归一 /similar，og:url 不带查询串', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-similar-hub.test.ts:26: expect(page).toContain("alternates: { canonical: '/similar' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-similar-topic-link.test.ts:9: * 背景：该族页面可索引、canonical 自指，但 sitemap 只收枢纽 /similar，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-site-nonactive-noindex.test.ts:36: it('canonical 仍自指站点详情路径', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-site-nonactive-noindex.test.ts:37: expect(metadata).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-sites-degraded-noindex.test.ts:9: * #873 列表页降级口径一致）；正常目录保持可索引、canonical 不变。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-sites-degraded-noindex.test.ts:37: it('canonical 仍自指第 1 页', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-sites-degraded-noindex.test.ts:38: expect(metadata).toContain('alternates: { canonical }')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-submit-indexation.test.ts:10: * - canonical 固定 /submit，?title=/?url= 预填变体不另开索引面；
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-submit-indexation.test.ts:21: it('title/description 与 H1 及真实审核流程对齐，canonical 不变', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\seo-submit-indexation.test.ts:24: expect(page).toContain("alternates: { canonical: '/submit' }")
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\share-brand-og.test.ts:134: // 不新增 canonical（/search 原有 canonical /search 保留）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\share-brand-og.test.ts:163: it("除 /search 原有 canonical 外不新增 canonical", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\share-brand-og.test.ts:167: expect(src).toContain("alternates: { canonical: '/search' }");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\share-brand-og.test.ts:169: expect(src, rel + " noindex 页不应写 alternates/canonical").not.toContain("alternates:");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:4: import { canonicalSimilarDomainParam } from '@/lib/similar-helpers'
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:7: * /similar/[domain] canonical 归一化守卫（#844，fixall 2026-12-22 11:17 周期）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:9: * 查询层已小写/去 www/去协议匹配，但 canonical 此前用原始参数，
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:14: describe('canonicalSimilarDomainParam', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:26: expect(canonicalSimilarDomainParam(variant)).toBe('chatgpt.com')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:31: expect(canonicalSimilarDomainParam('https://www.Example.com/Tools/AI.html')).toBe(
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:34: expect(canonicalSimilarDomainParam('example.com/zh/')).toBe('example.com')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:38: expect(canonicalSimilarDomainParam('豆包')).toBe('豆包')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:39: expect(canonicalSimilarDomainParam('ChatGPT')).toBe('ChatGPT')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:40: expect(canonicalSimilarDomainParam('  ')).toBe('')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:43: it('页面 canonical/JSON-LD/面包屑统一走归一化键', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\similar-canonical-param.test.ts:48: expect(page.match(/canonicalSimilarDomainParam\(decoded\)/g)).toHaveLength(3)
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\site-detail-404.test.ts:63: it("每站独立 title/description/canonical；取数失败只降级标题，不编造站点名", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\site-detail-404.test.ts:72: expect(src).toContain("alternates: { canonical }");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\site-detail-404.test.ts:73: expect(src).toContain("pageShareMetadata({ url: canonical, title, description })");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\sites-catalog.test.ts:9: /** 与 canonical-coverage 同一套定位方式：测试同时存在于 overlay/test 与 apps/web/test 两侧 */
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\sites-directory-filter.test.ts:211: // 分页逻辑与 canonical 口径不动：只改网格这一个调用点。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\submission-owner-forwarding.test.ts:39: const startAnchor = 'const sessionIdentity = canonicalUserId(session?.user)'
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\submission-owner-forwarding.test.ts:47: expect(forward).toContain('const sessionIdentity = canonicalUserId(session?.user)')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-governance-seo.test.ts:9: canonicalizeTagName,
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-governance-seo.test.ts:55: ])("canonicalizeTagName(%s) === %s", (raw, expected) => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-governance-seo.test.ts:56: expect(canonicalizeTagName(raw)).toBe(expected);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-governance-seo.test.ts:63: const once = canonicalizeTagName(raw);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-governance-seo.test.ts:64: expect(canonicalizeTagName(once)).toBe(once);
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-governance-seo.test.ts:118: expect(aiGroup?.canonicalName).toBe("AI 编程");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-hygiene.test.ts:13: canonicalizeTag,
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-hygiene.test.ts:204: expect(canonicalizeTag('视频生成')).toBe('AI视频')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-hygiene.test.ts:205: expect(canonicalizeTag('#ai-绘图')).toBe('AI绘图')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-slug.test.ts:4: * 标签云、卡片三处 URL 形态不一致，canonical 白做）。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:12: * canonical 再正确也救不回来。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:17: *   3. 标签页 canonical / 面包屑 / 客户端岛的 slug 统一用 resolve 的规范 slug。
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:42: it("标签页 canonical 用 resolve 返回的规范 slug，别名页不自指", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:44: expect(src).toContain("const canonicalSlug = tagRes?.tag?.slug ?? resolveCanonicalTagSlug(safeSlug) ?? safeSlug");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:45: expect(src).toContain("const canonical = `/tags/${encodeURIComponent(canonicalSlug)}`");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:46: expect(src).not.toContain("const canonical = `/tags/${encodeURIComponent(safeSlug)}`");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:49: it("面包屑与客户端岛同用规范 slug（视觉 URL 与 canonical 不分叉）", () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:51: expect(src).toContain("path: `/tags/${encodeURIComponent(canonicalSlug)}`");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\tag-url-consistency.test.ts:52: expect(src).toContain("slug={canonicalSlug}");
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\video-bilibili-hd-parser.test.ts:34: it('normalizes bare bvid, aid, and multi-part URLs into canonical Bilibili URLs', () => {
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\video-bilibili-hd-parser.test.ts:37: expect(fromBvid.canonicalUrl).toBe('https://www.bilibili.com/video/BV1MmUSB5Efw')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\video-bilibili-hd-parser.test.ts:45: expect(fromUrlWithP.canonicalUrl).toBe('https://www.bilibili.com/video/BV1MmUSB5Efw?p=3')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\video-bilibili-hd-parser.test.ts:49: expect(fromAid.canonicalUrl).toBe('https://www.bilibili.com/video/av115609228544903')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\video-harvest-upgrade.test.ts:170: expect(normalizeBilibiliTarget({ url: 'https://b23.tv/ab3cd9' }).canonicalUrl).toContain('b23.tv')
+C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\test\video-harvest-upgrade.test.ts:181: expect(target.canonicalUrl).toBe('https://www.bilibili.com/video/BV1MmUSB5Efw')

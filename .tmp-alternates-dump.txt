@@ -1,0 +1,594 @@
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\about\page.tsx:14
+11:   return {
+12:     title,
+13:     description,
+14:     alternates: { canonical: '/about' },
+15:     ...(await pageShareMetadata({
+16:       url: '/about',
+17:       title,
+18:       description,
+19:     })),
+20:   }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\brief\page.tsx:77
+74:     return {
+75:       title: TITLE,
+76:       description,
+77:       alternates: { canonical: '/brief' },
+78:       ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
+79:     }
+80:   }
+81:   // 无新鲜简报时正文仍渲染全网热榜（每小时更新）：热榜有真实条目即
+82:   // 可索引，描述只报热榜真实条数，不冒充简报/新收录已生成。
+83:   const hotlist = await loadHotlistCached()
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\brief\page.tsx:90
+87:     return {
+88:       title: TITLE,
+89:       description,
+90:       alternates: { canonical: '/brief' },
+91:       ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
+92:     }
+93:   }
+94:   return {
+95:     title: brief ? `每日简报（${brief.date} 存档）` : '每日简报',
+96:     description: FALLBACK_DESCRIPTION,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\brief\page.tsx:97
+94:   return {
+95:     title: brief ? `每日简报（${brief.date} 存档）` : '每日简报',
+96:     description: FALLBACK_DESCRIPTION,
+97:     alternates: { canonical: '/brief' },
+98:     robots: { index: false, follow: true },
+99:     // 降级分支同样补分享卡（main 口径）：og:url 自指、标题与本页一致。
+100:     ...(await pageShareMetadata({
+101:       url: '/brief',
+102:       title: brief ? `每日简报（${brief.date} 存档）` : '每日简报',
+103:       description: FALLBACK_DESCRIPTION,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\brief\[date]\page.tsx:45
+42:   return {
+43:     title: `${date} 每日简报`,
+44:     description: `${date} 的每日简报详情：当天的全网热榜精选与站内新收录全量条目。`,
+45:     alternates: { canonical: `/brief/${date}` },
+46:     // 往期快照不进索引，避免与 /brief 今日版重复收录
+47:     robots: { index: false, follow: true },
+48:   }
+49: }
+50: 
+51: export default async function BriefDetailPage({
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\category\page.tsx:99
+96:   return {
+97:     title,
+98:     description,
+99:     alternates: { canonical: '/category' },
+100:     ...(!hasGroups ? { robots: { index: false, follow: true } } : {}),
+101:     ...(await pageShareMetadata({ url: '/category', title, description })),
+102:   }
+103: }
+104: 
+105: /**
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\category\[slug]\p\[n]\page.tsx:103
+100:   return {
+101:     title,
+102:     description,
+103:     alternates: { canonical },
+104:     ...(await pageShareMetadata({
+105:       url: canonical,
+106:       title,
+107:       description,
+108:       // 卡片仍用第 1 页的动态 OG 图：这里没有 `p/{n}/opengraph-image`，
+109:       // 指过去就是 404，而分页本身 noindex，不需要独立配图。
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\category\[slug]\page.tsx:124
+121:   return {
+122:     title,
+123:     description,
+124:     alternates: { canonical },
+125:     ...(await pageShareMetadata({
+126:       url: canonical,
+127:       title,
+128:       description,
+129:       // 降级时不指动态卡：分类表/计数没取到，卡片只能出通用构图
+130:       ...(data.degraded ? {} : { imageUrl: ogImageUrl(canonical), imageAlt: `「${name}」分类 · 58q8` }),
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\changelog\page.tsx:52
+49: export const metadata: Metadata = {
+50:   title: TITLE,
+51:   description: DESCRIPTION,
+52:   alternates: { canonical: CANONICAL },
+53:   openGraph: {
+54:     title: TITLE,
+55:     description: DESCRIPTION,
+56:     url: CANONICAL,
+57:   },
+58: }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\cn-direct\page.tsx:56
+53:   return {
+54:     title,
+55:     description,
+56:     alternates: { canonical: CN_DIRECT_PATH },
+57:     ...(selection.indexable
+58:       ? await pageShareMetadata({ url: CN_DIRECT_PATH, title, description })
+59:       : { robots: { index: false, follow: true } }),
+60:   }
+61: }
+62: 
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\collections\layout.tsx:37
+34:   return {
+35:     title: { default: '合集', template: '%s - ' + siteName },
+36:     description: '按主题整理的站点合集',
+37:     alternates: { canonical: '/collections' },
+38:     ...(await pageShareMetadata({
+39:       url: '/collections',
+40:       title: '合集',
+41:       description: '按主题整理的站点合集',
+42:     })),
+43:   }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\collections\page.tsx:42
+39:   return {
+40:     title: '合集',
+41:     description: '按主题整理的站点合集',
+42:     alternates: { canonical: '/collections' },
+43:     ...(!cols || cols.length === 0 ? { robots: { index: false, follow: true } } : {}),
+44:     ...(await pageShareMetadata({
+45:       url: '/collections',
+46:       title: '合集',
+47:       description: '按主题整理的站点合集',
+48:     })),
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\collections\[slug]\page.tsx:93
+90:       title: '合集详情',
+91:       description: '该合集收录的站点',
+92:       robots: 'noindex, follow',
+93:       alternates: { canonical },
+94:       ...(await pageShareMetadata({
+95:         url: canonical,
+96:         title: '合集详情',
+97:         description: '该合集收录的站点',
+98:       })),
+99:     }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\collections\[slug]\page.tsx:117
+114:     title: clampMetaTitle(col.title),
+115:     description,
+116:     ...(isEmptyCollection ? { robots: { index: false, follow: true } } : {}),
+117:     alternates: { canonical },
+118:     ...(await pageShareMetadata({
+119:       url: canonical,
+120:       title: clampMetaTitle(col.title),
+121:       description,
+122:       imageUrl: ogImageUrl(canonical),
+123:       imageAlt: `${col.title} · 58q8专题`,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\compare\layout.tsx:34
+31:     title,
+32:     description,
+33:     robots: { index: false, follow: true },
+34:     alternates: { canonical: '/compare' },
+35:     // 分享卡经工厂产出 og:url/og:title（此前整块继承根布局，og:url 缺失、
+36:     // og:title 落全站口径；同族 noindex 页已逐页补齐，唯本页漏网，#844）。
+37:     ...(await pageShareMetadata({
+38:       url: '/compare',
+39:       title,
+40:       description,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\drama\page.tsx:77
+74:   return {
+75:     title: "短剧专区",
+76:     description,
+77:     alternates: { canonical: "/drama" },
+78:     ...(await pageShareMetadata({
+79:       url: "/drama",
+80:       title: "短剧专区",
+81:       description,
+82:     })),
+83:   };
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\en\page.tsx:20
+17:   return {
+18:     title: { absolute: title },
+19:     description,
+20:     alternates: {
+21:       canonical: '/en',
+22:       languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
+23:     },
+24:     ...(await pageShareMetadata({ url: '/en', title, description })),
+25:   }
+26: }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\graph\page.tsx:29
+26:   return {
+27:     title,
+28:     description,
+29:     alternates: { canonical: '/graph' },
+30:     ...(await pageShareMetadata({ url: '/graph', title, description })),
+31:   }
+32: }
+33: 
+34: // 工具平替图谱页：渲染交互图谱与读图指南。
+35: export default function GraphPage() {
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\hot\page.tsx:58
+55:   return {
+56:     title: '今日热榜',
+57:     description,
+58:     alternates: { canonical: '/hot' },
+59:     // 降级壳不收录（与 /brief、/scenes 同口径）：榜单取不到或两榜皆空时
+60:     // 页面只剩降级提示，仍可索引会把空壳喂给搜索引擎（soft 404）。
+61:     ...(!counts || counts.siteEntries + counts.pluginEntries === 0
+62:       ? { robots: { index: false, follow: true } }
+63:       : {}),
+64:     ...(await pageShareMetadata({
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\layout.tsx:323
+320:         {/* iOS 桌面图标（apple-touch-icon）：用显式 link 而不是 metadata.icons.apple——
+321:             实测 Next 15.5 只渲染 appleWebApp 的 meta 而不渲染该 link */}
+322:         <link rel="apple-touch-icon" href={settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png'} />
+323:         {/* RSS 自动发现全站一份：此前只在首页 alternates.types 声明，/hot、/tags 等
+324:             子页无 alternate，聚合器从子页落地发现不了 feed。不能改走根布局
+325:             alternates.types——Next 元数据浅合并，子页 alternates:{canonical} 会整替
+326:             根布局 alternates（全仓 42 处），types 仍被冲掉；显式 link 由 React
+327:             提升到 head（同 apple-touch-icon 先例），与各页 canonical 互不干扰。 */}
+328:         <link rel="alternate" type="application/rss+xml" title={siteView.brand} href="/feed.xml" />
+329:         {/* GA preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\layout.tsx:325
+322:         <link rel="apple-touch-icon" href={settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png'} />
+323:         {/* RSS 自动发现全站一份：此前只在首页 alternates.types 声明，/hot、/tags 等
+324:             子页无 alternate，聚合器从子页落地发现不了 feed。不能改走根布局
+325:             alternates.types——Next 元数据浅合并，子页 alternates:{canonical} 会整替
+326:             根布局 alternates（全仓 42 处），types 仍被冲掉；显式 link 由 React
+327:             提升到 head（同 apple-touch-icon 先例），与各页 canonical 互不干扰。 */}
+328:         <link rel="alternate" type="application/rss+xml" title={siteView.brand} href="/feed.xml" />
+329:         {/* GA preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
+330:             多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。
+331:             GA 与 dev SW 清理脚本本体在 CspNonceScripts（动态洞）里下发。 */}
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\layout.tsx:326
+323:         {/* RSS 自动发现全站一份：此前只在首页 alternates.types 声明，/hot、/tags 等
+324:             子页无 alternate，聚合器从子页落地发现不了 feed。不能改走根布局
+325:             alternates.types——Next 元数据浅合并，子页 alternates:{canonical} 会整替
+326:             根布局 alternates（全仓 42 处），types 仍被冲掉；显式 link 由 React
+327:             提升到 head（同 apple-touch-icon 先例），与各页 canonical 互不干扰。 */}
+328:         <link rel="alternate" type="application/rss+xml" title={siteView.brand} href="/feed.xml" />
+329:         {/* GA preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
+330:             多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。
+331:             GA 与 dev SW 清理脚本本体在 CspNonceScripts（动态洞）里下发。 */}
+332:         {gaId ? <link rel="preconnect" href="https://www.googletagmanager.com" /> : null}
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\marketplace\(catalog)\categories\all\[page]\page.tsx:40
+37:   return {
+38:     title,
+39:     description,
+40:     alternates: { canonical },
+41:     // 深分页（page≥2）与分类 /category/[slug]/p/[n] 同口径 noindex,follow：
+42:     // 目录页只是长尾详情的发现通道（follow 保留内链传导），第 2 页起是
+43:     // 薄列表页，不与第 1 页争收录；空态/失败态同样不收录。
+44:     ...(page === 1 && catalog.status === 'ok'
+45:       ? {}
+46:       : { robots: { index: false, follow: true } }),
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\marketplace\author\[key]\page.tsx:48
+45:     return {
+46:       title: '作者主页与插件作品',
+47:       description: '查看作者在插件市场公开发布的全部插件与主页资料',
+48:       alternates: { canonical },
+49:       robots: { index: false, follow: true },
+50:       ...(await pageShareMetadata({
+51:         url: canonical,
+52:         title: '作者主页与插件作品',
+53:         description: '查看作者在插件市场公开发布的全部插件与主页资料',
+54:       })),
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\marketplace\author\[key]\page.tsx:64
+61:   return {
+62:     title,
+63:     description,
+64:     alternates: { canonical },
+65:     // og/twitter 走工厂：补齐根层默认的 siteName/locale/images/type
+66:     ...(await pageShareMetadata({
+67:       url: canonical,
+68:       title,
+69:       description,
+70:       // 本路由有 opengraph-image.tsx，但 Next 的优先级是 Metadata API 覆盖文件
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\marketplace\categories\page.tsx:69
+66:   return {
+67:     title,
+68:     description,
+69:     alternates: { canonical: MARKETPLACE_CATEGORIES_PATH },
+70:     ...(allEmpty ? { robots: { index: false, follow: true } } : {}),
+71:     ...(await pageShareMetadata({ url: MARKETPLACE_CATEGORIES_PATH, title, description })),
+72:   }
+73: }
+74: 
+75: /**
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\marketplace\page.tsx:172
+169:   return {
+170:     title,
+171:     description,
+172:     alternates: { canonical },
+173:     ...(await pageShareMetadata({ url: canonical, title, description })),
+174:     ...(filtered || degraded ? { robots: { index: false, follow: true } } : {}),
+175:   }
+176: }
+177: 
+178: /**
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\marketplace\[slug]\page.tsx:82
+79:       // 窗口内拿到的是可索引空页；下一周期正常快照覆盖，章随之消失。
+80:       // 'miss' 的真 404 由 proxy 闸承担，带章无害。
+81:       robots: 'noindex, follow',
+82:       alternates: { canonical },
+83:       ...(await pageShareMetadata({
+84:         url: canonical,
+85:         title: '插件详情与安装',
+86:         description: '查看插件声明式清单明细、实时预览与一键安装',
+87:       })),
+88:     }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\marketplace\[slug]\page.tsx:98
+95:   return {
+96:     title,
+97:     description,
+98:     alternates: { canonical },
+99:     ...(await pageShareMetadata({
+100:       url: canonical,
+101:       title,
+102:       description,
+103:       // 本路由有 opengraph-image.tsx，但 Next 的优先级是 Metadata API 覆盖文件
+104:       // 约定——不显式写 imageUrl，og:image 会退回工厂默认的 /og-default.png，
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\page.tsx:438
+435:     // RSS 自动发现已上移根布局显式 link（全站一份）；此处再声明 types 会与
+436:     // 根布局重复输出两条 alternate。languages 与 /en 英文入口双向 hreflang
+437:     // （INT 波次 2026-12-23），x-default 指中文首页。
+438:     alternates: {
+439:       canonical: '/',
+440:       languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
+441:     },
+442:     // 页面级 share 元信息必须整体走 helper：裸写 openGraph 会把根布局的
+443:     // type/siteName/locale/images 整体顶掉（Next 不深合并）
+444:     ...(await pageShareMetadata({
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\privacy\page.tsx:14
+11:   return {
+12:     title,
+13:     description,
+14:     alternates: { canonical: '/privacy' },
+15:     ...(await pageShareMetadata({
+16:       url: '/privacy',
+17:       title,
+18:       description,
+19:     })),
+20:   }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\pub\compare\[slug]\page.tsx:115
+112:     }
+113:     return {
+114:       ...fallback,
+115:       alternates: { canonical },
+116:       robots: { index: false, follow: true },
+117:       // 降级分支同样补分享卡：分享页恰恰最需要 og:url/标题，
+118:       // 根布局 openGraph 无 url，漏了工厂卡片退回站点级。
+119:       ...(await pageShareMetadata({ url: canonical, title: fallback.title, description: fallback.description })),
+120:     }
+121:   }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\pub\compare\[slug]\page.tsx:146
+143:   return {
+144:     title,
+145:     description,
+146:     alternates: { canonical },
+147:     // ok 态归一后 0 站点与 failed 降级壳同口径 noindex,follow：
+148:     // 只剩空态的薄页不得收录，条目恢复后自动消失。
+149:     ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
+150:     ...(await pageShareMetadata({ url: canonical, title, description })),
+151:   }
+152: }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\pub\[slug]\page.tsx:96
+93:     return {
+94:       title: '公开导航页',
+95:       description: '别人分享的导航页：不用登录就能看的只读站点清单。',
+96:       alternates: { canonical },
+97:       robots: { index: false, follow: true },
+98:       ...(await pageShareMetadata({
+99:         url: canonical,
+100:         title: '公开导航页',
+101:         description: '别人分享的导航页：不用登录就能看的只读站点清单。',
+102:       })),
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\pub\[slug]\page.tsx:115
+112:   return {
+113:     title: clampMetaTitle(page.title),
+114:     description,
+115:     alternates: { canonical },
+116:     // ok 态空清单（站点事后下架/删除，实时解析为 0 条）与 failed 降级壳
+117:     // 同口径 noindex,follow：只剩标题的薄页不得收录，条目恢复后自动消失。
+118:     ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
+119:     ...(await pageShareMetadata({
+120:       url: canonical,
+121:       title: clampMetaTitle(page.title),
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\scenes\page.tsx:49
+46:     return {
+47:       title: INDEX_TITLE,
+48:       description: FALLBACK_DESCRIPTION,
+49:       alternates: { canonical: CANONICAL },
+50:       robots: { index: false, follow: true },
+51:       // 降级分支同样补分享卡（根布局 openGraph 无 url/title）。
+52:       ...(await pageShareMetadata({
+53:         url: CANONICAL,
+54:         title: INDEX_TITLE,
+55:         description: FALLBACK_DESCRIPTION,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\scenes\page.tsx:67
+64:   return {
+65:     title: INDEX_TITLE,
+66:     description,
+67:     alternates: { canonical: CANONICAL },
+68:     ...(await pageShareMetadata({ url: CANONICAL, title: INDEX_TITLE, description })),
+69:   }
+70: }
+71: 
+72: /**
+73:  * 场景包索引服务端页：按步骤办完一件事的网站流程列表。
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\scenes\[id]\page.tsx:80
+77:       title,
+78:       robots: { index: false, follow: true },
+79:       description,
+80:       alternates: { canonical },
+81:       // 降级分支同样补分享卡（根布局 openGraph 无 url/title）；不指
+82:       // 动态卡——场景名/计数没取到，默认品牌卡更诚实（同 tags 口径）。
+83:       ...(await pageShareMetadata({ url: canonical, title, description })),
+84:     }
+85:   }
+86:   const scene = probe.data.scene
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\scenes\[id]\page.tsx:106
+103:   return {
+104:     title,
+105:     description,
+106:     alternates: { canonical },
+107:     // 用户生成清单不进搜索索引：内容随原话变化、站点为实时召回，索引价值低且易变
+108:     ...(scene.generated || degradedOrEmpty ? { robots: { index: false, follow: true } } : {}),
+109:     ...(await pageShareMetadata({ url: canonical, title, description, imageUrl: ogImageUrl(canonical) })),
+110:   }
+111: }
+112: 
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\search\page.tsx:93
+90:     robots: { index: false, follow: true },
+91:     // 自指 canonical 收敛 q/page/tag 参数变体：noindex 已挡住收录，
+92:     // canonical 进一步保证抓取预算不被同页不同参数的 URL 分裂。
+93:     alternates: { canonical: '/search' },
+94:     // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
+95:     // 分享卡缺 og:url、查询词标题进不了卡。经工厂补齐同源
+96:     // title/description；og:url 归一 '/search' 与 canonical 同口径，
+97:     // 不把 q/tag/category 参数变体分裂成多个分享归因地址。
+98:     ...(await pageShareMetadata({ url: '/search', title, description })),
+99:   }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\similar\page.tsx:39
+36:   return {
+37:     title,
+38:     description,
+39:     alternates: { canonical: '/similar' },
+40:     ...(q ? { robots: { index: false, follow: true } } : {}),
+41:     // pageShareMetadata 是 async 工厂：漏 await 展开的是 Promise，
+42:     // og/twitter 会整组丢失（此前本页正是如此，全仓唯一一处）。
+43:     ...(await pageShareMetadata({
+44:       title,
+45:       description,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\similar\[domain]\page.tsx:90
+87:   return {
+88:     title,
+89:     description,
+90:     alternates: { canonical },
+91:     // 零命中已在上方 notFound，不再需要 noindex 薄壳标记；走到这里
+92:     // 必有真实命中，保持可索引。
+93:     ...(await pageShareMetadata({
+94:       title,
+95:       description,
+96:       url: canonical,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\site\[id]\page.tsx:330
+327:       title,
+328:       description,
+329:       robots: 'noindex, follow',
+330:       alternates: { canonical },
+331:       ...(await pageShareMetadata({ url: canonical, title, description })),
+332:     }
+333:   }
+334: 
+335:   /**
+336:    * 标题后缀用**分类名**而不是「站点详情」。
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\site\[id]\page.tsx:372
+369:     title,
+370:     description,
+371:     ...(isNonIndexableStatus ? { robots: { index: false, follow: true } } : {}),
+372:     alternates: { canonical },
+373:     ...(await pageShareMetadata({
+374:       url: canonical,
+375:       title,
+376:       description,
+377:       imageUrl: ogImageUrl(canonical),
+378:       imageAlt: `${site.title} · 58q8站点详情`,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\sites\p\[n]\page.tsx:75
+72:   return {
+73:     title: title,
+74:     description: description,
+75:     alternates: { canonical },
+76:     ...(await pageShareMetadata({ url: canonical, title, description })),
+77:     robots: { index: false, follow: true },
+78:   }
+79: }
+80: 
+81: /**
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\sites\page.tsx:49
+46:   return {
+47:     title: title,
+48:     description: description,
+49:     alternates: { canonical },
+50:     // og:url 与 canonical 同值
+51:     ...(await pageShareMetadata({ url: canonical, title, description })),
+52:     ...(degraded ? { robots: { index: false, follow: true } } : {}),
+53:   }
+54: }
+55: 
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\submit\page.tsx:48
+45:     return {
+46:         title: SUBMIT_TITLE,
+47:         description: SUBMIT_DESCRIPTION,
+48:         alternates: { canonical: '/submit' },
+49:         ...(await pageShareMetadata({
+50:             url: '/submit',
+51:             title: SUBMIT_TITLE,
+52:             description: SUBMIT_DESCRIPTION,
+53:         })),
+54:     }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\tags\page.tsx:33
+30:   return {
+31:     title: '标签总览',
+32:     description: '按标签浏览全部站点，找到同一主题下的其它资源',
+33:     alternates: { canonical: '/tags' },
+34:     ...(!payload || payload.tags.length === 0
+35:       ? { robots: { index: false, follow: true } }
+36:       : {}),
+37:     ...(await pageShareMetadata({
+38:       url: '/tags',
+39:       title: '标签总览',
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\tags\[slug]\page.tsx:151
+148:   return {
+149:     title,
+150:     description,
+151:     alternates: { canonical },
+152:     // og/twitter 走工厂：裸 openGraph 会整体替换根层默认值（丢 image/type/site_name/locale）
+153:     ...(await pageShareMetadata({
+154:       url: canonical,
+155:       title,
+156:       description,
+157:       // 中枢没答上来时不指动态卡（卡片拿不到真实站点数，默认品牌卡更诚实）
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\terms\page.tsx:14
+11:   return {
+12:     title,
+13:     description,
+14:     alternates: { canonical: '/terms' },
+15:     ...(await pageShareMetadata({
+16:       url: '/terms',
+17:       title,
+18:       description,
+19:     })),
+20:   }
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\videos\page.tsx:70
+67:     title: '视频教程中心',
+68:     // 点击行为是站内播放页播放或无播放配置时直达原站；弹窗版播放器已删除（F-15）
+69:     description: '按分类浏览收录的视频教程与精品课程，支持站内播放页播放或直达原站观看',
+70:     alternates: { canonical: '/videos' },
+71:     // 收录口径（2026-10-28 复核 + 2026-10-31 改判）：
+72:     //   库里是**真实内容**——video_categories 12 个类目（带 harvest_policy）、
+73:     //   video_items 5578 条（含 platform / external_id / duration_sec / quality_score）。
+74:     //   原先判据「内容是占位、链接指向第三方视频站」都不成立，故改判为可索引；
+75:     //   sitemap 静态清单（lib/seo/sitemap-entries.ts 的 STATIC_PATHS）与本行的
+76:     //   robots 必须同口径，两边都已改，不留「一边 sitemap 一边 noindex」的打架状态。
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\videos\v\[id]\page.tsx:228
+225:     description,
+226:     keywords: vc?.seoKeywords?.join(', '),
+227:     robots: isIndexable ? { index: true, follow: true } : { index: false, follow: true },
+228:     alternates: { canonical },
+229:     ...(await pageShareMetadata({
+230:       url: canonical,
+231:       title,
+232:       description,
+233:       imageUrl: signIcon(item).mediaProxyIconUrl || item.icon || null,
+234:       imageAlt: item.title,
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\vm\[mode]\page.tsx:57
+54:     // 变体与首页同内容：透传首页 canonical('/')/og/twitter 归并信号，
+55:     // 否则 10 个 /vm/* 直达 URL 无 canonical 与首页竞争同一批关键词。
+56:     // 只用 canonical 归并，不叠 noindex（两者是冲突信号）。
+57:     alternates: base.alternates,
+58:     openGraph: base.openGraph,
+59:     twitter: base.twitter,
+60:   };
+61: }
+62: 
+63: /** 与 `/` 同款 ISR 节拍；变体快照同样 60s 自愈。 */
+--- C:\Users\88\Desktop\web\wt-hreflang-1223\apps\web-overlay\src\app\weather\page.tsx:18
+15:   return {
+16:     title: '天气',
+17:     description,
+18:     alternates: { canonical: '/weather' },
+19:     ...(await pageShareMetadata({
+20:       url: '/weather',
+21:       title: '天气',
+22:       description,
+23:     })),
+24:   }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +27,10 @@ import {
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// fixture 口径变更（线248 提交2，非放宽）：存量 CHECKED=1792581464978 用例固定
+// 系统时刻为巡检后 1 分钟（fresh），保原分级/配色断言；stale 行为见 site-health-state。
+beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(1792581464978 + 60_000); });
+afterAll(() => { vi.useRealTimers(); });
 
 function overlayFile(rel: string): string {
   const candidates = [resolve(HERE, "..", rel), resolve(HERE, "..", "..", "web-overlay", rel)];
@@ -87,8 +91,8 @@ describe("站点巡检徽标", () => {
 
 describe("徽标配色 Token 化（2026-11-25 UI 评审 P1-4）", () => {
   const CHECKED = 1792581464978;
-  const fast = siteHealthState({ ok: true, httpStatus: 200, latencyMs: 87, lastCheckedAt: CHECKED });
-  const slow = siteHealthState({ ok: true, httpStatus: 200, latencyMs: 7035, lastCheckedAt: CHECKED });
+  const fast = siteHealthState({ ok: true, httpStatus: 200, latencyMs: 87, lastCheckedAt: CHECKED }, CHECKED + 60_000);
+  const slow = siteHealthState({ ok: true, httpStatus: 200, latencyMs: 7035, lastCheckedAt: CHECKED }, CHECKED + 60_000);
   const warn = siteHealthState({ ok: false, httpStatus: null, latencyMs: null, lastCheckedAt: CHECKED });
   const dead = siteHealthState({
     ok: false,

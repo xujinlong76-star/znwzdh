@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  HEALTH_FRESHNESS_SLA_MS,
+  healthFreshnessOf,
   isBotBlockStatus,
   isFailingHealthState,
+  showHealthBadgeOnCard,
   siteHealthBadge,
   siteHealthState,
   siteHealthTitle,
@@ -16,6 +22,8 @@ import {
  */
 
 const CHECKED = Date.UTC(2026, 10, 19, 8, 0, 0);
+beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(CHECKED + 60_000); });
+afterAll(() => { vi.useRealTimers(); });
 
 describe("siteHealthState 分级全表（§3.2 八行）", () => {
   it("第 1 行：未巡检返 null（不渲染、不占位）", () => {
@@ -283,5 +291,56 @@ describe("siteHealthTitle（§7 悬停格式）", () => {
     );
     expect(siteHealthTitle(null)).toBeNull();
     expect(siteHealthTitle({ lastCheckedAt: null })).toBeNull();
+  });
+});
+
+describe("健康新鲜度降级（线248 提交2：state 保持 accessible + tone warn + stale:true）", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  it("ok+8天 → accessible/warn/巡检已过期·曾可访问/stale:true", () => {
+    expect(siteHealthState({ ok: true, httpStatus: 200, latencyMs: 87, lastCheckedAt: CHECKED }, CHECKED + 8 * DAY))
+      .toEqual({ state: "accessible", tone: "warn", label: "巡检已过期 · 曾可访问", latencyMs: 87, stale: true });
+  });
+  it("恰 7 天=fresh、7天+1ms=stale、未来时刻=fresh（age 钳 0）", () => {
+    expect(healthFreshnessOf(CHECKED, CHECKED + 7 * DAY).freshness).toBe("fresh");
+    expect(healthFreshnessOf(CHECKED, CHECKED + 7 * DAY + 1).freshness).toBe("stale");
+    expect(healthFreshnessOf(CHECKED + DAY, CHECKED)).toEqual({ freshness: "fresh", checkedAgeMs: 0 });
+    expect(healthFreshnessOf(null, CHECKED)).toEqual({ freshness: "unchecked", checkedAgeMs: null });
+    expect(siteHealthState({ ok: true, httpStatus: 200, lastCheckedAt: CHECKED }, CHECKED + 7 * DAY)?.tone).toBe("ok");
+  });
+  it("契约 freshness 字段优先于自算", () => {
+    expect(siteHealthState({ ok: true, httpStatus: 200, lastCheckedAt: CHECKED, freshness: "stale" }, CHECKED + 60_000)?.stale).toBe(true);
+    expect(siteHealthState({ ok: true, httpStatus: 200, lastCheckedAt: CHECKED, freshness: "fresh" }, CHECKED + 30 * DAY)?.tone).toBe("ok");
+  });
+  it("dead/suspect/anomaly 超 SLA 不翻转（失效侧红线）", () => {
+    const later = CHECKED + 30 * DAY;
+    expect(siteHealthState({ ok: false, httpStatus: 404, lastCheckedAt: CHECKED, consecutiveFailures: 2 }, later)?.state).toBe("dead");
+    expect(siteHealthState({ ok: false, httpStatus: 403, lastCheckedAt: CHECKED }, later)?.state).toBe("suspect-bot");
+    expect(siteHealthState({ ok: true, httpStatus: 200, lastCheckedAt: CHECKED, auditStatus: "SOFT_404", auditConfidence: 0.95 }, later)?.state).toBe("suspect-soft404");
+    expect(siteHealthState({ ok: false, httpStatus: null, lastCheckedAt: CHECKED }, later)?.state).toBe("anomaly");
+  });
+  it("isFailing(stale)=false、showHealthBadgeOnCard(stale)=false", () => {
+    const stale = siteHealthState({ ok: true, httpStatus: 200, latencyMs: 87, lastCheckedAt: CHECKED }, CHECKED + 8 * DAY);
+    expect(isFailingHealthState(stale)).toBe(false);
+    expect(showHealthBadgeOnCard(stale)).toBe(false);
+  });
+  it("SLA 三方相等源读守卫：web 常量 = api HEALTH_FRESHNESS_SLA_MS = dead-link CARRYOVER_FRESH_MS", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const read = (rel: string) => {
+      for (const c of [resolve(here, rel), resolve(here, "../../web-overlay", rel.replace("../", ""))]) {
+        try { return readFileSync(c, "utf8"); } catch { /* try next */ }
+      }
+      throw new Error("无法定位 " + rel);
+    };
+    // 镜像树 test 在 apps/web/test、overlay 树在 apps/web-overlay/test；api 源两树同相对根
+    const apiSrc = (() => {
+      for (const c of [resolve(here, "../../api/src/site-decision.ts"), resolve(here, "../../../apps/api/src/site-decision.ts")]) {
+        try { return readFileSync(c, "utf8"); } catch { /* try next */ }
+      }
+      throw new Error("无法定位 api site-decision.ts");
+    })();
+    const deadSrc = read("../src/lib/dead-link.ts");
+    expect(HEALTH_FRESHNESS_SLA_MS).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(apiSrc).toContain("HEALTH_FRESHNESS_SLA_MS = 7 * 24 * 60 * 60 * 1000");
+    expect(deadSrc).toContain("CARRYOVER_FRESH_MS = 7 * 86_400_000");
   });
 });

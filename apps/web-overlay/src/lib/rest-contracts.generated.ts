@@ -2365,6 +2365,8 @@ export interface SiteDecisionResponse {
     checks: number;
     okRate: number | null;
     trend: "stable" | "flaky" | "down" | null;
+    freshness?: "fresh" | "stale" | "unchecked";
+    checkedAgeMs?: number | null;
     [key: string]: unknown;
   };
   screenshotKey: string | null;
@@ -2408,6 +2410,8 @@ export interface SiteDecisionBatchResponse {
       checks: number;
       okRate: number | null;
       trend: "stable" | "flaky" | "down" | null;
+      freshness?: "fresh" | "stale" | "unchecked";
+      checkedAgeMs?: number | null;
       [key: string]: unknown;
     };
     popularity?: {

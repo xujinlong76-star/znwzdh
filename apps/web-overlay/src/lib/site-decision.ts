@@ -9,6 +9,7 @@
  */
 import { readSessionRaw, removeSessionRaw } from './browser-storage'
 import { clampRank, rankPercentile } from './site-counts'
+import { resolveHealthFreshness } from './site-health'
 
 export interface SiteToolFactField {
   field: string
@@ -238,7 +239,7 @@ export function rankDisplay(
 /** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理。
  * 趋势词必须看最新一次结果：最新成功却报「持续不可达」、最新失败却报
  * 「稳定可达」，都会与同屏的当前状态自相矛盾。最新结果为准，历史只作背景。 */
-export function trendDisplay(health: SiteDecision['health']): string | null {
+export function trendDisplay(health: SiteDecision['health'], now: number = Date.now()): string | null {
   if (health.trend === null || health.okRate === null) return null
   const rate = Math.round(health.okRate * 100)
   // 并集口径（A-11 × 健康口径统一）：趋势词必须与最近一次巡检结果一致——
@@ -255,7 +256,21 @@ export function trendDisplay(health: SiteDecision['health']): string | null {
         : health.ok === false
           ? '此前稳定，最近一次异常'
           : '稳定可达'
-  return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}`
+  // 新鲜度来源钉死（线226 D2）：freshness 字段优先、缺失按 lastCheckedAt+now
+  // 自算；stale 时词尾后缀，与卡面/FAQ 同口径，fresh 不带过期词。
+  const staleSuffix = resolveHealthFreshness(health, now) === 'stale' ? '，巡检已过期' : ''
+  return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}${staleSuffix}`
+}
+
+/** 巡检日期 YYYY-MM-DD（Asia/Shanghai，补零）；无巡检时刻回 null。 */
+function checkedDateText(lastCheckedAt: number | null): string | null {
+  if (lastCheckedAt == null) return null
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(lastCheckedAt))
 }
 
 /**
@@ -363,6 +378,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
 export function buildDecisionFaq(
   decision: SiteDecision,
   input: DecisionFaqInput,
+  now: number = Date.now(),
 ): DecisionFaqItem[] {
   const title = input.title
   const pricing = pricingDisplay(decision.pricing)
@@ -382,20 +398,28 @@ export function buildDecisionFaq(
     : `本站暂无价格信息：付费模式尚未核实标注。${factSuffix}请以官网定价页为准。`
 
   const h = decision.health
+  // 健康问新鲜度（线226 D2）：带巡检日期，stale 再加过期句（与 kit 同词）；
+  // freshness 字段优先、缺失自算，与 trendDisplay 同一 now 透传。
+  const checkedDate = checkedDateText(h.lastCheckedAt)
+  const dateSuffix = checkedDate ? `（巡检于 ${checkedDate}）` : ''
+  const staleSentence =
+    resolveHealthFreshness(h, now) === 'stale' ? '巡检已过期，结果仅供参考。' : ''
   let healthAnswer: string
   if (h.ok === null) {
     healthAnswer = '本站尚未巡检，暂时没有可达性记录。'
   } else if (h.ok) {
-    const trend = trendDisplay(h)
+    const trend = trendDisplay(h, now)
     healthAnswer =
-      `最近一次巡检可正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}` +
+      `最近一次巡检可正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}${dateSuffix}` +
       `${h.latencyMs !== null ? `，响应约 ${Math.round(h.latencyMs)}ms` : ''}。` +
-      (trend ? `${trend}。` : '')
+      (trend ? `${trend}。` : '') +
+      staleSentence
   } else {
-    const trend = trendDisplay(h)
+    const trend = trendDisplay(h, now)
     healthAnswer =
-      `最近一次巡检未能正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}。` +
-      (trend ? `${trend}。` : '建议稍后再试，或看看下方同类替代站点。')
+      `最近一次巡检未能正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}${dateSuffix}。` +
+      (trend ? `${trend}。` : '建议稍后再试，或看看下方同类替代站点。') +
+      staleSentence
   }
 
   const rank = rankDisplay(decision.categoryRank)

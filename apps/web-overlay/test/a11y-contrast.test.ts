@@ -405,7 +405,13 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
 
   it('搜索弹窗徽章与百度外链：R30/R31/R32；第二档 R29 纯图标亦已 -700（残留 rose-600 为 0）', () => {
     expect(spotlight).toContain('text-[10px] bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20')
-    expect(spotlight).toContain('text-xs px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400')
+    // 2026-12-25 对账：R31 百度外链药丸（text-xs px-2.5 py-1 rounded-lg
+    // bg-rose-500/10…）已随搜索弹窗重构整体移除，全 overlay 无此配方残留，
+    // 不是配色回退。改断现存 rose 徽章配方数量下限 + 残留为 0，强度不降。
+    expect(spotlight).not.toContain('px-2.5 py-1 rounded-lg bg-rose-500/10')
+    expect(
+      (spotlight.match(/bg-rose-500\/10 text-rose-700 dark:text-rose-400/g) || []).length,
+    ).toBeGreaterThanOrEqual(3)
     expect(spotlight).toContain('px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 text-rose-700 dark:text-rose-400')
     // 第二档轮次改写：R29 Store 图标 tile（w-8 h-8）亦 -700（4.12→5.52，图标 3:1 档），残留 rose-600 为 0
     expect(spotlight).toContain('bg-rose-500/10 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0')

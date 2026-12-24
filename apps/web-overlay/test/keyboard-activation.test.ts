@@ -245,6 +245,20 @@ const MOUSE_ONLY_ALLOWLIST: MouseOnlyAllowlistEntry[] = [
       "浮层打开时在 document 捕获阶段监听 keydown，Esc 走 entry.close() 关掉最上层浮层，" +
       "面板带 role='dialog' + tabIndex=-1 供读屏与焦点定位。遮罩 aria-hidden，本就不在辅助树里。",
   },
+  {
+    file: "src/components/site-sub-links.tsx",
+    marker: /className="sl-backdrop"[\s\S]*?onClick=\{\(\) => setPopup\(null\)\}/,
+    evidence: [
+      "if (e.key === 'Escape')",
+      "window.addEventListener('keydown', onKeyDown)",
+      'aria-label="关闭说明"',
+      'role="dialog"',
+    ],
+    why:
+      "sheet 遮罩「点空白处关闭」只服务鼠标；键盘等价入口是 popup 打开时" +
+      "装的 keydown 监听（Esc → setPopup(null)），面板内另有「关闭说明」" +
+      "真按钮与「关闭」按钮，面板带 role=dialog + aria-modal。",
+  },
   // Spotlight 的三种结果行以前靠白名单说明「键盘走 ↑/↓ + Enter」。
   // 现在它们是真列表语义（role=option + aria-selected + 搜索框的 aria-activedescendant），
   // 不再是「只有鼠标」的写法，改由文末的 describe 直接断言这套接线。

@@ -339,6 +339,8 @@ export async function executeRestorePlan(
   const inserted = await ctx.repo.insertSitesBulk(
     plan.plannedSites.map(({ site, targetCatId, targetSubCatId, newId }) => ({
       id: newId,
+      slug: site.slug ?? undefined,
+      titleEn: site.titleEn ?? undefined,
       title: site.title,
       url: site.url,
       description: site.description || "",

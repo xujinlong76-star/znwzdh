@@ -130,6 +130,9 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     }
     // 2026-10-21 放行 tags：navigation.json 的条目一直带着（导航站自己的
     // taxonomy），此前白名单裁掉它，首页 rich 卡片 #tag 芯片永远没数据。
+    // slug 透传（2026-12-24）：首页卡片内链走 /site/{slug}；缺省不写，
+    // 消费方 siteDetailPath 缺省退 id（首屏瘦身口径不变）。
+    if (item.slug) processed.slug = item.slug
     if (item.description !== undefined) processed.description = item.description
     if (item.icon !== undefined) processed.icon = item.icon
     if (item.tags !== undefined) processed.tags = item.tags

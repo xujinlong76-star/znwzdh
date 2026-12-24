@@ -102,6 +102,7 @@ import {
   SITE_REPORT_KIND_LABELS,
   type SiteReportKind,
 } from '@/lib/site-report'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 // 分面胶囊图标（标签与受控词表在 lib/site-facets，可单测）
 const FACET_ICONS: Record<string, LucideIcon> = {
@@ -918,7 +919,7 @@ export function SiteDetailView({
           alternatives={relations
             .filter((r) => r.relationType === 'alternative')
             .map((r) => ({ title: r.targetTitle, siteId: r.targetSiteId ?? null,
-              href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
+              href: r.targetSiteId ? siteDetailPath({ id: r.targetSiteId, slug: r.targetSlug }) : null,
               note: r.note ?? null, toolFacts: r.targetToolFacts ?? null,
             }))}
           onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
@@ -1232,7 +1233,7 @@ export function SiteDetailView({
                       <div className="flex items-center gap-2">
                         {alt.targetSiteId ? (
                           <Link
-                            href={`/site/${alt.targetSiteId}`}
+                            href={siteDetailPath({ id: alt.targetSiteId, slug: alt.targetSlug })}
                             className="font-semibold text-sm hover:text-primary hover:underline truncate"
                           >
                             {alt.targetTitle}
@@ -1335,7 +1336,7 @@ export function SiteDetailView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link
-                        href={`/site/${alt.id}`}
+                        href={siteDetailPath(alt)}
                         className="font-semibold text-sm hover:text-primary hover:underline truncate block"
                       >
                         {alt.title}
@@ -1420,7 +1421,7 @@ export function SiteDetailView({
                       </div>
                       <div className="font-semibold text-xs sm:text-sm truncate">
                         {eco.targetSiteId ? (
-                          <Link href={`/site/${eco.targetSiteId}`} className="hover:text-primary hover:underline">
+                          <Link href={siteDetailPath({ id: eco.targetSiteId, slug: eco.targetSlug })} className="hover:text-primary hover:underline">
                             {eco.targetTitle}
                           </Link>
                         ) : (
@@ -1534,7 +1535,7 @@ export function SiteDetailView({
                   >
                     <div className="flex items-center gap-2">
                       <Link
-                        href={`/site/${encodeURIComponent(s.id)}`}
+                        href={siteDetailPath(s)}
                         className="flex min-w-0 flex-1 items-center gap-3 group"
                       >
                         <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
@@ -1637,7 +1638,7 @@ export function SiteDetailView({
                 >
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/site/${encodeURIComponent(s.id)}`}
+                      href={siteDetailPath(s)}
                       className="flex min-w-0 flex-1 items-center gap-3 group"
                     >
                       <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">

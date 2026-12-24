@@ -326,6 +326,8 @@ describe("版本化数据库迁移台账（DB-01）", () => {
       "20261202_category_tree_restructure",
       // 只开放带逐行来源记录的新批次，不开放旧版历史逆迁。
       "20261218_lang_to_language_v2",
+      // slug 回滚只清 slug 列值+摘唯一索引、旧 UUID 链接全程可用，已证明安全。
+      "20261224_site_slugs",
     ]);
     await expect(rollbackMigration(db, "20261202_category_audit_fixes")).rejects.toThrow(/没有登记的回滚函数/);
     // Better Auth 回填后的用户/会话可能已产生新数据，现有逆函数会删除用户行，不开放生产回滚。

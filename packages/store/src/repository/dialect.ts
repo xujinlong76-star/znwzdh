@@ -154,6 +154,7 @@ export function rowToSite(row: DbRow): Site {
   const enhanced = getEnhancedSiteData(String(row.url));
   return {
     id: String(row.id),
+    slug: strOrNull(row.slug),
     url: String(row.url),
     title: String(row.title),
     titleEn: strOrNull(row.title_en),

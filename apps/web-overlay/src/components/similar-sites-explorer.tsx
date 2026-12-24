@@ -75,6 +75,7 @@ import {
   type SimilarWeightVector,
 } from '@/lib/similar-helpers'
 import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 const SimilarCompareDialog = dynamic(
   () => import('@/components/similar-compare-dialog').then((m) => m.SimilarCompareDialog),
@@ -1593,7 +1594,7 @@ export function SimilarSitesExplorer({
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {/* stretched-link：整卡可点进详情；卡内交互元素 relative z-10 防被拉伸层盖住 */}
                         <Link
-                          href={`/site/${encodeURIComponent(item.site.id)}`}
+                          href={siteDetailPath(item.site)}
                           className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate max-w-full after:absolute after:inset-0"
                         >
                           {item.site.title}

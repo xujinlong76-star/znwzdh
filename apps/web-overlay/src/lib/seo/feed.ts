@@ -4,12 +4,13 @@
  * 站点标题/描述来自用户可编辑的数据，必须逐字段转义：一个 `</title>` 或
  * `&` 就能让整份 XML 解析失败（聚合器直接丢弃 feed）。
  *
- * URL 与 JSON-LD / sitemap 同一编码规则：`/site/{encodeURIComponent(id)}`，
+ * URL 与 JSON-LD / sitemap 同一规范形态：`/site/{slug}`（缺失退 id），
  * 保证 feed 里的链接与站内链接、结构化数据指向同一地址。
  */
 
 interface FeedSite {
   id: string
+  slug?: string | null
   title: string
   description?: string | null
   tags?: string[]
@@ -90,7 +91,7 @@ export function buildSiteFeedXml({
   ]
 
   for (const site of items) {
-    const link = `${base}/site/${encodeURIComponent(site.id)}`
+    const link = `${base}/site/${encodeURIComponent(site.slug?.trim() || site.id)}`
     const tags = (site.tags ?? []).filter((tag) => tag.trim()).slice(0, 5)
     const summary =
       (site.description ?? '').trim() || `${site.title}${tags.length ? `（${tags.join(' / ')}）` : ''}`

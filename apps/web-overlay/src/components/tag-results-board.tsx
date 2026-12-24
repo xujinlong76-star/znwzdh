@@ -32,6 +32,7 @@ import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-
 import { SiteFavicon } from '@/components/site-favicon'
 import { SiteCard } from '@/components/site-card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 标签结果板：某标签下的站点列表，支持搜索过滤与重试。
@@ -351,7 +352,7 @@ export function TagResultsBoard({
                   reportClick(site.id, identity)
                 },
               }}
-              href={`/site/${encodeURIComponent(site.id)}`}
+              href={siteDetailPath(site)}
               title={site.title}
               description={site.description}
               icon={

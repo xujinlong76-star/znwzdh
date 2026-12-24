@@ -47,6 +47,7 @@ import { HotEmptyHubLinks } from './hot-empty-hub-links'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { normalizeSearchQuery } from '@/lib/search-page'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 热榜客户端视图：趋势 / 新站 / 插件排行三页签，可筛选与重试。
@@ -542,7 +543,7 @@ export default function HotView({
         <SiteCard
           key={site.id}
           variant="grid"
-          href={`/site/${encodeURIComponent(site.id)}`}
+          href={siteDetailPath(site)}
           onTitleClick={() => handleSiteClick(site, i + 1)}
           title={site.title}
           description={site.description}

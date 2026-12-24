@@ -120,6 +120,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     if (q.view === "sitemap") {
       return page.map((site) => ({
         id: site.id,
+        slug: site.slug ?? null,
         updatedAt: site.updatedAt,
         createdAt: site.createdAt,
         categoryId: site.categoryId,

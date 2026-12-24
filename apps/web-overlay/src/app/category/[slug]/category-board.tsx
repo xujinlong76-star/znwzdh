@@ -51,6 +51,7 @@ import {
   resolveRelatedCategories,
   type HubCategory,
 } from '@/lib/server/categories'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 分类 hub 的服务端取数与主体视图，由 `/category/{slug}`（第 1 页）与
@@ -133,6 +134,7 @@ function docCategoryToHubCategory(
 function docSiteToHubSite(item: NavigationSubItem, leafId: string): HubSite {
   return {
     id: item.hubId || item.id,
+    slug: item.slug,
     url: item.href,
     title: item.title,
     description: item.description,
@@ -713,7 +715,7 @@ export async function CategoryBoard({
               >
                 <div className="group relative flex items-center justify-between gap-2 rounded-xl border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
                   <Link
-                    href={`/site/${encodeURIComponent(site.id)}`}
+                    href={siteDetailPath(site)}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
                   >
                     {/* 行卡图标 24→32（同行设计 P0-5）：32×32 圆角 8 muted/40 底，favicon 24px 居中，

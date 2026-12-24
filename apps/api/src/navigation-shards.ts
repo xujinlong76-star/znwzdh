@@ -54,6 +54,12 @@ export function navigationShardPagePath(categoryId: string, page: number): strin
 }
 
 export const NAVIGATION_SHARD_KIND_INDEX = "navhub-navigation-index";
+/**
+ * 分片格式版本：渲染字段白名单增删时递增。ensureNavigationShardsFresh
+ * 只认同格式的存量 index——否则白名单新增字段（如 2026-12-24 slug）
+ * 在 data_version 未变时永远进不了分片，首页内链停在旧形态。
+ */
+export const NAVIGATION_SHARD_FORMAT_VERSION = 2;
 export const NAVIGATION_SHARD_KIND_CAT = "navhub-navigation-cat";
 
 /**
@@ -66,6 +72,8 @@ export const NAVIGATION_SHARD_SIZE_LIMIT_BYTES = 750_000;
 /** 渲染字段白名单：processNavigationSubItem 消费的全部字段 + 设计保留的 status */
 const RENDER_ITEM_FIELDS = [
   "id",
+  // 详情 URL 标识（2026-12-24 slug 化）：首页卡片内链走 /site/{slug}
+  "slug",
   "title",
   "href",
   "description",
@@ -324,6 +332,7 @@ export function deriveNavigationShards(doc: unknown, sourceVersion: number): Der
     path: NAVIGATION_INDEX_PATH,
     data: {
       kind: NAVIGATION_SHARD_KIND_INDEX,
+      formatVersion: NAVIGATION_SHARD_FORMAT_VERSION,
       sourceVersion,
       totalItems,
       // replacementHistory 原样随 index 走：拼装出的文档必须与源文档逐字等值，

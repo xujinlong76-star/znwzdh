@@ -7,6 +7,8 @@ import type { FastifyPluginAsync } from "fastify";
 import {
   computeHyperbolicAlternativeScore,
   dedupeRankedSites,
+  isBotBlockedHealthRecord,
+  isBotBlockedStatus,
   lorentzDistance,
   poincareToLorentz,
   projectEmbeddingToBall,
@@ -15,6 +17,88 @@ import {
 import { parsePagination, siteVisibleToCaller } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+
+/**
+ * 平替目标存活门槛（149 规格 §5，2026-12-24）。
+ *
+ * 分级宣称不冒充：A 关系平替（relations alternative）不在本端点，
+ * 本端点永不宣称 A/「对标平替」；B 向量兜底只宣称「同类替代」，
+ * C 同分类/标签启发式只宣称「同类站点」。alternativeScore 只排序，
+ * 不是相似度百分比，消费方不得对外宣称精确度。
+ *
+ * 目标门槛：status=broken 或巡检 dead 档一律剔除——dead 档与前端
+ * site-health 同口径（已巡检 ∧ 连续失败>=2 ∧ 失效语义状态码
+ * 404/410/451/5xx；API 侧 SiteHealth 无 auditStatus，审计高置信
+ * 分支不在此复刻）。suspect-bot（巡检被拒）保留但标注、不写可用；
+ * stale（>7 天）/未巡检/单次疑似保留但不冒充可用。carryover
+ * 「仍可正常使用」宣称资格（carryoverUsable）仅当至少一条返回
+ * 目标 fresh（<=7 天，与 site-decision 健康新鲜度 SLA 同口径）且
+ * 巡检 ok 时成立。
+ */
+const ALTERNATIVE_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface AlternativeTargetLike {
+  status: string;
+  health?:
+    | {
+        ok?: boolean | null | undefined;
+        httpStatus?: number | null | undefined;
+        error?: string | null | undefined;
+        lastCheckedAt?: number | null | undefined;
+        consecutiveFailures?: number | undefined;
+      }
+    | null
+    | undefined;
+}
+
+export type AlternativeHealthState =
+  | "fresh-accessible"
+  | "suspect-bot"
+  | "stale"
+  | "unchecked"
+  | "suspect"
+  | "dead";
+
+function isDeadSemanticsStatus(httpStatus: number | null | undefined): boolean {
+  if (typeof httpStatus !== "number" || !Number.isFinite(httpStatus)) return false;
+  return httpStatus === 404 || httpStatus === 410 || httpStatus === 451 || (httpStatus >= 500 && httpStatus <= 599);
+}
+
+/** 巡检 dead 档：单次失败永不定性，bot-blocked 永不进本档。 */
+function alternativeHealthState(site: AlternativeTargetLike, now: number): AlternativeHealthState {
+  const health = site.health;
+  const checkedAt =
+    typeof health?.lastCheckedAt === "number" && Number.isFinite(health.lastCheckedAt) && health.lastCheckedAt > 0
+      ? health.lastCheckedAt
+      : null;
+  if (checkedAt === null) return "unchecked";
+  const consecutiveFailures = health?.consecutiveFailures ?? 1;
+  if (consecutiveFailures >= 2 && isDeadSemanticsStatus(health?.httpStatus)) return "dead";
+  if (
+    isBotBlockedHealthRecord(health?.error) ||
+    (typeof health?.httpStatus === "number" && isBotBlockedStatus(health.httpStatus))
+  ) {
+    return "suspect-bot";
+  }
+  if (health?.ok !== true) return "suspect";
+  return now - checkedAt <= ALTERNATIVE_FRESH_MS ? "fresh-accessible" : "stale";
+}
+
+function alternativeHealthGate(site: AlternativeTargetLike, now: number) {
+  const state = alternativeHealthState(site, now);
+  const checkedAt = site.health?.lastCheckedAt;
+  return {
+    state,
+    // 只有 fresh 且巡检 ok 的目标才支撑「仍可正常使用」宣称
+    usableClaim: state === "fresh-accessible",
+    lastCheckedAt: typeof checkedAt === "number" && Number.isFinite(checkedAt) && checkedAt > 0 ? checkedAt : null,
+  };
+}
+
+/** broken 或巡检 dead 档的目标不得作为平替推荐（宁少不编）。 */
+function isExcludedAlternativeTarget(site: AlternativeTargetLike, now: number): boolean {
+  return site.status === "broken" || alternativeHealthState(site, now) === "dead";
+}
 
 // 注册榜单路由：趋势 / 新站 / 相似 / 替代（公开）
 export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -112,11 +196,13 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
           const candSiteMap = await ctx.repo.getSitesByIds(candidates.map((m) => m.siteId));
           const candVecs = await Promise.all(candidates.map((m) => ctx.repo.getEmbedding(m.siteId)));
 
+          const now = Date.now();
           const scored = [];
           for (let i = 0; i < candidates.length; i++) {
             const candId = candidates[i]!.siteId;
             const candSite = candSiteMap.get(candId);
-            if (!candSite || candSite.status === "broken") continue;
+            // broken 与巡检 dead 档目标一律剔除（149 §5），不把已失效站推成平替
+            if (!candSite || isExcludedAlternativeTarget(candSite, now)) continue;
             // 缺向量的候选以前用「目标坐标 × 系数」造一个假近邻：它和自身的距离恒为 0，
             // 索引与 embeddings 表一旦漂移，那个站点就会出现在所有站点的「同类产品」首位。
             // 现在跳过——没有向量就没有语义证据，宁可少给几条也不编。
@@ -130,22 +216,31 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
               geodesicDistance: Number(lDist.toFixed(4)),
               alternativeScore: altScore,
               sameCategory: candSite.categoryId === targetSite.categoryId,
+              // B 级向量兜底：只宣称「同类替代」，不冒充 A 级策展平替
+              tier: "B" as const,
+              claimLabel: "同类替代",
+              healthGate: alternativeHealthGate(candSite, now),
             });
           }
           scored.sort((a, b) => b.alternativeScore - a.alternativeScore);
+          const hits = scored.slice(0, limit);
           return {
-            hits: scored.slice(0, limit),
+            hits,
             manifold: "lorentz-hyperboloid",
             semanticAvailable: true,
+            // carryover「仍可正常使用」须至少一条 fresh+ok 目标支撑
+            carryoverUsable: hits.some((h) => h.healthGate.usableClaim),
           };
         }
       }
 
       // 启发式双曲特征投影兜底（无本地向量时按同分类 + 标签 Jaccard 构造双曲坐标）
+      // 无向量证据即 C 级同类承接：只宣称「同类站点」，不冒充 B 级向量兜底。
+      const now = Date.now();
       const allSites = await ctx.repo.listSites({ limit: 200 });
       const targetTags = new Set(targetSite.tags ?? []);
       const fallbackHits = allSites
-        .filter((s) => s.id !== siteId && s.status !== "broken")
+        .filter((s) => s.id !== siteId && !isExcludedAlternativeTarget(s, now))
         .map((cand) => {
           const candTags = new Set(cand.tags ?? []);
           let overlap = 0;
@@ -167,6 +262,9 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
             geodesicDistance: Number(lDist.toFixed(4)),
             alternativeScore: Number((altScore + catMatch * 0.15 + jaccard * 0.2).toFixed(4)),
             sameCategory: Boolean(catMatch),
+            tier: "C" as const,
+            claimLabel: "同类站点",
+            healthGate: alternativeHealthGate(cand, now),
           };
         })
         .sort((a, b) => b.alternativeScore - a.alternativeScore)
@@ -176,9 +274,10 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         hits: fallbackHits,
         manifold: "lorentz-heuristic",
         semanticAvailable: false,
+        carryoverUsable: fallbackHits.some((h) => h.healthGate.usableClaim),
       };
     } catch {
-      return { hits: [], manifold: "none", semanticAvailable: false };
+      return { hits: [], manifold: "none", semanticAvailable: false, carryoverUsable: false };
     }
   });
 

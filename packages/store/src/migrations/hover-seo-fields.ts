@@ -7,7 +7,7 @@
  * 口径：按 sites.url 主机名匹配（www 与裸域等价）；只填 NULL 字段，
  * 已有编辑值永不覆盖；回滚只清与本批文案逐字相等的值。
  */
-import { readFileSync } from "node:fs";
+import copyJson from "./hover-seo-copy-1224.json" with { type: "json" };
 import { toPgSql } from "../repository/dialect.ts";
 import type { DbRow } from "../driver.ts";
 import type { MigrationDb } from "../migrate.ts";
@@ -21,9 +21,9 @@ interface HoverSeoCopy {
   seoDescription: string;
 }
 
-const COPY: HoverSeoCopy[] = JSON.parse(
-  readFileSync(new URL("./hover-seo-copy-1224.json", import.meta.url), "utf8"),
-) as HoverSeoCopy[];
+// 静态导入：esbuild 打包 API 单文件时 JSON 内联进产物，部署只 scp
+// dist/main.mjs、无旁置文件，运行时读文件必 ENOENT（2026-12-24 复核阻塞）。
+const COPY = copyJson as HoverSeoCopy[];
 
 function hostKey(host: string): string {
   return host.toLowerCase().replace(/^www\./, "");

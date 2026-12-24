@@ -7,6 +7,7 @@
  * 3. 回滚只清本批灌入值，编辑改过的值保留。
  */
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
@@ -61,5 +62,11 @@ describe("hover/seo 字段", () => {
     expect((await repo.getSite(baidu))?.hoverDescription).toBe("编辑手写");
     expect((await repo.getSite(zhihu))?.hoverDescription ?? null).toBeNull();
     expect((await repo.getSite(zhihu))?.seoDescription ?? null).toBeNull();
+  });
+
+  it("打包守卫：文案静态导入内联，禁止运行时 readFileSync 读 JSON（esbuild 单文件部署无旁置文件）", () => {
+    const src = readFileSync(new URL("../src/migrations/hover-seo-fields.ts", import.meta.url), "utf8");
+    expect(src).not.toContain("readFileSync");
+    expect(src).toMatch(/import\s+\w+\s+from\s+"\.\/hover-seo-copy-1224\.json"/);
   });
 });

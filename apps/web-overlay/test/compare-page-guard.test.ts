@@ -37,7 +37,7 @@ const layout = overlaySource('src/app/compare/layout.tsx')
 const view = overlaySource('src/components/compare-view.tsx')
 const compareLib = overlaySource('src/lib/compare.ts')
 const favoritesPage = overlaySource('src/app/favorites/page.tsx')
-const sitemap = overlaySource('src/app/sitemap.ts')
+const sitemap = overlaySource('src/lib/seo/sitemap-server.ts')
 const footer = overlaySource('src/components/footer.tsx')
 
 describe('对照页壳：懒加载 + searchParams 传参', () => {

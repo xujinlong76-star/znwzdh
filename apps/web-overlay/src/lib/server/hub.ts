@@ -82,6 +82,7 @@ export async function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promi
  * 登记只存 promise、不读请求数据，不影响 'use cache' 可缓存性。
  */
 const inflightHubGets = new Map<string, Promise<unknown>>()
+const inflightHubProbes = new Map<string, Promise<HubProbe<unknown>>>()
 
 function hubGetInflightKey(
   path: string,
@@ -232,11 +233,22 @@ export async function hubGetProbe<T>(
       const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
       return { status: 'ok', data: JSON.parse(decodeBody(bytes)) as T }
     }
-    // 与 hubGet 同口径：缓存读用 race 界定等待（不带信号），超时按 failed 降级。
-    if (timeoutMs > 0 && revalidate > 0) {
-      return (await raceWithTimeout(load(), timeoutMs)) ?? { status: 'failed' }
+    // 与 hubGet 同口径：同键单飞合并并封顶孤儿 fetch；race 超时不清登记，
+    // 底层结算前同键调用复用同一在途请求，结算即清（只清自己这一条）。
+    const key = hubGetInflightKey(path, revalidate, timeoutMs)
+    let shared = inflightHubProbes.get(key) as Promise<HubProbe<T>> | undefined
+    if (!shared) {
+      shared = load().catch((): HubProbe<T> => ({ status: 'failed' }))
+      inflightHubProbes.set(key, shared as Promise<HubProbe<unknown>>)
+      const clear = () => {
+        if (inflightHubProbes.get(key) === shared) inflightHubProbes.delete(key)
+      }
+      void shared.then(clear, clear)
     }
-    return await load()
+    if (timeoutMs > 0 && revalidate > 0) {
+      return (await raceWithTimeout(shared, timeoutMs)) ?? { status: 'failed' }
+    }
+    return await shared
   } catch {
     return { status: 'failed' }
   }

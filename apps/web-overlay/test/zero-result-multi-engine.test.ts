@@ -140,6 +140,30 @@ describe('零结果区渲染接线', () => {
     expect(src).not.toContain('bing.com/search?q=')
   })
 
+  it('search-palette 空态与底栏两处同走八引擎表（旧错：手写四引擎两处，搜狗/知乎/Devv/Bilibili 缺席、rel 缺 nofollow）', () => {
+    const src = read('src/components/search/search-palette-presentation.tsx')
+    expect(src).toContain("from '@/lib/zero-result-engines'")
+    const marker = 'buildZeroResultEngines(query.trim()).map'
+    // 空态一处 + 有结果底栏一处，恰 2 次（防只改一处漏第二处）
+    expect(src.split(marker).length - 1).toBe(2)
+    let from = 0
+    for (let i = 0; i < 2; i++) {
+      const start = src.indexOf(marker, from)
+      expect(start).toBeGreaterThan(-1)
+      const anchor = src.slice(start, src.indexOf('</a>', start))
+      expect(anchor).toContain('target="_blank"')
+      expect(anchor).toContain('rel="noopener noreferrer nofollow"')
+      expect(anchor).not.toContain('prefetch')
+      expect(anchor).not.toContain('<Link')
+      from = start + marker.length
+    }
+    // 硬编码引擎地址只许留在 lib/zero-result-engines 一处
+    expect(src).not.toContain('google.com/search?q=')
+    expect(src).not.toContain('baidu.com/s?wd=')
+    expect(src).not.toContain('bing.com/search?q=')
+    expect(src).not.toContain('github.com/search?q=')
+  })
+
   it('全网穿透文案不作「站内没有」过度断言，插件命中时限定为站点', () => {
     // 旧错（独立复核 ISSUE 1）：插件有命中/筛选零命中时同样渲染，
     // 「站内没有」与上方插件分区及标题限定口径自相矛盾。

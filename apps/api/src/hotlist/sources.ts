@@ -31,6 +31,24 @@ export interface HotlistItem {
   summary?: string | null;
 }
 
+/**
+ * 热榜源地区登记（199 派单包 C 单，承 139 §3.3 / 36 §2–§4）：
+ * scope 口径与 INT-02 SiteScope 对齐——local 单一本地市场 /
+ * regional 若干地区 / global 全球 / unknown 无证据。只记录榜单
+ * 主要服务市场，不拿公司总部/注册国代替市场；global 不展开全部
+ * 国家码（countries 为空），缺证标 unknown、不假填 global。
+ * 简报源仅九个、逐源人工登记，basis 写明依据给复核看。
+ */
+export type HotlistSourceRegionScope = "local" | "regional" | "global" | "unknown";
+
+export interface HotlistSourceRegion {
+  scope: HotlistSourceRegionScope;
+  /** ISO 3166-1 alpha-2 市场码；global/unknown 必须为空数组 */
+  countries: readonly string[];
+  /** 登记依据（榜单服务市场证据，不是营销文案） */
+  basis: string;
+}
+
 export interface HotlistSourceDef {
   id: string;
   name: string;
@@ -38,6 +56,8 @@ export interface HotlistSourceDef {
   homeUrl: string;
   /** 采集方式与依据（登记给运维与复核看，不是营销文案） */
   basis: string;
+  /** 地区登记（C 单）：本国优先排序的唯一依据，不用 IP 推断单条内容地区 */
+  region: HotlistSourceRegion;
   covered: boolean;
   /** covered=false 时必填：为什么没覆盖（实测结论，不许写「暂无」） */
   uncoveredReason?: string;
@@ -328,6 +348,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     name: "微博热搜",
     homeUrl: "https://s.weibo.com/top/summary",
     basis: "微博网页端公开榜单接口 weibo.com/ajax/side/hotSearch（带 Referer），2026-11-11 实测 200、50 条",
+    region: { scope: "local", countries: ["CN"], basis: "微博国内站中文热搜榜（s.weibo.com/top/summary），榜单内容与用户面向国内市场，人工登记 local/CN；非以公司注册地定 scope" },
     covered: true,
     endpoint: "https://weibo.com/ajax/side/hotSearch",
     headers: { Referer: "https://weibo.com/", "User-Agent": BROWSER_UA },
@@ -338,6 +359,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     name: "百度热搜",
     homeUrl: "https://top.baidu.com/board?tab=realtime",
     basis: "百度风云榜公开接口 top.baidu.com/api/board，2026-11-11 实测 200",
+    region: { scope: "local", countries: ["CN"], basis: "百度风云榜国内站中文热搜（top.baidu.com），榜单面向国内市场，人工登记 local/CN；非以公司注册地定 scope" },
     covered: true,
     endpoint: "https://top.baidu.com/api/board?platform=wise&tab=realtime",
     headers: { "User-Agent": BROWSER_UA },
@@ -348,6 +370,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     name: "今日头条热榜",
     homeUrl: "https://www.toutiao.com/hot-board/all/",
     basis: "头条网页端公开热榜接口 hot-event/hot-board，2026-11-11 实测 200、50 条",
+    region: { scope: "local", countries: ["CN"], basis: "今日头条国内站中文热榜（toutiao.com/hot-board），榜单面向国内市场，人工登记 local/CN；非以公司注册地定 scope" },
     covered: true,
     endpoint: "https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc",
     headers: { "User-Agent": BROWSER_UA },
@@ -358,6 +381,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     name: "抖音热榜",
     homeUrl: "https://www.douyin.com/hot",
     basis: "抖音网页端公开热榜接口 aweme/v1/web/hot/search/list（带 Referer），2026-11-11 实测 200、50 条",
+    region: { scope: "local", countries: ["CN"], basis: "抖音国内站中文热榜（douyin.com/hot），与海外 TikTok 分开运营、榜单面向国内市场，人工登记 local/CN" },
     covered: true,
     endpoint: "https://www.douyin.com/aweme/v1/web/hot/search/list/",
     headers: { Referer: "https://www.douyin.com/", "User-Agent": BROWSER_UA },
@@ -368,6 +392,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     name: "B站热搜",
     homeUrl: "https://www.bilibili.com/v/popular/rank/all",
     basis: "B站官方公开接口 api.bilibili.com/x/web-interface/search/square（热搜词榜），2026-11-11 实测 200；robots 禁抓的是网页，不绕过——只用官方 API",
+    region: { scope: "local", countries: ["CN"], basis: "B站国内站中文热搜词榜（bilibili.com/v/popular），榜单面向国内市场，人工登记 local/CN；非以公司注册地定 scope" },
     covered: true,
     endpoint: "https://api.bilibili.com/x/web-interface/search/square?limit=50",
     headers: { "User-Agent": BROWSER_UA },
@@ -379,6 +404,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     homeUrl: "https://www.zhihu.com/hot",
     basis:
       "知乎数据开放平台官方 API developer.zhihu.com/api/v1/content/hot_list（Bearer Access Secret + X-Request-Timestamp 秒级时间戳），2026-11-12 实测 200、30 条；响应无数值热度，hotValue 留 null（与百度 wise 档一致）；免费额度口径不一（官网 5000/天、第三方 1000/天、开源实测热榜 100/天），按保守 100 次/天估算，每小时 1 次 = 24 次/天；超额后 10 元/千次——熔断，绝不自动转付费",
+    region: { scope: "local", countries: ["CN"], basis: "知乎国内站中文热榜（zhihu.com/hot，官方开放平台 hot_list），榜单面向国内市场，人工登记 local/CN" },
     covered: true,
     endpoint: "https://developer.zhihu.com/api/v1/content/hot_list?Limit=30",
     // 知乎请求头：每次现算 Bearer + 秒级时间戳；缺密钥时抛错，不发匿名请求
@@ -401,6 +427,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     homeUrl: "https://news.ycombinator.com/",
     basis:
       "HN 官方合作 Algolia 搜索 API hn.algolia.com/api/v1/search?tags=front_page，匿名无鉴权、单请求、官方公开，2026-12-17 实测 200/30 条；补英文源缺口；无数值热度用 points（可核验）；只取标题+链接+热度，不存简介配图",
+    region: { scope: "global", countries: [], basis: "Hacker News 英文全球科技社区 front_page 榜（news.ycombinator.com，仓库 basis 登记为补英文源缺口），无单一国家市场限定，人工登记 global（countries 不展开）；非以运营方所在地定 scope，待官方服务区域证据复核" },
     covered: true,
     endpoint: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=50",
     headers: { Accept: "application/json" },
@@ -411,6 +438,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     name: "快手热榜",
     homeUrl: "https://www.kuaishou.com/?isHome=1",
     basis: "逐源核查：无公开 JSON 榜单接口（2026-11-12 复核）",
+    region: { scope: "local", countries: ["CN"], basis: "快手国内站中文热榜（kuaishou.com），与海外 Kwai 分开运营、榜单面向国内市场，人工登记 local/CN（未覆盖源同样登记，不隐藏）" },
     covered: false,
     uncoveredReason:
       "快手无官方公开热榜接口、无免登录取数路径：官网为前端渲染、GraphQL 需会话凭据，2026-11-11 实测连接失败；2026-11-12 复核仍无官方开放接口，只有付费第三方聚合（SandBase / TikHub / Scavio，按调用约 $0.001–0.002/次、需另购 key），未接入——暂未覆盖，等官方开放接口再补",
@@ -421,6 +449,7 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     homeUrl: "https://www.huxiu.com/moment/",
     basis:
       "虎嗅动态流公开接口 moment-api.huxiu.com/web-v3/moment/feed（动态流即其热榜形态），2026-12-17 实测 200、20 条；动态流无独立标题与数值热度字段，标题取正文 content 首段、url 由 object_id 拼详情页、hotValue 取 count_info.agree_num（点赞数，多数条目为 0，如实留 null 不编造）",
+    region: { scope: "local", countries: ["CN"], basis: "虎嗅国内站中文动态流（huxiu.com/moment），内容面向国内市场，人工登记 local/CN；非以公司注册地定 scope" },
     covered: true,
     endpoint: "https://moment-api.huxiu.com/web-v3/moment/feed?platform=www",
     headers: { "User-Agent": BROWSER_UA },
@@ -476,4 +505,39 @@ export const HOTLIST_TRUSTED_HOSTS: ReadonlySet<string> = new Set([
  */
 export function hotlistSourceById(id: string): HotlistSourceDef | undefined {
   return HOTLIST_SOURCES.find((s) => s.id === id);
+}
+
+/**
+ * 本国优先排序（199 C 单，承 139 §3.3 / 36 §3–§4 定版）：
+ * 本国源（local/regional 命中用户国家）> 全球源 > unknown
+ * （保注册序，不提权不沉底、不假填 global）> 其他地区源；
+ * 同档一律保注册序。只排序不隐藏任何源（源集不变，含未覆盖源）。
+ *
+ * 用户地区为 "GLOBAL"/空/非法码时返回注册原序——公共/SEO 载荷
+ * 保 GLOBAL 原序不随地区排序漂移，定位失败不阻断、不弹横幅
+ * （36 §3）。地区判定只用源级 region 登记，不用 IP 推断单条
+ * 内容地区；用户地区来源（手选>Cookie>IP）由调用方决定，
+ * 本函数不读请求、不进公共载荷。
+ *
+ * @param sources 待排序源（注册序）
+ * @param userRegion ISO alpha-2 国家码或 "GLOBAL"
+ * @returns 新数组（不改入参），源集与入参一致
+ */
+export function sortHotlistSourcesByRegion<T extends { region: HotlistSourceRegion }>(
+  sources: readonly T[],
+  userRegion?: string | null,
+): T[] {
+  const region = (userRegion ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(region)) return [...sources];
+  const tier = (def: T): number => {
+    const { scope, countries } = def.region;
+    if ((scope === "local" || scope === "regional") && countries.includes(region)) return 0;
+    if (scope === "global") return 1;
+    if (scope === "unknown") return 2;
+    return 3;
+  };
+  return sources
+    .map((def, index) => ({ def, index }))
+    .sort((a, b) => tier(a.def) - tier(b.def) || a.index - b.index)
+    .map(({ def }) => def);
 }

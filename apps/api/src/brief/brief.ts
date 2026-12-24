@@ -16,7 +16,7 @@ import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { parseModelJson } from "../model-json.ts";
-import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
+import { HOTLIST_SOURCES, sortHotlistSourcesByRegion } from "../hotlist/sources.ts";
 import { isReservedWatchKey, normalizeDramaTitle } from "../drama/featured.ts";
 import {
   DRAMA_CALENDAR_SNAPSHOT_KEY,
@@ -217,7 +217,7 @@ export interface BriefNewSite {
 
 export interface BriefPayload {
   date: string;
-  /** 参与精选的源（注册顺序）与其缓存时间，整版溯源 */
+  /** 参与精选的源与其缓存时间，整版溯源（公共版 GLOBAL 注册原序） */
   hotPicks: BriefHotPick[];
   /** 新收录口径：today = 今天真有新增；recent = 没有今日新增、给最近收录 */
   newSitesScope: "today" | "recent";
@@ -245,11 +245,24 @@ export function isBriefSourceFresh(fetchedAt: number, nowMs: number): boolean {
 
 /**
  * 组装公共简报：每源取前 5 条热榜，附今日或最近的新收录站点（最多 8 条）。
+ *
+ * 地区排序（199 C 单）：opts.region 给出用户国家码时，精选源序按
+ * 本国>全球>unknown保注册序>其他排（排序先于每源截断与去重首现，
+ * 只排序不隐藏源）；不给或 "GLOBAL" 时保注册原序——落库的公共
+ * 简报与 SEO 载荷恒为 GLOBAL 原序，不随地区排序漂移（139 §3.3）。
+ * 地区参数只影响本次组装顺序、不进载荷字段，公共路由不传地区
+ * 参数（个性化走客户端重排/私有载荷，见 routes/hotlist.ts）。
+ *
  * @param ctx 应用上下文
  * @param now 当前时间（简报日期口径）
+ * @param opts.region 用户国家码（ISO alpha-2）或 "GLOBAL"（缺省）
  * @returns 热榜精选与新收录站点
  */
-export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<BriefPayload> {
+export async function assembleBriefPayload(
+  ctx: AppContext,
+  now: Date,
+  opts: { region?: string | null } = {},
+): Promise<BriefPayload> {
   const date = briefDateKey(now.getTime());
   const [allEntries, newest] = await Promise.all([
     ctx.repo.listAllHotlistEntries(),
@@ -264,12 +277,15 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
   }
   // 新鲜源集合（整源以其最新一条 fetchedAt 判新鲜度：源级刷新是
   // 整表替换，同源条目 fetchedAt 一致；取 max 兼容个别时间戳缺失）。
-  const freshSources = HOTLIST_SOURCES.filter((def) => {
-    if (!def.covered) return false;
-    const sourceItems = bySource.get(def.id) ?? [];
-    const sourceFetchedAt = sourceItems.reduce((max, e) => Math.max(max, e.fetchedAt || 0), 0);
-    return isBriefSourceFresh(sourceFetchedAt, now.getTime());
-  });
+  const freshSources = sortHotlistSourcesByRegion(
+    HOTLIST_SOURCES.filter((def) => {
+      if (!def.covered) return false;
+      const sourceItems = bySource.get(def.id) ?? [];
+      const sourceFetchedAt = sourceItems.reduce((max, e) => Math.max(max, e.fetchedAt || 0), 0);
+      return isBriefSourceFresh(sourceFetchedAt, now.getTime());
+    }),
+    opts.region,
+  );
   // 「N源上榜」源数索引：按规范化标题键与 URL 键分别收集出现过的
   // 新鲜源（全榜口径，前 5 之外上榜也计；过期源不计）。单条屏蔽
   // blocklist（126 A 单）落地时须在此与下方组装同时过滤（199 预留）。

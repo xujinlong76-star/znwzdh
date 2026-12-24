@@ -65,6 +65,10 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         list.push(entry);
         itemsBySource.set(entry.source, list);
       }
+      // 源列保 GLOBAL 注册原序（公共/SEO 载荷不随地区排序漂移，
+      // 139 §3.3）；本国优先走客户端重排——源 region 登记事实随
+      // 载荷下发供客户端按用户地区排序，地区参数不进公共载荷、
+      // 不新增路由，网关策略与账本不动（199 C 单决策）。
       const sources = HOTLIST_SOURCES.filter((def) => def.covered).map((def) => {
         const state = stateById.get(def.id);
         const items = itemsBySource.get(def.id) ?? [];
@@ -73,6 +77,7 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           id: def.id,
           name: def.name,
           homeUrl: def.homeUrl,
+          region: { scope: def.region.scope, countries: def.region.countries },
           // ok = 最近一次抓取成功；stale = 最近一次失败、下发的是上次缓存；empty = 还没抓到过
           status: items.length === 0 ? ("empty" as const) : state?.status === "failed" ? ("stale" as const) : ("ok" as const),
           fetchedAt,
@@ -94,6 +99,7 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           id: def.id,
           name: def.name,
           homeUrl: def.homeUrl,
+          region: { scope: def.region.scope, countries: def.region.countries },
           reason: def.uncoveredReason ?? "",
         })),
       };

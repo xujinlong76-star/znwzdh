@@ -67,7 +67,13 @@ describe('safeFetch 五道防线', () => {
     expect(WEB).toContain('export function pinnedLookup')
     expect(WEB).toContain('lookup: deferredPinnedLookup')
     expect(WEB).toContain('servername: hostname')
-    expect(WEB).toContain('agent: false')
+    // 2026-12-24 治慢小步 4：字面量 'agent: false' 改为按路选择——缺省仍
+    // agent:false（外部 SSRF 路 + safeFetch 恒不复用），仅 hubGuardOptions
+    // 标记且 allowedHosts 精确命中的中枢路经 hubPoolAgent 入 keep-alive 池。
+    // 行为级断言在 ssrf-guardedfetch-keepalive.test.ts（连接计数），此处锁
+    // 源码形态防有人把池扩散到外部路。
+    expect(WEB).toContain('agent: agent ?? false')
+    expect(WEB).toContain('agent: hubPoolAgent(current, hopHost, opts)')
     expect(WEB).not.toMatch(/await fetch\(/)
   })
 })

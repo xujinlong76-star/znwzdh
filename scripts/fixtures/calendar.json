@@ -1,0 +1,51 @@
+{
+  "rescheduled": [
+    {
+      "title": "首辅娇娘",
+      "releaseDate": "2026-12-08",
+      "previousDate": "2026-12-01",
+      "platforms": [
+        "腾讯微短剧"
+      ]
+    }
+  ],
+  "upcoming": [
+    {
+      "title": "风水之王2",
+      "releaseDate": "2026-12-12",
+      "platforms": [
+        "红果免费短剧"
+      ]
+    },
+    {
+      "title": "王妈在顾家当保姆后全家只会搞笑了第二季",
+      "expectedText": "预计10月上线"
+    }
+  ],
+  "justLaunched": [
+    {
+      "title": "别叫姐姐2",
+      "expectedText": "预计11月上线",
+      "leftReserveListAt": "2026-11-27"
+    },
+    {
+      "title": "别叫姐姐第二季",
+      "expectedText": "预计11月上线",
+      "leftReserveListAt": "2026-11-27"
+    },
+    {
+      "title": "疯犬玫瑰",
+      "expectedText": "预计3月上线",
+      "leftReserveListAt": "2026-11-26"
+    },
+    {
+      "title": "暗夜错轨2",
+      "expectedText": "预计6月上线",
+      "leftReserveListAt": "2026-11-25"
+    },
+    {
+      "title": "风水之王第二季",
+      "leftReserveListAt": "2026-11-28"
+    }
+  ]
+}

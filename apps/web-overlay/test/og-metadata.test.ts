@@ -128,7 +128,9 @@ describe("分享元信息（G1）", () => {
     const src = overlayFile("src/lib/seo/metadata.ts");
     expect(src).toContain("type: 'website'");
     expect(src).toContain("siteName,");
-    expect(src).toContain("locale: 'zh_CN'");
+    // 缺省 zh_CN，英文页经 input.locale 覆盖（如 /en 传 en_US）；
+    // 断言锁缺省值不被改掉、覆盖入口不被删掉，两者缺一即红。
+    expect(src).toContain("locale: input.locale ?? 'zh_CN'");
     expect(src).toContain("images: [");
     expect(src).toContain("card: 'summary_large_image'");
     expect(src).toContain("/og-default.png");

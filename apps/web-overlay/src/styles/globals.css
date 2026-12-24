@@ -539,23 +539,28 @@
     --density-item-gap: 1rem;
   }
 
-  /* 48px 全域触控目标（211 A 单）：主内容/导航/顶栏/页脚/弹窗内的链接、
-     按钮与表单控件最小边 48px。只设 min 尺寸不设固定宽：行内链接不受
-     min-width 影响，flex/block 控件撑到 48px 后由容器换行/横滑消化，
-     390 宽不靠固定宽硬挤。checkbox/radio/hidden 除外，不撑成方块。 */
-  [data-elder-mode="on"] :is(main, nav, header, footer, [role="dialog"])
-    :is(a, button, [role="button"], select, textarea,
-        input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
-    min-height: 48px;
-    min-width: 48px;
-  }
-
   /* 长辈模式 html 字号 20px 使 rem 图标 ×1.25，顶栏图标异常放大挤压
      （2026-12-12 实测）：顶栏 svg 封顶 20px，文字照常放大。 */
   [data-elder-mode="on"] header svg {
     max-width: 20px;
     max-height: 20px;
   }
+}
+
+/* 48px 全域触控目标（211 A 单，248 层序小修）：主内容/导航/顶栏/页脚/弹窗
+   内的链接、按钮与表单控件最小边 48px。只设 min 尺寸不设固定宽：行内链接
+   不受 min-width 影响，flex/block 控件撑到 48px 后由容器换行/横滑消化，
+   390 宽不靠固定宽硬挤。checkbox/radio/hidden 除外，不撑成方块。
+   位置刻意在 @layer 之外（仿下方高对比块）：Tailwind v4 层序
+   base<utilities，同属性分层规则后层胜出与选择器权重无关——本规则若留在
+   @layer base，带 <48px 的 min-h/min-w 工具类的控件长辈开时仍 <48px
+   （235 编译探针实证）；未分层声明压过全部分层规则，不需要 !important，
+   也不会锁死日后有意覆盖。关闭态无 data-elder-mode 属性，零副作用。 */
+[data-elder-mode="on"] :is(main, nav, header, footer, [role="dialog"])
+  :is(a, button, [role="button"], select, textarea,
+      input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+  min-height: 48px;
+  min-width: 48px;
 }
 
 /* 高对比模式 (High Contrast)：与长辈模式正交 —— 长辈模式只改尺寸

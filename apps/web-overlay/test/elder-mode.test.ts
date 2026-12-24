@@ -363,6 +363,38 @@ describe("长辈模式 48px 全域触控目标（211 A 单守卫：旧 44px/仅 
     expect(elderBlock).not.toContain("44px");
   });
 
+  it("层序：48px 规则不在任何 @layer 内（235 打回：base 层会被 utilities 的 min-h/min-w 工具类压过）", () => {
+    // Tailwind v4 层序 theme<base<components<utilities，同属性分层规则
+    // 后层胜出与选择器权重无关；未分层声明压过全部分层规则（仿高对比块）。
+    // 故 48px 规则必须落在任何 @layer 之外，带 min-h-[44px] 等 <48px
+    // 工具类的控件长辈开时才真到 48px。
+    const ruleIdx = globals.indexOf(
+      '[data-elder-mode="on"] :is(main, nav, header, footer, [role="dialog"])',
+    );
+    expect(ruleIdx).toBeGreaterThan(-1);
+    // 剥注释（等长替换保下标）：注释里有「@layer 之外」等字样不能误判
+    const stripped = globals.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+    const layerRanges: Array<[number, number]> = [];
+    const re = /@layer[^{;]*\{/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(stripped)) !== null) {
+      const open = m.index + m[0].length - 1;
+      let depth = 0;
+      let close = -1;
+      for (let i = open; i < stripped.length; i++) {
+        if (stripped[i] === "{") depth++;
+        else if (stripped[i] === "}" && --depth === 0) {
+          close = i;
+          break;
+        }
+      }
+      expect(close).toBeGreaterThan(open);
+      layerRanges.push([m.index, close]);
+    }
+    expect(layerRanges.length).toBeGreaterThan(0);
+    expect(layerRanges.some(([s, e]) => ruleIdx > s && ruleIdx < e)).toBe(false);
+  });
+
   it("390 不溢出静态锁：只设 min 尺寸、不设固定 width/横向 transform 冒充", () => {
     const rule = elderBlock.slice(elderBlock.indexOf("min-height: 48px") - 400, elderBlock.indexOf("min-height: 48px") + 200);
     expect(rule).not.toMatch(/(^|[^-])\bwidth:\s*48px/);

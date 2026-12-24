@@ -46,21 +46,64 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     const deployed = all.filter((e) =>
       /hreflang 去重|全站逐页测试修复|图标二阶段|主 sitemap 冷生成|详情页场景错标|站点接口分页参数|主 sitemap 补真实 lastmod|主 sitemap lastmod 补真实来源/.test(e.title),
     )
-    expect(deployed.length).toBeGreaterThanOrEqual(8)
+    // 2026-12-24 摘缺（158 线按 151 对账）：主 sitemap lastmod 同工作
+    // 双记合并为一条（保留两证据），命中数由 8 降为 7，断言按新真相
+    // 改写不删除（101 子状态/双记口径保留）。
+    expect(deployed.length).toBe(7)
     for (const e of deployed) {
       expect(e.status, e.title).toBe('已上线')
       expect(e.evidence ?? '', e.title).toContain('Deploy #340')
     }
   })
-  it('部署回读收尾已上线；12-24 补录 30 条未上线项如实标注', () => {
-    // 2026-12-24 补录：收尾条目随 PR #1460 合入并已上线改实；
-    // 同日补录 30 条（已合并未部署 8 + 进行中 22）不得写成已上线。
+  it('部署回读收尾已部署待公网回读；摘缺后未上线 44 条如实标注', () => {
+    // 2026-12-24 摘缺（158 线按 151 对账裁定）：#1538 补录 30 条未上线
+    // （已合并未部署 8 + 进行中 22）基础上，摘入 101 独有甲组 5 条
+    // （已部署待公网回读暂标进行中）+ 乙组缺口 7 条（已合并未部署）
+    // + 更新日志守卫分支 1 条（进行中）；收尾条无公网回读证据，按
+    // 101 口径退回「进行中 + 已部署待公网回读」不冒充已上线，证据
+    // 补全 Deploy #343 · aa2e2587。计数按新真相改写不删除：
+    // 未上线 30 → 44（已合并未部署 8 → 15，进行中 22 → 29，
+    // 含收尾由已上线退回进行中 1 条）。
     const closing = all.find((e) => e.title.includes('部署回读收尾'))
-    expect(closing?.status).toBe('已上线')
+    expect(closing?.status).toBe('进行中')
     expect(closing?.evidence ?? '').toContain('PR #1460')
+    expect(closing?.evidence ?? '').toContain('Deploy #343')
+    expect(closing?.evidence ?? '').toContain('aa2e2587')
+    expect(closing?.evidence ?? '').toContain('已部署待公网回读')
     const pending = all.filter((e) => e.status !== '已上线')
-    expect(pending).toHaveLength(30)
-    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(8)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(22)
+    expect(pending).toHaveLength(44)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(15)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(29)
+  })
+  it('摘缺 13 条齐全且进行中子状态注明（101 正则保留）', () => {
+    // 151 清单：甲 5（#1417/#1419/SEO 投影批/指纹 CI 批/#1455+#1461）
+    // + 乙缺口 7（#1476/#1479+#1483/治慢批/#1503/#1535/#1536/#1500）
+    // + 守卫 1（fix/changelog-guard-1224@e1506bcd，未合并已复核）。
+    // 101 子状态正则保留，锁摘入的进行中条（甲组 5 + 收尾 + 守卫
+    // 共 7 条）：evidence 必须注明子状态，防冒充已上线。#1538 原
+    // 进行中条 evidence 为分支/路径引用、无此注明，不全量套用。
+    const gapfillKeys = [
+      'PR #1417', 'PR #1419', 'PR #1431', 'PR #1434', 'PR #1455',
+      'PR #1476', 'PR #1479', 'PR #1485', 'PR #1503', 'PR #1535',
+      'PR #1536', 'PR #1500', 'fix/changelog-guard-1224@e1506bcd',
+    ]
+    for (const key of gapfillKeys) {
+      expect(
+        all.some((e) => (e.evidence ?? '').includes(key)),
+        key,
+      ).toBe(true)
+    }
+    const substatus = all.filter(
+      (e) =>
+        e.status === '进行中' &&
+        (/已部署待公网回读/.test(e.evidence ?? '') ||
+          e.title.includes('更新日志富排版守卫')),
+    )
+    expect(substatus).toHaveLength(7)
+    for (const e of substatus) {
+      expect(e.evidence ?? '', e.title).toMatch(
+        /已部署待公网回读|已推未合并|未推送未合并|已审核未入库|已推未合并未部署/,
+      )
+    }
   })
 })

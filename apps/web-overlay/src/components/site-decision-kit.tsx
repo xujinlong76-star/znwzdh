@@ -363,7 +363,7 @@ export function SiteDecisionKit({
                       {onReportFact ? (
                         <button
                           type="button"
-                          className="ml-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                          className="ml-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 text-[11px] text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-0 sm:min-w-0 sm:px-0"
                           aria-label={`报告${row.label}信息有误`}
                           onClick={() =>
                             onReportFact(

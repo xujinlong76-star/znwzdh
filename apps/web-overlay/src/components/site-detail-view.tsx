@@ -558,7 +558,7 @@ export function SiteDetailView({
       <Button
         size="sm"
         variant="outline"
-        className="h-7 text-xs"
+        className="h-11 sm:h-7 text-xs"
         disabled={compareEffectiveCount < 2}
         onClick={handleGoCompare}
         title={

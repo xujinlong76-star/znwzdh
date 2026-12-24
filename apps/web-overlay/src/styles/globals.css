@@ -1206,7 +1206,7 @@ img {
   @apply flex min-h-8 items-center gap-1.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer;
 }
 .sl-pill {
-  @apply inline-flex min-h-9 sm:min-h-8 shrink-0 whitespace-nowrap items-center rounded-full border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
+  @apply inline-flex min-h-11 sm:min-h-8 shrink-0 whitespace-nowrap items-center rounded-full border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
   font-variant-numeric: tabular-nums;
 }
 .sl-pill:hover {

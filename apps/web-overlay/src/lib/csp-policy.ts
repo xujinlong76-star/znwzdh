@@ -81,8 +81,8 @@ export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {
   // 哈希只放行逐字一致的那几段编译期常量脚本；'self' 放行同源 chunk
   // （strict-dynamic 与 PPR 静态壳不兼容，实测证伪见文件头注释）。
   const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com`
-    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com"
+    ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com`
+    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com"
   return [
     "default-src 'self'",
     scriptSrc,

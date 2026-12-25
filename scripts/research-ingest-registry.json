@@ -42,7 +42,7 @@
       "title": "政务民生192+仿冒排雷12",
       "expectedRows": 204,
       "status": "pending-domestic-recheck",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+境内验活复核（境外58.85%/72.73%）"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+境内验活复核（境外验活率以原文为准，登记表不转述未对账数字）"
     },
     {
       "id": "gemini-elder-88",
@@ -50,7 +50,7 @@
       "title": "长辈模式88+大字专题12",
       "expectedRows": 100,
       "status": "pending-domestic-recheck",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+境内验活复核（境外58.85%/72.73%）"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+境内验活复核（境外验活率以原文为准，登记表不转述未对账数字）"
     },
     {
       "id": "gemini-hotlist-20",
@@ -82,7 +82,7 @@
       "title": "任务意图同义词簇133",
       "expectedRows": 133,
       "status": "pending-retrieval",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+冲突表15逐条核+404/超时境内复核"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+同义词冲突逐条核+404/超时境内复核"
     },
     {
       "id": "gemini-en-pack-300",
@@ -98,7 +98,7 @@
       "title": "大公司子站8家333",
       "expectedRows": 333,
       "status": "pending-retrieval",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+复用183与百度/360/淘宝天猫去重"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+子站与主站去重+子路径合并核"
     },
     {
       "id": "gemini-official-icons-317",
@@ -178,7 +178,7 @@
       "title": "新手上手112",
       "expectedRows": 112,
       "status": "pending-retrieval",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+价格unknown补抓（仅39原文+19开源）"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+新手路径步骤/入口逐条抽审"
     },
     {
       "id": "gemini-devapi-173",
@@ -218,7 +218,7 @@
       "title": "金融官方入口163",
       "expectedRows": 163,
       "status": "pending-domestic-recheck",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+境内复核+电话/挂号入口抽审"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+境内复核+金融官方入口抽审"
     },
     {
       "id": "gemini-medical-136",
@@ -250,7 +250,7 @@
       "title": "AI工具精选221",
       "expectedRows": 221,
       "status": "pending-retrieval",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+办公unknown 0%疑强填抽审"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+AI工具unknown 0%疑强填抽审"
     },
     {
       "id": "gemini-office-138",
@@ -266,7 +266,7 @@
       "title": "购物生活185",
       "expectedRows": 185,
       "status": "pending-retrieval",
-      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+娱乐unknown 0%疑强填抽审"
+      "missing": "缺原文表取回（CSV/JSON/Sheet 在 Gemini/Drive）+逐条抽审未做+跨批去重未证+购物unknown 0%疑强填抽审"
     },
     {
       "id": "gemini-entertainment-167",
@@ -280,6 +280,7 @@
       "id": "gemini-news-social",
       "source": "gemini",
       "title": "新闻资讯社交社区≥150",
+      "expectedRowsExempt": "产出在跑、行数未定，完成后登记expectedRows再过闸",
       "status": "in-progress",
       "missing": "产出在跑未完成+原文未取回+未抽审"
     },
@@ -287,6 +288,7 @@
       "id": "gemini-online-tools",
       "source": "gemini",
       "title": "在线实用工具≥150",
+      "expectedRowsExempt": "产出在跑、行数未定，完成后登记expectedRows再过闸",
       "status": "in-progress",
       "missing": "产出在跑未完成+原文未取回+未抽审"
     },
@@ -294,6 +296,7 @@
       "id": "gemini-country-packs",
       "source": "gemini",
       "title": "国家站包（六国/美日/美国单国）",
+      "expectedRowsExempt": "研究卡死无原文表，无行数可登记，取回后登记expectedRows再过闸",
       "status": "in-progress",
       "missing": "Deep Research卡死/被拒，美国单国研究中，无报告原文"
     },
@@ -301,6 +304,7 @@
       "id": "gemini-logo-hd",
       "source": "gemini",
       "title": "logo高清成套包（图案不变）",
+      "expectedRowsExempt": "图片包非数据行，不走行数闭合；确认后走PR/部署",
       "status": "pending-confirmation",
       "missing": "待William确认预览后走PR/部署/站长同步，不得先行替换线上"
     },
@@ -316,6 +320,7 @@
       "id": "qianwen-expand-501-525",
       "source": "qianwen",
       "title": "quality-expand501-525",
+      "expectedRowsExempt": "在跑未完成、行数未定，完成后登记expectedRows再过闸",
       "status": "in-progress",
       "missing": "在跑未完成，完成后独立审核+取回+去重抽检"
     },
@@ -323,6 +328,7 @@
       "id": "qianwen-expand-376-475",
       "source": "qianwen",
       "title": "quality-expand376-475各批（累计约503条）",
+      "expectedRowsExempt": "多批累计、逐批行数以电脑侧package为准，逐批取回时分别登记expectedRows再过闸",
       "status": "pending-retrieval",
       "missing": "产物在电脑qianwen-output未逐批取回对账+跨批去重抽检，逐批行数以电脑侧package为准"
     }

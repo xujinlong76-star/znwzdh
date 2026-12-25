@@ -37,11 +37,13 @@ describe('dedupeRows（跨批/对 main 去重）', () => {
   })
 })
 
-const aliveSample = (n, dead = 0, waf = 0) => [
-  ...Array.from({ length: n }, () => ({ status: 'alive' })),
-  ...Array.from({ length: dead }, () => ({ status: 'dead' })),
-  ...Array.from({ length: waf }, () => ({ status: 'waf' })),
-]
+// 样本必须绑定原文行 host（5297 探针修复）：按 s{i}.example.com 顺序对应 rowsOf
+const aliveSample = (n, dead = 0, waf = 0) => {
+  let i = 0
+  const mk = (status, c) =>
+    Array.from({ length: c }, () => ({ status, url: `https://s${i++}.example.com/` }))
+  return [...mk('alive', n), ...mk('dead', dead), ...mk('waf', waf)]
+}
 const rowsOf = (n, extra = {}) =>
   Array.from({ length: n }, (_, i) => ({ url: `https://s${i}.example.com/`, free: 'unknown', ...extra }))
 
@@ -61,15 +63,15 @@ describe('evaluateIngestGate', () => {
     expect(r.failures.join()).toContain('闭合')
   })
   it('抽审样本不足 30（大包）不过，自报验活不算', () => {
-    const r = evaluateIngestGate({ pack: { id: 'x' }, rows: rowsOf(100), sample: aliveSample(5) })
+    const r = evaluateIngestGate({ pack: { id: 'x', expectedRows: 100 }, rows: rowsOf(100), sample: aliveSample(5) })
     expect(r.ok).toBe(false)
     expect(r.failures.join()).toContain('抽审')
   })
   it('验活率 <85% 不过，WAF 不进分母', () => {
-    const bad = evaluateIngestGate({ pack: { id: 'x' }, rows: rowsOf(40), sample: aliveSample(20, 10) })
+    const bad = evaluateIngestGate({ pack: { id: 'x', expectedRows: 40 }, rows: rowsOf(40), sample: aliveSample(20, 10) })
     expect(bad.ok).toBe(false)
     const okWaf = evaluateIngestGate({
-      pack: { id: 'x' },
+      pack: { id: 'x', expectedRows: 40 },
       rows: rowsOf(40),
       sample: aliveSample(27, 3, 10),
     })
@@ -77,11 +79,11 @@ describe('evaluateIngestGate', () => {
   })
   it('大包 unknown 0% 疑强填不过，复核标记后过', () => {
     const filled = rowsOf(120, { free: 'yes' })
-    const r = evaluateIngestGate({ pack: { id: 'x' }, rows: filled, sample: aliveSample(30) })
+    const r = evaluateIngestGate({ pack: { id: 'x', expectedRows: 120 }, rows: filled, sample: aliveSample(30) })
     expect(r.ok).toBe(false)
     expect(r.failures.join()).toContain('强填')
     const reviewed = evaluateIngestGate({
-      pack: { id: 'x', unknownZeroReviewed: true },
+      pack: { id: 'x', expectedRows: 120, unknownZeroReviewed: true },
       rows: filled,
       sample: aliveSample(30),
     })
@@ -89,16 +91,88 @@ describe('evaluateIngestGate', () => {
   })
   it('假评分禁用词混入不过', () => {
     const rows = rowsOf(40, { note: 'aggregateRating 4.9' })
-    const r = evaluateIngestGate({ pack: { id: 'x' }, rows, sample: aliveSample(30) })
+    const r = evaluateIngestGate({ pack: { id: 'x', expectedRows: 40 }, rows, sample: aliveSample(30) })
     expect(r.ok).toBe(false)
     expect(r.failures.join()).toContain('禁用词')
   })
-  it('全绿包通过且报告去重数', () => {
+  it('全绿包通过；重复 host 拦截不过（5297：去重不能只报告）', () => {
+    const clean = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 40 },
+      rows: rowsOf(40),
+      sample: aliveSample(30),
+    })
+    expect(clean.ok).toBe(true)
+    expect(clean.duplicates).toBe(0)
     const rows = [...rowsOf(40), { url: 'https://www.s0.example.com/', free: 'unknown' }]
-    const r = evaluateIngestGate({ pack: { id: 'x' }, rows, sample: aliveSample(30) })
-    expect(r.ok).toBe(true)
+    const r = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 41 },
+      rows,
+      sample: aliveSample(30),
+    })
+    expect(r.ok).toBe(false)
     expect(r.duplicates).toBe(1)
     expect(r.kept).toBe(40)
+    expect(r.failures.join()).toContain('重复 host')
+  })
+  it('5297探针：样本不绑定行/样本host不在原文/WAF凑数 均不过', () => {
+    const rows = rowsOf(40)
+    const unbound = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 40 },
+      rows,
+      sample: [{ status: 'alive' }, ...Array.from({ length: 29 }, () => ({ status: 'waf' }))],
+    })
+    expect(unbound.ok).toBe(false)
+    expect(unbound.failures.join()).toContain('未绑定')
+    const wafInflated = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 40 },
+      rows,
+      sample: aliveSample(1, 0, 29),
+    })
+    expect(wafInflated.ok).toBe(false)
+    expect(wafInflated.failures.join()).toContain('结论不足')
+    const outside = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 40 },
+      rows,
+      sample: Array.from({ length: 30 }, (_, i) => ({
+        status: 'alive',
+        url: `https://other${i}.example.com/`,
+      })),
+    })
+    expect(outside.ok).toBe(false)
+  })
+  it('5297探针：无 host 行与同 host 批量行均不过', () => {
+    const noHost = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 40 },
+      rows: Array.from({ length: 40 }, (_, i) => ({ name: `n${i}`, free: 'unknown' })),
+      sample: aliveSample(30),
+    })
+    expect(noHost.ok).toBe(false)
+    expect(noHost.noHost).toBe(40)
+    const sameHost = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 40 },
+      rows: Array.from({ length: 40 }, () => ({
+        url: 'https://same.example.com/',
+        free: 'unknown',
+      })),
+      sample: aliveSample(30),
+    })
+    expect(sameHost.ok).toBe(false)
+    expect(sameHost.duplicates).toBe(39)
+  })
+  it('无 expectedRows 且无豁免理由不过；unknown 大小写/空格变体计数', () => {
+    const noClosure = evaluateIngestGate({
+      pack: { id: 'x' },
+      rows: rowsOf(40),
+      sample: aliveSample(30),
+    })
+    expect(noClosure.ok).toBe(false)
+    expect(noClosure.failures.join()).toContain('闭合判据缺失')
+    const variant = evaluateIngestGate({
+      pack: { id: 'x', expectedRows: 120 },
+      rows: rowsOf(120, { free: ' UNKNOWN ' }),
+      sample: aliveSample(30),
+    })
+    expect(variant.ok).toBe(true)
   })
 })
 
@@ -108,6 +182,18 @@ describe('登记表 scripts/research-ingest-registry.json', () => {
   )
   it('结构合法：id 唯一、状态枚举、未入库包逐包写明差什么', () => {
     expect(validateRegistry(registry)).toEqual([])
+  })
+  it('5297登记尾句错位已修：尾句与本包主题一致、无未对账转述数字', () => {
+    const byId = Object.fromEntries(registry.packs.map((p) => [p.id, p]))
+    expect(byId['gemini-onboarding-112'].missing).not.toContain('价格')
+    expect(byId['gemini-ai-tools-221'].missing).not.toContain('办公')
+    expect(byId['gemini-shopping-185'].missing).not.toContain('娱乐')
+    expect(byId['gemini-finance-163'].missing).not.toContain('挂号')
+    expect(byId['gemini-gov-192'].missing).not.toContain('58.85')
+    expect(byId['gemini-elder-88'].missing).not.toContain('58.85')
+    for (const p of registry.packs) {
+      expect(p.expectedRows ?? p.expectedRowsExempt).toBeTruthy()
+    }
   })
   it('Gemini 与千问成果都在册且无一冒充已入库', () => {
     const sources = new Set(registry.packs.map((p) => p.source))

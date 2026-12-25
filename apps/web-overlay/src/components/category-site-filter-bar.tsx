@@ -469,6 +469,7 @@ export function CategorySiteFilterBar({
           ) : (
             <Link
               href={`/videos?q=${encodeURIComponent(query || categoryName)}`}
+              rel="nofollow"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs"
             >
               <MonitorPlay className="w-3.5 h-3.5" />

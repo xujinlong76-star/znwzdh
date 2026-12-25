@@ -67,7 +67,11 @@ export async function EnInternationalHighlights() {
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {sites.map((site) => {
           const displayTitle = site.titleEn?.trim() || site.title
-          const displaySubtitle = site.descriptionEn?.trim() || hostOf(site.url)
+          const host = hostOf(site.url)
+          const hasZhOnlyTitle = !site.titleEn?.trim() && /[\u3400-\u9fff]/.test(site.title)
+          const displaySubtitle =
+            site.descriptionEn?.trim() ||
+            (hasZhOnlyTitle ? `${host ? `${host} · ` : ''}Chinese title` : host)
           return (
             <li key={site.id} className="min-w-0 rounded-lg border border-border/60 bg-background/80 p-2.5">
               <Link href={siteDetailPath(site)} className="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline">

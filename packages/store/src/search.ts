@@ -1716,7 +1716,10 @@ export class SearchEngine {
       const page = hasMore ? rows.slice(0, limit) : rows;
       return { hits: page.map((r) => ({ siteId: r.id, score: 1, contributions: {} })), hasMore, regionApplied: false };
     }
-    const langById = await this.loadLanguageFacetsBySiteIds(rows.map((r) => r.id));
+    const [langById, tagsById] = await Promise.all([
+      this.loadLanguageFacetsBySiteIds(rows.map((r) => r.id)),
+      this.loadTagsBySiteIds(rows.map((r) => r.id)),
+    ]);
     const reordered = rankSitesByRegion(rows, regionCtx, (r) => {
       const row = r as typeof r & {
         popularitypin?: unknown;
@@ -1726,9 +1729,11 @@ export class SearchEngine {
         sort?: unknown;
       };
       const languages = langById.get(row.id);
+      const tags = tagsById.get(row.id);
       return {
         url: row.url,
         facets: languages ? { language: languages } : undefined,
+        tags,
         popularityPin: Boolean(row.popularitypin),
         popularityScore: Number(row.popularityscore ?? 0),
         featured: Boolean(row.featured),
@@ -1767,11 +1772,37 @@ export class SearchEngine {
     return out;
   }
 
-  /** 批量加载关键词命中站点的地区信号（url + site_facets.language）。 */
+  /** 批量加载站点标签名/slug（供 INT-09 地区优先读取显式语言标签）。 */
+  private async loadTagsBySiteIds(ids: string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (ids.length === 0) return out;
+    for (const chunk of chunkList(ids)) {
+      const rows = (await this.rawRows(
+        `SELECT st.site_id AS siteid, t.name AS name, t.slug AS slug FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE st.site_id IN (${chunk.map(() => "?").join(",")})`,
+        chunk,
+      )) as unknown as Array<{ siteid?: unknown; name?: unknown; slug?: unknown }>;
+      for (const r of rows) {
+        const sid = String(r.siteid ?? "");
+        if (!sid) continue;
+        const arr = out.get(sid) ?? [];
+        const name = String(r.name ?? "").trim();
+        const slug = String(r.slug ?? "").trim();
+        if (name && !arr.includes(name)) arr.push(name);
+        if (slug && !arr.includes(slug)) arr.push(slug);
+        if (arr.length > 0) out.set(sid, arr);
+      }
+    }
+    return out;
+  }
+
+  /** 批量加载关键词命中站点的地区信号（url + site_facets.language + site_tags）。 */
   private async loadRegionSignals(ids: string[]): Promise<Map<string, RegionSiteSignal>> {
     const map = new Map<string, RegionSiteSignal>();
     if (ids.length === 0) return map;
-    const langById = await this.loadLanguageFacetsBySiteIds(ids);
+    const [langById, tagsById] = await Promise.all([
+      this.loadLanguageFacetsBySiteIds(ids),
+      this.loadTagsBySiteIds(ids),
+    ]);
     for (const chunk of chunkList(ids)) {
       const rows = await this.rawRows(
         `SELECT id, url FROM sites WHERE id IN (${chunk.map(() => "?").join(",")}) AND deleted_at IS NULL`,
@@ -1779,9 +1810,11 @@ export class SearchEngine {
       );
       for (const r of rows) {
         const languages = langById.get(r.id);
+        const tags = tagsById.get(r.id);
         map.set(r.id, {
           url: r.url,
           facets: languages ? { language: languages } : undefined,
+          tags,
         });
       }
     }

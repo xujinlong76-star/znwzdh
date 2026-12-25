@@ -385,3 +385,107 @@ describe("archive 公开聚合端点的缓存策略", () => {
     expect(cond.body).toBe("");
   });
 });
+
+/**
+ * handler 显式 no-store 只许收紧（2026-12-25 线2025/2072）：archive 未发布站与
+ * collections ?all=1 草稿列表都在 handler 里显式写 no-store，但 onSend policy
+ * 分支（GET/HEAD + cache policy + 200）此前无条件覆写为 private, max-age，
+ * 显式收紧被吞——admin/write 的未发布快照全文（30s）/草稿列表（60s）进同机
+ * 浏览器私有缓存，切匿名同 URL 复用。根治：onSend 尊重显式 no-store 并跳过
+ * ETag/304；显式 public/max-age 等放宽声明仍被 policy 覆写（结构保证，
+ * 无现成路由可测放宽组合，不为测它新造路由）。
+ *
+ * 非空性：删掉 server.ts 的 no-store 提前 return，本组 archive/collections
+ * 两例立刻拿到 private, max-age=30/60 + ETag 而失败；公开分支用例（上组
+ * active archive / 下组匿名 collections）证明 policy 没被整体关掉。
+ */
+describe("显式 no-store 收紧不被 onSend 覆写（archive 未发布站）", () => {
+  it("GET pending 站 archive：200 含快照、cache-control 全等 no-store、无 ETag、条件请求仍 200", async () => {
+    const categoryId = await ctx.repo.ensureCategory("归档收紧探针类目", "test");
+    const site = await ctx.repo.createSite({
+      url: "https://archive-nostore-probe.example/",
+      title: "归档收紧探针站",
+      categoryId,
+      status: "pending",
+    } as never);
+
+    // 前提：开放模式 canSeeUnpublishedSites 恒真，直达 handler 收紧分支
+    const first = await app.inject({ method: "GET", url: `/api/sites/${site.id}/archive` });
+    expect(first.statusCode).toBe(200);
+    expect(first.body).toContain("归档收紧探针站");
+
+    expect(first.headers["cache-control"]).toBe("no-store");
+    expect(first.headers["etag"]).toBeUndefined();
+
+    const again = await app.inject({
+      method: "GET",
+      url: `/api/sites/${site.id}/archive`,
+      headers: { "if-none-match": "*" },
+    });
+    expect(again.statusCode).toBe(200);
+  });
+
+  it("HEAD pending 站 archive：同口径 no-store + 无 ETag（防只修 GET 漏 HEAD）", async () => {
+    const categoryId = await ctx.repo.ensureCategory("归档收紧探针类目-HEAD", "test");
+    const site = await ctx.repo.createSite({
+      url: "https://archive-nostore-probe-head.example/",
+      title: "归档收紧探针站-HEAD",
+      categoryId,
+      status: "pending",
+    } as never);
+
+    const head = await app.inject({ method: "HEAD", url: `/api/sites/${site.id}/archive` });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["cache-control"]).toBe("no-store");
+    expect(head.headers["etag"]).toBeUndefined();
+  });
+});
+
+describe("显式 no-store 收紧不被 onSend 覆写（collections all=1 草稿列表）", () => {
+  const BOOTSTRAP = "collections-nostore-boot";
+  let authDir: string;
+  let authCtx: AppContext;
+  let authApp: Awaited<ReturnType<typeof buildServer>>;
+
+  beforeAll(async () => {
+    authDir = mkdtempSync(join(tmpdir(), "navhub-collections-nostore-"));
+    authCtx = await createContext(
+      loadConfig({
+        sqlitePath: join(authDir, "auth.db"),
+        embedding: { enabled: false },
+        authRequired: true,
+        bootstrapToken: BOOTSTRAP,
+      } as never),
+    );
+    await authCtx.repo.upsertCollection({ slug: "nostore-on", title: "启用专题", enabled: true });
+    await authCtx.repo.upsertCollection({ slug: "nostore-off", title: "停用草稿专题", enabled: false });
+    authApp = await buildServer(authCtx);
+    await authApp.ready();
+  });
+
+  afterAll(async () => {
+    await authApp?.close();
+    await authCtx?.close();
+    rmSync(authDir, { recursive: true, force: true });
+  });
+
+  it("write 令牌 all=1 含停用草稿且 no-store 无 ETag；匿名同 URL 只含启用且仍 private, max-age=60", async () => {
+    const authed = await authApp.inject({
+      method: "GET",
+      url: "/api/collections?all=1",
+      headers: { authorization: "Bearer " + BOOTSTRAP },
+    });
+    // 前提：身份真改变载荷（草稿只对 write/admin 可见）
+    expect(authed.statusCode).toBe(200);
+    expect(authed.body).toContain("停用草稿专题");
+
+    expect(authed.headers["cache-control"]).toBe("no-store");
+    expect(authed.headers["etag"]).toBeUndefined();
+
+    const anon = await authApp.inject({ method: "GET", url: "/api/collections?all=1" });
+    expect(anon.statusCode).toBe(200);
+    expect(anon.body).toContain("启用专题");
+    expect(anon.body).not.toContain("停用草稿专题");
+    expect(anon.headers["cache-control"]).toBe("private, max-age=60");
+  });
+});

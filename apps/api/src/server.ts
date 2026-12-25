@@ -630,6 +630,9 @@ export async function buildServer(ctx: AppContext) {
    * 可能把管理面/含身份的数据缓存下来，属于静默的正确性风险。
    */
   interface CachePolicy {
+    // 契约：handler 可显式写 `cache-control: no-store` 收紧单个分支
+    // （公开分支可缓存、未发布/草稿分支不可缓存时靠它表达），onSend 尊重
+    // 且不发 ETag；显式 public/max-age 等放宽声明无效、仍被 policy 覆写。
     /** 秒；0 = 每次再验证（`private, no-cache`，配合 ETag 用 304 省流量） */
     maxAge: number;
     /** 生成 ETag 并处理 If-None-Match → 304 */
@@ -692,6 +695,21 @@ export async function buildServer(ctx: AppContext) {
       if (!reply.getHeader("cache-control")) {
         reply.header("cache-control", "no-store");
       }
+      return payload;
+    }
+    // handler 显式 no-store 只许收紧、不许放宽：同一路由公开分支可缓存、
+    // 未发布/草稿分支不可缓存时（archive 未发布站、collections all=1 草稿
+    // 列表），路由级 policy 表达不了分支差异，靠 handler 显式声明收紧。
+    // 此前这里无条件覆写，显式 no-store 被吞、注释承诺与实现不符
+    // （2026-12-25 线1993/2025 实查）。显式 public/max-age 等放宽声明
+    // 仍被下方 policy 覆写——放宽只能改路由声明，不能靠 handler 一行误写
+    // 绕过身份降级。no-store 不发 ETag：不落缓存的响应条件请求无意义。
+    // 指令级解析（逗号切分+trim+小写+全等），不用子串匹配防 x-no-store 误判。
+    const explicit = reply.getHeader("cache-control");
+    const explicitDirectives = (Array.isArray(explicit) ? explicit.join(",") : String(explicit ?? ""))
+      .split(",")
+      .map((d) => d.trim().toLowerCase());
+    if (explicitDirectives.includes("no-store")) {
       return payload;
     }
     // private：避免共享代理（CDN/nginx）把不同用户/不同 token 的响应串在一起。

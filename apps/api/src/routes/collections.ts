@@ -14,7 +14,7 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
   /**
    * 专题列表
-   * 公开只读，默认只返回启用中的专题；all=1 (或 all=true) 返回全部（含停用草稿），此模式下关闭缓存
+   * 公开只读，默认只返回启用中的专题；all=1 (或 all=true) 返回全部（含停用草稿），此模式下显式 no-store 由 onSend 尊重（只许收紧）
    */
   app.get("/api/collections", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, string>;

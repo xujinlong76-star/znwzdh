@@ -489,6 +489,27 @@ export async function getOrGenerateTodayBrief(
     // 落点不是 05:00）。05:00 后生成的版全天直读，不反复重生成。
     const cutoff = briefRegenerateCutoffMs(date);
     if (existing.generatedAt < cutoff && now.getTime() >= cutoff) {
+      // 与滞后自愈共用同一空素材保护：清晨抢跑版已有精选时，
+      // 若热榜源此刻全过期/为空，保留旧丰版，不让空版覆盖。
+      let existingPayload: BriefPayload | null = null;
+      try {
+        const parsed = JSON.parse(existing.payload) as BriefPayload;
+        if (parsed && Array.isArray(parsed.hotPicks)) existingPayload = parsed;
+      } catch {
+        existingPayload = null;
+      }
+      if (existingPayload && existingPayload.hotPicks.length > 0) {
+        const peek = await assembleBriefPayload(ctx, now);
+        if (peek.hotPicks.length === 0) {
+          return {
+            date: existing.date,
+            generatedAt: existing.generatedAt,
+            opening: existing.opening,
+            openingMode: existing.openingMode,
+            payload: existingPayload,
+          };
+        }
+      }
       return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
     }
     // 滞后自愈：当日版超过最大年龄（任务漏跑/清晨版冻结全天）时重组，

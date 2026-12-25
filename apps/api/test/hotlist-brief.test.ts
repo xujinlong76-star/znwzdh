@@ -402,6 +402,41 @@ describe("凌晨抢跑版自愈", () => {
     expect(brief.payload.hotPicks.length).toBeGreaterThanOrEqual(20);
   });
 
+  it("05:00 自愈遇到全过期热榜时保留旧丰版，不用空精选覆盖", async () => {
+    const nowMs = Date.now() + 49 * 3_600_000;
+    const today = briefDateKey(nowMs);
+    const cutoff = briefRegenerateCutoffMs(today);
+    const richPick = {
+      source: "weibo",
+      sourceName: "微博热搜",
+      rank: 1,
+      title: "哨兵清晨丰版条目",
+      url: "https://s.weibo.com/weibo?q=x",
+      hotValue: 1000,
+      hotLabel: null,
+      fetchedAt: nowMs - 7 * 3_600_000,
+    };
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
+    try {
+      await ctx.repo.upsertDailyBrief({
+        date: today,
+        generatedAt: cutoff - 3_600_000,
+        opening: "哨兵清晨丰版开场白",
+        openingMode: "template",
+        payload: JSON.stringify({ date: today, hotPicks: [richPick], newSitesScope: "recent", newSites: [] }),
+      });
+      const brief = await getOrGenerateTodayBrief(ctx, {
+        now: new Date(nowMs),
+        openingCaller: async () => null,
+      });
+      expect(brief.opening).toBe("哨兵清晨丰版开场白");
+      expect(brief.generatedAt).toBe(cutoff - 3_600_000);
+      expect(brief.payload.hotPicks).toEqual([richPick]);
+    } finally {
+      await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
+    }
+  });
+
   it("05:00 后生成的版在 05:00 后不再重生成", async () => {
     const today = briefDateKey(Date.now());
     const cutoff = briefRegenerateCutoffMs(today);

@@ -58,6 +58,7 @@ export interface SiteDecision {
     dataDate: string
     stale: boolean
     basis: string
+    sourceKind?: 'composite' | 'manual' | 'no_evidence'
   } | null
   /** 信任徽标（服务端真实信号派生）；缺失/空数组不渲染，绝不凑数 */
   trustBadges?: Array<{ kind: string; label: string; evidence: string }>
@@ -73,13 +74,21 @@ export function popularityDisplay(
 ): { value: string; sub: string } | null {
   if (!popularity || !popularity.bandLabel || !popularity.dataDate) return null
   const sub =
-    popularity.tier === 'T0_no_evidence'
+    popularity.tier === 'T0_no_evidence' || popularity.sourceKind === 'no_evidence'
       ? `五源公开排名合成 · 数据 ${popularity.dataDate} · 无证据不代表不好用`
-      : `Tranco/Majestic/Umbrella/CrUX/CommonCrawl 五源合成 · 数据 ${popularity.dataDate} · 非访问量估算`
+      : popularity.sourceKind === 'manual'
+        ? `站内人工校核排名档位（含子站降权/App保底） · 数据 ${popularity.dataDate} · 非访问量估算`
+        : `Tranco/Majestic/Umbrella/CrUX/CommonCrawl 五源合成 · 数据 ${popularity.dataDate} · 非访问量估算`
   return {
     value: popularity.bandLabel,
     sub: popularity.stale ? `${sub} · 数据已过期，仅供参考` : sub,
   }
+}
+
+function isValidIsoDate(value: string | null | undefined): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 
 /** 核验字段中文标签（与 core tool-facts 七字段同口径） */
@@ -145,14 +154,15 @@ function toolFactValueText(field: string, value: unknown): string {
 export function toolFactRows(toolFacts: SiteToolFacts | null | undefined): ToolFactRow[] {
   if (!toolFacts || !Array.isArray(toolFacts.fields)) return []
   return toolFacts.fields.map((fact) => {
-    const verified = fact.status === 'verified'
+    const validDate = isValidIsoDate(fact.verifiedAt)
+    const verified = fact.status === 'verified' && validDate
     return {
       field: fact.field,
       label: TOOL_FACT_LABELS[fact.field] ?? fact.field,
       valueText: verified ? toolFactValueText(fact.field, fact.value) : '待核验',
       verified,
-      stale: Boolean(fact.stale),
-      verifiedAt: fact.verifiedAt ?? null,
+      stale: Boolean(fact.stale) || (fact.status === 'verified' && !validDate),
+      verifiedAt: validDate ? fact.verifiedAt : null,
       sourceUrl: fact.sourceUrl ?? null,
       note: fact.note ?? null,
     }
@@ -245,6 +255,7 @@ export function trendDisplay(health: SiteDecision['health']): string | null {
   // ok=true 时报「持续不可达」、ok=false 时报「稳定可达」都会与同屏当前状态
   // 自相矛盾；历史背景与最近结果都说清（历史可达率低+最近已恢复 /
   // 此前稳定+最近一次异常），不露裸「稳定可达」误导当前状态。
+  const isStale = health.freshness === 'stale'
   const word =
     health.trend === 'flaky'
       ? '时好时坏'
@@ -254,8 +265,10 @@ export function trendDisplay(health: SiteDecision['health']): string | null {
           : '持续不可达'
         : health.ok === false
           ? '此前稳定，最近一次异常'
-          : '稳定可达'
-  return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}`
+          : isStale
+            ? '历史可达率较高（巡检已过期）'
+            : '稳定可达'
+  return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}${isStale && health.trend !== 'stable' ? '（巡检已过期）' : ''}`
 }
 
 /**
@@ -341,6 +354,8 @@ export interface DecisionFaqInput {
   subLinkTitles?: string[]
   categoryTitle?: string | null
   categorySlug?: string | null
+  /** 站点状态（broken 态 FAQ 与 JSON-LD 不得报「可正常打开/稳定可达」） */
+  siteStatus?: string | null
   /** 站点分面（免注册/平台/语言/国内可达问的数据源；未标注不反推） */
   facets?: Record<string, string[]>
 }
@@ -383,8 +398,16 @@ export function buildDecisionFaq(
 
   const h = decision.health
   let healthAnswer: string
-  if (h.ok === null) {
+  const isBotBlocked = h.httpStatus === 401 || h.httpStatus === 403 || h.httpStatus === 429
+  if (input.siteStatus === 'broken') {
+    healthAnswer = '本站已被标记为失效，原站链接可能无法打开；可参考下方平替与同类站点或历史网页快照。'
+  } else if (h.ok === null || !h.lastCheckedAt || h.freshness === 'unchecked') {
     healthAnswer = '本站尚未巡检，暂时没有可达性记录。'
+  } else if (isBotBlocked) {
+    healthAnswer = `最近一次巡检遇到反爬或访问限制（HTTP ${h.httpStatus}），不代表站点已失效，请点击官网链接自测。${h.freshness === 'stale' ? '（巡检已过期，仅供参考。）' : ''}`
+  } else if (h.freshness === 'stale') {
+    const trend = trendDisplay(h)
+    healthAnswer = `最近一次巡检已过期（结果仅供参考）${h.httpStatus ? `，上次状态码 HTTP ${h.httpStatus}` : ''}。${trend ? `${trend}。` : '请点击官网链接核实当前状态。'}`
   } else if (h.ok) {
     const trend = trendDisplay(h)
     healthAnswer =

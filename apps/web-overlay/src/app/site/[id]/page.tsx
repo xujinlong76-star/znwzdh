@@ -521,6 +521,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         relatedCategory={context.relatedCategory}
         breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
         archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
+        serverNowMs={serverNowMs}
       />
     </>
   )

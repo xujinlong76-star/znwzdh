@@ -1603,7 +1603,7 @@ export function SimilarSitesExplorer({
                         {item.relationType === 'alternative' && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                             <GitFork className="h-2.5 w-2.5" />
-                            <span>认证平替</span>
+                            <span>站内平替</span>
                           </span>
                         )}
                         {item.isSameBrand && (
@@ -1658,7 +1658,7 @@ export function SimilarSitesExplorer({
                         <span>全库 #{item.siteRank}</span>
                         <span>类目 #{item.categoryRank}</span>
                         {latencyMs !== null && (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                          <span className={cn('inline-flex items-center gap-1', latencyMs <= 1000 ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground')}>
                             <Activity className="h-3 w-3" aria-hidden />
                             <span>{latencyMs}ms</span>
                           </span>

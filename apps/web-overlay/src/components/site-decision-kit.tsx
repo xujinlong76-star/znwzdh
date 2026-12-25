@@ -18,7 +18,7 @@ import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import { useIsFavorite } from '@/hooks/useFavorites'
 import { useState } from 'react'
 import { TrustBadges } from '@/components/trust-badge'
-import { isInternalTrustAnomalyRepo, resolveTrustBadges } from '@/lib/trust-badge'
+import { filterServerTrustBadges, isInternalTrustAnomalyRepo, resolveTrustBadges } from '@/lib/trust-badge'
 import {
   ALT_ATTRIBUTION_KEY,
   buildAlternativeDirectAnswer,
@@ -147,29 +147,47 @@ export function SiteDecisionKit({
         subLinkTitles: (site.actions ?? []).map((a) => a.label),
         categoryTitle,
         categorySlug,
+        siteStatus: site.status,
         facets: site.facets,
       })
     : []
 
-  const healthValue = decision
-    ? decision.health.ok === null || !decision.health.lastCheckedAt
-      ? '尚未巡检'
-      : (healthState?.label ?? '检测异常')
-    : (healthState?.label ?? '暂时取不到')
-  const healthStaleNote =
-    decision?.health.freshness === 'stale' ? '巡检已过期，结果仅供参考' : null
+  const isHealthStale = decision?.health.freshness === 'stale'
+  const isBrokenHealthConflict = site.status === 'broken' && healthState?.tone === 'ok'
+  const healthValue = isBrokenHealthConflict
+    ? '已标记失效'
+    : decision
+      ? decision.health.ok === null || !decision.health.lastCheckedAt || decision.health.freshness === 'unchecked'
+        ? '尚未巡检'
+        : isHealthStale
+          ? `${healthState?.label ?? '历史记录'}（已过期）`
+          : (healthState?.label ?? '检测异常')
+      : (healthState?.label ?? '暂时取不到')
+  const staleCheckedDate =
+    decision?.health.lastCheckedAt
+      ? new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
+      : null
+  const healthStaleNote = isHealthStale
+    ? staleCheckedDate
+      ? `巡检已过期（最近巡检 ${staleCheckedDate}），结果仅供参考`
+      : '巡检已过期，结果仅供参考'
+    : null
   const healthAgeDays =
     decision?.health.freshness === 'fresh' && typeof decision.health.checkedAgeMs === 'number' && Number.isFinite(decision.health.checkedAgeMs)
       ? Math.max(0, Math.floor(decision.health.checkedAgeMs / 86_400_000))
       : null
   const healthAgeSuffix = healthAgeDays !== null ? (healthAgeDays === 0 ? ' · 今日巡检' : ` · ${healthAgeDays} 天前巡检`) : ''
-  const healthSub = decision
-    ? (healthStaleNote ??
-      (trend ? `${trend}${healthAgeSuffix}` : null) ??
-      (decision.health.lastCheckedAt
-        ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}${healthAgeSuffix}`
-        : '暂无巡检记录'))
-    : '决策数据暂时取不到'
+  const healthSub = isBrokenHealthConflict
+    ? staleCheckedDate
+      ? `站内已标记失效（历史巡检 ${staleCheckedDate} 仅供参考）`
+      : '站内已标记失效，历史巡检记录仅供参考'
+    : decision
+      ? (healthStaleNote ??
+        (trend ? `${trend}${healthAgeSuffix}` : null) ??
+        (decision.health.lastCheckedAt
+          ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}${healthAgeSuffix}`
+          : '暂无巡检记录'))
+      : '决策数据暂时取不到'
 
   const verifiedFactCount = factRows.filter((r) => r.verified && !r.stale).length
   const blockedAnomalyRepo = isInternalTrustAnomalyRepo(site.url)
@@ -181,6 +199,7 @@ export function SiteDecisionKit({
         : decision
           ? {
               ok: decision.health.ok,
+              httpStatus: decision.health.httpStatus,
               trend: decision.health.trend,
               freshness: decision.health.freshness,
               lastCheckedAt: decision.health.lastCheckedAt,
@@ -191,6 +210,14 @@ export function SiteDecisionKit({
     includeFactsCount: true,
   }
   const hasPopularityBadge = resolveTrustBadges(trustBadgeInput).some((b) => b.kind === 'popularity')
+  const serverTrustBadges = filterServerTrustBadges(decision?.trustBadges, {
+    url: site.url,
+    status: site.status,
+    health: decision?.health ?? null,
+    popularity: decision?.popularity ?? null,
+    toolFacts: decision?.toolFacts ?? null,
+    favoritesCount: decision?.favoritesCount,
+  })
 
   return (
     <section aria-label="决策摘要" className="space-y-3.5">
@@ -270,10 +297,10 @@ export function SiteDecisionKit({
                   </span>
                 ) : null}
               </div>
-              {(decision?.trustBadges?.length ?? 0) > 0 && (
+              {serverTrustBadges.length > 0 && (
                 <ul aria-label="信任徽标" className="flex flex-wrap gap-1.5">
-                  {decision!.trustBadges!.map((b) => (
-                    <li key={b.kind} title={b.evidence} className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
+                  {serverTrustBadges.map((b) => (
+                    <li key={b.kind} title={b.evidence} className="rounded-none border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
                   ))}
                 </ul>
               )}
@@ -312,7 +339,7 @@ export function SiteDecisionKit({
         />
         <KitCell
           icon={
-            healthState ? (
+            healthState && !isHealthStale && !isBrokenHealthConflict ? (
               <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} aria-hidden />
             ) : (
               <LineChart className="w-3.5 h-3.5" aria-hidden />
@@ -321,7 +348,7 @@ export function SiteDecisionKit({
           label="健康"
           value={healthValue}
           sub={healthSub}
-          muted={!decision || decision.health.ok === null}
+          muted={!decision || decision.health.ok === null || isHealthStale || isBrokenHealthConflict}
         />
         <KitCell
           icon={<Trophy className="w-3.5 h-3.5" aria-hidden />}

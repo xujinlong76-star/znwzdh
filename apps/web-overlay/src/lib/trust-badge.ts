@@ -25,6 +25,7 @@ export interface TrustBadgeInput {
   url?: string | null
   health?: {
     ok?: boolean | null
+    httpStatus?: number | null
     trend?: 'stable' | 'flaky' | 'down' | null
     freshness?: 'fresh' | 'stale' | 'unchecked'
     lastCheckedAt?: number | null
@@ -72,6 +73,87 @@ export function isInternalTrustAnomalyRepo(url?: string | null): boolean {
   return INTERNAL_STAR_ANOMALY_REPOS.some((repo) => key === repo || key.startsWith(`${repo}/`))
 }
 
+function isNonAliveHttpStatus(httpStatus?: number | null): boolean {
+  if (typeof httpStatus !== 'number' || !Number.isFinite(httpStatus)) return false
+  return httpStatus === 401 || httpStatus === 403 || httpStatus === 429 || httpStatus === 404 || httpStatus === 410 || httpStatus === 451 || (httpStatus >= 500 && httpStatus <= 599)
+}
+
+function isValidBadgeDate(value?: string | null): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+export interface ServerTrustBadgeLike {
+  kind: string
+  label: string
+  evidence: string
+}
+
+export interface ServerTrustBadgeFilterContext {
+  url?: string | null
+  status?: string | null
+  health?: {
+    ok?: boolean | null
+    httpStatus?: number | null
+    freshness?: 'fresh' | 'stale' | 'unchecked'
+    lastCheckedAt?: number | null
+  } | null
+  popularity?: {
+    tier?: string | null
+    dataDate?: string | null
+    stale?: boolean | null
+  } | null
+  toolFacts?: {
+    fields?: Array<{
+      status: string
+      verifiedAt: string | null
+      sourceUrl?: string | null
+      stale: boolean
+    }>
+  } | null
+  favoritesCount?: number
+}
+
+const SERVER_POPULARITY_BADGE_TIERS = new Set(['T1_top100', 'T2_top1k', 'T3_top10k', 'T4_top100k', 'T5_top1m'])
+
+/** 过滤服务端 trustBadges：拦截异常仓、broken/stale/反爬、无证据与非法日期字段（纵深防御）。 */
+export function filterServerTrustBadges(
+  badges: ServerTrustBadgeLike[] | null | undefined,
+  ctx: ServerTrustBadgeFilterContext,
+): ServerTrustBadgeLike[] {
+  if (!Array.isArray(badges) || badges.length === 0) return []
+  const anomaly = isInternalTrustAnomalyRepo(ctx.url)
+  const h = ctx.health
+  const aliveFresh =
+    ctx.status !== 'broken' &&
+    Boolean(h) &&
+    h?.ok === true &&
+    h?.freshness === 'fresh' &&
+    typeof h?.lastCheckedAt === 'number' &&
+    Number.isFinite(h.lastCheckedAt) &&
+    h.lastCheckedAt > 0 &&
+    !isNonAliveHttpStatus(h?.httpStatus)
+  const freshVerifiedCount = Array.isArray(ctx.toolFacts?.fields)
+    ? ctx.toolFacts!.fields.filter(
+        (f) => f.status === 'verified' && !f.stale && isValidBadgeDate(f.verifiedAt) && (!('sourceUrl' in f) || f.sourceUrl === undefined || (typeof f.sourceUrl === 'string' && f.sourceUrl.startsWith('https://'))),
+      ).length
+    : null
+  return badges.filter((b) => {
+    if (!b || !b.kind?.trim() || !b.label?.trim() || !b.evidence?.trim()) return false
+    if (b.kind === 'health_fresh' || b.kind === 'health_stable') return aliveFresh
+    if (b.kind === 'popularity') {
+      if (anomaly) return false
+      const p = ctx.popularity
+      if (p && (p.stale === true || !p.dataDate?.trim() || !SERVER_POPULARITY_BADGE_TIERS.has(p.tier ?? ''))) return false
+      return true
+    }
+    if (b.kind === 'verified_facts' && freshVerifiedCount !== null) return freshVerifiedCount > 0
+    if (b.kind === 'favorites' && typeof ctx.favoritesCount === 'number') return ctx.favoritesCount > 0
+    return true
+  })
+}
+
 function formatCheckedDate(ms?: number | null): string | null {
   if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return null
   try {
@@ -104,7 +186,7 @@ export function resolveTrustBadges(input: TrustBadgeInput): TrustBadgeItem[] {
     typeof h?.lastCheckedAt === 'number' &&
     Number.isFinite(h.lastCheckedAt) &&
     h.lastCheckedAt > 0
-  if (h && h.ok === true && hasCheckedAt && h.freshness !== 'stale' && h.freshness !== 'unchecked') {
+  if (h && h.ok === true && hasCheckedAt && !isNonAliveHttpStatus(h.httpStatus) && h.freshness !== 'stale' && h.freshness !== 'unchecked') {
     const dateText = formatCheckedDate(h.lastCheckedAt)
     const dateSuffix = dateText ? `（最近巡检 ${dateText}）` : ''
     if (h.trend === 'stable') {

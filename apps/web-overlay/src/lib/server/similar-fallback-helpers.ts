@@ -88,45 +88,49 @@ export function deriveServerDecisionAttributes(site: HubSite, isOpenSourceHint?:
   const regDomain = safeRegDomain(host)
   const tagsLower = (site.tags ?? []).map((t) => t.trim().toLowerCase())
   const textBlob = `${site.title ?? ''} ${site.description ?? ''} ${(site.tags ?? []).join(' ')}`
-  const pricingFacets = (site.facets?.pricing ?? []).map((v) => String(v).toLowerCase())
+  const pricingFacets = (site.facets?.pricing ?? []).map((v) => String(v).trim().toLowerCase()).filter(Boolean)
   const isOs =
     Boolean(isOpenSourceHint) ||
     Boolean(site.liveMetrics?.openSource) ||
     pricingFacets.some((v) => v.includes('open')) ||
-    tagsLower.some((t) => t === '开源' || t === 'open-source' || t === 'self-hosted' || t === '自托管')
+    (pricingFacets.length === 0 && tagsLower.some((t) => t === '开源' || t === 'open-source' || t === 'self-hosted' || t === '自托管'))
 
   let pricing: HubSimilarPricingTier = 'unknown'
   if (isOs) pricing = 'open-source'
-  else if (pricingFacets.includes('free') || /(完全免费|纯免费|永久免费|免费工具|免费使用)/.test(textBlob) || tagsLower.includes('免费')) {
-    pricing = 'free'
-  } else if (pricingFacets.includes('freemium') || /(免费增值|免费额度|免费版|分层|按量计费)/.test(textBlob)) {
+  else if (pricingFacets.length > 0) {
+    if (pricingFacets.includes('free')) pricing = 'free'
+    else if (pricingFacets.includes('freemium')) pricing = 'freemium'
+    else if (pricingFacets.includes('paid')) pricing = 'paid'
+  } else if (/(免费增值|freemium|免费试用|免费额度|免费层|免费版|部分免费|会员解锁|付费解锁)/i.test(textBlob)) {
     pricing = 'freemium'
-  } else if (pricingFacets.includes('paid') || /(付费|订阅制|收费|按年付|企业版)/.test(textBlob)) {
+  } else if (/(完全免费|纯免费|永久免费|免费工具|免费使用|免费下载|免费开放)/.test(textBlob)) {
+    pricing = 'free'
+  } else if (/(订阅制|付费订阅|付费购买|仅付费|付费制)/.test(textBlob)) {
     pricing = 'paid'
   }
 
+  const accessFacets = (site.facets?.access ?? []).map((v) => String(v).trim().toLowerCase())
   const isOverseasBlocked = OVERSEAS_RESTRICTED_DOMAINS.has(host) || OVERSEAS_RESTRICTED_DOMAINS.has(regDomain)
   const isCnTld = /\.(cn|com\.cn|org\.cn|net\.cn|gov\.cn|edu\.cn)$/i.test(host)
   const isKnownCn = CN_DIRECT_DOMAINS.has(host) || CN_DIRECT_DOMAINS.has(regDomain)
-  const hasCnDirectCue = /(国内直连|国内可用|国产|中国大陆|国内镜像|直连)/.test(textBlob)
+  const hasCnDirectCue = /(国内直连|国内可用|国产|中国大陆|国内镜像)/.test(textBlob)
   const hasOverseasCue = /(需海外|需要代理|科学上网|仅限海外|国内无法直连)/.test(textBlob)
-  const cnDirect =
-    !isOverseasBlocked &&
-    !hasOverseasCue &&
-    (isCnTld ||
-      isKnownCn ||
-      hasCnDirectCue ||
-      (site.health?.ok === true && typeof site.health.latencyMs === 'number' && site.health.latencyMs > 0 && site.health.latencyMs <= 900))
+  const cnDirect = accessFacets.includes('proxy_required')
+    ? false
+    : accessFacets.includes('cn_direct')
+      ? true
+      : !isOverseasBlocked && !hasOverseasCue && (isCnTld || isKnownCn || hasCnDirectCue)
 
+  const featureFacets = (site.facets?.feature ?? []).map((v) => String(v).trim().toLowerCase())
   const noLogin =
-    /(免登录|无需登录|无需注册|免注册|即开即用|开箱即用|打开即用|零门槛)/.test(textBlob) ||
+    featureFacets.includes('no_login') ||
+    /(免登录|无需登录|无需注册|免注册|即开即用)/.test(textBlob) ||
     tagsLower.some((t) => t === '免登录' || t === '即开即用')
 
-  const zhNative =
-    isCnTld ||
-    isKnownCn ||
-    /[\u4e00-\u9fa5]/.test(site.title ?? '') ||
-    /(原生中文|中文界面|中文支持|国产|简体中文)/.test(textBlob)
+  const langFacets = (site.facets?.language ?? []).map((v) => String(v).trim().toLowerCase()).filter(Boolean)
+  const zhNative = langFacets.length > 0
+    ? langFacets.includes('zh') || langFacets.includes('multilingual')
+    : isCnTld || isKnownCn || /[\u4e00-\u9fa5]/.test(site.title ?? '') || /(原生中文|中文界面|中文支持|国产|简体中文)/.test(textBlob)
 
   const isTrending = Number(site.trendScore ?? 0) >= 1.5
   return { cnDirect, pricing, noLogin, zhNative, isTrending }

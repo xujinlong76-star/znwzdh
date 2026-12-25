@@ -431,7 +431,9 @@ export function verifiedFactMetaSuffix(fields: MetaFactField[] | null | undefine
   if (!Array.isArray(fields)) return ''
   const fresh = new Map<string, MetaFactField>()
   for (const f of fields) {
-    if (f && f.status === 'verified' && !f.stale && typeof f.field === 'string') {
+    const d = typeof f?.verifiedAt === 'string' ? f.verifiedAt.slice(0, 10) : ''
+    const validDate = /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(`${d}T00:00:00.000Z`)) && new Date(`${d}T00:00:00.000Z`).toISOString().slice(0, 10) === d
+    if (f && f.status === 'verified' && !f.stale && validDate && typeof f.field === 'string') {
       fresh.set(f.field, f)
     }
   }

@@ -1,0 +1,274 @@
+diff --git a/apps/api/test/fixtures/unbound-read-routes.txt b/apps/api/test/fixtures/unbound-read-routes.txt
+index 3bcb9d6e81f373dca7b459462d4f1d851bfcc83a..bb78fb4a83978f18b407fd7fe35d03f37759e4dd 100644
+--- a/apps/api/test/fixtures/unbound-read-routes.txt
++++ b/apps/api/test/fixtures/unbound-read-routes.txt
+@@ -117,6 +117,7 @@ HEAD /api/admin/plugins/funnel
+ HEAD /api/admin/plugins/governance
+ HEAD /api/admin/plugins/metrics
+ HEAD /api/admin/plugins/seed-status
++HEAD /api/admin/site-reports
+ HEAD /api/admin/stats/trends
+ HEAD /api/admin/user-center/metrics
+ HEAD /api/assets/icon
+diff --git a/apps/api/test/response-contracts.test.ts b/apps/api/test/response-contracts.test.ts
+index 9a0666a29cc0eac6204245311fa6eb4dfa5da27f..3dc79be560f6d41d37a38e288ae32553c9a3efdb 100644
+--- a/apps/api/test/response-contracts.test.ts
++++ b/apps/api/test/response-contracts.test.ts
+@@ -54,6 +54,9 @@ import {
+   SearchResponse,
+   SiteListResponse,
+   SitePayload,
++  SiteReportCreateResponse,
++  SiteReportListResponse,
++  SiteReportReviewResponse,
+   TAG_CORE_FIELDS,
+   TagListResponse,
+ } from "@navhub/core";
+@@ -943,6 +946,47 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
+     expectRoutedContract("DELETE /api/collections/{id}", CollectionDeleteResponse, deletedBody);
+     expect(deletedBody.id).toBe(col.id);
+   });
++
++  it("站点纠错上报与复核：POST 上报（201）→ GET 列表 → PATCH 流转", async () => {
++    expect(writeSiteId, "前一条用例没建出站点").toBeTruthy();
++
++    // 上报匿名可报：不带任何身份头，只验附录 B 冻结契约 { ok, id }
++    const reported = await app.inject({
++      method: "POST",
++      url: "/api/sites/" + encodeURIComponent(writeSiteId) + "/reports",
++      payload: { kinds: ["dead-link"], detail: "契约测试上报：链接打不开", source: "site-detail" },
++    });
++    expect(reported.statusCode).toBe(201);
++    const reportBody = reported.json();
++    expectRoutedContract("POST /api/sites/{id}/reports", SiteReportCreateResponse, reportBody);
++    expect(reportBody.ok).toBe(true);
++    expect(reportBody.id).toBeTruthy();
++    const reportId = reportBody.id as string;
++
++    const list = await app.inject({
++      method: "GET",
++      url: "/api/admin/site-reports?status=open",
++      headers: ADMIN_HEADERS,
++    });
++    expect(list.statusCode).toBe(200);
++    const listBody = list.json();
++    expectRoutedContract("GET /api/admin/site-reports", SiteReportListResponse, listBody, "GET /api/admin/site-reports（复核列表）");
++    expect(listBody.total).toBe(1);
++    const found = (listBody.items as Array<{ id: string }>).find((item) => item.id === reportId);
++    expect(found, "刚上报的记录不在复核列表里").toBeTruthy();
++
++    const reviewed = await app.inject({
++      method: "PATCH",
++      url: "/api/admin/site-reports/" + encodeURIComponent(reportId),
++      headers: ADMIN_HEADERS,
++      payload: { status: "in_progress" },
++    });
++    expect(reviewed.statusCode).toBe(200);
++    const reviewBody = reviewed.json();
++    expectRoutedContract("PATCH /api/admin/site-reports/{id}", SiteReportReviewResponse, reviewBody);
++    expect(reviewBody.id).toBe(reportId);
++    expect(reviewBody.status).toBe("in_progress");
++  });
+ });
+ 
+ describe("链接巡检真实响应满足契约（A10）", () => {
+diff --git a/apps/web-overlay/src/components/guokao-admission-reminder.tsx b/apps/web-overlay/src/components/guokao-admission-reminder.tsx
+index 05165ec2843a85777ed05bebc1d3589aa88422a8..fb16faa8a892958c207a69ff63eb253b6edd3682 100644
+--- a/apps/web-overlay/src/components/guokao-admission-reminder.tsx
++++ b/apps/web-overlay/src/components/guokao-admission-reminder.tsx
+@@ -5,7 +5,9 @@ import { ArrowUpRight } from 'lucide-react'
+ import {
+   admissionReminderFor,
+   type ExamInfo,
+-  type GuokaoAdmissionReminder,
++  // 类型与本文件导出的同名组件撞名：不改名时 import type 会遮住组件值，
++  // TS1361（c1da35bb 的 web-typecheck 红灯之一）。
++  type GuokaoAdmissionReminder as GuokaoAdmissionReminderData,
+ } from '@/lib/exam-calendar'
+ import { safeHref } from '@/lib/safe-url'
+ 
+@@ -26,7 +28,7 @@ export function GuokaoAdmissionReminder({
+   reminder,
+   variant,
+ }: {
+-  reminder: GuokaoAdmissionReminder | null
++  reminder: GuokaoAdmissionReminderData | null
+   variant: 'strip' | 'card'
+ }) {
+   if (!reminder) return null
+diff --git a/apps/web-overlay/src/lib/rest-contracts.generated.ts b/apps/web-overlay/src/lib/rest-contracts.generated.ts
+index 1e84b0fabbc9c4fc049a1a86c709e97fd11311d8..7014cb04feee935c41efe1100c095d5c5cf0bc39 100644
+--- a/apps/web-overlay/src/lib/rest-contracts.generated.ts
++++ b/apps/web-overlay/src/lib/rest-contracts.generated.ts
+@@ -2113,6 +2113,50 @@ export interface SiteAuditApplyResponse {
+   [key: string]: unknown;
+ }
+ 
++/**
++ * POST /api/sites/{id}/reports
++ */
++export interface SiteReportCreateResponse {
++  ok: true;
++  id: string;
++  [key: string]: unknown;
++}
++
++/**
++ * GET /api/admin/site-reports
++ */
++export interface SiteReportListResponse {
++  success: true;
++  items: ({
++    id: string;
++    siteId: string;
++    siteTitle: string | null;
++    siteUrl: string | null;
++    kinds: ("wrong-description" | "dead-link" | "wrong-category" | "wrong-pricing" | "other")[];
++    kindLabels: string[];
++    detail: string;
++    contact: string | null;
++    source: "site-detail" | "search";
++    status: "open" | "in_progress" | "resolved" | "rejected";
++    createdAt: number;
++    [key: string]: unknown;
++  })[];
++  total: number;
++  limit: number;
++  offset: number;
++  [key: string]: unknown;
++}
++
++/**
++ * PATCH /api/admin/site-reports/{id}
++ */
++export interface SiteReportReviewResponse {
++  success: true;
++  id: string;
++  status: "open" | "in_progress" | "resolved" | "rejected";
++  [key: string]: unknown;
++}
++
+ /**
+  * POST /api/warmup
+  */
+@@ -2546,6 +2590,7 @@ export interface RestContractRoutes {
+   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
+   "GET /api/admin/notifications": NotificationListResponse;
+   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
++  "GET /api/admin/site-reports": SiteReportListResponse;
+   "GET /api/brief/today": BriefTodayResponse;
+   "GET /api/categories": CategoryListResponse;
+   "GET /api/categories/by-slug/{slug}": CategoryPayload;
+@@ -2586,6 +2631,7 @@ export interface RestContractRoutes {
+   "GET /api/tokens": ApiTokenListResponse;
+   "GET /api/videos": VideoListResponse;
+   "GET /api/videos/{id}": VideoDetailResponse;
++  "PATCH /api/admin/site-reports/{id}": SiteReportReviewResponse;
+   "PATCH /api/categories/{id}": CategoryPayload;
+   "PATCH /api/collections/{id}": CollectionPayload;
+   "PATCH /api/collections/{id}/items/{siteId}": CollectionItemMutationResponse;
+@@ -2646,6 +2692,7 @@ export interface RestContractRoutes {
+   "POST /api/sites": SitePayload;
+   "POST /api/sites/batch": SiteBatchResponse;
+   "POST /api/sites/bulk": SiteBulkResponse;
++  "POST /api/sites/{id}/reports": SiteReportCreateResponse;
+   "POST /api/speculation/rules": SpeculationRulesResponse;
+   "POST /api/submissions": SubmissionCreateResponse;
+   "POST /api/tags/merge": TagMutationResponse;
+diff --git a/apps/web-overlay/src/lib/site-report.ts b/apps/web-overlay/src/lib/site-report.ts
+index 8588b9cc5487fafc87c8c143d71ed7795690225d..9fc37ac80a96f2c145c632218d4007a0a2a41f87 100644
+--- a/apps/web-overlay/src/lib/site-report.ts
++++ b/apps/web-overlay/src/lib/site-report.ts
+@@ -71,7 +71,10 @@ export async function reportSiteIssue(input: SiteReportInput): Promise<SiteRepor
+   })
+   let data: { ok?: boolean; id?: string; success?: boolean; message?: string } | null = null
+   try {
+-    data = (await res.json()) as typeof data
++    // 不写 `as typeof data`：TS 7.0.2 下该写法会把 data 推成 never，
++    // 后面读 data.ok / data.message / data.id 全报 TS2339（c1da35bb 的
++    // web-typecheck 红灯根因，本地已用最小复现确认）；显式写出类型即可。
++    data = (await res.json()) as { ok?: boolean; id?: string; success?: boolean; message?: string } | null
+   } catch {
+     data = null
+   }
+diff --git a/packages/core/src/rest-responses.ts b/packages/core/src/rest-responses.ts
+index d97d694cf60dd74a40c6d91e5e86bc03233d4d9c..427fe7a555e1a408647f0d4aace73f8a255f86ae 100644
+--- a/packages/core/src/rest-responses.ts
++++ b/packages/core/src/rest-responses.ts
+@@ -1921,6 +1921,65 @@ export const AdminAiPricesResponse = z.looseObject({
+   legacyUnitPriceRmb: z.number().nullable(),
+ });
+ 
++/**
++ * 站点纠错上报与复核（升级第 10 条）。
++ *
++ * 形状以 apps/api/src/routes/site-reports.ts 的实现为准：上报成功只回
++ * { ok, id }（附录 B 冻结契约）；复核列表与流转回 { success, ... }。
++ * kinds/status/source 三个枚举与路由文件里的 SITE_REPORT_KINDS /
++ * SITE_REPORT_STATUSES / SITE_REPORT_SOURCES 同步——core 不能反向 import
++ * api，改动枚举时两边一起改；response-contracts 的真实响应校验会在
++ * 漂移时红。
++ */
++export const SiteReportKindEnum = z.enum([
++  "wrong-description",
++  "dead-link",
++  "wrong-category",
++  "wrong-pricing",
++  "other",
++]);
++
++export const SiteReportStatusEnum = z.enum(["open", "in_progress", "resolved", "rejected"]);
++
++export const SiteReportSourceEnum = z.enum(["site-detail", "search"]);
++
++/** POST /api/sites/{id}/reports：201 上报回执（附录 B 冻结契约）。 */
++export const SiteReportCreateResponse = z.looseObject({
++  ok: z.literal(true),
++  id: z.string(),
++});
++
++/** 复核列表里的单条上报（与路由 toReport 的返回形状一致）。 */
++export const SiteReportPayload = z.looseObject({
++  id: z.string(),
++  siteId: z.string(),
++  siteTitle: z.string().nullable(),
++  siteUrl: z.string().nullable(),
++  kinds: z.array(SiteReportKindEnum),
++  kindLabels: z.array(z.string()),
++  detail: z.string(),
++  contact: z.string().nullable(),
++  source: SiteReportSourceEnum,
++  status: SiteReportStatusEnum,
++  createdAt: z.number(),
++});
++
++/** GET /api/admin/site-reports：复核列表（分页壳）。 */
++export const SiteReportListResponse = z.looseObject({
++  success: z.literal(true),
++  items: z.array(SiteReportPayload),
++  total: z.number(),
++  limit: z.number(),
++  offset: z.number(),
++});
++
++/** PATCH /api/admin/site-reports/{id}：流转回执（只改状态，不动站点数据）。 */
++export const SiteReportReviewResponse = z.looseObject({
++  success: z.literal(true),
++  id: z.string(),
++  status: SiteReportStatusEnum,
++});
++
+ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
+   "GET /api/health": { schema: HealthResponse, name: "HealthResponse" },
+   "GET /api/search": { schema: SearchResponse, name: "SearchResponse" },
+@@ -2079,6 +2138,10 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
+   "DELETE /api/storage": { schema: StorageDeleteResponse, name: "StorageDeleteResponse" },
+   "POST /api/admin/audit/scan": { schema: SiteAuditScanResponse, name: "SiteAuditScanResponse" },
+   "POST /api/admin/audit/apply": { schema: SiteAuditApplyResponse, name: "SiteAuditApplyResponse" },
++  /* 站点纠错上报与复核（升级第 10 条）：上报匿名可报，复核走管理端 */
++  "POST /api/sites/{id}/reports": { schema: SiteReportCreateResponse, name: "SiteReportCreateResponse", status: "201" },
++  "GET /api/admin/site-reports": { schema: SiteReportListResponse, name: "SiteReportListResponse" },
++  "PATCH /api/admin/site-reports/{id}": { schema: SiteReportReviewResponse, name: "SiteReportReviewResponse" },
+   "DELETE /api/admin/client-errors": { schema: OkResponse, name: "OkResponse" },
+   "POST /api/warmup": { schema: WarmupResponse, name: "WarmupResponse" },
+ 

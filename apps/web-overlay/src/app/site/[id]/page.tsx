@@ -280,7 +280,7 @@ async function loadSiteContext(site: HubSite) {
 function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId: string | null | undefined): string | null {
   const id = (categoryId ?? '').trim()
   if (!id || !categories) return null
-  const category = categories.find((c) => c.id === id && c.enabled !== false)
+  const category = categories.find((c) => c.id === id && c.enabled !== false && !isHiddenCategory(c))
   return category ? categoryDisplayName(category, categories) : null
 }
 

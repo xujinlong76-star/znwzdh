@@ -45,7 +45,7 @@ describe('信任徽标真实证据与内部异常拦截（单7/单8 冻结口径
       expect(isInternalTrustAnomalyRepo(url)).toBe(true)
       const badges = resolveTrustBadges({
         url,
-        health: { ok: true, trend: 'stable', freshness: 'fresh' },
+        health: { ok: true, trend: 'stable', freshness: 'fresh', lastCheckedAt: Date.now() },
         popularity: { tier: 'T3', bandLabel: 'Top 1万 档', dataDate: '2026-12-21', stale: false },
       })
       expect(badges.some((b) => b.kind === 'popularity')).toBe(false)

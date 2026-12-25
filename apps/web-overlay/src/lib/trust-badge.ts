@@ -98,9 +98,13 @@ export function resolveTrustBadges(input: TrustBadgeInput): TrustBadgeItem[] {
   const anomaly = isInternalTrustAnomalyRepo(input.url)
   const compact = input.compact === true
 
-  // T1 存活证据：仅当最新巡检 ok === true 且未过期（stale/unchecked 不给正向标）
+  // T1 存活证据：仅当最新巡检 ok === true、有合法巡检时间戳且未过期（stale/unchecked/缺日期一律不发正向标，禁假绿）
   const h = input.health
-  if (h && h.ok === true && h.freshness !== 'stale') {
+  const hasCheckedAt =
+    typeof h?.lastCheckedAt === 'number' &&
+    Number.isFinite(h.lastCheckedAt) &&
+    h.lastCheckedAt > 0
+  if (h && h.ok === true && hasCheckedAt && h.freshness !== 'stale' && h.freshness !== 'unchecked') {
     const dateText = formatCheckedDate(h.lastCheckedAt)
     const dateSuffix = dateText ? `（最近巡检 ${dateText}）` : ''
     if (h.trend === 'stable') {

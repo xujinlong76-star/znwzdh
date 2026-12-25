@@ -152,9 +152,9 @@ export function SiteDecisionKit({
     : []
 
   const healthValue = decision
-    ? decision.health.ok === null
+    ? decision.health.ok === null || !decision.health.lastCheckedAt
       ? '尚未巡检'
-      : (healthState?.label ?? (decision.health.ok ? '可正常打开' : '暂时打不开'))
+      : (healthState?.label ?? '检测异常')
     : (healthState?.label ?? '暂时取不到')
   const healthStaleNote =
     decision?.health.freshness === 'stale' ? '巡检已过期，结果仅供参考' : null
@@ -175,14 +175,17 @@ export function SiteDecisionKit({
   const blockedAnomalyRepo = isInternalTrustAnomalyRepo(site.url)
   const trustBadgeInput = {
     url: site.url,
-    health: decision
-      ? {
-          ok: decision.health.ok,
-          trend: decision.health.trend,
-          freshness: decision.health.freshness,
-          lastCheckedAt: decision.health.lastCheckedAt,
-        }
-      : null,
+    health:
+      site.status === 'broken'
+        ? null
+        : decision
+          ? {
+              ok: decision.health.ok,
+              trend: decision.health.trend,
+              freshness: decision.health.freshness,
+              lastCheckedAt: decision.health.lastCheckedAt,
+            }
+          : null,
     popularity: decision?.popularity ?? null,
     verifiedFactCount,
     includeFactsCount: true,

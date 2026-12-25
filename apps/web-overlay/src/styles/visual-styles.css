@@ -274,6 +274,20 @@ html[data-visual-style="editorial"] [data-page-scope="site-detail"] :is(article,
   border-color: hsl(var(--border-strong) / 0.42);
 }
 
+/* 详情页子站悬停弹窗与移动抽屉：对齐 editorial / atelier 双风格（单34） */
+html[data-visual-style="editorial"] :is(.sl-popover, .sl-sheet) {
+  border-radius: 0 !important;
+  border-color: hsl(var(--border-strong));
+  background: hsl(var(--card));
+  box-shadow: none;
+}
+html[data-visual-style="atelier"] :is(.sl-popover, .sl-sheet) {
+  border-radius: 0 !important;
+  border-color: hsl(var(--border));
+  border-top: 2.5px solid hsl(var(--primary));
+  background: hsl(var(--card));
+}
+
 html[data-visual-style="editorial"] [data-visual-role="cat-header"] {
   border-top: 3px solid hsl(var(--foreground));
   border-bottom: 1.5px solid hsl(var(--foreground));

@@ -669,7 +669,7 @@ export function SiteDetailView({
 
   return (
     <Container as="main" id="main-content">
-      <div className="py-6 sm:py-10 max-w-4xl mx-auto space-y-8">
+      <div data-page-scope="site-detail" className="py-6 sm:py-10 max-w-4xl mx-auto space-y-8">
         {/* 面包屑：服务端渲染（可见 DOM 与 BreadcrumbList 同源） */}
         {breadcrumb}
 
@@ -701,7 +701,7 @@ export function SiteDetailView({
                   {site.title}
                 </h1>
                 <div className="flex flex-wrap items-center gap-2">
-                  {healthState && (
+                  {healthState && !(site.status === 'broken' && healthState.tone === 'ok') && (
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${healthPillClass(healthState)}`}
                       title={siteHealthTitle(site.health) ?? '服务端最新巡检结果'}

@@ -38,8 +38,10 @@ import {
 
 export const HOME_CACHE_TTL_MS = 60_000
 export const HOME_CACHE_SWR_MS = 300_000
+export const HOME_CACHE_STALE_IF_ERROR_MS = 30 * 60_000
+export const HOME_CACHE_FAIL_COOLDOWN_MS = 5_000
 export const HOME_CACHE_MAX_BYTES = 2_000_000
-export const HOME_CACHE_FILL_TIMEOUT_MS = 6_000
+export const HOME_CACHE_FILL_TIMEOUT_MS = 12_000
 export const HOME_CACHE_FILL_HEADER = 'x-navhub-home-cache-fill'
 export const HOME_CACHE_FILL_NONCE_HEADER = 'x-navhub-fill-nonce'
 
@@ -81,6 +83,7 @@ interface HomeCacheSingleton {
   entry: CachedHomeEntry | null
   inflight: { generation: number; promise: Promise<CachedHomeEntry | null> } | null
   generation: number
+  failCooldownUntil: number
   fillToken: string
 }
 
@@ -99,6 +102,7 @@ function getSingleton(): HomeCacheSingleton {
       entry: null,
       inflight: null,
       generation: 1,
+      failCooldownUntil: 0,
       fillToken: randomHexToken(16),
     }
   }
@@ -160,7 +164,12 @@ export function classifyHomeCacheRequest(
     req.headers.get('authorization') ||
     req.headers.get('proxy-authorization') ||
     req.headers.get('x-navhub-subject') ||
-    req.headers.get('x-navhub-internal-token')
+    req.headers.get('x-navhub-internal-token') ||
+    req.headers.get('x-navhub-session') ||
+    req.headers.get('x-forwarded-user') ||
+    req.headers.get('x-auth-request-user') ||
+    req.headers.get('x-auth-request-email') ||
+    req.headers.get('cf-access-authenticated-user-email')
   ) {
     return { eligible: false, reason: 'auth' }
   }
@@ -170,17 +179,27 @@ export function classifyHomeCacheRequest(
     req.headers.get('next-router-prefetch') ||
     req.headers.get('next-router-segment-prefetch') ||
     req.headers.get('next-action') ||
+    req.headers.get('next-url') ||
     req.headers.get('x-nextjs-data') ||
-    req.headers.get('x-middleware-subrequest')
+    req.headers.get('x-middleware-subrequest') ||
+    req.headers.get('x-middleware-invoke')
   ) {
     return { eligible: false, reason: 'rsc' }
   }
   return { eligible: true }
 }
 
-/** 给旁路（Cookie/登录/个性化/RSC 等）响应补齐防串缓存头。 */
+/** 给旁路或回环失败兜底响应补齐防串/禁缓存头。 */
 export function applyHomeCacheBypassHeaders(response: NextResponse): NextResponse {
   response.headers.set('X-Home-Cache', 'BYPASS')
+  response.headers.set('Cache-Control', HOME_CACHE_BYPASS_CC)
+  response.headers.set('Vary', HOME_CACHE_VARY)
+  return response
+}
+
+/** 回环填充失败/降级兜底头：private, no-store 防止浏览器或代理固化残缺/降级响应。 */
+export function applyHomeCacheErrorBypassHeaders(response: NextResponse): NextResponse {
+  response.headers.set('X-Home-Cache', 'BYPASS-FILL-ERROR')
   response.headers.set('Cache-Control', HOME_CACHE_BYPASS_CC)
   response.headers.set('Vary', HOME_CACHE_VARY)
   return response
@@ -218,6 +237,7 @@ export function invalidateHomeAnonymousCache(): void {
   s.generation += 1
   s.entry = null
   s.inflight = null
+  s.failCooldownUntil = 0
 }
 
 /** 测试隔离专用：清空缓存与在途状态。 */
@@ -225,10 +245,22 @@ export function resetHomeAnonymousCacheForTests(): void {
   invalidateHomeAnonymousCache()
 }
 
+/** 测试只读探针：验证单槽有界内存与无悬空 inflight。 */
+export function getHomeCacheStatsForTests() {
+  const s = getSingleton()
+  return {
+    hasEntry: s.entry !== null,
+    byteLength: s.entry?.byteLength ?? 0,
+    inflightActive: s.inflight !== null,
+    generation: s.generation,
+    failCooldownUntil: s.failCooldownUntil,
+  }
+}
+
 /** 构建与 next.config.js 同口径的基础安全头 + 每请求 nonce CSP。 */
 function buildStampedHeaders(
   ageSec: number,
-  cacheState: 'HIT' | 'STALE' | 'MISS',
+  cacheState: 'HIT' | 'STALE' | 'STALE-ERROR' | 'MISS',
   requestNonce: string,
   env: Record<string, string | undefined>,
 ): Headers {
@@ -277,11 +309,14 @@ function buildStampedHeaders(
 function makeStampedResponse(
   entry: CachedHomeEntry,
   req: NextRequest,
-  cacheState: 'HIT' | 'STALE' | 'MISS',
+  cacheState: 'HIT' | 'STALE' | 'STALE-ERROR' | 'MISS',
   now: number,
   env: Record<string, string | undefined>,
 ): NextResponse {
-  const requestNonce = btoa(crypto.randomUUID())
+  let requestNonce = btoa(crypto.randomUUID())
+  while (requestNonce === entry.templateNonce) {
+    requestNonce = btoa(crypto.randomUUID())
+  }
   const ageSec = (now - entry.createdAt) / 1000
   const headers = buildStampedHeaders(ageSec, cacheState, requestNonce, env)
   if (req.method === 'HEAD') {
@@ -294,10 +329,15 @@ function makeStampedResponse(
 function startFill(
   fill: () => Promise<HomeCacheFillResult | null>,
   nowFn: () => number,
+  failCooldownMs: number,
 ): Promise<CachedHomeEntry | null> {
   const s = getSingleton()
   if (s.inflight && s.inflight.generation === s.generation) {
     return s.inflight.promise
+  }
+  const now = nowFn()
+  if (now < s.failCooldownUntil) {
+    return Promise.resolve(null)
   }
   const gen = s.generation
   const clear = (ref: { generation: number; promise: Promise<CachedHomeEntry | null> }) => {
@@ -306,7 +346,10 @@ function startFill(
   const promise = (async (): Promise<CachedHomeEntry | null> => {
     try {
       const res = await fill()
-      if (!res || !isCacheableHomeResponse(res)) return null
+      if (!res || !isCacheableHomeResponse(res)) {
+        if (s.generation === gen) s.failCooldownUntil = nowFn() + failCooldownMs
+        return null
+      }
       // 失效竞态保护：若填充期间发生写侧失效，丢弃本次结果，绝不回写旧快照。
       if (s.generation !== gen) return null
       const entry: CachedHomeEntry = {
@@ -317,8 +360,10 @@ function startFill(
         byteLength: new TextEncoder().encode(res.html).byteLength,
       }
       s.entry = entry
+      s.failCooldownUntil = 0
       return entry
     } catch {
+      if (s.generation === gen) s.failCooldownUntil = nowFn() + failCooldownMs
       return null
     }
   })()
@@ -332,8 +377,9 @@ function startFill(
  * 尝试从匿名模板缓存响应首页请求。
  * - 不符合匿名资格返回 null（调用方须走旁路响应并加 BYPASS 头）；
  * - Fresh 命中返回 HIT + 每请求新 nonce；
- * - SWR 窗口命中返回 STALE + 每请求新 nonce，并异步 single-flight 刷新；
- * - 冷启/超窗执行 single-flight 填充，成功返回 MISS + 新 nonce，失败返回 null（fail-open）。
+ * - SWR 窗口命中返回 STALE + 每请求新 nonce，并异步 single-flight 刷新（受失败冷却保护）；
+ * - 冷启/超窗执行 single-flight 填充：成功返回 MISS + 新 nonce；失败且存在有界
+ *   stale-if-error 窗口内非降级快照则返回 STALE-ERROR + 新 nonce（抗雪崩）；否则 fail-open 返回 null。
  */
 export async function tryServeHomeFromAnonymousCache(
   req: NextRequest,
@@ -342,6 +388,8 @@ export async function tryServeHomeFromAnonymousCache(
     now?: number
     ttlMs?: number
     swrMs?: number
+    staleIfErrorMs?: number
+    failCooldownMs?: number
     env?: Record<string, string | undefined>
   } = {},
 ): Promise<NextResponse | null> {
@@ -353,6 +401,8 @@ export async function tryServeHomeFromAnonymousCache(
   const nowFn = () => options.now ?? Date.now()
   const ttlMs = options.ttlMs ?? HOME_CACHE_TTL_MS
   const swrMs = options.swrMs ?? HOME_CACHE_SWR_MS
+  const staleIfErrorMs = options.staleIfErrorMs ?? HOME_CACHE_STALE_IF_ERROR_MS
+  const failCooldownMs = options.failCooldownMs ?? HOME_CACHE_FAIL_COOLDOWN_MS
   const s = getSingleton()
   const entry = s.entry
 
@@ -362,15 +412,18 @@ export async function tryServeHomeFromAnonymousCache(
       return makeStampedResponse(entry, req, 'HIT', now, env)
     }
     if (age <= ttlMs + swrMs) {
-      // SWR：先吐重签后的旧快照，后台 single-flight 异步刷新。
-      void startFill(fill, nowFn)
+      // SWR：先吐重签后的旧快照，后台 single-flight 异步刷新（失败冷却防重试风暴）。
+      void startFill(fill, nowFn, failCooldownMs)
       return makeStampedResponse(entry, req, 'STALE', now, env)
     }
   }
 
-  const filled = await startFill(fill, nowFn)
-  if (!filled) return null
-  return makeStampedResponse(filled, req, 'MISS', now, env)
+  const filled = await startFill(fill, nowFn, failCooldownMs)
+  if (filled) return makeStampedResponse(filled, req, 'MISS', now, env)
+  if (entry && now - entry.createdAt <= ttlMs + swrMs + staleIfErrorMs) {
+    return makeStampedResponse(entry, req, 'STALE-ERROR', now, env)
+  }
+  return null
 }
 
 /** 构造仅允许本机回环的首页填充 URL（严禁透传用户 Host 头，防 SSRF/缓存投毒）。 */

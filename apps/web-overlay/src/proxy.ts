@@ -14,6 +14,7 @@ import {
 } from '@/lib/csp-policy'
 import {
   applyHomeCacheBypassHeaders,
+  applyHomeCacheErrorBypassHeaders,
   classifyHomeCacheRequest,
   fetchLoopbackHomeFill,
   HOME_CACHE_FILL_HEADER,
@@ -260,10 +261,7 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
         },
         csp,
       )
-      fallback.headers.set('X-Home-Cache', 'BYPASS-FILL-ERROR')
-      fallback.headers.set('Cache-Control', 'private, no-cache, must-revalidate')
-      fallback.headers.set('Vary', 'Cookie, Authorization, RSC, Next-Router-State-Tree')
-      return fallback
+      return applyHomeCacheErrorBypassHeaders(fallback)
     }
     const passThrough = applyCspNonce(
       req,

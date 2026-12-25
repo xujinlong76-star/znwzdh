@@ -9,7 +9,14 @@ import { siteOrigin } from '@/lib/seo/origin'
 import { buildLlmsTxt } from '@/lib/seo/llms-txt'
 
 export async function GET() {
-  const origin = await siteOrigin()
+  // siteOrigin() 在生产配置非法/非公网时抛错，须收敛为既有 404 口径，
+  // 不裸奔成未捕获 500（与文件头「origin 不可得时返回 404」一致）。
+  let origin: string | null = null
+  try {
+    origin = await siteOrigin()
+  } catch {
+    console.error('[llms.txt] origin rejected: invalid or non-public NAVHUB_SITE_URL')
+  }
   if (!origin) {
     return new Response('site origin not configured', {
       status: 404,

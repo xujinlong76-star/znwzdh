@@ -61,7 +61,16 @@ const AI_TRAINING_AGENTS = [
 ]
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  const origin = await siteOrigin()
+  // origin 解析必须在 try 内：生产 NAVHUB_SITE_URL 非公网/格式非法时
+  // siteOrigin() 会抛错，裸奔会让 robots.txt 回 500——搜索引擎对
+  // robots 5xx 按「暂时全站禁抓」假设，远比缺 sitemap 字段严重。
+  // 抛错时降级为不带 sitemap 的 rules（与 origin 不可得同口径）。
+  let origin: string | null = null
+  try {
+    origin = await siteOrigin()
+  } catch {
+    console.error('[robots] origin rejected: invalid or non-public NAVHUB_SITE_URL')
+  }
 
   return {
     rules: [

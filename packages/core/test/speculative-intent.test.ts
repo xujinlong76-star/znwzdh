@@ -32,6 +32,25 @@ describe("tryParseSemver", () => {
     expect(tryParseSemver("1.2.3-alpha vs 1.2.3")?.copyValue).toContain("<");
   });
 
+  it("预发布逐段比较（semver §11）：数字段按数值、数字 < 字母、短者更低", () => {
+    expect(tryParseSemver("1.2.3-alpha.2 vs 1.2.3-alpha.10")?.copyValue).toContain("<");
+    expect(tryParseSemver("1.2.3-alpha.10 vs 1.2.3-alpha.2")?.copyValue).toContain(">");
+    expect(tryParseSemver("1.2.3-alpha vs 1.2.3-alpha.1")?.copyValue).toContain("<");
+    expect(tryParseSemver("1.2.3-alpha.1 vs 1.2.3-alpha.beta")?.copyValue).toContain("<");
+    expect(tryParseSemver("1.2.3-beta.2 vs 1.2.3-beta.11")?.copyValue).toContain("<");
+    expect(tryParseSemver("1.2.3-rc.1 vs 1.2.3")?.copyValue).toContain("<");
+  });
+
+  it("范围判定预发布门控：基准无预发布时预发布目标不满足", () => {
+    expect(tryParseSemver("^1.2.3 vs 1.2.3-alpha")?.copyValue).toBe("false");
+    expect(tryParseSemver("^1.2.3 vs 1.3.0-alpha")?.copyValue).toBe("false");
+    expect(tryParseSemver("~1.2.3 vs 1.2.3-alpha")?.copyValue).toBe("false");
+    expect(tryParseSemver("^0.0.3 vs 0.0.3-alpha")?.copyValue).toBe("false");
+    expect(tryParseSemver("^1.2.3-alpha vs 1.2.3-beta")?.copyValue).toBe("true");
+    expect(tryParseSemver("^1.2.3-alpha vs 1.2.3")?.copyValue).toBe("true");
+    expect(tryParseSemver("~1.2.3-alpha vs 1.2.3")?.copyValue).toBe("true");
+  });
+
   it("caret 范围：0.x 的特殊规则", () => {
     expect(tryParseSemver("^1.2.3 vs 1.5.0")?.copyValue).toBe("true");
     expect(tryParseSemver("^1.2.3 vs 2.0.0")?.copyValue).toBe("false");

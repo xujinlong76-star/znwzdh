@@ -1011,6 +1011,29 @@ export async function migrateFacetSummaryIndexes(db: MigrationDb): Promise<void>
   await execSql(db, SITES_ELIG_COVER_INDEX_DDL);
 }
 
+/**
+ * 3 条 DB 独有性能索引补登记（2026-12-25 W954，源事实见
+ * deliverables/storage/SQLite索引清理复核-1225.md 第三节）。
+ *
+ * 这三条此前只存在于存量库、无源码声明，新库或重建库会缺失：
+ * - idx_categories_parent_sort：categories(parent_id, sort)，分类子树排序；
+ * - idx_sites_cat_status：sites(category_id, status)，W884/W896 Q02/Q06 改走它；
+ * - idx_sites_browse_covering：sites(deleted_at, popularity_score DESC, sort ASC,
+ *   trend_score DESC, id ASC)，默认列表驱动索引。
+ * 前两条同时写进 driver.ts 双方言 DDL；本函数在 migrateColumns 之后每次启动
+ * 幂等补建三条（idx_sites_browse_covering 依赖 deleted_at/popularity_score/
+ * trend_score 新列，不能进 DDL 首段，与 sites_browse_idx_v2 同理）。
+ */
+export const DB_ONLY_PERFORMANCE_INDEX_DDL = [
+  "CREATE INDEX IF NOT EXISTS idx_categories_parent_sort ON categories(parent_id, sort)",
+  "CREATE INDEX IF NOT EXISTS idx_sites_cat_status ON sites(category_id, status)",
+  "CREATE INDEX IF NOT EXISTS idx_sites_browse_covering ON sites(deleted_at, popularity_score DESC, sort ASC, trend_score DESC, id ASC)",
+] as const;
+
+export async function migrateDbOnlyPerformanceIndexes(db: MigrationDb): Promise<void> {
+  for (const sqlText of DB_ONLY_PERFORMANCE_INDEX_DDL) await execSql(db, sqlText);
+}
+
 /** 补建 site_reports / submission_reviews（存量库追加过 DDL 的救场迁移）。 */
 export async function migrateSiteReportsAndReviews(db: MigrationDb): Promise<void> {
   for (const sqlText of SITE_REPORTS_AND_REVIEWS_DDL) await execSql(db, sqlText);

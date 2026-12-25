@@ -37,6 +37,7 @@ export const categories = sqliteTable("categories", {
 }, (t) => [
   index("categories_anchor_idx").on(t.anchor),
   index("categories_parent_idx").on(t.parentId),
+  index("idx_categories_parent_sort").on(t.parentId, t.sort),
 ]);
 
 export const sites = sqliteTable("sites", {
@@ -116,6 +117,8 @@ export const sites = sqliteTable("sites", {
   // sites_slug_idx 是部分唯一索引（WHERE slug IS NOT NULL，含软删行），
   // 由 migrateSiteSlugs 在回填后创建，不在此声明（drizzle 声明无 DDL 背书会误导）。
   index("sites_category_idx").on(t.categoryId),
+  index("idx_sites_cat_status").on(t.categoryId, t.status),
+  index("idx_sites_browse_covering").on(t.deletedAt, t.popularityScore, t.sort, t.trendScore, t.id),
   // P0-3（2026-11-27）：category_id OR sub_category_id 的 OR 谓词里，sub_category_id
   // 此前无索引 → 仪表板分类分布与插件占用检查全表扫（117ms/次，随库线性恶化）。
   index("sites_sub_category_idx").on(t.subCategoryId),
@@ -1155,4 +1158,3 @@ export const schema = {
   // better-auth 核心四表（导出别名 ba*；键名保持官方单数模型名，避免与复数 users/sessions 冲突）
   baUser, baSession, baAccount, baVerification,
 };
-

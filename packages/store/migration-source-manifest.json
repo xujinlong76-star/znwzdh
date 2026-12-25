@@ -46,9 +46,9 @@
     "20261224_hover_seo_fields"
   ],
   "sourceFiles": {
-    "packages/store/src/driver.ts": "76dc90475d593df9ef3a57efeef7bf34122d7ee25c30b910a1a7581d52455cc4",
+    "packages/store/src/driver.ts": "d64f817cc695c47debbbfa98818053076df0ca4414ef9282b5f5de388b0d1d5c",
     "packages/store/src/jobs-schema.ts": "f70ed6aeb2247f4bcb0395bf77b84085d219aa472ff9dc4c13d8429b511e8d71",
-    "packages/store/src/migrate.ts": "1a36756eaad7a60a82b85eab487984be7ccce491533912c9ed3896ab94d842ae",
+    "packages/store/src/migrate.ts": "2d405e382d1787c300894735cde4347c28053ab6acddc43a60f41729ce8303eb",
     "packages/store/src/migrations/category-audit-20261202-data.ts": "0523b9397427b75f01779fc7882493c2f7258d53240c46a051636065fc760ff7",
     "packages/store/src/migrations/category-audit-20261202.ts": "0223b9e4c3228ac0d0b7fef653b761893ec00546f0233d619fb2a7b4a46a7ea0",
     "packages/store/src/migrations/category-tree-restructure-data.ts": "a1bab31932d918dd93148c2a857cc914182d32554a569b228d362ee3f5849d38",
@@ -57,7 +57,8 @@
     "packages/store/src/migrations/drop-useless-20261211.ts": "f2c7dc49ff686a230a059296fcb7fa5403ddd0f1f2c8929b1d299e98fc127de2",
     "packages/store/src/migrations/events-null-site-idempotency.ts": "9bd1acf8e8d28880c4f48199478fdb235b8126e3061e641a17c62327af5613db",
     "packages/store/src/migrations/events-replay.ts": "06174929bfbc7f8fc941c80582ab5cf81f84f916a8839d9034a5d3fd313fa89a",
-    "packages/store/src/migrations/hover-seo-fields.ts": "8d3207ee7539b74a51d83986495f8f938d08b53bd9ee08394832da5ec7fc158c",
+    "packages/store/src/migrations/hover-seo-copy-1224.json": "63455b2489ae8cd0692ea6cf0d981b6627652d6dfc56c7f5b6b6b2dbd9526ccd",
+    "packages/store/src/migrations/hover-seo-fields.ts": "15476ae442a2e54bcb3cd1d72d8df6b2b3dab1d9485f4b309bd7c438d5a09495",
     "packages/store/src/migrations/jobs-indexes.ts": "c86dc81571ab71f37cabc05a549d5509364155651748dfa275a8cccb7cd7e908",
     "packages/store/src/migrations/lang-to-language.ts": "26eda344a95cb429a3828142a051f80b94fb989a0570cd6f9e50a4843a01669c",
     "packages/store/src/migrations/legacy-token-expiry.ts": "9b36f94aba55619d467e4e1b90a4d0a7a679e69faa89fb0bd6f1372446828781",

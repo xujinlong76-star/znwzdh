@@ -56,8 +56,25 @@ describe('auth 四页：去 CSR bailout，预渲染直出表单', () => {
     expect(src).toContain('<form')
     expect(src).toContain('/api/hub/account/reset-password')
     expect(src.indexOf('handleSubmit')).toBeGreaterThan(-1)
-    expect(src.indexOf('window.location.search')).toBeGreaterThan(src.indexOf('handleSubmit'))
+    // 真 token 只在提交 handler 内现读（挂载 effect 只读存在性，见下条）：
+    // handler 之后的 window.location.search 即提交现读点
+    expect(src.lastIndexOf('window.location.search')).toBeGreaterThan(src.indexOf('handleSubmit'))
     expect(src).toContain('export default function ResetPasswordPage()')
+  })
+
+  it('reset-password 缺 token 警告条与禁用走 hasToken 三态，无悬空 token 引用', () => {
+    const src = page('reset-password')
+    // 警告条文案保留（防删警告条蒙混过关，6061）
+    expect(src).toContain('缺少重置令牌，请通过邮件中的链接进入本页面')
+    // token 存在性进三态 state：null=未挂载（SSR 首屏无假警告/不禁用）、
+    // false=挂载后确认缺 token（警告+禁用）、true=有 token
+    expect(src).toMatch(/const \[hasToken, setHasToken\] = useState<boolean \| null>\(null\)/)
+    expect(src).toContain('hasToken === false')
+    // render 期不得再引用未声明的 token（f9436c72 悬空引用四处，TS2304）：
+    // 警告条与三处 disabled 一律改走 hasToken
+    expect(src).not.toContain('{!token')
+    expect(src).not.toContain('disabled={isLoading || !token}')
+    expect(src).not.toMatch(/!token\b/)
   })
 
   it('verify-email 直出验证中卡，started 防重与缺 token 文案不变', () => {

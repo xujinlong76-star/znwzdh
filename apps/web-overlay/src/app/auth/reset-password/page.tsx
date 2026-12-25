@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -25,7 +25,8 @@ import { describeAuthFailure } from '@/lib/auth-error-message'
  * 令牌一次性消费，成功后引导登录。
  */
 // 重置密码表单：校验 8 位以上与两次一致后提交 token 与新密码。
-// token 在提交 handler 内现读，避免整页 CSR bailout 使预渲染只剩空壳。
+// token 本体在提交 handler 内现读、存在性挂载后进 hasToken 三态，
+// 避免整页 CSR bailout 使预渲染只剩空壳（6061 悬空引用修复）。
 export default function ResetPasswordPage() {
   const router = useRouter()
 
@@ -34,6 +35,13 @@ export default function ResetPasswordPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  // token 存在性三态：null=未挂载（SSR 首屏表单直出、无假警告、不禁用）、
+  // false=挂载后确认缺 token（警告条+禁用）、true=有 token。token 本体不进 state/HTML。
+  const [hasToken, setHasToken] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    setHasToken(Boolean(new URLSearchParams(window.location.search).get('token')))
+  }, [])
 
   // 校验后提交重置请求，成功 1.8 秒后跳登录页
   const handleSubmit = async (e: React.FormEvent) => {
@@ -98,7 +106,7 @@ export default function ResetPasswordPage() {
     </div>
             </div>
           )}
-          {!token && !successMessage && (
+          {hasToken === false && !successMessage && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs leading-snug">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="flex-1">缺少重置令牌，请通过邮件中的链接进入本页面</div>
@@ -117,7 +125,7 @@ export default function ResetPasswordPage() {
                 placeholder="至少 8 个字符"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading || !token}
+                disabled={isLoading || hasToken === false}
                 className="h-9 text-xs"
                 autoComplete="new-password"
               />
@@ -133,12 +141,12 @@ export default function ResetPasswordPage() {
                 placeholder="再次输入新密码"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                disabled={isLoading || !token}
+                disabled={isLoading || hasToken === false}
                 className="h-9 text-xs"
                 autoComplete="new-password"
               />
             </div>
-            <Button type="submit" className="w-full h-9 text-xs font-medium" disabled={isLoading || !token}>
+            <Button type="submit" className="w-full h-9 text-xs font-medium" disabled={isLoading || hasToken === false}>
               {isLoading ? (
                 <>
                   <Icons.spinner className="mr-2 h-3.5 w-3.5 animate-spin" />

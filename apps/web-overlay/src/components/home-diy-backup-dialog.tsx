@@ -10,7 +10,8 @@
  * 三种能力一应俱全：
  *   1. 明文 JSON：复制 / 下载 / 选文件导入 / 粘贴导入，外加免登 URL-Hash 分享链接；
  *   2. 零知识 E2EE：PBKDF2(600k) 包裹数据密钥的 AES-256-GCM v2 信封密文复制 / 下载 / 解密还原（导入兼容 v1 旧包）；
- *   3. 中枢云端金库：端侧加密后直传，新设备同主密码一键拉取。
+ *   3. 中枢云端金库：端侧加密后直传，新设备登录同一账号 + 同主密码手动拉取
+ *      （未登录按本机 anonId 分槽，换设备查无备份，见 vault-copy VAULT_ANON_WARNING）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -31,6 +32,8 @@ import {
 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
+  VAULT_ANON_WARNING,
+  VAULT_CROSS_DEVICE_HINT,
   VAULT_REBUILD_ACTION_LABEL,
   VAULT_REBUILD_FIRST_VERSION,
   VAULT_REBUILD_VERSION_COPY,
@@ -79,6 +82,7 @@ import {
 import { trackVaultEvent, type VaultResultCode } from '@/lib/navhub-api/governance';
 import { newRequestGate, settleLatest } from '@/lib/latest-request'
 import { cn } from '@/lib/utils'
+import { isLoggedIn } from '@/lib/identity'
 
 interface HomeDIYBackupDialogProps {
   open: boolean
@@ -174,6 +178,8 @@ export function HomeDIYBackupDialog({
    */
   const [vaultPushRefusal, setVaultPushRefusal] = useState<VaultPushRefusalReason | null>(null)
   const [importJsonText, setImportJsonText] = useState('')
+  /** 登录态只在客户端可知（localStorage）；null=未判定，不先闪未登录警示 */
+  const [vaultLoggedIn, setVaultLoggedIn] = useState<boolean | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const passphraseInputRef = useRef<HTMLInputElement>(null)
 
@@ -227,6 +233,7 @@ export function HomeDIYBackupDialog({
   // 重开面板或切 tab：上一次拉取的失败提示已经过期，不能挂在新上下文里
   useEffect(() => {
     setVaultPullFailure(null)
+    if (open) setVaultLoggedIn(isLoggedIn())
   }, [open, backupTab])
 
   /**
@@ -661,7 +668,7 @@ export function HomeDIYBackupDialog({
       ? '正在从云端拉取并逐条还原，完成前同步与删除不可用。'
       : isSyncingCloud
         ? '正在与云端同步或对表，完成前拉取与删除不可用。'
-        : '端侧加密后直传中枢存储，服务端零知识（无法获知内容）。新设备输入相同主密码即可一键拉取还原。'
+        : VAULT_CROSS_DEVICE_HINT
   const cloudAbsentHint = cloudVaultKnownAbsent
     ? '云端暂无备份：设置主密码后点「加密同步至云端」建立第一份，之后这里会出现删除入口。'
     : cloudVaultMeta === null
@@ -824,6 +831,14 @@ export function HomeDIYBackupDialog({
               <p id="cloud-action-hint" className="text-[11px] text-muted-foreground leading-relaxed">
                 {cloudActionHint}
               </p>
+              {vaultLoggedIn === false ? (
+                <p
+                  role="note"
+                  className="rounded-lg border border-amber-500/35 bg-amber-500/5 p-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400"
+                >
+                  {VAULT_ANON_WARNING}
+                </p>
+              ) : null}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-0.5">
                 <Button
                   size="sm"

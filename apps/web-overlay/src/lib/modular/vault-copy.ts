@@ -17,6 +17,19 @@ export const VAULT_REBUILD_VERSION_COPY = `重建后云端会重新计版，第�
 
 export const VAULT_REBUILD_ACTION_LABEL = `以本机排版重建（第一版是 v${VAULT_REBUILD_FIRST_VERSION}）`
 
+/**
+ * 跨设备前提（5404 ISSUE-1）：金库按 identity 分槽，登录用 userId、未登录用
+ * 本机 anonId（lib/identity.ts getIdentity）。未登录推送后换设备必然是另一个
+ * anonId，同主密码也查无备份——主密码只负责解密，不负责定位金库。
+ * 文案必须把「登录同一账号」与「手动同步」说在推送之前，且不得承诺自动同步。
+ */
+export const VAULT_CROSS_DEVICE_HINT =
+  '端侧加密后直传中枢存储，服务端零知识（无法获知内容）。跨设备拉取须在新设备登录同一账号，再输入相同主密码手动拉取；改排版不会自动同步，需手动点「加密同步至云端」。'
+
+/** 未登录警示：不禁用同步（同设备 anon 金库仍可拉取/删除），但先说清换设备查不到。 */
+export const VAULT_ANON_WARNING =
+  '当前未登录：这份备份只绑本机匿名身份，换设备或清浏览器数据后，输入相同主密码也查不到。先登录同一账号再同步，才能跨设备拉取；未登录时请另下载 .enc.json 本机备份。'
+
 interface CloudVaultMetaLike {
   hasCloudVault: boolean
   updatedAt?: number
@@ -91,7 +104,7 @@ export function cloudPullFailureNotice(code: VaultResultCode | undefined): Cloud
     return {
       title: '云端确实没有备份',
       description:
-        '该身份在云端还没有成功同步过的金库，或那份备份已被删除。输入主密码后点「加密同步至云端」建立第一份；这一步会先与云端对表再写入。',
+        '该身份在云端还没有成功同步过的金库，或那份备份已被删除。请确认已登录与同步时同一账号：未登录时同步的备份只绑原设备的匿名身份，换设备同主密码也查不到，需回原设备登录后重新同步。输入主密码后点「加密同步至云端」建立第一份；这一步会先与云端对表再写入。',
       action: 'create-first',
       actionLabel: '加密同步至云端',
     }

@@ -120,8 +120,17 @@ export function shardLastmod(entries: MetadataRoute.Sitemap): Date | null {
   return max
 }
 
+/**
+ * XML 1.0 非法字符：C0 控制符（换行/制表符保留）、孤代理、FFFE/FFFF。
+ * URL 含一条脏值即可让整片 sitemap 解析失败；与视频 sitemap/feed
+ * （lib/video-seo.ts）同口径，合法代理对保留。
+ */
+const INVALID_XML_CHARS =
+  /([\uD800-\uDBFF][\uDC00-\uDFFF])|[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/g
+
 function escapeXml(value: string): string {
   return value
+    .replace(INVALID_XML_CHARS, (_match, pair: string | undefined) => pair ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

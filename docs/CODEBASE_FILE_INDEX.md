@@ -2975,7 +2975,7 @@
 | `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 370 |
 | `apps/web-overlay/src/lib/seo/sitemap-failure.ts` | 55 |
 | `apps/web-overlay/src/lib/seo/sitemap-server.ts` | 308 |
-| `apps/web-overlay/src/lib/seo/sitemap-shards.ts` | 162 |
+| `apps/web-overlay/src/lib/seo/sitemap-shards.ts` | 171 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
@@ -3104,7 +3104,7 @@
 | `apps/web-overlay/src/lib/video-recommendation.ts` | 255 |
 | `apps/web-overlay/src/lib/video-scoring.ts` | 140 |
 | `apps/web-overlay/src/lib/video-search-index.ts` | 337 |
-| `apps/web-overlay/src/lib/video-seo.ts` | 854 |
+| `apps/web-overlay/src/lib/video-seo.ts` | 865 |
 | `apps/web-overlay/src/lib/video-sitemap-server.ts` | 72 |
 | `apps/web-overlay/src/lib/video-slide-detector.ts` | 178 |
 | `apps/web-overlay/src/lib/video-spaced-repetition.ts` | 125 |
@@ -4088,7 +4088,7 @@
 | `apps/web-overlay/test/video-search-fullcatalog.test.ts` | 56 |
 | `apps/web-overlay/test/video-shrink-confirm.test.ts` | 232 |
 | `apps/web-overlay/test/video-shrink-parity.test.ts` | 160 |
-| `apps/web-overlay/test/video-sitemap-honesty.test.ts` | 122 |
+| `apps/web-overlay/test/video-sitemap-honesty.test.ts` | 149 |
 | `apps/web-overlay/test/video-sitemap-origin-guard.test.ts` | 24 |
 | `apps/web-overlay/test/video-subcategory-router.test.ts` | 163 |
 | `apps/web-overlay/test/video-super-evolution.test.ts` | 342 |

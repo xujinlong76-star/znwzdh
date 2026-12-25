@@ -22,7 +22,7 @@ import {
   sortSubLinks,
   SUB_LINK_TEMPLATE_TITLES,
 } from '@/lib/site-sub-links'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { JsonLd } from '@/components/json-ld'
 import { loadNowMs, pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
@@ -458,10 +458,10 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
 
   // WebPage JSON-LD（#844）：页面实体 + 真实 datePublished/dateModified，
   // 与 sitemap lastModified 同源（site.updatedAt）。origin 只走
-  // configuredSiteOrigin（与 Breadcrumbs 同口径，缺配置不输出，
+  // tryConfiguredSiteOrigin（与 Breadcrumbs 同口径，缺配置/非公网不输出，
   // 绝不读 headers 把详情页拖出 ISR）；取数失败（site=null）不输出，
   // 降级壳是 noindex，给它盖结构化数据只会污染索引信号。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   // JSON-LD description 与 meta 同口径传 brokenSummary（2026-12-24 复核
   // 存量不一致同批小修）：broken 站结构化数据摘要同样明示已失效。
   const ldBrokenNotice = site

@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { getFileContent } from '@/lib/github'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { readSiteSettings } from '@/lib/site-config-source'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { FALLBACK_BRAND, normalizeBrandName } from '@/lib/brand'
 
 export { FALLBACK_BRAND, normalizeBrandName, sanitizeBrandText } from '@/lib/brand'
@@ -126,7 +126,7 @@ export async function pageShareMetadata(input: {
   // `http://localhost:3000` —— 于是分享图被烤成别人机器上的地址。
   // 对 `revalidate` 的路由这只是一个周期内的降级，对 `revalidate=false` 的静态路由
   // 是永久快照（实测 /algorithms 三连 HIT，地址纹丝不动），所以这里宁可不给图。
-  const shareImage = configuredSiteOrigin() ? image : null
+  const shareImage = tryConfiguredSiteOrigin() ? image : null
   return {
     openGraph: {
       type: 'website',

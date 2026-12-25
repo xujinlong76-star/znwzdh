@@ -15,7 +15,7 @@ import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin
  * 避免维护两套迁移文件的漂移风险。drizzle-kit 仅用于类型生成与离线校验。
  */
 
-import type { Db, DbOrm, DbRow, Dialect, PgRunner, SqliteRunner } from "./driver-types.ts";
+import type { Db, Dialect } from "./driver-types.ts";
 export type { Db, DbOrm, DbRow, Dialect, PgRunner, SqliteRunner } from "./driver-types.ts";
 
 /**

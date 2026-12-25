@@ -1074,7 +1074,7 @@ export const dataVersion = sqliteTable("data_version", {
   version: integer("version").notNull().default(0),
 });
 
-import { baAccount, baSession, baUser, baVerification, betterAuthSchema } from "./schema-better-auth.ts";
+import { baAccount, baSession, baUser, baVerification, betterAuthSchema } from "./schema-better-auth-table.ts";
 export { baAccount, baSession, baUser, baVerification, betterAuthSchema };
 
 export const schema = {

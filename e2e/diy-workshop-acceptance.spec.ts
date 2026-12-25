@@ -290,10 +290,11 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
  * 列表；不改断言本身。（与 e2e/diy-layout.spec.ts 同款 helper）
  */
 async function expandAllSubgroups(page: Page, block: Locator) {
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 24; i++) {
     const btn = block.getByRole('button', { name: /展开全部/ }).first();
-    if ((await btn.count()) === 0) return;
+    if ((await btn.count()) === 0) break;
     const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
+    await btn.scrollIntoViewIfNeeded().catch(() => undefined);
     await btn.click({ timeout: 5_000 }).catch(() => undefined);
     // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
     // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
@@ -302,6 +303,12 @@ async function expandAllSubgroups(page: Page, block: Locator) {
       .toBeLessThan(beforeCount)
       .catch(() => undefined);
   }
+  // 渐进渲染期间按钮文字为「收起（已显示 X/Y）」；等其全部消失后再读卡片数量，
+  // 避免 1.2 在中途读到半截快照（与 e2e/diy-layout.spec.ts 同款）。
+  await expect
+    .poll(() => block.getByRole('button', { name: /已显示 \d+\/\d+/ }).count(), { timeout: 30_000 })
+    .toBe(0)
+    .catch(() => undefined);
 }
 
 /**

@@ -29,7 +29,7 @@ import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
 import { resolveSiteCardSignalsBatch, resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
-import { parseSitesListIds, parseSitesListPagination, parseStatusFilter } from "./sites-query.ts";
+import { parseSitesListIds, parseSitesListPagination, parseStatusFilter } from "../sites-query.ts";
 
 // 注册站点路由：站点 CRUD、详情、搜索与可见性（读公开，写需 write）
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {

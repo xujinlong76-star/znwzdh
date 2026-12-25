@@ -193,9 +193,30 @@ export async function probePage(opts) {
     out.error = `sitemap.xml HTTP ${sitemap.status}`;
     return out;
   }
+  let xml = sitemap.body;
+  if (xml.includes('<sitemapindex')) {
+    const shardUrls = [...xml.matchAll(/<sitemap>[\s\S]*?<loc>\s*([^<\s]+)\s*<\/loc>[\s\S]*?<\/sitemap>/g)]
+      .map((m) => m[1])
+      .filter(Boolean);
+    const urlBlocks = [];
+    for (const rawUrl of shardUrls) {
+      let target = rawUrl;
+      try {
+        const parsed = new URL(rawUrl);
+        target = `${opts.webBase}${parsed.pathname}${parsed.search}`;
+      } catch {
+        target = rawUrl.startsWith('/') ? `${opts.webBase}${rawUrl}` : rawUrl;
+      }
+      const sr = await fetchOnce(target, { timeoutMs: opts.timeoutMs });
+      if (sr.status === 200 && sr.body) {
+        for (const u of sr.body.matchAll(/<url>[\s\S]*?<\/url>/g)) urlBlocks.push(u[0]);
+      }
+    }
+    xml = `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urlBlocks.join('\n')}</urlset>`;
+  }
   const paths = [
     ...new Set(
-      sitemapEntries(sitemap.body)
+      sitemapEntries(xml)
         .map((e) => e.path)
         .filter((p) => p.startsWith('/site/')),
     ),

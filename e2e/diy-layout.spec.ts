@@ -497,7 +497,7 @@ async function enterDiyMode(page: Page) {
 async function expandAllSubgroups(page: Page, block: Locator) {
   for (let i = 0; i < 24; i++) {
     const btn = block.getByRole('button', { name: /展开全部/ }).first();
-    if ((await btn.count()) === 0) return;
+    if ((await btn.count()) === 0) break;
     const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
     await btn.scrollIntoViewIfNeeded().catch(() => undefined);
     await btn.click({ timeout: 5_000 }).catch(() => undefined);
@@ -508,6 +508,12 @@ async function expandAllSubgroups(page: Page, block: Locator) {
       .toBeLessThan(beforeCount)
       .catch(() => undefined);
   }
+  // 渐进渲染期间按钮文字为「收起（已显示 X/Y）」（navigation-category-section :819/:1916）；
+  // 等其全部消失后再读卡片数量，避免 1.2/3.3 在中途读到 16/120 张的半截快照。
+  await expect
+    .poll(() => block.getByRole('button', { name: /已显示 \d+\/\d+/ }).count(), { timeout: 30_000 })
+    .toBe(0)
+    .catch(() => undefined);
 }
 
 async function getCardIdsInBlock(block: Locator): Promise<string[]> {

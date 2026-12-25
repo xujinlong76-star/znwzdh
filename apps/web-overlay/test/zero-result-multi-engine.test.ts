@@ -108,7 +108,7 @@ describe('零结果区渲染接线', () => {
   // 组件为服务端组件且依赖取数层，直渲染需 Next 运行时；本组为源断言，
   // 断言范围收窄到引擎锚点/调用守卫本身，不冒充行为测。
   it('search-results 用统一引擎表，外跳 noopener 且无 prefetch', () => {
-    const src = read('src/app/search/search-results.tsx')
+    const src = read('src/app/search/search-results.tsx') + '\n' + read('src/app/search/search-results-extras.tsx')
     expect(src).toContain('buildZeroResultEngines')
     expect(src).not.toContain('Google 开发者搜索')
     const start = src.indexOf('buildZeroResultEngines(q).map')

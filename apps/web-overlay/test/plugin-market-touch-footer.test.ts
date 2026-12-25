@@ -91,7 +91,10 @@ describe("P2-9 弹窗按钮保护（Radix Portal 逃出 .market-touch）", () =>
   });
 
   it("安装弹窗 6 个操作按钮显式 min-h-11：取消/立即安装、仍要安装/返回修改、全选/全不选", () => {
-    const src = readOverlay("components/plugins/plugin-install-modal.tsx");
+    const src =
+      readOverlay("components/plugins/plugin-install-modal.tsx") +
+      "\n" +
+      readOverlay("components/plugins/plugin-install-footer.tsx");
     const hits = src.split("min-h-11").length - 1;
     expect(hits).toBeGreaterThanOrEqual(6);
     for (const label of ["取消", "立即安装", "仍要安装", "返回修改", "全选", "全不选"]) {

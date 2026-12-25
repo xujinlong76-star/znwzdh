@@ -91,7 +91,9 @@ describe("§2.2 卡片分层：浏览层零编辑件静态引入", () => {
   });
 
   it("SiteFavicon 调用点保持 props 形态（与 favicon 线易于合并）", () => {
-    expect(card).toContain("import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'");
+    const thumb = overlaySource("src/components/navigation-card-thumbnail.tsx");
+    expect(card).toContain("import { SiteFavicon } from '@/components/site-favicon'");
+    expect(thumb).toContain("import { extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'");
     expect(card).toContain("<SiteFavicon");
   });
 });

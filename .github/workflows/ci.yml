@@ -829,18 +829,25 @@ jobs:
           done
           if [ "$hub" != "1" ]; then
             printf '::error::小额度中枢 60s 内没通过 /api/health（$NAVHUB_ISR_API_PORT 现在归 pid=%s）—— 检查没跑成，不是豁免失效\n' "$(port_owner $NAVHUB_ISR_API_PORT)"
-            tail -20 $RUNNER_TEMP/hub-limited.log || true
+            tail -n 20 $RUNNER_TEMP/hub-limited.log || true
             exit 1
           fi
           # 预热（额度未抽干）： sitemap 现渲染 + 头部那一页现渲染，最多三次
           warm=0
           for i in $(seq 1 3); do
             purge_caches
-            sm=$(curl -sf --max-time 30 http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
+            sm_raw=$(curl -sf --max-time 30 http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
+            sm="$sm_raw"
+            if printf '%s\n' "$sm_raw" | grep -q "<sitemapindex"; then
+              sm=""
+              for shard in $(printf '%s\n' "$sm_raw" | grep -oE "http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap/sites-[^<]+\.xml" || true); do
+                sm="$sm$(curl -sf --max-time 30 "$shard" || true)"
+              done
+            fi
             # 每条赋值管道都带 || true：runner 默认可能是 -e（甚至 -eo pipefail），
             # grep 没匹配到会让整条赋值返回非 0，把「渲染链没跑通」误炸成步骤退出码 1
-            head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -1 | sed 's|<loc>||' || true)
-            tail_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | tail -1 | sed 's|<loc>||' || true)
+            head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -n 1 | sed 's|<loc>||' || true)
+            tail_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | tail -n 1 | sed 's|<loc>||' || true)
             if [ -n "${head_url:-}" ] && [ -n "${tail_url:-}" ] && ! is_shell "$(curl -s --max-time 30 "$head_url" || true)"; then
               warm=1
               break
@@ -852,7 +859,7 @@ jobs:
               "${#sm}" "$(printf '%s\n' "$sm" | grep -cE '<loc>[^<]*/site/[^<]*' || true)"
             printf '::error::$NAVHUB_ISR_WEB_PORT=%s $NAVHUB_ISR_API_PORT=%s | 中枢日志尾部：%s\n' \
               "$(port_owner $NAVHUB_ISR_WEB_PORT)" "$(port_owner $NAVHUB_ISR_API_PORT)" "$(tail -c 400 $RUNNER_TEMP/hub-limited.log | tr '\n%' '|')"
-            tail -20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true
+            tail -n 20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           # 抽干公开额度（40/min 打 45 次）：此后任何没吃到豁免的 SSR 取数都会变成壳
@@ -895,7 +902,7 @@ jobs:
         run: |
           for f in $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log $RUNNER_TEMP/hub-limited.log; do
             echo "===== $f"
-            tail -80 "$f" 2>/dev/null || echo "（没有这一份日志）"
+            tail -n 80 "$f" 2>/dev/null || echo "（没有这一份日志）"
           done
       - name: 清理本次 ISR 预览服务
         if: ${{ always() }}

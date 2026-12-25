@@ -14,14 +14,14 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { loadVideoCatalogFromDb, resolveVideoStoreMode, syncReplacementHistorySafely, syncVideoCatalogSafely, VIDEO_REPLACEMENTS_PATH } from "./video-catalog.ts";
 import { deriveVideoShards } from "./video-shards.ts";
 import { deriveNavigationShards, NAVIGATION_SHARD_FORMAT_VERSION } from "./navigation-shards.ts";
-import type { NsCategory, NsItem, NsNavigationData, NsSubCategory } from "./storage-types.ts";
+import type { NsCategory, NsItem, NsNavigationData } from "./storage-types.ts";
 
 /** 外置替换审计文档的 basename（路径事实源在 video-catalog.ts，避免两处硬编码漂移） */
 const REPLACEMENTS_BASENAME = VIDEO_REPLACEMENTS_PATH.split("/").pop()!;

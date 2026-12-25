@@ -47,7 +47,7 @@
   ],
   "sourceFiles": {
     "packages/store/src/driver-types.ts": "478a5679c6dfc903a0fc92b3e37c9d6f14e1dcd847b4003fc304a35e60145a6b",
-    "packages/store/src/driver.ts": "325f7e6a1361faac095e4731bff1f43b32d39f9e3e35a3ddf596df76943b247d",
+    "packages/store/src/driver.ts": "e682ac712c3f41024ca0c1ecfc9df2d025d74d18c15c678e6550257f3d1291ec",
     "packages/store/src/jobs-schema.ts": "f70ed6aeb2247f4bcb0395bf77b84085d219aa472ff9dc4c13d8429b511e8d71",
     "packages/store/src/migrate.ts": "1c3215329c0ddfcb0babc6a22d613a8e3933159edbad082602e903fe1f299afc",
     "packages/store/src/migrations/category-audit-20261202-data.ts": "0523b9397427b75f01779fc7882493c2f7258d53240c46a051636065fc760ff7",
@@ -78,7 +78,7 @@
     "packages/store/src/site-dedupe.ts": "3d3886d3b4bf5fbae4fff329071930042497a60652c156f2ac579b07a6e7cc5b"
   },
   "guardFiles": {
-    ".github/workflows/ci.yml": "5a6cf5df68e60e544642f6ae08b2134c32759bf3e418bcc718a7f8df7da3e7df",
+    ".github/workflows/ci.yml": "4918149f1abae732b1f1ff660aeb2ebc22941c9ff590e76d722c72c808ea9152",
     "package.json": "6eaf197ae83b46f02035ab39fb14359ce6c7da3bb1a622e3460a58fcb13e915c",
     "packages/store/test/schema-migrations.test.ts": "a35991c4429a424222f4e72a34d8e26d533eea8f33704b6e7cddc958e752e2c5",
     "pnpm-lock.yaml": "3332be8cc06b58431be7e65e99dd27ae50f5f340ef2dea47a8ff6f0cd4b8d107",

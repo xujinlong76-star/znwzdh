@@ -38,7 +38,7 @@ import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota
 import type { AppContext } from "../context.ts";
 import { identityTrusted, requestIdentityOf, safeJsonParse, siteVisibleToCaller } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
-import { sanitizeRecipeLayers, type RecipeCandidate } from "./recipes-sanitize.ts";
+import { sanitizeRecipeLayers } from "../recipes-sanitize.ts";
 
 /**
  * 把模型给出的动态对比矩阵规整成可标注的形状（Batch 4 Phase 2 P2-5）：

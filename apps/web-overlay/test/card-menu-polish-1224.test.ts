@@ -147,7 +147,7 @@ describe('单2 · 4. category-menu-dropdown 自适应限高与真实滚动提示
     expect(src).not.toContain('min-h-[220px]')
     expect(src).toContain('scrollHeight > ')
     expect(src).toContain('openUpward')
-    expect(src).toContain('groups.length > 1 ? 296 : 316')
+    expect(src).toMatch(/(?:groups\.length|groupCount) > 1 \? 296 : 316/)
   })
 })
 

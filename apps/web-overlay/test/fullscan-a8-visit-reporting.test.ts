@@ -103,6 +103,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/app/marketplace/[slug]/plugin-detail-view.tsx", snippet: "safeHref", reason: "作者捐赠链接" },
     { file: "src/app/marketplace/author/[key]/author-plugins-view.tsx", snippet: "safeHref", reason: "作者主页与社交链接" },
     { file: "src/app/search/search-results.tsx", snippet: "engine.url", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/app/search/search-results-extras.tsx", snippet: "engine.url", reason: "搜索引擎直达链接非收录站点（自 search-results.tsx 拆分）" },
     { file: "src/components/search/search-palette-presentation.tsx", snippet: "engine.url", reason: "搜索引擎直达链接非收录站点" },
     { file: "src/components/search/spotlight-presentation.tsx", snippet: "engine.url", reason: "搜索引擎直达链接非收录站点" },
     { file: "src/components/site-sub-links.tsx", snippet: "popup.link.urlTemplate", reason: "子站官方快捷入口无独立收录 siteId（所属主站已在详情页上报）" },

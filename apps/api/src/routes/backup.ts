@@ -20,7 +20,7 @@ import {
   type NavHubColdBackup,
 } from "@navhub/core";
 import { sendError } from "../error-envelope.ts";
-import { EXPORT_MAX_SITES, restoreTooLarge } from "./backup-limits.ts";
+import { EXPORT_MAX_SITES, restoreTooLarge } from "../backup-limits.ts";
 export { restoreTooLarge };
 
 /**

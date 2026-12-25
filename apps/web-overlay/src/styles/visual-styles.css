@@ -565,8 +565,10 @@ html[data-visual-style] .nav-card-actionbar {
   }
 }
 
-/* 避免 CJK 简介末尾单字孤行折行（如「微/软」「腾/讯」「管/理」） */
-html[data-visual-style] .nav-site-desc {
+/* 避免 CJK 多行简介末尾单字孤行折行（如「微/软」「腾/讯」「管/理」）；
+   排除 .truncate 单行模式——text-wrap 简写会把 text-wrap-mode 重置为 wrap，
+   以 (0,2,1) 优先级覆盖 .truncate 的 white-space: nowrap（导致 list×compact 失败）。 */
+html[data-visual-style] .nav-site-desc:not(.truncate) {
   text-wrap: pretty;
 }
 

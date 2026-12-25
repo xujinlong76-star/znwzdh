@@ -17,7 +17,7 @@ const readOverlay = (rel: string) => readFileSync(resolve(REPO, 'apps/web-overla
 
 describe('单21 · 双风格全站一致性与移动端触控回归守卫', () => {
   it('search 页视频推广条与相关替代条带使用语义 primary token（零跨风格串色）', () => {
-    const src = readOverlay('src/app/search/search-results.tsx')
+    const src = readOverlay('src/app/search/search-results.tsx') + '\n' + readOverlay('src/app/search/search-results-extras.tsx')
     const relStart = src.indexOf('aria-label="相关替代与对标方案"')
     const relSection = src.slice(Math.max(0, relStart - 60), relStart + 400)
     expect(relStart).toBeGreaterThan(-1)

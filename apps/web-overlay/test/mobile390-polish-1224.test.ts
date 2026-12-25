@@ -71,7 +71,7 @@ describe('单4 · 390×844 移动端视觉与触控回归守卫', () => {
 
     const board = readOverlay('src/app/category/[slug]/category-board.tsx')
     expect(board).toContain('dark:bg-zinc-200/90')
-    expect(board).toContain('placeholder="搜索全部站点（中文/拼音）"')
+    expect(board).toContain('placeholder="搜索全部站点（中文/拼音）（按 / 快速搜索）"')
     const pluginSecStart = board.indexOf('data-testid="category-related-plugins"')
     const pluginSec = board.slice(pluginSecStart, board.indexOf('</section>', pluginSecStart))
     expect(pluginSec).toContain('flex-col')

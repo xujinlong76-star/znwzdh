@@ -37,13 +37,10 @@ import {
   type RegionRankContext,
   type RegionSiteSignal,
 } from "@navhub/core";
-import type { Db } from "./driver.ts";
-import type { FullTextStore } from "./fts.ts";
 import { bindSqlite, slugify, toPgSql } from "./repository.ts";
 import { containsLike, escapeLike, prefixLike } from "./sql-like.ts";
 import { chunkList } from "./sql-in.ts";
 import { readWithDbGate } from "./db-access.ts";
-import type { VectorStore } from "./vector/types.ts";
 import { buildSpellingDictionary, enabledValue, ftsPhrase, pinyinMatchable, stripSearchOperators, trigramEligible } from "./search-terms.ts";
 export { ftsPhrase, pinyinMatchable, trigramEligible } from "./search-terms.ts";
 import { loadLanguageFacetsBySiteIdsHelper, loadTagsBySiteIdsHelper } from "./search-region-tags.ts";

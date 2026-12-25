@@ -230,7 +230,7 @@ describe('resolveSiteThumbnail：不安全 URL 一律拒绝', () => {
 })
 
 describe('navigation-card.tsx：视觉槽接线守则', () => {
-  const cardSrc = readSrc('src/components/navigation-card.tsx')
+  const cardSrc = readSrc('src/components/navigation-card.tsx') + '\n' + readSrc('src/components/navigation-card-thumbnail.tsx')
 
   it('卡片引用缩略图解析器，而不是自己拼 URL', () => {
     expect(cardSrc).toContain("from '@/lib/site-thumbnails'")
@@ -272,7 +272,7 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
 
   it('缩略图是装饰性的，不进读屏、不抢点击（外链覆盖层仍是唯一入口）', () => {
     expect(cardSrc).toContain('aria-hidden="true"')
-    expect(cardSrc).toContain('alt=""')
+    expect(cardSrc).toMatch(/alt=""|alt=\{title \? `\$\{title\} 图标` : '站点图标'\}/)
   })
 })
 

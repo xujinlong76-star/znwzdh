@@ -13,7 +13,10 @@ import { join } from 'node:path'
  */
 
 const SRC = join(import.meta.dirname, '..', 'src')
-const card = readFileSync(join(SRC, 'components', 'navigation-card.tsx'), 'utf8')
+const card =
+  readFileSync(join(SRC, 'components', 'navigation-card.tsx'), 'utf8') +
+  '\n' +
+  readFileSync(join(SRC, 'components', 'navigation-card-thumbnail.tsx'), 'utf8')
 const variants = readFileSync(
   join(SRC, 'components', 'navigation-card-variants.tsx'),
   'utf8',

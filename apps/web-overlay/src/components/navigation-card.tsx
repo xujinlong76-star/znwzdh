@@ -692,12 +692,12 @@ export function SiteCardBody({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {((effectiveCardElements.showTags && item.tags && item.tags.length > 0) || hasSignalMeta) && (
-              <div className="nav-site-tags flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+              <div className="nav-site-tags flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden text-[11px] text-muted-foreground">
                 {effectiveCardElements.showTags &&
-                  item.tags?.slice(0, isLarge ? 4 : 3).map((tag) => (
+                  item.tags?.slice(0, 2).map((tag) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center rounded-full bg-muted/75 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                      className="inline-flex max-w-[96px] shrink-0 items-center truncate rounded-full bg-muted/75 px-2 py-px font-mono text-[10px] text-muted-foreground"
                     >
                       #{tag}
                     </span>

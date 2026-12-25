@@ -38,7 +38,11 @@ function before(src: string, anchor: string): string {
 describe("feed 空降级守卫", () => {
   it("顶层 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/feed.xml/route.ts");
-    expect(src).toContain("if (sites.length === 0) throw new Error(");
+    // 2026-12-26 P1：空集抛带 reason 的 FeedUnavailableError（hub-null/empty-active
+    // 可区分），仍在缓存作用域内抛错、空结果不进缓存，意图不变
+    expect(src).toContain("if (sites.length === 0)");
+    expect(src).toContain("throw new FeedUnavailableError(");
+    expect(src).toContain("rankRes === null ? 'hub-null' : 'empty-active'");
     expect(src).toContain("feed temporarily unavailable");
     // 抛错点必须在 buildFeedXml（'use cache'）内，空结果才不进缓存
     expect(after(src, "'use cache'")).toContain("sites.length === 0");

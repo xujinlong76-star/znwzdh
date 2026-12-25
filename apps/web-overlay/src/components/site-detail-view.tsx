@@ -403,7 +403,16 @@ export function SiteDetailView({
           aria-label="正在加载站点详情"
           className="py-6 sm:py-10 max-w-4xl mx-auto space-y-6"
         >
-          <span className="sr-only">加载站点详情中…</span>
+          <h1 className="sr-only">正在加载站点详情</h1>
+          <noscript>
+            <div className="rounded-xl border border-border/70 bg-card p-4 text-sm text-foreground space-y-2">
+              <p>当前站点详情暂未加载，可返回首页或直接搜索站点。</p>
+              <div className="flex flex-wrap gap-3">
+                <a href="/" className="underline">返回首页</a>
+                <a href="/search" className="underline">搜索站点</a>
+              </div>
+            </div>
+          </noscript>
           <div className="h-8 w-40 rounded-lg bg-muted/60 animate-pulse" />
           <div className="rounded-2xl border border-border/70 bg-card/50 p-6 sm:p-8 space-y-6 animate-pulse">
             <div className="flex flex-col sm:flex-row items-start gap-5">

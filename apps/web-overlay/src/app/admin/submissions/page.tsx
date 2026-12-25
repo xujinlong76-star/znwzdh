@@ -90,11 +90,17 @@ export default function SubmissionsPage() {
         fetchSubmissions(activeTab)
     }, [activeTab])
 
+    // 审核标识：中枢通道优先传真实 siteId（number 是 djb2 哈希、撞号时
+    // 中枢 409 且无重试入口，该投稿在 UI 上永久审不了）；GitHub 通道无
+    // siteId，回退 Issue number。Next PATCH 按通道分流校验两种形态。
+    const reviewId = (submission: SubmissionIssue) =>
+        encodeURIComponent(submission.siteId ?? String(submission.number))
+
     // 通过指定投稿，成功后刷新列表并关闭详情
     const handleApprove = async (submission: SubmissionIssue) => {
         setActionLoading(true)
         try {
-            const response = await fetch(`/api/submissions/${submission.number}`, {
+            const response = await fetch(`/api/submissions/${reviewId(submission)}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'approve' })
@@ -118,7 +124,7 @@ export default function SubmissionsPage() {
         if (!selectedSubmission) return
         setActionLoading(true)
         try {
-            const response = await fetch(`/api/submissions/${selectedSubmission.number}`, {
+            const response = await fetch(`/api/submissions/${reviewId(selectedSubmission)}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'reject', reason: rejectReason })

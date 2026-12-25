@@ -22,6 +22,9 @@ export interface SubmissionIssue {
     html_url: string
     // 解析后的投稿数据
     submissionData?: SubmissionData
+    /** 中枢通道的真实站点 id（列表已下发）：审核动作须优先传它，
+     *  number 只是 djb2 哈希展示号、会撞号（中枢 409）。GitHub 通道无此字段。 */
+    siteId?: string
 }
 
 export interface SubmissionResponse {

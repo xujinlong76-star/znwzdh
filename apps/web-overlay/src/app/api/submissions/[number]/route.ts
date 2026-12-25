@@ -61,7 +61,17 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
         const { number } = await params
         const issueNumber = (number || '').trim()
-        if (!/^\d+$/.test(issueNumber) || Number(issueNumber) <= 0) {
+        // 按通道分流校验：GitHub 通道只认 Issue 纯数字编号；中枢通道
+        // 优先认真实 siteId（管理台改传 siteId 后非纯数字，旧入口
+        // /^\d+$/ 把它 400 挡死、撞号投稿 UI 无路可走），同时兼容旧
+        // 客户端的 djb2 哈希 number（可短于 8 位，单独放行纯数字）。
+        // siteId 形态与 receipt 路由同口径 /^[A-Za-z0-9_-]{8,64}$/，
+        // 不含 / . 等路径字符，拼上游 URL 前仍 encodeURIComponent。
+        const idValid = hasGithubChannel()
+            ? /^\d+$/.test(issueNumber) && Number(issueNumber) > 0
+            : (/^\d+$/.test(issueNumber) && Number(issueNumber) > 0) ||
+              /^[A-Za-z0-9_-]{8,64}$/.test(issueNumber)
+        if (!idValid) {
             return NextResponse.json(
                 { success: false, message: '无效的投稿编号' },
                 { status: 400 }
@@ -77,8 +87,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         }
 
         // NavHub 部署（无 GitHub 配置）走中枢直接审核。
-        // 注意：:number 是前端算的 hash number，不是真实 site id ——
-        // 中枢 /api/submissions/:number 会自己反查回 site id；
+        // 注意：:number 优先是真实 siteId（管理台现行传法，中枢直查）；
+        // 旧客户端传的 djb2 hash number 中枢仍兼容反查，撞号回 409+siteIds。
         // 此前直接拿 number 调 /api/sites/:id 必然 404（审核按钮静默失效）。
         if (!hasGithubChannel()) {
             const token = hubServiceToken()
@@ -90,7 +100,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                 headers['Authorization'] = `Bearer ${token}`
             }
             // SSRF 2026-11-25：中枢回退走 guardedFetch，host 钉死到 HUB_BASE，
-            // 重定向逃离即拦（issueNumber 已在入口过 /^\d+$/，这里再编码一次纵深防御）。
+            // 重定向逃离即拦（issueNumber 已在入口按通道校验，这里再编码一次纵深防御）。
             let patchRes: Response
             try {
                 patchRes = (
@@ -115,8 +125,15 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             }
             const body = await patchRes.json().catch(() => ({} as Record<string, unknown>))
             if (!patchRes.ok || body.ok === false) {
+                // 撞号 409 的 siteIds 必须透传：此前只透 message，调用方
+                // 拿不到可选 siteId、没有精确重试入口。
+                const siteIds = (body as { siteIds?: unknown }).siteIds
                 return NextResponse.json(
-                    { success: false, message: (body as { message?: string }).message || '操作失败' },
+                    {
+                        success: false,
+                        message: (body as { message?: string }).message || '操作失败',
+                        ...(Array.isArray(siteIds) ? { siteIds } : {}),
+                    },
                     { status: patchRes.ok ? 502 : patchRes.status }
                 )
             }

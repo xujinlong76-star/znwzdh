@@ -8,10 +8,11 @@
  *    时只由 SEARCH_RESULT_LIMIT 截 display（见下）。
  *  - SSR 渲染（无查询）：占位与计数行是新文案、只渲染当前页 60 条（第 3 页
  *    的站不在 HTML 里——清空查询即恢复当前页，同一事实的另一面）。
- *  - 源码守卫：组件真的把 searchableSites（而不是 initialSites）交给
- *    filterSitesByQuery、截断/失败时文案写「只在已取回站点里筛选」、父级
- *    真的把 all 当 searchableSites 传下来；旧文案（「当前第 X 页筛选」/
- *    「当前第 X 页未匹配到」）已清干净。
+ *  - 源码守卫：全量目录不再随首屏 flight 下发（5369/5386 瘦身），组件
+ *    筛选时懒拉中枢 view=directory、就绪后才把全量交给 filterSitesByQuery
+ *    并下未匹配结论、未就绪/失败如实写状态行；截断/失败时文案写「只在
+ *    已取回站点里筛选」；旧文案（「当前第 X 页筛选」/「当前第 X 页未匹配
+ *    到」）已清干净。
  *
  * 未覆盖（仓库 vitest 是 node 环境、无 jsdom / Testing Library，组件无法
  * 挂载交互——见 skin-picker.test.ts 同款说明）：在输入框里敲字后结果实时
@@ -138,7 +139,6 @@ describe('网格 SSR（无查询时仍是当前页）', () => {
       renderToString(
         createElement(SitesDirectoryFilterableGrid, {
           initialSites: all.slice(0, 60),
-          searchableSites: all,
           totalPages: 3,
           totalSites: all.length,
           truncated: false,
@@ -177,10 +177,17 @@ describe('源码守卫（接线与诚实文案）', () => {
   const gridSrc = readSrc('src/components/sites-directory-filterable-grid.tsx')
   const dirSrc = readSrc('src/app/sites/sites-directory.tsx')
 
-  it('网格把 searchableSites 交给过滤函数，而不是 initialSites', () => {
+  it('网格就绪后把懒拉全量交给过滤函数，未就绪只在本页临时筛选', () => {
     expect(gridSrc).not.toBeNull()
     expect(gridSrc).toContain('filterSitesByQuery(searchableSites, filterQuery, activePinyinKeys)')
-    expect(gridSrc).not.toContain('filterSitesByQuery(initialSites')
+    // 首屏不再接收全量 prop：全量靠 view=directory 懒拉（focus 预取+首字触发）
+    expect(gridSrc).not.toContain('searchableSites: SearchableSite[]')
+    expect(gridSrc).toContain('view=directory')
+    expect(gridSrc).toContain('onFocusCapture={ensureDirectory}')
+    expect(gridSrc).toContain('正在加载全部站点目录，先在本页筛选…')
+    expect(gridSrc).toContain('目录加载失败，当前只在本页筛选')
+    // 未就绪绝不下未匹配结论：EmptyState 条件必须带 directoryReady
+    expect(gridSrc).toContain('directoryReady &&')
   })
 
   it('超 60 条只展前 60 条并提示缩小范围；截断/失败文案写「只在已取回站点里筛选」', () => {
@@ -196,13 +203,15 @@ describe('源码守卫（接线与诚实文案）', () => {
     expect(gridSrc).not.toContain('当前第 ${current} 页未匹配到')
   })
 
-  it('父级把全量 all 当 searchableSites 传下来，并传 truncated/failed', () => {
+  it('父级首屏只下发当前页投影、不再全量下发 searchable，并传 truncated/failed', () => {
     expect(dirSrc).not.toBeNull()
-    // 契约变更：父级传的是六字段投影结果（具体新名字，不放宽成正则/not.toContain）。
-    expect(dirSrc).toContain('searchableSites={projectSearchableSites(all)}')
-    // 当前页 60 条同样只下发六字段投影：整份 HubSite 进 flight 是载荷浪费，
-    // 网格渲染只读 id/title/description/url/iconKey（2026-12-24 /sites 2.40MB 实测）。
+    // 瘦身契约（5369/5386）：全量 searchable 随首屏 flight 下发会让载荷随
+    // 总站数线性增长、与分页无关；改客户端懒拉 view=directory 后此行必须消失。
+    expect(dirSrc).not.toContain('searchableSites={projectSearchableSites(all)}')
+    // 当前页 60 条只下发七字段投影：整份 HubSite 进 flight 是载荷浪费，
+    // 网格渲染只读 id/slug/title/description/url/iconKey（2026-12-24 /sites 2.40MB 实测）。
     expect(dirSrc).toContain('initialSites={projectSearchableSites(items)}')
+    expect(dirSrc).toContain('slug: site.slug')
     expect(dirSrc).not.toContain('initialSites={items}')
     expect(gridSrc).toContain('initialSites: SearchableSite[]')
     expect(gridSrc).not.toContain('initialSites: HubSite[]')
@@ -216,5 +225,45 @@ describe('源码守卫（接线与诚实文案）', () => {
     expect(dirSrc).toContain('failed={failed}')
     // 分页逻辑与 canonical 口径不动：只改网格这一个调用点。
     expect(dirSrc).toContain('SitesDirectoryFilterableGrid')
+  })
+
+  it('中枢 view=directory 只回七字段，匿名 active 才打 public 缓存头', () => {
+    let hubSrc: string | null = null
+    try {
+      hubSrc = readFileSync(
+        join(HERE, '..', '..', 'api', 'src', 'routes', 'sites.ts'),
+        'utf8',
+      )
+    } catch {
+      hubSrc = null
+    }
+    expect(hubSrc).not.toBeNull()
+    expect(hubSrc).toContain('q.view === "directory"')
+    for (const field of ['id', 'slug', 'title', 'url', 'description', 'tags', 'iconKey']) {
+      expect(hubSrc).toContain(`${field}: site.${field}`)
+    }
+    // 特权/非 active 绝不 public，防共享缓存串出未公开行
+    expect(hubSrc).toContain('!maySeeUnpublished && requestedStatus === "active"')
+  })
+
+  it('载荷预算：首屏 initial60 七字段合成序列化 ≤24KB，与总站数解耦', () => {
+    const mk = (i: number) => ({
+      id: `site-${i}`,
+      slug: `site-${i}`,
+      title: `站点${i}`,
+      url: `https://example-${i}.com`,
+      description: 'x'.repeat(72),
+      tags: ['工具', '在线'],
+      iconKey: `https://example-${i}.com/favicon.ico`,
+    })
+    const initialBytes = Buffer.byteLength(
+      JSON.stringify(Array.from({ length: 60 }, (_, i) => mk(i))),
+    )
+    const searchable2000 = Buffer.byteLength(
+      JSON.stringify(Array.from({ length: 2000 }, (_, i) => mk(i))),
+    )
+    expect(initialBytes).toBeLessThanOrEqual(24 * 1024)
+    // 旧全量下发在 2000 站必然超预算：守卫能区分新旧（先红证伪，5386 实算）
+    expect(searchable2000).toBeGreaterThan(24 * 1024)
   })
 })

@@ -133,6 +133,25 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         enabled: site.enabled,
       }));
     }
+    // view=directory：/sites 筛选懒加载只需七字段（filterSitesByQuery 四字段
+    // + 卡片 id/slug/iconKey）。全字段约 1.1KB/条，投影约 237B/条（5369 实算）；
+    // 首屏不再全量下发 searchable flight，筛选时才拉本视图。默认视图不变。
+    if (q.view === "directory") {
+      // 仅匿名 active 目录可公共缓存；特权/非 active 请求绝不打 public，
+      // 防共享缓存串出未公开行。etag/maxAge 沿路由既有 cache 配置。
+      if (!maySeeUnpublished && requestedStatus === "active") {
+        reply.header("cache-control", "public, max-age=60, stale-while-revalidate=300");
+      }
+      return page.map((site) => ({
+        id: site.id,
+        slug: site.slug ?? null,
+        title: site.title,
+        url: site.url,
+        description: site.description,
+        tags: site.tags,
+        iconKey: site.iconKey,
+      }));
+    }
     return page;
   });
 

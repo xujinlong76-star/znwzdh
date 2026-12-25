@@ -1,0 +1,71 @@
+From 2b18a258ee5e76f71302b69ca14f5ba15efa3731 Mon Sep 17 00:00:00 2001
+From: xujinlong76-star <xujinlong76@gmail.com>
+Date: Tue, 22 Dec 2026 16:34:07 +0000
+Subject: [PATCH] =?UTF-8?q?fix(feedback):=20=E6=94=B6=E5=BD=95=E5=8F=8D?=
+ =?UTF-8?q?=E9=A6=88=E6=88=90=E5=8A=9F=E5=88=A4=E5=AE=9A=E8=AE=A4=20{ok:tr?=
+ =?UTF-8?q?ue,items}=20=E5=A5=91=E7=BA=A6=EF=BC=8C=E4=B8=8D=E5=86=8D?=
+ =?UTF-8?q?=E6=81=92=E8=B5=B0=E9=94=99=E8=AF=AF=E6=80=81?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+API GET /api/submissions/feedback 成功体是 {ok:true,items}（SubmissionFeedbackResponse），无 success 字段；前端判 data?.success 致 200 恒显拉取失败，有记录与真空态都看不到。保留 API ok:true 与现有身份逻辑（getIdentity/anonHeaders 不变），竞态序号守卫不变。补永久回归：契约判定（原版红/候选绿）+ 较早失败晚到不覆盖较新成功。worktree 无钩子，手工跑定向测试 21/21、Chromium 隔离栈 12/12；前端 typecheck 2 个存量错误（favorites-toggle-serialize，与本改动无关）。
+---
+ .../user-center/submission-feedback-view.tsx   |  4 +++-
+ .../test/submission-feedback-view.test.ts      | 18 ++++++++++++++++++
+ 2 files changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/apps/web-overlay/src/components/user-center/submission-feedback-view.tsx b/apps/web-overlay/src/components/user-center/submission-feedback-view.tsx
+index f38d135a1b..01139d59a3 100644
+--- a/apps/web-overlay/src/components/user-center/submission-feedback-view.tsx
++++ b/apps/web-overlay/src/components/user-center/submission-feedback-view.tsx
+@@ -81,7 +81,9 @@ export function SubmissionFeedbackView() {
+       // 响应体不是 JSON（网关错误页等）按无数据处理，由 res.ok 分支兜底
+       const data = await res.json().catch(() => { /* 解析失败即视为无数据，由 res.ok 判定 */ return null })
+       if (seq !== requestSeqRef.current) return // 旧请求晚返回：丢弃，不覆盖新结果
+-      if (res.ok && data?.success && Array.isArray(data.items)) {
++      // 成功体契约是 { ok: true, items }（SubmissionFeedbackResponse），
++      // 无 success 字段——判 success 会让 200 恒走错误态（2026-12-23 回归守卫）
++      if (res.ok && data?.ok === true && Array.isArray(data.items)) {
+         setItems(data.items as FeedbackItem[])
+       } else {
+         setItems(null) // 拉取失败清掉旧数据，不拿过期汇报冒充最新
+diff --git a/apps/web-overlay/test/submission-feedback-view.test.ts b/apps/web-overlay/test/submission-feedback-view.test.ts
+index 9b14b528ec..93d465887d 100644
+--- a/apps/web-overlay/test/submission-feedback-view.test.ts
++++ b/apps/web-overlay/test/submission-feedback-view.test.ts
+@@ -22,6 +22,8 @@ function overlaySource(rel: string): string {
+ }
+ 
+ const view = overlaySource('src/components/user-center/submission-feedback-view.tsx')
++// API 契约源（overlay 与镜像两棵树下 ../../api 都指向 apps/api）
++const apiRoute = readFileSync(resolve(HERE, '..', '..', 'api', 'src', 'routes', 'submissions.ts'), 'utf8')
+ const page = overlaySource('src/app/me/feedback/page.tsx')
+ const nav = overlaySource('src/components/user-center/user-center-nav.tsx')
+ 
+@@ -55,6 +57,22 @@ describe('收录反馈页守卫', () => {
+     expect(view).toContain("import { timeoutAwareErrorMessage } from '@/lib/fetch-timeout'")
+   })
+ 
++  it('成功判定与 API 契约一致：{ok:true,items}，不认 success 字段（2026-12-23 回归）', () => {
++    // API 成功体是 { ok: true, items }（SubmissionFeedbackResponse 契约），
++    // 无 success 字段；前端曾判 data?.success，200 也恒走错误态、真空态与
++    // 有记录都看不到。判定必须认 ok:true，身份逻辑（getIdentity/anonHeaders）不变。
++    expect(apiRoute).toContain('return { ok: true, items }')
++    expect(view).toMatch(/res\.ok && data\?\.ok === true && Array\.isArray\(data\.items\)/)
++    expect(view).not.toContain('data?.success')
++  })
++
++  it('竞态守卫：较早失败晚到不覆盖较新成功（catch/finally 同样按序号丢弃）', () => {
++    // 成功落地后，旧请求的迟到失败（非 ok 体或抛错）都不得清 items/亮错误；
++    // loading 也只由最新请求收尾，避免旧请求把新请求的转圈提前关掉。
++    expect(view).toMatch(/catch \(err\) \{\s+if \(seq !== requestSeqRef\.current\) return/)
++    expect(view).toMatch(/finally \{\s+if \(seq === requestSeqRef\.current\) setLoading\(false\)/)
++  })
++
+   it('焦点自动刷新：切回标签页自动拉最新，隐藏方向不空请求', () => {
+     expect(view).toContain("'focus'")
+     expect(view).toContain("'visibilitychange'")
+-- 
+2.43.0
+

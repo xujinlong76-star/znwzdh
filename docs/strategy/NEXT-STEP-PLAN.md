@@ -8,11 +8,11 @@
 > 大而全目录扩张、信息流、站内社交、独立稍后读、新建课程、搬运星级、意向售卖、
 > 新标签页组件/CPS/搜索劫持、通用 MCP/agent 目录与托管网关、超级羊毛整包移植、llms.txt 专项。
 
-## 当前实测基线（2026-12-26 04:28 CST，轮次234；main ca479c87 未前移、未真部署；open PR 217、runner 1/4；线上旧构建抖动恢复：sitemap/feed 转 200、health ok↔degraded、首页 1.13MB 双份嫌疑）
+## 当前实测基线（2026-12-26 05:28 CST，轮次235；main ca479c87 未前移、未真部署；open PR 221、runner 1/4；线上旧构建同轮内超时↔恢复抖动、sitemap 200 但 TTFB 20.7s）
 
-- main `ca479c8719cf990e0c762f3421f5549592be78c4`（轮231 后再前移 4 提交：#1663 任务智能A1 01:34 合入+regen、#1666 首页局部重构 02:20 合入+regen，执行线在 #844 无认领/回链记录；**合并≠部署**：Deploy run 51828296473 部署 job skipped 实证，线上仍旧构建 7ba899c0）；open PR 217（draft 76，轮233/234 新增 #1669 短链超时、#1670 A2 个人起始页、#1671 semver 预发布，均不进关键链验收序、无 high；其后他线再开 #1672/#1673、本轮续核 #1674，计数以实测为准）、open issue 18；runner 1/4 online（Windows idle，Linux 3 台仍 offline）；main head check-runs 6 条（4 success/1 skipped 部署/1 waiting 部署，skipped/waiting 不算通过）。#1525 保留为 #1491 未部署验证前的同文件唯一回退路线。批次所有权审计结论不变（见轮222/223）；必需检查=「CI 整体通过」+links-pr+CodeQL，基线红普遍，验收须分开基线红与本单增量红。
+- main `ca479c8719cf990e0c762f3421f5549592be78c4`（轮231 后再前移 4 提交：#1663 任务智能A1 01:34 合入+regen、#1666 首页局部重构 02:20 合入+regen，执行线在 #844 无认领/回链记录；**合并≠部署**：Deploy run 51828296473 部署 job skipped 实证，线上仍旧构建 7ba899c0）；open PR 221（draft 76；轮234 后新增 #1672 origin 抛错收敛、#1673 详情日期归一、#1674 促销续核、#1675 XML 非法字符剥除，均 ready/无 high/不进关键链验收序）、open issue 18；runner 1/4 online（Windows idle，Linux 3 台仍 offline）；main head check-runs 7 条（4 success/1 failure 云端部署/1 skipped 部署/1 in_progress probe，failure/skipped/in_progress 均不算通过）。#1525 保留为 #1491 未部署验证前的同文件唯一回退路线。批次所有权审计结论不变（见轮222/223）；必需检查=「CI 整体通过」+links-pr+CodeQL，基线红普遍，验收须分开基线红与本单增量红。
 - **#1652 集成巨单标记（轮224 线⑨）**：ready、262 文件 +14840/−4048，碰 `.github/workflows/deploy.yml`（high: workflows）+ docker + 鉴权面（auth 页）；不进关键链验收序、不插队、排除 safe-merge，验收须按 high+巨单口径独立审（与 #826/#1020 巨型树同类风险），不得因 ready 优先于剩余关键链单。
-- 线上（轮234 04:29 CST 低频串行复测）：**旧构建抖动恢复、未真部署**——首页 200/1,133,251B（TTFB 2.02s/总 6.93s；1.13MB 与此前 529KB 单份读数矛盾、双份序列化/旧实例嫌疑未消，引用前复测）、`/api/health` 200 ok 自报 `7ba899c0` v1.6.0（落后 main ca479c87，不以 health SHA 单独判版本；fixall 04:17 同端点 degraded、首页首测 25s 零字节，health 在 ok↔degraded 间抖动，单样本不定论）、`/sitemap.xml` 200/802,766B、`/feed.xml` 200/24,290B（03:47 起持续 200，02:28 基线的 500/503 已过期）、robots 200/200B（fixall 04:17 仍判静态影子）、apex 301→www。疑服务器侧恢复/重启、根因未证实，服务器容器/反代/boot 日志+真部署仍第一阻塞；新 main 功能未部署、用户不可见。流量/收录无新数据源标无。
+- 线上（轮235 05:30–05:34 CST 低频串行复测）：**旧构建抖动未稳、未真部署**——首测首页与 `/api/health` 均 25s 零字节超时，数分钟后复测 health 200 ok 自报 `7ba899c0` v1.6.0、首页 200/1,133,249B（TTFB 2.61s/总 7.76s，navigationData/NavigationContent 各 2 份、无 gtag；落后 main ca479c87，不以 health SHA 单独判版本）、`/sitemap.xml` 200/802,766B/7,624 loc（TTFB 20.70s/总 22.10s，无私有 loc，`/site/adminer` 为工具详情非 /admin）、`/feed.xml` 200/24,290B/50 条、robots 200/200B 且仍 `Disallow: /search` 静态影子、apex 301→www、`/api/hub/sites` 401 HUB_ROUTE_FORBIDDEN（鉴权面，不作故障证据）。疑服务器侧恢复/重启、根因未证实，服务器容器/反代/boot 日志+真部署仍第一阻塞；新 main 功能未部署、用户不可见。流量/收录无新数据源标无。
 - fixall 08:17 已证（#844 评论 8050628856）：sitemap 分片 #1547 与 lastmod 纪律 #1550 只在 main 未上线，线上 `/sitemap/core.xml` 404，500 来自旧构建而非 main 代码。再开 sitemap PR 即重复。
 - 研究收敛结论（轮次213止）：tool-facts 逐字段 source/verifiedAt/TTL/探活强于绝大多数同行；国内直连/国内可用结构化呈现是反复确认空位；可迁移项均为并入既有切片（平替短名单表、不可核实专节、额度变更追踪、类目×定价切面绑字段、决策卡可引用句、TTL 降权），无独立新功能过价值门。瓶颈在逐单验收→服务器排查→真部署→收录回路。
 
@@ -69,8 +69,8 @@
 
 ### 阶段5 研究可迁移项落地【阻塞：阶段4 或并入既有切片】
 
-- tool-facts 续核（硬期限：首批 73 字段 2027-01-15 到期，续核 01-14 前完成；轮次215 线⑥实测 main 口径 30 条/10 direct、141/210 字段 verified 且 source/verifiedAt 全覆盖、即梦促销价 verifiedAt 12-16、12-23 起已 stale 自动降级，Vidu 促销价 verifiedAt 12-21、12-28 08:00 CST 起 stale——促销续核条件式（轮216）：部署在 12-28 前解锁则立即续核 2 条，否则靠 TTL 自动降级、并入 2027-01-14 前首批，不提前开 PR 占队列）与 TTL 降权；不可核实专节；平替短名单表（Signals 换核验信号：verifiedAt/探活/额度，非人气，轮次213）；额度变更追踪；决策卡可引用句（字段+数值+verifiedAt+来源，轮次212）；类目×定价切面绑字段（轮次213）。
-- 每项过价值门后最小切片开 PR。状态：研究/方案完成，开发未运行。
+- tool-facts 续核（硬期限：首批 73 字段 2027-01-15 到期，续核 01-14 前完成；轮次215 线⑥实测 main 口径 30 条/10 direct、141/210 字段 verified 且 source/verifiedAt 全覆盖、即梦促销价原 verifiedAt 12-16 已 stale、Vidu 原 12-21 将于 12-28 stale——轮234 已官网复核并开续核 PR #1674（head 08dc9f16、behind0、本地 22/22、checks 终局 19 failure/12 success/1 skipped 与基线红同集，等逐单验收；未合并前线上/main 仍旧 verifiedAt，不冒充已续核）与 TTL 降权；不可核实专节；平替短名单表（Signals 换核验信号：verifiedAt/探活/额度，非人气，轮次213）；额度变更追踪；决策卡可引用句（字段+数值+verifiedAt+来源，轮次212）；类目×定价切面绑字段（轮次213）。
+- 每项过价值门后最小切片开 PR。状态：促销续核已创建 PR #1674 待用户验收，其余研究/方案完成、开发未运行。
 
 ### 阶段6 埋点读数迭代【阻塞：阶段2/3】
 
@@ -96,6 +96,7 @@
 - clipboard.ts:86-99 异常泄漏 textarea、video-seo.ts:652-663 escapeXml 不剥 C0 控制符（对照 feed.ts 已有正确实现）：2026-12-25 18:28 维护线⑧已证实（克隆形态+台账 main 复核互证，修复须 web/web-overlay 双份镜像），待队列下降打包一单，不单独开 PR。
 
 ## 增量日志
+- 2026-12-26 05:28 CST 轮次235：**材料性变化**——验收对象同文件冲突（门槛⑥）+线上抖动同轮互证（门槛⑤）。main `ca479c87` 未前移、未真部署；open PR 221（draft 76，新增 #1675）、open issue 18、runner 1/4（Linux 全 offline）、main checks 4 success/1 failure/1 skipped/1 in_progress、CodeQL open 3、dependabot 0、#844 无用户新指令。线上首测首页/health 25s 零字节、复测 health ok 旧 build 7ba899c0/首页 200/1,133,249B 双份，sitemap 200/7,624 loc 但 TTFB 20.70s，feed 200/50、robots 静态影子、apex 301——抖动未稳，阶段0 服务器日志+真部署仍第一阻塞，#1662 部署前硬门不变。增量=解锁准备冲突预检：#1672/#1673/#1674 checks 终局同为 19 failure/12 success/1 skipped（基线红集）、#1675 checks 在跑（2 failure links-pr/门禁接线、4 in_progress，不算通过）；四单均无 high，文件面互不重叠，唯 #1673×#1675 同改 `docs/CODEBASE_FILE_INDEX.md`、#1675×关键链 #1604 同改 `apps/web-overlay/src/lib/seo/sitemap-shards.ts`（任一先合，另一单验收前须刷新基线/解冲突并重跑 checks），与 #1656/#1662 无同文件重叠。REA/克隆不过价值门不查（research 空）；P0 五簇不改序（无搜索量/收录新数据）；tool-facts 续核 #1674 待验收。无新切片/新 PR，方案更新推 #1599 既有分支。下一项：用户拍板 #1662/#1656 先行或部署硬门事件触发+#1557 关闭，或服务器/Linux runner 解锁后部署 main 复测。阻塞在：用户（服务器+Linux runner+验收）。
 
 - 2026-12-26 04:28 CST 轮次234：**材料性变化**——线上状态机跃迁（门槛⑤）+期限跨越（门槛⑦）。main `ca479c87` 未前移、未真部署；open PR 217（draft 76）、open issue 18、runner 1/4（Linux 全 offline）、main checks 4 success/1 skipped/1 waiting、CodeQL open 3 不变、#844 无用户新指令。线上 04:29 串行：首页 200/1,133,251B、health ok 旧 build 7ba899c0、sitemap 200、feed 200、robots 200、apex 301；但 fixall 04:17 health degraded+首页首测超时——抖动未稳，不报「已恢复」定论，阶段0 服务器日志+真部署仍第一阻塞，#1662 部署前硬门不变。增量：①tool-facts 两 promo 字段到期（即梦 12-16 核验已逾 7 天 TTL stale、Vidu 12-28 到期），官网 04:33 一手复核两价仍成立（即梦 ¥33/4.8折/续费¥69/725积分、Vidu $8.25/划线$10/年付$99/800积分），续核切片 PR #1674（head 08dc9f16、本地 tool-facts 22/22、无 high、等逐单验收）；其余字段最近到期 2027-01-15 波次（73 字段）宜提前排期。②#1656/#1662 head/behind8 全不变、验收包仍有效；线⑦反方：不推进线性验收序（队首 #1416 runner 卡死、合入只扩大未部署归因面）、无新功能过价值门。③材料性门槛补丁入正文（线⑩）。REA/克隆不过价值门不查（research 空）；P0 五簇不改序（无搜索量/收录新数据）。下一项：用户拍板 #1662/#1656 先行或部署硬门事件触发+#1557 关闭，或服务器/Linux runner 解锁后部署 main 复测。阻塞在：用户（服务器+Linux runner+验收）。
 - 2026-12-26 03:28 CST 轮次233（本地台账补记）：main 未前移、open PR 215（新增 #1669）、线上 03:30 仍 degraded/sitemap 500/feed 503、首页 529,049B；无材料性增量，只记本地、未推 #1599。

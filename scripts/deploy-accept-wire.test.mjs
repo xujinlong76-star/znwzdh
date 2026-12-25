@@ -76,7 +76,10 @@ else if (url === 'https://www.58q8.com/api/health') rule = cfg.health;
 else if (url === 'https://www.58q8.com/') rule = cfg.home;
 else if (url === 'https://58q8.com/') rule = cfg.apex || { code: 301, rc: 0, body: '' };
 else if (url === 'https://www.58q8.com/site/nav-13c7322f7903') rule = cfg.legacy || { code: 301, redirect: 'https://www.58q8.com/site/baidu', rc: 0, body: '' };
-else if (url === 'https://www.58q8.com/site/baidu') rule = cfg.legacyTarget || { code: 200, rc: 0, body: '' };
+else if (url === 'https://www.58q8.com/site/baidu') rule = cfg.legacyTarget || { code: 200, rc: 0, body: '<section data-sub-links>旗下产品与服务</section>' };
+else if (url === 'https://www.58q8.com/sitemap.xml') rule = cfg.sitemap || { code: 200, rc: 0, body: '<sitemapindex></sitemapindex>' };
+else if (url === 'https://www.58q8.com/robots.txt') rule = cfg.robots || { code: 200, rc: 0, body: 'User-agent: *\\nSitemap: https://www.58q8.com/sitemap.xml\\n' };
+else if (url === 'https://www.58q8.com/en') rule = cfg.en || { code: 200, rc: 0, body: '<script type="application/ld+json">{"@type":"WebSite"}</script>' };
 else if (url.endsWith('.css')) rule = cfg.css || { code: 200, rc: 0, body: 'body{}' };
 else rule = { code: 200, rc: 0, body: '<html>ok</html>' };
 
@@ -114,7 +117,7 @@ ${verifyRun}
   const res = spawnSync(BASH, [shPath], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: process.platform === 'win32' ? 120_000 : 60_000,
     env: {
       ...process.env,
       APP_VERSION,
@@ -218,7 +221,7 @@ echo "verify_local exit=$?"
   writeFileSync(shPath, harness, 'utf8');
   const res = spawnSync(BASH, [shPath], {
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: process.platform === 'win32' ? 120_000 : 60_000,
     env: { ...process.env, SCENARIO_FILE: cfgPath },
   });
   return { status: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}` };
@@ -381,6 +384,9 @@ describe('deploy acceptance 分层判据接线守卫', () => {
         'http://127.0.0.1:3000/api/similar?q=cp.baidu.com': { code: 200, rc: 0, body: '{}' },
         'http://127.0.0.1:3000/site/nav-13c7322f7903': { code: 301, rc: 0, redirect: 'http://127.0.0.1:3000/site/baidu', body: '' },
         'http://127.0.0.1:3000/site/baidu': { code: 200, rc: 0, body: 'ok' },
+        'http://127.0.0.1:3000/sitemap.xml': { code: 200, rc: 0, body: '<sitemapindex></sitemapindex>' },
+        'http://127.0.0.1:3000/robots.txt': { code: 200, rc: 0, body: 'User-agent: *\nSitemap: https://www.58q8.com/sitemap.xml\n' },
+        'http://127.0.0.1:3000/en': { code: 200, rc: 0, body: '<script type="application/ld+json">{}</script>' },
       },
     });
     expect(res.out).toContain('verify_local exit=0');

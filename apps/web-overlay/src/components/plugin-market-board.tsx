@@ -79,37 +79,12 @@ import {
   X,
 } from 'lucide-react'
 
-const PAGE_SIZE = 24
-
-// P2-8：hero 6 按钮是 shadcn Button，基底自带 focus-visible:outline-none，
-// 会盖掉 globals.css 里 :focus-visible 的 2px solid 焦点框（WCAG 2.4.7，
-// Tab 到这 6 个最显眼的入口时键盘用户看不见焦点）。这里显式补回与跳链 /
-// 胶囊一致的 solid 2px 焦点框；经 twMerge（cn）实测，outline-solid 会把
-// 基底的 outline-none 从最终 class 里合并掉，不是简单叠加。
-const HERO_BUTTON_FOCUS_VISIBLE =
-  'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
-
-// 排序退化注明文案：按退化键分四档，只说当前列表里该排序自己的键。
-// install/star/review 各只提一键；trending 的键是四项全 0 才注明，故四项并提。
-const SORT_DEGENERATE_NOTE: Record<CountSortDegenerateKind, string> = {
-  install: '当前列表中安装量均为 0，安装最多排序结果与最新发布一致',
-  star: '当前列表中星标均为 0，星标最多排序结果与最新发布一致',
-  review: '当前列表中评价均为 0，评分排序结果与最新发布一致',
-  trending: '当前列表中安装量、星标、评价与举报均为 0，飙升排序结果与最新发布一致',
-}
-
-// 专题胶囊的 q 必须在种子数据上命中 > 0（listPlugins 按名称 / 简介 / slug / 清单
-// 内容子串匹配；命中数为 0 的胶囊点开即空列表，是死入口）。守卫见 apps/api/test/seed-plugins.test.ts
-// 「专题胶囊」describe；改 q 前先实测命中数。2026-11-17 B 批复核：q '武器库' 实测 0 命中
-// （只剩 2026-11-15 已卸载网址包「前端武器库」的名字残留），改为 '极客'（实测 13 命中）。
-const TOPIC_COLLECTIONS = [
-  { id: 'all', title: '全部插件', icon: '🌐' },
-  { id: 'trending', title: '🔥 飙升榜', sort: 'trending' },
-  { id: 'geek', title: '🚀 极客全栈装备', q: '极客' },
-  { id: 'search', title: '🔍 快捷直达引擎', kind: 'search-pack' },
-  { id: 'devops', title: '📊 生产力工作台', kind: 'workspace-preset' },
-  { id: 'theme', title: '🎨 赛博与暗黑美学', kind: 'theme' },
-] as const
+import {
+  HERO_BUTTON_FOCUS_VISIBLE,
+  PAGE_SIZE,
+  SORT_DEGENERATE_NOTE,
+  TOPIC_COLLECTIONS,
+} from './plugin-market-constants'
 
 /**
  * 按当前筛选条件反推应高亮的专题 id：搜索词优先，其次是类型，再次是排序。
@@ -633,7 +608,7 @@ export function PluginMarketBoard({
             <div
               role="group"
               aria-label="市场操作"
-              className="flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent_100%)] pr-4 sm:pr-0"
+              className="grid grid-cols-2 gap-2 shrink-0 sm:grid-cols-3"
             >
               <Button asChild size="sm" variant="outline" className={`h-8 gap-1.5 text-xs justify-center shrink-0 ${HERO_BUTTON_FOCUS_VISIBLE}`}>
                 <Link href="/marketplace/installed">
@@ -647,7 +622,7 @@ export function PluginMarketBoard({
                 onClick={() => setTapsModalOpen(true)}
                 title="扩展订阅源管理（类似 Homebrew Taps 第三方源）"
                 aria-label="订阅源（Taps 订阅源）"
-                className={`h-8 gap-1.5 text-xs justify-center shrink-0 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-500/10 ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                className={`h-8 gap-1.5 text-xs justify-center shrink-0 border-primary/30 text-primary hover:bg-primary/10 ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
                 <Radio className="w-3.5 h-3.5" />
                 <span>Taps 订阅源</span>
@@ -667,7 +642,7 @@ export function PluginMarketBoard({
               <Button
                 size="sm"
                 onClick={() => setStudioOpen(true)}
-                className={`h-8 gap-1.5 text-xs justify-center shrink-0 bg-gradient-to-r from-primary to-violet-600 hover:from-primary/90 hover:to-violet-700 text-primary-foreground font-medium shadow-xs ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                className={`h-8 gap-1.5 text-xs justify-center shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-xs ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>✨ AI 生成插件</span>

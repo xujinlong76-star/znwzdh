@@ -10,7 +10,7 @@ import { NavigationCategorySection } from '@/components/navigation-category-sect
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
-import { HomeQuickDock } from '@/components/home-quick-dock'
+import { HomeEditorialSpotlight } from '@/components/home-editorial-spotlight'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
@@ -49,6 +49,7 @@ import {
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
+  CategoryQuickJumpBar, HomeQuickDock,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
@@ -65,7 +66,6 @@ import {
   readLocalHiddenHomeModules,
   subscribeLocalHiddenHomeModules,
 } from '@/lib/personal-home-modules'
-import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
 import { Button } from '@/registry/new-york/ui/button'
 
@@ -117,6 +117,7 @@ import { toast } from '@/components/ui/use-toast'
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
 import { pinSiteToWorkbench } from '@/lib/modular/workbench-bridge'
+import { copySelectedSitesMarkdown, downloadSelectedSitesMarkdown } from './navigation-content-export'
 import { pushGlobalUndo } from '@/lib/undo-stack'
 import {
   buildHomeBatchAddUndoEntry,
@@ -957,15 +958,19 @@ export function NavigationContent({
     }
   }, [mounted, renderedCategories, loadCategory])
 
-  // flight 分片：DIY「跨分类归类」（siteCategoryOverrides）要整树在手
-  // 才能正确移动站点——源分类与目标分类都须已加载，否则被移动的站点
-  // 会错误地留在源分类、或目标分类只剩移入的几条。有重映射时直接取齐
-  // 全部分类；无重映射的绝大多数用户不受影响。
+  // flight 分片：DIY 跨分类归类 / 自定义排序 / 2x1·2x2 异形卡 / 文件夹 / 置顶
+  // 都可能引用超出首屏预览裁剪（前 16 条）的站点——刷新时若不取齐整树，
+  // 被移到前排或设为 2x2 的站点会因不在 previewTrimmed 切片内而静默消失。
+  // 匿名未做 DIY 定制的用户四项均为空，零额外请求。
   useEffect(() => {
     if (!mounted) return
-    if (!siteCategoryOverrides || Object.keys(siteCategoryOverrides).length === 0) return
+    const hasOverrides = Boolean(siteCategoryOverrides && Object.keys(siteCategoryOverrides).length > 0)
+    const hasOrders = Object.values(homeDiyConfig.siteOrderByCategory ?? {}).some((arr) => Array.isArray(arr) && arr.length > 0)
+    const hasPins = Object.values(pinnedSiteIdsByCategory ?? {}).some((arr) => Array.isArray(arr) && arr.length > 0)
+    const hasBlockItems = Object.values(workspaceLayoutV2?.blockOverrides ?? {}).some((cfg) => Boolean(cfg?.siteOrder?.length || cfg?.itemOrder?.length || cfg?.pinnedSiteIds?.length))
+    if (!hasOverrides && !hasOrders && !hasPins && !hasBlockItems) return
     loadAllCategories()
-  }, [mounted, siteCategoryOverrides, loadAllCategories])
+  }, [mounted, siteCategoryOverrides, homeDiyConfig.siteOrderByCategory, pinnedSiteIdsByCategory, workspaceLayoutV2?.blockOverrides, loadAllCategories])
 
   // 分类 id → 本页渲染站点数（区块头口径）；胶囊计数见 buildPillCounts。
   const treeSiteCounts = useMemo(
@@ -1208,54 +1213,9 @@ export function NavigationContent({
     clearSelection()
   }
 
-  // 批量导出选中站点为 Markdown 并复制到剪贴板
-  const handleBatchCopyMarkdown = async () => {
-    const count = selectedSites.length
-    if (count === 0) {
-      toast({ title: '请先选中站点', description: '按 E 之前，先用 Tab + 空格选中至少一张卡片。' })
-      return
-    }
-    try {
-      const md = batchExportSitesToMarkdown(selectedSites, {
-        categoryTitle: `58q8批量导读书签 (${count}项)`,
-      })
-      const result = await copyText(md)
-      if (!result.ok) throw new Error(result.reason)
-      toast({
-        title: '📋 Markdown 已复制',
-        description: `已成功将 ${count} 个站点的 Markdown 清单写入系统剪贴板。`,
-      })
-    } catch {
-      toast({
-        title: '复制失败',
-        description: '请检查浏览器剪贴板写入权限。',
-        variant: 'destructive',
-      })
-    }
-  }
-
-  // 批量导出选中站点为 Markdown 文件下载
-  const handleBatchDownloadMarkdown = () => {
-    const count = selectedSites.length
-    if (count === 0) {
-      toast({ title: '请先选中站点', description: '按 Shift+E 之前，先用 Tab + 空格选中至少一张卡片。' })
-      return
-    }
-    const md = batchExportSitesToMarkdown(selectedSites, {
-      categoryTitle: `58q8批量导读书签 (${count}项)`,
-    })
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `navhub-export-${new Date().toISOString().slice(0, 10)}.md`
-    a.click()
-    URL.revokeObjectURL(url)
-    toast({
-      title: '📥 Markdown 文件已下载',
-      description: `已保存 ${count} 个站点到本地文件。`,
-    })
-  }
+  // 批量导出选中站点为 Markdown 并复制到剪贴板 / 下载为文件
+  const handleBatchCopyMarkdown = () => copySelectedSitesMarkdown(selectedSites)
+  const handleBatchDownloadMarkdown = () => downloadSelectedSitesMarkdown(selectedSites)
 
   // 聚焦批量收录目标：无选中先提示，有目标聚焦它，无分类提示新建
   const focusBatchMoveTarget = () => {
@@ -1596,6 +1556,7 @@ export function NavigationContent({
           cardsPerGroup={cardsPerGroup}
           dialDigitById={mounted ? dialMap.digitById : undefined}
           siteTitleById={siteTitleById}
+          activeTotalCount={pillCounts.get(category.id)}
           embeddedInBento
           bentoBlock={block}
           bentoBreakpoint={meta.breakpoint}
@@ -1613,6 +1574,7 @@ export function NavigationContent({
       const content = isStub ? (
         <CategoryLoadingFallback
           category={category}
+          activeTotalCount={pillCounts.get(category.id)}
           isLoading={isLoading}
           loadFailed={loadFailed}
           cardsPerGroup={cardsPerGroup}
@@ -1648,8 +1610,8 @@ export function NavigationContent({
                 ⋮⋮
               </span>
               <span className="text-base font-bold text-foreground truncate">{category.title}</span>
-              <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
-                {countCategorySites(category)} 站点
+              <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
+                {pillCounts.get(category.id) ?? countCategorySites(category)} 站点
               </span>
             </div>
             <button
@@ -1673,7 +1635,7 @@ export function NavigationContent({
           key={category.id}
           sectionId={category.id}
           title={category.title}
-          count={countCategorySites(category)}
+          count={pillCounts.get(category.id) ?? countCategorySites(category)}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
           rootMargin={isEditingLayout ? '600px' : '1200px'}
           placeholder={diyPlaceholder}
@@ -1711,6 +1673,7 @@ export function NavigationContent({
       toggleSelectOne,
       cardsPerGroup,
       siteTitleById,
+      pillCounts,
     ],
   )
 
@@ -1770,6 +1733,7 @@ export function NavigationContent({
       <NavigationSidebar
         sidebarNavigationData={sidebarNavigationData}
         siteData={siteData}
+        activeCounts={pillCounts}
         focusedCategoryId={focusedCategoryId}
         focusedSubCategoryId={focusedSubCategoryId}
         onSelectCategory={handleSelectSidebarCategory}
@@ -1996,14 +1960,16 @@ export function NavigationContent({
         )}
 
         {/* 吸顶分类快捷直达导航轨（聚焦单分类时自动收起，避免与聚焦导航条重复占高） */}
-        {viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
+        {/* 快跳条档位：手机(<640px) + 平板(640–1023px) 可用；桌面 lg+ 由常驻侧栏承接；DIY 编辑态隐藏 */}
+        {!isEditingLayout && viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
           <div data-feature-id="mod:workspace-bar" className="relative">
             <CategoryQuickJumpBar
-              className="hidden sm:block lg:hidden"
+              className="block lg:hidden"
+              isEditingLayout={isEditingLayout}
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,
-                count: countCategorySites(cat),
+                count: pillCounts.get(cat.id) ?? countCategorySites(cat),
               }))}
               isAllCollapsed={sortedCategories.length > 0 && sortedCategories.every((cat) => collapsedCategoryIds.includes(cat.id))}
               onToggleAllCollapsed={() => {
@@ -2122,6 +2088,21 @@ export function NavigationContent({
               {renderHomeQuickToolsRow()}
             </div>
           ) : null}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
+            <HomeEditorialSpotlight
+              sourceLabel={sortedCategories[0]?.title ?? '精选推荐'}
+              featuredSites={
+                sortedCategories[0]
+                  ? (sortedCategories[0].subCategories ?? [])
+                      .slice(1)
+                      .map((sc) => (sc.items ?? []).find((it) => it && it.enabled !== false))
+                      .filter((it): it is NavigationSubItem => Boolean(it))
+                      .slice(0, 4)
+                  : []
+              }
+              recentVisits={mounted ? recentVisits : []}
+            />
+          ) : null}
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
           ) : null}
@@ -2140,7 +2121,7 @@ export function NavigationContent({
           {viewMode === 'workbench' ? (
             <div className="space-y-6">
               {/* 移动端品牌主标题（P2-5：常规目录融合在 HomeCapsuleRow 单行顶栏，工作台模式由此承接） */}
-              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">58q8导航</p>
+              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">58q8</p>
               <div className="flex items-center justify-between pb-1">
                 <div>
                   <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -2167,6 +2148,7 @@ export function NavigationContent({
                         <div className="col-span-12">
                           <CategoryLoadingFallback
                             category={focusedCategory}
+                            activeTotalCount={pillCounts.get(focusedCategory.id)}
                             isLoading={loadingCategoryIds.has(focusedCategory.id)}
                             loadFailed={failedCategoryIds.has(focusedCategory.id)}
                             cardsPerGroup={cardsPerGroup}
@@ -2199,6 +2181,7 @@ export function NavigationContent({
                         onSubCategoryChange={handleFocusedSubCategoryChange}
                         dialDigitById={mounted ? dialMap.digitById : undefined}
                         siteTitleById={siteTitleById}
+                        activeTotalCount={pillCounts.get(focusedCategory.id)}
                       />
                     </div>
                   )
@@ -2355,13 +2338,13 @@ export function NavigationContent({
               <span id="home-directory-title" className="text-xs font-semibold text-foreground">
                 站内目录
               </span>
-              <Link href="/category" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/category" className="inline-flex items-center min-h-11 sm:min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 全部分类
               </Link>
-              <Link href="/sites" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/sites" className="inline-flex items-center min-h-11 sm:min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 全部站点
               </Link>
-              <Link href="/tags" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/tags" className="inline-flex items-center min-h-11 sm:min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 按标签浏览
               </Link>
               {directoryLinks.length > 0 && (

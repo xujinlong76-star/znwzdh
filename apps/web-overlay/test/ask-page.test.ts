@@ -154,7 +154,7 @@ describe('/ask 页面源码守卫', () => {
   })
 
   it('引用只渲染服务端引用表：角标 [n] + 站内站点页 + safeHref 外链，不渲染模型原文链接', () => {
-    expect(view).toContain("href={`/site/${encodeURIComponent(card.siteId)}`}")
+    expect(view).toMatch(/href=\{siteDetailPath\(|href=\{`\/site\/\$\{encodeURIComponent\(card\.siteId\)\}`\}/)
     expect(view).toContain('safeHref(card.url)')
     expect(view).toContain('打开原站')
     expect(view).not.toContain('dangerouslySetInnerHTML')

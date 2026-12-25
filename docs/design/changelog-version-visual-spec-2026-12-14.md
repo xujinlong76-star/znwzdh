@@ -1,7 +1,7 @@
 # 更新日志（/changelog）视觉与交互规范 · 版本号展示
 
 > 设计师交付 · 2026-12-14 · 文字级规范（前端可直接照类名实现）
-> 上游契约：[SPEC-更新日志-2026-12-14.md](../specs/SPEC-更新日志-2026-12-14.md)（契约已冻结，§3.5–3.9、§4、AC-C10..C18）
+> 上游契约：`docs/specs/SPEC-更新日志-2026-12-14.md`（未入库归档引用；契约已冻结，§3.5–3.9、§4、AC-C10..C18）
 > 需求追加（2026-12-14）：更新日志要显示「更新版本号」。本规范覆盖：顶部当前版本徽章、每个更新日的版本号标签、版本号与时间线的层级关系、移动端与深色模式表现。
 > 现状核对时点：2026-12-14（HEAD 见 SPEC；页面 `/changelog` 尚未实施，本规范为实施前冻结稿）。
 
@@ -26,7 +26,7 @@
 
 相关 token 定义位置（[globals.css](../../apps/web-overlay/src/styles/globals.css)）：浅色 `--background/--foreground/--card` :306-308、`--primary/--primary-foreground` :312-313、`--muted` :320、`--muted-foreground` :323、`--success` :336、`--success-foreground` :337、`--border` :361、`--border-strong` :365、`--ring` :367；深色 :460-474、:484、:497、:501-502。`glass-surface` :781（`background-color: hsl(var(--card) / 0.88)`、`backdrop-filter: blur(14px)`、`border-color: hsl(var(--border) / 0.6)`）。
 
-对比度实测（独立脚本 [contrast-check.mjs](../../.workbuddy/ui-review/changelog/contrast-check.mjs)，HC 相对亮度公式；运行：`node .workbuddy/ui-review/changelog/contrast-check.mjs` → **28 组，FAIL=0，exit 0**）：
+对比度实测（独立脚本 `contrast-check.mjs`，路径 `.workbuddy/ui-review/changelog/contrast-check.mjs`，未入库；HC 相对亮度公式；运行：`node .workbuddy/ui-review/changelog/contrast-check.mjs` → **28 组，FAIL=0，exit 0**）：
 
 | 用途（本页） | 前景 / 底色（语义类） | 浅色 | 深色 | 判定 |
 |---|---|---|---|---|
@@ -242,7 +242,7 @@
    RESULT: 28 组，FAIL=0
    EXIT=0
    ```
-   脚本内 token 值与行号注释见 [contrast-check.mjs](../../.workbuddy/ui-review/changelog/contrast-check.mjs)；装饰分隔线两项标 `EXEMPT`，未计入 FAIL（依据 DESIGN-SYSTEM §7「装饰性卡片边框继续 `--border`，不要为『看得见』一律加重」）；
+   脚本内 token 值与行号注释见 `contrast-check.mjs`（`.workbuddy/ui-review/changelog/contrast-check.mjs`，未入库）；装饰分隔线两项标 `EXEMPT`，未计入 FAIL（依据 DESIGN-SYSTEM §7「装饰性卡片边框继续 `--border`，不要为『看得见』一律加重」）；
 3. **截图取证受阻**：本机 `http://127.0.0.1:3000/algorithms` 探测返回超时（此前同端口返回 500），且沙箱下 Playwright 启动 Chrome 报 `spawn EPERM`；**无可用运行页面 → 截图待页面实施后补**。实施落地后必须按 §十二 D4–D6 补 1440/390/360/320 浅/深色截图，存 `.workbuddy/ui-review/changelog/`，不得以本文字规范冒充实测走查。
 
 ## 十四、不做清单（设计边界）

@@ -9,7 +9,10 @@ import { resolve } from "node:path";
  * 改为：子类数 > 8 的分类默认选中第一个非空子类（既有 tablist 机制，零新 UI），
  * 其余子类收在切换条里。实测 AI 工具区块 4645→1179px，首页 DOM 15696→4409。
  */
-const src = readFileSync(resolve(__dirname, "../src/components/navigation-category-section.tsx"), "utf8");
+const src =
+  readFileSync(resolve(__dirname, "../src/components/navigation-category-section.tsx"), "utf8") +
+  "\n" +
+  readFileSync(resolve(__dirname, "../src/components/navigation-category-section-types.ts"), "utf8");
 
 describe("首页：子分类较多的分类默认只展开第一个子类", () => {
   it("阈值常量与 helper 存在，且判定只依赖 props（水合安全）", () => {

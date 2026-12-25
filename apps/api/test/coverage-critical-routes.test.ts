@@ -486,3 +486,121 @@ describe("me：设置审计写失败不阻断主操作", () => {
     expect(back.statusCode).toBe(200);
   });
 });
+
+describe("search：INT-09 region/lang、nocorrect、record=0、HEAD 与画像重排分支", () => {
+  it("POST /api/search 覆盖 region/lang=en、nocorrect、record=0、status 与个性化画像", async () => {
+    const profileRes = await ctx.repo.resolveIdentity("usr-cov-search-prof");
+    await ctx.repo.saveUserSettings?.(profileRes, {
+      personalizationEnabled: true,
+      searchHistoryEnabled: true,
+      telemetryEnabled: true,
+    });
+    const repo = ctx.repo as unknown as Record<string, unknown>;
+    const origProfile = repo.getUserProfile;
+    const origRecordSearch = repo.recordSearch;
+    repo.getUserProfile = async () => ({
+      topCategories: ["cat-cov"],
+      topTags: ["覆盖"],
+      visitedSiteIds: [],
+      favoriteSiteIds: ["site-fav-cov"],
+    });
+    try {
+      const post = await app.inject({
+        method: "POST",
+        url: "/api/search",
+        headers: { "x-navhub-user-id": "usr-cov-search-prof", cookie: "nav_region=US" },
+        payload: {
+          q: "覆盖",
+          region: "CN",
+          lang: "en",
+          nocorrect: "0",
+          record: true,
+          status: "active",
+          limit: 5,
+        },
+      });
+      expect(post.statusCode).toBe(200);
+
+      const postBad = await app.inject({
+        method: "POST",
+        url: "/api/search",
+        payload: { q: "x", offset: 6000 },
+      });
+      expect(postBad.statusCode).toBe(400);
+
+      const postBadFacets = await app.inject({
+        method: "POST",
+        url: "/api/search",
+        payload: { q: "x", facets: "{bad-json" },
+      });
+      expect(postBadFacets.statusCode).toBe(400);
+
+      const head = await app.inject({
+        method: "HEAD",
+        url: "/api/search?q=" + encodeURIComponent("覆盖") + "&nocorrect=1&lang=en",
+      });
+      expect(head.statusCode).toBe(200);
+
+      const noRecord = await app.inject({
+        method: "GET",
+        url: "/api/search?q=" + encodeURIComponent("覆盖") + "&record=0&nocorrect=false",
+      });
+      expect(noRecord.statusCode).toBe(200);
+
+      repo.recordSearch = async () => { throw new Error("history down"); };
+      const histFail = await app.inject({
+        method: "GET",
+        url: "/api/search?q=" + encodeURIComponent("覆盖") + "&userId=usr-cov-search-prof",
+      });
+      expect(histFail.statusCode).toBe(200);
+
+      const browseDeep = await app.inject({
+        method: "GET",
+        url: "/api/search?q=&categoryId=cat-cov&offset=5001",
+      });
+      expect(browseDeep.statusCode).toBe(200);
+
+      // 覆盖零结果 HEAD（跳过 zero_result 记账）及空白标签 / 空 sourceSite / 空 contributions 分支
+      const headZero = await app.inject({
+        method: "HEAD",
+        url: "/api/search?q=" + encodeURIComponent("绝无命中的零结果探测词head"),
+      });
+      expect(headZero.statusCode).toBe(200);
+
+      const blankTagSite = await ctx.repo.createSite({
+        url: "https://cov-blank-tag.example.com",
+        title: "空白标签站点",
+        categoryId: "cat-cov",
+        tags: ["   ", "空白标签测试"],
+      });
+      const searchSvc = ctx.search as unknown as Record<string, unknown>;
+      const origSearch = searchSvc.search;
+      const origRel = repo.findRelationsByQuery;
+      searchSvc.search = async () => ({
+        hits: [
+          { siteId: blankTagSite.id, score: 0.9 },
+          { siteId: "site-missing-from-map", score: 0.2, contributions: { exact: 0.2 } },
+        ],
+        total: 2,
+        hasMore: true,
+        channelTimings: { fts: 1 },
+        planner: "early-exit",
+      });
+      repo.findRelationsByQuery = async () => [{ relation: "alternative", targetUrl: "https://alt.example.com" }];
+      try {
+        const edgeRes = await app.inject({
+          method: "GET",
+          url: "/api/search?q=" + encodeURIComponent("空白标签") + "&userId=usr-cov-search-prof",
+        });
+        expect(edgeRes.statusCode).toBe(200);
+        expect(edgeRes.json().hits.length).toBe(2);
+      } finally {
+        searchSvc.search = origSearch;
+        repo.findRelationsByQuery = origRel;
+      }
+    } finally {
+      repo.getUserProfile = origProfile;
+      repo.recordSearch = origRecordSearch;
+    }
+  });
+});

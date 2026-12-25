@@ -9,6 +9,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-lazy'
 import { CategorySiteFilterBar } from '@/components/category-site-filter-bar'
+import { CategoryCardTrustBadge, CategorySignalsProvider } from '@/components/category-card-trust-badges'
 import { DramaCategoryBannerLazy } from '@/components/drama-category-banner-lazy'
 import { WatchlistAddButtonLazy } from '@/components/watchlist-add-button-lazy'
 import { ExternalLink, MonitorPlay, ArrowRight, Layers } from 'lucide-react'
@@ -33,6 +34,7 @@ import {
 import { maxReachableCategoryPage } from '@/lib/seo/category-pagination'
 import { categoryHref, categoryUrlKey } from '@/lib/seo/category-url'
 import { tagSlug } from '@/lib/seo/tag-slug'
+import { stripTemplateDescriptionTail } from '@/lib/site-card-text'
 import {
   MARKETPLACE_CATEGORIES_PATH,
   resolveRelatedPluginLink,
@@ -52,6 +54,14 @@ import {
   type HubCategory,
 } from '@/lib/server/categories'
 import { siteDetailPath } from '@/lib/seo/site-url'
+import {
+  classifySiteRegion,
+  rankSitesByRegion,
+  resolveRegionRankContext,
+} from '@/lib/site-locale/site-locale-rank'
+
+/** 分类页中文试点地区上下文（SSR 与首帧一致）。 */
+const CATEGORY_REGION_CTX = resolveRegionRankContext({ manual: 'CN', lang: 'zh' })
 
 /**
  * 分类 hub 的服务端取数与主体视图，由 `/category/{slug}`（第 1 页）与
@@ -82,7 +92,7 @@ const SIBLING_LINKS = 8
  * 截到 8 个就等于把 6 个达标子叶藏起来。权威树每根最多 14 叶
  * （packages/core/test/category-registry.test.ts 钉死），这个数就是它。
  */
-const CHILD_LINKS = 14
+const CHILD_LINKS = 24
 const TAG_LINKS = 5
 
 type CategoryPageData = {
@@ -191,7 +201,12 @@ async function loadCategoryPageFromDoc(
     }
   }
   // 同一站挂多个子叶时整包拼列表会重复（呈现层去重，见 dedupeCategorySites）
-  const dedupedSites = dedupeCategorySites(allSites)
+  // 整包回落与中枢 browse 同口径接入地区优先（本国优先、unknown 不沉底、全球兜底）。
+  const dedupedSites = rankSitesByRegion(
+    dedupeCategorySites(allSites),
+    CATEGORY_REGION_CTX,
+    (s) => ({ url: s.url, tags: s.tags }),
+  )
   if (dedupedSites.length === 0) return null
   // 分页与中枢口径一致：第 1 页看总量是否达标，第 2 页起无站点即 404。
   const start = (page - 1) * PAGE_SIZE
@@ -245,7 +260,7 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
   const resolvedRef = resolveCategoryAliasRef(ref)
   let [categories, res, rawCounts] = await Promise.all([
     loadCategories(300),
-    loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 60),
+    loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 60, { region: 'CN', lang: 'zh' }),
     loadActiveCategoryCounts(60),
   ])
   const evaluate = () =>
@@ -276,7 +291,7 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
     refetch: async () => {
       const [freshCategories, freshRes, freshRawCounts] = await Promise.all([
         loadCategories(0),
-        loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 0),
+        loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 0, { region: 'CN', lang: 'zh' }),
         loadActiveCategoryCounts(0),
       ])
       if (freshCategories === null || freshRes === null) return null
@@ -439,7 +454,7 @@ export async function CategoryBoard({
       <Container as="main" id="main-content">
         {/* 内栏 5xl→6xl（同行设计 P0-7）：列表型页宽屏两侧各约 448px 空白收窄，行卡 2 列行宽 508→约 564px；
             移动端纵距 py-6→py-3、space-y-6→space-y-3（P0-2），sm 起恢复原值。 */}
-        <div className="py-3 sm:py-10 max-w-6xl mx-auto space-y-3 sm:space-y-6">
+        <div className="py-1.5 sm:py-2 max-w-6xl mx-auto space-y-1.5">
           <Breadcrumbs
             jsonLd={indexable}
             items={[
@@ -458,58 +473,60 @@ export async function CategoryBoard({
               三段式「图标 + 分类名/简介 + 统计行」。容器与配色只引用站内既有 token
               （border/card/muted/foreground/muted-foreground），不新造色值。
               统计数字全部来自已算好的真实值，缺数时不写 0（规范 §二 降级口径）。 */}
-          <header className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/40"
-              >
-                <Layers className="h-6 w-6 text-muted-foreground" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                  {name}
-                </h1>
-                {/* 移动端描述钳 2 行（P0-2 头部预算）：全文在 sm 起完整显示，390 不再被长描述吃掉首屏 */}
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground sm:line-clamp-none">
-                  {degraded
-                    ? '分类数据暂时不可用，已降级展示；请稍后刷新重试。'
-                    : category?.description ??
-                      `本页列出「${name}」分类下的 ${sites.length} 个站点，可进入详情查看简介、标签与同类推荐。`}
-                </p>
+          <header data-visual-role="cat-header" className="space-y-1 rounded-2xl border border-border bg-card p-2.5 sm:p-3">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span
+                  aria-hidden
+                  data-site-icon-frame=""
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none border border-border/50 bg-muted/40"
+                >
+                  <Layers className="h-5 w-5 text-muted-foreground" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                    {name}
+                  </h1>
+                  <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground sm:line-clamp-1">
+                    {degraded
+                      ? '分类数据暂时不可用，已降级展示；请稍后刷新重试。'
+                      : category?.description ??
+                        `本页列出「${name}」分类下的 ${sites.length} 个站点，可进入详情查看简介、标签与同类推荐。`}
+                  </p>
+                </div>
               </div>
+              {/* 统计行移至右半填充原空置区域，桌面端与标题同行压缩一整行纵向高度 */}
+              <dl className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground lg:justify-end">
+                <div className="inline-flex items-center gap-1 rounded-none border border-border/50 bg-muted/30 px-2.5 py-1">
+                  <dt className="text-muted-foreground">收录</dt>
+                  <dd className="font-mono font-semibold text-foreground">
+                    {degraded ? '暂不可用' : totalInCategory}
+                  </dd>
+                  <span className="text-muted-foreground">站</span>
+                  {!degraded && totalInCategory > sites.length ? (
+                    <span className="text-[11px] text-muted-foreground">（本页 {sites.length}）</span>
+                  ) : null}
+                </div>
+                {topTags.length > 0 ? (
+                  <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
+                    <dt className="text-muted-foreground">标签</dt>
+                    <dd className="font-mono font-semibold text-foreground">{topTags.length}</dd>
+                    <span className="text-muted-foreground">个</span>
+                  </div>
+                ) : null}
+                {inPageSubcategories.length > 0 ? (
+                  <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
+                    <dt className="text-muted-foreground">子分类</dt>
+                    <dd className="font-mono font-semibold text-foreground">{inPageSubcategories.length}</dd>
+                    <span className="text-muted-foreground">个</span>
+                  </div>
+                ) : null}
+              </dl>
             </div>
-            {/* 统计行：三个数字口径各自独立、都取真实值。
-                degraded 时不写死 0（规范 §二：写 0 等于留一条确定性的假信息）。 */}
-            <dl className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
-                <dt className="text-muted-foreground">收录</dt>
-                <dd className="font-mono font-semibold text-foreground">
-                  {degraded ? '暂不可用' : totalInCategory}
-                </dd>
-                <span className="text-muted-foreground">个站点</span>
-              </div>
-              {topTags.length > 0 ? (
-                <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
-                  <dt className="text-muted-foreground">标签</dt>
-                  <dd className="font-mono font-semibold text-foreground">{topTags.length}</dd>
-                  <span className="text-muted-foreground">个</span>
-                </div>
-              ) : null}
-              {inPageSubcategories.length > 0 ? (
-                <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
-                  <dt className="text-muted-foreground">子分类</dt>
-                  <dd className="font-mono font-semibold text-foreground">{inPageSubcategories.length}</dd>
-                  <span className="text-muted-foreground">个</span>
-                </div>
-              ) : null}
-            </dl>
             {altLabels.length > 0 ? (
               <p className="text-xs text-muted-foreground">别名：{altLabels.join('、')}</p>
             ) : null}
             {hasSitesBeyondDeepestPage && !degraded ? (
-              // 不说这句，用户翻到最后一页会以为「这个分类就只有这些站点」，
-              // 而实际上后面还有——只是翻页机制到不了。给一条能走通的路。
               <p className="text-xs text-amber-700 dark:text-amber-400">
                 本分类共收录 {totalInCategory} 个站点，翻页最深只到第 {deepestPage} 页（约 {deepestPage * PAGE_SIZE} 个）。
                 想看剩下的，可以用下面的搜索、{isRootPage ? '下面的子分类' : '同组的其他分类'}或
@@ -519,49 +536,39 @@ export async function CategoryBoard({
                 。
               </p>
             ) : null}
-            {/* 移动端互链轨单行横滑（P0-2）：此前 flex-wrap 在 390 折成两行多占约 20px */}
-            <nav aria-label="站内目录" className="flex flex-nowrap items-center gap-3 overflow-x-auto text-xs pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
-              <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
-                全部分类
-              </Link>
-              <span className="text-border" aria-hidden>
-                ·
-              </span>
-              <Link href="/sites" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
-                全部站点目录
-              </Link>
-              <span className="text-border" aria-hidden>
-                ·
-              </span>
-              <Link href="/tags" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
-                按标签浏览
-              </Link>
-              <span className="text-border" aria-hidden>
-                ·
-              </span>
-              <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
-                插件分类
-              </Link>
-              <span className="text-border" aria-hidden>
-                ·
-              </span>
-              <Link href="/scenes" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
-                场景工作流
-              </Link>
-              <span className="text-border" aria-hidden>
-                ·
-              </span>
-              <Link href="/similar" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
-                平替与相似工具
-              </Link>
-            </nav>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pt-0.5">
+              {/* 移动端互链轨单行横滑（加右侧渐隐提示防裁字） */}
+              <nav aria-label="站内目录" className="min-w-0 flex-1 flex flex-nowrap items-center gap-3 overflow-x-auto pr-5 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:pr-0">
+                <Link href="/category" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                  全部分类
+                </Link>
+                <span className="text-border" aria-hidden>·</span>
+                <Link href="/sites" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                  全部站点目录
+                </Link>
+                <span className="text-border" aria-hidden>·</span>
+                <Link href="/tags" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                  按标签浏览
+                </Link>
+                <span className="text-border" aria-hidden>·</span>
+                <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                  插件分类
+                </Link>
+                <span className="text-border" aria-hidden>·</span>
+                <Link href="/scenes" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                  场景工作流
+                </Link>
+                <span className="text-border" aria-hidden>·</span>
+                <Link href="/similar" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                  平替与相似工具
+                </Link>
+              </nav>
+              {/* 全站搜索收进页头右下角，宽屏用 min-[1536px]（Tailwind 4.1.12 下 2xl: 变体失效，见 tw-variant-guard） */}
+              <div className="w-full sm:w-80 lg:w-96 min-[1536px]:w-[36rem] shrink-0">
+                <SearchPalette placeholder="搜索全部站点（中文/拼音）（按 / 快速搜索）" />
+              </div>
+            </div>
           </header>
-
-          {/* 分类页此前没有任何搜索入口，却在「翻不到更后面」的提示里让用户
-              「用页内搜索」——指着一个不存在的控件。这里挂全站搜索面板：
-              分类翻页有深度上限，搜索是唯一能真正找到长尾站点的路径。 */}
-          <SearchPalette placeholder="没找到想要的？搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
-
           {origin && indexable ? (
             // 根页的结构化数据列**子分类页**（它是目录，不是终点）；
             // 子叶全被门槛挡住时（存量站点直挂根的脏数据仍能让根达标）退回站点清单，
@@ -588,92 +595,78 @@ export async function CategoryBoard({
             )
           ) : null}
 
-          {isDramaZone ? (
-            <DramaCategoryBannerLazy
-              totalSites={totalInCategory || sites.length}
-              freeCount={freeDramaCount}
-              platformCount={platformDramaCount}
-            />
-          ) : (
-            /* 跨生态：精选技术视频推荐。移动端紧凑化（P0-2）：单行横排 + 减内边距，
-               两张推广卡此前在 390 各占约 118px，是首屏 0 卡的主因之一；桌面保持原样。 */
-            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="hidden p-2 rounded-lg bg-primary/10 text-primary shrink-0 sm:block">
-                  <MonitorPlay className="w-4 h-4" />
-                </span>
-                <div className="min-w-0">
-                  <span className="font-semibold text-foreground block text-sm">想系统学习「{name}」？</span>
-                  <span className="text-muted-foreground text-xs block truncate">
-                    本站技术视频库收录高质量课程与实战，直达相关教学资源
+          {/* 双推广条合并为单行双列紧凑条（保持 category-related-plugins 位于站点列表之上以守住契约） */}
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {isDramaZone ? (
+              <DramaCategoryBannerLazy
+                totalSites={totalInCategory || sites.length}
+                freeCount={freeDramaCount}
+                platformCount={platformDramaCount}
+              />
+            ) : (
+              <div data-visual-role="panel" className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-none border border-primary/20 bg-primary/5 text-xs text-foreground">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span data-site-icon-frame="" className="hidden p-1 rounded-none bg-primary/10 text-primary shrink-0 sm:block">
+                    <MonitorPlay className="w-3.5 h-3.5" />
                   </span>
+                  <span className="font-semibold text-foreground truncate">系统学习「{name}」</span>
                 </div>
-              </div>
-              <Link
-                href={`/videos?q=${encodeURIComponent(name)}`}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
-              >
-                <span>查看精选视频</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          )}
-
-          {/* P2-12：相关插件入口（在站点列表之上，不用拉到底部才看见）。
-              relatedPlugin 有值时给一条按分类名映射的市场搜索/kind 链接
-              （只映射已验证有命中的词）；无值时只给两个通用入口，不承诺结果数。 */}
-          <section
-            data-testid="category-related-plugins"
-            aria-label="相关插件"
-            className="flex flex-row items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="min-w-0">
-                <span className="font-semibold text-foreground block text-sm truncate">
-                  「{name}」也可以一键安装
-                </span>
-                <span className="text-muted-foreground text-xs block truncate sm:whitespace-normal">
-                  插件市场有声明式网址包、工作台预设与主题扩展，无可执行代码
-                </span>
-              </span>
-            </div>
-            {/* 移动端首屏（P0-2）：动作列竖排贴右，卡高 94→~68；sm 起横排 */}
-            <div className="flex flex-col items-end gap-1 shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-              {relatedPlugin && href ? (
                 <Link
-                  href={href}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
+                  href={`/videos?q=${encodeURIComponent(name)}`}
+                  className="inline-flex min-h-11 sm:min-h-7 items-center justify-center gap-1 px-2.5 py-1 rounded-none bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
                 >
-                  <span>在插件市场搜「{relatedPlugin.queryLabel}」</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>精选视频</span>
+                  <ArrowRight className="w-3 h-3" />
                 </Link>
-              ) : null}
-              <Link
-                href={MARKETPLACE_CATEGORIES_PATH}
-                className="text-primary hover:underline"
-              >
-                按分类浏览插件
-              </Link>
-            </div>
-          </section>
+              </div>
+            )}
 
-          {/* 根分类专属：子分类快捷直达轨 */}
+            <section
+              data-testid="category-related-plugins"
+              data-visual-role="panel"
+              aria-label="相关插件"
+              className="flex flex-col items-stretch sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-1.5 rounded-none border border-primary/20 bg-primary/5 text-xs text-foreground"
+            >
+              <span className="min-w-0 truncate">
+                <span className="font-semibold text-foreground">「{name}」一键安装</span>
+                <span className="hidden xl:inline text-muted-foreground"> · 插件市场</span>
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {relatedPlugin && href ? (
+                  <Link
+                    href={href}
+                    className="inline-flex min-h-11 sm:min-h-7 items-center justify-center gap-1 px-2.5 py-1 rounded-none bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
+                  >
+                    <span>搜插件「{relatedPlugin.queryLabel}」</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                ) : null}
+                <Link
+                  href={MARKETPLACE_CATEGORIES_PATH}
+                  className="text-primary hover:underline inline-flex items-center min-h-11 sm:min-h-7 whitespace-nowrap"
+                >
+                  按分类浏览插件
+                </Link>
+              </div>
+            </section>
+          </div>
+
+          {/* 根分类专属：子分类快捷直达轨（移动端右侧渐隐防裁字） */}
           {isRootPage && related.length > 0 && (
-            <div className="space-y-2 pt-1 pb-1">
+            <div className="space-y-1 pt-0">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">包含子分类目录 ({related.length})</span>
-                <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-xs text-primary hover:underline">查看全部分类</Link>
+                <Link href="/category" className="inline-flex min-h-11 sm:min-h-6 items-center py-0 text-xs text-primary hover:underline">查看全部分类</Link>
               </div>
-              {/* 移动端子分类轨单行横滑（P0-2）：根分类子分类多时此前折 3–4 行 */}
-              <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <div className="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 pr-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0">
                 {related.map((sub) => (
                   <Link
                     key={sub.id}
                     href={categoryHref(sub)}
-                    className="px-2.5 py-1 rounded-lg border border-border/70 bg-muted/30 text-xs text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors flex items-center gap-1.5"
+                    className="inline-flex min-h-11 sm:min-h-6 items-center gap-1 px-2 py-0.5 rounded-lg border border-border/70 bg-muted/30 text-[11px] text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors"
                   >
                     <span>{categoryDisplayName(sub, categories ?? [])}</span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
+                    <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
                       ({counts?.get(sub.id) ?? 0})
                     </span>
                   </Link>
@@ -687,24 +680,31 @@ export async function CategoryBoard({
               /api/search 从不返回 total（core 的 SearchResult 注释明言
               「叫 total 会误导，故用布尔」），恒为 null，FilterBar 里
               「本分类共 X 个，跨页请用全局检索」分支是死代码。 */}
-          {sites.length > 0 && (
-            <CategorySiteFilterBar
-              totalCount={sites.length}
-              categoryName={name}
-              topTags={topTags}
-              categorySlug={category ? categoryUrlKey(category) : null}
-              totalAcrossPages={totalInCategory}
-              subcategories={inPageSubcategories}
-              isDrama={isDramaZone}
-            />
-          )}
-
-          <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {sites.map((site, siteIndex) => (
+          {/* 共享单个 CategorySignalsProvider 给筛选条与列表，确保先点「有信任依据」也能区分加载中/就绪/失败 */}
+          {sites.length > 0 ? (
+            <CategorySignalsProvider siteIds={sites.map((s) => s.id)}>
+              <CategorySiteFilterBar
+                totalCount={sites.length}
+                categoryName={name}
+                topTags={topTags}
+                categorySlug={category ? categoryUrlKey(category) : null}
+                totalAcrossPages={totalInCategory}
+                subcategories={inPageSubcategories}
+                isDrama={isDramaZone}
+              />
+              <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {sites.map((site, siteIndex) => {
+              const regionInfo = classifySiteRegion(
+                { url: site.url, tags: site.tags, facets: site.facets },
+                CATEGORY_REGION_CTX,
+              )
+              return (
               <li
                 key={site.id}
                 data-site-item=""
                 data-index={siteIndex}
+                data-region-kind={regionInfo.kind}
+                data-region-tier={regionInfo.tier}
                 data-trend-score={site.trendScore ?? 0}
                 data-visit-count={site.visitCount ?? 0}
                 data-category-id={site.categoryId ?? ''}
@@ -713,35 +713,35 @@ export async function CategoryBoard({
                 data-url={(site.url || '').toLowerCase()}
                 data-tags={(site.tags || []).join(TAG_ATTR_SEPARATOR).toLowerCase()}
               >
-                <div className="group relative flex items-center justify-between gap-2 rounded-xl border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
+                <div data-visual-role="cat-item" className="group relative flex items-center justify-between gap-2 rounded-none border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
                   <Link
                     href={siteDetailPath(site)}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
                   >
-                    {/* 行卡图标 24→32（同行设计 P0-5）：32×32 圆角 8 muted/40 底，favicon 24px 居中，
-                        无图时首字母徽标 14px；行高由文字两行决定，图标盒不撑高行卡 */}
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40">
+                    {/* 行卡图标放大 32→40（0px 直角红线），深色浅托盘防黑标隐形 */}
+                    <span data-site-icon-frame="" className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-none bg-muted/40 dark:bg-zinc-200/90">
                       <SiteFavicon
                         title={site.title}
                         url={site.url}
                         icon={site.iconKey ?? undefined}
-                        className="w-6 h-6 rounded-md object-contain"
+                        className="w-8 h-8 rounded-none object-contain"
                         monogramSizeClassName="text-sm"
                       />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 min-w-0">
+                      <span className="flex flex-wrap items-center gap-1.5 min-w-0">
                         <span className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
                           {site.title}
                         </span>
                         {isDramaZone && site.tags?.includes('免费') ? (
-                          <span className="shrink-0 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">
+                          <span className="shrink-0 px-1.5 py-0.2 rounded-none bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">
                             免费看
                           </span>
                         ) : null}
+                        <CategoryCardTrustBadge siteId={site.id} url={site.url} />
                       </span>
                       {site.description ? (
-                        <span className="block text-xs text-muted-foreground truncate">{site.description}</span>
+                        <span className="block text-xs text-muted-foreground truncate">{stripTemplateDescriptionTail(site.description)}</span>
                       ) : null}
                     </span>
                   </Link>
@@ -765,15 +765,20 @@ export async function CategoryBoard({
                       rel={externalRel}
                       linkTitle={`新窗口直达 ${site.title} 官网`}
                       ariaLabel={`新窗口直达 ${site.title} 官网`}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
+                      className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1.5 rounded-none text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </SiteOutboundLink>
                   </div>
                 </div>
               </li>
-            ))}
+              )
+            })}
           </ul>
+          </CategorySignalsProvider>
+          ) : (
+            <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2" />
+          )}
 
           {sites.length === 0 ? (
             <p className="text-sm text-muted-foreground">本页暂无可展示的站点。</p>

@@ -146,7 +146,7 @@ describe("noindex 页分享卡 og:url 守卫（#844）", () => {
       const src = overlayFile(rel);
       expect(src, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
       expect(src, rel + " og:url 未自指 " + url).toMatch(
-        new RegExp("pageShareMetadata\\(\\{ url: ['\"]" + url + "['\"]"),
+        new RegExp("pageShareMetadata\\(\\{\\s*url:\\s*['\"]" + url + "['\"]"),
       );
       expect(src, rel + " 不应裸写 openGraph 对象").not.toMatch(/^\s*openGraph:\s*\{/m);
     }

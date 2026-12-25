@@ -98,7 +98,7 @@ describe('升级第 3 条：分类区标题链到分类页', () => {
     // （上一条用例钉住的切换规则），薄根集合须与实测一致。
     // 2026-12-07：游戏电竞根随注册表合并并入影音娱乐（game-platforms 子类
     // 连同 2 站一并搬走），薄根只剩金融财经。
-    expect(thin).toEqual(['reg-finance-and-investing:3'])
+    expect(thin).toEqual(['reg-finance-and-investing:4'])
   })
 
   it('categoryHref 兜底：无 slug 时 reg- id 剥前缀得规范 slug（2026-12-20 豆包深扫 P0：内链不走非规范形态靠 308 兜底）', () => {

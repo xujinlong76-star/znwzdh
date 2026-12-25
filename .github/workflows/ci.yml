@@ -671,13 +671,23 @@ jobs:
         run: |
           ready=0
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then ready=1; break; fi
+            smxml=$(curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
+            if echo "$smxml" | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then
+              ready=1; break
+            fi
+            if echo "$smxml" | grep -q "<sitemapindex"; then
+              for shard in $(echo "$smxml" | grep -oE "http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap/sites-[^<]+\.xml"); do
+                if curl -sf "$shard" | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then
+                  ready=1; break 2
+                fi
+              done
+            fi
             sleep 2
           done
           smcount=$(curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -c '<loc>' || true)
           if [ "$ready" != "1" ]; then
-            echo "::error::sitemap 120s 内没有 /site/* 条目（中枢失联或 seed 空），当前条目数 ${smcount}"
-            tail -20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
+            echo "::error::sitemap 120s 内没有 /site/* 条目（中枢失联或 seed 空），当前索引/条目数 ${smcount}"
+            tail -n 20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           set +e
@@ -819,18 +829,25 @@ jobs:
           done
           if [ "$hub" != "1" ]; then
             printf '::error::小额度中枢 60s 内没通过 /api/health（$NAVHUB_ISR_API_PORT 现在归 pid=%s）—— 检查没跑成，不是豁免失效\n' "$(port_owner $NAVHUB_ISR_API_PORT)"
-            tail -20 $RUNNER_TEMP/hub-limited.log || true
+            tail -n 20 $RUNNER_TEMP/hub-limited.log || true
             exit 1
           fi
           # 预热（额度未抽干）： sitemap 现渲染 + 头部那一页现渲染，最多三次
           warm=0
           for i in $(seq 1 3); do
             purge_caches
-            sm=$(curl -sf --max-time 30 http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
+            sm_raw=$(curl -sf --max-time 30 http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
+            sm="$sm_raw"
+            if printf '%s\n' "$sm_raw" | grep -q "<sitemapindex"; then
+              sm=""
+              for shard in $(printf '%s\n' "$sm_raw" | grep -oE "http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap/sites-[^<]+\.xml" || true); do
+                sm="$sm$(curl -sf --max-time 30 "$shard" || true)"
+              done
+            fi
             # 每条赋值管道都带 || true：runner 默认可能是 -e（甚至 -eo pipefail），
             # grep 没匹配到会让整条赋值返回非 0，把「渲染链没跑通」误炸成步骤退出码 1
-            head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -1 | sed 's|<loc>||' || true)
-            tail_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | tail -1 | sed 's|<loc>||' || true)
+            head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -n 1 | sed 's|<loc>||' || true)
+            tail_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | tail -n 1 | sed 's|<loc>||' || true)
             if [ -n "${head_url:-}" ] && [ -n "${tail_url:-}" ] && ! is_shell "$(curl -s --max-time 30 "$head_url" || true)"; then
               warm=1
               break
@@ -842,12 +859,12 @@ jobs:
               "${#sm}" "$(printf '%s\n' "$sm" | grep -cE '<loc>[^<]*/site/[^<]*' || true)"
             printf '::error::$NAVHUB_ISR_WEB_PORT=%s $NAVHUB_ISR_API_PORT=%s | 中枢日志尾部：%s\n' \
               "$(port_owner $NAVHUB_ISR_WEB_PORT)" "$(port_owner $NAVHUB_ISR_API_PORT)" "$(tail -c 400 $RUNNER_TEMP/hub-limited.log | tr '\n%' '|')"
-            tail -20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true
+            tail -n 20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           # 抽干公开额度（40/min 打 45 次）：此后任何没吃到豁免的 SSR 取数都会变成壳
           for i in $(seq 1 45); do
-            curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$NAVHUB_ISR_API_PORT/api/sites?page=1&pageSize=1" || true
+            curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$NAVHUB_ISR_API_PORT/api/sites?limit=1&offset=0" || true
           done
           # 判别性预检用尾部那一页：头部那页刚被预热渲染成正文，读它是吃缓存
           body=$(curl -s --max-time 30 "$tail_url" || true)
@@ -870,7 +887,7 @@ jobs:
             printf '::error::限流豁免检查 rc=%s（1=某阶段不成立，2=缺 NAVHUB_INTERNAL_TOKEN），额度=40/min，凭据长度=%s\n' \
               "$rc" "${#NAVHUB_INTERNAL_TOKEN}"
             printf '::error::阶段计数：%s\n' \
-              "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -4 | tr '\n%' '|')"
+              "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -n 4 | tr '\n%' '|')"
             printf '::error::输出尾部：%s\n' "$(tail -c 700 $RUNNER_TEMP/rate-limit.log | tr '\n%' '|')"
             exit "$rc"
           fi
@@ -885,7 +902,7 @@ jobs:
         run: |
           for f in $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log $RUNNER_TEMP/hub-limited.log; do
             echo "===== $f"
-            tail -80 "$f" 2>/dev/null || echo "（没有这一份日志）"
+            tail -n 80 "$f" 2>/dev/null || echo "（没有这一份日志）"
           done
       - name: 清理本次 ISR 预览服务
         if: ${{ always() }}

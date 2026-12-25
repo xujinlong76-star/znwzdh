@@ -236,6 +236,10 @@ async function enterDiyMode(page: Page) {
   }
   await expect(toolbar).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(() => page.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+    .toBe(0)
+    .catch(() => undefined);
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
   // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
@@ -290,17 +294,46 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
  * 列表；不改断言本身。（与 e2e/diy-layout.spec.ts 同款 helper）
  */
 async function expandAllSubgroups(page: Page, block: Locator) {
-  for (let i = 0; i < 12; i++) {
-    const btn = block.getByRole('button', { name: /展开全部/ }).first();
-    if ((await btn.count()) === 0) return;
-    const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
-    await btn.click({ timeout: 5_000 }).catch(() => undefined);
-    // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
-    // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
+  for (let round = 0; round < 3; round++) {
+    if ((await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
+      await expect
+        .poll(() => block.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+        .toBe(0)
+        .catch(() => undefined);
+    }
+    for (let i = 0; i < 24; i++) {
+      const btn = block.getByRole('button', { name: /展开全部/ }).first();
+      if ((await btn.count()) === 0) break;
+      const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
+      await btn.scrollIntoViewIfNeeded().catch(() => undefined);
+      await btn.click({ timeout: 5_000 }).catch(() => undefined);
+      await expect
+        .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
+        .toBeLessThan(beforeCount)
+        .catch(() => undefined);
+    }
+    if ((await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
+      await expect
+        .poll(() => block.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+        .toBe(0)
+        .catch(() => undefined);
+    }
+    // 渐进渲染期间按钮文字为「收起（已显示 X/Y）」且网格带 data-grid-folded；
+    // 等两者归零后再读卡片数量，避免 1.2 在中途读到 16/174 的半截快照。
     await expect
-      .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
-      .toBeLessThan(beforeCount)
+      .poll(() => block.getByRole('button', { name: /已显示 \d+\/\d+/ }).count(), { timeout: 30_000 })
+      .toBe(0)
       .catch(() => undefined);
+    await expect
+      .poll(() => block.locator('[data-grid-folded]').count(), { timeout: 15_000 })
+      .toBe(0)
+      .catch(() => undefined);
+    if (
+      (await block.getByRole('button', { name: /展开全部/ }).count()) === 0 &&
+      (await block.locator('[data-preview-trimmed="true"]').count()) === 0
+    ) {
+      break;
+    }
   }
 }
 

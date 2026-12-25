@@ -128,6 +128,10 @@ async function enterDiyMode(page: Page) {
     }
   }
 
+  await expect
+    .poll(() => page.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+    .toBe(0)
+    .catch(() => undefined);
   return hud
 }
 

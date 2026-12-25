@@ -31,16 +31,16 @@ const effect = view.slice(view.indexOf('if (reloadToken === 0) return'), view.in
 describe('/hot 重试失败保留旧榜（U-197）', () => {
   it('热度榜：失败一路不覆盖，setTrending 在 failed.trending 守卫块内', () => {
     expect(effect).toContain('if (!failed.trending)')
-    expect(effect).toContain('setTrending(t.sites)')
-    expect(effect.indexOf('if (!failed.trending)')).toBeLessThan(effect.indexOf('setTrending(t.sites)'))
+    expect(effect).toMatch(/setTrending\((?:projectHotSites\()?t\.sites\)?\)/)
+    expect(effect.indexOf('if (!failed.trending)')).toBeLessThan(effect.search(/setTrending\((?:projectHotSites\()?t\.sites\)?\)/))
     // 守卫块闭合在 setFresh 之前：setTrending 只在该块内出现一次
-    expect(effect.split('setTrending(t.sites)').length - 1).toBe(1)
+    expect(effect.match(/setTrending\((?:projectHotSites\()?t\.sites\)?\)/g)?.length ?? 0).toBe(1)
   })
 
   it('新品榜：失败一路不覆盖，setFresh 在 failed.fresh 守卫块内', () => {
     expect(effect).toContain('if (!failed.fresh)')
-    expect(effect).toContain('setFresh(f)')
-    expect(effect.indexOf('if (!failed.fresh)')).toBeLessThan(effect.indexOf('setFresh(f)'))
+    expect(effect).toMatch(/setFresh\((?:projectHotSites\()?f\)?\)/)
+    expect(effect.indexOf('if (!failed.fresh)')).toBeLessThan(effect.search(/setFresh\((?:projectHotSites\()?f\)?\)/))
   })
 
   it('插件四组：逐组守门，失败组取 prev、成功组取新 items', () => {

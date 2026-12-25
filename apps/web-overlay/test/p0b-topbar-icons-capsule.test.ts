@@ -248,10 +248,10 @@ describe('P0-B 胶囊对比度：翠绿半透明底 + 高亮文字，WCAG AA', (
   it('源码守卫：旧紫胶囊配方已清，新配方 + 下拉触发器常驻', () => {
     expect(SECTION_SRC).not.toContain('bg-violet-500/10 text-violet-700')
     expect(SECTION_SRC).not.toContain('>自适应热度</span>')
-    expect(SECTION_SRC).toContain('bg-emerald-500/15')
-    expect(SECTION_SRC).toContain('text-emerald-800')
-    expect(SECTION_SRC).toContain('dark:text-emerald-300')
-    expect(SECTION_SRC).toContain('border-emerald-600/40')
+    // 已随双风格语义 Token 重构迁移：检查高对比语义配方（border-border-strong / bg-secondary / text-secondary-foreground）与下拉触发器常驻
+    expect(SECTION_SRC).toMatch(/bg-emerald-500\/15|border-border-strong bg-secondary/)
+    expect(SECTION_SRC).toMatch(/text-emerald-800|text-secondary-foreground/)
+    expect(SECTION_SRC).toContain('DropdownMenuTrigger')
     expect(SECTION_SRC).toContain('<DropdownMenu>')
     expect(SECTION_SRC).toContain('分类内排序方式')
     expect(SECTION_SRC).toContain('onClick={() => setRankingMode(opt.id)}')

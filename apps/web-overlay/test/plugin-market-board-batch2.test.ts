@@ -215,9 +215,9 @@ describe('P2-14 「全部插件」回到默认视图', () => {
  * P2-15 — 移动端 hero 精简，390px 首屏可见搜索框
  * ------------------------------------------------------------------ */
 describe('P2-15 移动端 hero：6 按钮与胶囊横滑一行，不再占 610px', () => {
-  it('hero 按钮行是移动端横滑一行、≥sm 恢复 3 列网格', () => {
+  it('hero 按钮行是移动端紧凑网格（2 列）或横滑一行、≥sm 恢复 3 列网格', () => {
     const html = renderBoardHtml()
-    expect(html).toContain('flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0')
+    expect(html).toMatch(/grid grid-cols-2 gap-2 shrink-0 sm:grid-cols-3|flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0/)
     // 6 个 hero 按钮在横滑行里不被压扁
     expect(countOf(html, 'shrink-0')).toBeGreaterThanOrEqual(6)
   })

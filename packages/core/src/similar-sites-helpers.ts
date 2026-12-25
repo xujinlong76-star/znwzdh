@@ -283,43 +283,50 @@ export function extractDecisionAttributes(site: Site): SimilarDecisionAttributes
   const textBlob = `${site.title ?? ""} ${site.description ?? ""} ${(site.tags ?? []).join(" ")}`;
   const isOs = isSiteOpenSource(site);
 
-  // 1. 商业与开源模式
-  const pricingFacets = (site.facets?.pricing ?? []).map((v) => String(v).toLowerCase());
+  // 1. 商业与开源模式（显式受控 facets 优先，unknown 不以弱词覆写）
+  const pricingFacets = (site.facets?.pricing ?? []).map((v) => String(v).trim().toLowerCase()).filter(Boolean);
   let pricing: SimilarPricingTier = "unknown";
   if (isOs || pricingFacets.some((v) => v.includes("open"))) {
     pricing = "open-source";
-  } else if (pricingFacets.includes("free") || /(完全免费|纯免费|永久免费|免费工具|免费使用)/.test(textBlob) || tagsLower.includes("免费")) {
-    pricing = "free";
-  } else if (pricingFacets.includes("freemium") || /(免费增值|免费额度|免费版|分层|按量计费)/.test(textBlob)) {
+  } else if (pricingFacets.length > 0) {
+    if (pricingFacets.includes("free")) pricing = "free";
+    else if (pricingFacets.includes("freemium")) pricing = "freemium";
+    else if (pricingFacets.includes("paid")) pricing = "paid";
+  } else if (/(免费增值|freemium|免费试用|免费额度|免费层|免费版|部分免费|会员解锁|付费解锁)/i.test(textBlob)) {
     pricing = "freemium";
-  } else if (pricingFacets.includes("paid") || /(付费|订阅制|收费|按年付|企业版)/.test(textBlob)) {
+  } else if (/(完全免费|纯免费|永久免费|免费工具|免费使用|免费下载|免费开放)/.test(textBlob)) {
+    pricing = "free";
+  } else if (/(订阅制|付费订阅|付费购买|仅付费|付费制)/.test(textBlob)) {
     pricing = "paid";
   }
 
-  // 2. 国内直连
+  // 2. 国内直连（显式 facets.access 优先；绝不以单点探针延迟 <=900ms 推断国内直连）
+  const accessFacets = (site.facets?.access ?? []).map((v) => String(v).trim().toLowerCase());
   const isOverseasBlocked =
     KNOWN_OVERSEAS_RESTRICTED_DOMAINS.has(host) || KNOWN_OVERSEAS_RESTRICTED_DOMAINS.has(regDomain);
   const isCnTld = /\.(cn|com\.cn|org\.cn|net\.cn|gov\.cn|edu\.cn)$/i.test(host);
   const isKnownCn = KNOWN_CN_DIRECT_DOMAINS.has(host) || KNOWN_CN_DIRECT_DOMAINS.has(regDomain);
-  const hasCnDirectCue = /(国内直连|国内可用|国产|中国大陆|国内镜像|直连)/.test(textBlob);
+  const hasCnDirectCue = /(国内直连|国内可用|国产|中国大陆|国内镜像)/.test(textBlob);
   const hasOverseasCue = /(需海外|需要代理|科学上网|仅限海外|国内无法直连)/.test(textBlob);
-  const cnDirect =
-    !isOverseasBlocked &&
-    !hasOverseasCue &&
-    (isCnTld || isKnownCn || hasCnDirectCue || (site.health?.ok === true && typeof site.health.latencyMs === "number" && site.health.latencyMs > 0 && site.health.latencyMs <= 900 && !isOverseasBlocked));
+  const cnDirect = accessFacets.includes("proxy_required")
+    ? false
+    : accessFacets.includes("cn_direct")
+      ? true
+      : !isOverseasBlocked && !hasOverseasCue && (isCnTld || isKnownCn || hasCnDirectCue);
 
-  // 3. 免登录
+  // 3. 免登录（显式 facets.feature=no_login 优先；剔除「开箱即用/零门槛」等营销词）
+  const featureFacets = (site.facets?.feature ?? []).map((v) => String(v).trim().toLowerCase());
   const noLogin =
-    /(免登录|无需登录|无需注册|免注册|即开即用|开箱即用|打开即用|零门槛)/.test(textBlob) ||
+    featureFacets.includes("no_login") ||
+    /(免登录|无需登录|无需注册|免注册|即开即用)/.test(textBlob) ||
     tagsLower.some((t) => t === "免登录" || t === "即开即用");
 
-  // 4. 原生中文
+  // 4. 原生中文（显式 facets.language 优先，en 站点不因中文译名误判）
+  const langFacets = (site.facets?.language ?? []).map((v) => String(v).trim().toLowerCase()).filter(Boolean);
   const titleHasCjk = /[\u4e00-\u9fa5]/.test(site.title ?? "");
-  const zhNative =
-    isCnTld ||
-    isKnownCn ||
-    titleHasCjk ||
-    /(原生中文|中文界面|中文支持|国产|简体中文)/.test(textBlob);
+  const zhNative = langFacets.length > 0
+    ? langFacets.includes("zh") || langFacets.includes("multilingual")
+    : isCnTld || isKnownCn || titleHasCjk || /(原生中文|中文界面|中文支持|国产|简体中文)/.test(textBlob);
 
   // 5. 近期上升趋势（真实 trendScore 驱动）
   const isTrending = Number(site.trendScore ?? 0) >= 1.5;
@@ -493,10 +500,14 @@ export function isSiteOpenSource(site: Site): boolean {
   return false;
 }
 
-/** 判断站点当前可达性是否健康 */
+/** 判断站点当前可达性是否健康（仅认已巡检且 ok=true 且非反爬/死链码，未巡检不冒充健康） */
 export function isSiteHealthy(site: Site): boolean {
   if (site.status !== "active") return false;
-  if (site.health && site.health.ok === false) return false;
+  const h = site.health;
+  if (!h || typeof h.lastCheckedAt !== "number" || !Number.isFinite(h.lastCheckedAt) || h.lastCheckedAt <= 0) return false;
+  if (h.ok !== true) return false;
+  const code = h.httpStatus;
+  if (typeof code === "number" && (code === 401 || code === 403 || code === 429 || code === 404 || code === 410 || code === 451 || (code >= 500 && code <= 599))) return false;
   return true;
 }
 

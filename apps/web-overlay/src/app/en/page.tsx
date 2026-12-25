@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { GlobalTopBar } from '@/components/global-top-bar'
+import { EnInternationalHighlights } from '@/components/en-international-highlights'
 import { JsonLd } from '@/components/json-ld'
 import { organizationLd, webSiteLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -57,7 +58,7 @@ export default function EnglishEntryPage() {
               origin,
               '58q8',
               DESCRIPTION,
-              `${origin.replace(/\/+$/, '')}/search?q={search_term_string}`,
+              `${origin.replace(/\/+$/, '')}/search?q={search_term_string}&region=GLOBAL&lang=en`,
               { path: '/en', inLanguage: 'en' },
             )}
           />
@@ -103,6 +104,7 @@ export default function EnglishEntryPage() {
               </li>
             ))}
           </ul>
+          <EnInternationalHighlights />
           <p>
             Found a great site, or spotted an error?{' '}
             <Link href="/submit" className="text-primary hover:underline">

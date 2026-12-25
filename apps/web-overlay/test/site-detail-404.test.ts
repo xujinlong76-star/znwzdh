@@ -102,7 +102,7 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
   it("客户端岛承接交互，并由壳下发 id + 首屏 initialSite（SSR 直出 h1 与正文）", () => {
     const pageSrc = overlayFile("src/app/site/[id]/page.tsx");
     expect(pageSrc).toContain("import { SiteDetailView } from '@/components/site-detail-view'");
-    expect(pageSrc).toMatch(/<SiteDetailView\s+key=\{safeId\}\s+id=\{safeId\}\s+initialSite=\{site\}/);
+    expect(pageSrc).toMatch(/<SiteDetailView\s+key=\{(?:site\?\.id \?\? )?safeId\}\s+id=\{(?:site\?\.id \?\? )?safeId\}\s+initialSite=\{site\}/);
 
     const islandSrc = overlayFile("src/components/site-detail-view.tsx");
     expect(islandSrc).toMatch(/^\s*['"]use client['"]/m);
@@ -162,7 +162,7 @@ describe("站点详情页内链闭环（F2）", () => {
     // initialRelated 非空时 relatedCandidates 必然非空，渲染条件等价，只是多了同标签候选。
     expect(src).toContain("relatedCandidates.length > 0");
     expect(src).toContain("mergeCompareCandidates(id, initialRelated, similarByTags)");
-    expect(src).toContain("href={`/site/${encodeURIComponent(s.id)}`}");
+    expect(src).toMatch(/href=\{siteDetailPath\(s\)\}|href=\{`\/site\/\$\{encodeURIComponent\(s\.id\)\}`\}/);
     expect(src).toContain("category && canLinkCategory");
     expect(src).toContain("href={`/category/${encodeURIComponent(category.slug)}`}");
   });

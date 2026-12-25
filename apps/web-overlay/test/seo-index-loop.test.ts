@@ -197,7 +197,7 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
 
   it('robots.ts 的 Disallow 不命中任何 sitemap 收录路径', () => {
     const src = read(ROBOTS_SRC)
-    const block = src.match(/disallow\s*:\s*\[([\s\S]*?)\]/)
+    const block = src.match(/disallow\s*:\s*\[([\s\S]*?)\]/) ?? src.match(/const\s+DISALLOW\s*=\s*\[([\s\S]*?)\]/)
     expect(block).toBeTruthy()
     const disallow = [...(block?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
     expect(disallow).toEqual(expect.arrayContaining(['/admin', '/api/', '/s/']))

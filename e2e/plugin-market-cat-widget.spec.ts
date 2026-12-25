@@ -306,41 +306,58 @@ test('市场页 390px：滚到底后页脚链接与回到顶部可点', async ({
   expect(directlyHittable, '至少一个页脚链接应可直接点到').toBeGreaterThan(0)
 })
 
-test('市场页 390px：滚过搜索行露出圆标入口，点圆标可唤回小猫', async ({ page }) => {
+test('市场页 390px：滚过搜索行后圆标仍隐藏（单 4 防压卡口径）', async ({ page }) => {
   test.setTimeout(120_000)
   await page.goto('/marketplace')
   await page.waitForLoadState('domcontentloaded')
   await waitForCat(page, true)
 
-  // S-1：滚过搜索行后，收起的圆标应露出来（仍收起态，可唤回）
+  // 单 4（mobile390-polish-1224）：<640px 隐藏 40×40 .xm-tab，避免遮挡卡片右缘。
   await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' as ScrollBehavior }))
   const tab = page.getByLabel('叫出小猫猫')
-  await expect(tab).toBeVisible()
-  // 等圆标滑入过渡落定（包围盒稳定）再量几何，替代固定 600ms
-  await expect
-    .poll(
-      async () => {
-        const a = await tab.boundingBox()
-        await page.waitForTimeout(150)
-        const b = await tab.boundingBox()
-        return a && b && Math.abs(a.x - b.x) < 1 ? 'stable' : 'moving'
-      },
-      { timeout: 10_000 },
-    )
-    .toBe('stable')
-  const tabBox = await tab.boundingBox()
-  expect(tabBox, '圆标应有包围盒').toBeTruthy()
-  expect(tabBox!.x + tabBox!.width, '圆标应回到视口内').toBeLessThanOrEqual(390)
+  await expect(tab).toBeHidden()
+})
 
-  // 点圆标唤回：猫展开，不再是收起态
-  await tab.click()
-  await expect(page.locator('#xiaomaomao')).not.toHaveClass(/xm-closed/, { timeout: 5000 })
+test.describe('市场页桌面/平板档（>=640px）：圆标唤回', () => {
+  test.use({ viewport: { width: 768, height: 900 }, hasTouch: false, isMobile: false })
 
-  // S-3：猫身常驻收起角标不事先点猫也可见可点，点后猫收起
-  const miniClose = page.locator('#xiaomaomao .xm-mini-close')
-  await expect(miniClose).toBeVisible()
-  await miniClose.click()
-  await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-closed/, { timeout: 5000 })
+  test('市场页 768px：滚过搜索行露出圆标入口，点圆标可唤回小猫', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.goto('/marketplace')
+    await page.waitForLoadState('domcontentloaded')
+    await page.waitForSelector('#xiaomaomao', { state: 'attached', timeout: 30_000 })
+    await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-enter/, { timeout: 15_000 })
+    await page.evaluate(() => {
+      ;(window as unknown as { XIAOMAOMAO?: { setCollapsed?: (c: boolean) => void } }).XIAOMAOMAO?.setCollapsed?.(true)
+    })
+    await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-closed/, { timeout: 5000 })
+
+    await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' as ScrollBehavior }))
+    const tab = page.getByLabel('叫出小猫猫')
+    await expect(tab).toBeVisible()
+    await expect
+      .poll(
+        async () => {
+          const a = await tab.boundingBox()
+          await page.waitForTimeout(150)
+          const b = await tab.boundingBox()
+          return a && b && Math.abs(a.x - b.x) < 1 ? 'stable' : 'moving'
+        },
+        { timeout: 10_000 },
+      )
+      .toBe('stable')
+    const tabBox = await tab.boundingBox()
+    expect(tabBox, '圆标应有包围盒').toBeTruthy()
+    expect(tabBox!.x + tabBox!.width, '圆标应回到视口内').toBeLessThanOrEqual(768)
+
+    await tab.click()
+    await expect(page.locator('#xiaomaomao')).not.toHaveClass(/xm-closed/, { timeout: 5000 })
+
+    const miniClose = page.locator('#xiaomaomao .xm-mini-close')
+    await expect(miniClose).toBeVisible()
+    await miniClose.click()
+    await expect(page.locator('#xiaomaomao')).toHaveClass(/xm-closed/, { timeout: 5000 })
+  })
 })
 
 test('市场页 390px：拖动过的猫收起后整只滑出视口（Q1 返工）', async ({ page }) => {

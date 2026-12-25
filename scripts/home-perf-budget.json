@@ -1,0 +1,32 @@
+{
+  "_comment": "单29 首页性能预算单一事实源（承单A 首页瘦身 RSC 371KB→53KB 与单B 内存有界）。只降不升：放宽阈值须在 PR 写明实测依据。HTML/RSC/gzip 预算供 scripts/check-home-perf-budget.mjs 校验；图片/图标硬上限对齐 scripts/check-public-asset-size.mjs（SVG≤50KB、位图≤120KB）。",
+  "html": {
+    "maxBytes": 600000,
+    "maxGzipBytes": 150000
+  },
+  "rsc": {
+    "maxFlightBytes": 102400,
+    "maxChunks": 40
+  },
+  "cache": {
+    "requirePrivateOnHit": true,
+    "requireNoStoreOnBypass": true,
+    "forbidUnsafeInline": true,
+    "requireVaryCookie": true
+  },
+  "images": {
+    "maxSvgBytes": 51200,
+    "maxRasterBytes": 122880,
+    "warnSvgBytes": 20480,
+    "warnRasterBytes": 32768,
+    "warnRasterDim": 256,
+    "maxBrokenLocalRefs": 0
+  },
+  "lazyComponents": [
+    "apps/web-overlay/src/components/navigation-card.tsx",
+    "apps/web-overlay/src/components/navigation-card-variants.tsx",
+    "apps/web-overlay/src/components/site-favicon.tsx",
+    "apps/web-overlay/src/components/home-drama-cinema.tsx",
+    "apps/web-overlay/src/components/site-sub-links.tsx"
+  ]
+}

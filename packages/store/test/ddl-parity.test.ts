@@ -19,9 +19,10 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DDL } from "../src/driver.ts";
 
-const STORE_SRC = new URL("../src/", import.meta.url).pathname;
+const STORE_SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
 /** 与生成器同款提取：CREATE TABLE IF NOT EXISTS 字面量（含引号表名）。 */
 function tableNames(sql: string): Set<string> {
@@ -50,7 +51,13 @@ function physicalTables(): Set<string> {
 
 /** drizzle 声明：schema.ts 的 sqliteTable/pgTable("name", ...) 名。 */
 function drizzleTables(): Set<string> {
-  const src = read("schema.ts");
+  const src =
+    read("schema.ts") +
+    "\n" +
+    readdirSync(STORE_SRC)
+      .filter((f) => f.endsWith("-table.ts"))
+      .map((f) => read(f))
+      .join("\n");
   return new Set(
     [...src.matchAll(/(?:sqliteTable|pgTable)\(\s*"([A-Za-z_][A-Za-z0-9_]*)"/g)].map((m) => m[1]!),
   );
@@ -79,7 +86,7 @@ describe("DS-07：表口径统一（DDL 双后端 / 物理计数 / drizzle 对�
   it("drizzle 声明全在物理并集里（有声明必有表）", () => {
     const physical = physicalTables();
     const drizzle = drizzleTables();
-    expect(drizzle.size).toBe(62);
+    expect(drizzle.size).toBe(63);
     const missing = [...drizzle].filter((t) => !physical.has(t));
     expect(missing).toEqual([]);
   });
@@ -96,7 +103,6 @@ describe("DS-07：表口径统一（DDL 双后端 / 物理计数 / drizzle 对�
       "hotlist_sources",
       "plugin_author_profiles",
       "plugin_review_reports",
-      "plugin_taps",
       "query_site_ctr",
       "screenshot_captures",
       "site_id_aliases",

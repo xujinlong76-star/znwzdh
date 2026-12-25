@@ -447,6 +447,12 @@ async function enterDiyMode(page: Page) {
     page.off('response', onResponse);
   }
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+  // 进入 DIY 态后触发 previewTrimmed 分类异步拉取全量：先等它落盘再采稳定卡序，
+  // 避免 1.1/3.1 拖完后全量替换覆盖当前索引。
+  await expect
+    .poll(() => page.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+    .toBe(0)
+    .catch(() => undefined);
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
   // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。
@@ -495,17 +501,48 @@ async function enterDiyMode(page: Page) {
  * 计数断言前先全部展开，让 DOM 反映真实列表；不改断言本身。
  */
 async function expandAllSubgroups(page: Page, block: Locator) {
-  for (let i = 0; i < 12; i++) {
-    const btn = block.getByRole('button', { name: /展开全部/ }).first();
-    if ((await btn.count()) === 0) return;
-    const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
-    await btn.click({ timeout: 5_000 }).catch(() => undefined);
-    // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
-    // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
+  for (let round = 0; round < 3; round++) {
+    // 预览裁剪分类（previewTrimmed=true）在进入 DIY 或展开任一组后才异步 fetch 全量站点；
+    // 无条件先等 data-preview-trimmed 消失（避免默认子分类选中时无「展开全部」按钮而早退读到 16 张）。
+    if ((await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
+      await expect
+        .poll(() => block.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+        .toBe(0)
+        .catch(() => undefined);
+    }
+    for (let i = 0; i < 24; i++) {
+      const btn = block.getByRole('button', { name: /展开全部/ }).first();
+      if ((await btn.count()) === 0) break;
+      const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
+      await btn.scrollIntoViewIfNeeded().catch(() => undefined);
+      await btn.click({ timeout: 5_000 }).catch(() => undefined);
+      await expect
+        .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
+        .toBeLessThan(beforeCount)
+        .catch(() => undefined);
+    }
+    if ((await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
+      await expect
+        .poll(() => block.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+        .toBe(0)
+        .catch(() => undefined);
+    }
+    // 渐进渲染期间按钮文字为「收起（已显示 X/Y）」且网格带 data-grid-folded；
+    // 等两者归零后再读卡片数量，避免 1.2/3.3 在中途读到 16/174 的半截快照。
     await expect
-      .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
-      .toBeLessThan(beforeCount)
+      .poll(() => block.getByRole('button', { name: /已显示 \d+\/\d+/ }).count(), { timeout: 30_000 })
+      .toBe(0)
       .catch(() => undefined);
+    await expect
+      .poll(() => block.locator('[data-grid-folded]').count(), { timeout: 15_000 })
+      .toBe(0)
+      .catch(() => undefined);
+    if (
+      (await block.getByRole('button', { name: /展开全部/ }).count()) === 0 &&
+      (await block.locator('[data-preview-trimmed="true"]').count()) === 0
+    ) {
+      break;
+    }
   }
 }
 
@@ -817,8 +854,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expandAllSubgroups(page, targetBlock);
     await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
-    const srcBefore = await getCardIdsInBlock(sourceBlock);
-    const dstBefore = await getCardIdsInBlock(targetBlock);
+    const srcBefore = await stableCardIds(page, sourceBlock);
+    const dstBefore = await stableCardIds(page, targetBlock);
     const draggedSiteId = srcBefore[0];
 
     await smoothDragTo(
@@ -832,8 +869,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expandAllSubgroups(page, targetBlock);
     await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
-    const srcAfter = await getCardIdsInBlock(sourceBlock);
-    const dstAfter = await getCardIdsInBlock(targetBlock);
+    const srcAfter = await stableCardIds(page, sourceBlock);
+    const dstAfter = await stableCardIds(page, targetBlock);
 
     expect(srcAfter.length).toBe(srcBefore.length - 1);
     expect(srcAfter).not.toContain(draggedSiteId);
@@ -1292,8 +1329,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await expandAllSubgroups(page, srcBlock);
     await expandAllSubgroups(page, dstBlock);
     await waitForBlocksSettled(page, srcBlock, dstBlock);
-    const srcBefore = await getCardIdsInBlock(srcBlock);
-    const dstBefore = await getCardIdsInBlock(dstBlock);
+    const srcBefore = await stableCardIds(page, srcBlock);
+    const dstBefore = await stableCardIds(page, dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
     // 1) Alt+拉框覆盖前 2+ 张卡片。

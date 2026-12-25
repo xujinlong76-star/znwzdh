@@ -76,54 +76,8 @@ export { __resetRestoreAtForTests, readRestoreAtOverrides } from './favorites-re
 
 const KEY = FAVORITES_STORAGE_KEY
 
-export interface LocalFavorite {
-  siteId: string
-  title: string
-  href: string
-  icon?: string
-  description?: string
-  note?: string
-  /** 标签（T22）：≤8 个、各 ≤24 字符（写入端截断归一）；undefined = 未打标签 */
-  tags?: string[]
-  /** 云端收藏夹 id（匿名/离线时为空，登录后由云端元数据合并） */
-  folderId?: string | null
-  createdAt: number
-  /**
-   * 内容最后改动时间（毫秒，U-371）。
-   * 同步 op 的 at 取它——离线改备注/标签/移夹后它才是最新的，createdAt 是
-   * 收藏创建时间，拿它当 at 会让 LWW 把离线改动当旧事件跳过。
-   * 缺失时回退 createdAt（老数据 / 云端全量合并前）；只由内容写入点
-   * （toggle 新增、applyMetaUpdate、importJson、恢复）维护，打开/分流
-   * 等本机私有变化不碰它。
-   */
-  updatedAt?: number
-  /**
-   * 上次从「重温」入口打开的时间（本机私有，见 lib/resurface）。
-   * 只由 recordOpened 写：不置脏、不推云端——同步 ops 只带
-   * folderId/note/tags/quicklink 对，打开时间不是收藏内容；云端合并（mergeCloudFavorites /
-   * applyFavoriteDelta）都从本地缓存 spread 保留它，同步不会把它洗掉。
-   */
-  lastOpenedAt?: number
-  /**
-   * 参数化快捷链接（Quicklink）：
-   * quickPrefix 是归一后的前缀（小写、不含 `!`，如 gh），templateUrl 是
-   * 含恰好一个 `{q}` 的绝对 http(s) URL。href 保持站点本身地址，
-   * 不要把模板塞进 href。判定：templateUrl 存在当且仅当是 quicklink。
-   * 已进云端同步契约（favorites.quick_prefix/template_url 成对落库，
-   * FavoriteSyncOp 与服务端校验同口径）：换设备登录后模板跟收藏一起回来。
-   */
-  quickPrefix?: string
-  templateUrl?: string
-  /**
-   * 待读分流（v1 本地 only，不进同步 ops、不进云端）：
-   * triageStatus 缺失 = permanent（祖父规则：老收藏没有分流字段，
-   * 绝不能把存量收藏扫进 24 小时箱）；triageAt 是进入当前状态的毫秒时间戳，
-   * 缺失时回退 createdAt。云端合并（mergeCloudFavorites / applyFavoriteDelta）
-   * 都从本地缓存 spread 保留它，同步不会把它洗掉；云端新条目没有它 → permanent。
-   */
-  triageStatus?: 'inbox' | 'read' | 'permanent'
-  triageAt?: number
-}
+import type { LocalFavorite } from './favorites-types'
+export type { LocalFavorite } from './favorites-types'
 
 /**
  * 读本地收藏。**必须把「读不出来」和「没有数据」分开**：
@@ -397,6 +351,18 @@ export function useIsFavorite(siteId: string): boolean {
     subscribeFavorites,
     () => sharedFavoriteIdSet.has(resolveMovedSiteIdById(siteId)),
     () => false,
+  )
+}
+
+/** 顶栏/导览条轻量收藏计数订阅：只读本地共享快照，SSR 恒返回 0，零额外接口请求 */
+export function useFavoriteCount(): number {
+  useEffect(() => {
+    ensureFavoritesInitialized()
+  }, [])
+  return useSyncExternalStore(
+    subscribeFavorites,
+    () => favoritesSnapshot.items.length,
+    () => 0,
   )
 }
 

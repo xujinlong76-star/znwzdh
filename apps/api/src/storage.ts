@@ -14,13 +14,14 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { loadVideoCatalogFromDb, resolveVideoStoreMode, syncReplacementHistorySafely, syncVideoCatalogSafely, VIDEO_REPLACEMENTS_PATH } from "./video-catalog.ts";
 import { deriveVideoShards } from "./video-shards.ts";
 import { deriveNavigationShards, NAVIGATION_SHARD_FORMAT_VERSION } from "./navigation-shards.ts";
+import type { NsCategory, NsItem, NsNavigationData } from "./storage-types.ts";
 
 /** 外置替换审计文档的 basename（路径事实源在 video-catalog.ts，避免两处硬编码漂移） */
 const REPLACEMENTS_BASENAME = VIDEO_REPLACEMENTS_PATH.split("/").pop()!;
@@ -30,53 +31,6 @@ export const SITE_PATH = "src/navsphere/content/site.json";
 export const RESOURCE_PATH = "src/navsphere/content/resource-metadata.json";
 export const DEFAULT_NAVIGATION_PATH = "src/navsphere/content/navigation-default.json";
 export const VIDEOS_PATH = "src/navsphere/content/videos.json";
-
-/** NavSphere 的站点项结构（= NavHub 的 site，扩展 4.0 动态特性） */
-interface NsItem {
-  id: string;
-  /** 详情 URL 标识 /site/{slug}（2026-12-24）：首页卡片内链走 slug，缺省退 id */
-  slug?: string | undefined;
-  title: string;
-  href: string;
-  description?: string | undefined;
-  icon?: string | undefined;
-  useDefaultIcon?: boolean | undefined;
-  enabled: boolean;
-  /** 站点状态（A10）：前台展示面靠它把 broken 站挡在精选/推荐位之外；分类列表仍保留展示并标失效。 */
-  status?: string | undefined;
-  /** 中枢站点 id（03 §2.3 步骤 5）：情况一 hubId = id（W1 实测），读回时由站点行 id 派生。 */
-  hubId?: string | undefined;
-  weight?: number | undefined;
-  trendScore?: number | undefined;
-  tags?: string[] | undefined;
-  actions?: SiteAction[] | undefined;
-  relations?: SiteRelation[] | undefined;
-  liveMetrics?: SiteLiveMetrics | undefined;
-  workspaces?: string[] | undefined;
-  health?: SiteHealth | undefined;
-}
-
-interface NsSubCategory {
-  id: string;
-  title: string;
-  icon?: string | undefined;
-  description?: string | undefined;
-  parentId?: string;
-  enabled?: boolean;
-  items?: NsItem[];
-}
-
-interface NsCategory {
-  id: string;
-  title: string;
-  description?: string | undefined;
-  icon?: string | undefined;
-  enabled?: boolean;
-  items?: NsItem[];
-  subCategories?: NsSubCategory[];
-}
-
-interface NsNavigationData { navigationItems: NsCategory[] }
 
 /**
  * 单次导出 navigation.json 允许的最大站点数（防大库全表拉取 OOM，可通过 NAVHUB_NAVIGATION_MAX_SITES 调整）。

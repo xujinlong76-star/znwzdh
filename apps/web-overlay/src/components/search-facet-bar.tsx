@@ -95,13 +95,26 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
       ),
     }))
     .filter((g) => g.options.length > 0)
-  // /api/facets 给的是全站（或分类内）分布，不随查询词收窄；带 q/tag 时
-  // 计数不是「结果内计数」，必须标注口径，不能让用户误读（桌面深测）。
-  const countsAreSiteWide = Boolean(q || tag)
   if (visible.length === 0) return null
 
   const selectedCount = Object.values(selected).reduce((n, v) => n + v.length, 0)
+  // /api/facets 给的是全站（或分类内）启用站点分布（含巡检异常站），
+  // 不随查询词或已选分面收窄；带 q/tag/已选分面时标注口径，避免误读为结果内计数。
+  const countsAreSiteWide = Boolean(q || tag || selectedCount > 0)
   const base = { q, tag, category, selected }
+  // 高频决策快选只从真实可见（count>0 或已选）的受控词派生，零假标签/零凑数。
+  const QUICK_DECISION_TARGETS: Array<{ key: string; value: string }> = [
+    { key: 'pricing', value: 'free' },
+    { key: 'pricing', value: 'open_source' },
+    { key: 'language', value: 'zh' },
+    { key: 'feature', value: 'no_login' },
+  ]
+  const quickPicks = QUICK_DECISION_TARGETS.flatMap(({ key, value }) => {
+    const group = visible.find((g) => g.key === key)
+    const opt = group?.options.find((o) => o.value === value)
+    if (!group || !opt) return []
+    return [{ group, opt, active: (selected[key] ?? []).includes(value) }]
+  })
 
   return (
     <section
@@ -126,7 +139,7 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
             <Link
               rel="nofollow"
               href={clearHref(base)}
-              className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+              className="inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-[11px] text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
             >
               <X className="h-3 w-3" aria-hidden />
               清空筛选
@@ -136,13 +149,41 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
             type="button"
             onClick={() => setMobileExpanded((v) => !v)}
             aria-expanded={mobileExpanded}
-            className="inline-flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
+            className="inline-flex min-h-11 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer sm:hidden"
           >
             {mobileExpanded ? '收起' : '展开'}
             <ChevronDown className={cn('h-3 w-3 transition-transform', mobileExpanded && 'rotate-180')} aria-hidden />
           </button>
         </span>
       </div>
+
+      {quickPicks.length > 0 ? (
+        <div
+          data-decision-quick-filters
+          aria-label="高频决策筛选"
+          className="flex flex-wrap items-center gap-1.5 border-b border-border/50 pb-2"
+        >
+          <span className="text-[11px] font-medium text-muted-foreground">高频决策</span>
+          {quickPicks.map(({ group, opt, active }) => (
+            <Link
+              rel="nofollow"
+              key={`quick:${group.key}:${opt.value}`}
+              href={toggleHref(base, group.key, opt.value, group.multiselect === true)}
+              aria-current={active ? true : undefined}
+              className={
+                active
+                  ? 'inline-flex min-h-11 items-center gap-1 rounded-full border border-primary bg-primary/10 px-3 py-1 text-[11px] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8'
+                  : 'inline-flex min-h-11 items-center gap-1 rounded-full border border-border/70 bg-card px-3 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8'
+              }
+            >
+              <span>{opt.label}</span>
+              <span className={cn('font-mono text-[10px]', active ? 'text-primary' : 'text-muted-foreground')}>
+                {opt.count}
+              </span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
 
       <dl className={cn('space-y-2', mobileExpanded ? 'block' : 'hidden sm:block')}>
         {visible.map((group) => {
@@ -165,12 +206,14 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
                       title={opt.labelEn ? opt.label + ' · ' + opt.labelEn : opt.label}
                       className={
                         active
-                          ? 'inline-flex min-h-6 items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary'
-                          : 'inline-flex min-h-6 items-center gap-1 rounded-lg border border-border/60 bg-background/60 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground'
+                          ? 'inline-flex min-h-11 items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8'
+                          : 'inline-flex min-h-11 items-center gap-1 rounded-lg border border-border/60 bg-background/60 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8'
                       }
                     >
                       <span>{opt.label}</span>
-                      <span className="font-mono text-[10px] opacity-70">{opt.count}</span>
+                      <span className={cn('font-mono text-[10px]', active ? 'text-primary' : 'text-muted-foreground')}>
+                        {opt.count}
+                      </span>
                     </Link>
                   )
                 })}

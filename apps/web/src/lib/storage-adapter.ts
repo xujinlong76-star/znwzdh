@@ -387,7 +387,14 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
     // 后者是写侧定点失效的抓手，前者保留给需要批量失效的部署。
     const effectiveTags = Array.from(new Set([...tags, ...(opts.tags ?? [])]));
 
+    // 本次尝试的起点（单调时钟）。effectiveTimeout 是「响应头 + 响应体」
+    // 的总预算、不是两段各一份：头已耗掉的时间从读体预算里扣，避免
+    // 头 15s + 体 15s 叠加成 30s 才降级。dynamic-usage 重试走新的
+    // fetchOnce、起点随之重置——那是另一次完整尝试，不与首发叠加。
+    let fetchStartedAt = 0;
+
     async function fetchOnce(cacheRevalidateS: number | null): Promise<Response> {
+      fetchStartedAt = performance.now();
       if (cacheRevalidateS === null) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), effectiveTimeout);
@@ -413,7 +420,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
         }),
       );
       // race 先超时时底层 fetch 可能稍后 reject；挂空 catch 防 unhandledRejection
-      void pending.catch(() => {});
+      void pending.catch(() => { /* race 超时后吞掉底层 fetch 滞后 reject，防 unhandledRejection */ });
       let raceTimer: ReturnType<typeof setTimeout> | undefined;
       try {
         return await Promise.race([
@@ -463,17 +470,48 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
       }
     }
 
-    noteSuccess();
-
-    // ---- 以下均为「中枢可达但出了问题」：不触发熔断 ----
+    // 响应体必须纳入同一总预算：fetchOnce 的超时只界定响应头到达，
+    // 头回了、体流停滞时裸 res.text() 会无限挂（2026-12-24 线上首页
+    // 多次流出固定 210,608B 后停滞即此形态）。读体超时是停滞、不是
+    // 畸形，按连接级故障跳闸；读体抛错（非超时）仍是「中枢活着但
+    // 出了问题」，保持不跳闸口径。noteSuccess 因此移到读完体之后：
+    // 只回头不回体的中枢不能复位熔断；而完整读完体（含 5xx / 畸形
+    // JSON，下方判定）仍证明中枢活着，照旧复位，语义不变。
     let text: string;
+    const bodyRemainingMs = effectiveTimeout - (performance.now() - fetchStartedAt);
+    if (bodyRemainingMs <= 0) {
+      void res.body?.cancel().catch(() => { /* 连接已断开，无需处理 */ });
+      tripOnConnectionFailure(
+        "中枢响应体读取超时（总预算 " + effectiveTimeout + "ms 已被响应头耗尽）",
+      );
+    }
+    const bodyTimeoutError = new Error("中枢响应体读取超时");
+    let bodyTimer: ReturnType<typeof setTimeout> | undefined;
     try {
-      text = await res.text();
+      text = await Promise.race([
+        res.text(),
+        new Promise<never>((_resolve, reject) => {
+          bodyTimer = setTimeout(() => reject(bodyTimeoutError), bodyRemainingMs);
+        }),
+      ]);
     } catch (err) {
+      if (err === bodyTimeoutError) {
+        // 释放停滞的体流占用的连接；取消失败说明连接已断开，可忽略。
+        void res.body?.cancel().catch(() => { /* 连接已断开，无需处理 */ });
+        tripOnConnectionFailure(
+          "中枢响应体读取超时（总预算 " + effectiveTimeout + "ms，响应头已到达但体流停滞）",
+        );
+      }
       throw new StorageError(
         "读取中枢响应体失败：" + (err instanceof Error ? err.message : String(err)),
       );
+    } finally {
+      clearTimeout(bodyTimer);
     }
+
+    noteSuccess();
+
+    // ---- 以下均为「中枢可达但出了问题」：不触发熔断 ----
     if (!res.ok) {
       throw new StorageError("中枢返回 " + res.status + "：" + text.slice(0, 300), res.status);
     }

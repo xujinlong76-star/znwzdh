@@ -22,91 +22,8 @@ export interface SiteFaviconProps {
   monogramSizeClassName?: string
 }
 
-/* P2-1：渐变色板 Token 化——from/to 只引 globals.css 的 --gradient-brand-*-from/to，
-   hex 值只出现在 globals.css 的 Token 定义处，本文件无裸 hex。
-   字色按组实测取优（同行设计 P0-5）：此前 16 组全用白字，亮渐变上最差仅 1.98:1；
-   现 01–14 用深字 --color-on-gradient-dark、15/16 用白字 --color-on-gradient，
-   16 组最差（from/to/中点取最小）均 ≥4.5:1（verify-logs/peer-design-1201/contrast-check.mjs 实测）。
-   深色模式沿用同值（渐变底块浅深同色，字色对比度相同）。 */
-export const PRESET_GRADIENTS = [
-  { from: 'var(--gradient-brand-01-from)', to: 'var(--gradient-brand-01-to)', textColor: 'var(--color-on-gradient-dark)' }, // 蓝紫极光
-  { from: 'var(--gradient-brand-02-from)', to: 'var(--gradient-brand-02-to)', textColor: 'var(--color-on-gradient-dark)' }, // 蔚蓝海流
-  { from: 'var(--gradient-brand-03-from)', to: 'var(--gradient-brand-03-to)', textColor: 'var(--color-on-gradient-dark)' }, // 极光翡翠
-  { from: 'var(--gradient-brand-04-from)', to: 'var(--gradient-brand-04-to)', textColor: 'var(--color-on-gradient-dark)' }, // 暖阳晚霞
-  { from: 'var(--gradient-brand-05-from)', to: 'var(--gradient-brand-05-to)', textColor: 'var(--color-on-gradient-dark)' }, // 霓虹浆果
-  { from: 'var(--gradient-brand-06-from)', to: 'var(--gradient-brand-06-to)', textColor: 'var(--color-on-gradient-dark)' }, // 赛博电光
-  { from: 'var(--gradient-brand-07-from)', to: 'var(--gradient-brand-07-to)', textColor: 'var(--color-on-gradient-dark)' }, // 春晓青柠
-  { from: 'var(--gradient-brand-08-from)', to: 'var(--gradient-brand-08-to)', textColor: 'var(--color-on-gradient-dark)' }, // 珊瑚朝霞
-  { from: 'var(--gradient-brand-09-from)', to: 'var(--gradient-brand-09-to)', textColor: 'var(--color-on-gradient-dark)' }, // 幻境晶体
-  { from: 'var(--gradient-brand-10-from)', to: 'var(--gradient-brand-10-to)', textColor: 'var(--color-on-gradient-dark)' }, // 深邃星空
-  { from: 'var(--gradient-brand-11-from)', to: 'var(--gradient-brand-11-to)', textColor: 'var(--color-on-gradient-dark)' }, // 浅滩清波
-  { from: 'var(--gradient-brand-12-from)', to: 'var(--gradient-brand-12-to)', textColor: 'var(--color-on-gradient-dark)' }, // 幻彩紫晶
-  { from: 'var(--gradient-brand-13-from)', to: 'var(--gradient-brand-13-to)', textColor: 'var(--color-on-gradient-dark)' }, // 熔岩烈焰
-  { from: 'var(--gradient-brand-14-from)', to: 'var(--gradient-brand-14-to)', textColor: 'var(--color-on-gradient-dark)' }, // 森林薄雾
-  { from: 'var(--gradient-brand-15-from)', to: 'var(--gradient-brand-15-to)', textColor: 'var(--color-on-gradient)' }, // 钛金属辉光
-  { from: 'var(--gradient-brand-16-from)', to: 'var(--gradient-brand-16-to)', textColor: 'var(--color-on-gradient)' }, // 极夜苍穹
-] as const
-
-// FNV-1a 哈希：算字符串的 32 位无符号哈希
-export function fnv1aHash(str: string): number {
-  let hash = 2166136261
-  for (let i = 0; i < str.length; i++) {
-    hash ^= str.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return hash >>> 0
-}
-
-// 按种子算确定性渐变：同一站点永远同一套配色
-export function getDeterministicGradient(seed: string): {
-  from: string
-  to: string
-  textColor: string
-  angle: number
-  cssGradient: string
-} {
-  const normalizedSeed = (seed || 'navhub').trim().toLowerCase()
-  const hash = fnv1aHash(normalizedSeed)
-  const paletteIndex = hash % PRESET_GRADIENTS.length
-  const palette = PRESET_GRADIENTS[paletteIndex]!
-  const angleSteps = [135, 45, 120, 160, 90]
-  // 必须用无符号右移：hash 是 32 位无符号，`>>` 会先转成有符号，
-  // hash ≥ 2^31 时变成负数，负索引取到 undefined，SSR 就渲染出
-  // `linear-gradient(undefineddeg, …)` 这条无效 CSS，图标底色直接丢失。
-  const angle = angleSteps[(hash >>> 4) % angleSteps.length]!
-
-  return {
-    from: palette.from,
-    to: palette.to,
-    textColor: palette.textColor,
-    angle,
-    cssGradient: `linear-gradient(${angle}deg, ${palette.from}, ${palette.to})`,
-  }
-}
-
-/**
- * 展示名净化（2026-12-12 手机端复测：合集封面全是彩色「H」占位）。
- * 封面拼贴只有站点 URL、没有站名，调用方把 URL 当 title 传进来，
- * 首字母提取便取到 https 的「H」，图标代理的 title 参数同样被污染。
- * title 长得像 URL 时改用 hostname 首段（去 www）作展示名；
- * 正常站名原样返回。
- */
-export function faviconDisplayTitle(title: string, url?: string): string {
-  const clean = (title || '').trim()
-  const looksLikeUrl = /^https?:\/\//i.test(clean)
-  if (clean && !looksLikeUrl) return clean
-  const source = looksLikeUrl ? clean : (url || '').trim()
-  if (source) {
-    try {
-      const host = new URL(source).hostname.replace(/^www\./i, '')
-      const label = host.split('.')[0] ?? ''
-      if (label) return label
-    } catch {
-      // 解析不了就退回原 title，monogram 提取还有兜底字
-    }
-  }
-  return clean
-}
+import { faviconDisplayTitle, fnv1aHash, getDeterministicGradient, PRESET_GRADIENTS } from './site-favicon-gradient'
+export { faviconDisplayTitle, fnv1aHash, getDeterministicGradient, PRESET_GRADIENTS }
 
 // 从站点名称提首字字母：严格取标题首个有效汉字或英文字母，不从 URL 取
 // （title 本身是 URL 的误传先经 faviconDisplayTitle 净化，见上）
@@ -1513,6 +1430,19 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   // 改用橙底 #f29600 或 #101828，改一处 LOGO_TILE_CLASSES 即可。
   // 宽版不裁：object-contain + 底块 p-0.5 渲染，不进 isWideLogoSite。
   'cnki.net': 'dark',
+  // 2026-12-25（单16 视觉复核）：Grok 为白标透明底（亮色模式几乎隐身，给 dark 固定深底）；
+  // Open Design 为 #26251E 深灰镂空矢量（暗色模式近隐身，给 light 固定白底）。
+  'grok.com': 'dark',
+  'opendesign.ai': 'light',
+  // 2026-12-25（单23 + 单26 融合）：新旧两套域名的纯黑透明底标均保留 light 固定白底块，
+  // 兼顾 navigation.json（已迁新域）与 navigation-default.json（保留旧域）。
+  'prodia.ai': 'light',
+  'prodia.com': 'light',
+  'phind.com': 'light',
+  'pavo.co': 'light',
+  'pavo-ai.work': 'light',
+  'pimento.ai': 'light',
+  'pimento.design': 'light',
 }
 
 /** 底块 class：主题无关固定底色 + 与 Cursor 芯片同款的内边距、描边与圆角。 */
@@ -1957,14 +1887,15 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   // 顶层（Layer 2）：真实图片图标，未解码/加载前透明，成功加载后平滑淡入（透明矢量图不透底）
   return (
     <div
-      className={cn('relative w-full h-full flex items-center justify-center overflow-hidden rounded-xs select-none', className)}
+      data-site-icon-frame=""
+      className={cn('relative w-full h-full flex items-center justify-center overflow-hidden rounded-none select-none', className)}
       title={displayTitle}
       aria-label={displayTitle ? `${displayTitle} 图标` : '站点图标'}
     >
       {/* 底层（Layer 1）：图片未加载完成或加载失败时立即呈现确定性彩色首字母徽标，杜绝空白占位；真实图标就绪后卸载以防透明图透底 */}
       {(!shouldRenderImg || !imgLoaded) && (
         <div
-          className={cn('absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10', monogramSizeClassName)}
+          className={cn('absolute inset-0 flex items-center justify-center font-bold rounded-none shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10', monogramSizeClassName)}
           style={{
             background: gradient.cssGradient,
             color: gradient.textColor,
@@ -1985,7 +1916,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
             logoTile
               ? LOGO_TILE_CLASSES[logoTile]
               : isCursorSite
-                ? 'bg-muted/40 dark:bg-muted/20 rounded-xs p-0.5 border border-border/30'
+                ? 'bg-muted/40 dark:bg-muted/20 rounded-none p-0.5 border border-border/30'
                 : undefined,
             isWideLogoSite && 'p-1'
           )}

@@ -15,49 +15,8 @@ import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin
  * 避免维护两套迁移文件的漂移风险。drizzle-kit 仅用于类型生成与离线校验。
  */
 
-export type Dialect = "sqlite" | "pg" | "libsql";
-
-/** 数据库行：列值类型由读取侧按列语义逐个收窄，不再用 any 透传。 */
-export type DbRow = Record<string, unknown>;
-
-/**
- * driver 构造的 Drizzle 实例（未绑 schema 的裸实例；better-auth 适配在
- * repository.drizzleOrm 处按其 schema 口径收窄，运行时是同一引用）。
- */
-export type DbOrm =
-  | import("drizzle-orm/better-sqlite3").BetterSQLite3Database
-  | import("drizzle-orm/node-postgres").NodePgDatabase;
-
-export interface SqliteRunner {
-  exec(sql: string): unknown;
-  prepare(sql: string): {
-    run(...params: unknown[]): unknown;
-    all(...params: unknown[]): unknown[];
-    get(...params: unknown[]): unknown;
-  };
-  /** better-sqlite3 原生事务状态（迁移锁判定用；libsql 垫片可不提供） */
-  readonly inTransaction?: boolean;
-  close(): void;
-}
-
-export interface PgRunner {
-  query(sql: string, params?: unknown[]): Promise<{ rows: unknown[]; rowCount: number | null }>;
-  end(): Promise<void>;
-  /** 可选：从池中拿独占连接（用于事务；pool.connect） */
-  connect?(): Promise<{
-    query(sql: string, params?: unknown[]): Promise<{ rows: unknown[]; rowCount: number | null }>;
-    release(): void;
-  }>;
-}
-
-export interface Db {
-  readonly dialect: Dialect;
-  /** drizzle 实例（业务查询用；类型上按 sqlite 走，方言无关的查询两边都能跑） */
-  readonly orm: DbOrm;
-  readonly sqlite?: SqliteRunner;
-  readonly pg?: PgRunner;
-  close(): Promise<void>;
-}
+import type { Db, Dialect } from "./driver-types.ts";
+export type { Db, DbOrm, DbRow, Dialect, PgRunner, SqliteRunner } from "./driver-types.ts";
 
 /**
  * 幂等 DDL。

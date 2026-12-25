@@ -390,6 +390,11 @@ export interface SearchQuery {
   personalize?: PersonalizationSignals | undefined;
   /** 排除的关键词（负向关键词，排除包含任一词的站点） */
   excludedTerms?: string[] | undefined;
+  /** INT-09 地区优先排序上下文（可选；未传保持既有知名度/相关性顺序） */
+  region?: {
+    country?: string | null | undefined;
+    lang?: "zh" | "en" | null | undefined;
+  } | undefined;
 }
 
 export interface SearchResult {

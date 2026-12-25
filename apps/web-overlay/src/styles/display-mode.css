@@ -67,7 +67,7 @@
  * list 简介本就是 truncate 单行，不另设 clamp。
  * ------------------------------------------------------------------ */
 .nav-site-grid[data-layout="card"] .nav-site-desc {
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .nav-site-grid[data-layout="card"][data-density="compact"] .nav-site-desc {

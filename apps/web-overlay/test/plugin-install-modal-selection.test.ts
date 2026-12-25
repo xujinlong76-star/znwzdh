@@ -31,10 +31,10 @@ function overlaySource(rel: string): string {
   return hit;
 }
 
-const src = readFileSync(
-  overlaySource("src/components/plugins/plugin-install-modal.tsx"),
-  "utf8",
-);
+const src =
+  readFileSync(overlaySource("src/components/plugins/plugin-install-modal.tsx"), "utf8") +
+  "\n" +
+  readFileSync(overlaySource("src/components/plugins/plugin-install-footer.tsx"), "utf8");
 
 describe("A-2：安装弹窗选集", () => {
   it("换插件时清空旧勾选：selectedUrls 随 plugin slug / open 重置为 null（默认全选）", () => {
@@ -47,7 +47,8 @@ describe("A-2：安装弹窗选集", () => {
     // 空集判定：null = 未自定义（默认全选），非 null 空集才是用户「全不选」
     expect(src).toContain("selectedUrls.size === 0");
     expect(src).toContain("toast.error('请至少选择一个站点'");
-    expect(src).toMatch(/disabled=\{loading \|\| emptySiteSelection/);
+    expect(src).toMatch(/(?:disabled|disableConfirm)=\{loading \|\| emptySiteSelection/);
+    expect(src).toContain("disabled={disableConfirm}");
   });
 
   it("错选不报成功：显式勾选 0 新增 0 跳过时走 error toast、不关弹窗", () => {

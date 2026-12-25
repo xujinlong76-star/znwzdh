@@ -80,7 +80,7 @@ describe("站点巡检徽标", () => {
     expect(isBotBlockStatus(undefined)).toBe(false);
 
     const src = overlayFile("src/components/site-detail-view.tsx");
-    expect(src).toContain("isBotBlockStatus(site.health?.httpStatus)");
+    expect(src).toMatch(/isBotBlockStatus\((?:site\.health|effectiveHealth)\?\.httpStatus\)/);
     expect(src).toContain("不代表站点无法打开");
   });
 });

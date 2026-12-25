@@ -4,7 +4,7 @@
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
+import { MAX_SEARCH_QUERY_LENGTH, parseNavRegionCookie, resolvePreference } from "@navhub/core";
 import { slugify } from "@navhub/store";
 import { recordSearchChannels, recordSearchSuggestionsDegraded, recordSearchWriteFailure } from "../metrics.ts";
 import { refreshUserProfile } from "../profile-service.ts";
@@ -81,6 +81,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       .optional(),
     userId: z.string().max(64).optional(),
     anonId: z.string().max(64).optional(),
+    /** INT-09 地区优先参数（ISO-2 国家码或 "GLOBAL"；非法值静默忽略，不 400）。 */
+    region: z.string().max(16).optional(),
+    /** INT-09 语言视角（zh/en；/en 入口传 en 优先国际站）。 */
+    lang: z.enum(["zh", "en"]).optional(),
     /**
      * 不自动纠正（nocorrect=1）：前端「不是这个？搜原来的」回退用。
      * 关闭后零结果只走 didYouMean 建议，不自动重跑纠正后的查询；
@@ -250,12 +254,21 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       }
     }
 
-    const { status, nocorrect, record: _record, ...searchInput } = input;
+    const { status, nocorrect, record: _record, region: rawRegion, lang: rawLang, ...searchInput } = input;
+    const pref = resolvePreference({
+      manual: rawRegion,
+      cookie: parseNavRegionCookie(typeof req?.headers?.cookie === "string" ? req.headers.cookie : undefined),
+    });
+    const region =
+      pref.country !== null || rawLang === "en"
+        ? { country: pref.country, lang: rawLang ?? null }
+        : undefined;
     const result = await ctx.search.search({
       ...searchInput,
       statuses: status ? [status] : undefined,
       facets,
       personalize,
+      ...(region ? { region } : {}),
       ...(nocorrect ? { disableCorrection: true } : {}),
     });
     const timings = result.channelTimings;

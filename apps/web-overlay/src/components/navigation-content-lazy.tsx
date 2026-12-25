@@ -163,3 +163,16 @@ export const PluginSpotlightContent = dynamic(
   () => import('@/components/home-plugin-spotlight').then((m) => m.HomePluginSpotlight),
   { ssr: false, loading: () => null },
 )
+
+// 首屏瘦身（PR #1652 bundle-budget 收口）：纯客户端浮动快跳条与次要胶囊行延迟加载，
+// 不影响 SSR 站点链接与分类骨架。
+export const CategoryQuickJumpBar = dynamic(
+  () => import('@/components/category-quick-jump-bar').then((m) => m.CategoryQuickJumpBar),
+  { ssr: false, loading: () => null },
+)
+// HomeCapsuleRow 须保持 SSR（含 daypart「识别时段」占位与「切换工作区与快捷功能」入口）；
+// 改将纯客户端的 HomeQuickDock（localStorage 足迹/收藏坞）懒加载以同样守住首屏预算。
+export const HomeQuickDock = dynamic(
+  () => import('@/components/home-quick-dock').then((m) => m.HomeQuickDock),
+  { ssr: false, loading: () => null },
+)

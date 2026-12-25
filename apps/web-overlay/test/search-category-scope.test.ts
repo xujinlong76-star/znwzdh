@@ -123,17 +123,16 @@ describe('U-183：分类芯片可见且可清除，标签清除只清自己', ()
     expect(src).toContain('{tagApplied || category || facetChips.length > 0 ? (')
   })
 
-  it('分类清除链接只去 category、保留 q/tag/facets，且带 aria-label 区分读屏', () => {
-    expect(src).toContain('searchHref({ q, tag, facets })')
+  it('分类清除链接只去 category、保留 q/tag/facets/语言区域，且带 aria-label 区分读屏', () => {
+    expect(src).toMatch(/searchHref\(\{\s*q,\s*tag,\s*facets,\s*\.\.\.scope\s*\}\)/)
     expect(src).toContain('aria-label={`去掉分类「${categoryName}」筛选`}')
   })
 
-  it('标签清除链接与放宽横幅清除链接只去 tag、保留 category/facets', () => {
-    expect(src).toContain('searchHref({ q, category, facets })')
-    // 三处（标签芯片、放宽横幅、零结果「去掉标签筛选」）都只清 tag，不再顺带清分类/分面
-    const count = src.split('searchHref({ q, category, facets })').length - 1
-    expect(count).toBe(3)
-    // U-112 残留已修：EmptyResults「去掉标签筛选」现为 searchHref({ q, category, facets })。
+  it('标签清除链接与放宽横幅清除链接只去 tag、保留 category/facets/语言区域', () => {
+    const matches = src.match(/searchHref\(\{\s*q,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/g) ?? []
+    // 三处（标签芯片、放宽横幅、零结果「去掉标签筛选」）都只清 tag，不再顺带清分类/分面与语言区域
+    expect(matches).toHaveLength(3)
+    // U-112 残留已修：EmptyResults「去掉标签筛选」现为 searchHref({ q, category, facets, ...scope })。
   })
 })
 
@@ -181,8 +180,8 @@ describe('U-187：翻页空页「回到第 1 页」在空态标题正下方', ()
     expect(backPos).toBeLessThan(src.indexOf('{inferredCategory ? ('))
   })
 
-  it('链接仍保留 category/facets（U-143 不回归），且只在 page > 1 时渲染', () => {
-    expect(src).toContain('searchHref({ q, tag, category, facets })')
+  it('链接仍保留 category/facets/语言区域（U-143 不回归），且只在 page > 1 时渲染', () => {
+    expect(src).toMatch(/searchHref\(\{\s*q,\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
     // 「回到第 1 页」所在的 JSX 块由 page > 1 守卫
     const block = src.slice(src.indexOf('U-187'), src.indexOf(LINK))
     expect(block).toContain('{page > 1 ? (')

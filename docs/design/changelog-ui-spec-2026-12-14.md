@@ -1,7 +1,7 @@
 # 更新日志（/changelog）UI 规范 · 整合版（2026-12-14）
 
 > 设计师交付｜状态：规范冻结，前端按本文件类名与像素实施
-> 上游契约：[SPEC-更新日志-2026-12-14.md](../specs/SPEC-更新日志-2026-12-14.md)（架构师冻结：§3.1–3.9、§4、AC-C1..C18）
+> 上游契约：`docs/specs/SPEC-更新日志-2026-12-14.md`（未入库归档引用；架构师冻结：§3.1–3.9、§4、AC-C1..C18）
 > 总裁定（山羊胡网总管 2026-12-14）：版本号来源 = **A（changelog 数据模型加 `version` 字段，能表达一天多版本）**；「更新日志」入口插入页脚第二组末尾（「导入书签」之后），不动任何既有顺序。
 > 取证时点：2026-12-14 22:40–23:00（本机 `C:\Users\88\Desktop\web\源码镜像`）。本文件整合并取代同日《changelog-version-visual-spec-2026-12-14.md》的版本号视觉部分，其余章节为总管指定交付路径的唯一口径。
 
@@ -214,13 +214,13 @@ interface ChangelogDay {
 
 ### 3.5 Token 约束（实测）
 
-- 错误文字**只能用 `text-destructive-text`**（浅 #BC1C1C 对白 6.41:1 / 对 `bg-destructive/15` 5.07:1；深 7.07:1 / 6.76:1）；`text-destructive` 当文字深色仅 1.99:1，**禁用**（实测脚本 [contrast-extra.mjs](../../.workbuddy/ui-review/changelog/contrast-extra.mjs)）。
+- 错误文字**只能用 `text-destructive-text`**（浅 #BC1C1C 对白 6.41:1 / 对 `bg-destructive/15` 5.07:1；深 7.07:1 / 6.76:1）；`text-destructive` 当文字深色仅 1.99:1，**禁用**（实测脚本 `contrast-extra.mjs`，路径 `.workbuddy/ui-review/changelog/contrast-extra.mjs`，未入库）。
 - 信息小字**只能用 `text-info-foreground`**（浅 6.65:1 / `bg-info/10` 5.94:1；深 7.89:1 / 7.23:1）；`text-info` 当小字浅色仅 3.63:1，**禁用**。
 - 仓库**没有 `danger` / `warning` token**（globals.css 实测 `--warning`、`--danger` 均不存在），不得引入；需语义色时用 `destructive` / `destructive-text` / `info` / `info-foreground` / `success` / `success-foreground`。
 - 零裸色：只允许语义类（`text-foreground`、`text-muted-foreground`、`text-link`、`text-primary-foreground`、`text-success-foreground`、`text-destructive-text`、`text-info-foreground`、`bg-primary`、`bg-muted`、`bg-card`、`bg-success/10`、`border-border`、`border-border-strong`、`border-primary/20` 等）；门禁 `scripts/check-no-raw-palette.mjs` 会拦，本规范不申请任何豁免。
 - **禁透明度变体**：`text-muted-foreground/80` 等全站禁用（DESIGN-SYSTEM §7）；需要更弱层级用字号/字重。
 - 焦点环 `--ring` 对底色 4.93:1（浅）/ 13.46:1（深）；控件边界 `border-border-strong` 3.22/3.17:1（≥3:1）；装饰分隔线 `border-border` 1.27/1.34:1 按 §7 豁免（EXEMPT 不计 FAIL）。
-- 实测主脚本 [contrast-check.mjs](../../.workbuddy/ui-review/changelog/contrast-check.mjs)：`node .workbuddy/ui-review/changelog/contrast-check.mjs` → **RESULT: 28 组，FAIL=0，exit 0**。
+- 实测主脚本 `contrast-check.mjs`（`.workbuddy/ui-review/changelog/contrast-check.mjs`，未入库）：`node .workbuddy/ui-review/changelog/contrast-check.mjs` → **RESULT: 28 组，FAIL=0，exit 0**。
 
 ---
 
@@ -245,7 +245,7 @@ interface ChangelogDay {
 ## 五、页脚入口（冻结）
 
 - 位置：`apps/web-overlay/src/components/footer.tsx` **第二组 `<ul>`（探索与工具）末尾、「导入书签」之后**（[footer.tsx:71](../../apps/web-overlay/src/components/footer.tsx#L71) 之后、`</ul>` 之前），不动任何既有链接顺序。
-- 实态（本轮脚本 [verify-footer.cjs](../../.workbuddy/ui-review/changelog/verify-footer.cjs) 实跑）：第一组 6 项、**第二组实际 12 项**（相似网站发现/技术生态图谱/前沿算法实验室/短剧专区/标签云/站点目录/精选合集/模块化工作台/插件市场/视频资源墙/网站投稿/导入书签），合计 `<li>` 18 项、`min-h-9` **18 次**、`<ul>` 2 个，`has changelog link: false`。
+- 实态（本轮脚本 `verify-footer.cjs`，路径 `.workbuddy/ui-review/changelog/verify-footer.cjs`，未入库）：第一组 6 项、**第二组实际 12 项**（相似网站发现/技术生态图谱/前沿算法实验室/短剧专区/标签云/站点目录/精选合集/模块化工作台/插件市场/视频资源墙/网站投稿/导入书签），合计 `<li>` 18 项、`min-h-9` **18 次**、`<ul>` 2 个，`has changelog link: false`。
 - 新增一行（逐字按 SPEC §3.9）：
 
 ```tsx
@@ -314,7 +314,7 @@ interface ChangelogDay {
 ## 十、证据与受阻（诚实标注）
 
 1. **源码级现状（本轮实读/实跑）**：
-   - 页脚：[verify-footer.cjs](../../.workbuddy/ui-review/changelog/verify-footer.cjs) 实跑输出 `groups: 第一组 6 项 / 第二组 12 项`、`min-h-9: 18 li: 18 ul: 2`、`has changelog link: false`、`ui-spec exists: false`、`page exists: false`，exit 0。
+   - 页脚：`verify-footer.cjs`（`.workbuddy/ui-review/changelog/verify-footer.cjs`，未入库）实跑输出 `groups: 第一组 6 项 / 第二组 12 项`、`min-h-9: 18 li: 18 ul: 2`、`has changelog link: false`、`ui-spec exists: false`、`page exists: false`，exit 0。
    - token 存在性：globals.css 含 `--destructive` / `--destructive-text` / `--info` / `--info-foreground`；`--warning` / `--danger` 不存在。
    - 守卫现状：[mobile-touch-targets.test.ts:113-122](../../apps/web-overlay/test/mobile-touch-targets.test.ts#L113-L122) `min-h-9 >= 15`、`<ul> >= 2`、无 `min-h-6`；[footer.tsx:41](../../apps/web-overlay/src/components/footer.tsx#L41) 三段底垫。
 2. **程序化对比度（本轮实跑）**：
@@ -330,7 +330,7 @@ interface ChangelogDay {
    RESULT: 12 组，FAIL=2
    EXIT:0        # 该脚本仅作对照演示，未以 FAIL 设退出码；两条 FAIL 均为「禁用用法」证据
    ```
-   装饰分隔线两项标 `EXEMPT`，未计入 FAIL（依据 DESIGN-SYSTEM §7）；脚本内 token 值与行号注释见 [contrast-check.mjs](../../.workbuddy/ui-review/changelog/contrast-check.mjs)。
+   装饰分隔线两项标 `EXEMPT`，未计入 FAIL（依据 DESIGN-SYSTEM §7）；脚本内 token 值与行号注释见 `contrast-check.mjs`（`.workbuddy/ui-review/changelog/contrast-check.mjs`，未入库）。
 3. **证据受阻（如实标注）**：`/changelog` 尚未实施（`apps/web-overlay/src/app/changelog` 不存在）；本机 `http://127.0.0.1:3000/changelog` 与 `/` 探测**操作超时**（此前同端口探测记录为 500/超时）；沙箱下 Playwright 启动 Chrome 报 `spawn EPERM`。**无可用运行页面 → 无页面截图**；本文件是实施前冻结稿，不冒充实测走查。页面落地后须按 §九 D2–D6、D9、D11–D13 补 1440/390/360/320 浅深截图（存 `.workbuddy/ui-review/changelog/`）再验收。
 
 ---

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { invalidateContentCache } from '@/lib/github'
+import { invalidateHomeAnonymousCache } from '@/lib/home-anonymous-cache'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 // Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
   // 旧视频）。按需再验证的语义是「下一次读必须是新数据」，故一并清
   // 进程内缓存；下一次 getFileContent 会实时回源中枢。
   invalidateContentCache()
+  invalidateHomeAnonymousCache()
 
   const revalidatedPaths: string[] = []
   for (const p of rawPaths) {

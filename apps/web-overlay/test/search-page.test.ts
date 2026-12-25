@@ -192,15 +192,15 @@ describe('/search 页面契约', () => {
     expect(overlaySource('src/lib/server/search.ts')).toContain('searchApiPath(q, page, tag,')
 
     const view = overlaySource('src/app/search/search-results.tsx')
-    // 结果行的标签是筛选入口：点标签看该标签下的全部站点（保留分类/分面，只丢 q）
-    expect(view).toContain('href={searchHref({ tag, category, facets })}')
+    // 结果行的标签是筛选入口：点标签看该标签下的全部站点（保留分类/分面与语言区域，只丢 q）
+    expect(view).toMatch(/href=\{searchHref\(\{\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)\}/)
     expect(view).toContain('标签：{tag}')
     expect(view).toContain('去掉筛选')
     // 隐藏域不进无障碍树，标成装饰性控件（field-names 门禁同口径）
     expect(view).toContain('<input type="hidden" name="tag" value={tag} aria-hidden="true" />')
-    // 分页与重试不得丢标签（U-112：同时不得丢分类与分面）
-    expect(view).toContain('searchHref({ q, page: page - 1, tag, category, facets })')
-    expect(view).toContain('searchHref({ q, page, tag, category, facets })')
+    // 分页与重试不得丢标签（U-112：同时不得丢分类与分面；单41：保留 region/lang）
+    expect(view).toMatch(/searchHref\(\{\s*q,\s*page:\s*page\s*-\s*1,\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
+    expect(view).toMatch(/searchHref\(\{\s*q,\s*page,\s*tag,\s*category,\s*facets,\s*\.\.\.(?:scope|intlScope\(region,\s*lang\))\s*\}\)/)
   })
 
   it('中枢放宽筛选时必须如实说明：全站结果不能冒充「在标签下」', () => {
@@ -265,7 +265,7 @@ describe('/search 页面契约', () => {
     expect(view).toContain('不代表站点已下线')
     // 有匹配的不可用站点时不得同时渲染「没有找到」空态，否则自相矛盾
     expect(view).toContain('hits.length === 0 && unavailable.length === 0')
-    expect(view).toContain('<UnavailableSection hits={unavailable} q={q} category={category} facets={facets} />')
+    expect(view).toMatch(/<UnavailableSection\s+hits=\{unavailable\}\s+q=\{q\}\s+category=\{category\}\s+facets=\{facets\}(?:\s+region=\{region\}\s+lang=\{lang\})?\s*\/>/)
   })
 
   it('/me/history 的「再次搜索」指向真实存在的 /search，而不是无人消费的 /?q=', () => {
@@ -523,7 +523,7 @@ describe('U-189：超限页码服务端 redirect 到归一化 URL', () => {
   })
 
   it('redirect 目标由 searchHref 生成且透传 nocorrect', () => {
-    expect(searchPage).toContain('searchHref({ q, page: overLimit, tag, category, facets, nocorrect })')
+    expect(searchPage).toContain('searchHref({ q, page: overLimit, tag, category, facets, nocorrect')
   })
 
   it('redirect 判断在取数之前，不浪费一次中枢往返', () => {
@@ -575,7 +575,7 @@ describe('U-210：已选分面 chips 不依赖 /api/facets 分布', () => {
     // 单清复用 lib/facet-editing 已有的 removeFacetValue（facet-editing.test.ts 已单测），不另写一份
     expect(view).toContain("import { removeFacetValue } from '@/lib/facet-editing'")
     expect(view).toContain('facets: removeFacetValue(facets, chip.key, chip.value)')
-    expect(view).toContain('href={searchHref({ q, tag, category })}')
+    expect(view).toMatch(/href=\{searchHref\(\{\s*q,\s*tag,\s*category,\s*\.\.\.scope\s*\}\)\}/)
     expect(view).toContain('清空分面')
     expect(view).toContain('去掉分面「${chip.keyLabel}')
   })

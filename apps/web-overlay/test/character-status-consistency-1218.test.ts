@@ -37,8 +37,14 @@ describe("详情一致性", () => {
     expect(detail).not.toContain("已维护 ${archivedForDays} 天");
   });
   it("无截图占位带暂无截图 aria，不冒充界面截图 alt", () => {
+    // 详情页已由 SiteScreenshot 承担「无截图真实占位」，决策卡不再重复渲染第二个占位。
+    const shotComp = read("../src/components/site-screenshot.tsx");
+    expect(shotComp).toContain("${title} 暂无截图");
+    expect(shotComp).toContain("${title} 界面截图");
     const kit = read("../src/components/site-decision-kit.tsx");
-    expect(kit).toContain("aria-label={`${site.title} 暂无截图`}");
+    expect(kit).toContain("alt={`${site.title} 界面截图`}");
+    expect(kit).not.toContain("alt={`${site.title} 暂无截图`}");
+    expect(kit).not.toContain("aria-label={`${site.title} 暂无截图`}");
   });
   it("收藏后站内收藏数随本地收藏态刷新", () => {
     const kit = read("../src/components/site-decision-kit.tsx");

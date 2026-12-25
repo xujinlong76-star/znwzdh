@@ -88,7 +88,10 @@ function codeOnly(source: string): string {
   return out
 }
 
-const GUARD_SRC = readFileSync(overlayFile('src/lib/ssrf-guard.ts'), 'utf8')
+const GUARD_SRC =
+  readFileSync(overlayFile('src/lib/ssrf-guard.ts'), 'utf8') +
+  '\n' +
+  readFileSync(overlayFile('src/lib/ssrf-types.ts'), 'utf8')
 const HUB_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/hub/[...path]/route.ts'), 'utf8'))
 const ME_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/me/[[...path]]/route.ts'), 'utf8'))
 const SEARCH_ROUTE = codeOnly(readFileSync(overlayFile('src/app/api/search/route.ts'), 'utf8'))

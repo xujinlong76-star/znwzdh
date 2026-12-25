@@ -13,15 +13,22 @@ describe('deploy-atomic rollback env fingerprint', () => {
     expect(sh).toContain('restore_env_version()');
   });
   it('部署开始快照、更新指纹之前已留恢复点', () => {
-    const snapshotCall = sh.indexOf('\nsnapshot_env_version\n');
-    const updateCall = sh.indexOf('\nupdate_env_version\n');
+    const snapshotCall = sh.search(/^\s*snapshot_env_version\s*$/m);
+    const updateCall = sh.search(/^\s*update_env_version\s*$/m);
     expect(snapshotCall).toBeGreaterThan(-1);
     expect(updateCall).toBeGreaterThan(snapshotCall);
   });
   it('回滚在重建容器前恢复指纹', () => {
-    const rollback = sh.slice(sh.indexOf('if [[ "$MODE" == "rollback" ]]'), sh.indexOf('check_baseline\n'));
-    expect(rollback).toContain('restore_env_version');
-    expect(rollback.indexOf('restore_env_version')).toBeLessThan(rollback.indexOf('docker compose up'));
+    const start = sh.indexOf('if [[ "$MODE" == "rollback" ]]');
+    const end = sh.indexOf('check_baseline\n');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const rollback = sh.slice(start, end);
+    const restoreIdx = rollback.indexOf('restore_env_version');
+    const composeIdx = rollback.indexOf('docker compose up');
+    expect(restoreIdx).toBeGreaterThan(-1);
+    expect(composeIdx).toBeGreaterThan(-1);
+    expect(restoreIdx).toBeLessThan(composeIdx);
   });
   it('原本缺失的键回滚时删除，非法值不注入', () => {
     expect(sh).toContain('sed -i "/^${key}=/d" "$tmp_env"');

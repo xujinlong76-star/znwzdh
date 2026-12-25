@@ -18,6 +18,8 @@ const EXCLUDE = new Set([
   "apps/api/src/popularity-data.json",
   // workflow UA 暂未切换（PAT 无 workflow scope），该测试期望与 workflow 同批切换
   "scripts/links-workflows.test.ts",
+  // 自动生成的 git 提交历史日志（与 docs/ 同口径属史实记录，不是品牌文案）
+  "apps/web-overlay/src/navsphere/content/changelog.json",
 ]);
 const SCAN_DIRS = [
   "apps/api/src",
@@ -50,7 +52,7 @@ describe("品牌词统一 58q8", () => {
     for (const f of SCAN_FILES) files.push(resolve(ROOT, f));
     const hits: string[] = [];
     for (const f of files) {
-      const rel = relative(ROOT, f);
+      const rel = relative(ROOT, f).replace(/\\/g, "/");
       if (EXCLUDE.has(rel)) continue;
       const text = readFileSync(f, "utf8");
       text.split("\n").forEach((line, i) => {

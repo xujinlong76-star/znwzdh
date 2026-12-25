@@ -420,7 +420,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
         }),
       );
       // race 先超时时底层 fetch 可能稍后 reject；挂空 catch 防 unhandledRejection
-      void pending.catch(() => {});
+      void pending.catch(() => { /* race 超时后吞掉底层 fetch 滞后 reject，防 unhandledRejection */ });
       let raceTimer: ReturnType<typeof setTimeout> | undefined;
       try {
         return await Promise.race([

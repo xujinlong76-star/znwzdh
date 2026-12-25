@@ -5,6 +5,7 @@ import { History, Layers, Search } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { EmptyState } from '@/components/ui/empty-state'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import {
   changelogFilterHref,
   changelogHref,
@@ -50,15 +51,14 @@ const DESCRIPTION =
   '58q8 网址导航的全部开发记录：按天汇总的提交明细、五类变更（新增 / 修复 / 优化 / 安全 / 其他）与版本号，数据由 git 历史自动生成。'
 
 /** 更新日志页元数据（标题含「更新日志」，不用无条件 noindex）。 */
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: CANONICAL },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const share = await pageShareMetadata({ url: CANONICAL, title: TITLE, description: DESCRIPTION })
+  return {
     title: TITLE,
     description: DESCRIPTION,
-    url: CANONICAL,
-  },
+    alternates: { canonical: CANONICAL },
+    ...share,
+  }
 }
 /** 统计卡单项：标签 + 值（值可以是数字或日期跨度这类文本）。 */
 function StatCard({ label, value }: { label: string; value: string }) {
@@ -383,10 +383,10 @@ async function ChangelogBody({
             </nav>
 
             <form method="GET" action="/changelog" className="flex w-full items-center gap-2 sm:w-auto">
-              {view.month ? <input type="hidden" name="month" value={view.month} /> : null}
-              {lang !== 'all' ? <input type="hidden" name="lang" value={lang} /> : null}
-              {selectedVersion ? <input type="hidden" name="version" value={selectedVersion} /> : null}
-              {selectedGroup !== 'all' ? <input type="hidden" name="group" value={selectedGroup} /> : null}
+              {view.month ? <input type="hidden" name="month" value={view.month} aria-hidden="true" /> : null}
+              {lang !== 'all' ? <input type="hidden" name="lang" value={lang} aria-hidden="true" /> : null}
+              {selectedVersion ? <input type="hidden" name="version" value={selectedVersion} aria-hidden="true" /> : null}
+              {selectedGroup !== 'all' ? <input type="hidden" name="group" value={selectedGroup} aria-hidden="true" /> : null}
               <label htmlFor="changelog-q" className="sr-only">
                 搜索更新日志关键词或 commit sha
               </label>

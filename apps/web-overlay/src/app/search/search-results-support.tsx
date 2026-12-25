@@ -18,7 +18,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
     <>
       {segments.map((seg, i) =>
         seg.hit ? (
-          <mark key={i} className="rounded-sm bg-primary/15 px-0.5 text-foreground">
+          <mark key={i} className="rounded-sm bg-primary/15 px-0 text-foreground">
             {seg.text}
           </mark>
         ) : (
@@ -79,9 +79,11 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
               <Link
                 href={pluginDetailHref(plugin.slug, plugin.status)}
                 title={plugin.name}
-                className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                className="inline-flex min-h-11 max-w-full items-center rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
               >
-                <Highlight text={plugin.name} query={q} />
+                <span className="truncate">
+                  <Highlight text={plugin.name} query={q} />
+                </span>
               </Link>
               <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
                 {(Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind) ? PLUGIN_KIND_LABELS[plugin.kind] : undefined) ?? plugin.kind}

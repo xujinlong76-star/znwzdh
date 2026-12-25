@@ -133,7 +133,7 @@ const TooltipContent = React.forwardRef<
       }
       sticky="partial"
       className={cn(
-        "z-50 overflow-visible rounded-md bg-gray-100 px-3 py-2 text-sm text-gray-600",
+        "z-50 overflow-visible rounded-none border border-border-strong bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md",
         "max-w-[min(280px,calc(100vw-24px))]",
         "animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
         "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
@@ -142,7 +142,7 @@ const TooltipContent = React.forwardRef<
       {...props}
     >
       <TooltipPrimitive.Arrow
-        className="fill-gray-100"
+        className="fill-popover"
         width={14}
         height={12}
       />

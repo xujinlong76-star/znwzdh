@@ -575,7 +575,8 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
       return decideProbeGate(res.status)
     }
     case 'site': {
-      const res = await hubFetch('/api/sites/' + encodeURIComponent(plan.segment))
+      // 单32：给 2 核高负载下的站点存在性查询 6s 余量，减少过早超时 fail-open 为软 200。
+      const res = await hubFetch('/api/sites/' + encodeURIComponent(plan.segment), 6000)
       return decideSiteGate(plan.segment, res.status, res.data)
     }
     case 'category':

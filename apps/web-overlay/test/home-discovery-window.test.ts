@@ -104,12 +104,17 @@ describe('首页「站内搜索 × AI 找站 × 找相似」三合一唯一搜�
     const toolbar = readOverlay('src/components/navigation-toolbar.tsx')
     expect(toolbar).toContain('sm:grid-cols-2')
     expect(toolbar).toContain('<AppearanceQuickPopover')
+    expect(toolbar).toContain('role="heading"')
+    expect(toolbar).toContain('aria-level={1}')
+    expect(toolbar).toContain('58q8')
 
     const sidebar = readOverlay('src/components/sidebar.tsx')
     expect(sidebar).not.toContain('aria-label="探索与专题"')
 
     const capsuleRow = readOverlay('src/components/home-capsule-row.tsx')
-    expect(capsuleRow).toContain('role="heading" aria-level={1}')
-    expect(capsuleRow).toContain('58q8导航')
+    // 剔除注释后断言渲染体不再重复输出移动端品牌标题
+    const capsuleCode = capsuleRow.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect(capsuleCode).not.toContain('58q8导航')
+    expect(capsuleCode).not.toContain('role="heading" aria-level={1}')
   })
 })

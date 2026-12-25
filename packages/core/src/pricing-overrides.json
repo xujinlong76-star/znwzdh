@@ -6103,5 +6103,115 @@
   "pricing": "freemium",
   "evidence": "免费版可用；SVIP 连续包月 ¥9/月、包年 ¥90/年（App Store 说明），Pro 解锁专属降雨提醒与去广告",
   "title": "彩云天气"
+ },
+ "app.pavo-ai.work": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://pavo.co/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Pavo"
+ },
+ "artarch.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "ArtarchStudio"
+ },
+ "artiphoria.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://artssy.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Artssy"
+ },
+ "design.gemcoder.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "GemDesign"
+ },
+ "hifly.cc": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "飞影数字人"
+ },
+ "holopix.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Holopix AI"
+ },
+ "jiansheji.cn": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "简单设计"
+ },
+ "joyai-labs.jd.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://joyai.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "JoyAI"
+ },
+ "likli.net": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://likli.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "likli"
+ },
+ "loop.qipaoyin.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "气泡音扒谱"
+ },
+ "lumalabs.ai/dream-machine": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://dreammachine.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Dream Machine"
+ },
+ "magicstudio.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://magicstudio.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "MagicStudio"
+ },
+ "pagepop.ai": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "PagePop Work"
+ },
+ "pimento.design": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Pimento"
+ },
+ "prodia.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Prodia"
+ },
+ "rhtv.runninghub.cn/projects": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://rhtv.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "RHTV"
+ },
+ "showrunnerstudio.com": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://showrunner.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "Showrunner"
+ },
+ "skildart.cn": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://skildart.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "SkildArt"
+ },
+ "smodin.io/writer/research-paper": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Smodin AI Research Paper"
+ },
+ "tavafa.com": {
+  "pricing": "free",
+  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "title": "Tavafa塔维法"
+ },
+ "transpic.ai": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://transpic.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "transpic"
+ },
+ "yoco.me": {
+  "pricing": "paid",
+  "evidence": "官网定价页 https://yoco.ai/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "title": "YOCO智能制课"
  }
 }

@@ -326,7 +326,8 @@
                 "免费额度",
                 "智能体",
                 "办公"
-              ]
+              ],
+              "icon": "/brand-icons/workbuddy.svg"
             },
             {
               "id": "nav-fea20353f41c",
@@ -483,7 +484,8 @@
               "tags": [
                 "免费额度",
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/genspark-ai.png"
             },
             {
               "id": "nav-35c40dd7c18c",
@@ -507,7 +509,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/accio-com.svg"
             },
             {
               "id": "nav-2d172a698c6b",
@@ -587,7 +590,8 @@
                 "免费额度",
                 "百度",
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/dumate.png"
             },
             {
               "id": "nav-c6c0857f5c3e",
@@ -763,7 +767,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/capafy-ai.png"
             },
             {
               "id": "nav-ab808900843c",
@@ -965,7 +970,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/crepal-ai.png"
             },
             {
               "id": "nav-092ecb3e0a7b",
@@ -1401,7 +1407,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/wordware-ai.png"
             },
             {
               "id": "nav-163ea387f0b4",
@@ -1717,7 +1724,8 @@
               "tags": [
                 "中文",
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/haisnap-com.png"
             },
             {
               "id": "nav-d8448f10ca2c",
@@ -1793,7 +1801,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/operaneon-com.png"
             },
             {
               "id": "nav-ed719e801818",
@@ -1902,7 +1911,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/krowork.svg"
             },
             {
               "id": "nav-3dd6d38dd0ae",
@@ -1951,7 +1961,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/usenile-co.png"
             },
             {
               "id": "nav-40bb80cb2c43",
@@ -2000,7 +2011,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/xiaohongshu-net-fix-nav-e0742c0d.png"
             },
             {
               "id": "nav-0799d71072d6",
@@ -2150,7 +2162,8 @@
               "tags": [
                 "中文",
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/shuyanai-com.png"
             },
             {
               "id": "nav-36674895e6fb",
@@ -2332,7 +2345,8 @@
               "tags": [
                 "免费额度",
                 "英文写作"
-              ]
+              ],
+              "icon": "/brand-icons/quillbot-com.png"
             },
             {
               "id": "nav-e8c1d7818ad0",
@@ -2501,7 +2515,8 @@
                 "免费额度",
                 "WPS",
                 "办公"
-              ]
+              ],
+              "icon": "/brand-icons/lingxi.png"
             },
             {
               "id": "nav-8cc5f00828a4",
@@ -2539,7 +2554,8 @@
                 "免费额度",
                 "阿里",
                 "办公"
-              ]
+              ],
+              "icon": "/brand-icons/qwenwork.png"
             },
             {
               "id": "nav-f6a0a21522dd",
@@ -2562,7 +2578,8 @@
               "enabled": true,
               "tags": [
                 "AI写作"
-              ]
+              ],
+              "icon": "/brand-icons/writer-com.png"
             },
             {
               "id": "nav-4d05b7050fb7",
@@ -2664,7 +2681,8 @@
               "tags": [
                 "免费额度",
                 "小说写作"
-              ]
+              ],
+              "icon": "/brand-icons/sudowrite.png"
             },
             {
               "id": "nav-d6a153ae5125",
@@ -2942,7 +2960,8 @@
               "enabled": true,
               "tags": [
                 "AI写作"
-              ]
+              ],
+              "icon": "/brand-icons/contentatscale-ai.png"
             },
             {
               "id": "nav-620fee15efca",
@@ -3245,7 +3264,8 @@
               "tags": [
                 "中文",
                 "AI写作"
-              ]
+              ],
+              "icon": "/brand-icons/xiaoyuxiezuo-com.png"
             },
             {
               "id": "nav-2177ede96bb3",
@@ -3505,7 +3525,8 @@
               "enabled": true,
               "tags": [
                 "AI写作"
-              ]
+              ],
+              "icon": "/brand-icons/mindshow-vip.png"
             },
             {
               "id": "nav-8703aa43318a",
@@ -3712,7 +3733,8 @@
               "tags": [
                 "中文",
                 "AI写作"
-              ]
+              ],
+              "icon": "/brand-icons/miaobi-xinhuaskl-com-fix-nav-84e7ae2f.png"
             },
             {
               "id": "nav-249c19f7f059",
@@ -3902,7 +3924,8 @@
               "tags": [
                 "中文",
                 "AI写作"
-              ]
+              ],
+              "icon": "/brand-icons/f11-lingxisuxie-com-fix-nav-f423.png"
             },
             {
               "id": "nav-8a93836abb2a",
@@ -4204,7 +4227,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/pictory-ai.png"
             },
             {
               "id": "nav-6827be430c37",
@@ -4227,7 +4251,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/lumen5-com.png"
             },
             {
               "id": "nav-57c798cd8791",
@@ -4499,7 +4524,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/komiko-app.png"
             },
             {
               "id": "nav-3075d85b9446",
@@ -4576,7 +4602,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/seedance-ai.ico"
             },
             {
               "id": "nav-d9c40e56fad4",
@@ -4624,7 +4651,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/wonderdynamics-com.svg"
             },
             {
               "id": "nav-ba5f28070dc7",
@@ -4840,7 +4868,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/kreadoai-com.png"
             },
             {
               "id": "nav-44b7ba11b790",
@@ -5198,12 +5227,13 @@
               "id": "nav-7e075a138cf4",
               "hubId": "nav-7e075a138cf4",
               "title": "Dream Machine",
-              "href": "https://dreammachine.com/",
+              "href": "https://lumalabs.ai/dream-machine",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/luma.png"
             },
             {
               "id": "nav-60ddd4a4ecb8",
@@ -5214,7 +5244,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/flowstudio-ai.png"
             },
             {
               "id": "nav-bf26e1874127",
@@ -5269,12 +5300,13 @@
               "id": "nav-2b437ebe9957",
               "hubId": "nav-2b437ebe9957",
               "title": "JoyAI",
-              "href": "https://joyai.ai/",
+              "href": "https://joyai-labs.jd.com/",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/joyai-labs.png"
             },
             {
               "id": "nav-79714f911f8d",
@@ -5298,7 +5330,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/byteplus.png"
             },
             {
               "id": "nav-8b94171d99c6",
@@ -5352,12 +5385,13 @@
               "id": "nav-cdd3c7b39d73",
               "hubId": "nav-cdd3c7b39d73",
               "title": "RHTV",
-              "href": "https://rhtv.com/",
+              "href": "https://rhtv.runninghub.cn/projects",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/rhtv-runninghub.ico"
             },
             {
               "id": "nav-a3fa1798374a",
@@ -5375,12 +5409,13 @@
               "id": "nav-c1f233ed46b8",
               "hubId": "nav-c1f233ed46b8",
               "title": "Showrunner",
-              "href": "https://showrunner.ai/",
+              "href": "https://www.showrunnerstudio.com/",
               "description": "提供文生视频与图生视频能力，快速产出创意短片",
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/showrunner-studio.png"
             },
             {
               "id": "nav-2139dfe5b80c",
@@ -5391,7 +5426,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/tagomovie-com.png"
             },
             {
               "id": "nav-a3a5fb6e1dcf",
@@ -5432,13 +5468,14 @@
               "id": "nav-94d172ee1670",
               "hubId": "nav-94d172ee1670",
               "title": "YOCO智能制课",
-              "href": "https://yoco.ai/",
+              "href": "https://www.yoco.me/",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
                 "中文",
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/yoco-me.png"
             },
             {
               "id": "nav-9003ac8a2ba9",
@@ -5456,12 +5493,13 @@
               "id": "nav-d6730ab0b77f",
               "hubId": "nav-d6730ab0b77f",
               "title": "likli",
-              "href": "https://likli.ai/",
+              "href": "https://likli.net/",
               "description": "用AI生成视频画面，适合广告、短视频与动画创作",
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/likli-net.png"
             },
             {
               "id": "nav-f2ddb3766d29",
@@ -5742,7 +5780,8 @@
               "tags": [
                 "免费额度",
                 "云端IDE"
-              ]
+              ],
+              "icon": "/brand-icons/replit-com.png"
             },
             {
               "id": "nav-65135fcca883",
@@ -5943,7 +5982,8 @@
               "enabled": true,
               "tags": [
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/replit-com.png"
             },
             {
               "id": "nav-a749d949908c",
@@ -6275,7 +6315,8 @@
               "tags": [
                 "免费额度",
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/fronty-com.png"
             },
             {
               "id": "nav-f3e245708496",
@@ -6311,7 +6352,8 @@
               "enabled": true,
               "tags": [
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/cosine-sh.png"
             },
             {
               "id": "nav-8ed103232219",
@@ -6336,7 +6378,8 @@
               "tags": [
                 "开源",
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/heycli-com.png"
             },
             {
               "id": "nav-d51a557ed667",
@@ -6347,7 +6390,8 @@
               "enabled": true,
               "tags": [
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/quest-ai.png"
             },
             {
               "id": "nav-e73ae1475929",
@@ -6358,7 +6402,8 @@
               "enabled": true,
               "tags": [
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/codeflicker-ai.png"
             },
             {
               "id": "nav-65b2385f9169",
@@ -6369,7 +6414,8 @@
               "enabled": true,
               "tags": [
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/fitten-code.svg"
             },
             {
               "id": "nav-bd1cd5dbf0a0",
@@ -6393,7 +6439,8 @@
               "enabled": true,
               "tags": [
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/f4-clacky-ai-fix-nav-198d.svg"
             },
             {
               "id": "nav-d55b0dd763a7",
@@ -6417,7 +6464,8 @@
               "tags": [
                 "中文",
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/sky-code-singularity-ai-com.png"
             }
           ]
         },
@@ -6567,7 +6615,8 @@
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/watermarkremover-io.png"
             },
             {
               "id": "nav-ef0e2f93433a",
@@ -6798,7 +6847,8 @@
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/slazzer-com.png"
             },
             {
               "id": "nav-09084a2d0114",
@@ -6897,7 +6947,8 @@
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/magnific-ai.svg"
             },
             {
               "id": "nav-4103a5f371e8",
@@ -6908,7 +6959,8 @@
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/erase-bg.png"
             },
             {
               "id": "nav-f2f8c0eedda2",
@@ -7093,7 +7145,8 @@
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/upscale-media.png"
             },
             {
               "id": "nav-aa5a6d4b68ee",
@@ -7169,7 +7222,8 @@
               "tags": [
                 "开源",
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/iopaint-com-fix-nav-b21a196a.png"
             },
             {
               "id": "nav-e7b7bb7c321d",
@@ -7437,12 +7491,13 @@
               "id": "nav-2ef067a679e0",
               "hubId": "nav-2ef067a679e0",
               "title": "SkildArt",
-              "href": "https://skildart.com/",
+              "href": "https://www.skildart.cn/",
               "description": "面向电商卖家，用AI生成和美化商品展示图，省去棚拍成本",
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/skildart-cn.svg"
             },
             {
               "id": "nav-66af611893f7",
@@ -7461,12 +7516,13 @@
               "id": "nav-0aea5fa596e1",
               "hubId": "nav-0aea5fa596e1",
               "title": "transpic",
-              "href": "https://transpic.com/",
+              "href": "https://transpic.ai/",
               "description": "用AI修复和增强图片画质，能处理老照片、模糊与噪点问题",
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/transpic-ai.png"
             },
             {
               "id": "nav-adcf79c03e79",
@@ -7524,7 +7580,7 @@
               "title": "Bing Image Creator",
               "href": "https://www.bing.com/images/create/ai-image-generator",
               "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
-              "icon": "/brand-icons/bing-2.png",
+              "icon": "/brand-icons/bing-com-nav-34.svg",
               "enabled": true,
               "tags": [
                 "AI绘画"
@@ -7621,7 +7677,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/picsart-com.svg"
             },
             {
               "id": "nav-867b92447f5a",
@@ -7708,7 +7765,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/nightcafe-studio.png"
             },
             {
               "id": "nav-138f5d9f3a23",
@@ -7950,7 +8008,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/nijijourney-com.png"
             },
             {
               "id": "nav-4286d480ebb3",
@@ -8061,7 +8120,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/dora-run.png"
             },
             {
               "id": "nav-585c65ba29d6",
@@ -8098,7 +8158,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/hourone-ai.png"
             },
             {
               "id": "nav-f1de0d322b53",
@@ -8183,7 +8244,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/6pen-art.png"
             },
             {
               "id": "nav-64f6628dd6b0",
@@ -8220,7 +8282,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/playform-io.png"
             },
             {
               "id": "nav-971ba2359c99",
@@ -8295,7 +8358,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/cliclic-ai-fix-nav-995a9c4c.png"
             },
             {
               "id": "nav-e86978221b1f",
@@ -8355,7 +8419,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/tiamat-world.png"
             },
             {
               "id": "nav-500b43048836",
@@ -8367,7 +8432,8 @@
               "tags": [
                 "中文",
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/douchu-ai.png"
             },
             {
               "id": "nav-ac5a44d3a032",
@@ -8396,23 +8462,25 @@
               "id": "nav-c491ca2d4cde",
               "hubId": "nav-c491ca2d4cde",
               "title": "ArtarchStudio",
-              "href": "https://artarchstudio.com/",
+              "href": "https://www.artarch.ai/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/artarch-ai.ico"
             },
             {
               "id": "nav-b2f4b3fd138a",
               "hubId": "nav-b2f4b3fd138a",
               "title": "Artssy",
-              "href": "https://artssy.com/",
+              "href": "https://artiphoria.ai/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/artiphoria-ai.png"
             },
             {
               "id": "nav-f75f377eed4d",
@@ -8423,7 +8491,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/booltool-com.png"
             },
             {
               "id": "nav-5104c1233fbc",
@@ -8434,7 +8503,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/chatart-ai.png"
             },
             {
               "id": "nav-d91600a9d50d",
@@ -8445,18 +8515,20 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/f4-fable-app-fix-nav-d916.svg"
             },
             {
               "id": "nav-45772cfb06e3",
               "hubId": "nav-45772cfb06e3",
               "title": "Holopix AI",
-              "href": "https://holopix.ai/",
+              "href": "https://holopix.cn/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/holopix-cn.png"
             },
             {
               "id": "nav-51b90898d5a0",
@@ -8473,12 +8545,13 @@
               "id": "nav-b0eb19c2daeb",
               "hubId": "nav-b0eb19c2daeb",
               "title": "MagicStudio",
-              "href": "https://magicstudio.ai/",
+              "href": "https://magicstudio.com/",
               "description": "提供AI文生图能力，可生成插画、海报与创意图片",
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/magicstudio-com.svg"
             },
             {
               "id": "nav-febd35804696",
@@ -8501,29 +8574,32 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/nextcut-ai.png"
             },
             {
               "id": "nav-7397eec8c15c",
               "hubId": "nav-7397eec8c15c",
               "title": "PagePop Work",
-              "href": "https://pagepop.work/",
+              "href": "https://www.pagepop.ai/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/pagepop-ai.png"
             },
             {
               "id": "nav-4d7d493d661e",
               "hubId": "nav-4d7d493d661e",
               "title": "Prodia",
-              "href": "https://prodia.ai/",
+              "href": "https://prodia.com/",
               "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/prodia-com.svg"
             },
             {
               "id": "nav-bcb5ede0f3e4",
@@ -8547,19 +8623,21 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/sekotalk-com.png"
             },
             {
               "id": "nav-30d1ea85f64c",
               "hubId": "nav-30d1ea85f64c",
               "title": "Tavafa塔维法",
-              "href": "https://tavafa.ai/",
+              "href": "https://www.tavafa.com/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
                 "中文",
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/tavafa-com.svg"
             },
             {
               "id": "nav-95344f2b2838",
@@ -8591,13 +8669,14 @@
               "id": "nav-1d622282114e",
               "hubId": "nav-1d622282114e",
               "title": "飞影数字人",
-              "href": "https://www.flyworks.cn/",
+              "href": "https://hifly.cc/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
                 "中文",
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/flyworks-hifly.webp"
             }
           ]
         },
@@ -8753,7 +8832,8 @@
               "tags": [
                 "免费",
                 "数据科学"
-              ]
+              ],
+              "icon": "/brand-icons/kaggle-com.png"
             },
             {
               "id": "nav-4d38bbdbafeb",
@@ -8830,7 +8910,8 @@
               "enabled": true,
               "tags": [
                 "模型平台"
-              ]
+              ],
+              "icon": "/brand-icons/scikit-learn-org.png"
             },
             {
               "id": "nav-b5cb3d37773a",
@@ -8856,7 +8937,8 @@
               "tags": [
                 "开源",
                 "模型平台"
-              ]
+              ],
+              "icon": "/brand-icons/numpy-org.svg"
             },
             {
               "id": "nav-c5e23124171a",
@@ -8994,7 +9076,8 @@
               "tags": [
                 "开源",
                 "模型平台"
-              ]
+              ],
+              "icon": "/brand-icons/nltk-org-fix-nav-6ee42940.png"
             },
             {
               "id": "nav-080045717a9a",
@@ -9371,7 +9454,8 @@
               "tags": [
                 "中文",
                 "模型平台"
-              ]
+              ],
+              "icon": "/brand-icons/tokenpony-cn.png"
             },
             {
               "id": "nav-7423da89d02d",
@@ -9421,7 +9505,8 @@
                 "免费使用",
                 "中文",
                 "模型平台"
-              ]
+              ],
+              "icon": "/brand-icons/tarkcloud-com.png"
             },
             {
               "id": "nav-f00619ad5f6e",
@@ -9432,7 +9517,8 @@
               "enabled": true,
               "tags": [
                 "模型平台"
-              ]
+              ],
+              "icon": "/brand-icons/x-aio-com.png"
             },
             {
               "id": "nav-051315183fe7",
@@ -9481,7 +9567,8 @@
                 "免费额度",
                 "对话",
                 "大模型"
-              ]
+              ],
+              "icon": "/brand-icons/chatgpt.svg"
             },
             {
               "id": "nav-b6079f993ed2",
@@ -9494,7 +9581,8 @@
                 "免费额度",
                 "对话",
                 "大模型"
-              ]
+              ],
+              "icon": "/brand-icons/claude.svg"
             },
             {
               "id": "nav-0bc5477b0ff7",
@@ -9520,7 +9608,8 @@
               "tags": [
                 "免费额度",
                 "大模型"
-              ]
+              ],
+              "icon": "/brand-icons/grok-com.png"
             },
             {
               "id": "nav-2685c645b208",
@@ -9888,7 +9977,8 @@
               "enabled": true,
               "tags": [
                 "AI对话"
-              ]
+              ],
+              "icon": "/brand-icons/pi-ai.png"
             },
             {
               "id": "nav-e7027bfb74ad",
@@ -10159,7 +10249,8 @@
               "enabled": true,
               "tags": [
                 "AI对话"
-              ]
+              ],
+              "icon": "/brand-icons/matter-ai.svg"
             },
             {
               "id": "nav-ab6b50111698",
@@ -10827,12 +10918,13 @@
               "id": "nav-456c4b83d95c",
               "hubId": "nav-456c4b83d95c",
               "title": "Flow Music",
-              "href": "https://flowmusic.ai/",
+              "href": "https://www.flowmusic.app/",
               "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
               "enabled": true,
               "tags": [
                 "AI语音"
-              ]
+              ],
+              "icon": "/brand-icons/flowmusic.png"
             },
             {
               "id": "nav-8c0db8974ab6",
@@ -10855,7 +10947,8 @@
               "enabled": true,
               "tags": [
                 "AI语音"
-              ]
+              ],
+              "icon": "/brand-icons/f11-metavoice-com-fix-nav-46b5.png"
             },
             {
               "id": "nav-a419faec8826",
@@ -10939,13 +11032,14 @@
               "id": "nav-b909186f30d5",
               "hubId": "nav-b909186f30d5",
               "title": "气泡音扒谱",
-              "href": "https://bubbleloop.com/",
+              "href": "https://loop.qipaoyin.com/",
               "description": "提供AI语音合成与配音服务，可把文字转成自然的人声",
               "enabled": true,
               "tags": [
                 "中文",
                 "AI语音"
-              ]
+              ],
+              "icon": "/brand-icons/bubbleloop-qipaoyin.png"
             },
             {
               "id": "nav-6f810555df76",
@@ -11174,7 +11268,8 @@
               "enabled": true,
               "tags": [
                 "AI搜索"
-              ]
+              ],
+              "icon": "/brand-icons/phind.svg"
             },
             {
               "id": "nav-2206416e593c",
@@ -11322,7 +11417,8 @@
               "enabled": true,
               "tags": [
                 "AI搜索"
-              ]
+              ],
+              "icon": "/brand-icons/f4-dexa-ai-fix-nav-5b10.svg"
             },
             {
               "id": "nav-a76f52d8a048",
@@ -11562,7 +11658,8 @@
               "tags": [
                 "免费",
                 "模型评测"
-              ]
+              ],
+              "icon": "/brand-icons/arena-ai.png"
             },
             {
               "id": "nav-36fcb3c30dcb",
@@ -11649,7 +11746,8 @@
               "tags": [
                 "开源",
                 "模型评测"
-              ]
+              ],
+              "icon": "/brand-icons/fast-ai-fix-nav-abae989a.png"
             },
             {
               "id": "nav-3fe199f57b71",
@@ -11890,7 +11988,8 @@
                 "免费额度",
                 "短视频",
                 "AI剪辑"
-              ]
+              ],
+              "icon": "/brand-icons/opusclip.png"
             },
             {
               "id": "nav-5b2f8ff97915",
@@ -12096,7 +12195,8 @@
                 "免费额度",
                 "中文",
                 "AI剪辑"
-              ]
+              ],
+              "icon": "/brand-icons/mooliv-com.png"
             },
             {
               "id": "nav-6f5f8ca32264",
@@ -12107,7 +12207,8 @@
               "enabled": true,
               "tags": [
                 "AI剪辑"
-              ]
+              ],
+              "icon": "/brand-icons/anylang-ai.png"
             },
             {
               "id": "nav-ef437e566183",
@@ -12263,7 +12364,8 @@
                 "免费额度",
                 "AI音乐",
                 "配乐"
-              ]
+              ],
+              "icon": "/brand-icons/beatoven.png"
             },
             {
               "id": "nav-15c56bbff0dd",
@@ -12491,7 +12593,8 @@
               "enabled": true,
               "tags": [
                 "提示词"
-              ]
+              ],
+              "icon": "/brand-icons/aippy-ai.svg"
             },
             {
               "id": "nav-eb8fecaeb193",
@@ -12502,7 +12605,8 @@
               "enabled": true,
               "tags": [
                 "提示词"
-              ]
+              ],
+              "icon": "/brand-icons/promptbase-com.png"
             },
             {
               "id": "nav-a9e7d6b44076",
@@ -12526,7 +12630,8 @@
               "tags": [
                 "开源",
                 "提示词"
-              ]
+              ],
+              "icon": "/brand-icons/aishort-top.svg"
             },
             {
               "id": "nav-1bd25fe0e211",
@@ -12614,7 +12719,8 @@
               "tags": [
                 "开源",
                 "提示词"
-              ]
+              ],
+              "icon": "/brand-icons/clickprompt-org.png"
             },
             {
               "id": "nav-418a15b2b91e",
@@ -12625,7 +12731,8 @@
               "enabled": true,
               "tags": [
                 "提示词"
-              ]
+              ],
+              "icon": "/brand-icons/aipromptlibrary-org.png"
             },
             {
               "id": "nav-d130f49483f9",
@@ -12801,7 +12908,8 @@
               "tags": [
                 "开源",
                 "模型训练"
-              ]
+              ],
+              "icon": "/brand-icons/deepspeed-ai.svg"
             }
           ]
         },
@@ -12986,12 +13094,13 @@
               "id": "nav-5160e3860c32",
               "hubId": "nav-5160e3860c32",
               "title": "Pavo",
-              "href": "https://pavo.co/",
+              "href": "https://app.pavo-ai.work/",
               "description": "面向短剧与漫剧创作，用AI辅助生成剧情视频内容",
               "enabled": true,
               "tags": [
                 "AI短剧"
-              ]
+              ],
+              "icon": "/brand-icons/pavo-ai-work.svg"
             },
             {
               "id": "nav-ec655dc479f9",
@@ -13029,7 +13138,8 @@
               "tags": [
                 "中文",
                 "AI短剧"
-              ]
+              ],
+              "icon": "/brand-icons/zaoju-art.png"
             }
           ]
         },
@@ -13179,7 +13289,8 @@
                 "免费额度",
                 "托管",
                 "部署"
-              ]
+              ],
+              "icon": "/brand-icons/vercel.png"
             },
             {
               "id": "nav-c0e3676b2ff2",
@@ -13381,7 +13492,8 @@
                 "免费额度",
                 "企业级",
                 "容器"
-              ]
+              ],
+              "icon": "/brand-icons/openshift.svg"
             },
             {
               "id": "nav-08be4730969b",
@@ -13451,7 +13563,8 @@
                 "开源",
                 "Docker",
                 "容器"
-              ]
+              ],
+              "icon": "/brand-icons/portainer.svg"
             },
             {
               "id": "nav-6f2be0ca78f1",
@@ -13478,7 +13591,8 @@
                 "免费额度",
                 "容器",
                 "编排"
-              ]
+              ],
+              "icon": "/brand-icons/nomad.svg"
             }
           ]
         },
@@ -13870,7 +13984,8 @@
                 "免费额度",
                 "cdn",
                 "边缘计算"
-              ]
+              ],
+              "icon": "/brand-icons/cloudflare.png"
             },
             {
               "id": "nav-9f71b1c650cf",
@@ -14512,7 +14627,8 @@
               "tags": [
                 "免费额度",
                 "前端社区"
-              ]
+              ],
+              "icon": "/brand-icons/codepen-io.png"
             }
           ]
         },
@@ -14926,7 +15042,8 @@
                 "免费额度",
                 "修图",
                 "图片处理"
-              ]
+              ],
+              "icon": "/brand-icons/photopea.png"
             },
             {
               "id": "nav-0c2be6ab8fb0",
@@ -14939,7 +15056,8 @@
                 "免费额度",
                 "压缩",
                 "图片处理"
-              ]
+              ],
+              "icon": "/brand-icons/tinypng.png"
             },
             {
               "id": "nav-b25fffbb978e",
@@ -15230,12 +15348,13 @@
               "id": "nav-261d14098fcf",
               "hubId": "nav-261d14098fcf",
               "title": "GemDesign",
-              "href": "https://gemdesign.ai/",
+              "href": "https://design.gemcoder.com/",
               "description": "在线设计工具，模板、素材与视觉创作",
               "enabled": true,
               "tags": [
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/gemdesign-gemcoder.png"
             },
             {
               "id": "nav-bc85248f8983",
@@ -15258,7 +15377,8 @@
               "enabled": true,
               "tags": [
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/canva.png"
             },
             {
               "id": "nav-969e6f5c3829",
@@ -15269,18 +15389,20 @@
               "enabled": true,
               "tags": [
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/opendesign-ai.svg"
             },
             {
               "id": "nav-3b7a7a364905",
               "hubId": "nav-3b7a7a364905",
               "title": "Pimento",
-              "href": "https://pimento.ai/",
+              "href": "https://pimento.design/",
               "description": "是AI设计工具，可辅助完成海报、品牌或界面等视觉设计工作",
               "enabled": true,
               "tags": [
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/pimento-design.ico"
             },
             {
               "id": "nav-579e0a362c94",
@@ -15299,13 +15421,14 @@
               "id": "nav-22a82d1712d5",
               "hubId": "nav-22a82d1712d5",
               "title": "简单设计",
-              "href": "https://www.jiansheji.com/",
+              "href": "https://jiansheji.cn/",
               "description": "在线设计工具，模板、素材与视觉创作",
               "enabled": true,
               "tags": [
                 "中文",
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/jiansheji-cn.ico"
             }
           ]
         },
@@ -15422,7 +15545,8 @@
                 "开源",
                 "免费",
                 "字体"
-              ]
+              ],
+              "icon": "/brand-icons/google-fonts.svg"
             },
             {
               "id": "nav-f8381fa7fe59",
@@ -15483,7 +15607,8 @@
                 "免费额度",
                 "协作",
                 "UI设计"
-              ]
+              ],
+              "icon": "/brand-icons/figma.svg"
             },
             {
               "id": "nav-dd4ce203358a",
@@ -15626,7 +15751,8 @@
               "enabled": true,
               "tags": [
                 "原型设计"
-              ]
+              ],
+              "icon": "/brand-icons/ardot-tencent-com-fix-nav-4c3a7682.png"
             },
             {
               "id": "nav-7bab9bda455c",
@@ -15743,7 +15869,8 @@
                 "免费",
                 "AI",
                 "配色"
-              ]
+              ],
+              "icon": "/brand-icons/khroma.png"
             },
             {
               "id": "nav-57c110a3244f",
@@ -15782,7 +15909,8 @@
                 "免费",
                 "配色",
                 "色板"
-              ]
+              ],
+              "icon": "/brand-icons/happyhues.png"
             }
           ]
         },
@@ -15938,7 +16066,8 @@
               "tags": [
                 "免费",
                 "图片素材"
-              ]
+              ],
+              "icon": "/brand-icons/unsplash.png"
             },
             {
               "id": "nav-f52f8ac5f6ef",
@@ -16570,7 +16699,8 @@
               "enabled": true,
               "tags": [
                 "在线文档"
-              ]
+              ],
+              "icon": "/brand-icons/excelly-ai-io.png"
             },
             {
               "id": "nav-861acbb7cb09",
@@ -16745,7 +16875,8 @@
               "enabled": true,
               "tags": [
                 "在线文档"
-              ]
+              ],
+              "icon": "/brand-icons/xcell-boxindx-cn.svg"
             },
             {
               "id": "nav-afd407eb78e2",
@@ -17701,7 +17832,7 @@
               "title": "必应翻译",
               "href": "https://www.bing.com/translator",
               "description": "微软的在线翻译服务，支持 170 多种语言的文本翻译",
-              "icon": "/brand-icons/bing-3.png",
+              "icon": "/brand-icons/bing-translator.svg",
               "enabled": true,
               "tags": [
                 "中文",
@@ -17746,7 +17877,8 @@
                 "免费额度",
                 "中文",
                 "翻译"
-              ]
+              ],
+              "icon": "/brand-icons/immersivetranslate-com.png"
             },
             {
               "id": "nav-bbeb84fb65ae",
@@ -17970,7 +18102,8 @@
               "tags": [
                 "中文",
                 "翻译"
-              ]
+              ],
+              "icon": "/brand-icons/lingxifanyi-com.png"
             }
           ]
         },
@@ -18254,7 +18387,8 @@
                 "免费",
                 "编程",
                 "交互学习"
-              ]
+              ],
+              "icon": "/brand-icons/freecodecamp.png"
             },
             {
               "id": "nav-87ce93944653",
@@ -19108,12 +19242,13 @@
               "id": "nav-4d7cea10b5a3",
               "hubId": "nav-4d7cea10b5a3",
               "title": "Smodin AI Research Paper",
-              "href": "https://smodin.com/",
+              "href": "https://smodin.io/writer/research-paper",
               "description": "研究论文写作、Smodin",
               "enabled": true,
               "tags": [
                 "论文写作"
-              ]
+              ],
+              "icon": "/brand-icons/smodin.png"
             },
             {
               "id": "nav-63bdb0036502",
@@ -19285,7 +19420,8 @@
                 "免费",
                 "科技",
                 "互联网"
-              ]
+              ],
+              "icon": "/brand-icons/geekpark.png"
             }
           ]
         },
@@ -19302,7 +19438,7 @@
               "title": "必应 Bing",
               "href": "https://www.bing.com/?mkt=zh-CN",
               "description": "微软必应搜索引擎，网页与图片检索，中文入口",
-              "icon": "/brand-icons/bing.png",
+              "icon": "/brand-icons/bing-official.ico",
               "enabled": true,
               "tags": [
                 "免费",
@@ -19578,7 +19714,8 @@
               "tags": [
                 "中文",
                 "简历工具"
-              ]
+              ],
+              "icon": "/brand-icons/lanzidian-com.png"
             },
             {
               "id": "nav-201afc528c73",
@@ -19876,7 +20013,8 @@
               "tags": [
                 "中文",
                 "面试练习"
-              ]
+              ],
+              "icon": "/brand-icons/aimianshibang-com.png"
             },
             {
               "id": "nav-0a9f92c8ba16",
@@ -19991,7 +20129,8 @@
                 "免费",
                 "小说",
                 "阅读"
-              ]
+              ],
+              "icon": "/brand-icons/qimao.png"
             },
             {
               "id": "nav-a86aaf7153ec",
@@ -20461,7 +20600,8 @@
               "enabled": true,
               "tags": [
                 "社媒运营"
-              ]
+              ],
+              "icon": "/brand-icons/looka-com.png"
             },
             {
               "id": "nav-20a90964a4dd",
@@ -20908,7 +21048,8 @@
                 "免费额度",
                 "中文",
                 "排版"
-              ]
+              ],
+              "icon": "/brand-icons/paibanxiaoxing-com.png"
             }
           ]
         }
@@ -21027,7 +21168,8 @@
                 "免费",
                 "聊天",
                 "社交"
-              ]
+              ],
+              "icon": "/brand-icons/weixin.png"
             },
             {
               "id": "nav-6b73f63473a9",
@@ -21872,7 +22014,8 @@
                 "免费",
                 "社保",
                 "政务"
-              ]
+              ],
+              "icon": "/brand-icons/12333.jpg"
             },
             {
               "id": "nav-e75c46240bd4",
@@ -22449,7 +22592,7 @@
               "title": "微信短剧",
               "href": "https://channels.weixin.qq.com/",
               "description": "微信官方短剧小程序「绿泡泡短剧」，免费看全集，短剧需在微信 App 内观看",
-              "icon": "",
+              "icon": "/brand-icons/weixin.png",
               "enabled": true,
               "tags": [
                 "免费",

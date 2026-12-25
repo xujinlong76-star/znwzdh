@@ -32,6 +32,7 @@ import {
   type StorageAdapter,
 } from "@/lib/storage-adapter";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
+import { invalidateHomeAnonymousCache } from "@/lib/home-anonymous-cache";
 
 /** 惰性单例：避免每个请求都重建适配器（会重复读环境变量与构造闭包） */
 let cached: StorageAdapter | null = null;
@@ -245,7 +246,8 @@ function getCacheTtlForPath(path: string): number {
   return CACHE_TTL_MS;
 }
 
-// 失效内容缓存：指定路径只清该路径，不指定则全清（含在途读请求）
+// 失效内容缓存：指定路径只清该路径，不指定则全清（含在途读请求），
+// 并同步失效首页匿名 HTML 模板缓存（防写后陈旧快照继续命中）。
 export function invalidateContentCache(path?: string) {
   if (path) {
     contentCache.delete(path);
@@ -258,6 +260,7 @@ export function invalidateContentCache(path?: string) {
       cacheGenerations.set(key, cacheGeneration(key) + 1);
     }
   }
+  invalidateHomeAnonymousCache();
 }
 
 /**

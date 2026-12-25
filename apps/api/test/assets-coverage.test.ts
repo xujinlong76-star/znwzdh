@@ -239,24 +239,27 @@ describe("GET /api/assets/icon 覆盖率补测：成功抓取与格式矩阵", (
     expect(fetchControl.calls.length - before).toBeGreaterThanOrEqual(1);
   });
 
-  it("并发上限：8 路在途抓取时第 9 路直接回短缓存 SVG 兜底", async () => {
+  it("并发上限：8 路在途抓取时第 9 路排队超时回极短缓存 SVG 兜底（不污染内存 1 小时）", async () => {
     fetchControl.mode = "slow";
     let release!: () => void;
     fetchControl.gate = new Promise<void>((r) => { release = r; });
     const hosts = Array.from({ length: 8 }, (_, i) => uniqueHost(`slow-${i}`));
     const pending = hosts.map((h) => icon(`https://${h}`));
-    // 给 8 路时间走完 DNS 与磁盘 miss、卡在 safeFetch 门上
-    await new Promise((r) => setTimeout(r, 200));
-    const ninth = await icon(`https://${uniqueHost("ninth")}`);
-    expect(ninth.statusCode).toBe(200);
-    expect(ninth.headers["content-type"]).toContain("image/svg+xml");
-    // 并发上限分支的短缓存 3600 现在真实生效（见上深审说明）。
-    expect(ninth.headers["cache-control"]).toBe("public, max-age=3600");
-    release();
-    const results = await Promise.all(pending);
-    expect(results.every((r) => r.statusCode === 200)).toBe(true);
-    fetchControl.gate = null;
-    fetchControl.mode = "not-found";
+    try {
+      // 给 8 路时间走完 DNS 与磁盘 miss、卡在 safeFetch 门上
+      await new Promise((r) => setTimeout(r, 200));
+      const ninth = await icon(`https://${uniqueHost("ninth")}`);
+      expect(ninth.statusCode).toBe(200);
+      expect(ninth.headers["content-type"]).toContain("image/svg+xml");
+      // 并发队列超时削峰只给 60s 短缓存（不写内存 1h，避免突发流量把可抓站锁成字母）
+      expect(ninth.headers["cache-control"]).toBe("public, max-age=60");
+    } finally {
+      release();
+      const results = await Promise.all(pending);
+      expect(results.every((r) => r.statusCode === 200)).toBe(true);
+      fetchControl.gate = null;
+      fetchControl.mode = "not-found";
+    }
   }, 15000);
 });
 

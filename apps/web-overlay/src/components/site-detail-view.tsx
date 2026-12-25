@@ -83,8 +83,13 @@ import { brokenSiteNotice, buildDeadLinkWaybackUrl, hasUsableCarryoverTarget, is
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
+import dynamic from 'next/dynamic'
 import { SaveAnnotationPanel } from '@/components/save-annotation-panel'
-import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
+// SimilarSitesExplorer 体量较大（~89KB 源码）且位于详情页折叠线以下，改客户端懒加载以守住 /site/[id] 首屏预算。
+const SimilarSitesExplorer = dynamic(
+  () => import('@/components/similar-sites-explorer').then((m) => m.SimilarSitesExplorer),
+  { ssr: false, loading: () => null },
+)
 import { RELATION_TYPE_LABEL, safeHostname } from './site-detail-meta'
 import { similarTopicHref } from '@/lib/similar-helpers'
 import { externalLinkRelAttr } from '@/lib/site-settings'
@@ -104,46 +109,7 @@ import {
   type SiteReportKind,
 } from '@/lib/site-report'
 import { siteDetailPath } from '@/lib/seo/site-url'
-
-// 分面胶囊图标（标签与受控词表在 lib/site-facets，可单测）
-const FACET_ICONS: Record<string, LucideIcon> = {
-  pricing: DollarSign,
-  platform: Laptop,
-  form: Box,
-  language: Globe,
-  scene: Sparkles,
-}
-
-/**
- * 健康历史 sparkline：把最近 N 次巡检画成一条折线。
- * ok=true 的点画在顶部（绿），false 画在底部（琥珀）。
- * 少于 2 个点不渲染（单点画不出趋势，反而会让人误以为有数据）。
- */
-function HealthSparkline({ checks }: { checks: HealthCheckPoint[] }) {
-  if (checks.length < 2) return null
-  const width = 120
-  const height = 32
-  const stepX = width / (checks.length - 1)
-  const okY = 5
-  const badY = height - 5
-  const linePath =
-    'M' + checks.map((c, i) => `${(i * stepX).toFixed(1)},${c.ok ? okY : badY}`).join(' L')
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      className="inline-block align-middle"
-      role="img"
-      aria-label={`最近 ${checks.length} 次巡检，${checks.filter((c) => c.ok).length} 次正常`}
-    >
-      <path d={linePath} fill="none" stroke="currentColor" strokeWidth={1.5} className="text-muted-foreground" />
-      {checks.map((c, i) => (
-        <circle key={i} cx={i * stepX} cy={c.ok ? okY : badY} r={2} fill={c.ok ? '#10b981' : '#f59e0b'} />
-      ))}
-    </svg>
-  )
-}
+import { FACET_ICONS, HealthSparkline } from './site-detail-sparkline'
 
 /**
  * 站点详情页：站点信息、相关站点、对比挑选与举报。
@@ -403,7 +369,16 @@ export function SiteDetailView({
           aria-label="正在加载站点详情"
           className="py-6 sm:py-10 max-w-4xl mx-auto space-y-6"
         >
-          <span className="sr-only">加载站点详情中…</span>
+          <h1 className="sr-only">正在加载站点详情</h1>
+          <noscript>
+            <div className="rounded-xl border border-border/70 bg-card p-4 text-sm text-foreground space-y-2">
+              <p>当前站点详情暂未加载，可返回首页或直接搜索站点。</p>
+              <div className="flex flex-wrap gap-3">
+                <Link href="/" className="underline">返回首页</Link>
+                <Link href="/search" className="underline">搜索站点</Link>
+              </div>
+            </div>
+          </noscript>
           <div className="h-8 w-40 rounded-lg bg-muted/60 animate-pulse" />
           <div className="rounded-2xl border border-border/70 bg-card/50 p-6 sm:p-8 space-y-6 animate-pulse">
             <div className="flex flex-col sm:flex-row items-start gap-5">
@@ -558,7 +533,7 @@ export function SiteDetailView({
       <Button
         size="sm"
         variant="outline"
-        className="h-7 text-xs"
+        className="h-11 sm:h-7 text-xs"
         disabled={compareEffectiveCount < 2}
         onClick={handleGoCompare}
         title={
@@ -579,10 +554,10 @@ export function SiteDetailView({
 
   // 分面胶囊：只渲染受控词表内的键与值，未知一律隐藏（原始枚举不直出）
   const facetChips = buildFacetChips(site.facets)
-  const healthState = siteHealthState(site.health)
-  // 反爬状态（401/403/429）不等于站点下线：详情页只报 HTTP 码会被读成「打不开」，
-  // 这一句把「我们被拒绝」和「站点不可用」分开（口径与 /search 的 broken 分区一致）。
-  const botBlocked = isBotBlockStatus(site.health?.httpStatus)
+  const isDecisionHealthStale = initialDecision?.health.freshness === 'stale'
+  const effectiveHealth = initialDecision ? { ...site.health, ok: initialDecision.health.ok ?? undefined, httpStatus: initialDecision.health.httpStatus, latencyMs: initialDecision.health.latencyMs, lastCheckedAt: initialDecision.health.lastCheckedAt } : site.health
+  const healthState = siteHealthState(effectiveHealth)
+  const botBlocked = isBotBlockStatus(effectiveHealth?.httpStatus) // 401/403/429 反爬≠下线
 
   // 收录档案用的事实值：只在有真实时间戳时渲染，缺失就整行不出现，
   // 不用「未知 / --」占位（占位符会把缺失数据伪装成已核实）。
@@ -660,7 +635,7 @@ export function SiteDetailView({
 
   return (
     <Container as="main" id="main-content">
-      <div className="py-6 sm:py-10 max-w-4xl mx-auto space-y-8">
+      <div data-page-scope="site-detail" className="py-6 sm:py-10 max-w-4xl mx-auto space-y-8">
         {/* 面包屑：服务端渲染（可见 DOM 与 BreadcrumbList 同源） */}
         {breadcrumb}
 
@@ -692,13 +667,13 @@ export function SiteDetailView({
                   {site.title}
                 </h1>
                 <div className="flex flex-wrap items-center gap-2">
-                  {healthState && (
+                  {healthState && !(site.status === 'broken' && healthState.tone === 'ok') && (
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${healthPillClass(healthState)}`}
-                      title={siteHealthTitle(site.health) ?? '服务端最新巡检结果'}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${isDecisionHealthStale ? 'border-border bg-muted text-muted-foreground' : healthPillClass(healthState)}`}
+                      title={siteHealthTitle(effectiveHealth) ?? '服务端最新巡检结果'}
                     >
-                      <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />
-                      <span>{healthState.label}</span>
+                      {!isDecisionHealthStale && <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />}
+                      <span>{isDecisionHealthStale ? `${healthState.label} · 已过期` : healthState.label}</span>
                     </span>
                   )}
                   {healthHistory.length >= 2 && (
@@ -708,7 +683,7 @@ export function SiteDetailView({
                     type="button"
                     onClick={handleLivePing}
                     disabled={pinging}
-                    className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="inline-flex min-h-11 sm:min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
                     title="点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟"
                   >
                     {pinging ? (
@@ -771,7 +746,7 @@ export function SiteDetailView({
                         : '复制链接'
                   }
                   className={cn(
-                    'text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
+                    'inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
                     copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
                   )}
                 >
@@ -856,7 +831,7 @@ export function SiteDetailView({
                   「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
                   （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
                   改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
-              <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
+              <Button asChild size="sm" className="h-11 sm:h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
                 <a
                   href={safeHref(site.url)}
                   target="_blank"
@@ -872,7 +847,7 @@ export function SiteDetailView({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyMarkdown}
-                className="h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
+                className="h-11 sm:h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
                 title="复制为 Markdown 引用格式：[标题](网址) - 简介"
                 aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
               >
@@ -898,7 +873,7 @@ export function SiteDetailView({
                 variant="ghost"
                 size="sm"
                 onClick={() => openReportDialog()}
-                className="h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
+                className="h-11 sm:h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
                 aria-label="报告本站信息有误"
               >
                 <Flag className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1195,7 +1170,7 @@ export function SiteDetailView({
               <button
                 type="button"
                 onClick={scrollToRelated}
-                className="inline-block min-h-6 py-0.5 text-primary hover:underline"
+                className="inline-flex min-h-11 sm:min-h-6 items-center py-0.5 text-primary hover:underline"
                 title="去相关站点区勾选同类站点，横向对比（不用登录）"
               >
                 可横向对比
@@ -1290,7 +1265,7 @@ export function SiteDetailView({
                               ? '已加入对比，点击取消'
                               : '加入对比（不用登录）'
                           }
-                          className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
                         >
                           {comparePicked.includes(alt.targetSiteId) ? (
                             <CheckSquare className="w-4 h-4 text-primary" />
@@ -1379,7 +1354,7 @@ export function SiteDetailView({
                             ? '已加入对比，点击取消'
                             : '加入对比（不用登录）'
                         }
-                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                        className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
                       >
                         {comparePicked.includes(alt.id) ? (
                           <CheckSquare className="w-4 h-4 text-primary" />
@@ -1582,7 +1557,7 @@ export function SiteDetailView({
                         title={
                           comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比（不用登录）'
                         }
-                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
+                        className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
                       >
                         {comparePicked.includes(s.id) ? (
                           <CheckSquare className="w-4 h-4 text-primary" />

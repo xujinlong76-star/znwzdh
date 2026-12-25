@@ -56,7 +56,7 @@ function runBashFile(dir, name, content, env = {}, cwd = ROOT) {
   return spawnSync(BASH, [sh], {
     cwd,
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: process.platform === 'win32' ? 120_000 : 60_000,
     env: { ...process.env, ...env },
   });
 }
@@ -221,11 +221,19 @@ if (u === 'https://www.58q8.com/api/health') {
   const n = Number(fs.readFileSync(process.env.COUNT_FILE, 'utf8')) + 1;
   fs.writeFileSync(process.env.COUNT_FILE, String(n));
   if (n === 1) r = { code: 200, rc: 28, body: '<title>58q8</title>' + 'x'.repeat(63700) };
-  else r = { code: 200, rc: 0, body: '<title>58q8导航</title><span>180</span><span>1294</span>' + 'x'.repeat(520000) + '<footer>京ICP备13037175号</footer>' };
+  else r = { code: 200, rc: 0, body: '<title>58q8导航</title><span>180</span><span>1294</span>' + 'x'.repeat(520000) + '<footer>京ICP备13037175号</footer></html>' };
 } else if (u === 'https://58q8.com/') {
   r = { code: 301, rc: 0, body: '' };
 } else if (u.includes('nav-13c7322f7903')) {
   r = { code: 301, rc: 0, redirect: 'https://www.58q8.com/site/baidu', body: '' };
+} else if (u.endsWith('/sitemap.xml')) {
+  r = { code: 200, rc: 0, body: '<sitemapindex></sitemapindex>' };
+} else if (u.endsWith('/robots.txt')) {
+  r = { code: 200, rc: 0, body: 'User-agent: *\\nSitemap: https://www.58q8.com/sitemap.xml' };
+} else if (u === 'https://www.58q8.com/en') {
+  r = { code: 200, rc: 0, body: '<script type="application/ld+json">{}</script>' };
+} else if (u === 'https://www.58q8.com/site/baidu') {
+  r = { code: 200, rc: 0, body: '<section data-sub-links>旗下产品与服务</section>' };
 }
 if (o && o !== '/dev/null' && o.toLowerCase() !== 'nul') fs.writeFileSync(o, r.body, 'utf8');
 if (w) process.stdout.write(w.replace('%{http_code}', String(r.code).padStart(3, '0')).replace('%{redirect_url}', r.redirect || ''));
@@ -427,10 +435,37 @@ echo "docker $*"
 EOF
 cat > "${rbDir}/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '{"ok":true,"status":"ok","build":{"sha":"${OLD_SHA}"}}'
+out=""
+fmt=""
+url=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    -w) fmt="$2"; shift 2 ;;
+    --max-time) shift 2 ;;
+    http://*|https://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+body='{"ok":true}'
+case "$url" in
+  *"/api/health"*) body='{"ok":true,"status":"ok","build":{"sha":"${OLD_SHA}"}}' ;;
+  *"127.0.0.1:3000/"*) body='<html><body>ok</body></html>' ;;
+esac
+if [[ -n "$out" && "$out" != "/dev/null" ]]; then
+  printf '%s' "$body" > "$out"
+elif [[ -z "$fmt" && -z "$out" ]]; then
+  printf '%s' "$body"
+fi
+if [[ -n "$fmt" ]]; then
+  printf '%s' "$fmt" | sed 's/%{http_code}/200/g'
+fi
+exit 0
 EOF
 chmod +x "${rbDir}/bin/docker" "${rbDir}/bin/curl"
 export PATH="${rbDir}/bin:$PATH"
+export DEPLOY_READY_TIMEOUT_SEC=2
+export DEPLOY_WEB_READY_TIMEOUT_SEC=2
 # 以可注入 ROOT 的方式运行真实 --rollback 分支逻辑（不改生产路径）。
 sed -e 's|^ROOT="/www/wwwroot/www.58q8.com"|ROOT="${rbRoot}"|' "${posix(resolve(ROOT, 'scripts/ops/deploy-atomic.sh'))}" > "${rbDir}/atomic-rb.sh"
 bash "${rbDir}/atomic-rb.sh" --rollback

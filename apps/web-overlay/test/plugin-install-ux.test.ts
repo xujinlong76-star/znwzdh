@@ -60,8 +60,11 @@ describe("安装弹窗：跨包重复预览与耗时反馈", () => {
 describe("插件卡片与市场弹窗：已安装插件的卸载/管理联动", () => {
   const card = overlaySource("src/components/plugins/plugin-card.tsx")
   // Batch E 后市场首页是「服务端壳 + PluginMarketBoard 岛」，弹窗消费逻辑在岛里
+  const modal =
+    overlaySource("src/components/plugins/plugin-install-modal.tsx") +
+    "\n" +
+    overlaySource("src/components/plugins/plugin-install-footer.tsx")
   const page = overlaySource("src/components/plugin-market-board.tsx")
-  const modal = overlaySource("src/components/plugins/plugin-install-modal.tsx")
 
   it("卡片按安装状态分流 targetMode，已安装时为 uninstall 而非继续 install", () => {
     expect(card).toContain("targetMode")
@@ -168,7 +171,10 @@ describe("安装确认里的网址包站点数：不能把 2 个站点说成 0 �
 })
 
 describe("卸载回执不谎报清理范围", () => {
-  const modal = overlaySource("src/components/plugins/plugin-install-modal.tsx")
+  const modal =
+    overlaySource("src/components/plugins/plugin-install-modal.tsx") +
+    "\n" +
+    overlaySource("src/components/plugins/plugin-install-footer.tsx")
 
   it("0 个站点时不再说「已清理关联站点」", () => {
     expect(modal).toContain("没有需要移除的关联站点")

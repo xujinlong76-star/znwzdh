@@ -109,17 +109,24 @@ export function resolveSubDropTarget(
  */
 export function CategoryLoadingFallback({
   category,
+  activeTotalCount,
   isLoading,
   loadFailed,
   cardsPerGroup,
   onRetry,
 }: {
   category: CountableCategory & { id: string; title: string }
+  /** 中枢 active 在架口径总数（与侧栏 / 快跳条 / 目录带 / 分类页单源一致） */
+  activeTotalCount?: number
   isLoading: boolean
   loadFailed: boolean
   cardsPerGroup: number
   onRetry: () => void
 }) {
+  const displayCount =
+    activeTotalCount !== undefined && activeTotalCount > 0
+      ? activeTotalCount
+      : countCategorySites(category)
   return (
     <section
       id={category.id}
@@ -132,8 +139,8 @@ export function CategoryLoadingFallback({
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-5 rounded-full bg-primary/50" />
           <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate">{category.title}</h2>
-          <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 shrink-0">
-            {countCategorySites(category)} 站点
+          <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 shrink-0">
+            {displayCount} 站点
           </span>
         </div>
         {loadFailed ? (

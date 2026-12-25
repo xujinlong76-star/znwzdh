@@ -103,6 +103,8 @@ const MIGRATED = [
   "search/page.tsx",
   // 2026-12-23 fixall：/changelog 新页已接入 pageShareMetadata，登记防漂移。
   "changelog/page.tsx",
+  // 2026-12-24：英文入口 /en 已接入 pageShareMetadata（传 locale: 'en_US'）。
+  "en/page.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -128,7 +130,7 @@ describe("分享元信息（G1）", () => {
     const src = overlayFile("src/lib/seo/metadata.ts");
     expect(src).toContain("type: 'website'");
     expect(src).toContain("siteName,");
-    expect(src).toContain("locale: 'zh_CN'");
+    expect(src).toContain("locale: input.locale ?? 'zh_CN'");
     expect(src).toContain("images: [");
     expect(src).toContain("card: 'summary_large_image'");
     expect(src).toContain("/og-default.png");

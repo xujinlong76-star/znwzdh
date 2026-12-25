@@ -32,6 +32,7 @@ import {
   TOOL_FACT_FIELDS,
   findCuratedToolFacts,
   isToolFactStale,
+  isValidToolFactDate,
   siteDedupeKey,
   toolVerificationLevel,
   type Site,
@@ -93,28 +94,62 @@ export interface TrustBadge {
 /** popularity 出信任徽标的强排名档（Top 100万内）；T6/T0/未知档一律不出 */
 const POPULARITY_BADGE_TIERS = new Set(["T1_top100", "T2_top1k", "T3_top10k", "T4_top100k", "T5_top1m"]);
 
-/** 信任徽标派生（纯函数）：每枚都指得回真实字段；全0/过期/无证据一律不出徽标 */
-export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[] {
+/** 豆包单7/单8 复核的 3 处异常增速仓库（与前端 trust-badge.ts 同口径：禁发 popularity 徽标） */
+const INTERNAL_STAR_ANOMALY_REPOS: readonly string[] = [
+  "github.com/farion1231/cc-switch",
+  "github.com/thedotmack/claude-mem",
+  "github.com/deepseek-ai/deepseek-harness",
+];
+
+function normalizeAnomalyRepoKey(url?: string | null): string {
+  const raw = (url ?? "").trim();
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    return `${u.hostname.toLowerCase().replace(/^www\./, "")}${u.pathname.toLowerCase().replace(/\.git$/, "").replace(/\/+$/, "")}`;
+  } catch {
+    return raw.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\.git$/, "").replace(/\/+$/, "");
+  }
+}
+
+function isInternalTrustAnomalyRepo(url?: string | null): boolean {
+  const key = normalizeAnomalyRepoKey(url);
+  return Boolean(key) && INTERNAL_STAR_ANOMALY_REPOS.some((repo) => key === repo || key.startsWith(`${repo}/`));
+}
+
+function isNonAliveHttpStatus(httpStatus?: number | null): boolean {
+  if (typeof httpStatus !== "number" || !Number.isFinite(httpStatus)) return false;
+  return httpStatus === 401 || httpStatus === 403 || httpStatus === 429 || httpStatus === 404 || httpStatus === 410 || httpStatus === 451 || (httpStatus >= 500 && httpStatus <= 599);
+}
+
+/** 信任徽标派生（纯函数）：每枚都指得回真实字段；全0/过期/反爬/broken/异常仓/无证据一律不出徽标 */
+export function trustBadgesOf(
+  d: Omit<SiteDecision, "trustBadges">,
+  meta?: { url?: string | null; status?: string | null },
+): TrustBadge[] {
   const out: TrustBadge[] = [];
-  if (d.health.ok === true && d.health.freshness === "fresh" && d.health.lastCheckedAt) {
+  const aliveFresh =
+    meta?.status !== "broken" &&
+    d.health.ok === true &&
+    d.health.freshness === "fresh" &&
+    Boolean(d.health.lastCheckedAt) &&
+    !isNonAliveHttpStatus(d.health.httpStatus);
+  if (aliveFresh && d.health.lastCheckedAt) {
     out.push({ kind: "health_fresh", label: "近期巡检可达", evidence: `lastCheckedAt=${new Date(d.health.lastCheckedAt).toISOString()}` });
   }
-  // health_stable 同样须当前可达且巡检新鲜：陈旧巡检（stale）或当前已宕（ok=false）
-  // 时历史 stable 不得出徽标，否则与宕机/过期状态并列误导。
-  if (d.health.ok === true && d.health.freshness === "fresh" && d.health.trend === "stable" && d.health.checks >= TREND_MIN_CHECKS && d.health.okRate !== null) {
+  // health_stable 同样须当前可达、未标 broken、非反爬/死链码且巡检新鲜。
+  if (aliveFresh && d.health.trend === "stable" && d.health.checks >= TREND_MIN_CHECKS && d.health.okRate !== null) {
     out.push({ kind: "health_stable", label: "巡检稳定", evidence: `checks=${d.health.checks} okRate=${d.health.okRate}` });
   }
-  // verified 须带可解析的 verifiedAt：无核验日期不算已核验（纵深防御，
-  // 不只靠种子 validateToolFactRecord 守卫）。
+  // verified 须带真实日历日期 verifiedAt 与 https sourceUrl（纵深防御）。
   const verified = (d.toolFacts?.fields ?? []).filter(
-    (f) => f.status === "verified" && !f.stale && f.verifiedAt !== null && Number.isFinite(Date.parse(f.verifiedAt)),
+    (f) => f.status === "verified" && !f.stale && isValidToolFactDate(f.verifiedAt) && typeof f.sourceUrl === "string" && f.sourceUrl.startsWith("https://"),
   );
   if (verified.length > 0) {
     out.push({ kind: "verified_facts", label: `${verified.length} 项事实已核验`, evidence: verified.map((f) => f.field).join(",") });
   }
-  // popularity 徽标口径：仅强排名档 T1–T5（全球 Top 100万内）且数据未过期；
-  // T6「100万名外」是弱排名、T0 无证据，均不出信任徽标（知名度块仍照常展示档位）。
-  if (d.popularity && POPULARITY_BADGE_TIERS.has(d.popularity.tier) && !d.popularity.stale) {
+  // popularity 徽标口径：仅强排名档 T1–T5 且未过期且非异常增速仓库。
+  if (d.popularity && POPULARITY_BADGE_TIERS.has(d.popularity.tier) && !d.popularity.stale && !isInternalTrustAnomalyRepo(meta?.url)) {
     out.push({ kind: "popularity", label: d.popularity.bandLabel, evidence: `dataDate=${d.popularity.dataDate}` });
   }
   if (d.favoritesCount > 0) {
@@ -132,6 +167,8 @@ export interface SitePopularity {
   /** 数据超 60 天：展示须降级为「已过期，仅供参考」 */
   stale: boolean;
   basis: "public_rank_composite";
+  /** 证据等级：composite=多源合成，manual=人工校核（含子站降权/App保底），no_evidence=无公开证据 */
+  sourceKind?: "composite" | "manual" | "no_evidence";
 }
 
 /** 核验事实单字段透传形：信封原样 + 服务端算好的过期标记 */
@@ -241,19 +278,29 @@ export function popularityBandOf(
 
 interface PopularityDataFile {
   generatedAt: string;
-  entries: Array<{ id: string; url: string; tier: string }>;
+  entries: Array<{ id: string; url: string; tier: string; source?: string }>;
 }
-let popularityCache: { generatedAt: string; byId: Map<string, string>; byUrl: Map<string, string> } | null | undefined;
+interface PopularityTierEntry {
+  tier: string;
+  sourceKind: "composite" | "manual" | "no_evidence";
+}
+function popularitySourceKindOf(tier: string, source?: string): "composite" | "manual" | "no_evidence" {
+  if (tier === "T0_no_evidence" || /no_public_rank_evidence/i.test(source ?? "")) return "no_evidence";
+  if (/manual/i.test(source ?? "")) return "manual";
+  return "composite";
+}
+let popularityCache: { generatedAt: string; byId: Map<string, PopularityTierEntry>; byUrl: Map<string, PopularityTierEntry> } | null | undefined;
 function loadPopularityTiers() {
   if (popularityCache !== undefined) return popularityCache;
   try {
     const here = dirname(fileURLToPath(import.meta.url));
     const data = JSON.parse(readFileSync(join(here, "popularity-data.json"), "utf8")) as PopularityDataFile;
-    const byId = new Map<string, string>();
-    const byUrl = new Map<string, string>();
+    const byId = new Map<string, PopularityTierEntry>();
+    const byUrl = new Map<string, PopularityTierEntry>();
     for (const e of data.entries ?? []) {
-      if (e.id) byId.set(e.id, e.tier);
-      if (e.url) byUrl.set(e.url.replace(/\/+$/, ""), e.tier);
+      const entry: PopularityTierEntry = { tier: e.tier, sourceKind: popularitySourceKindOf(e.tier, e.source) };
+      if (e.id) byId.set(e.id, entry);
+      if (e.url) byUrl.set(e.url.replace(/\/+$/, ""), entry);
     }
     popularityCache = { generatedAt: data.generatedAt, byId, byUrl };
   } catch {
@@ -269,8 +316,10 @@ export function popularityOf(
 ): SitePopularity | null {
   const data = loadPopularityTiers();
   if (!data) return null;
-  const tier = data.byId.get(site.id) ?? data.byUrl.get((site.url ?? "").replace(/\/+$/, ""));
-  return tier ? popularityBandOf(tier, data.generatedAt, now) : null;
+  const hit = data.byId.get(site.id) ?? data.byUrl.get((site.url ?? "").replace(/\/+$/, ""));
+  if (!hit) return null;
+  const band = popularityBandOf(hit.tier, data.generatedAt, now);
+  return band ? { ...band, sourceKind: hit.sourceKind } : null;
 }
 
 function pricingOf(facets: Record<string, string[]>): SiteDecision["pricing"] {
@@ -367,10 +416,10 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
     toolFacts: toolFactsOf(site),
     popularity: popularityOf(site),
   };
-  return { ...base, trustBadges: trustBadgesOf(base) };
+  return { ...base, trustBadges: trustBadgesOf(base, { url: site.url, status: site.status }) };
 }
 
-/** 卡片信号（批量端点）：只含卡面三信号，口径与单站决策逐字一致 */
+/** 卡片信号（批量端点）：含卡面价格/名次/健康趋势及多源知名度档位，口径与单站决策逐字一致 */
 export interface SiteCardSignal {
   pricing: SiteDecision["pricing"];
   categoryRank: SiteDecision["categoryRank"];
@@ -378,6 +427,7 @@ export interface SiteCardSignal {
     SiteDecision["health"],
     "ok" | "lastCheckedAt" | "checkedAgeMs" | "freshness" | "checks" | "okRate" | "trend"
   >;
+  popularity: SiteDecision["popularity"];
 }
 
 /**
@@ -400,6 +450,7 @@ export async function resolveSiteCardSignalsBatch(
       pricing: pricingOf(site.facets ?? {}),
       categoryRank: rankWithPercentile(ranks.get(site.id) ?? null),
       health: healthSummary(site, checksById.get(site.id) ?? []),
+      popularity: popularityOf(site),
     });
   }
   return out;

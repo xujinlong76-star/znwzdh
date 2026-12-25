@@ -26,8 +26,8 @@ const WEB_ROOT = resolve(REPO_ROOT, 'apps', 'web')
 const OVERLAY_ROOT = resolve(REPO_ROOT, 'apps', 'web-overlay')
 const REL = 'src/components/site-detail-view.tsx'
 
-/** KNN 卡片主链：站内详情内链（与同分类区同款） */
-const KNN_DETAIL_LINK = 'href={`/site/${encodeURIComponent(s.id)}`}'
+/** KNN 卡片主链：站内详情内链（与同分类区同款，走 siteDetailPath 规范路径） */
+const KNN_DETAIL_LINK_RE = /href=\{siteDetailPath\(s\)\}|href=\{`\/site\/\$\{encodeURIComponent\(s\.id\)\}`\}/
 /** KNN 卡片外链：独立小图标按钮 */
 const KNN_EXTERNAL_LINK = 'ariaLabel={`访问 ${s.title} 官网`}'
 /** 旧写法：整卡一个外站锚点 */
@@ -41,7 +41,7 @@ describe('详情页 KNN 推荐卡：主链进站内详情，外链保留为小�
   ] as const) {
     it(`${name}：KNN 卡含站内详情内链`, () => {
       const src = readFileSync(resolve(root, REL), 'utf8')
-      expect(src).toContain(KNN_DETAIL_LINK)
+      expect(src).toMatch(KNN_DETAIL_LINK_RE)
     })
 
     it(`${name}：KNN 卡保留独立外链图标按钮`, () => {

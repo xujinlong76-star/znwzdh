@@ -56,7 +56,7 @@ export async function readServerSession(): Promise<ServerSession | null> {
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })
-    if (!res.ok) { void res.body?.cancel().catch(() => {}); return null }
+    if (!res.ok) { void res.body?.cancel().catch(() => { /* 释放连接失败不影响会话失效判定 */ }); return null }
 
     const data = (await res.json()) as {
       userId?: unknown

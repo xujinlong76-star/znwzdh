@@ -24,6 +24,7 @@ import { ELDER_MODE_PREPAINT_SCRIPT } from '../src/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '../src/lib/high-contrast'
 import { PLUGIN_SHIELD_SCRIPT } from '../src/lib/plugin-shield-script'
 import { HTML_LANG_PREPAINT_SCRIPT } from '../src/lib/html-lang-prepaint'
+import { VISUAL_STYLE_PREPAINT_SCRIPT } from '../src/lib/visual-style'
 
 function directive(csp: string, name: string): string {
   return (
@@ -99,6 +100,7 @@ describe('首屏预绘脚本哈希白名单（nonce 档静态壳放行）', () =
       sha256(HIGH_CONTRAST_PREPAINT_SCRIPT),
       sha256(PLUGIN_SHIELD_SCRIPT),
       sha256(HTML_LANG_PREPAINT_SCRIPT),
+      sha256(VISUAL_STYLE_PREPAINT_SCRIPT),
     ]
     expect([...PREPAINT_SCRIPT_HASHES]).toEqual(computed)
   })

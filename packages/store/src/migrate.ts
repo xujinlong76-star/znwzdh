@@ -109,6 +109,7 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 站点详情 URL 标识（/site/{slug}，2026-12-24 SEO slug 化）。可空：
   // 存量行由 migrateSiteSlugs 回填（启动期幂等只补 NULL），回填前读路径退回 id。
   { table: "sites", column: "slug", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "title_en", sqlite: "TEXT", pg: "TEXT" },
   // 悬停/SEO 文案新字段（2026-12-24 方案A）：可空，缺失退回 description。
   { table: "sites", column: "hover_description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "seo_description", sqlite: "TEXT", pg: "TEXT" },
@@ -2237,60 +2238,4 @@ async function cleanTaxonomyAndDuplicatesInTransaction(
   return { categoriesCreated, sitesReclassified, sitesDeduplicated, dryRun, mergeCandidates: safeCandidates.length, conflicts };
 }
 
-/**
- * 把 `sites.created_at` 里的非数值存量值归一成 epoch 毫秒。
- *
- * ## 为什么需要
- *
- * schema 与两个驱动都把该列声明成 `INTEGER/BIGINT NOT NULL`，但实测库里
- * 有 3 行是 **TEXT 日期串**（`"2026-11-07 06:47:11"`，来自早期导入路径）。
- * 这条脏数据不会自己报错，而是往下游炸：
- *   `Number("2026-11-07 06:47:11")` → NaN → ageInDays NaN → trendScore NaN
- *   → SQL 绑定参数变 NULL → 撞 `sites.weight NOT NULL`
- *   → **整个 recompute_rank 任务每小时失败一次**（jobs 表实测 25 条 failed），
- *      全站 trend_score 长期停在 0，热度榜等于没有排序。
- *
- * 代码侧已经在 `core/ranking.ts` 加了 NaN 闸门、在任务里加了日期串兜底解析，
- * 那是「不再因此崩」；这里负责「把脏数据本身修掉」，两者缺一不可：
- * 只加闸门则脏值永远留在库里，只修数据则下次再进来又会炸。
- *
- * 幂等：已经是整数（或可解析为整数）的行不会被触碰。
- */
-export async function normalizeSiteCreatedAt(db: MigrationDb): Promise<number> {
-  let fixed = 0;
-  const isSqlite = db.dialect !== "pg" && !!db.sqlite;
-  const read = (sql: string) => readRows(db, sql);
-  // PG 的 BIGINT 不接受日期串，能进来本函数的基本只有 SQLite；写路径仍走统一 writeRow（toPgSql 转换）。
-  const write = (sql: string, params: unknown[]) => writeRow(db, sql, params);
-
-  // SQLite 用 typeof 精确挑出非整数行；PG 走 NULL 分支（类型系统本身就挡住了脏串）
-  const where = isSqlite
-    ? "WHERE created_at IS NULL OR typeof(created_at) <> 'integer'"
-    : "WHERE created_at IS NULL";
-  const rows = await read(`SELECT id, created_at FROM sites ${where}`);
-  if (rows.length === 0) return 0;
-
-  for (const row of rows) {
-    const raw = row.created_at;
-    const asNumber = Number(raw);
-    let epoch: number | null = null;
-    if (Number.isFinite(asNumber) && asNumber > 0) {
-      epoch = asNumber;
-    } else {
-      // 兼容 "YYYY-MM-DD HH:mm:ss"（SQLite datetime() 的默认格式）与 ISO 串
-      const parsed = Date.parse(String(raw ?? "").replace(" ", "T"));
-      if (Number.isFinite(parsed)) epoch = parsed;
-    }
-    // 解析不出来就按「建站时间未知」处理成当前时间：NOT NULL 列必须有值，
-    // 且用 now 等价于「新站」，不会因为脏数据把它排到热度榜底部。
-    if (epoch === null) epoch = Date.now();
-    if (Number(raw) === epoch) continue; // 幂等：无需改动
-    await write("UPDATE sites SET created_at = ? WHERE id = ?", [epoch, row.id]);
-    fixed += 1;
-  }
-
-  if (fixed > 0) {
-    console.info(`[migrate] normalizeSiteCreatedAt 完成：修正 ${fixed} 行非数值 created_at`);
-  }
-  return fixed;
-}
+export { normalizeSiteCreatedAt } from "./migrations/normalize-site-created-at.ts";

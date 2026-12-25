@@ -20,58 +20,8 @@ import {
   type NavHubColdBackup,
 } from "@navhub/core";
 import { sendError } from "../error-envelope.ts";
-
-/**
- * 书签导出单次最多带多少站点。
- *
- * 存在的意义是"别把整库读进内存"这一层保护，而不是分页语义：
- * repo.listSites() 的默认 limit=100 曾让书签/冷备静默只含前 100 条，
- * 用户拿到的是**不完整备份**却看不出任何异常。导出必须显式走全量通道
- * （listAllSites），上限给到实际导航库不可能触及的量级，并且只在
- * 匿名可触发的书签导出上设限；admin 冷备不设限（见下）。
- */
-const EXPORT_MAX_SITES = Math.max(100, Number(process.env.NAVHUB_EXPORT_MAX_SITES || 20_000));
-
-/**
- * 单次恢复的条目上限。
- *
- * 4MB bodyLimit 只能限制字节数，拦不住“十万条超短记录”这种形状；恢复是
- * admin 触发的全量写事务，一旦在中途被 OOM/超时打断，回滚成本同样高。
- * 上限按实际导航库量级给足余量（导出端 EXPORT_MAX_SITES 是 2 万）。
- */
-const RESTORE_MAX_CATEGORIES = 2_000;
-const RESTORE_MAX_SITES = 50_000;
-const RESTORE_MAX_RELATIONS = 200_000;
-const RESTORE_MAX_TAGS = 50_000;
-const RESTORE_MAX_COLLECTIONS = 10_000;
-const RESTORE_MAX_PLUGINS = 10_000;
-
-/**
- * 条目上限检查（同步/异步共用）：超限返回说明，未超限返回 null。
- * 入参只认条目面：信封校验产物（OpenBackupResult.backup）与整包
- * NavHubColdBackup 都满足此形状。
- */
-export function restoreTooLarge(backup: {
-  categories: readonly unknown[];
-  sites: readonly unknown[];
-  relations?: readonly unknown[];
-  tags?: readonly unknown[];
-  collections?: readonly unknown[];
-  plugins?: readonly unknown[];
-}): string | null {
-  const checks: Array<[string, number, number]> = [
-    ["分类", backup.categories.length, RESTORE_MAX_CATEGORIES],
-    ["站点", backup.sites.length, RESTORE_MAX_SITES],
-    ["关系", backup.relations?.length ?? 0, RESTORE_MAX_RELATIONS],
-    ["标签", backup.tags?.length ?? 0, RESTORE_MAX_TAGS],
-    ["合集", backup.collections?.length ?? 0, RESTORE_MAX_COLLECTIONS],
-    ["插件", backup.plugins?.length ?? 0, RESTORE_MAX_PLUGINS],
-  ];
-  for (const [name, count, max] of checks) {
-    if (count > max) return `备份条目过多：${name} ${count}/${max}`;
-  }
-  return null;
-}
+import { EXPORT_MAX_SITES, restoreTooLarge } from "../backup-limits.ts";
+export { restoreTooLarge };
 
 /**
  * 恢复端点专用的 body 上限（16MB）。

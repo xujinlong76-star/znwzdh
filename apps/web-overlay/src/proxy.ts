@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 import { gateDetailRequest } from '@/lib/detail-gate'
 import { resolvePublicAliasRedirect } from '@/lib/public-alias-redirects'
-import { sitesQueryRedirectTarget } from '@/lib/search-page'
+import { homeQueryRedirectTarget, sitesQueryRedirectTarget } from '@/lib/search-page'
 import { notFoundHtml } from '@/lib/not-found-html'
 import {
   buildCspHeaderValue,
@@ -12,6 +12,16 @@ import {
   cspNonceEnabled,
   resolveCspMode,
 } from '@/lib/csp-policy'
+import {
+  applyHomeCacheBypassHeaders,
+  applyHomeCacheErrorBypassHeaders,
+  classifyHomeCacheRequest,
+  fetchLoopbackHomeFill,
+  HOME_CACHE_FILL_HEADER,
+  HOME_CACHE_FILL_NONCE_HEADER,
+  tryServeHomeFromAnonymousCache,
+  verifyInternalFillToken,
+} from '@/lib/home-anonymous-cache'
 
 /**
  * Edge 中间件（P2 之后）。
@@ -197,14 +207,12 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     }
     return response
   }
-  // /sites?q= 带词去任务搜索页（FIX-QUEUE #6，口径见 lib/search-page）：
-  // 必须在 proxy 做，/sites 页面签名读 searchParams 会破 ISR 门禁。
-  const sitesTarget = sitesQueryRedirectTarget(
-    req.nextUrl.pathname,
-    req.nextUrl.searchParams.get('q') ?? undefined,
-  )
-  if (sitesTarget) {
-    const response = NextResponse.redirect(new URL(sitesTarget, req.nextUrl))
+  // /?q= 首页带词深链与 /sites?q= 同口径直达 /search（单28，先于首页缓存与视图模式重写）。
+  const queryRedirect =
+    homeQueryRedirectTarget(req.nextUrl.pathname, req.nextUrl.searchParams.get('q') ?? undefined) ??
+    sitesQueryRedirectTarget(req.nextUrl.pathname, req.nextUrl.searchParams.get('q') ?? undefined)
+  if (queryRedirect) {
+    const response = NextResponse.redirect(new URL(queryRedirect, req.nextUrl))
     if (csp) {
       response.headers.set(csp.headerName, csp.headerValue)
       response.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
@@ -212,11 +220,65 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     return response
   }
   if (req.nextUrl.pathname === '/') {
+    const rawFillHeader = req.headers.get(HOME_CACHE_FILL_HEADER)
+    if (verifyInternalFillToken(rawFillHeader)) {
+      const response = applyCspNonce(
+        req,
+        (headers) => {
+          headers.delete(HOME_CACHE_FILL_HEADER)
+          return NextResponse.next({ request: { headers } })
+        },
+        csp,
+      )
+      if (csp) response.headers.set(HOME_CACHE_FILL_NONCE_HEADER, csp.nonce)
+      return response
+    }
     const target = resolveHomeViewModeTarget(req)
     if (target) {
-      return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
+      return applyHomeCacheBypassHeaders(
+        applyCspNonce(
+          req,
+          (headers) => {
+            headers.delete(HOME_CACHE_FILL_HEADER)
+            return NextResponse.rewrite(target, { request: { headers } })
+          },
+          csp,
+        ),
+      )
     }
-    return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    const eligibility = classifyHomeCacheRequest(req)
+    if (eligibility.eligible) {
+      const cached = await tryServeHomeFromAnonymousCache(req, () => fetchLoopbackHomeFill())
+      if (cached) return cached
+      // 回环填充失败/降级/超限：fail-open 正常渲染，避免首页不可用。
+      const fallback = applyCspNonce(
+        req,
+        (headers) => {
+          headers.delete(HOME_CACHE_FILL_HEADER)
+          return NextResponse.next({ request: { headers } })
+        },
+        csp,
+      )
+      return applyHomeCacheErrorBypassHeaders(fallback)
+    }
+    const passThrough = applyCspNonce(
+      req,
+      (headers) => {
+        headers.delete(HOME_CACHE_FILL_HEADER)
+        return NextResponse.next({ request: { headers } })
+      },
+      csp,
+    )
+    if (
+      eligibility.reason === 'cookie' ||
+      eligibility.reason === 'auth' ||
+      eligibility.reason === 'rsc' ||
+      eligibility.reason === 'query' ||
+      eligibility.reason === 'method'
+    ) {
+      return applyHomeCacheBypassHeaders(passThrough)
+    }
+    return passThrough
   }
   if (req.nextUrl.pathname.startsWith('/admin')) {
     const guarded = await guardAdmin(req)

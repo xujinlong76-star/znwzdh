@@ -145,8 +145,13 @@ export function sitemapIndexXml(origin: string, shards: ShardGroup[]): string {
 }
 
 export function sitemapShardXml(shard: ShardGroup): string {
+  const hasAlternates = shard.entries.some(
+    (entry) => entry.alternates?.languages && Object.keys(entry.alternates.languages).length > 0,
+  )
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
-  xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+  xml += hasAlternates
+    ? '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+    : '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
   for (const entry of shard.entries) {
     xml += '  <url>\n'
     xml += `    <loc>${escapeXml(entry.url)}</loc>\n`
@@ -154,6 +159,17 @@ export function sitemapShardXml(shard: ShardGroup): string {
     const date = raw instanceof Date ? raw : raw ? new Date(raw) : null
     if (date && !Number.isNaN(date.getTime())) {
       xml += `    <lastmod>${date.toISOString()}</lastmod>\n`
+    }
+    const langs = entry.alternates?.languages
+    if (langs) {
+      const seen = new Set<string>()
+      for (const [hreflang, href] of Object.entries(langs)) {
+        if (!hreflang || typeof href !== 'string' || !href) continue
+        const key = `${hreflang}:${href}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        xml += `    <xhtml:link rel="alternate" hreflang="${escapeXml(hreflang)}" href="${escapeXml(href)}" />\n`
+      }
     }
     xml += '  </url>\n'
   }

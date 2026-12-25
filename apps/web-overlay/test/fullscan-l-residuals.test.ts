@@ -1230,8 +1230,8 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/linucb.ts :: pure[i + L] =',
       'ov:lib/modular/use-home-diy.ts :: current[digit] =',
       'ov:lib/speculative.ts :: padded[len] =',
-      'ov:lib/ssrf-guard.ts :: bytes[i * 2 + 1] =',
-      'ov:lib/ssrf-guard.ts :: bytes[i * 2] =',
+      'ov:lib/ssrf-ip-check.ts :: bytes[i * 2 + 1] =',
+      'ov:lib/ssrf-ip-check.ts :: bytes[i * 2] =',
       'ov:lib/video-danmaku-engine.ts :: this.trackLastX[bestTrack] =',
       'ov:lib/video-harvester.ts :: worst.container[worst.index] =',
       // 内部常量/白名单字段/固定表/复合键/日期键/单字符/已剔危险键

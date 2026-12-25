@@ -276,7 +276,7 @@ describe('F：判据本身有效', () => {
     // img-src 加 blob:（marketplace 预览图）；2026-12-18 script-src 再加
     // YouTube 精确域名（iframe_api 播放器，见 csp-policy.ts）；断言按新策略改写，判据意图不变。
     expect(cspDirective('script-src')).toBe(
-      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com",
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com",
     )
     expect(cspDirective('img-src')).toBe("img-src 'self' data: blob: https:")
     expect(cspDirective('no-such-src')).toBe('')

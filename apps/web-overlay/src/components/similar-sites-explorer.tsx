@@ -82,56 +82,13 @@ const SimilarCompareDialog = dynamic(
   { ssr: false },
 )
 
-const FEEDBACK_STORAGE_KEY = 'navhub.similar.feedback.v1'
-const CUSTOM_QUICKPINS_KEY = 'navhub.custom.quickpins.v1'
-
-// 读相似结果反馈（顶 / 踩）：解析失败或服务端渲染返回空对象
-
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
-
-function readFeedbackMap(): Record<string, 'up' | 'down'> {
-  if (typeof window === 'undefined') return {}
-  try {
-    const raw = readRaw(FEEDBACK_STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, 'up' | 'down'>) : {}
-  } catch {
-    return {}
-  }
-}
-
-// 写相似结果反馈：隐私模式静默忽略
-function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
-  if (typeof window === 'undefined') return
-  try {
-    writeRaw(FEEDBACK_STORAGE_KEY, JSON.stringify(map))
-  } catch {
-    // 隐私模式静默忽略
-  }
-}
-
-// 读自定义置顶映射：解析失败或非数组返回空对象
-function readPinnedMap(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {}
-  try {
-    const raw = readRaw(CUSTOM_QUICKPINS_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return {}
-    const out: Record<string, boolean> = {}
-    for (const item of parsed) {
-      if (item && typeof item.id === 'string') setOwnRecordValue(out, item.id, true)
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
+import {
+  CUSTOM_QUICKPINS_KEY,
+  readFeedbackMap,
+  readPinnedMap,
+  setOwnRecordValue,
+  writeFeedbackMap,
+} from './similar-explorer-storage'
 
 // 切换自定义置顶：已置顶则移除，未置顶则追加并记置顶时间
 function toggleCustomQuickPin(site: { id: string; title: string; url: string; iconKey?: string | null }): boolean {
@@ -843,7 +800,7 @@ export function SimilarSitesExplorer({
             variant="outline"
             size="sm"
             onClick={handleExportMarkdown}
-            className="h-8 px-2.5 text-xs gap-1 cursor-pointer"
+            className="h-11 sm:h-8 px-2.5 text-xs gap-1 cursor-pointer"
             title="将当前筛选结果导出为 Markdown 竞品表格并复制到剪贴板"
           >
             {copiedAction === 'markdown' ? (
@@ -859,7 +816,7 @@ export function SimilarSitesExplorer({
             variant="outline"
             size="sm"
             onClick={handleCopyShareLink}
-            className="h-8 px-2.5 text-xs gap-1 cursor-pointer"
+            className="h-11 min-w-11 sm:h-8 sm:min-w-0 px-2.5 text-xs gap-1 cursor-pointer"
             title="复制当前相似站点分析页面的直达分享链接"
           >
             {copiedAction === 'link' ? (
@@ -871,7 +828,7 @@ export function SimilarSitesExplorer({
           </Button>
 
           {mode === 'embedded' && (
-            <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1">
+            <Button asChild variant="outline" size="sm" className="h-11 sm:h-8 text-xs gap-1">
               <Link href={`/similar?q=${encodeURIComponent(displayTargetHost)}`}>
                 <Compass className="h-3.5 w-3.5 text-primary" />
                 <span>全景发现</span>
@@ -891,7 +848,7 @@ export function SimilarSitesExplorer({
               aria-pressed={layout === 'ranked'}
               title="榜单详情视图（显示环形相似度仪表与 5 维拆解）"
               className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-11 min-w-11 sm:h-7 sm:min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
                 layout === 'ranked'
                   ? 'bg-background text-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground',
@@ -906,7 +863,7 @@ export function SimilarSitesExplorer({
               aria-pressed={layout === 'grid'}
               title="紧凑双列网格视图"
               className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-11 min-w-11 sm:h-7 sm:min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
                 layout === 'grid'
                   ? 'bg-background text-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground',
@@ -986,6 +943,7 @@ export function SimilarSitesExplorer({
                 <button
                   key={seg.id}
                   type="button"
+                  data-chart-bar="true"
                   disabled={!selectable}
                   onClick={() =>
                     selectable &&
@@ -1602,7 +1560,7 @@ export function SimilarSitesExplorer({
                         {item.relationType === 'alternative' && (
                           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                             <GitFork className="h-2.5 w-2.5" />
-                            <span>认证平替</span>
+                            <span>站内平替</span>
                           </span>
                         )}
                         {item.isSameBrand && (
@@ -1657,7 +1615,7 @@ export function SimilarSitesExplorer({
                         <span>全库 #{item.siteRank}</span>
                         <span>类目 #{item.categoryRank}</span>
                         {latencyMs !== null && (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                          <span className={cn('inline-flex items-center gap-1', latencyMs <= 1000 ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground')}>
                             <Activity className="h-3 w-3" aria-hidden />
                             <span>{latencyMs}ms</span>
                           </span>
@@ -1846,7 +1804,7 @@ export function SimilarSitesExplorer({
                         aria-pressed={isPinned}
                         title={isPinned ? '已固定到工作台收藏池，点击取消' : '固定到模块化工作台 DIY (/custom)'}
                         className={cn(
-                          'inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors cursor-pointer',
+                          'inline-flex h-7 min-w-11 sm:min-w-0 items-center justify-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors cursor-pointer',
                           isPinned
                             ? 'border-primary bg-primary/15 text-primary'
                             : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',

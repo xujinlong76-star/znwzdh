@@ -58,10 +58,13 @@ export function findJsonUnicodeProblems(text: string): Problem[] {
   const problems: Problem[] = [];
   const lineOf = (idx: number) => text.slice(0, idx).split("\n").length;
 
-  // 1) 转义层面
+  // 1) 转义层面（仅真奇数反斜杠开启 \u 转义；偶数反斜杠如 "\\\\u" 是字面反斜杠 + 字符 u，JSON 与 serde 均合法）
   const re = /\\u([0-9a-fA-F]{0,4})/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
+    let slashes = 0;
+    for (let k = m.index - 1; k >= 0 && text[k] === "\\"; k--) slashes++;
+    if (slashes % 2 === 1) continue;
     if (m[1].length !== 4) {
       problems.push({ kind: "短转义", line: lineOf(m.index), sample: JSON.stringify(m[0]) });
       continue;

@@ -33,7 +33,7 @@ import {
   saveInstallAutoBackup,
 } from '@/lib/modular/workspace-snapshots'
 import { pushPluginUndo } from '@/lib/plugin-undo'
-import { setActiveTheme, resetTheme } from '@/lib/plugins/theme-runtime'
+import { getActiveTheme, setActiveTheme, resetTheme } from '@/lib/plugins/theme-runtime'
 import {
   registerSearchPackEngines,
   unregisterSearchPackEngines,
@@ -43,6 +43,7 @@ import {
   REVIEW_PROMPT_DURATION_MS,
   takeReviewPromptAction,
 } from '@/lib/plugins/review-prompt'
+import { PluginInstallConflictsBox, PluginInstallFooter } from './plugin-install-footer'
 
 interface PluginInstallModalProps {
   plugin: HubPluginItem | null
@@ -428,6 +429,32 @@ export function PluginInstallModal({
     return { used: true, ok: true, failReason: null, notice }
   }
 
+  /** 在调用服务端 installPlugin 前预检预览会话，防止服务端已登记而本地布局无法落盘造成状态撕裂。 */
+  const preflightPreviewSession = (): 'changed' | 'all-off' | 'storage' | null => {
+    const session = getActivePreviewDraft()
+    if (!session || session.pluginSlug !== plugin?.slug || session.mode !== presetMode) {
+      return null
+    }
+    const storage = browserWorkspaceSnapshotStorage()
+    if (!storage) return 'storage'
+    const io = browserWorkspaceWorkbenchIO(storage)
+    const current = io.readCurrentState()
+    const currentJson = JSON.stringify(
+      current ? normalizeWorkspaceState(current) : { version: 2, activeBoardId: '', boards: [] },
+    )
+    if (currentJson !== JSON.stringify(normalizeWorkspaceState(session.base))) {
+      return 'changed'
+    }
+    const toggled = applyPreviewToggles({
+      draft: session.draft,
+      report: session.report,
+      base: session.base,
+      mode: session.mode,
+      disabledWidgetIds,
+    })
+    return toggled.report.ok ? null : 'all-off'
+  }
+
   // 确认安装：未选站点先提示；否则调安装接口，遇冲突时等用户二次确认
   const handleConfirm = async (acknowledgeConflicts = false) => {
     if (emptySiteSelection) {
@@ -435,6 +462,19 @@ export function PluginInstallModal({
         description: "当前未勾选任何站点，全不选不会安装任何内容。",
       })
       return
+    }
+    if (mode !== 'uninstall' && plugin.kind === 'workspace-preset') {
+      const preflightFail = preflightPreviewSession()
+      if (preflightFail) {
+        const reasonText =
+          preflightFail === 'changed'
+            ? '工作台在预览期间被改动，请重新打开预览、确认最新布局后再安装。'
+            : preflightFail === 'all-off'
+              ? '已关闭全部新增模块，本次安装不会改动工作台。'
+              : '浏览器存储不可用，工作台布局没能写入。'
+        toast.error('未执行安装', { description: reasonText })
+        return
+      }
     }
     setLoading(true)
     const startedAt = Date.now()
@@ -596,8 +636,8 @@ export function PluginInstallModal({
         // 卸载
         const res = await uninstallPlugin(plugin.slug, effectiveIdentity, removeSites)
 
-        // 若卸载的是正在生效的主题，回退系统默认
-        if (plugin.kind === 'theme') {
+        // 若卸载的正是当前生效的主题，回退系统默认（避免卸载未生效主题时误清当前主题）
+        if (plugin.kind === 'theme' && getActiveTheme()?.slug === plugin.slug) {
           resetTheme()
         }
 
@@ -1095,91 +1135,26 @@ export function PluginInstallModal({
 
         {/* 安装冲突确认（D 批）：服务端 409 返回的冲突清单，绝不静默覆盖 */}
         {conflicts && mode !== 'uninstall' && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 space-y-2">
-            <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-medium text-xs">
-              <AlertTriangle className="w-4 h-4" />
-              <span>检测到与已安装插件的冲突，请确认后再安装</span>
-            </div>
-            <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
-              {conflicts.map((c, i) => (
-                <li key={i}>{c.message}</li>
-              ))}
-            </ul>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              继续安装会按新插件的声明生效（例如搜索引擎前缀会被顶掉）。你也可以先去「已安装」页卸载对方插件，再回来安装。
-            </p>
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => {
-                  setConflicts(null)
-                  void handleConfirm(true)
-                }}
-                className="min-h-11 px-4 py-2 text-xs font-medium rounded-lg bg-amber-600 text-white hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                仍要安装
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => setConflicts(null)}
-                className="min-h-11 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded-lg border border-border/60 hover:bg-muted/60 transition-colors"
-              >
-                返回修改
-              </button>
-            </div>
-          </div>
+          <PluginInstallConflictsBox
+            conflicts={conflicts}
+            loading={loading}
+            onConfirmOverride={() => {
+              setConflicts(null)
+              void handleConfirm(true)
+            }}
+            onCancel={() => setConflicts(null)}
+          />
         )}
 
-        <DialogFooter className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2">
-          {mode === 'uninstall' ? (
-            <Link
-              href="/marketplace/installed"
-              onClick={() => onOpenChange(false)}
-              className="text-xs text-muted-foreground hover:text-primary underline underline-offset-2 inline-flex items-center gap-1"
-            >
-              <span>前往已安装管家 →</span>
-            </Link>
-          ) : <div />}
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              disabled={loading}
-              className="min-h-11 px-4 py-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded-lg border border-border/60 hover:bg-muted/60 transition-colors"
-            >
-              取消
-            </button>
-          <button
-            type="button"
-            onClick={() => void handleConfirm()}
-            disabled={loading || emptySiteSelection || conflicts !== null || (mode !== 'uninstall' && bundleBlocked)}
-            className={`min-h-11 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-              mode === 'uninstall'
-                ? 'bg-destructive text-destructive-foreground hover:opacity-90'
-                : 'bg-primary text-primary-foreground hover:opacity-90'
-            }`}
-          >
-            {loading ? (
-              <span>
-                处理中…
-                {elapsedMs >= 200 ? ` ${(elapsedMs / 1000).toFixed(1)}s` : ''}
-              </span>
-            ) : mode === 'uninstall' ? (
-              <>
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>确认卸载</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-3.5 h-3.5" />
-                <span>{isUpdate ? '立即平滑升级' : '立即安装'}</span>
-              </>
-            )}
-          </button>
-          </div>
-        </DialogFooter>
+        <PluginInstallFooter
+          mode={mode}
+          loading={loading}
+          isUpdate={isUpdate}
+          elapsedMs={elapsedMs}
+          disableConfirm={loading || emptySiteSelection || conflicts !== null || (mode !== 'uninstall' && bundleBlocked)}
+          onClose={() => onOpenChange(false)}
+          onConfirm={() => void handleConfirm()}
+        />
       </AccessibleDialogContent>
     </Dialog>
   )

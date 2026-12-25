@@ -119,6 +119,43 @@ beforeAll(async () => {
           status: 200,
           headers: { "content-type": "image/png" },
         });
+      const makeIco16 = () => {
+        // 最小合法 ICO 头：reserved=0, type=1, count=1, entry(w=16, h=16)
+        const b = new Uint8Array(22);
+        b[2] = 1;
+        b[4] = 1;
+        b[6] = 16;
+        b[7] = 16;
+        return new Response(b, { status: 200, headers: { "content-type": "image/x-icon" } });
+      };
+      // 并发突发队列测试（12 个不同主机 > 上限 8）：微延迟模拟慢站，全部应拿到真 PNG 而非第 9..12 落字母 SVG
+      if (url.hostname.includes("burst-")) {
+        await new Promise((r) => setTimeout(r, 40));
+        if (url.pathname === "/favicon.png") return png();
+        return new Response("not found", { status: 404 });
+      }
+      // 同域 singleflight：5 个并发请求共享一次上游探测
+      if (url.hostname.includes("singleflight-")) {
+        await new Promise((r) => setTimeout(r, 40));
+        if (url.pathname === "/favicon.png") return png();
+        return new Response("not found", { status: 404 });
+      }
+      // 17173 形态：/favicon.ico 仅 16x16，/apple-touch-icon.png 是高清 PNG -> 优先升高清
+      if (url.hostname.includes("tiny-hd-")) {
+        if (url.pathname === "/favicon.ico") return makeIco16();
+        if (url.pathname === "/apple-touch-icon.png") return png();
+        return new Response("not found", { status: 404 });
+      }
+      // 仅 16x16 ICO 且无高清候选 -> 保留真实 16x16 ICO，绝不掉回字母 SVG
+      if (url.hostname.includes("tiny-only-")) {
+        if (url.pathname === "/favicon.ico") return makeIco16();
+        return new Response("not found", { status: 404 });
+      }
+      // apex 全 404 但 www. 主机有真实图标（剥 www 导致误丢）
+      if (url.hostname.includes("www-only-")) {
+        if (url.hostname.startsWith("www.") && url.pathname === "/favicon.png") return png();
+        return new Response("not found", { status: 404 });
+      }
       // 大首页站：根候选全 404，声明图标在 <head>，但首页 HTML >256KB。
       if (url.hostname.includes("big-home")) {
         if (url.pathname === "/declared.png") return png();
@@ -238,6 +275,55 @@ describe("GET /api/assets/icon 兜底路径", () => {
     const res = await icon("http://");
     expect(res.statusCode).toBe(400);
     expect(probeLog.outbound).toHaveLength(before);
+  });
+
+  it("并发突发 >8（12 个未缓存主机）排队等候槽位，全部返回真位图而非掉字母 SVG", async () => {
+    const stamp = Math.random().toString(36).slice(2, 7);
+    const hosts = Array.from({ length: 12 }, (_, i) => `burst-${stamp}-${i}.example.com`);
+    const results = await Promise.all(hosts.map((h) => icon(`https://${h}/`)));
+    const svgs = results.filter((r) => String(r.headers["content-type"]).includes("svg"));
+    expect(svgs).toHaveLength(0);
+    for (const r of results) {
+      expect(r.statusCode).toBe(200);
+      expect(r.headers["content-type"]).toContain("image/png");
+    }
+  });
+
+  it("同域并发 singleflight：5 次并发只做 1 轮上游探测", async () => {
+    const host = `singleflight-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const before = probeLog.outbound.length;
+    const results = await Promise.all(Array.from({ length: 5 }, () => icon(`https://${host}/`)));
+    for (const r of results) {
+      expect(r.statusCode).toBe(200);
+      expect(r.headers["content-type"]).toContain("image/png");
+    }
+    const callsForHost = probeLog.outbound.slice(before).filter((u) => u.includes(host));
+    expect(callsForHost).toEqual([
+      `https://${host}/favicon.ico`,
+      `https://${host}/apple-touch-icon.png`,
+      `https://${host}/favicon.png`,
+    ]);
+  });
+
+  it("16x16 低清 /favicon.ico 继续探高清 /apple-touch-icon.png，命中则升级高清 PNG（17173 形态）", async () => {
+    const host = `tiny-hd-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const res = await icon(`https://${host}/`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("image/png");
+  });
+
+  it("仅有 16x16 /favicon.ico 且无高清候选时保留真实 ICO，不掉回字母 SVG", async () => {
+    const host = `tiny-only-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const res = await icon(`https://${host}/`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("image/x-icon");
+  });
+
+  it("请求带 www. 且剥掉后的 apex 全 404 时，回退探测 www. 主机", async () => {
+    const host = `www-only-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const res = await icon(`https://www.${host}/`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("image/png");
   });
 });
 

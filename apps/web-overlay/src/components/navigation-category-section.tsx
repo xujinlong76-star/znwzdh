@@ -14,12 +14,9 @@ import { FolderCardWithMergeHighlight } from '@/components/folder-card-with-merg
 import { useSiteSignals } from '@/lib/site-signals'
 import { CategoryInSituControls } from '@/components/category-in-situ-controls'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
+import { CategoryMenuDropdown } from '@/components/category-menu-dropdown'
 /**
- * 模块缩放手柄（Bundle 瘦身第三刀 a）：手柄本体约 20KB 代码，只在排版编辑态
- * 才渲染（非编辑态返回 null），平时不进 `/` 初始 chunk。`next/dynamic`
- * + `isEditingLayout &&` 门保证首屏既不渲染也不拉 chunk；进入编辑态
- * 才首次加载（约 12KB，本机 <100ms，慢速 4G 约 300–600ms）。
- * module-resize-store.ts 零改动：尺寸状态仍由父组件静态 import 使用。
+ * 模块缩放手柄（Bundle 瘦身第三刀 a）：仅排版编辑态按需动态加载。
  */
 const ModuleResizeHandles = dynamic(
   () =>
@@ -55,7 +52,7 @@ import { useSharedDiyDragKit } from '@/components/diy/diy-drag-context'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
-import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCategorySites, countSubCategorySites } from '@/lib/modular/category-counts'
 import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
@@ -85,95 +82,15 @@ import { initialRevealCount, nextRevealCount } from '@/lib/progressive-reveal'
 import { prefersReducedMotion } from '@/lib/motion'
 import { RANKING_MODE_OPTIONS, sortCategoryItemsByMode } from './navigation-category-section-meta'
 export { RANKING_MODE_OPTIONS, sortCategoryItemsByMode } from './navigation-category-section-meta'
-
-export interface NavigationCategorySectionProps {
-  category: CategoryNode | (NavigationItem & { isCustom?: boolean })
-  index: number
-  totalCategories: number
-  allCategoryIds: string[]
-  gridColumnsClass: string
-  cardDisplayMode: CardDisplayMode
-  selectionMode: boolean
-  selectedIds: string[]
-  siteData: SiteConfig
-  setAddSiteTargetCatId: (id: string | null) => void
-  setPeekItem: (item: NavigationSubItem | null, categoryId?: string) => void
-  /** 卡片键盘操作说明的 DOM id（页面级只渲染一份） */
-  keyboardHintId?: string
-  toggleSelectOne: (siteId: string) => void
-  /**
-   * 每组（直属站点 / 每个二级分类）首屏渲染的卡片数，超出部分渐进披露。
-   * <=0 或未传 = 不限制（恢复全量 SSR 的旧行为）。
-   */
-  cardsPerGroup?: number
-  /**
-   * 数字直达映射（站点 id → 数字键 1~9），由 navigation-content 的
-   * buildDialMap 算出并透传：卡片角标只读它，不自己重算顺序。
-   * 挂载前为 undefined（SSR 与首帧不渲染角标，避免水合分叉）。
-   */
-  dialDigitById?: ReadonlyMap<string, number>
-  /** 全站标题索引（id → 标题）：卡片 ⋯ 菜单绑定快拨位时，报出被顶掉站点的站名 */
-  siteTitleById?: ReadonlyMap<string, string>
-  /** 点击左侧分类进入直达聚焦视图时，直接完整展示该分类全部子分类与全部站点（不截断折叠） */
-  showCompleteContent?: boolean
-  /** 点击左侧二级分类直达时，默认选中并完整展示对应子分类 */
-  initialSelectedSubCatId?: string | null
-  /** 子分类标签切换回调（用于同步顶部聚焦面包屑与左侧栏激活态） */
-  onSubCategoryChange?: (subCatId: string | null) => void
-  /** Phase 2：是否挂载在 12 列 Bento 自由画布内 */
-  embeddedInBento?: boolean
-  /** Phase 2：当前区块在当前断点下的 LayoutBlock 元数据 */
-  bentoBlock?: LayoutBlock
-  /** Phase 2：当前断点 key（lg / md / sm），防止跨断点切换宽高误写到 lg */
-  bentoBreakpoint?: WorkspaceBreakpointKey
-  /** Phase 2：当前断点总列数（12 / 8 / 4） */
-  bentoTotalCols?: number
-  /** Phase 2：是否在区块属性检查器中被选中 */
-  isBlockSelected?: boolean
-  /** Phase 2：选中区块回调 */
-  onSelectBlock?: (blockId: string) => void
-  /** Phase 2：一键快捷切换并排/全宽列宽 */
-  onQuickToggleWidth?: (blockId: string, nextW: number, breakpoint?: WorkspaceBreakpointKey) => void
-  /** Phase 2：直接隐藏该一级分类区块至回收站 */
-  onTrashBlock?: (blockId: string, title: string) => void
-  /** Phase 2：紧凑大纲态（手动全景模式或拖动高区块时的视觉紧凑态） */
-  isCompactOutline?: boolean
-  /** 预览裁剪 partial 分类需要全量时回调（展开/筛选/切子分类触发，
-   * 父级按需取数整类替换）；全量分类传了也不会被误触发取数。 */
-  onNeedFullCategory?: () => void
-}
-
-/**
- * 子分类较多的分类默认只展开第一个子类（2026-11-25 首屏优化，用户拍板「默认折叠子类」）。
- *
- * 背景：「AI 工具」有 17 个子分类 96 张卡，在「全部」视图下 17 组全部平铺，单个分类区块
- * 高 4,645px（整页 42 屏）。子分类切换条（role=tablist）本来就存在，选中某个 tab 即
- * 全量展开该组——所以「默认选中第一个子类」就能把 96 卡收成一组，其余 16 组收在切换条里，
- * 不新增任何 UI，也不改数据。
- *
- * 水合安全：判定只依赖 props（category.subCategories），服务端与客户端首帧结论一致，
- * 不读 mount / 视口 / localStorage。阈值取 8：≤8 个子类的分类保持「全部」视图不变。
- * 筛选态、聚焦直达（initialSelectedSubCatId）、编辑态都不受影响——它们各自显式传值。
- *
- * 2026-11-26 孤儿行规则豁免（主聊裁决）：选中子分类后该组是全量展开的完整列表，
- * 末行不满是自然收尾，不是布局缺陷——孤儿行断言（e2e/category-block-a11y.spec.ts）
- * 只约束收起/限量 teaser 网格。组件侧用 data-grid-expanded 显式标记完整列表
- * （与 data-grid-folded 互斥）；不要为凑整倍数向下切卡片，那会藏掉真实站点。
- */
-const MANY_SUBCATEGORIES_THRESHOLD = 8
-
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
-
-function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
-  const subs = category.subCategories
-  if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
-  const first = subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)
-  return first ? first.id : null
-}
+import { parseNavRegionCookie, resolveRegionRankContext } from '@/lib/site-locale/site-locale-rank'
+import {
+  buildQuickDigitMap,
+  DEFAULT_HOME_REGION_CTX,
+  defaultSubCatIdFor,
+  setOwnRecordValue,
+  type NavigationCategorySectionProps,
+} from './navigation-category-section-types'
+export type { NavigationCategorySectionProps } from './navigation-category-section-types'
 
 
 
@@ -195,6 +112,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   dialDigitById,
   siteTitleById,
   showCompleteContent = false,
+  activeTotalCount,
   initialSelectedSubCatId = null,
   onSubCategoryChange,
   embeddedInBento = false,
@@ -249,13 +167,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   // 避免与解构出的 visitStats 重名。首帧与 SSR 一致（空表 = 置顶优先原序）。）
 
   /** 自定义快拨位反查（站点 id → Ctrl+Shift+数字）：卡片 aria-keyshortcuts 用 */
-  const quickDigitBySiteId = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const [digit, siteId] of Object.entries(quickDialSlots || {})) {
-      if (typeof siteId === 'string' && siteId && !map.has(siteId)) map.set(siteId, digit)
-    }
-    return map
-  }, [quickDialSlots])
+  const quickDigitBySiteId = useMemo(() => buildQuickDigitMap(quickDialSlots), [quickDialSlots])
 
   /**
    * 网格 hook：卡片 ⋯ 菜单的移动走这里（置顶列表重排，不改其它文件）。
@@ -408,8 +320,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       return explicitCols[bentoInnerCols] || explicitCols[3]
     }
     if (embeddedInBento && normalizedCardMode === 'standard') {
-      // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–680px 2列、>680px 3–4列）+ grid-flow-dense 紧凑填缝
-      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[960px]:grid-cols-4 gap-3'
+      // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–859px 2列、860–1119px 3列、>=1120px 4列）+ grid-flow-dense 紧凑填缝
+      // 2026-12-20：将 3 列阈值由 680px 提高到 860px（对齐 responsive-grid.ts @4xl=896px），让 768px 平板保持舒展 2 列避免长英文标题/中文简介被挤成半句。
+      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[860px]:grid-cols-3 @[1120px]:grid-cols-4 gap-3'
     }
     if (normalizedCardMode === 'standard' && effectiveBentoColSpan > 9) {
       return `${CARD_GRID} grid-flow-dense`
@@ -467,7 +380,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   useEffect(() => {
     setRankingNowMs(Date.now())
   }, [])
-  const totalCount = countCategorySites(category)
+  const totalCount =
+    !isCustom && activeTotalCount !== undefined && activeTotalCount > 0
+      ? activeTotalCount
+      : countCategorySites(category)
   /**
    * 标题是否链到分类页（升级第 3 条）：
    * - 自建分类只活在本机，中枢没有它的分类页，链过去必 404；
@@ -485,12 +401,22 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 主线程会被排序吃满，拖拽明显掉帧。
    */
   const directCustomOrder = Array.isArray(siteOrderByCategory?.[category.id]) ? siteOrderByCategory[category.id] : undefined
+  // 仅在挂载后读取用户显式保存的 nav_region Cookie（无 Cookie 保持中文试点 CN，零跳转零水合分叉）。
+  const [regionCookie, setRegionCookie] = useState<string | null>(null)
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    setRegionCookie(parseNavRegionCookie(document.cookie))
+  }, [])
+  const activeRegionCtx = useMemo(
+    () => (regionCookie ? resolveRegionRankContext({ cookie: regionCookie, lang: 'zh' }) : DEFAULT_HOME_REGION_CTX),
+    [regionCookie],
+  )
   const sortedDirectItems = useMemo(() => {
-    const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs)
+    const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs, activeRegionCtx)
     return directCustomOrder && directCustomOrder.length > 0
       ? sortCategoryItemsWithOrder(base, directCustomOrder, categoryPinnedItemIds)
       : base
-  }, [directItems, directCustomOrder, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs])
+  }, [directItems, directCustomOrder, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs, activeRegionCtx])
 
   /**
    * 选中态查找用 Set：`.includes()` 是 O(n)，而它对**每张卡片**都要跑一次，
@@ -507,7 +433,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         const subItems = ((subCategory.items || []) as NavigationSubItem[]).filter(
           (item) => bypassMaskTemporarily || !isSiteHidden(item.id)
         )
-        const base = sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats, rankingNowMs)
+        const base = sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats, rankingNowMs, activeRegionCtx)
         return {
           subCategory,
           subPinnedItemIds,
@@ -517,7 +443,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
               : base,
         }
       }),
-    [subCats, pinnedSiteIdsByCategory, siteOrderByCategory, rankingMode, visitStats, rankingNowMs, bypassMaskTemporarily, isSiteHidden]
+    [subCats, pinnedSiteIdsByCategory, siteOrderByCategory, rankingMode, visitStats, rankingNowMs, activeRegionCtx, bypassMaskTemporarily, isSiteHidden]
   )
 
   /**
@@ -662,8 +588,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   // 预览裁剪 partial：用户展开任一组 / 启用筛选 / 切到非默认子分类时
   // 需要全量数据，通知父级按需取数替换。默认选中子分类（多子类分类
   // 的初始态）不触发，避免挂载即全量拉取把 flight 瘦身抵消。
-  const needsFullCategory =
-    Object.values(expandedGroups).some(Boolean) ||
+  const needsFullCategory = isEditingLayout || Object.values(expandedGroups).some(Boolean) ||
     isFilterActive ||
     (selectedSubCatId !== null && selectedSubCatId !== (initialSelectedSubCatId ?? defaultSubCatId))
   useEffect(() => {
@@ -692,13 +617,15 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     selectedSubCatId === '__direct__' ||
     (isEditingLayout && sortedDirectItems.length > 0)
 
-  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）。
+  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）；
+  // 完整态同走 active 在架口径（countCountableItems），不把 broken/pending 混入计数。
+  const countableDirectCount = countCountableItems(sortedDirectItems)
   const directTotalCount = category.previewTrimmed
     ? Math.max(
-        sortedDirectItems.length,
-        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
+        countableDirectCount,
+        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + countSubCategorySites(sub, true), 0),
       )
-    : sortedDirectItems.length
+    : countableDirectCount
   const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
@@ -851,10 +778,18 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   const totalMatchedCount = useMemo(() => {
     if (!isFilterActive && !selectedSubCatId) return totalCount
+    if (!isFilterActive) {
+      const directMatched = showDirectGroup ? directTotalCount : 0
+      const subMatched = subGroups.reduce(
+        (acc, sub) => acc + countSubCategorySites(sub.subCategory, Boolean(category.previewTrimmed)),
+        0,
+      )
+      return directMatched + subMatched
+    }
     const directMatched = showDirectGroup ? filteredDirectItems.length : 0
     const subMatched = subGroups.reduce((acc, sub) => acc + sub.filteredSubItems.length, 0)
     return directMatched + subMatched
-  }, [isFilterActive, selectedSubCatId, totalCount, showDirectGroup, filteredDirectItems.length, subGroups])
+  }, [isFilterActive, selectedSubCatId, totalCount, showDirectGroup, directTotalCount, filteredDirectItems.length, subGroups, category.previewTrimmed])
 
   /**
    * 「展开全部 / 收起」开关。占满整行（col-span-full），避免在半行末尾留空。
@@ -877,7 +812,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         aria-expanded={expanded}
         data-group-toggle={key}
         title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
-        className="col-span-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-primary/5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+        className="col-span-full inline-flex min-h-11 sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-primary/5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
       >
         <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', expanded && 'rotate-180')} />
         <span>{expanded ? (reveal?.revealing ? `收起（已显示 ${reveal.count}/${total}）` : '收起') : `展开全部 ${total} 个`}</span>
@@ -1363,8 +1298,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               <button
                                 type="button"
                                 onClick={() => toggleCollapseCategory(category.id)}
-                                /* 视觉 28px，::before 扩 44px 触摸热区——视觉变小不拿可用性换。 */
-                                className="relative -ml-1 flex h-7 w-7 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
+                                /* 移动端真实点击区 44×44px（清零 <44px 按钮）；桌面 sm+ 收回紧凑 28px 并保留 ::before 热区。 */
+                                className="relative -ml-1 flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground transition-all sm:before:absolute sm:before:-inset-2 sm:before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
                                 title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-expanded={!isCollapsed}
@@ -1412,7 +1347,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <button
                                   type="button"
                                   aria-label={`分类内排序方式：${RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}，点击切换排序方式`}
-                                  className="relative inline-flex min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-mono font-medium text-emerald-800 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
+                                  className="relative inline-flex min-h-11 sm:min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-border-strong bg-secondary px-2.5 py-1 text-[11px] font-mono font-medium text-secondary-foreground before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                                 >
                                   <Sparkles className="h-2.5 w-2.5" />
                                   {/* 2026-12-01 移动端首屏：390px 下标题行会被这枚
@@ -1741,13 +1676,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             )}
                             style={!embeddedInBento && moduleHeightPx ? { maxHeight: `${moduleHeightPx}px` } : undefined}
                           >
-                            {/* 二级分类快速切换导航轨（仅在拥有多个子分类且未折叠时渲染）
-                                首屏瘦身：接入 HorizontalScrollFade（滚轮横滚、mask 渐隐、
-                                左右箭头），替代手写 overflow-x-auto + 生硬裁剪；tablist
-                                语义与 ←/→ 漫游经 role/onKeyDown 透传到滚动容器。 */}
+                            {/* 二级分类快速切换导航轨：左/右横滑 + 右端固定「全部 ▾」下拉面板（方案 A），DIY 编辑态隐藏 */}
                             {!isEditingLayout && subCats.length > 1 && (
+                              <div className="flex min-w-0 items-center gap-2">
                               <HorizontalScrollFade
                                 role="tablist"
+                                className="min-w-0 flex-1"
                                 ariaLabel={`${category.title} 子分类快速切换`}
                                 onKeyDown={(e) => {
                                   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -1764,6 +1698,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 }}
                                 scrollClassName="flex items-center gap-1.5 pb-0.5 pt-0 text-xs"
                                 showArrows
+                                fadeWidth={56}
                                 prevAriaLabel={`向左滚动${category.title}子分类`}
                                 nextAriaLabel={`向右滚动${category.title}子分类`}
                               >
@@ -1776,7 +1711,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   className={cn(
                                     /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']",
                                     selectedSubCatId === null
                                       ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                       : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
@@ -1785,7 +1720,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   <span>全部</span>
                                   <span className={cn("text-[10px] font-mono", selectedSubCatId === null ? "text-primary-foreground" : "text-muted-foreground")}>{`(${totalCount})`}</span>
                                 </button>
-                                {sortedDirectItems.length > 0 && (
+                                {directTotalCount > 0 && (
                                   <button
                                     type="button"
                                     role="tab"
@@ -1795,19 +1730,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     className={cn(
                                       /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']",
                                       selectedSubCatId === '__direct__'
                                         ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                         : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
                                     )}
                                   >
                                     <span>精选直属</span>
-                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
+                                    <span className={cn("text-[10px] font-mono tabular-nums", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${directTotalCount})`}</span>
                                   </button>
                                 )}
-                                {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
+                                {subCats.filter((sub) => isEditingLayout || countSubCategorySites(sub, Boolean(category.previewTrimmed)) > 0).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
+                                  const subItemCount = countSubCategorySites(sub, Boolean(category.previewTrimmed))
                                   return (
                                     <button
                                       key={sub.id}
@@ -1819,18 +1754,41 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       className={cn(
                                         /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']",
                                         isCurrent
                                           ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                           : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
                                       )}
                                     >
                                       <span>{sub.title}</span>
-                                      <span className={cn("text-[10px] font-mono", isCurrent ? "text-primary-foreground" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
+                                      <span className={cn("text-[11px] font-mono tabular-nums", isCurrent ? "text-primary-foreground" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
                                     </button>
                                   )
                                 })}
-                              </HorizontalScrollFade>
+                                </HorizontalScrollFade>
+                                <CategoryMenuDropdown
+                                  items={[
+                                    { id: '__all__', label: '全部', count: totalCount, group: category.title },
+                                    ...(directTotalCount > 0
+                                      ? [{ id: '__direct__', label: '精选直属', count: directTotalCount, group: category.title }]
+                                      : []),
+                                    ...subCats
+                                      .filter((sub) => countSubCategorySites(sub, Boolean(category.previewTrimmed)) > 0)
+                                      .map((sub) => ({
+                                        id: sub.id,
+                                        label: sub.title,
+                                        count: countSubCategorySites(sub, Boolean(category.previewTrimmed)),
+                                        group: category.title,
+                                      })),
+                                  ]}
+                                  activeId={selectedSubCatId ?? '__all__'}
+                                  onSelect={(id) => handleSelectSubCat(id === '__all__' ? null : id)}
+                                  triggerLabel="全部"
+                                  ariaLabel={`展开「${category.title}」全部子分类`}
+                                  panelTitle={`${category.title} · 子分类`}
+                                  hidden={isEditingLayout}
+                                />
+                              </div>
                             )}
 
                             {/* 筛选零匹配友好空态 */}
@@ -1907,7 +1865,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   !isFilterActive &&
                                   selectedSubCatId === null &&
                                   Number.isFinite(limit) &&
-                                  sortedSubItems.length > limit
+                                  (category.previewTrimmed ? Math.max(sortedSubItems.length, subCategory.totalCount ?? 0) : sortedSubItems.length) > limit
                                 // 同级列表（↑/↓ 与拖拽的锚点）：取全部可见同级，不是当前
                                 // 选中的 tab 过滤后的 subGroups——tab 选中时 subGroups 只有
                                 // 一组，拿它当同级会把 ↑/↓ 全禁掉。
@@ -1925,8 +1883,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                         <h3 className="text-xs font-semibold text-foreground/90 tracking-wider whitespace-nowrap">
                                           {subCategory.title}
                                         </h3>
-                                        <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0)}
+                                        <span className="text-[10px] font-mono tabular-nums font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
+                                          {countSubCategorySites(subCategory, Boolean(category.previewTrimmed))}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
@@ -1952,7 +1910,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                             aria-expanded={isSubExpanded}
                                             data-group-toggle={subCategory.id}
                                             title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
-                                            className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
+                                            className="inline-flex min-h-11 sm:min-h-0 items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
                                           >
                                             <span>{isSubExpanded ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起') : `展开全部 ${Math.max(sortedSubItems.length, subCategory.totalCount ?? 0)} 个`}</span>
                                             <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', isSubExpanded && 'rotate-180')} />
@@ -1987,6 +1945,23 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 )
                               })}
 
+                            {/* 二级分类首屏未下发占位态（用户点击未展开子类时触发按需取数） */}
+                            {category.previewTrimmed === true &&
+                              !isFilterActive &&
+                              selectedSubCatId !== null &&
+                              selectedSubCatId !== '__direct__' &&
+                              subGroups.length === 0 &&
+                              subCats.some((sub) => sub.id === selectedSubCatId && sub.items === undefined) && (
+                                <div
+                                  role="status"
+                                  aria-live="polite"
+                                  aria-busy="true"
+                                  className="py-6 px-4 rounded-none border border-dashed border-border/70 text-center text-xs text-muted-foreground bg-muted/20"
+                                >
+                                  正在加载该子分类…
+                                </div>
+                              )}
+
                             {/* 空分类提示 */}
                             {totalCount === 0 && !isCustom && (
                               <div className="text-center py-6 border border-dashed border-border/60 rounded-xl text-muted-foreground text-xs">
@@ -2012,6 +1987,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         ref={sectionRef}
         key={category.id}
         id={category.id}
+        data-preview-trimmed={category.previewTrimmed ? 'true' : undefined}
         className={sectionClassName}
         style={sectionPerfStyle}
       >
@@ -2030,6 +2006,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       ref={sectionRef}
       key={category.id}
       id={category.id}
+      data-preview-trimmed={category.previewTrimmed ? 'true' : undefined}
       className={sectionClassName}
       style={sectionPerfStyle}
     >

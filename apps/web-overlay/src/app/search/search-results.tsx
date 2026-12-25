@@ -5,7 +5,7 @@ import { Footer } from '@/components/footer'
 import { SiteFavicon } from '@/components/site-favicon'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { isSafeHttpUrl, safeHref } from '@/lib/safe-url'
-import { buildZeroResultEngines } from '@/lib/zero-result-engines'
+import { buildZeroResultEngines, classifyTaskIntent } from '@/lib/zero-result-engines'
 import {
   SEARCH_QUERY_MAX_LENGTH,
   describeSelectedFacets,
@@ -30,6 +30,7 @@ import { WantedActions } from '@/components/search/wanted-actions'
 import { FavoriteButton } from '@/components/favorite-button'
 import { siteDetailPath } from '@/lib/seo/site-url'
 import { Highlight, PluginSection } from './search-results-support'
+import { EngineLinks, RelationBand } from './search-results-extras'
 
 export { PluginSection }
 
@@ -67,7 +68,13 @@ interface SearchResultsProps {
   hotwords?: string[]
   /** 收录站点外链 rel（站点级设置，服务端透传）；缺省 nofollow */
   externalRel?: string
+  /** INT-09 当前地区偏好与语言视角（供显式切换条与重搜表单透传） */
+  region?: string
+  lang?: 'zh' | 'en'
 }
+
+const intlScope = (region?: string, lang?: 'zh' | 'en') =>
+  lang === 'en' ? { region: region || 'GLOBAL', lang: 'en' as const } : region === 'GLOBAL' ? { region: 'GLOBAL' } : {}
 
 /** 只展示「为什么这条会被搜到」里不直观的通道；exact/fts 是用户预期内的 */
 const CHANNEL_LABELS: Record<string, string> = {
@@ -75,6 +82,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   semantic: '语义',
   personal: '个性化',
   ctr: '点击偏好',
+  region: '地区优先',
 }
 
 // 取站点 URL 的域名（去 www. 前缀），非法 URL 返回 null。
@@ -87,7 +95,7 @@ function siteHost(url: string): string | null {
 }
 
 // 检索服务无响应提示条：说明不是「没有收录」，并给重试入口。
-function FailedNotice({ q, page, tag, category, facets }: { q: string; page: number; tag: string | null; category?: string | null; facets?: Record<string, string[]> }) {
+function FailedNotice({ q, page, tag, category, facets, region, lang }: { q: string; page: number; tag: string | null; category?: string | null; facets?: Record<string, string[]>; region?: string; lang?: 'zh' | 'en' }) {
   return (
     <div
       role="status"
@@ -97,77 +105,12 @@ function FailedNotice({ q, page, tag, category, facets }: { q: string; page: num
       <span>检索服务本次没有响应（不是「没有收录这个站点」）。稍后重试，或先按分类 / 标签浏览。</span>
       <Link
         rel="nofollow"
-        href={searchHref({ q, page, tag, category, facets })}
+        href={searchHref({ q, page, tag, category, facets, ...intlScope(region, lang) })}
         className="font-medium underline underline-offset-2 hover:no-underline"
       >
         重试
       </Link>
     </div>
-  )
-}
-
-// 相关替代与对标方案条带：展示与查询目标相关的站点。
-function RelationBand({
-  relations,
-  q = '',
-  externalRel = 'nofollow noopener noreferrer',
-}: {
-  relations: NonNullable<HubSearchResult['relationHits']>
-  q?: string
-  externalRel?: string
-}) {
-  return (
-    <section
-      aria-label="相关替代与对标方案"
-      className="space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3"
-    >
-      <h2 className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-        <Sparkles className="h-3.5 w-3.5" aria-hidden />
-        相关替代与对标
-      </h2>
-      <ul className="space-y-1.5">
-        {relations.map((rel) => {
-          const site = rel.sourceSite
-          if (!site) return null
-          return (
-            <li
-              key={rel.id}
-              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border/60 bg-card/80 px-2.5 py-2"
-            >
-              <Link
-                href={siteDetailPath(site)}
-                className="text-sm font-medium text-foreground hover:text-primary hover:underline"
-              >
-                {site.title}
-              </Link>
-              <span className="text-[11px] text-muted-foreground">对标 {rel.targetTitle}</span>
-              {rel.isFreeOrOpenSource ? (
-                <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  开源/免费
-                </span>
-              ) : null}
-              {rel.note ? (
-                <span className="text-[11px] text-muted-foreground">· {rel.note}</span>
-              ) : null}
-              {isSafeHttpUrl(site.url) ? (
-                <SiteOutboundLink
-                  siteId={site.id}
-                  href={safeHref(site.url)}
-                  title={site.title}
-                  icon={site.iconKey ?? undefined}
-                  rel={externalRel}
-                  context={{ query: q }}
-                  className="ml-auto inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                >
-                  直达
-                  <ExternalLink className="h-3 w-3" aria-hidden />
-                </SiteOutboundLink>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
-    </section>
   )
 }
 
@@ -183,6 +126,8 @@ export function ResultRow({
   category = null,
   facets = {},
   externalRel = 'nofollow noopener noreferrer',
+  region,
+  lang,
 }: {
   hit: HubSearchHit
   q: string
@@ -191,10 +136,15 @@ export function ResultRow({
   /** 当前分面筛选（同上） */
   facets?: Record<string, string[]>
   externalRel?: string
+  region?: string
+  lang?: 'zh' | 'en'
 }) {
   const site = hit.site
   if (!site) return null
 
+  const scope = intlScope(region, lang)
+  const displayTitle = lang === 'en' ? site.titleEn?.trim() || site.title : site.title
+  const displayDesc = lang === 'en' ? site.descriptionEn?.trim() || site.description : site.description
   const host = siteHost(site.url)
   const linkable = isSafeHttpUrl(site.url)
   // 有 exact/fts 字面贡献时不标「拼音命中」：拉丁查询（如 AI）下拼音通道
@@ -208,7 +158,7 @@ export function ResultRow({
     <li className="rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:border-border hover:bg-muted/30">
       <div className="flex items-start gap-3">
         <SiteFavicon
-          title={site.title}
+          title={displayTitle}
           url={site.url}
           icon={site.iconKey ?? undefined}
           className="h-9 w-9 shrink-0 rounded-lg border border-border/50 bg-muted/40 object-contain p-1"
@@ -220,13 +170,15 @@ export function ResultRow({
             <Link
               href={siteDetailPath(site)}
               prefetch
-              title={site.title}
+              title={displayTitle}
               // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），
               // 读屏与自动化按完整标题定位都会落空；aria-label 钉死完整标题。
-              aria-label={site.title}
-              className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+              aria-label={displayTitle}
+              className="inline-flex min-h-11 max-w-full items-center rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
             >
-              <Highlight text={site.title} query={q} />
+              <span className="truncate">
+                <Highlight text={displayTitle} query={q} />
+              </span>
             </Link>
             {host ? <span className="text-[11px] text-muted-foreground">{host}</span> : null}
             {site.status === 'broken' ? (
@@ -236,11 +188,20 @@ export function ResultRow({
               >
                 巡检打不开
               </span>
+            ) : site.health?.ok === true && site.health?.lastCheckedAt ? (
+              <span
+                data-trust-evidence="health"
+                title={`最近巡检${site.health.httpStatus ? ` HTTP ${site.health.httpStatus}` : '可达'} · ${new Date(site.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`}
+                className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-foreground"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
+                巡检可达
+              </span>
             ) : null}
           </div>
-          {site.description ? (
-            <p className="line-clamp-2 text-xs text-muted-foreground" title={site.description}>
-              <Highlight text={site.description} query={q} />
+          {displayDesc ? (
+            <p className="line-clamp-2 text-xs text-muted-foreground" title={displayDesc}>
+              <Highlight text={displayDesc} query={q} />
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -252,8 +213,8 @@ export function ResultRow({
               <Link
                 rel="nofollow"
                 key={tag}
-                href={searchHref({ tag, category, facets })}
-                className="inline-flex min-h-6 items-center rounded bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20"
+                href={searchHref({ tag, category, facets, ...scope })}
+                className="inline-flex min-h-11 items-center rounded bg-primary/10 px-2.5 py-0.5 text-[11px] text-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7 sm:px-2"
               >
                 {tag}
               </Link>
@@ -290,7 +251,7 @@ export function ResultRow({
               icon={site.iconKey ?? undefined}
               rel={externalRel}
               context={{ query: q }}
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               直达
               <ExternalLink className="h-3 w-3" aria-hidden />
@@ -310,37 +271,6 @@ export function ResultRow({
  * @param popular 热门词
  * @param recommended 零结果救援的今日热榜站点
  */
-/**
- * 多引擎出口（八引擎，buildZeroResultEngines 单一来源）：零结果、
- * 语义近似（无关键词命中）、检索失败三态共用——后两态此前没有出口，
- * 用户被近邻结果/失败提示堵住（2026-12-23 守卫
- * search-zero-engines-states.test.ts）。
- */
-function EngineLinks({ q, heading }: { q: string; heading: string }) {
-  return (
-    <div className="space-y-2 border-t border-border/60 pt-3">
-      <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
-        <Globe className="h-3.5 w-3.5 text-primary" />
-        {heading}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {buildZeroResultEngines(q).map((engine) => (
-          <a
-            key={engine.id}
-            href={safeHref(engine.url)}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            className="inline-flex min-h-11 items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
-          >
-            <span>{engine.name}</span>
-            <ExternalLink className="h-3 w-3 opacity-60" />
-          </a>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function EmptyResults({
   q,
   page,
@@ -356,6 +286,8 @@ function EmptyResults({
   correction = null,
   hideGenericRecommendations = false,
   hasPlugins = false,
+  region,
+  lang,
 }: {
   q: string
   page: number
@@ -386,11 +318,22 @@ function EmptyResults({
    * 且与状态行「站点暂无匹配；插件市场有 N 个相关结果。」口径一致。
    */
   hasPlugins?: boolean
+  region?: string
+  lang?: 'zh' | 'en'
 }) {
   // 分类中文名：取不到时退回 slug（与 SearchResults 同口径）。
   const categoryName = categoryNameProp ?? category ?? ''
+  const scope = intlScope(region, lang)
+  const isEn = lang === 'en'
   return (
     <section className="space-y-4 rounded-2xl border border-dashed border-border/70 bg-card/40 p-6">
+      {isEn && page === 1 ? (
+        <p className="text-sm font-medium text-foreground">
+          {q ? `No listed sites matched "${q}".` : 'No matching sites found for this international view.'}{' '}
+          <Link href="/en" className="text-primary hover:underline">Back to English entry (/en)</Link>
+          <span className="text-muted-foreground"> (full directory UI is currently in Chinese)</span>
+        </p>
+      ) : null}
       {/* U-28：零结果标题必须定性——三种情况的下一步完全不同，不能只说
           「没有找到」：A 成功 0 命中 = 站内未收录（投稿/待找/AI 找站）；
           B 纠正后仍 0 命中 = 已换词还是没有；C 取数失败不在这里——
@@ -430,7 +373,7 @@ function EmptyResults({
           不用翻过 AI 找站 / 待找收藏 / 相关分类四组出口；第 1 页零结果顺序不变。 */}
       {page > 1 ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link rel="nofollow" href={searchHref({ q, tag, category, facets })} className="text-xs text-primary hover:underline">
+          <Link rel="nofollow" href={searchHref({ q, tag, category, facets, ...scope })} className="text-xs text-primary hover:underline">
             回到第 1 页
           </Link>
         </div>
@@ -448,7 +391,7 @@ function EmptyResults({
           <p className="text-xs text-muted-foreground">相关分类</p>
           <div className="flex flex-wrap gap-1.5">
             <Link
-              href={searchHref({ category: inferredCategory })}
+              href={searchHref({ category: inferredCategory, ...scope })}
               className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
@@ -458,7 +401,7 @@ function EmptyResults({
       ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {tag ? (
-          <Link rel="nofollow" href={searchHref({ q, category, facets })} className="text-xs text-primary hover:underline">
+          <Link rel="nofollow" href={searchHref({ q, category, facets, ...scope })} className="text-xs text-primary hover:underline">
             去掉标签筛选
           </Link>
         ) : null}
@@ -471,7 +414,7 @@ function EmptyResults({
               <Link
                 rel="nofollow"
                 key={item}
-                href={searchHref({ q: item, category, facets })}
+                href={searchHref({ q: item, category, facets, ...scope })}
                 className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
               >
                 {item}
@@ -488,8 +431,8 @@ function EmptyResults({
               <Link
                 rel="nofollow"
                 key={item}
-                href={searchHref({ q: item, tag, category, facets })}
-                className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
+                href={searchHref({ q: item, tag, category, facets, ...scope })}
+                className="inline-flex min-h-11 items-center rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {item}
               </Link>
@@ -517,6 +460,8 @@ function EmptyResults({
                 category={category}
                 facets={facets}
                 externalRel={externalRel}
+                region={region}
+                lang={lang}
               />
             ))}
           </ul>
@@ -536,27 +481,27 @@ function EmptyResults({
         />
       ) : null}
       <nav aria-label="浏览入口" className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-xs">
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">按分类浏览</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">按标签浏览</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">全部站点目录</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/scenes">场景工作流找工具</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/similar">找平替工具</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/category">按分类浏览</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/tags">按标签浏览</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/sites">全部站点目录</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/scenes">场景工作流找工具</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/similar">找平替工具</Link>
         {q ? (
           <Link
-            className="inline-flex min-h-6 items-center gap-1 py-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
+            className="inline-flex min-h-11 items-center gap-1 rounded px-1 py-1 font-medium text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-blue-400 sm:min-h-8"
             href={`/videos?q=${encodeURIComponent(q)}`}
           >
-            <MonitorPlay className="w-3.5 h-3.5" />
+            <MonitorPlay className="w-3.5 h-3.5" aria-hidden />
             <span>在视频库中搜索 “{q}”</span>
           </Link>
         ) : null}
         {/* P1-3：零结果页的插件出口——不依赖插件取数成败，始终可点去市场搜 */}
         {q ? (
           <Link
-            className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline font-medium"
+            className="inline-flex min-h-11 items-center gap-1 rounded px-1 py-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
             href={`/marketplace?q=${encodeURIComponent(q)}`}
           >
-            <Store className="w-3.5 h-3.5" />
+            <Store className="w-3.5 h-3.5" aria-hidden />
             <span>在插件市场中搜索 “{q}”</span>
           </Link>
         ) : null}
@@ -577,6 +522,8 @@ function UnavailableSection({
   q,
   category = null,
   facets = {},
+  region,
+  lang,
 }: {
   hits: HubSearchHit[]
   q: string
@@ -584,6 +531,8 @@ function UnavailableSection({
   category?: string | null
   /** 当前分面筛选（同上） */
   facets?: Record<string, string[]>
+  region?: string
+  lang?: 'zh' | 'en'
 }) {
   const externalRel = 'nofollow noopener noreferrer'
   return (
@@ -599,7 +548,7 @@ function UnavailableSection({
         </span>
       </div>
       <ul className="space-y-2">
-        {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} /> : null))}
+        {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} region={region} lang={lang} /> : null))}
       </ul>
     </section>
   )
@@ -613,6 +562,8 @@ function Pagination({
   category,
   facets,
   hasMore,
+  region,
+  lang,
 }: {
   q: string
   page: number
@@ -620,15 +571,18 @@ function Pagination({
   category?: string | null
   facets?: Record<string, string[]>
   hasMore: boolean
+  region?: string
+  lang?: 'zh' | 'en'
 }) {
   const pages = searchPageWindow(page, hasMore)
-  const linkClass = 'px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50'
+  const scope = intlScope(region, lang)
+  const linkClass = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/70 px-3 py-1.5 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
   return (
     <nav aria-label="搜索结果分页" className="flex flex-wrap items-center gap-2 pt-2">
       {page > 1 ? (
         <Link
           rel="nofollow"
-          href={searchHref({ q, page: page - 1, tag, category, facets })}
+          href={searchHref({ q, page: page - 1, tag, category, facets, ...scope })}
           prefetch
           className={linkClass}
         >
@@ -639,11 +593,11 @@ function Pagination({
         <Link
           rel="nofollow"
           key={n}
-          href={searchHref({ q, page: n, tag, category, facets })}
+          href={searchHref({ q, page: n, tag, category, facets, ...scope })}
           aria-current={n === page ? 'page' : undefined}
           className={
             n === page
-              ? 'px-3 py-1.5 text-xs rounded-md border border-primary bg-primary/10 font-semibold text-primary'
+              ? 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
               : linkClass
           }
         >
@@ -653,7 +607,7 @@ function Pagination({
       {hasMore && page < searchMaxPage() ? (
         <Link
           rel="nofollow"
-          href={searchHref({ q, page: page + 1, tag, category, facets })}
+          href={searchHref({ q, page: page + 1, tag, category, facets, ...scope })}
           prefetch
           className={linkClass}
         >
@@ -671,6 +625,8 @@ function SearchRelatedTags({
   q,
   category = null,
   facets = {},
+  region,
+  lang,
 }: {
   tags: Array<{ name: string; slug: string; count: number }>
   currentTag: string | null
@@ -679,9 +635,12 @@ function SearchRelatedTags({
   category?: string | null
   /** 当前分面筛选（同上） */
   facets?: Record<string, string[]>
+  region?: string
+  lang?: 'zh' | 'en'
 }) {
   const displayTags = tags.filter((t) => t.slug !== currentTag?.toLowerCase())
   if (displayTags.length === 0) return null
+  const scope = intlScope(region, lang)
   return (
     // 移动端首屏（P0-2）：相关主题 chips 在 390 折 3 行（86px），把搜索首条
     // 顶到 454px、首屏完整仅 2 条；窄屏单行横滑（与站内其它横滑条同形态），
@@ -694,12 +653,12 @@ function SearchRelatedTags({
         <Link
           rel="nofollow"
           key={t.slug}
-          href={searchHref({ q: q || undefined, tag: t.slug, category, facets })}
-          className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
+          href={searchHref({ q: q || undefined, tag: t.slug, category, facets, ...scope })}
+          className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border/60 bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
           title={`本页 ${t.count} 个命中站点包含此标签`}
         >
           <span>#{t.name}</span>
-          <span className="text-[10px] opacity-70">({t.count})</span>
+          <span className="text-[10px]">({t.count})</span>
         </Link>
       ))}
     </div>
@@ -755,6 +714,8 @@ export function SearchResults({
   recommended = [],
   hotwords = [],
   externalRel = 'nofollow noopener noreferrer',
+  region = 'CN',
+  lang = 'zh',
 }: SearchResultsProps) {
   const hits = result?.hits ?? []
   // 分类中文名：page.tsx 已用类目表解析；未解析/取数失败时退回 slug 原样
@@ -813,6 +774,8 @@ export function SearchResults({
   // 空态门（:839）开门后纯分类/纯分面态进入结果分支，若这里仍为空串，
   // 状态行模板「{resultLabel}：第 X 页 · 本页 N 条」会渲染首字孤冒号。门条件保证
   // 结果分支内至少其一非空，模板本身保持无条件拼接（不掩盖下一次枚举遗漏）。
+  const scope = intlScope(region, lang)
+  const isEn = lang === 'en'
   const resultLabel = q
     ? filterRelaxed
       ? `“${q}” 的结果（已放宽筛选）`
@@ -827,7 +790,9 @@ export function SearchResults({
         ? `分类「${categoryName}」下的站点`
         : Object.keys(facets).length > 0
           ? `分面筛选下的站点`
-          : ''
+          : isEn
+            ? 'International & global picks'
+            : ''
 
   return (
     <>
@@ -839,9 +804,9 @@ export function SearchResults({
       />
       <Container as="main" id="main-content">
         {/* 内栏 4xl→5xl（同行设计 P0-7）；移动端纵距压缩（P0-2），sm 起恢复原值。 */}
-        <div className="mx-auto max-w-5xl space-y-3 py-3 sm:space-y-6 sm:py-10">
+        <div lang={isEn ? 'en' : undefined} className="mx-auto max-w-5xl space-y-3 py-3 sm:space-y-6 sm:py-10">
           <header className="space-y-2 sm:space-y-3">
-            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-3xl">搜索站点</h1>
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-3xl">{isEn ? 'International Search' : '搜索站点'}</h1>
             <p className="line-clamp-2 text-sm text-muted-foreground sm:line-clamp-none">
               {category
                 ? `在分类「${categoryName}」中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。`
@@ -870,7 +835,7 @@ export function SearchResults({
                   defaultValue={q}
                   maxLength={SEARCH_QUERY_MAX_LENGTH}
                   placeholder="搜索站点名称、简介或标签…"
-                  className="h-10 w-full rounded-xl border border-border/70 bg-background/90 pl-9 pr-3 text-sm shadow-xs transition-colors hover:border-border focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+                  className="min-h-11 w-full rounded-xl border border-border/70 bg-background/90 pl-9 pr-3 text-sm shadow-xs transition-colors hover:border-border focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
                 />
               </div>
               {/* 提交关键词时保留进行中的标签筛选；要去掉标签用输入框上方的筛选条。
@@ -879,6 +844,8 @@ export function SearchResults({
               {/* 重搜改词时保留分类与分面筛选；不保留 page，重搜回到第 1 页。
                   分面逐值一个 hidden input（name="f_<key>"），与 normalizeSearchFacets 口径一致。 */}
               {category ? <input type="hidden" name="category" value={category} aria-hidden="true" /> : null}
+              {region ? <input type="hidden" name="region" value={region} aria-hidden="true" /> : null}
+              {lang === 'en' ? <input type="hidden" name="lang" value="en" aria-hidden="true" /> : null}
               {Object.entries(facets).flatMap(([key, values]) =>
                 values.map((value) => (
                   <input key={`f_${key}-${value}`} type="hidden" name={`f_${key}`} value={value} aria-hidden="true" />
@@ -886,7 +853,7 @@ export function SearchResults({
               )}
               <button
                 type="submit"
-                className="h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                className="h-11 sm:h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 搜索
               </button>
@@ -901,6 +868,30 @@ export function SearchResults({
               <code className="rounded bg-muted px-1 py-0.5">@开发工具 编辑器</code>、
               <code className="rounded bg-muted px-1 py-0.5">笔记 -广告</code>。
             </p>
+            <nav aria-label="地区排序视角" className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-[11px] text-muted-foreground">地区排序：</span>
+              {(
+                [
+                  { id: 'cn', label: '国内优先', href: searchHref({ q, tag, category, facets, region: 'CN', lang: 'zh' }), active: lang !== 'en' && region === 'CN' },
+                  { id: 'intl', label: '国际 · EN', href: searchHref({ q, tag, category, facets, region: 'GLOBAL', lang: 'en' }), active: lang === 'en' },
+                  { id: 'global', label: '全球默认', href: searchHref({ q, tag, category, facets, region: 'GLOBAL', lang: 'zh' }), active: lang !== 'en' && region === 'GLOBAL' },
+                ] as const
+              ).map((opt) => (
+                <Link
+                  key={opt.id}
+                  rel="nofollow"
+                  href={safeHref(opt.href)}
+                  aria-current={opt.active ? 'true' : undefined}
+                  className={
+                    opt.active
+                      ? 'inline-flex min-h-11 sm:min-h-7 items-center rounded-full border border-primary/40 bg-primary/10 px-3 text-[11px] font-medium text-primary'
+                      : 'inline-flex min-h-11 sm:min-h-7 items-center rounded-full border border-border/70 bg-background px-3 text-[11px] text-muted-foreground hover:border-primary/30 hover:text-foreground'
+                  }
+                >
+                  {opt.label}
+                </Link>
+              ))}
+            </nav>
           </header>
 
           {facetGroups && facetGroups.length > 0 ? (
@@ -909,9 +900,9 @@ export function SearchResults({
 
           {q && (
             /* 移动端紧凑化（P0-2）：推广卡单行横排，不再把搜索结果顶出首屏 */
-            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
+            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="hidden w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 sm:flex items-center justify-center shrink-0">
+                <div className="hidden w-8 h-8 rounded-lg bg-primary/10 text-primary sm:flex items-center justify-center shrink-0">
                   <MonitorPlay className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -925,7 +916,7 @@ export function SearchResults({
               </div>
               <Link
                 href={`/videos?q=${encodeURIComponent(q)}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-colors shadow-2xs self-start sm:self-auto"
+                className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-xs shrink-0 transition-colors shadow-2xs self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-auto"
               >
                 <span>前往视频库</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -946,7 +937,7 @@ export function SearchResults({
                   </span>
                   <Link
                     rel="nofollow"
-                    href={searchHref({ q, category, facets })}
+                    href={searchHref({ q, category, facets, ...scope })}
                     className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
                   >
                     去掉筛选
@@ -961,7 +952,7 @@ export function SearchResults({
                   </span>
                   <Link
                     rel="nofollow"
-                    href={searchHref({ q, tag, facets })}
+                    href={searchHref({ q, tag, facets, ...scope })}
                     aria-label={`去掉分类「${categoryName}」筛选`}
                     className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
                   >
@@ -979,10 +970,10 @@ export function SearchResults({
                     <Link
                       rel="nofollow"
                       key={`${chip.key}:${chip.value}`}
-                      href={searchHref({ q, tag, category, facets: removeFacetValue(facets, chip.key, chip.value) })}
+                      href={searchHref({ q, tag, category, facets: removeFacetValue(facets, chip.key, chip.value), ...scope })}
                       aria-label={`去掉分面「${chip.keyLabel}：${chip.valueLabel}」`}
                       title={`去掉分面「${chip.keyLabel}：${chip.valueLabel}」`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 font-medium text-primary"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
                     >
                       {chip.keyLabel}：{chip.valueLabel}
                       <span aria-hidden>×</span>
@@ -990,8 +981,8 @@ export function SearchResults({
                   ))}
                   <Link
                     rel="nofollow"
-                    href={searchHref({ q, tag, category })}
-                    className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
+                    href={searchHref({ q, tag, category, ...scope })}
+                    className="inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
                   >
                     清空分面
                   </Link>
@@ -1017,7 +1008,7 @@ export function SearchResults({
               {tag ? (
                 <Link
                   rel="nofollow"
-                  href={searchHref({ q, category, facets })}
+                  href={searchHref({ q, category, facets, ...scope })}
                   className="font-medium underline underline-offset-2 hover:no-underline"
                 >
                   去掉筛选
@@ -1028,7 +1019,7 @@ export function SearchResults({
 
           {/* U-184：空态门条件须与 page.tsx 的 hasFilter 一致（q/tag/category/facets
               四类），否则纯分类/纯分面态取回的结果会被静默丢弃、只显示「输入关键词」。 */}
-          {q === '' && !tag && !category && Object.keys(facets).length === 0 ? (
+          {q === '' && !tag && !category && Object.keys(facets).length === 0 && lang !== 'en' ? (
             <section className="space-y-3 rounded-2xl border border-dashed border-border/70 bg-card/40 p-8 text-center">
               <p className="text-sm text-muted-foreground">输入关键词开始搜索；也可以先按分类或标签浏览。</p>
               {/* W4-0622-1 收尾③：空态热词点选直达（取数失败为空数组时整块不渲染）。 */}
@@ -1075,7 +1066,7 @@ export function SearchResults({
                 ) : null}
               </div>
 
-              {failed ? <FailedNotice q={q} page={page} tag={tag} category={category} facets={facets} /> : null}
+              {failed ? <FailedNotice q={q} page={page} tag={tag} category={category} facets={facets} region={region} lang={lang} /> : null}
               {failed && q ? <EngineLinks q={q} heading={`检索服务没响应，也可以直接去外部引擎查找 “${q}”（按任务意图排序）`} /> : null}
               {!failed && semanticOnly && q ? <EngineLinks q={q} heading={`站内无关键词命中（下方为语义近似），也可以直接去外部引擎查找 “${q}”（按任务意图排序）`} /> : null}
 
@@ -1098,7 +1089,7 @@ export function SearchResults({
                   <span>已替你纠正为：</span>
                   <Link
                     rel="nofollow"
-                    href={searchHref({ q: correction.corrected, tag: tagApplied ? tag : null, category, facets })}
+                    href={searchHref({ q: correction.corrected, tag: tagApplied ? tag : null, category, facets, ...scope })}
                     className="font-bold text-primary underline hover:text-primary/80"
                   >
                     {correction.corrected}
@@ -1106,7 +1097,7 @@ export function SearchResults({
                   <span>不是这个？</span>
                   <Link
                     rel="nofollow"
-                    href={searchHref({ q: correction.original, tag: tagApplied ? tag : null, category, facets, nocorrect: true })}
+                    href={searchHref({ q: correction.original, tag: tagApplied ? tag : null, category, facets, nocorrect: true, ...scope })}
                     className="font-medium text-primary underline underline-offset-2 hover:no-underline"
                   >
                     搜原来的「{correction.original}」
@@ -1115,7 +1106,7 @@ export function SearchResults({
               ) : !failed && didYouMean ? (
                 <div className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs text-foreground">
                   <span>您是不是想搜：</span>
-                  <Link rel="nofollow" href={searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets })} className="font-bold text-primary underline hover:text-primary/80">
+                  <Link rel="nofollow" href={searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets, ...scope })} className="font-bold text-primary underline hover:text-primary/80">
                     {didYouMean}
                   </Link>
                   <span>？</span>
@@ -1123,14 +1114,14 @@ export function SearchResults({
               ) : null}
 
               {!failed && relatedTags.length > 0 ? (
-                <SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} category={category} facets={facets} />
+                <SearchRelatedTags tags={relatedTags} currentTag={tag} q={q} category={category} facets={facets} region={region} lang={lang} />
               ) : null}
 
               {!failed && relations.length > 0 ? <RelationBand relations={relations} q={q} externalRel={externalRel} /> : null}
 
               {!failed && hits.length > 0 ? (
                 <ul className="space-y-2">
-                  {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} /> : null))}
+                  {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} region={region} lang={lang} /> : null))}
                 </ul>
               ) : null}
 
@@ -1159,15 +1150,17 @@ export function SearchResults({
                   correction={correction}
                   hideGenericRecommendations={correctedZero}
                   hasPlugins={hasPlugins}
+                  region={region}
+                  lang={lang}
                 />
               ) : null}
 
               {!failed && unavailable.length > 0 ? (
-                <UnavailableSection hits={unavailable} q={q} category={category} facets={facets} />
+                <UnavailableSection hits={unavailable} q={q} category={category} facets={facets} region={region} lang={lang} />
               ) : null}
 
               {!failed && hits.length > 0 && (page > 1 || hasMore) ? (
-                <Pagination q={q} page={page} tag={tagApplied ? tag : null} category={category} facets={facets} hasMore={hasMore} />
+                <Pagination q={q} page={page} tag={tagApplied ? tag : null} category={category} facets={facets} hasMore={hasMore} region={region} lang={lang} />
               ) : null}
             </>
           )}

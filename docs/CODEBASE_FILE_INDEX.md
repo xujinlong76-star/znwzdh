@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-25T17:06:16.550Z（--check 比对时忽略本行）
+> 生成时间：2026-12-25T17:09:40.870Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 671 | 668 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9856 | 3294 | 6562 |
+| `apps/web-overlay` | 9858 | 3296 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -27,10 +27,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 229 | 229 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 280 | 280 | 0 |
+| `packages/store` | 281 | 281 | 0 |
 | `scripts` | 425 | 425 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12668** | **6000** | **6667** |
+| **合计** | **12671** | **6003** | **6667** |
 
 ## `根级文件`
 
@@ -2047,7 +2047,7 @@
 | `apps/web-overlay/src/app/import/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/import/page.tsx` | 87 |
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 55 |
-| `apps/web-overlay/src/app/layout.tsx` | 404 |
+| `apps/web-overlay/src/app/layout.tsx` | 415 |
 | `apps/web-overlay/src/app/llms.txt/route.ts` | 26 |
 | `apps/web-overlay/src/app/manifest.ts` | 44 |
 | `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 106 |
@@ -2154,8 +2154,8 @@
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
 | `apps/web-overlay/src/app/site/[id]/page.tsx` | 522 |
-| `apps/web-overlay/src/app/sitemap.xml/route.ts` | 43 |
-| `apps/web-overlay/src/app/sitemap/[shard]/route.ts` | 66 |
+| `apps/web-overlay/src/app/sitemap.xml/route.ts` | 58 |
+| `apps/web-overlay/src/app/sitemap/[shard]/route.ts` | 85 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
 | `apps/web-overlay/src/app/sites/page.tsx` | 70 |
@@ -2312,6 +2312,7 @@
 | `apps/web-overlay/src/components/home-windows/today-center-dialog.tsx` | 161 |
 | `apps/web-overlay/src/components/home-windows/widget-box-dialog.tsx` | 207 |
 | `apps/web-overlay/src/components/horizontal-scroll-fade.tsx` | 259 |
+| `apps/web-overlay/src/components/html-lang-sync.tsx` | 19 |
 | `apps/web-overlay/src/components/hub-degraded-notice.tsx` | 56 |
 | `apps/web-overlay/src/components/icons.tsx` | 168 |
 | `apps/web-overlay/src/components/initial-view-mode-context.tsx` | 76 |
@@ -2745,7 +2746,7 @@
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
 | `apps/web-overlay/src/lib/homepage-slim.ts` | 78 |
 | `apps/web-overlay/src/lib/hot-site-projection.ts` | 65 |
-| `apps/web-overlay/src/lib/html-lang-prepaint.ts` | 15 |
+| `apps/web-overlay/src/lib/html-lang-prepaint.ts` | 27 |
 | `apps/web-overlay/src/lib/html-text.ts` | 64 |
 | `apps/web-overlay/src/lib/hub-base-url.ts` | 33 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
@@ -3134,7 +3135,7 @@
 | `apps/web-overlay/src/navsphere/content/site.json` | 15 |
 | `apps/web-overlay/src/navsphere/content/video-topics.json` | 1512 |
 | `apps/web-overlay/src/navsphere/content/videos.json` | 67469 |
-| `apps/web-overlay/src/proxy.ts` | 268 |
+| `apps/web-overlay/src/proxy.ts` | 280 |
 | `apps/web-overlay/src/registry/new-york/hooks/use-toast.ts` | 8 |
 | `apps/web-overlay/src/registry/new-york/ui/alert-dialog.tsx` | 141 |
 | `apps/web-overlay/src/registry/new-york/ui/alert.tsx` | 59 |
@@ -3947,6 +3948,7 @@
 | `apps/web-overlay/test/sitelist-metadata-honesty.test.ts` | 67 |
 | `apps/web-overlay/test/sitemap-active-inventory.test.ts` | 142 |
 | `apps/web-overlay/test/sitemap-deadline.test.ts` | 88 |
+| `apps/web-overlay/test/sitemap-en-rootfix-1225.test.ts` | 215 |
 | `apps/web-overlay/test/sitemap-entries.test.ts` | 326 |
 | `apps/web-overlay/test/sitemap-failure.test.ts` | 73 |
 | `apps/web-overlay/test/sitemap-sharding.test.ts` | 169 |
@@ -5513,7 +5515,7 @@
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 120 |
 | `packages/store/src/repository/system.ts` | 82 |
-| `packages/store/src/repository/tags.ts` | 436 |
+| `packages/store/src/repository/tags.ts` | 455 |
 | `packages/store/src/repository/taxonomy-governance.ts` | 541 |
 | `packages/store/src/repository/tokens.ts` | 134 |
 | `packages/store/src/repository/transaction.ts` | 134 |
@@ -5666,6 +5668,7 @@
 | `packages/store/test/site-similar-tags.test.ts` | 107 |
 | `packages/store/test/site-slug.test.ts` | 157 |
 | `packages/store/test/site-updated-at-discipline.test.ts` | 113 |
+| `packages/store/test/site-updated-at-iso.test.ts` | 83 |
 | `packages/store/test/sites-bulk-insert.test.ts` | 131 |
 | `packages/store/test/sites-reorder.test.ts` | 79 |
 | `packages/store/test/sql-in-budget.test.ts` | 217 |

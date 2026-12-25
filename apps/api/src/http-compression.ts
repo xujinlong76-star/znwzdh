@@ -50,8 +50,7 @@ const GZIP_LEVEL = 6;
  * brotli 质量：5。2026-12-24 本机量测（602KB 源码文本样本）：
  * gzip6 211,043B / br q4 205,303B / q5 183,414B（-13%）/ q6
  * 180,463B，q5 与 gzip6 同 CPU 档、wire 明显更小；q9+ CPU
- * 陡增（合成样本 q9 710ms、q11 24s）绝不用于在线响应，
- * 高质量档只留给打包期预压缩（scripts/precompress-static.mjs）。
+ * 陡增（合成样本 q9 710ms、q11 24s）绝不用于在线响应。
  */
 const BROTLI_QUALITY = 5;
 

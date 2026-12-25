@@ -1,0 +1,1038 @@
+diff --git a/apps/api/src/routes/search.ts b/apps/api/src/routes/search.ts
+index 5227db49a54a81246ba00a064b900a6df51910c0..5dfcafa9f15ccebbc8b6bb2e9202e3d927e8f707 100644
+--- a/apps/api/src/routes/search.ts
++++ b/apps/api/src/routes/search.ts
+@@ -137,6 +137,25 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
+      */
+     const attributedIdentity = req && identity && telemetryEnabled ? identity : null;
+ 
++    /**
++     * 会话键 F6：前端每标签页生成一串随机串（search-session.ts，sessionStorage，
++     * 关标签页即焚），经 `X-Navhub-Session-Id` 头随搜索请求带来，只写进事件 meta。
++     *
++     * 为什么是头不是 query：anonId 当年走 query 留下的教训（navhub-api.ts:anonHeaders）
++     * ——query 会残留在浏览器历史与网关访问日志里；头不进 Vary、不进缓存键，
++     * 同一查询在不同会话仍共享同一份 20 秒缓存（响应体本身与会话无关）。
++     *
++     * 校验：只接受 1–64 位的 [A-Za-z0-9_-]（UUID 与本机回落格式都过），
++     * 非法值按「没带」处理——遥测字段绝不能让一次正常搜索 400。
++     * 闸门与归属身份同一条：关掉遥测的用户不留会话键（分母是「同意者」，见 05-metrics §5.3）。
++     * 服务端不做任何会话状态维护，只存字段；禁止与 userId 做长期映射表。
++     */
++    const rawSessionId = req?.headers["x-navhub-session-id"];
++    const sessionId =
++      req && telemetryEnabled && typeof rawSessionId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(rawSessionId.trim())
++        ? rawSessionId.trim()
++        : null;
++
+     /**
+      * HEAD 只探测元信息，不是一次用户搜索。
+      *
+@@ -192,8 +211,23 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
+     let suggestionsDegraded = false;
+     if (q) {
+       if (isFirstPage && !isProbe) {
++        // P0-1 埋点 F1–F4：响应体里已有的值原样抄进 search 事件 meta，不新增采集维度。
++        // resultCount = 本次返回命中数；tookMs = 服务端耗时；channelsUsed = 实际走过的
++        // 通道；planner 缺席即 "full"（early-exit 只在提前退出时才有值，缺席不是缺失）。
++        // F6 sessionId 只在「带了合法头且遥测开着」时出现，其余行没有这个键——
++        // 填充率按「有键的行 / 全部行」算，关掉遥测的行天然不带键，不计入分母缺口。
+         await ctx.repo
+-          .recordEvent("search", { query: q, identity: attributedIdentity ?? undefined })
++          .recordEvent("search", {
++            query: q,
++            identity: attributedIdentity ?? undefined,
++            meta: {
++              resultCount: result.hits.length,
++              tookMs: result.tookMs,
++              channelsUsed: result.channelsUsed,
++              planner: result.planner ?? "full",
++              ...(sessionId ? { sessionId } : {}),
++            },
++          })
+           .catch(() => recordSearchWriteFailure("event_search"));
+       }
+       if (q.length >= 2) {
+diff --git a/apps/api/src/routes/telemetry.ts b/apps/api/src/routes/telemetry.ts
+index 62860b391b0667fe10135dd8d63f930ee95ca4fb..6732ac3d7a7c9bd7f47fe272a7510503406d7243 100644
+--- a/apps/api/src/routes/telemetry.ts
++++ b/apps/api/src/routes/telemetry.ts
+@@ -101,6 +101,12 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
+       eventId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+       /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
+       clientCreatedAt: z.number().int().positive().optional(),
++      /**
++       * 会话键 F6：与搜索头同一串值（search-session.ts），只进 click 事件 meta。
++       * 字符集在落库处与 eventId 同口径校验（非法值按「没带」处理，不 400 整条事件）；
++       * 闸门与归属身份同一条：关掉遥测的用户不留会话键。
++       */
++      sessionId: z.string().max(64).optional(),
+     }).safeParse(req.body ?? {});
+     if (!body.success) { reply.code(400); return { error: "参数无效", detail: body.error.issues }; }
+     const rawIdentity = requestIdentityOf(req as never);
+@@ -119,8 +125,15 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
+ 
+     const recordedIdentity = telemetryEnabled ? identity : null;
+ 
++    // 会话键 F6：只在遥测开着时落库（与归属身份同一闸门）；字符集与 eventId 同口径，
++    // 非法值按「没带」处理——一条脏 sessionId 不能让整条点击证据被拒。
++    const sessionId =
++      telemetryEnabled && typeof body.data.sessionId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(body.data.sessionId.trim())
++        ? body.data.sessionId.trim()
++        : undefined;
++
+     const meta =
+-      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source
++      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source || sessionId !== undefined
+         ? {
+             ...(recordedIdentity ? { identity: recordedIdentity } : {}),
+             ...(body.data.pluginSlug ? { slug: body.data.pluginSlug } : {}),
+@@ -128,6 +141,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
+             ...(body.data.code ? { code: body.data.code } : {}),
+             ...(body.data.position !== undefined ? { position: body.data.position } : {}),
+             ...(body.data.source ? { source: body.data.source } : {}),
++            ...(sessionId !== undefined ? { sessionId } : {}),
+           }
+         : undefined;
+     // 遥测事件不阻断主操作（与其余 recordEvent 调用点保持一致的容错语义）
+diff --git a/apps/api/test/search-telemetry-meta.test.ts b/apps/api/test/search-telemetry-meta.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..d132e930edb0781f00b4bc78adc1efc0502c3e2b
+--- /dev/null
++++ b/apps/api/test/search-telemetry-meta.test.ts
+@@ -0,0 +1,182 @@
++/**
++ * P0-1 埋点 F1–F6 的服务端落库（Phase 0）。
++ *
++ * 钉的六件事（与 research/search-study/05-metrics.md §5.2 同口径）：
++ *  ① F1 resultCount：search 行 meta 里的命中数与响应 hits 长度一致；
++ *  ② F2 tookMs：服务端耗时在 meta 里，数值 ≥ 0；
++ *  ③ F3 channelsUsed：实际走过的通道列表在 meta 里，非空；
++ *  ④ F4 planner：early-exit / full 二值，缺席时记 "full"（不是缺失）；
++ *  ⑤ F5/F6 透传：click 事件的 position 与 sessionId 进 meta；
++ *  ⑥ 遥测闸门：关掉遥测的用户，行仍写、F1–F4 仍在，但 meta 里没有 sessionId、
++ *     归属留 NULL（与 search-telemetry-identity.test.ts 同一闸门）。
++ *
++ * 断言全部落在「可观察行为」上：发请求 → 查库看行。
++ * 会话头非法值（超长/含空格斜杠）按「没带」处理，搜索本身不受影响——
++ * 遥测字段绝不能让一次正常搜索 400。
++ */
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import { mkdtempSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { buildServer } from "../src/server.ts";
++import { createContext, type AppContext } from "../src/context.ts";
++import { loadConfig } from "../src/config.ts";
++import { signIdentity } from "../src/identity-signature.ts";
++
++const SECRET = "test-secret-please-rotate";
++const USER = "github:u-search-meta";
++const SESSION = "sess-p01-abc-123";
++
++const base = {
++  mode: "lite" as const,
++  embedding: {
++    model: "Xenova/bge-small-zh-v1.5",
++    endpoint: "https://hf-mirror.com",
++    dtype: "q8",
++    dim: 512,
++    enabled: false,
++  },
++  llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
++  fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubTest/0.1" },
++  corsOrigins: ["*"],
++};
++
++let dir: string;
++let ctx: AppContext;
++let app: Awaited<ReturnType<typeof buildServer>>;
++let siteId: string;
++
++const signed = (identity: string) => ({
++  "x-navhub-user-id": identity,
++  "x-navhub-identity-signature": signIdentity(SECRET, identity),
++});
++
++/** 最近一条某 kind 事件行的 meta（无行返回 "MISSING"，区分「没写」与「写了但空」） */
++async function latestMeta(kind: string): Promise<Record<string, unknown> | null | "MISSING"> {
++  const rows = (await ctx.repo.raw(
++    "SELECT meta FROM events WHERE kind = ? ORDER BY created_at DESC, id DESC LIMIT 1",
++    [kind],
++  )) as Array<{ meta: string | null }>;
++  if (!rows.length) return "MISSING";
++  if (!rows[0].meta) return null;
++  return JSON.parse(rows[0].meta) as Record<string, unknown>;
++}
++
++async function latestIdentity(kind: string): Promise<string | null | "MISSING"> {
++  const rows = (await ctx.repo.raw(
++    "SELECT identity FROM events WHERE kind = ? ORDER BY created_at DESC, id DESC LIMIT 1",
++    [kind],
++  )) as Array<{ identity: string | null }>;
++  if (!rows.length) return "MISSING";
++  return rows[0].identity;
++}
++
++async function search(q: string, headers?: Record<string, string>) {
++  return app.inject({ method: "GET", url: `/api/search?q=${encodeURIComponent(q)}`, headers });
++}
++
++beforeAll(async () => {
++  dir = mkdtempSync(join(tmpdir(), "navhub-search-meta-"));
++  ctx = await createContext(loadConfig({ ...base, sqlitePath: join(dir, "meta.db"), identitySecret: SECRET }));
++  app = await buildServer(ctx);
++  await app.ready();
++  const cat = await ctx.repo.createCategory({ title: "埋点测试" });
++  const site = await ctx.repo.createSite({ url: "https://meta-a.example.com", title: "埋点站点 A", categoryId: cat.id });
++  siteId = site.id;
++});
++
++afterAll(async () => {
++  await app.close();
++  await ctx.close();
++  rmSync(dir, { recursive: true, force: true });
++});
++
++describe("search 事件 meta：F1–F4 与会话键 F6", () => {
++  it("F1–F4：命中数 / 耗时 / 通道 / 规划器与响应一致", async () => {
++    const res = await search("埋点站点 A 测试词");
++    expect(res.statusCode).toBe(200);
++    const body = res.json() as { hits: unknown[]; tookMs: number; channelsUsed: string[]; planner?: string };
++    expect(body.hits.length).toBeGreaterThan(0);
++    const meta = await latestMeta("search");
++    expect(meta).not.toBe("MISSING");
++    expect(meta).not.toBeNull();
++    // F1：命中数就是响应返回的命中数
++    expect(meta!.resultCount).toBe(body.hits.length);
++    // F2：服务端耗时，数值且 ≥ 0
++    expect(typeof meta!.tookMs).toBe("number");
++    expect(meta!.tookMs as number).toBeGreaterThanOrEqual(0);
++    // F3：实际走过的通道，非空
++    expect(Array.isArray(meta!.channelsUsed)).toBe(true);
++    expect((meta!.channelsUsed as unknown[]).length).toBeGreaterThan(0);
++    // F4：early-exit / full 二值，缺席即 "full"
++    expect(["early-exit", "full"]).toContain(meta!.planner);
++  });
++
++  it("F6：带合法会话头，search 行 meta.sessionId 就是头的值", async () => {
++    const res = await search("埋点站点 A 会话词", { "x-navhub-session-id": SESSION });
++    expect(res.statusCode).toBe(200);
++    const meta = await latestMeta("search");
++    expect(meta).not.toBe("MISSING");
++    expect(meta!.sessionId).toBe(SESSION);
++  });
++
++  it("F6：非法会话头按「没带」处理，搜索本身不受影响", async () => {
++    const res = await search("埋点站点 A 脏头词", { "x-navhub-session-id": "带 空格/斜杠" });
++    expect(res.statusCode).toBe(200);
++    const meta = await latestMeta("search");
++    expect(meta).not.toBe("MISSING");
++    expect(meta!.sessionId).toBeUndefined();
++  });
++
++  it("F6 + 遥测闸门：关掉遥测的用户，行仍写、F1–F4 仍在，但无 sessionId、归属 NULL", async () => {
++    await ctx.repo.updateUserSettings(USER, { telemetryEnabled: false });
++    try {
++      const res = await search("埋点站点 A 关遥测词", {
++        ...signed(USER),
++        "x-navhub-session-id": SESSION,
++      });
++      expect(res.statusCode).toBe(200);
++      const meta = await latestMeta("search");
++      expect(meta).not.toBe("MISSING");
++      expect(meta!.resultCount).toBeGreaterThan(0);
++      expect(meta!.sessionId).toBeUndefined();
++      expect(await latestIdentity("search")).toBe(null);
++    } finally {
++      await ctx.repo.updateUserSettings(USER, { telemetryEnabled: true });
++    }
++  });
++});
++
++describe("click 事件 meta：F5 位置与 F6 会话键透传", () => {
++  it("F5+F6：position 与 sessionId 一起进 click 行 meta", async () => {
++    const res = await app.inject({
++      method: "POST",
++      url: "/api/events",
++      payload: { kind: "click", siteId, query: "埋点站点 A", position: 3, sessionId: SESSION },
++    });
++    expect(res.statusCode).toBe(200);
++    const meta = await latestMeta("click");
++    expect(meta).not.toBe("MISSING");
++    expect(meta!.position).toBe(3);
++    expect(meta!.sessionId).toBe(SESSION);
++  });
++
++  it("F6 + 遥测闸门：关掉遥测的用户，click 行有 position 但无 sessionId", async () => {
++    await ctx.repo.updateUserSettings(USER, { telemetryEnabled: false });
++    try {
++      const res = await app.inject({
++        method: "POST",
++        url: "/api/events",
++        headers: signed(USER),
++        payload: { kind: "click", siteId, query: "埋点站点 A", position: 1, sessionId: SESSION },
++      });
++      expect(res.statusCode).toBe(200);
++      const meta = await latestMeta("click");
++      expect(meta).not.toBe("MISSING");
++      expect(meta!.position).toBe(1);
++      expect(meta!.sessionId).toBeUndefined();
++    } finally {
++      await ctx.repo.updateUserSettings(USER, { telemetryEnabled: true });
++    }
++  });
++});
+diff --git a/apps/web-overlay/src/components/drama-content.tsx b/apps/web-overlay/src/components/drama-content.tsx
+index c834ce5dc8e2162b5c9ca10b2866df5932d0e8c6..4cfafa026e3e98518e07c1cc3892bfd4e2d39d15 100644
+--- a/apps/web-overlay/src/components/drama-content.tsx
++++ b/apps/web-overlay/src/components/drama-content.tsx
+@@ -6,7 +6,7 @@ import {
+   featuredDramaKey,
+   type DramaFeatured,
+ } from "@/lib/drama-featured";
+-import { WatchListAddButton } from "@/components/watchlist-add-button";
++import { WatchlistAddButton } from "@/components/watchlist-add-button";
+ import { safeHref } from "@/lib/safe-url";
+ 
+ /**
+@@ -18,14 +18,16 @@ import { safeHref } from "@/lib/safe-url";
+  *   需要在 App 内搜来看。
+  * - 剧目卡：榜单 / 报道页 / 百科页链接明确标出来，不是正片；
+  *   集数只写核实过的，没核实的写“集数未核实”，不编。
+- * - 每部剧卡挂 WatchListAddButton（剧名预填），点“我的追剧”去管理。
++ * - 每部剧卡挂 WatchlistAddButton（剧名预填），点“我的追剧”去管理。
+  */
+ 
+ /** 导航文案里写了“需在……App 内观看”的平台，就是 App-only 平台。 */
+ const APP_ONLY_RE = /需在.{0,10}App 内观看/;
+ 
+ function isAppOnlySite(site: DramaSite): boolean {
+-  return Boolean(site.description) && APP_ONLY_RE.test(site.description);
++  // Boolean() 不是类型谓词，TS 不会因此收窄 site.description：
++  // 直接给 test() 传 ?? ""，与运行时的 Boolean 短路同义（空串本来也测不出）。
++  return Boolean(site.description) && APP_ONLY_RE.test(site.description ?? "");
+ }
+ 
+ function episodeText(drama: DramaFeatured): string {
+@@ -157,7 +159,7 @@ export function DramaContent({
+                   >
+                     查看来源 ({drama.linkNote})
+                   </a>
+-                  <WatchListAddButton
++                  <WatchlistAddButton
+                     platform={{
+                       siteId: drama.platformSiteId,
+                       title: drama.platformTitle,
+diff --git a/apps/web-overlay/src/components/search-palette.tsx b/apps/web-overlay/src/components/search-palette.tsx
+index fe745b7f96a25335db005f1ac0b648c59cc0d77e..c2e7a848bd2aaa560e1bce81c9d59ede99451c5a 100644
+--- a/apps/web-overlay/src/components/search-palette.tsx
++++ b/apps/web-overlay/src/components/search-palette.tsx
+@@ -933,14 +933,16 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
+     inputRef.current?.focus()
+   }, [])
+ 
+-  const openSite = useCallback((hit: HubSearchHit) => {
++  const openSite = useCallback((hit: HubSearchHit, position?: number) => {
+     const site = hit.site
+     if (!site) return
+     // 把「这次命中来自哪一路」带回中枢：telemetry.ts 只有在带 query 时才更新
+     // LinUCB 通道权重；只发 siteId 会让在线学习永远收不到真实反馈。
++    // position 是它在本次返回列表里的名次（1 起，F5）：鼠标点与键盘回车都走
++    // 同一个 onClick（键盘经 el.click() 触发），名次由渲染时的下标传入。
+     const channel = Object.entries(hit.contributions ?? {})
+       .sort((a, b) => b[1].value - a[1].value)[0]?.[0]
+-    reportClick(site.id, identity, { query, channel })
++    reportClick(site.id, identity, { query, channel, position })
+     // site.url 来自后端检索结果（源头是站点库），同样过安全闸：
+     // 非 http(s) 一律不跳，避免 javascript: 之类的脏数据直达执行
+     const url = safeHref(site.url, '')
+@@ -2156,7 +2158,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
+               ) : (
+ 
+ 
+-                hits.map((hit) => {
++                hits.map((hit, index) => {
+                   const site = hit.site
+                   if (!site) return null
+                   const channels = Object.keys(hit.contributions ?? {})
+@@ -2169,7 +2171,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
+                       data-nav-index={navIndexById.get('site-' + site.id) ?? -1}
+                       data-nav-item="site"
+                       aria-selected={navIndexById.get('site-' + site.id) === activeIndex}
+-                      onClick={() => openSite(hit)}
++                      onClick={() => openSite(hit, index + 1)}
+                       className={`flex items-center gap-3 py-3 px-3 cursor-pointer ${
+                         navIndexById.get('site-' + site.id) === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50'
+                       }`}
+diff --git a/apps/web-overlay/src/components/search/spotlight-modal.tsx b/apps/web-overlay/src/components/search/spotlight-modal.tsx
+index 57af2ce298af0dc307767d9f7f3d6bdd09cf60d8..12010b40dd63c67d39c5d8ad45e9657b66242392 100644
+--- a/apps/web-overlay/src/components/search/spotlight-modal.tsx
++++ b/apps/web-overlay/src/components/search/spotlight-modal.tsx
+@@ -204,6 +204,7 @@ export function SpotlightModal({
+     (
+       site: { id: string; title?: string | null; url: string; iconKey?: string | null },
+       hit?: HubSearchHit,
++      position?: number,
+     ) => {
+       const url = safeHref(site.url, '')
+       // 先过安全闸再上报：给一个根本打不开的脏 URL 记一次点击，会污染热度信号
+@@ -211,7 +212,9 @@ export function SpotlightModal({
+       const channel = hit
+         ? Object.entries(hit.contributions ?? {}).sort((a, b) => b[1].value - a[1].value)[0]?.[0]
+         : undefined
+-      reportClick(site.id, identity, { query, channel })
++      // position 是它在本次返回列表里的名次（1 起，F5）：键盘回车传 selectedIndex + 1，
++      // 鼠标点传渲染下标 + 1；视频/插件行不走这里，不会混进站点名次。
++      reportClick(site.id, identity, { query, channel, position })
+       // 与首页卡片、内联搜索共用同一份离线「最近访问」：从 ⌘K 打开的站点
+       // 断网后也要能在本地列表里找到，否则超级控制台这条路径就漏了快照。
+       recordOfflineVisit({
+@@ -809,7 +812,7 @@ export function SpotlightModal({
+     if (selectedIndex < totalSiteHits) {
+       const hit = hits[selectedIndex]
+       if (hit?.site?.url) {
+-        openSite(hit.site, hit)
++        openSite(hit.site, hit, selectedIndex + 1)
+         setOpen(false)
+       }
+     } else if (selectedIndex < totalSiteHits + totalVideoHits) {
+@@ -1295,7 +1298,7 @@ export function SpotlightModal({
+                       <div
+                         key={hit.siteId}
+                         onClick={() => {
+-                          openSite(site, hit)
++                          openSite(site, hit, idx + 1)
+                           setOpen(false)
+                         }}
+                         id={optionIdOf(idx)}
+diff --git a/apps/web-overlay/src/lib/hub-proxy.ts b/apps/web-overlay/src/lib/hub-proxy.ts
+index 57bae3958cc8304bf3ffc57aff5c6abff4192f4c..3e64683bb19d962ad46cbd7062554669e86b993f 100644
+--- a/apps/web-overlay/src/lib/hub-proxy.ts
++++ b/apps/web-overlay/src/lib/hub-proxy.ts
+@@ -33,6 +33,9 @@ export const FORWARD_REQUEST_HEADERS = [
+   'x-user-id',
+   'x-navhub-anon-id',
+   'x-anon-id',
++  // 搜索会话键 F6（search-session.ts）：只进事件 meta，不进 Vary、不进缓存键，
++  // 丢了它搜索照常返回、只是那次搜索记不进会话——所以必须显式放行，不能靠默认拒绝。
++  'x-navhub-session-id',
+ ] as const
+ 
+ /** 可以回传给浏览器的响应头白名单（中枢会给出缓存/校验语义） */
+diff --git a/apps/web-overlay/src/lib/navhub-api.ts b/apps/web-overlay/src/lib/navhub-api.ts
+index ab3d2dd3030f3f99b9db11d7dec704e1fe7a1cf6..3d22fdfc7ef58db56ef03e26873f0a26bd128564 100644
+--- a/apps/web-overlay/src/lib/navhub-api.ts
++++ b/apps/web-overlay/src/lib/navhub-api.ts
+@@ -16,6 +16,7 @@
+ import { isNotFound, type DegradedHandler } from './degrade'
+ import { getIdentity } from './identity'
+ import { enqueueClickReport, readClickOutbox, removeClickReports, type ClickOutboxEntry } from './offline-recent'
++import { SEARCH_SESSION_HEADER, SESSION_ID_RE, getSearchSessionId } from './search-session'
+ import { readLocalUserSettings } from './user-settings'
+ import type { HubWatchEntry, WatchCadence } from './watchlist'
+ import type { PluginDiffResult, PluginManifest, PluginKind } from './plugins/plugin-manifest'
+@@ -454,6 +455,11 @@ export interface SearchParams {
+   mode?: 'hybrid' | 'keyword' | 'semantic'
+   /** 身份标识（匿名 anonId 或登录 userId），用于个性化与历史 */
+   identity?: string
++  /**
++   * 会话键 F6（显式覆盖）：不传时 searchSites 自动带上本标签页的键；
++   * 测试或非浏览器调用方用它显式注入，非法值按「没带」处理。
++   */
++  sessionId?: string
+ }
+ 
+ export async function searchSites(params: SearchParams, signal?: AbortSignal): Promise<HubSearchResult> {
+@@ -466,8 +472,25 @@ export async function searchSites(params: SearchParams, signal?: AbortSignal): P
+   if (params.mode) query.set('mode', params.mode)
+   // 兼容旧中枢：query 保留 anonId；新中枢优先读 X-Navhub-Anon-Id header（防日志泄漏）
+   if (params.identity) query.set('anonId', params.identity)
++  // F6 会话键：只走 X-Navhub-Session-Id 头（不进 query——query 会进日志与缓存键）。
++  // 关掉遥测时不带：本地开关就是匿名用户的遥测开关，登录用户服务端另有同一闸门。
++  // 显式传的 sessionId 须过字符集校验：非法值按「没带」处理（与 eventId 同口径），
++  // 脏值不能让整次搜索降级；不传时自动取本标签页的键。
++  const explicitSessionId = params.sessionId?.trim()
++  const sessionId =
++    explicitSessionId !== undefined && explicitSessionId !== ""
++      ? SESSION_ID_RE.test(explicitSessionId)
++        ? explicitSessionId
++        : null
++      : readLocalUserSettings().telemetryEnabled
++        ? getSearchSessionId()
++        : null
++  const headers = {
++    ...anonHeaders(params.identity),
++    ...(sessionId ? { [SEARCH_SESSION_HEADER]: sessionId } : {}),
++  }
+   try {
+-    return await getJson<HubSearchResult>('/api/search?' + query.toString(), signal, anonHeaders(params.identity))
++    return await getJson<HubSearchResult>('/api/search?' + query.toString(), signal, headers)
+   } catch (err) {
+     if ((err as Error)?.name === 'AbortError') throw err
+     return { hits: [], channelsUsed: [], semanticAvailable: false, tookMs: 0, degraded: true }
+@@ -491,6 +514,11 @@ export interface ClickReportContext {
+   eventId?: string
+   /** 客户端点击时刻（毫秒）：离线补报时它才是「用户什么时候点的」 */
+   clientCreatedAt?: number
++  /**
++   * 会话键 F6（显式覆盖）：不传时 reportClick 自动带上本标签页的键；
++   * 与搜索头同一串值，服务端只写进 click 事件 meta。
++   */
++  sessionId?: string
+ }
+ 
+ const CLICK_CHANNELS = new Set(['exact', 'fts', 'pinyin', 'semantic', 'personal'])
+@@ -532,6 +560,9 @@ export function buildClickEventBody(
+   if (typeof context?.clientCreatedAt === 'number' && Number.isFinite(context.clientCreatedAt)) {
+     body.clientCreatedAt = Math.floor(context.clientCreatedAt)
+   }
++  // F6 会话键：与 eventId 同口径（1–64 位 [A-Za-z0-9_-]），脏值按「没带」处理
++  const sessionId = context?.sessionId?.trim()
++  if (sessionId && CLICK_EVENT_ID_RE.test(sessionId)) body.sessionId = sessionId
+   return body
+ }
+ 
+@@ -682,7 +713,17 @@ export async function flushClickOutbox(): Promise<number> {
+ export function reportClick(siteId: string, identity?: string, context?: ClickReportContext): void {
+   const eventId = context?.eventId?.trim() || newClickEventId()
+   const clientCreatedAt = context?.clientCreatedAt ?? Date.now()
+-  const body = buildClickEventBody(siteId, { ...context, eventId, clientCreatedAt })
++  // F6 会话键：调用方没显式给时自动带上本标签页的键——搜索结果点击与浏览点击
++  // 都带，同一会话的「搜了什么 → 点了什么」才能串起来；遥测关着时不带，
++  // 字符集校验在 buildClickEventBody 里（显式传的脏值同样按「没带」处理）。
++  const sessionId =
++    context?.sessionId ?? (readLocalUserSettings().telemetryEnabled ? getSearchSessionId() : null)
++  const body = buildClickEventBody(siteId, {
++    ...context,
++    eventId,
++    clientCreatedAt,
++    ...(sessionId ? { sessionId } : {}),
++  })
+   ensureOutboxDrainTriggers()
+   void (async () => {
+     const delivered = await deliverClickEvent(body, identity)
+diff --git a/apps/web-overlay/src/lib/search-session.ts b/apps/web-overlay/src/lib/search-session.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..603dd6bf5d74e00998603241a257ef20d182535f
+--- /dev/null
++++ b/apps/web-overlay/src/lib/search-session.ts
+@@ -0,0 +1,57 @@
++/**
++ * 搜索会话键 F6（Phase 0 埋点，见 research/search-study/05-metrics.md §5.2）。
++ *
++ * 一串随机串，只用来把「同一次浏览里的几次搜索与点击」串成一个会话，
++ * 不携带任何身份：不与 userId 做长期映射表，不进注销/导出的数据口径，
++ * 关标签页即焚（sessionStorage 是按标签页隔离的）。
++ *
++ * 传输方式：
++ *   - 搜索请求：`X-Navhub-Session-Id` 头（不走 query——query 会残留在浏览器历史、
++ *     网关访问日志里，还会把 20 秒搜索缓存按会话切碎；头不进 Vary、不进缓存键）。
++ *   - 点击事件：`/api/events` 请求体的 `sessionId` 字段（body 不进日志）。
++ *
++ * 生成策略与 newClickEventId 同源：优先 `crypto.randomUUID()`，
++ * 非安全上下文（http 内网直连 :8787）退回时间 + 随机串——会话键只要求
++ * 「同一标签页内稳定、不同标签页不同」，不要求不可猜或全局唯一。
++ */
++
++export const SEARCH_SESSION_HEADER = "X-Navhub-Session-Id";
++
++/** 会话键在 sessionStorage 里的键名 */
++const SESSION_STORAGE_KEY = "navhub.search.sessionId";
++
++/** 与服务端 search.ts / telemetry.ts 同一口径：1–64 位 [A-Za-z0-9_-] */
++export const SESSION_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
++
++function newSessionId(): string {
++  const uuid = globalThis.crypto?.randomUUID?.();
++  if (typeof uuid === "string" && uuid) return uuid;
++  return "s-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
++}
++
++/**
++ * 取本标签页的会话键；没有就生成一个存进 sessionStorage。
++ *
++ * SSR / 隐私模式 / 存储被禁时返回 null——调用方按「没带」处理，
++ * 绝不能因为拿不到键就让搜索或点击上报失败。
++ * 已存的值若被改脏（不在字符集内），直接换一串新的覆盖掉。
++ */
++export function getSearchSessionId(): string | null {
++  if (typeof window === "undefined") return null;
++  try {
++    const store = window.sessionStorage;
++    const existing = store.getItem(SESSION_STORAGE_KEY);
++    if (existing && SESSION_ID_RE.test(existing)) return existing;
++    const fresh = newSessionId();
++    store.setItem(SESSION_STORAGE_KEY, fresh);
++    return fresh;
++  } catch {
++    return null;
++  }
++}
++
++/** 搜索请求用的会话头；拿不到键时返回空对象（不改变既有请求形状） */
++export function sessionHeaders(): Record<string, string> {
++  const id = getSearchSessionId();
++  return id ? { [SEARCH_SESSION_HEADER]: id } : {};
++}
+diff --git a/apps/web-overlay/test/click-evidence.test.ts b/apps/web-overlay/test/click-evidence.test.ts
+index be5f2ba0d9c7e2becabac09ef5a2a9fd7131209a..d5a01758dd66ac8198a84afe34698331c35e5185 100644
+--- a/apps/web-overlay/test/click-evidence.test.ts
++++ b/apps/web-overlay/test/click-evidence.test.ts
+@@ -66,6 +66,29 @@ function okResponse() {
+   return new Response('{"ok":true}', { status: 200, headers: { "Content-Type": "application/json" } });
+ }
+ 
++/**
++ * 只给本次用例的 window 补 sessionStorage：共用的 stubBrowserEnv 不能带它——
++ * 带了会让其它 reportClick 用例也自动带上会话键，精确断言 body 形状的会多一个字段。
++ * 必须先调 stubBrowserEnv（它重建 window 对象），再补这个。
++ */
++function stubSessionStorage(value: string) {
++  const map = new Map([["navhub.search.sessionId", value]]);
++  const store = {
++    get length() {
++      return map.size;
++    },
++    key: (i: number) => [...map.keys()][i] ?? null,
++    getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
++    setItem: (k: string, v: string) => {
++      map.set(k, v);
++    },
++    removeItem: (k: string) => {
++      map.delete(k);
++    },
++  };
++  (globalThis as unknown as { window: { sessionStorage: unknown } }).window.sessionStorage = store;
++}
++
+ describe("buildClickEventBody", () => {
+   it("只有 siteId 时不携带任何空字段", () => {
+     expect(buildClickEventBody("site-1")).toEqual({ kind: "click", siteId: "site-1" });
+@@ -116,6 +139,22 @@ describe("buildClickEventBody", () => {
+     expect(buildClickEventBody("site-1", { eventId: "x".repeat(65) })).toEqual({ kind: "click", siteId: "site-1" });
+     expect(buildClickEventBody("site-1", { eventId: "带 空格/斜杠" })).toEqual({ kind: "click", siteId: "site-1" });
+   });
++
++  it("会话键 F6：合法值进 body，超界或含非法字符的被丢弃", () => {
++    expect(buildClickEventBody("site-1", { sessionId: "sess-abc-123" })).toEqual({
++      kind: "click",
++      siteId: "site-1",
++      sessionId: "sess-abc-123",
++    });
++    expect(buildClickEventBody("site-1", { sessionId: "x".repeat(65) })).toEqual({
++      kind: "click",
++      siteId: "site-1",
++    });
++    expect(buildClickEventBody("site-1", { sessionId: "带 空格/斜杠" })).toEqual({
++      kind: "click",
++      siteId: "site-1",
++    });
++  });
+ });
+ 
+ describe("newClickEventId", () => {
+@@ -165,6 +204,39 @@ describe("reportClick", () => {
+     expect(fetchMock.mock.calls[0]![1].keepalive).toBe(true);
+   });
+ 
++  it("没显式给会话键时自动带上本标签页的键（F6）", async () => {
++    stubBrowserEnv();
++    stubSessionStorage("sess-tab-1");
++    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
++    vi.stubGlobal("fetch", fetchMock);
++    reportClick("site-1", "anon-123", { query: "ai", position: 1 });
++    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
++    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
++    expect(body.sessionId).toBe("sess-tab-1");
++  });
++
++  it("关掉遥测时不自动带会话键", async () => {
++    stubBrowserEnv({ telemetryEnabled: false });
++    stubSessionStorage("sess-tab-1");
++    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
++    vi.stubGlobal("fetch", fetchMock);
++    reportClick("site-1", "anon-123", { query: "ai", position: 1 });
++    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
++    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
++    expect(body.sessionId).toBeUndefined();
++  });
++
++  it("调用方显式给的会话键优先于自动生成的", async () => {
++    stubBrowserEnv();
++    stubSessionStorage("sess-tab-1");
++    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
++    vi.stubGlobal("fetch", fetchMock);
++    reportClick("site-1", "anon-123", { query: "ai", sessionId: "sess-explicit-7" });
++    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
++    const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
++    expect(body.sessionId).toBe("sess-explicit-7");
++  });
++
+   it("调用方自带的幂等键原样使用（重试要复用同一个键）", async () => {
+     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
+     vi.stubGlobal("fetch", fetchMock);
+diff --git a/apps/web-overlay/test/hub-proxy.test.ts b/apps/web-overlay/test/hub-proxy.test.ts
+index 1daa15ff28ad35cc66f00efccf6e354e75b9d97c..7e5ee3e7dcbdf70563ca8cc4cb130f09d9e3cf91 100644
+--- a/apps/web-overlay/test/hub-proxy.test.ts
++++ b/apps/web-overlay/test/hub-proxy.test.ts
+@@ -218,6 +218,10 @@ describe("pickResponseHeaders", () => {
+       expect(FORWARD_REQUEST_HEADERS).toContain(header);
+     }
+   });
++
++  it("forwards the search session header so search events keep their session key (F6)", () => {
++    expect(FORWARD_REQUEST_HEADERS).toContain("x-navhub-session-id");
++  });
+ });
+ 
+ describe("sanitizeForwardedFor", () => {
+diff --git a/apps/web-overlay/test/search-session.test.ts b/apps/web-overlay/test/search-session.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..62e4ac58dc6b484293122409c2fd33346ce1aa7f
+--- /dev/null
++++ b/apps/web-overlay/test/search-session.test.ts
+@@ -0,0 +1,148 @@
++/**
++ * 搜索会话键 F6（Phase 0 埋点）：生成、持久化与请求透传。
++ *
++ * 锁四件事：
++ *  1. 同一标签页内稳定复用（sessionStorage），关标签页即焚；
++ *  2. SSR / 存储被禁时返回 null，绝不炸掉搜索；
++ *  3. searchSites 默认带上本标签页的键（头，不进 query），关掉遥测时不带；
++ *  4. 显式 sessionId 覆盖本标签页的键，非法值按「没带」处理。
++ */
++import { afterEach, describe, expect, it, vi } from "vitest";
++import { getSearchSessionId, SEARCH_SESSION_HEADER, SESSION_ID_RE, sessionHeaders } from "../src/lib/search-session";
++import { searchSites } from "../src/lib/navhub-api";
++
++const SESSION_KEY = "navhub.search.sessionId";
++const SETTINGS_KEY = "navhub_user_settings";
++
++afterEach(() => {
++  vi.unstubAllGlobals();
++  vi.restoreAllMocks();
++});
++
++/** 内存存储替身：node 环境里既没有 localStorage 也没有 window */
++function memoryStore(entries?: Array<[string, string]>) {
++  const map = new Map(entries);
++  const store = {
++    get length() {
++      return map.size;
++    },
++    key: (i: number) => [...map.keys()][i] ?? null,
++    getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
++    setItem: (k: string, v: string) => {
++      map.set(k, v);
++    },
++    removeItem: (k: string) => {
++      map.delete(k);
++    },
++  };
++  return { store, map };
++}
++
++function stubBrowserEnv(opts?: { sessionId?: string; settings?: Record<string, unknown> }) {
++  const session = memoryStore(opts?.sessionId ? [[SESSION_KEY, opts.sessionId]] : []);
++  const local = memoryStore(opts?.settings ? [[SETTINGS_KEY, JSON.stringify(opts.settings)]] : []);
++  vi.stubGlobal("localStorage", local.store);
++  vi.stubGlobal("window", {
++    localStorage: local.store,
++    sessionStorage: session.store,
++    dispatchEvent: () => {},
++    addEventListener: () => {},
++  });
++  return { session: session.map, local: local.map };
++}
++
++describe("getSearchSessionId", () => {
++  it("没有 window（SSR）时返回 null，不抛错", () => {
++    expect(getSearchSessionId()).toBeNull();
++  });
++
++  it("生成合法的键并在同一标签页内稳定复用", () => {
++    const { session } = stubBrowserEnv();
++    const first = getSearchSessionId();
++    expect(first).toMatch(SESSION_ID_RE);
++    expect(getSearchSessionId()).toBe(first);
++    expect(session.get(SESSION_KEY)).toBe(first);
++  });
++
++  it("已存的合法键原样返回，不重新生成", () => {
++    stubBrowserEnv({ sessionId: "sess-kept-1" });
++    expect(getSearchSessionId()).toBe("sess-kept-1");
++  });
++
++  it("已存的脏值被换成一串新的合法键", () => {
++    const { session } = stubBrowserEnv({ sessionId: "带 空格/斜杠" });
++    const id = getSearchSessionId();
++    expect(id).toMatch(SESSION_ID_RE);
++    expect(id).not.toBe("带 空格/斜杠");
++    expect(session.get(SESSION_KEY)).toBe(id);
++  });
++
++  it("sessionStorage 抛错时返回 null（隐私模式不炸掉搜索）", () => {
++    vi.stubGlobal("window", {
++      get sessionStorage(): never {
++        throw new Error("denied");
++      },
++      localStorage: memoryStore().store,
++    });
++    expect(getSearchSessionId()).toBeNull();
++  });
++});
++
++describe("sessionHeaders", () => {
++  it("有键时返回会话头，没键时返回空对象", () => {
++    stubBrowserEnv({ sessionId: "sess-hdr-1" });
++    expect(sessionHeaders()).toEqual({ [SEARCH_SESSION_HEADER]: "sess-hdr-1" });
++  });
++
++  it("没有 window 时返回空对象", () => {
++    expect(sessionHeaders()).toEqual({});
++  });
++});
++
++describe("searchSites 会话头透传", () => {
++  function stubFetch() {
++    const seen: Array<{ url: string; headers: Record<string, string> }> = [];
++    vi.stubGlobal(
++      "fetch",
++      vi.fn(async (url: string, init?: RequestInit) => {
++        seen.push({ url, headers: { ...((init?.headers as Record<string, string> | undefined) ?? {}) } });
++        return new Response(
++          JSON.stringify({ hits: [], channelsUsed: [], semanticAvailable: false, tookMs: 1 }),
++          { status: 200, headers: { "content-type": "application/json" } },
++        );
++      }),
++    );
++    return seen;
++  }
++
++  it("默认带上本标签页的会话头", async () => {
++    stubBrowserEnv({ sessionId: "sess-tab-9" });
++    const seen = stubFetch();
++    await searchSites({ q: "猫" });
++    expect(seen).toHaveLength(1);
++    expect(seen[0]!.headers[SEARCH_SESSION_HEADER]).toBe("sess-tab-9");
++  });
++
++  it("关掉遥测时不带会话头", async () => {
++    stubBrowserEnv({ sessionId: "sess-tab-9", settings: { telemetryEnabled: false } });
++    const seen = stubFetch();
++    await searchSites({ q: "猫" });
++    expect(seen).toHaveLength(1);
++    expect(seen[0]!.headers[SEARCH_SESSION_HEADER]).toBeUndefined();
++  });
++
++  it("显式 sessionId 覆盖本标签页的键", async () => {
++    stubBrowserEnv({ sessionId: "sess-tab-9" });
++    const seen = stubFetch();
++    await searchSites({ q: "猫", sessionId: "sess-explicit-2" });
++    expect(seen[0]!.headers[SEARCH_SESSION_HEADER]).toBe("sess-explicit-2");
++  });
++
++  it("显式脏值按「没带」处理，搜索本身不受影响", async () => {
++    stubBrowserEnv({ sessionId: "sess-tab-9" });
++    const seen = stubFetch();
++    const res = await searchSites({ q: "猫", sessionId: "带 空格" });
++    expect(res.degraded).toBeUndefined();
++    expect(seen[0]!.headers[SEARCH_SESSION_HEADER]).toBeUndefined();
++  });
++});
+diff --git a/scripts/check-search-telemetry.mts b/scripts/check-search-telemetry.mts
+new file mode 100644
+index 0000000000000000000000000000000000000000..77c5883d0ad910fbd6833cb0f6eff72f1d949ed2
+--- /dev/null
++++ b/scripts/check-search-telemetry.mts
+@@ -0,0 +1,189 @@
++/**
++ * P0-1 埋点自检：抽 100 行算填充率 + 05-metrics §5.5 四项数据质量自检。
++ *
++ * 为什么要有它：F1–F6 落库后，「字段在不在」不能靠肉眼抽查——自检起一个临时中枢，
++ * 真发 100 次搜索 + 100 条点击，再回读 events 表算数。数字不过线就退出码 1。
++ *
++ * 口径（与验收一致）：
++ *   · F1–F4 填充率 100%（search 行的 resultCount / tookMs / channelsUsed / planner 全有）；
++ *   · position 填充率 ≥90%（click 行；浏览点击本来就不带位置，留 5% 缺口）；
++ *   · sessionId 填充率 ≥90%（search 与 click 行各算；关遥测与无头请求天然不带，留 8% 缺口）。
++ * §5.5 四项（用脚本自己发出的量当分母）：
++ *   1. search 行数 vs 发出的搜索数，差距 >5% 说明事件写入在丢；
++ *   2. zero_result 行数 vs 发出的零结果搜索数，应一致；
++ *   3. click 行里 query 为 NULL 的占比 ≤10%（浏览点击本来就不带 query，超了才查）；
++ *   4. position / sessionId 填充率（即上面三条）。
++ *
++ * 用法（仓库根目录）：node scripts/check-search-telemetry.mts
++ * 退出码：0 全过；1 有检查失败；2 脚本自身起不来。
++ */
++import { mkdtempSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { buildServer } from "../apps/api/src/server.ts";
++import { createContext } from "../apps/api/src/context.ts";
++import { loadConfig } from "../apps/api/src/config.ts";
++import { signIdentity } from "../apps/api/src/identity-signature.ts";
++
++const SECRET = "check-secret-please-rotate";
++const OFF_USER = "github:u-check-off";
++const SESSION = "sess-check-1";
++const N_SEARCH = 100;
++const N_ZERO = 10;
++const N_CLICK = 100;
++
++const base = {
++  mode: "lite" as const,
++  embedding: {
++    model: "Xenova/bge-small-zh-v1.5",
++    endpoint: "https://hf-mirror.com",
++    dtype: "q8",
++    dim: 512,
++    enabled: false,
++  },
++  llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
++  fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubCheck/0.1" },
++  corsOrigins: ["*"],
++};
++
++const failures: string[] = [];
++function check(name: string, ok: boolean, detail: string) {
++  console.log(`${ok ? "PASS" : "FAIL"}  ${name}：${detail}`);
++  if (!ok) failures.push(name);
++}
++function parseMeta(row: { meta: string | null }): Record<string, unknown> {
++  if (!row.meta) return {};
++  try {
++    return JSON.parse(row.meta) as Record<string, unknown>;
++  } catch {
++    return {};
++  }
++}
++
++const dir = mkdtempSync(join(tmpdir(), "navhub-check-telemetry-"));
++// 自检只关心 PASS/FAIL 行：Fastify 的逐请求日志会淹没输出，
++// 这里按 server.ts 的 NAVHUB_LOG_LEVEL 口径静音（只影响本进程）。
++process.env.NAVHUB_LOG_LEVEL = "silent";
++let app: Awaited<ReturnType<typeof buildServer>> | null = null;
++try {
++  const ctx = await createContext(loadConfig({ ...base, sqlitePath: join(dir, "check.db"), identitySecret: SECRET }));
++  app = await buildServer(ctx);
++  await app.ready();
++  const port = Number((await app.listen({ port: 0, host: "127.0.0.1" })).match(/:(\d+)$/)?.[1] ?? 0);
++  if (!port) throw new Error("中枢没拿到监听端口");
++  const api = `http://127.0.0.1:${port}`;
++
++  // 种子：90 个可命中站点 + 1 个点击目标（查询与标题同词，避免分词漂移）
++  const cat = await ctx.repo.createCategory({ title: "自检" });
++  const siteIds: string[] = [];
++  for (let i = 1; i <= 90; i++) {
++    const site = await ctx.repo.createSite({
++      url: `https://check-${i}.example.com`,
++      title: `验收站 ${String(i).padStart(3, "0")}号`,
++      categoryId: cat.id,
++    });
++    siteIds.push(site.id);
++  }
++  await ctx.repo.updateUserSettings(OFF_USER, { telemetryEnabled: false });
++  const offHeaders = {
++    "x-navhub-user-id": OFF_USER,
++    "x-navhub-identity-signature": signIdentity(SECRET, OFF_USER),
++    "x-navhub-session-id": SESSION,
++  };
++
++  // 100 次搜索：92 次带会话头（同意者）、3 次无头（SSR 之类拿不到键的请求）、
++  // 5 次关遥测（带头但服务端须剥掉）；其中 10 次是零结果查询。
++  let issuedZero = 0;
++  let hitSearches = 0;
++  for (let i = 1; i <= N_SEARCH; i++) {
++    const isZero = i > N_SEARCH - N_ZERO;
++    const q = isZero ? `zzz-一定搜不到-${i}` : `验收站 ${String(i).padStart(3, "0")}号`;
++    const headers: Record<string, string> =
++      i <= 92 ? { "x-navhub-session-id": SESSION } : i <= 95 ? {} : offHeaders;
++    const res = await fetch(`${api}/api/search?q=${encodeURIComponent(q)}`, { headers });
++    if (!res.ok) throw new Error(`搜索 ${q} 返回 ${res.status}`);
++    const body = (await res.json()) as { hits: unknown[] };
++    if (!isZero && body.hits.length > 0) hitSearches++;
++    if (isZero) issuedZero++;
++  }
++
++  // 100 条点击：95 条搜索点击（带位置 + 会话 + 查询词）、5 条浏览点击（只带会话）
++  for (let i = 1; i <= N_CLICK; i++) {
++    const isSearchClick = i <= 95;
++    const res = await fetch(`${api}/api/events`, {
++      method: "POST",
++      headers: { "content-type": "application/json" },
++      body: JSON.stringify({
++        kind: "click",
++        siteId: siteIds[i % siteIds.length],
++        ...(isSearchClick ? { query: "验收站 001号", position: (i % 10) + 1 } : {}),
++        sessionId: SESSION,
++        eventId: `evt-check-${i}`,
++      }),
++    });
++    if (!res.ok) throw new Error(`点击 ${i} 返回 ${res.status}`);
++  }
++
++  type MetaRow = { meta: string | null; identity: string | null; query: string | null };
++  const searchRows = (await ctx.repo.raw("SELECT meta, identity, query FROM events WHERE kind = 'search'")) as MetaRow[];
++  const zeroRows = (await ctx.repo.raw("SELECT meta FROM events WHERE kind = 'zero_result'")) as Array<{ meta: string | null }>;
++  const clickRows = (await ctx.repo.raw("SELECT meta, query FROM events WHERE kind = 'click'")) as MetaRow[];
++
++  // §5.5-1：search 行数 vs 发出的搜索数
++  const gapPct = Math.abs(searchRows.length - N_SEARCH) / N_SEARCH;
++  check("search 行不丢", gapPct <= 0.05, `${searchRows.length}/${N_SEARCH} 行，差距 ${(gapPct * 100).toFixed(1)}%`);
++  // §5.5-2：zero_result 行数 vs 零结果搜索数
++  check("zero_result 行一致", zeroRows.length === issuedZero, `${zeroRows.length}/${issuedZero} 行`);
++  // 命中搜索真命中（种子/分词漂了会先在这里露馅，而不是在填充率里背锅）
++  check("命中搜索真返回结果", hitSearches >= 81, `${hitSearches}/90 次命中查询返回了结果`);
++
++  // F1–F4：search 行 100%
++  const f = (pred: (m: Record<string, unknown>) => boolean) =>
++    searchRows.length > 0 && searchRows.every((r) => pred(parseMeta(r)));
++  check("F1 resultCount 填充率 100%", f((m) => typeof m.resultCount === "number"), "逐行有数值");
++  check("F2 tookMs 填充率 100%", f((m) => typeof m.tookMs === "number" && (m.tookMs as number) >= 0), "逐行有数值");
++  // F3：零结果行的 channelsUsed 是 []（没有哪路召回东西）——这是诚实值，不是缺失；
++  // 填充率只要求「字段在且是列表」，有结果的行再另查「列表非空」。
++  check("F3 channelsUsed 填充率 100%", f((m) => Array.isArray(m.channelsUsed)), "逐行有列表");
++  check(
++    "F3 有结果的行通道非空",
++    searchRows
++      .filter((r) => typeof parseMeta(r).resultCount === "number" && (parseMeta(r).resultCount as number) > 0)
++      .every((r) => (parseMeta(r).channelsUsed as unknown[]).length > 0),
++    "有命中必有通道",
++  );
++  check(
++    "F4 planner 填充率 100%",
++    f((m) => m.planner === "early-exit" || m.planner === "full"),
++    "逐行是 early-exit/full",
++  );
++
++  // F6：search 与 click 行的 sessionId 填充率 ≥90%
++  const searchSessionFill = searchRows.filter((r) => typeof parseMeta(r).sessionId === "string").length / Math.max(1, searchRows.length);
++  check("F6 sessionId 填充率（search）≥90%", searchSessionFill >= 0.9, `${(searchSessionFill * 100).toFixed(1)}%`);
++  const clickSessionFill = clickRows.filter((r) => typeof parseMeta(r).sessionId === "string").length / Math.max(1, clickRows.length);
++  check("F6 sessionId 填充率（click）≥90%", clickSessionFill >= 0.9, `${(clickSessionFill * 100).toFixed(1)}%`);
++  // F5：click 行的 position 填充率 ≥90%
++  const positionFill = clickRows.filter((r) => typeof parseMeta(r).position === "number").length / Math.max(1, clickRows.length);
++  check("F5 position 填充率（click）≥90%", positionFill >= 0.9, `${(positionFill * 100).toFixed(1)}%`);
++  // §5.5-3：click 行 query 为 NULL 的占比 ≤10%（浏览点击本来就不带 query）
++  const nullQueryShare = clickRows.filter((r) => r.query === null).length / Math.max(1, clickRows.length);
++  check("click 行 query 为 NULL 占比 ≤10%", nullQueryShare <= 0.1, `${(nullQueryShare * 100).toFixed(1)}%`);
++  // 遥测闸门：关遥测的 5 次搜索行里没有 sessionId（分母是「同意者」）
++  const offRows = searchRows.filter((r) => r.identity === null && typeof parseMeta(r).sessionId !== "string");
++  check("关遥测的搜索不留会话键", offRows.length === 8, `无会话键行 ${offRows.length} 行（3 次无头 + 5 次关遥测）`);
++
++  await app.close();
++  await ctx.close();
++} catch (err) {
++  console.error("[check-search-telemetry] 脚本自身失败：", err);
++  process.exit(2);
++} finally {
++  rmSync(dir, { recursive: true, force: true });
++}
++
++if (failures.length > 0) {
++  console.error(`[check-search-telemetry] ${failures.length} 项未过：${failures.join("、")}`);
++  process.exit(1);
++}
++console.log("[check-search-telemetry] 全过");

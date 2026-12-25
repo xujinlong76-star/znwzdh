@@ -225,11 +225,14 @@ function homeInitialSsrCategories(): number {
  * 初始分类每组（直属/子分类）进 flight 的站点上限（预览裁剪，
  * trimInitialCategory）。2026-12-23 实测：前 2 分类全量 1,912 站
  * 双份序列化占首页 HTML 2.0MB 的 79%，首屏每组只渲染 4–16 张。
- * 默认 16（=各展示模式预览上限，icon-wall 16/其余 ≤10；实测前 2
- * 分类 1,912 站裁到 783 站，flight 约省 59%）；展开/筛选/聚焦时按需取全量替换。
+ * 默认 16 时实测前 2 分类 1,912 站裁到 783 站，仍远超首屏渲染量
+ * （每组默认渲染 4 卡，2026-12-26 公网样本 flight 双份约 789KB、
+ * 每块 803 处 slug）。2026-12-26 改默认 6（4 卡+列数变化余量；
+ * icon-wall 等大预览模式/展开/筛选/聚焦走 partial 按需取全量替换，
+ * loadCategory 不短路）；env 设 16 可回滚旧行为。
  * 环境变量 NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP 可调；0=不裁剪。
  */
-const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;
+const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 6;
 
 function homeInitialItemsPerGroup(): number {
   const raw = process.env.NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP?.trim();

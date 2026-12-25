@@ -247,7 +247,7 @@ describe("trimInitialCategory：初始分类预览裁剪（2026-12-23 首页 2.0
   it("接线：page.tsx 裁剪初始分类，客户端 partial 不短路取数", () => {
     const page = overlayFile("src/app/page.tsx");
     expect(page).toContain("trimInitialCategory(cat, homeInitialItemsPerGroup())");
-    expect(page).toContain("const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;");
+    expect(page).toContain("const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 6;");
     const content = overlayFile("src/components/navigation-content.tsx");
     expect(content).toContain("isPartialCategory(loaded)");
     expect(content).toContain("onNeedFullCategory");

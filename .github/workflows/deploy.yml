@@ -141,6 +141,15 @@ jobs:
           base="$INPUT_BASE"
           if [ -z "$base" ] && [ "$EVENT_NAME" = "push" ]; then base="$PUSH_BEFORE"; fi
           if [ -z "$base" ]; then base="$VAR_BASE"; fi
+          base="$(printf '%s' "$base" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [ -n "$VAR_BASE" ] && [ "$base" != "$VAR_BASE" ] && [ "${#base}" -ge 7 ] && [ "${#base}" -lt 40 ]; then
+            case "$base" in *[!0-9a-f]*) ;; *)
+              case "$VAR_BASE" in "$base"*)
+                echo "::notice::base_sha（$base）为已确认基底 DEPLOY_BASE_SHA 的前缀，已展开为全 SHA $VAR_BASE"
+                base="$VAR_BASE" ;;
+              esac ;;
+            esac
+          fi
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
             base="$(git rev-parse HEAD~1)"
             echo "::warning::未给 base_sha 且无 DEPLOY_BASE_SHA 变量，计划暂以 HEAD~1 为基底（真部署会被基底门禁阻断）"

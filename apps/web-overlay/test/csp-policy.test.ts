@@ -51,11 +51,13 @@ describe('CSP nonce 策略构建', () => {
   it('nonce 模式保留 GA 精确域名（外链脚本靠精确域名放行）', () => {
     const csp = buildCspDirectives('n')
     expect(directive(csp, 'script-src')).toContain('https://www.googletagmanager.com')
+    expect(directive(csp, 'script-src')).toContain('https://zz.bdstatic.com')
   })
 
   it('无 nonce 时与构建期策略一致（unsafe-inline 过渡档）', () => {
     const csp = buildCspDirectives()
     expect(directive(csp, 'script-src')).toContain("'unsafe-inline'")
+    expect(directive(csp, 'script-src')).toContain('https://zz.bdstatic.com')
     expect(directive(csp, 'script-src')).not.toContain('strict-dynamic')
   })
 

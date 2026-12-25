@@ -108,8 +108,9 @@ describe('单28 零结果 → /submit 预填闭环', () => {
 describe('单28 搜索结果标题高亮不吞空格且正确省略号截断', () => {
   it('ResultRow / PluginSection 标题 Highlight 包裹于非 flex 的 truncate span 内', () => {
     const src = overlaySource('src/app/search/search-results.tsx')
+    const support = overlaySource('src/app/search/search-results-support.tsx')
     expect(src).toMatch(/<span className="truncate">\s*<Highlight text=\{(?:site\.title|displayTitle)\} query=\{q\} \/>\s*<\/span>/)
     expect(src).toContain("const displayTitle = lang === 'en' ? site.titleEn?.trim() || site.title : site.title")
-    expect(src).toMatch(/<span className="truncate">\s*<Highlight text=\{plugin\.name\} query=\{q\} \/>\s*<\/span>/)
+    expect(support).toMatch(/<span className="truncate">\s*<Highlight text=\{plugin\.name\} query=\{q\} \/>\s*<\/span>/)
   })
 })

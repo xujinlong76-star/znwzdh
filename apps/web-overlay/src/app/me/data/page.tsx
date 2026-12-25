@@ -77,7 +77,7 @@ import {
   Upload,
   Zap,
 } from 'lucide-react'
-import { readSessionRaw, removeSessionRaw, writeSessionRaw, writeSessionRawOrThrow } from '@/lib/browser-storage'
+import { readSessionRaw, removeSessionRaw, writeSessionRawOrThrow } from '@/lib/browser-storage'
 
 
 type ViewState = 'loading' | 'anonymous' | 'ready' | 'deleted' | 'error'

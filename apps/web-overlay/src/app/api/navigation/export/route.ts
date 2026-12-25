@@ -1,5 +1,4 @@
 import { apiInternalError } from '@/lib/api-error'
-import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContent } from '@/lib/github'
 

@@ -12,7 +12,6 @@ import {
 import {
   buildMarketplaceQuery,
   DEFAULT_MARKETPLACE_SORT,
-  marketplaceKindLabel,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
 import { projectMarketplaceCard, projectMarketplaceRankRow, type MarketplaceCard, type MarketplaceRankRow } from '@/lib/plugins/marketplace-card'

@@ -33,6 +33,8 @@ const EXACT_ALIASES: Record<string, string> = {
   '/signup': '/auth/signup',
   '/forgot-password': '/auth/forgot-password',
   '/auth/register': '/auth/signup',
+  // /auth/login 是 /auth/register 的镜像直觉名（2026-12-26 公网实测 404）
+  '/auth/login': '/auth/signin',
   '/preferences': '/me/settings',
   '/me/favorites': '/favorites',
   '/me/preferences': '/me/settings',

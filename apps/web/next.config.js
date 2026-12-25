@@ -356,6 +356,12 @@ const nextConfig = {
         destination: "/auth/signup",
         permanent: true,
       },
+      {
+        // /auth/login 是 /auth/register 的镜像直觉名（2026-12-26 公网实测 404）
+        source: "/auth/login",
+        destination: "/auth/signin",
+        permanent: true,
+      },
       // 直觉别名（2026-12-12 58q8 深测实测均 404）：访客按站内文案拼 URL
       // 必然撞墙。配置层永久跳到真实路由，不留 404；真实路由改名时同步
       // 改这里，守卫 test/public-alias-redirects.test.ts 盯着不丢。

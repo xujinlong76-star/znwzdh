@@ -411,7 +411,7 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
     homeHtml = await home.text();
     // 首页胶囊改版后旧分类默认折叠、section 不进 SSR；基线证据改为
     // 「胶囊区 + 传统分类折叠条大类数与基线一致」，旧 section 在场亦认。
-    const legacyCount = homeHtml.match(/传统分类浏览（(\d+) 个大类）/);
+    const legacyCount = homeHtml.match(/传统分类浏览（(?:<!-- -->)?(\d+)(?:<!-- -->)? 个大类）/);
     const baselineEvidence =
       homeHtml.includes(`id="${baseline.navigationItems[0].id}"`) ||
       (homeHtml.includes('data-testid="home-task-capsule-hub"') &&
@@ -427,7 +427,7 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
-  const finalLegacyCount = homeHtml.match(/传统分类浏览（(\d+) 个大类）/);
+  const finalLegacyCount = homeHtml.match(/传统分类浏览（(?:<!-- -->)?(\d+)(?:<!-- -->)? 个大类）/);
   expect(
     homeHtml.includes(`id="${baseline.navigationItems[0].id}"`) ||
       (homeHtml.includes('data-testid="home-task-capsule-hub"') &&
@@ -449,7 +449,7 @@ export async function ensureBaselineHome(req: APIRequestContext): Promise<void> 
   const html = await home.text();
   const sectionCount = (html.match(/id="reg-/g) || []).length;
   // 胶囊改版后旧分类折叠不进 SSR：胶囊区 + 折叠条大类数>=10 同为完整基线证据
-  const legacyCount = html.match(/传统分类浏览（(\d+) 个大类）/);
+  const legacyCount = html.match(/传统分类浏览（(?:<!-- -->)?(\d+)(?:<!-- -->)? 个大类）/);
   const capsuleBaseline =
     html.includes('data-testid="home-task-capsule-hub"') && legacyCount !== null && Number(legacyCount[1]) >= 10;
   const isBaseline =

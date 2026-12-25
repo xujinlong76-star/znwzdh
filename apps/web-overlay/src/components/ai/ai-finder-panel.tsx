@@ -342,7 +342,7 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
         <a
           href="https://so.qq.com"
           target="_blank"
-          rel="noopener noreferrer"
+          rel="nofollow noopener noreferrer"
           className="inline-flex min-h-10 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-3.5 text-sm font-medium text-primary transition-colors hover:border-primary"
         >
           元宝搜索 →

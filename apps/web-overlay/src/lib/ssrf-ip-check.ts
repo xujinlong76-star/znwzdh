@@ -26,7 +26,7 @@ function isBlockedIpv4(ip: string): boolean {
   return false
 }
 
-function ipv6ToBytes(input: string): Uint8Array | null {
+export function ipv6ToBytes(input: string): Uint8Array | null {
   let s = input.toLowerCase().split('%')[0] ?? ''
   if (!s || !s.includes(':')) return null
   if (s.includes('.')) {
@@ -62,16 +62,16 @@ function ipv6ToBytes(input: string): Uint8Array | null {
   return bytes
 }
 
-function allZero(bytes: Uint8Array, from: number, to: number): boolean {
+export function allZero(bytes: Uint8Array, from: number, to: number): boolean {
   for (let i = from; i < to; i++) if (bytes[i] !== 0) return false
   return true
 }
 
-function embeddedIpv4(bytes: Uint8Array): string {
+export function embeddedIpv4(bytes: Uint8Array): string {
   return [bytes[12], bytes[13], bytes[14], bytes[15]].join('.')
 }
 
-function isSpecialIpv6Bytes(b: Uint8Array): boolean {
+export function isSpecialIpv6Bytes(b: Uint8Array): boolean {
   if (b[0] === 0x5f && b[1] === 0x00) return true
   if (b[0] === 0x3f && b[1] === 0xff && (b[2]! & 0xf0) === 0x00) return true
   if (b[0] !== 0x20 || b[1] !== 0x01 || b[2]! > 0x01) return false

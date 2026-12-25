@@ -71,7 +71,7 @@ export function assertUrlShape(url: URL): void {
   }
 }
 
-import { isBlockedIp } from './ssrf-ip-check'
+import { allZero, embeddedIpv4, ipv6ToBytes, isBlockedIp, isSpecialIpv6Bytes } from './ssrf-ip-check'
 export { isBlockedIp }
 
 /**

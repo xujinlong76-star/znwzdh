@@ -1,7 +1,7 @@
 'use client'
 
 import { Box, DollarSign, Globe, Laptop, Sparkles, type LucideIcon } from 'lucide-react'
-import type { HealthCheckPoint } from '@/lib/navhub-api/types'
+import type { HealthCheckPoint } from '@/lib/navhub-api/collections'
 
 /** 分面图标与健康趋势折线（自 site-detail-view.tsx 拆分，行数棘轮治理）。 */
 export const FACET_ICONS: Record<string, LucideIcon> = {

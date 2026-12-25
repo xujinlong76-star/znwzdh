@@ -214,6 +214,11 @@ describe('sceneEntries', () => {
     expect(STATIC_PATHS).toContain('/marketplace/categories')
   })
 
+  it('静态清单含全部插件目录第 1 页（有意收录页不做 sitemap 孤儿，深分页仍 noindex）', () => {
+    expect(STATIC_PATHS).toContain('/marketplace/categories/all/1')
+    expect(STATIC_PATHS).not.toContain('/marketplace/categories/all/2')
+  })
+
   it('静态清单不再含已删除的 /exam 与 /algorithms', () => {
     expect(STATIC_PATHS).not.toContain('/exam')
     expect(STATIC_PATHS).not.toContain('/algorithms')

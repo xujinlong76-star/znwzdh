@@ -144,7 +144,10 @@ export default async function CategoryIndexPage() {
   return (
     <>
       <PageShell as="main" id="main-content" width="doc">
+        {/* 无达标分组态 metadata 为 noindex：可见面包屑保留，BreadcrumbList
+            同步关闭（与 generateMetadata 的 hasGroups 同一判定） */}
         <Breadcrumbs
+          jsonLd={groups.length > 0}
           items={[
             { label: '首页', path: '/' },
             { label: '分类总览', path: '/category' },

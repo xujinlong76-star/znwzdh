@@ -92,9 +92,12 @@
 - clipboard.ts 异常泄漏 textarea；#1411 现版失效（维护 16:28，#1411 已移出验收序）。
 - #1557 manifest 33/33 哈希重算通过（维护 10:28）；#1604 harness 5 类对抗用例（维护 14:28）；#1416 逻辑通过但须刷新基线（维护 15:28）。
 - collections 无上限核实属实，降级挂账，不单独开 PR。
-- fixall 17:47 登记：sitemap `core-` 缓存分档潜伏 bug 候选，未开单，待证实。
+- fixall 17:47 登记 sitemap `core-` 缓存分档潜伏 bug，已由 fixall 18:17 认领并开 PR #1656（head fdd894af85eb，2 文件，守卫 10/10 自证，等逐单验收）；维护线勿重复碰同一切片。
+- clipboard.ts:86-99 异常泄漏 textarea、video-seo.ts:652-663 escapeXml 不剥 C0 控制符（对照 feed.ts 已有正确实现）：2026-12-25 18:28 维护线⑧已证实（克隆形态+台账 main 复核互证，修复须 web/web-overlay 双份镜像），待队列下降打包一单，不单独开 PR。
 
 ## 增量日志
+
+- 2026-12-25 18:28 CST 每小时维护轮（十线）：main `3836373474ab604082278eaf15d5efac9b380a41` 未前移（六单合入点）；open PR 206（draft 71，最新 #1656 fixall sitemap core- 修复）、open issue 18、CodeQL 3（#359/#358 high、#252 medium）、dependabot 0、runner 0/4 全 offline。main head check-runs 7/7 completed：4 success、2 failure（重出文档生成物三件套、E2E desktop-chromium，均为基线红延续）、1 skipped（部署，skipped 不算通过）；CI workflow run 51765699997 pending 零 job，不算通过。线上串行复测：首页 200/529,057B 总 8.04s（较 17:28 的 36.16s 改善但仍慢）、health degraded 自报 7ba899c0 v1.6.0、sitemap.xml 500、feed.xml 503、robots 200 静态影子、apex 301→www。流量/收录无新数据源标无。增量修正四项：①阶段2 依赖订正——真部署只阻塞于阶段0（服务器/runner），剩余验收单不是部署前置，服务器解锁后先部署当前 main 复测、剩余单进下一批；②#1525 不提前关闭——#1491 未部署验证前它是同文件唯一现成回退路线，阶段2 复测通过后再提请关闭（线⑦实测 #1525 behind45、增量未被 main 吸收）；③剩余单实测 behind：#1601/#1604 各 13、#1557 15、#1525 45、#1452 77、#1416/#1415 各 93，七单均 mergeable/blocked、增量均未过期；runner 恢复后建议先刷新重跑 #1601（纯删未用变量、清基线红减噪）→#1604，#1557 改事件触发（部署窗口确定后再生→合→立即部署），#1452 在 runner 恢复时跳队评估、#1415 与百度密钥入 Secret 绑定；④新增 #1645–#1656 中仅 #1652 触 high（workflows+docker+鉴权面，262 文件），排除自动合并，#553/#690 不动。本轮不新开 PR（线⑩反方：瓶颈在验收→部署，队列 206），只更新本文件既有 #1599 分支。下一项：用户服务器/runner 解锁后部署 main 复测，或逐单验收 #1601/#1604 起。阻塞在：用户（服务器+runner+验收）。
 
 - 2026-12-25 18:28 CST 轮次224（六单合并后首个战略轮）：main 未前移（38363734）、open PR 198→206、open issue 18、runner 0/4 全 offline、main checks 4 success/2 failure（Regen、E2E desktop）/1 skipped（部署 job skipped 实证未部署）、CI pending。线上首页单样本总 2.94s（17:28 为 36.16s 慢体流，旧构建下恢复、原因未证，不改未部署口径）、health degraded 7ba899c0、sitemap 500、feed 503、robots 静态影子未变。增量=①剩余验收单 behind 精确刷新（#1416 93/#1604 13/#1452 77/#1557 15/#1415 93/#1601 13/#1525 45）；②#1656（behind0）入 sitemap 族验收位（#1604 后，不插队）；③#1652 集成巨单（262 文件、碰 deploy.yml）标 high 防插队。REA/克隆无新证据缺口、不过价值门，不查；P0 五簇不改序；tool-facts 无新到期（Vidu 12-28 条件式不变）。无新切片、无新 PR，方案更新推 #1599 既有分支。下一项：阶段0 用户解锁（服务器/runner）后真部署复测，或剩余单逐单验收。阻塞在：用户（服务器+runner+验收）。
 

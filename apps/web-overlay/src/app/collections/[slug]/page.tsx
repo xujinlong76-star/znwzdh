@@ -141,6 +141,10 @@ export default async function CollectionDetailPage({ params }: { params: Promise
   const ok = probe.status === 'ok'
   const collection = ok ? probe.data.collection : null
   const sites = ok ? (probe.data.sites ?? []) : []
+  // 与 generateMetadata 同公式：空合集已 noindex,follow，正文
+  // BreadcrumbList/ItemList JSON-LD 同步关闭，不给空壳背书；
+  // 可见面包屑保留。补站后下一 revalidate 周期自动恢复。
+  const indexable = ok && sites.length > 0
   const origin = configuredSiteOrigin()
   const name = collection?.title ?? safeSlug
 
@@ -148,14 +152,14 @@ export default async function CollectionDetailPage({ params }: { params: Promise
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
         <Breadcrumbs
-          jsonLd={ok}
+          jsonLd={indexable}
           items={[
             { label: '首页', path: '/' },
             { label: '合集', path: '/collections' },
             { label: name, path: `/collections/${encodeURIComponent(safeSlug)}` },
           ]}
         />
-        {origin && ok ? (
+        {origin && indexable ? (
           <JsonLd
             data={itemListLd(
               origin,

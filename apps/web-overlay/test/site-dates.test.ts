@@ -68,4 +68,15 @@ describe('formatArchiveDay', () => {
     // 超出 Date 可表示范围（>8.64e15）toLocaleDateString 抛 RangeError，整行省略不崩页
     expect(formatArchiveDay(9e15)).toBeNull()
   })
+  it('秒级契约时间戳先归一，不渲染成 1970 年', () => {
+    const sec = Math.floor(UPDATED / 1000)
+    expect(formatArchiveDay(sec)).toBe(formatArchiveDay(UPDATED))
+    expect(formatArchiveDay(sec)).not.toContain('1970')
+  })
+  it('传 nowMs 时未来超 24h 容忍窗省略，与 JSON-LD 同口径', () => {
+    expect(formatArchiveDay(NOW + 48 * 3600 * 1000, NOW)).toBeNull()
+    expect(formatArchiveDay(Math.floor((NOW + 48 * 3600 * 1000) / 1000), NOW)).toBeNull()
+    expect(formatArchiveDay(NOW + 12 * 3600 * 1000, NOW)).not.toBeNull()
+    expect(formatArchiveDay(UPDATED, Number.NaN)).toBeNull()
+  })
 })

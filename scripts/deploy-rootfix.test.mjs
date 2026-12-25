@@ -56,7 +56,7 @@ function runBashFile(dir, name, content, env = {}, cwd = ROOT) {
   return spawnSync(BASH, [sh], {
     cwd,
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: process.platform === 'win32' ? 120_000 : 60_000,
     env: { ...process.env, ...env },
   });
 }

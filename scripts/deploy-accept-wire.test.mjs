@@ -117,7 +117,7 @@ ${verifyRun}
   const res = spawnSync(BASH, [shPath], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: process.platform === 'win32' ? 120_000 : 60_000,
     env: {
       ...process.env,
       APP_VERSION,
@@ -221,7 +221,7 @@ echo "verify_local exit=$?"
   writeFileSync(shPath, harness, 'utf8');
   const res = spawnSync(BASH, [shPath], {
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout: process.platform === 'win32' ? 120_000 : 60_000,
     env: { ...process.env, SCENARIO_FILE: cfgPath },
   });
   return { status: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}` };

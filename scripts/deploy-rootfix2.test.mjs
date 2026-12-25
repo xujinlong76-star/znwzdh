@@ -152,7 +152,7 @@ process.exit(rc);
     return spawnSync(BASH, [wrapper], {
       cwd: dir,
       encoding: 'utf8',
-      timeout: 30_000,
+      timeout: process.platform === 'win32' ? 150_000 : 30_000,
       env: {
         ...process.env,
         DEPLOY_READY_TIMEOUT_SEC: '2',

@@ -28,9 +28,13 @@ export async function GET(
   if (!/^[a-zA-Z0-9]{1,32}$/.test(code)) return invalid
 
   try {
+    // 有界超时与 lib/server/hub.ts 的 DEFAULT_READ_TIMEOUT_MS 对齐：中枢
+    // TCP 连上但不回包时，无 signal 的 fetch 会一直挂着，下面的 catch
+    // 兜底永远触发不了，分享流量只能等底层连接默认超时（分钟级）。
     const res = await fetch(`${HUB_BASE}/api/shortlinks/${encodeURIComponent(code)}`, {
       cache: 'no-store',
       headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
     })
     if (!res.ok) return invalid
     const data = (await res.json()) as { target?: unknown }

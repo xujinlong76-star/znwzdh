@@ -33,6 +33,11 @@
  *     删除名单，保留）。
  *     核实方法：全仓 grep 引用 + check-dead-modules --json 的 stale 列表 + 引用方均为
  *     框架入口 page（非死模块）且 import 均有真实 JSX/调用使用；文件本身保留，只移出基线。
+ *     2026-12-24 基线清理：移出 5 项 stale 条目（BASELINE 17→12，与当前候选 12 对齐）——
+ *     quick-access-tray.tsx / home-hero-deck.tsx / home-today-more.tsx / speed-dial-dock.tsx
+ *     四文件已删除、条目成孤儿（后三者亦是「尚无结论」警告来源）；navhub-api.ts 已获
+ *     src 真实引用（lib/plugins/plugin-runtime-reconcile.ts 动态 import '@/lib/navhub-api'），
+ *     不再是 0 引用候选。对应 BASELINE_NOTES 条目同步移除。
  *
  * 用法：node scripts/check-dead-modules.mjs [--json] [--update]
  * 退出码：0 通过；1 出现新增 0 引用候选；2 形状错误（目录缺失 / 参数非法）。
@@ -53,7 +58,6 @@ const UNKNOWN = argv.filter((a) => a !== "--json" && a !== "--update");
 
 /** 首次实测（2026-11-06）登记的 0 引用候选；新增项才判红。 */
 let BASELINE = [
-  "apps/web-overlay/src/components/quick-access-tray.tsx",
   "apps/web-overlay/src/components/ui/search-input.tsx",
   "apps/web-overlay/src/lib/session.ts",
   // 2026-12-11：video-opaque-sandbox 的两个 src 引用者（video-code-sandbox-runtime、
@@ -63,15 +67,8 @@ let BASELINE = [
   "apps/web-overlay/src/lib/video-opaque-sandbox.ts",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx",
   "apps/web-overlay/src/registry/new-york/ui/input-otp.tsx",
-  // --- 2026-11-21 首屏胶囊行重构后的登记（HomeCapsuleRow 接管渲染位置）---
-  // 上游把「工作区胶囊行 + 运营胶囊行」合并成 HomeCapsuleRow 之后，
-  // 下列组件失去了 src 内的渲染引用者，但**多数仍被测试直接 import**
-  // （属于门禁盲区 C：守卫测试按源码路径 import，删了测试先红）。
-  // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
-  // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
-  "apps/web-overlay/src/components/home-hero-deck.tsx",
-  "apps/web-overlay/src/components/home-today-more.tsx",
-  "apps/web-overlay/src/components/speed-dial-dock.tsx",
+  // 2026-11-21 首屏胶囊行重构登记的 home-hero-deck / home-today-more /
+  // speed-dial-dock 三组件文件已删除，条目于 2026-12-24 基线清理移出（见文件头）。
   // --- 2026-11-24 仓库合并（2aa451fe）后的登记（远程 favorites 架构接管渲染位置）---
   // 同批登记的另六项（favorites-quickstart、useFavoritesSyncBridge、conflict-drawer、
   // favorite-sync-dot、favorites-sync-badge、favorites-sync-adapter）已于 2026-11-28
@@ -85,8 +82,8 @@ let BASELINE = [
   "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
   "apps/web-overlay/src/app/components/theme-provider.tsx",
   "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
-  // --- 2026-12-12 合并登记（#598 子模块拆分后 barrel 仅测试面引用，结论见 BASELINE_NOTES）---
-  "apps/web-overlay/src/lib/navhub-api.ts",
+  // 2026-12-12 合并登记的 navhub-api.ts barrel 已获 src 动态 import 真实引用，
+  // 条目于 2026-12-24 基线清理移出（见文件头）。
   // --- 2026-12-23 fixall 登记（#1323 红簇）：三者均无 src 引用，结论见 BASELINE_NOTES ---
   "apps/web-overlay/src/lib/modular/accent-colors.ts",
   "apps/web-overlay/src/lib/seo/sitemap-failure.ts",
@@ -114,7 +111,6 @@ let BASELINE = [
  *   - session.ts            属于 D：为上游 vendored 文件保留的空模块（header 已注明）
  *   - speculative-prerender.tsx 曾属于 C（prerender-cleanup-guard.test.ts 读源码断言），
  *     但组件与守卫测试已于 2026-11-13 随 B 组一并删除，基线条目同步移除。
- *   - quick-access-tray.tsx 属于 B+C：quick-jump-bar 用 DOM id 关联 + 效率测试读源码
  *   - search-input.tsx      属于 C：a11y-token-contrast.test.ts 的 CONTROL_FILES 读源码
  *   - input-otp.tsx         属于 C：同上 CONTROL_FILES
  * 可安全删除（仅需同步镜像与基线）：
@@ -130,8 +126,6 @@ let BASELINE_NOTES = {
     "delete 待处置：仅 docs 提及，无 src/测试引用；删除须同步 apps/web 镜像（2026-12-23 fixall 登记）",
   "apps/web-overlay/src/lib/video-opaque-sandbox.ts":
     "keep（C 守卫测试面）：fullscan 删除生产消费方后仅 opaque-code-sandbox-guard/video-evolution 等测试 import 与读源码断言；沙盒实现保留待视频代码学习入口恢复，删了守卫先红（2026-12-12 fullscan 登记）",
-  "apps/web-overlay/src/lib/navhub-api.ts":
-    "keep（C 测试面 barrel）：#598 把 src 引用迁到 navhub-api/* 子模块后，本文件只剩转出口；测试套件仍以 '@/lib/navhub-api' 为导入面（algo-numbers-verify/audit-regressions/enrich-review/export-plugin-modal-validation/home-diy-vault-* 等直接 import 或动态 import），删了测试先红；待测试导入面迁完子模块后可删（2026-12-12 合并登记）",
   "apps/web-overlay/src/lib/lazy-dnd.tsx":
     "keep（A 别名目标）：package.json 把 @hello-pangea/dnd 指向本文件，构建期解析；另有 types/hello-pangea-dnd-deep.d.ts 与 test/lazy-dnd-guard.test.ts 依赖",
   "apps/web-overlay/src/registry/new-york/ui/chart.tsx":
@@ -143,8 +137,6 @@ let BASELINE_NOTES = {
     "keep（C 守卫测试）：a11y-token-contrast.test.ts 的 CONTROL_FILES 用 readFileSync 读取并断言 border-border-strong",
   "apps/web-overlay/src/registry/new-york/ui/input-otp.tsx":
     "keep（C 守卫测试）：同上 CONTROL_FILES 清单",
-  "apps/web-overlay/src/components/quick-access-tray.tsx":
-    "keep（B 字符串契约 + C 守卫测试）：category-quick-jump-bar.tsx 按 DOM id 'quick-access-tray' 关联；navigation-efficiency-enhancements.test.ts 读源码断言",
   "apps/web-overlay/src/components/home-diy-share-dialog.tsx":
     "delete（真死）：除基线外无任何引用（含字符串/测试/别名）；旧版 props 式分享确认框已下线（home-diy-toolbar.tsx:827 原文），现由 src/components/diy/home-diy-share-confirm-dialog.tsx（直接读 useHomeDIY，无 props）取代；删除时须同步 apps/web 镜像与 BASELINE 条目（2026-11-13 复核）",
   "apps/web-overlay/src/app/admin/videos/components/VideoIconUpload.tsx":

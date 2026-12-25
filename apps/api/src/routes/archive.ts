@@ -105,9 +105,13 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     {
       config: {
         scope: "public",
-        // 快照体积远大于 rank 推荐结果：30s + ETag（条件请求命中 304），
-        // 与同域 rank 端点的 60s 档对齐但更短；未发布站 admin 可见时 handler 显式 no-store 收紧（onSend 尊重，见 server.ts），匿名仍 404。
-        cache: { maxAge: 30, etag: true },
+        // 快照含全文（htmlContent/plainText），不给新鲜窗口：maxAge 0 ⇒
+        // onSend 发 private, no-cache + ETag，浏览器每次回源验证、未变
+        // 304 不传全文（2026-12-26 线5312 关状态翻转窗口：原 max-age=30
+        // 下 active→archived/pending 后 30s 内浏览器不回源、旧全文照常
+        // 复用，Vary 治不了）。未发布站 admin 可见时 handler 显式 no-store
+        // 收紧（onSend 尊重，见 server.ts），匿名仍 404。
+        cache: { maxAge: 0, etag: true },
         rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" },
       },
     },
@@ -121,8 +125,8 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     }
     // 未发布站（admin/static 经 canSeeUnpublishedSites 可见）不享缓存额度：
     // 快照响应无身份字段（publicArchiveView 白名单 12 字段），admin 的 200 与
-    // 匿名 404 是同一 URL 的不同响应，浏览器私有缓存按 URL 复用会让匿名会话
-    // 30s 内命中 admin 的未发布站快照。仅 public 可见才给缓存额度，
+    // 匿名 404 是同一 URL 的不同响应，未发布站全文不许落浏览器私有缓存。
+    // 仅 public 可见才给缓存额度（no-cache + ETag 回源验证），
     // 未发布站显式 no-store 收紧，onSend 尊重且不发 ETag（只许收紧，见 server.ts）。
     if (!isPubliclyVisibleSite(site)) {
       reply.header("cache-control", "no-store");

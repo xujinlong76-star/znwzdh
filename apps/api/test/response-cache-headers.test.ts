@@ -174,16 +174,29 @@ describe("共享缓存策略", () => {
  */
 describe("推荐端点的缓存策略", () => {
   it("GET /api/rank/similar/:id 带 max-age=60 与 ETag，再验证命中 304", async () => {
-    const first = await app.inject({ method: "GET", url: "/api/rank/similar/no-such-site" });
+    // PR-B similar 补可见性闸后不存在站 404（旧 fixture 用 no-such-site
+    // 期望 200 空结果，已与闸冲突，线5312 邻接复跑发现）；缓存断言改用
+    // 真实 active 站，404 口径与 alternatives 同组对齐。
+    const categoryId = await ctx.repo.ensureCategory("相似缓存探针类目", "test");
+    const created = await ctx.repo.createSite({
+      url: "https://similar-cache-probe.example/",
+      title: "相似缓存探针站",
+      categoryId,
+    } as never);
+    const first = await app.inject({ method: "GET", url: `/api/rank/similar/${created.id}` });
     expect(first.statusCode).toBe(200);
     expect(first.headers["cache-control"]).toBe("private, max-age=60");
     expect(typeof first.headers["etag"]).toBe("string");
     const again = await app.inject({
       method: "GET",
-      url: "/api/rank/similar/no-such-site",
+      url: `/api/rank/similar/${created.id}`,
       headers: { "if-none-match": String(first.headers["etag"]) },
     });
     expect(again.statusCode).toBe(304);
+
+    const missing = await app.inject({ method: "GET", url: "/api/rank/similar/no-such-site" });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers["cache-control"]).toBe("no-store");
   });
 
   it("GET /api/rank/alternatives/:id 同样可缓存；站点不存在时 404 + no-store", async () => {
@@ -261,16 +274,16 @@ describe("字母标 favicon 的缓存策略", () => {
 });
 
 /**
- * archive 公开聚合端点：GET /api/sites/:id/archive 是公开读路由（scope: "public"），
- * 此前没声明 cache，钩子对未声明的 GET 一律改写 no-store —— 同一份快照内容
- * （24h 复用窗口内的真实抓取结果）每次都全量重算富化再下发。补 30s + ETag，
- * 与同域 rank 端点的 60s 档对齐（快照体积远大于推荐结果，用更短的 30s）。
+ * archive 公开聚合端点：GET /api/sites/:id/archive 是公开读路由（scope: "public"）。
+ * 快照含全文，不给新鲜窗口：maxAge 0 ⇒ private, no-cache + ETag，浏览器每次
+ * 回源验证、未变 304 不传全文（2026-12-26 线5312 关状态翻转窗口：原
+ * max-age=30 下 active→archived/pending 后 30s 内旧全文照常复用）。
  *
  * 非空性：把 archive GET 路由 config 里的 cache 声明删掉，本组立刻拿到
- * no-store 而失败；把 maxAge 改成 60，断言 `private, max-age=30` 立刻失败。
+ * no-store 而失败；把 maxAge 改回正数，断言 `private, no-cache` 立刻失败。
  */
 describe("archive 公开聚合端点的缓存策略", () => {
-  it("GET /api/sites/:id/archive 带 max-age=30 与 ETag，条件请求命中 304", async () => {
+  it("GET /api/sites/:id/archive 带 no-cache 与 ETag，条件请求命中 304", async () => {
     const categoryId = await ctx.repo.ensureCategory("归档缓存探针类目", "test");
     const site = await ctx.repo.createSite({
       url: "https://archive-cache-probe.example/",
@@ -280,11 +293,11 @@ describe("archive 公开聚合端点的缓存策略", () => {
 
     const first = await app.inject({ method: "GET", url: `/api/sites/${site.id}/archive` });
     expect(first.statusCode).toBe(200);
-    expect(first.headers["cache-control"]).toBe("private, max-age=30");
+    expect(first.headers["cache-control"]).toBe("private, no-cache");
     const etag = first.headers["etag"];
     expect(typeof etag).toBe("string");
 
-    // 快照内容没变：304 不必重新富化整份快照
+    // 快照内容没变：304 不传全文（handler 仍算，省的是下发体积）
     const again = await app.inject({
       method: "GET",
       url: `/api/sites/${site.id}/archive`,
@@ -301,7 +314,7 @@ describe("archive 公开聚合端点的缓存策略", () => {
     expect(res.headers["cache-control"]).toBe("no-store");
   });
 
-  it("HEAD /api/sites/:id/archive 带 max-age=30 与 ETag，条件请求命中 304", async () => {
+  it("HEAD /api/sites/:id/archive 带 no-cache 与 ETag，条件请求命中 304", async () => {
     // 各自独立造站：vitest 每个 it 独立作用域，不可引用兄弟 it 的 site。
     const categoryId = await ctx.repo.ensureCategory("归档缓存探针类目-HEAD", "test");
     const site = await ctx.repo.createSite({
@@ -312,7 +325,7 @@ describe("archive 公开聚合端点的缓存策略", () => {
 
     const head = await app.inject({ method: "HEAD", url: `/api/sites/${site.id}/archive` });
     expect(head.statusCode).toBe(200);
-    expect(head.headers["cache-control"]).toBe("private, max-age=30");
+    expect(head.headers["cache-control"]).toBe("private, no-cache");
     const etag = head.headers["etag"];
     expect(typeof etag).toBe("string");
 

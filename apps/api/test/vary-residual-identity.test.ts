@@ -13,8 +13,8 @@
  * PR-B（堆叠于 PR-A）在此文件追加载荷隔离守卫：similar 补可见性闸、
  * relations/graph 未发布邻居过滤（graph 过滤在 slice 前）、alternatives
  * 未发布候选过滤（匿名与 admin 同口径）；四处服务端内存缓存 source 分区
- * 守卫在 recipes-ai-cache-key.test.ts。边界（不得宣称残余清零）：
- * favicon/:id pending 首字母直读、archive 状态翻转窗口另单未关。
+ * 守卫在 recipes-ai-cache-key.test.ts。残余两项（favicon/:id pending
+ * 首字母直读、archive 状态翻转窗口）由线5312 堆叠单在本文件末组关闭。
  * recipes/comparisons 用无 q 确定性路径（PRESET_RECIPES /
  * {ok:false,matrix:null}），是契约断言（钉声明存在）。wayback 外呼以
  * guardedFetch 桩接管（同 wayback-heal.test.ts），禁止真出网。
@@ -338,5 +338,105 @@ describe("PR-B 载荷隔离：similar 补闸 + 邻居/候选未发布过滤", ()
     });
     expect(admin.statusCode).toBe(200);
     expect(admin.body).toContain("待审站");
+  });
+});
+
+/**
+ * 残余两项（2026-12-26 线5312，堆叠 PR-B）：
+ * ① favicon/:id 此前无闸：pending/archived/disabled 站标题首字母（及由
+ *    URL 推导的渐变种子）对匿名直读。修法：不可见站按不存在处理、只出
+ *    由 id 推导的通用字母标（保住 <img> 占位契约、不以 404 泄漏存在性），
+ *    admin 仍见真首字母；响应自此随身份变化，同步声明 IDENTITY_VARY。
+ * ② archive 状态翻转窗口：active 时的快照全文以 private, max-age=30 进
+ *    浏览器私有缓存，站翻 archived/pending 后 30s 内浏览器不回源、旧
+ *    全文照常复用（Vary 治不了，线2025 §2 方案 E 登记）。修法：maxAge
+ *    降 0 ⇒ onSend 发 private, no-cache + ETag，浏览器每次回源验证、
+ *    未变 304 不传全文，翻转后服务端闸 404 立即生效、窗口关闭。
+ *
+ * 非空性：①撤闸，匿名立刻拿到「待」字而失败；撤 vary 声明，6 头断言
+ * 失败。②把 archive maxAge 改回 30，no-cache 断言立刻失败。
+ */
+describe("残余：favicon 未发布站不直读 + archive 翻转窗口关闭", () => {
+  it("favicon：pending/archived/disabled 匿名只得通用标、admin 见真首字母、带 6 头 Vary", async () => {
+    const cases: Array<[string, string]> = [
+      [pendingId, "待"],
+      [archivedId, "已"],
+      [disabledId, "已"],
+    ];
+    for (const [id, char] of cases) {
+      const anon = await app.inject({ method: "GET", url: `/api/favicon/${id}` });
+      expect(anon.statusCode).toBe(200);
+      expect(anon.headers["content-type"]).toContain("image/svg+xml");
+      expect(anon.body).not.toContain(char);
+      expect(anon.headers["cache-control"]).toBe("private, max-age=300");
+      expectIdentityVary(anon.headers);
+
+      const admin = await app.inject({ method: "GET", url: `/api/favicon/${id}`, headers: auth });
+      expect(admin.statusCode).toBe(200);
+      expect(admin.body).toContain(char);
+      expect(admin.body).not.toBe(anon.body);
+      expectIdentityVary(admin.headers);
+      // 条件请求不串：admin 携匿名 ETag 重放须 200 全量、非 304 通用标
+      const replay = await app.inject({
+        method: "GET",
+        url: `/api/favicon/${id}`,
+        headers: { ...auth, "if-none-match": String(anon.headers["etag"]) },
+      });
+      expect(replay.statusCode).toBe(200);
+      expect(replay.body).toContain(char);
+    }
+  });
+
+  it("favicon：active 站匿名见真首字母（公开分支不回归）、不存在站仍出通用标", async () => {
+    const active = await app.inject({ method: "GET", url: `/api/favicon/${activeId}` });
+    expect(active.statusCode).toBe(200);
+    expect(active.body).toContain("已");
+    expectIdentityVary(active.headers);
+
+    const missing = await app.inject({ method: "GET", url: "/api/favicon/no-such-site-id" });
+    expect(missing.statusCode).toBe(200);
+    expect(missing.body).toContain("<svg");
+  });
+
+  it("archive：公开快照 private, no-cache + ETag（每次回源验证），翻 archived 后旧 ETag 重放 404", async () => {
+    const cat = await ctx.repo.createCategory({ title: "翻转窗口探针类目" });
+    const site = await ctx.repo.createSite({
+      url: "https://vary-flip.example.com",
+      title: "翻转探针站",
+      categoryId: cat.id,
+      status: "active",
+    });
+    const first = await app.inject({ method: "GET", url: `/api/sites/${site.id}/archive` });
+    expect(first.statusCode).toBe(200);
+    expect(first.body).toContain("翻转探针站");
+    // 关键断言：不得再有 max-age 新鲜窗口——no-cache 逼浏览器每次回源验证
+    expect(first.headers["cache-control"]).toBe("private, no-cache");
+    const etag = String(first.headers["etag"]);
+    expect(etag).toBeTruthy();
+
+    // 未翻转：条件请求 304，不传全文（效率保留）
+    const again = await app.inject({
+      method: "GET",
+      url: `/api/sites/${site.id}/archive`,
+      headers: { "if-none-match": etag },
+    });
+    expect(again.statusCode).toBe(304);
+    expect(again.body).toBe("");
+
+    // HEAD 同口径 no-cache
+    const head = await app.inject({ method: "HEAD", url: `/api/sites/${site.id}/archive` });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["cache-control"]).toBe("private, no-cache");
+
+    // 翻转：服务端闸立即生效，旧 ETag 重放不得 304 复活旧全文
+    await ctx.repo.updateSite(site.id, { status: "archived" } as never);
+    const flipped = await app.inject({
+      method: "GET",
+      url: `/api/sites/${site.id}/archive`,
+      headers: { "if-none-match": etag },
+    });
+    expect(flipped.statusCode).toBe(404);
+    expect(flipped.headers["cache-control"]).toBe("no-store");
+    expect(flipped.body).not.toContain("翻转探针站");
   });
 });

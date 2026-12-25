@@ -572,12 +572,19 @@ ${candidateContext}
    * 改名之后列表已经换新标题，图标却还是旧首字母，用户只能硬刷新。
    * 压到 300 秒：页面内重复请求照样命中本地缓存，过期后用 ETag 走 304，
    * 改名最多 5 分钟就跟上（这条路由每次请求都要读库 + 生成 SVG，再验证并不贵）。
+   *
+   * 可见性闸（2026-12-26 线5312）：标题首字母与 URL 渐变种子都是站点
+   * 数据，未发布站（pending/archived/disabled）对不可见调用方按不存在
+   * 处理——只出由 id 推导的通用字母标，保住 <img> 占位契约且不以 404
+   * 泄漏存在性；admin/static 仍见真首字母。响应自此随身份变化，同步
+   * 声明 IDENTITY_VARY，防同机私有缓存把 admin 的真标串给匿名。
    */
-  app.get("/api/favicon/:id", { config: { scope: "public", cache: { maxAge: 300, etag: true } } }, async (req, reply) => {
+  app.get("/api/favicon/:id", { config: { scope: "public", cache: { maxAge: 300, etag: true, vary: IDENTITY_VARY } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
-    const title = site ? site.title : id;
-    const url = site ? site.url : undefined;
+    const visible = site && siteVisibleToCaller(ctx, req as never, site) ? site : null;
+    const title = visible ? visible.title : id;
+    const url = visible ? visible.url : undefined;
     const svg = generateDeterministicSvg(title, url);
     reply.type("image/svg+xml; charset=utf-8");
     return svg;

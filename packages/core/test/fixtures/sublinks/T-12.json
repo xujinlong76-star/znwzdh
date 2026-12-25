@@ -1,0 +1,50 @@
+{
+  "now": "2026-12-26",
+  "entries": [
+    {
+      "id": "e28",
+      "parentSiteId": "PENDING-bangbao-cn",
+      "label": "云盘28",
+      "entryType": "site",
+      "url": "https://pan.example.com/28",
+      "group": "常用",
+      "rank": 1,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e28.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘28",
+        "tabIndex": 0
+      }
+    }
+  ],
+  "isolation": [],
+  "officialDomains": {
+    "parent-a": [
+      "example.com"
+    ]
+  },
+  "iconManifest": [
+    "/brand-icons/e28.svg"
+  ],
+  "schemaAligned": true,
+  "meta": {
+    "sourceCount": 1,
+    "conversionLog": [
+      {
+        "entryId": "e28",
+        "from": "name",
+        "to": "label"
+      }
+    ]
+  }
+}

@@ -13,6 +13,7 @@ export * from "./ranking.ts";
 export * from "./ctr-prior.ts";
 export * from "./profile.ts";
 export * from "./ecosystem.ts";
+export * from "./sublinks-validator.ts";
 export * from "./speculative-intent.ts";
 export * from "./linucb.ts";
 export * from "./hyperbolic.ts";

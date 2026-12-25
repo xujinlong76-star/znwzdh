@@ -1,0 +1,85 @@
+{
+  "now": "2026-12-26",
+  "entries": [
+    {
+      "id": "e14",
+      "parentSiteId": "parent-a",
+      "label": "云盘14",
+      "entryType": "site",
+      "url": "https://pan.example.com/14",
+      "group": "常用",
+      "rank": 1,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e14.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘14",
+        "tabIndex": 0
+      },
+      "top12": true
+    },
+    {
+      "id": "e15",
+      "parentSiteId": "parent-a",
+      "label": "云盘15",
+      "entryType": "site",
+      "url": "https://pan.example.com/15",
+      "group": "常用",
+      "rank": 2,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e15.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘15",
+        "tabIndex": 0
+      },
+      "isTop": true,
+      "topRank": 3,
+      "price": 99
+    }
+  ],
+  "isolation": [],
+  "officialDomains": {
+    "parent-a": [
+      "example.com"
+    ]
+  },
+  "iconManifest": [
+    "/brand-icons/e14.svg",
+    "/brand-icons/e15.svg"
+  ],
+  "schemaAligned": true,
+  "meta": {
+    "sourceCount": 2,
+    "conversionLog": [
+      {
+        "entryId": "e14",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e15",
+        "from": "name",
+        "to": "label"
+      }
+    ]
+  }
+}

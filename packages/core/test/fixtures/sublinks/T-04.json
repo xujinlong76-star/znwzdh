@@ -1,0 +1,81 @@
+{
+  "now": "2026-12-26",
+  "entries": [
+    {
+      "id": "e12",
+      "parentSiteId": "parent-a",
+      "label": "云盘12",
+      "entryType": "site",
+      "url": "https://pan.example.com/12",
+      "group": "常用",
+      "rank": 1,
+      "description": "文件存储与分享",
+      "usage": "以官方页面为准以官方页面为准以官方页面为准以官方页面为准",
+      "icon": "/brand-icons/e12.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘12",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e13",
+      "parentSiteId": "parent-a",
+      "label": "云盘13",
+      "entryType": "site",
+      "url": "https://pan.example.com/13",
+      "group": "常用",
+      "rank": 2,
+      "description": "文件存储与分享",
+      "usage": "待核实，官方入口待核实，待核实后使用，适合日常查询品牌信息使用",
+      "icon": "/brand-icons/e13.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘13",
+        "tabIndex": 0
+      }
+    }
+  ],
+  "isolation": [],
+  "officialDomains": {
+    "parent-a": [
+      "example.com"
+    ]
+  },
+  "iconManifest": [
+    "/brand-icons/e12.svg",
+    "/brand-icons/e13.svg"
+  ],
+  "schemaAligned": true,
+  "meta": {
+    "sourceCount": 2,
+    "conversionLog": [
+      {
+        "entryId": "e12",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e13",
+        "from": "name",
+        "to": "label"
+      }
+    ]
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "now": "2026-12-26",
+  "entries": [
+    {
+      "id": "e1",
+      "parentSiteId": "parent-a",
+      "label": "云盘1",
+      "entryType": "web",
+      "url": "https://pan.example.com/1",
+      "group": "常用",
+      "rank": 1,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e1.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘1",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e2",
+      "parentSiteId": "parent-a",
+      "label": "云盘2",
+      "entryType": "brand",
+      "url": "https://pan.example.com/2",
+      "group": "常用",
+      "rank": 2,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e2.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘2",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e3",
+      "parentSiteId": "parent-a",
+      "label": "云盘3",
+      "entryType": "section",
+      "url": "https://pan.example.com/3",
+      "group": "常用",
+      "rank": 3,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e3.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘3",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e4",
+      "parentSiteId": "parent-a",
+      "label": "云盘4",
+      "entryType": "store",
+      "url": "https://pan.example.com/4",
+      "group": "常用",
+      "rank": 4,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e4.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘4",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e5",
+      "parentSiteId": "parent-a",
+      "label": "云盘5",
+      "entryType": "mini-program",
+      "url": "https://pan.example.com/5",
+      "group": "常用",
+      "rank": 5,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e5.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘5",
+        "tabIndex": 0
+      }
+    }
+  ],
+  "isolation": [],
+  "officialDomains": {
+    "parent-a": [
+      "example.com"
+    ]
+  },
+  "iconManifest": [
+    "/brand-icons/e1.svg",
+    "/brand-icons/e2.svg",
+    "/brand-icons/e3.svg",
+    "/brand-icons/e4.svg",
+    "/brand-icons/e5.svg"
+  ],
+  "schemaAligned": true,
+  "meta": {
+    "sourceCount": 5,
+    "conversionLog": [
+      {
+        "entryId": "e1",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e2",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e3",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e4",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e5",
+        "from": "name",
+        "to": "label"
+      }
+    ]
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "now": "2026-12-26",
+  "entries": [
+    {
+      "id": "e32",
+      "parentSiteId": "parent-a",
+      "label": "云盘32",
+      "entryType": "site",
+      "url": "https://pan.example.com/32",
+      "group": "常用",
+      "rank": 1,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e32.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "unverified",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "hidden",
+      "a11y": {
+        "accessibleName": "云盘32",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e33",
+      "parentSiteId": "parent-a",
+      "label": "云盘33",
+      "entryType": "site",
+      "url": "https://pan.example.com/33",
+      "group": "常用",
+      "rank": 2,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e33.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘33",
+        "tabIndex": 0
+      }
+    }
+  ],
+  "isolation": [
+    {
+      "batch": "fixture",
+      "entryId": "e33",
+      "isoCode": "ISO-ICON",
+      "evidenceRef": "5528 §2",
+      "unblockCondition": "图标落盘",
+      "owner": "入库线"
+    }
+  ],
+  "officialDomains": {
+    "parent-a": [
+      "example.com"
+    ]
+  },
+  "iconManifest": [
+    "/brand-icons/e32.svg",
+    "/brand-icons/e33.svg"
+  ],
+  "schemaAligned": true,
+  "meta": {
+    "sourceCount": 2,
+    "conversionLog": [
+      {
+        "entryId": "e32",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e33",
+        "from": "name",
+        "to": "label"
+      }
+    ]
+  }
+}

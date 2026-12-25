@@ -1,0 +1,143 @@
+{
+  "now": "2026-12-26",
+  "entries": [
+    {
+      "id": "e8",
+      "parentSiteId": "parent-a",
+      "label": "云盘8",
+      "entryType": "site",
+      "url": "https://pan.example.com/8",
+      "group": "官网入口",
+      "rank": 1,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e8.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘8",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e9",
+      "parentSiteId": "parent-a",
+      "label": "云盘9",
+      "entryType": "site",
+      "url": "https://pan.example.com/9",
+      "group": "阅读",
+      "rank": 2,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e9.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘9",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e10",
+      "parentSiteId": "parent-a",
+      "label": "云盘10",
+      "entryType": "site",
+      "url": "https://pan.example.com/10",
+      "group": "动漫",
+      "rank": 3,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e10.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘10",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e11",
+      "parentSiteId": "parent-a",
+      "label": "云盘11",
+      "entryType": "site",
+      "url": "https://pan.example.com/11",
+      "group": "渠道",
+      "rank": 4,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e11.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "live",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘11",
+        "tabIndex": 0
+      }
+    }
+  ],
+  "isolation": [],
+  "officialDomains": {
+    "parent-a": [
+      "example.com"
+    ]
+  },
+  "iconManifest": [
+    "/brand-icons/e8.svg",
+    "/brand-icons/e9.svg",
+    "/brand-icons/e10.svg",
+    "/brand-icons/e11.svg"
+  ],
+  "schemaAligned": true,
+  "meta": {
+    "sourceCount": 4,
+    "conversionLog": [
+      {
+        "entryId": "e8",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e9",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e10",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e11",
+        "from": "name",
+        "to": "label"
+      }
+    ]
+  }
+}

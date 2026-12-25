@@ -1,0 +1,112 @@
+{
+  "now": "2026-12-26",
+  "entries": [
+    {
+      "id": "e23",
+      "parentSiteId": "parent-a",
+      "label": "云盘23",
+      "entryType": "site",
+      "url": "https://pan.example.com/23",
+      "group": "常用",
+      "rank": 1,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e23.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "verified",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘23",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e24",
+      "parentSiteId": "parent-a",
+      "label": "云盘24",
+      "entryType": "site",
+      "url": "https://pan.example.com/24",
+      "group": "常用",
+      "rank": 2,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e24.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "verified-brand",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘24",
+        "tabIndex": 0
+      }
+    },
+    {
+      "id": "e25",
+      "parentSiteId": "parent-a",
+      "label": "云盘25",
+      "entryType": "site",
+      "url": "https://pan.example.com/25",
+      "group": "常用",
+      "rank": 3,
+      "description": "文件存储与分享",
+      "usage": "打开后可上传下载并分享文件，适合日常备份与跨设备同步使用场景",
+      "icon": "/brand-icons/e25.svg",
+      "iconSource": "official-favicon",
+      "iconSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "access": "free",
+      "relation": "owned",
+      "status": "verified-nav",
+      "verifiedAt": "2026-12-20",
+      "sourceUrl": "https://example.com/about",
+      "subjectEvidence": "官网主体页",
+      "display": "card",
+      "a11y": {
+        "accessibleName": "云盘25",
+        "tabIndex": 0
+      }
+    }
+  ],
+  "isolation": [],
+  "officialDomains": {
+    "parent-a": [
+      "example.com"
+    ]
+  },
+  "iconManifest": [
+    "/brand-icons/e23.svg",
+    "/brand-icons/e24.svg",
+    "/brand-icons/e25.svg"
+  ],
+  "schemaAligned": true,
+  "meta": {
+    "sourceCount": 3,
+    "conversionLog": [
+      {
+        "entryId": "e23",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e24",
+        "from": "name",
+        "to": "label"
+      },
+      {
+        "entryId": "e25",
+        "from": "name",
+        "to": "label"
+      }
+    ]
+  }
+}

@@ -13,7 +13,7 @@ import { PromoBanner } from '@/components/promo-banner'
 import { Footer } from '@/components/footer'
 import { AlertTriangle, Globe, MonitorPlay, ArrowRight } from 'lucide-react'
 import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filterable-grid'
-import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
+import { projectSearchableSites } from '@/lib/sites-searchable'
 import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
 import { rankPercentile } from '@/lib/site-counts'
 import type { SiteCardSignal } from '@/lib/site-signals'
@@ -39,25 +39,15 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
  */
 
 /**
- * searchableSites 与 initialSites 都只需要六字段：filterSitesByQuery 读
- * title/url/description/tags，卡片渲染读 id/title/description/url/iconKey。
- * 整份 HubSite（relations/actions/liveMetrics/health/facets…）序列化进 RSC
- * flight 是 sites.html 4.6MB 的主因；当前页 60 条 initialSites 此前仍全量
- * 下发（2026-12-24 实测线上 /sites 2.40MB、facets 字面量 60 处），一并投影。
- * 本地投影，不改契约、不改 HubSite 定义，条数不变（totalSites 仍用 all.length）。
+ * HTML 只下发当前页 60 条 initialSites（七字段投影，定义在
+ * lib/sites-searchable，与懒加载索引接口共用同一份）。
+ *
+ * 全量 all 只在服务端用（总页数、页眉总数、computeCategoryRanks
+ * 名次），绝不再作为 prop 进 RSC flight：2026-12-26 公网实测
+ * /sites HTML 2,345,187 B、RSC 2,085,853 B（88.9%），约 6,821 条
+ * 全量记录每页重复下发而每页只渲染 60 卡。筛选需要的全量改走
+ * GET /api/sites-index 懒加载（网格首次输入时拉一次）。
  */
-
-
-function projectSearchableSites(all: HubSite[]): SearchableSite[] {
-  return all.map((site) => ({
-    id: site.id,
-    title: site.title,
-    url: site.url,
-    description: site.description,
-    tags: site.tags,
-    iconKey: site.iconKey,
-  }))
-}
 
 /**
  * 目录卡决策信号种子（U-8 + 卡片信号回填）：与批量端点同形的
@@ -269,7 +259,6 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
 
           <SitesDirectoryFilterableGrid
             initialSites={projectSearchableSites(items)}
-            searchableSites={projectSearchableSites(all)}
             signalsById={directorySignals(items, all)}
             totalPages={totalPages}
             totalSites={all.length}

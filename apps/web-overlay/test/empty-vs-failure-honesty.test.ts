@@ -98,15 +98,21 @@ describe('/sites 站点目录：失败 ≠ 截断 ≠ 空', () => {
     // 改写原因（升级第 2 条）：被筛的集合从当前页（initialSites）换成已取回
     // 的全部站点（searchableSites），空态标题也从「当前第 X 页」改为全站口
     // 径；但上面两条守卫的意图不变——无词不渲染、取回 0 站不渲染。
+    // 再改写（2026-12-26 瘦身方案 2）：全量改懒加载索引，空态条件多一
+    // 道 indexState ready 门控（索引未到绝不闪假空态），条件形态从
+    // 裸 `{visibleSites...` 变成加载/失败三元链的一环，定位串随之更新；
+    // 守卫意图不变且更严——无词/未取回/取回 0 站都不渲染。
     const grid = stripComments(read('src/components/sites-directory-filterable-grid.tsx'))
     const emptyAt = grid.indexOf('未匹配到')
     expect(emptyAt).toBeGreaterThan(-1)
-    const branchAt = grid.lastIndexOf('{visibleSites.length === 0', emptyAt)
+    const branchAt = grid.lastIndexOf('visibleSites.length === 0', emptyAt)
     expect(branchAt).toBeGreaterThan(-1)
     const branch = grid.slice(branchAt, emptyAt)
     // 有词才渲染：isFiltering 的定义就是 filterQuery.trim() !== ''。
     expect(branch).toContain('isFiltering')
     expect(grid).toContain("filterQuery.trim() !== ''")
+    // 索引真的到达才渲染空态（加载中/失败走各自诚实状态）。
+    expect(branch).toContain("indexState.status === 'ready'")
     // 取回的集合真的有站才渲染空态（0 站时只剩父级空行 / 失败横幅）。
     expect(branch).toContain('searchableSites.length > 0')
     // 旧写法是裸条件，两个守卫缺一不可。

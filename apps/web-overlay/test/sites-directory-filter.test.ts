@@ -9,9 +9,11 @@
  *  - SSR 渲染（无查询）：占位与计数行是新文案、只渲染当前页 60 条（第 3 页
  *    的站不在 HTML 里——清空查询即恢复当前页，同一事实的另一面）。
  *  - 源码守卫：组件真的把 searchableSites（而不是 initialSites）交给
- *    filterSitesByQuery、截断/失败时文案写「只在已取回站点里筛选」、父级
- *    真的把 all 当 searchableSites 传下来；旧文案（「当前第 X 页筛选」/
- *    「当前第 X 页未匹配到」）已清干净。
+ *    filterSitesByQuery、截断/失败时文案写「只在已取回站点里筛选」；
+ *    旧文案（「当前第 X 页筛选」/「当前第 X 页未匹配到」）已清干净。
+ *    改写原因（2026-12-26 /sites 瘦身方案 2）：全量不再由父级当 prop
+ *    下发（每页 HTML 2.35MB 病灶），改走 /api/sites-index 懒加载；
+ *    父级守卫改为反向断言，懒加载接线守卫在 sites-index-lazy.test.ts。
  *
  * 未覆盖（仓库 vitest 是 node 环境、无 jsdom / Testing Library，组件无法
  * 挂载交互——见 skin-picker.test.ts 同款说明）：在输入框里敲字后结果实时
@@ -138,7 +140,6 @@ describe('网格 SSR（无查询时仍是当前页）', () => {
       renderToString(
         createElement(SitesDirectoryFilterableGrid, {
           initialSites: all.slice(0, 60),
-          searchableSites: all,
           totalPages: 3,
           totalSites: all.length,
           truncated: false,
@@ -196,22 +197,32 @@ describe('源码守卫（接线与诚实文案）', () => {
     expect(gridSrc).not.toContain('当前第 ${current} 页未匹配到')
   })
 
-  it('父级把全量 all 当 searchableSites 传下来，并传 truncated/failed', () => {
+  it('父级只下发当前页 60 条投影，全量不进 HTML，并传 truncated/failed', () => {
     expect(dirSrc).not.toBeNull()
-    // 契约变更：父级传的是六字段投影结果（具体新名字，不放宽成正则/not.toContain）。
-    expect(dirSrc).toContain('searchableSites={projectSearchableSites(all)}')
-    // 当前页 60 条同样只下发六字段投影：整份 HubSite 进 flight 是载荷浪费，
-    // 网格渲染只读 id/title/description/url/iconKey（2026-12-24 /sites 2.40MB 实测）。
+    // 改写原因（2026-12-26 瘦身方案 2）：旧断言钉死「全量 all 当 prop
+    // 下发」，正是每页 HTML 2.35MB（RSC 2.09MB）的病灶；现反向守卫
+    // 全量不得再进 flight，筛选全量走 /api/sites-index 懒加载
+    // （接线守卫见 sites-index-lazy.test.ts）。
+    expect(dirSrc).not.toContain('searchableSites={projectSearchableSites(all)}')
+    expect(dirSrc).not.toContain('searchableSites=')
+    // 当前页 60 条只下发七字段投影：整份 HubSite 进 flight 是载荷浪费，
+    // 网格渲染只读 id/slug/title/description/url/iconKey + 筛选读 tags。
     expect(dirSrc).toContain('initialSites={projectSearchableSites(items)}')
     expect(dirSrc).not.toContain('initialSites={items}')
     expect(gridSrc).toContain('initialSites: SearchableSite[]')
     expect(gridSrc).not.toContain('initialSites: HubSite[]')
-    // 投影函数体必须真的取六字段；改成 return all as never（全量透传）必须变红。
-    expect(dirSrc).toContain('id: site.id')
-    expect(dirSrc).toContain('iconKey: site.iconKey')
-    expect(dirSrc).toContain('tags: site.tags')
+    expect(gridSrc).not.toContain('searchableSites: SearchableSite[]')
+    // 投影定义已抽到 lib/sites-searchable（页面/索引/网格同源）：
+    // 函数体必须真的取七字段，改成全量透传必须变红。
+    const libSrc = readSrc('src/lib/sites-searchable.ts')
+    expect(libSrc).not.toBeNull()
+    expect(libSrc).toContain('id: site.id')
+    expect(libSrc).toContain('slug: site.slug')
+    expect(libSrc).toContain('iconKey: site.iconKey')
+    expect(libSrc).toContain('tags: site.tags')
     // 词边界：多空格/换 as unknown as 都逃不掉（原 not.toContain 子串会静默失效）。
     expect(dirSrc).not.toMatch(/\bas\s+never\b/)
+    expect(libSrc).not.toMatch(/\bas\s+never\b/)
     expect(dirSrc).toContain('truncated={truncated}')
     expect(dirSrc).toContain('failed={failed}')
     // 分页逻辑与 canonical 口径不动：只改网格这一个调用点。

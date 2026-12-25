@@ -9,9 +9,13 @@ import { FilterBar } from '@/components/filter-bar'
 import { SiteCard } from '@/components/site-card'
 import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
-import type { HubSite } from '@/lib/navhub-api/types';
-/** 搜索载荷只需六字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/iconKey）。 */
-export type SearchableSite = Pick<HubSite, 'id' | 'slug' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
+import {
+  parseSitesIndexPayload,
+  type SearchableSite,
+  type SitesIndexPayload,
+} from '@/lib/sites-searchable'
+/** 搜索载荷七字段投影的定义在 lib/sites-searchable（页面/索引接口/网格同源）。 */
+export type { SearchableSite }
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
@@ -56,10 +60,8 @@ export function filterSitesByQuery(
 }
 
 interface SitesDirectoryFilterableGridProps {
-  /** 当前页 60 条（六字段投影，与 searchableSites 同形）：无查询时照常渲染分页 */
+  /** 当前页 60 条（七字段投影）：无查询时照常渲染分页，HTML 只下发这一份 */
   initialSites: SearchableSite[]
-  /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
-  searchableSites: SearchableSite[]
   /**
    * 当前页站点的决策信号种子（服务端算好下发，首帧即有信号行）。
    * 筛选模式下当前显示的站点由客户端批量取信号补齐（见 useSiteSignals）。
@@ -67,16 +69,59 @@ interface SitesDirectoryFilterableGridProps {
   signalsById?: Record<string, SiteCardSignal>
   totalPages: number
   totalSites: number
-  /** 取到分块上限、后面还有没取到的数据：此时的 searchableSites 不是全量 */
+  /** 目录页取数触分块上限：页眉总数不是全量，筛选文案须说「已取回」 */
   truncated: boolean
-  /** 某一块请求失败：searchableSites 可能是空或半截，绝不能说成「共收录 N 个」 */
+  /** 目录页取数失败：总数可能是半截口径，绝不能说成「共收录 N 个」 */
   failed: boolean
 }
 
 /**
+ * 全量索引的懒加载状态（2026-12-26 /sites 瘦身方案 2）。
+ *
+ * 此前全量约 6,821 条作为 prop 序列化进每一页 HTML（2.35MB，RSC 占
+ * 88.9%）；现在首次输入筛选词时才 fetch /api/sites-index 一次，
+ * 模块级缓存跨组件实例/翻页复用（同一会话只拉一次，响应本身还带
+ * public 缓存 + ETag）。加载中/失败绝不闪「未匹配到」假空态：
+ * 空态只在 status==='ready' 且真的筛完 0 命中时才可断言。
+ */
+type SitesIndexState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; payload: SitesIndexPayload }
+  | { status: 'error' }
+
+const EMPTY_SITES: SearchableSite[] = []
+let cachedIndexPayload: SitesIndexPayload | null = null
+let cachedIndexPromise: Promise<SitesIndexPayload> | null = null
+
+function loadSitesIndex(): Promise<SitesIndexPayload> {
+  if (cachedIndexPayload) return Promise.resolve(cachedIndexPayload)
+  if (!cachedIndexPromise) {
+    cachedIndexPromise = fetch('/api/sites-index', {
+      headers: { accept: 'application/json' },
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`sites-index ${res.status}`)
+        const payload = parseSitesIndexPayload(await res.json())
+        // 畸形/失败 payload 不当全量：走失败态重试，不筛出假阴性。
+        if (!payload || payload.failed) throw new Error('sites-index payload invalid')
+        cachedIndexPayload = payload
+        return payload
+      })
+      .catch((err: unknown) => {
+        // 失败不缓存：重试按钮下一次真的重新请求。
+        cachedIndexPromise = null
+        throw err
+      })
+  }
+  return cachedIndexPromise
+}
+
+/**
  * 站点目录可筛选网格：支持搜索过滤的站点目录。
- * @param initialSites 初始站点
- * @param searchableSites 可搜索站点
+ * 无查询渲染当前页 60 条；有查询时懒加载全量索引后本地筛选
+ * （filterSitesByQuery + 拼音键语义与全量下发时代逐字一致）。
+ * @param initialSites 当前页站点
  * @param totalSites 站点总数
  * @param truncated 是否截断
  * @param failed 是否加载失败
@@ -84,21 +129,45 @@ interface SitesDirectoryFilterableGridProps {
  */
 export function SitesDirectoryFilterableGrid({
   initialSites,
-  searchableSites,
   signalsById,
-  totalSites,
+  totalSites: pageTotalSites,
   truncated,
   failed,
 }: SitesDirectoryFilterableGridProps) {
   const [filterQuery, setFilterQuery] = useState('')
+  const [indexState, setIndexState] = useState<SitesIndexState>(() =>
+    cachedIndexPayload ? { status: 'ready', payload: cachedIndexPayload } : { status: 'idle' },
+  )
   const [pinyinState, setPinyinState] = useState<{
     source: SearchableSite[]
     keys: Map<string, PinyinKeys>
   } | null>(null)
 
   const isFiltering = filterQuery.trim() !== ''
+
+  // 首次输入才拉全量索引；不触筛选框零请求（HTML 也不再背全量）。
+  // 不做 cancelled 清理：清空查询再输入时原请求回来仍应落 ready，
+  // 否则 status 卡在 loading 永不恢复；模块级缓存保证只拉一次。
+  useEffect(() => {
+    if (!isFiltering || indexState.status !== 'idle') return
+    setIndexState({ status: 'loading' })
+    loadSitesIndex().then(
+      (payload) => setIndexState({ status: 'ready', payload }),
+      () => setIndexState({ status: 'error' }),
+    )
+  }, [isFiltering, indexState.status])
+
+  const searchableSites =
+    indexState.status === 'ready' ? indexState.payload.sites : EMPTY_SITES
+  /** 索引到达后总数以索引口径为准（与被筛集合同源）；未到达用页眉口径 */
+  const totalSites =
+    indexState.status === 'ready' ? indexState.payload.totalSites : pageTotalSites
   /** 取数不完整时筛的只是「已取回的部分」，文案里必须如实说，不许谎称全量 */
-  const fetchedOnly = truncated || failed
+  const fetchedOnly =
+    truncated ||
+    failed ||
+    (indexState.status === 'ready' &&
+      (indexState.payload.truncated || indexState.payload.failed))
 
   // A-13：拉丁查询首次出现时才懒加载 pinyin-pro 并为当前目录建标题键；
   // 中文查询不触发加载。键与 searchableSites 引用绑定，目录换批后旧键不复用。
@@ -122,16 +191,17 @@ export function SitesDirectoryFilterableGrid({
   const activePinyinKeys =
     pinyinState?.source === searchableSites ? pinyinState.keys : undefined
 
+  // 索引未到达时 matches=null：计数行与空态都不出现（不闪「找到 0 个」
+  // 假阴性），只显示加载/失败状态；到达后按当前 query 立即过滤，
+  // 加载期间输入不丢。
   const matches = useMemo(
     () =>
-      isFiltering
+      isFiltering && indexState.status === 'ready'
         ? filterSitesByQuery(searchableSites, filterQuery, activePinyinKeys)
         : null,
-    [activePinyinKeys, searchableSites, filterQuery, isFiltering],
+    [activePinyinKeys, searchableSites, filterQuery, isFiltering, indexState.status],
   )
   const capped = (matches?.length ?? 0) > SEARCH_RESULT_LIMIT
-  // isFiltering 时 matches 一定非空（useMemo 里已算出），但 TS 从 isFiltering
-  // 这个布尔值推不出 matches 非空：用 ?? [] 兜底，让 visibleSites 恒为数组。
   const visibleSites = isFiltering
     ? (matches ?? []).slice(0, SEARCH_RESULT_LIMIT)
     : initialSites
@@ -141,8 +211,13 @@ export function SitesDirectoryFilterableGrid({
   const visibleIds = useMemo(() => visibleSites.map((s) => s.id), [visibleSites])
   const signals = useSiteSignals(visibleIds, { seed: signalsById })
 
-  // 目录页即时筛选的查询也要进搜索历史（计数取当前匹配数，不计 60 条平铺截断）
-  useLocalSearchRecorder(filterQuery, (matches ?? []).length)
+  // 目录页即时筛选的查询也要进搜索历史（计数取当前匹配数，不计 60 条
+  // 平铺截断）。索引未到达时不记：那时计数是假 0，记进历史是假数据；
+  // 到达后 query 不变、计数变真，防抖计时重置后记真实命中数。
+  useLocalSearchRecorder(
+    indexState.status === 'ready' ? filterQuery : '',
+    (matches ?? []).length,
+  )
 
   const scopeWord = fetchedOnly ? '已取回' : '全站'
 
@@ -156,7 +231,9 @@ export function SitesDirectoryFilterableGrid({
         aria-label="在全部站点中筛选"
         meta={
           <span className="font-mono">
-            显示 {visibleSites.length} / {scopeWord} {totalSites} 个站点
+            {isFiltering && indexState.status !== 'ready'
+              ? `在${scopeWord} ${totalSites} 个站点中筛选…`
+              : `显示 ${visibleSites.length} / ${scopeWord} ${totalSites} 个站点`}
           </span>
         }
         actions={
@@ -185,13 +262,47 @@ export function SitesDirectoryFilterableGrid({
         </p>
       ) : null}
 
-      {/* 站点网格或无匹配状态：断言「没匹配上」必须同时满足两点——用户真的输了
-          关键词、被筛的集合真的有站点。否则无词空页会渲染出「未匹配到「」」空引号，
-          且 0 站有词时「收录的 0 个站点中暂未包含该关键词」会把「本来就没站点」
-          说成「关键词没匹配上」；两种情况都由父级「暂无可展示的站点。」（或失败横幅）
-          单独兜底，不在这里叠加第二个空态。注意被筛的集合现在是已取回的全部
-          （searchableSites），不再是当前页（initialSites）。 */}
-      {visibleSites.length === 0 && isFiltering && searchableSites.length > 0 ? (
+      {/* 索引懒加载两态：加载中如实说正在加载（输入不丢、到达后按当前
+          query 立即过滤）；失败给重试 + 深度搜索出口。两态都绝不渲染
+          「没找到」类断言——那时还没筛过，说没找到是假阴性。 */}
+      {isFiltering && indexState.status !== 'ready' && indexState.status !== 'error' ? (
+        <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+          正在加载全站索引…
+        </p>
+      ) : isFiltering && indexState.status === 'error' ? (
+        <div
+          role="alert"
+          className="py-12 px-4 rounded-xl border border-dashed border-border/80 bg-muted/20 text-center space-y-3"
+        >
+          <p className="text-sm text-muted-foreground">
+            全站索引加载失败，暂时没法在全部站点里筛选——这不代表没有匹配的站点。
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button
+              size="sm"
+              className="text-xs"
+              onClick={() => setIndexState({ status: 'idle' })}
+            >
+              重试
+            </Button>
+            <Button asChild variant="outline" size="sm" className="text-xs gap-1.5">
+              <Link href={`/search?q=${encodeURIComponent(filterQuery.trim())}`}>
+                <span>在全站搜索引擎中深度搜索</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      ) : /* 站点网格或无匹配状态：断言「没匹配上」必须同时满足——用户真的输了
+          关键词、索引已到达且被筛集合真的有站点。否则无词空页会渲染出
+          空引号空态，索引未到时更会把「还没筛」说成「没匹配上」；
+          0 站有词时由父级「暂无可展示的站点。」（或失败横幅）单独兜底，
+          不在这里叠加第二个空态。被筛集合是懒加载到的全部
+          （searchableSites），不再是当前页（initialSites）。 */
+      visibleSites.length === 0 &&
+        isFiltering &&
+        indexState.status === 'ready' &&
+        searchableSites.length > 0 ? (
         <div className="py-12 px-4 rounded-xl border border-dashed border-border/80 bg-muted/20">
           <EmptyState
             icon={Search}

@@ -20,7 +20,18 @@ export async function GET() {
   // Host 可伪造、又带着 s-maxage 长缓存，等于把投毒结果放大。
   // 未配置时同 sitemap 返回 503，不用请求头兜底。
   // origin 在缓存作用域外解析后以参数传入（请求头兜底不许进缓存作用域）。
-  const siteUrl = configuredSiteOrigin()
+  // configuredSiteOrigin() 在生产配置非公网时抛错，须与主 sitemap
+  // 同纪律收敛为可重试 503，不裸奔成未捕获 500。
+  let siteUrl: string | null = null
+  try {
+    siteUrl = configuredSiteOrigin()
+  } catch {
+    console.error('[videos] origin rejected: non-public NAVHUB_SITE_URL')
+    return new Response('feed origin unavailable', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
+    })
+  }
   if (!siteUrl) {
     return new Response('feed origin unavailable', {
       status: 503,

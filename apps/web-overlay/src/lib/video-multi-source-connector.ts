@@ -220,7 +220,7 @@ export class MultiSourceConnector {
         // 守卫已验过的真实互动数据随条目入库（有 stats 才写，零数据到不了这里）。
         ...(payload.data.stats ? { stats: payload.data.stats } : {}),
         sourceType: 'webhook',
-        healthStatus: 'healthy',
+        healthStatus: 'unverified', // 未探活不写 healthy：巡检跑过后才有真实健康状态（S1b）
         // 合成元数据默认不写：模板章节/字幕会被误认为视频原文
         ...(synthetic ? { chapters: meta.chapters, transcript: meta.transcripts, synthetic: true } : {}),
       },
@@ -311,7 +311,7 @@ export class MultiSourceConnector {
         // 守卫已验过的真实互动数据随条目入库（有 stats 才写，零数据到不了这里）。
         ...(payload.data.stats ? { stats: payload.data.stats } : {}),
         sourceType: 'webhook',
-        healthStatus: 'healthy',
+        healthStatus: 'unverified', // 未探活不写 healthy：巡检跑过后才有真实健康状态（S1b）
         // 合成元数据默认不写：模板章节/字幕会被误认为视频原文
         ...(synthetic ? { chapters: meta.chapters, transcript: meta.transcripts, synthetic: true } : {}),
       },

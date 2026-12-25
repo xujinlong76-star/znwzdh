@@ -896,7 +896,7 @@ export default function PluginDetailView({
                 <a
                   href={safeHref(manifest.donateUrl)}
                   target="_blank"
-                  rel="noreferrer noopener"
+                  rel="ugc nofollow noopener noreferrer"
                   aria-label="支持作者（在新标签页打开）"
                   className="inline-flex items-center gap-1 text-primary hover:underline"
                 >
@@ -909,7 +909,7 @@ export default function PluginDetailView({
                 <a
                   href={safeHref(plugin.homepage)}
                   target="_blank"
-                  rel="noreferrer noopener"
+                  rel="ugc nofollow noopener noreferrer"
                   aria-label="项目主页 / 源码（在新标签页打开）"
                   className="inline-flex items-center gap-1 text-primary hover:underline"
                 >

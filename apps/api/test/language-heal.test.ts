@@ -2,7 +2,8 @@
  * language 覆盖表存量治愈守卫（2026-12-26，线5399/5475/5481）：
  * 站名 CJK 强信号误判的 [zh] 已被写进 site_facets.language，回填只填
  * 空缺治不了存量。钉死常驻签名治愈：存量恰为规则误判签名 → 整键
- * 替换为覆盖表定版 en 且 healedLanguage 计数、二跑幂等为 0；空存量
+ * 替换为覆盖表定版值（A 档 en、B/C 已定档 multilingual，线5590）
+ * 且 healedLanguage 计数、二跑幂等为 0；空存量
  * 按定版填 en；非签名人工组合与非覆盖表中文站永不覆盖。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -82,5 +83,56 @@ describe("language 覆盖表签名治愈", () => {
     expect(again.healedLanguage).toBe(0);
     expect((await ctx.repo.getSiteFacets(arena.id)).language).toEqual(["en"]);
     expect((await ctx.repo.getSiteFacets(goDoc.id)).language).toEqual(["multilingual", "zh"]);
+  });
+
+  it("B/C 已定档：签名 [zh] 治愈为 multilingual，空存量填 multilingual，人工组合/中文版不动", async () => {
+    const cat = await ctx.repo.createCategory({ title: "语言治愈 B/C 类目" });
+
+    // 存量污染：规则误判签名 [zh]（站名含汉字），定版 multilingual
+    const w3c = await ctx.repo.createSite({
+      url: "https://www.w3.org/standards/",
+      title: "W3C 标准",
+      categoryId: cat.id,
+      tags: ["免费", "Web标准", "HTML"],
+      facets: { language: ["zh"] },
+    });
+    // 空存量：门户定版 multilingual（不走规则误判 zh）
+    const wikipedia = await ctx.repo.createSite({
+      url: "https://www.wikipedia.org/",
+      title: "Wikipedia（维基百科）",
+      categoryId: cat.id,
+      tags: ["免费", "百科"],
+    });
+    // 人工组合：非签名（规则签名仅 [zh]），即使定版 en 也不覆盖
+    const iso = await ctx.repo.createSite({
+      url: "https://www.iso.org/standards.html",
+      title: "ISO/IEC 标准",
+      categoryId: cat.id,
+      tags: ["国际标准", "ISO", "规范"],
+      facets: { language: ["zh", "multilingual"] },
+    });
+    // 非覆盖表中文版：[zh] 不动（host 敏感，门户覆盖不误伤）
+    const zhWiki = await ctx.repo.createSite({
+      url: "https://zh.wikipedia.org",
+      title: "维基百科",
+      categoryId: cat.id,
+      tags: ["免费", "知识", "百科"],
+      facets: { language: ["zh"] },
+    });
+
+    const report = await backfillDerivedFacets(ctx, await ctx.repo.listAllSites(undefined, {}));
+
+    expect((await ctx.repo.getSiteFacets(w3c.id)).language).toEqual(["multilingual"]);
+    expect((await ctx.repo.getSiteFacets(wikipedia.id)).language).toEqual(["multilingual"]);
+    expect((await ctx.repo.getSiteFacets(iso.id)).language).toEqual(["multilingual", "zh"]);
+    expect((await ctx.repo.getSiteFacets(zhWiki.id)).language).toEqual(["zh"]);
+    expect(report.healedLanguage).toBe(1);
+    expect(report.filledLanguage).toBeGreaterThanOrEqual(1);
+
+    // 幂等：二跑不再治愈、值不漂移
+    const again = await backfillDerivedFacets(ctx, await ctx.repo.listAllSites(undefined, {}));
+    expect(again.healedLanguage).toBe(0);
+    expect((await ctx.repo.getSiteFacets(w3c.id)).language).toEqual(["multilingual"]);
+    expect((await ctx.repo.getSiteFacets(iso.id)).language).toEqual(["multilingual", "zh"]);
   });
 });

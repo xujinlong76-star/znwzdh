@@ -4,7 +4,8 @@
  * 「搜索」等编辑后缀含汉字），覆盖表定版 en、整表替换不合并。
  * 钉死：A 档 5 站真输入判 en（旧代码无第二参全判 zh，先红标的）；
  * 覆盖优先不合并；键归一与 path 敏感；覆盖表键在 navigation.json
- * 恰命中 1 站（孤儿守卫）；数据卫生；B/C 档 7 键隔离不在表内；
+ * 恰命中 1 站（孤儿守卫）；数据卫生；B/C 已定 3 键入表（线5574/5590）、
+ * 未定 5 键（Python/速卖通/Shopee/亚马逊/滴滴）隔离不在表内；
  * 真中文站带真覆盖表仍含 zh 不误伤。
  */
 import { describe, expect, it } from "vitest";
@@ -66,6 +67,23 @@ describe("language 覆盖表 A 档 5 站", () => {
   });
 });
 
+describe("language 覆盖表 B/C 确定档 3 站（线5574/5590）", () => {
+  it("真输入 + 真覆盖表 → 定版值；不带覆盖表规则仍误判 zh（旧错签名，先红标的）", () => {
+    const bc = [
+      { url: "https://www.w3.org/standards/", title: "W3C 标准", tags: ["免费", "Web标准", "HTML"], want: ["multilingual"] },
+      { url: "https://www.iso.org/standards.html", title: "ISO/IEC 标准", tags: ["国际标准", "ISO", "规范"], want: ["en"] },
+      { url: "https://www.wikipedia.org/", title: "Wikipedia（维基百科）", tags: ["免费", "百科"], want: ["multilingual"] },
+    ];
+    for (const site of bc) {
+      expect(deriveLanguageFacets(site, LANGUAGE_OVERRIDES), site.url).toEqual(site.want);
+      expect(deriveLanguageFacets(site), site.url).toEqual(["zh"]);
+    }
+    // path/host 敏感：中文版不被门户/英文版覆盖误伤
+    expect(lookupLanguageOverride("https://zh.wikipedia.org", LANGUAGE_OVERRIDES)).toBeNull();
+    expect(lookupLanguageOverride("https://www.w3.org/zh-hans/", LANGUAGE_OVERRIDES)).toBeNull();
+  });
+});
+
 describe("language 覆盖表数据卫生与隔离", () => {
   it("每条 evidence/title 非空，language 非空、值合法、无重复", () => {
     for (const [key, entry] of Object.entries(LANGUAGE_OVERRIDES)) {
@@ -105,17 +123,16 @@ describe("language 覆盖表数据卫生与隔离", () => {
     }
   });
 
-  it("B/C 档隔离：7 键不在覆盖表中（定版单合入时同步改此断言并注明原因）", () => {
-    // B/C 档改标口径未定版（线5475：判据不一致、ISO 词表冲突、改链二选一），
-    // 本单只做 A 档；防顺手扩围把未定版判定写进覆盖表。
+  it("未定档隔离：Python/速卖通/Shopee/亚马逊/滴滴 5 键不在覆盖表中", () => {
+    // 线5574 判据备稿、线5590 patch 备稿：W3C/ISO/Wikipedia 已定版入表；
+    // 其余 4 站+滴滴改标/改链未定（证据冲突或语义取舍，不预选），
+    // 定版单合入时逐键同步改此断言并注明原因；防顺手扩围。
     for (const key of [
-      "w3.org/standards",
-      "iso.org/standards.html",
       "docs.python.org/3",
-      "wikipedia.org",
       "aliexpress.com",
       "shopee.com",
       "amazon.com",
+      "didiglobal.com",
     ]) {
       expect(LANGUAGE_OVERRIDES[key], key).toBeUndefined();
     }

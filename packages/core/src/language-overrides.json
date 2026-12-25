@@ -27,11 +27,32 @@
   ],
   "title": "Go 官方文档"
  },
+ "iso.org/standards.html": {
+  "evidence": "ISO 官方语言英/法/俄，无中文界面；个别标准附中文文本仅供参考、非官方文本（2026-12-26 线5574 browser.search 文本核实、线5590 复核，落地待电脑侧直连复核）；标 multilingual 违反 facets.ts 词表含中文定义，故定版 en",
+  "language": [
+   "en"
+  ],
+  "title": "ISO/IEC 标准"
+ },
  "leetcode.com": {
   "evidence": "国际版英文站，中文站为 leetcode.cn 另站；站名后缀「国际版」致规则误判 zh（2026-12-26 线5399/5481 判定，未直连验活待电脑侧复核）",
   "language": [
    "en"
   ],
   "title": "LeetCode国际版"
+ },
+ "w3.org/standards": {
+  "evidence": "英文落地；同站有简体中文首页 w3.org/zh-hans/ 与部分标准授权中文译本，规范文本以英文为准（2026-12-26 线5574 browser.search 文本核实、线5590 复核，/standards 落地切换器待电脑侧直连复核，中文完整度不成立则降 en）",
+  "language": [
+   "multilingual"
+  ],
+  "title": "W3C 标准"
+ },
+ "wikipedia.org": {
+  "evidence": "多语言门户页，含中文版入口 zh.wikipedia.org（另站已标 zh）；门户本身非中文默认（2026-12-26 线5574 browser.search 文本核实、线5590 复核，落地待电脑侧直连复核）",
+  "language": [
+   "multilingual"
+  ],
+  "title": "Wikipedia（维基百科）"
  }
 }

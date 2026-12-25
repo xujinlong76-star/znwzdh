@@ -2968,7 +2968,7 @@
 | `apps/web-overlay/src/lib/seo/origin.ts` | 283 |
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 15 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 76 |
-| `apps/web-overlay/src/lib/seo/site-dates.ts` | 72 |
+| `apps/web-overlay/src/lib/seo/site-dates.ts` | 88 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 466 |
 | `apps/web-overlay/src/lib/seo/site-url.ts` | 23 |
 | `apps/web-overlay/src/lib/seo/sitemap-deadline.ts` | 77 |
@@ -3868,7 +3868,7 @@
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 483 |
-| `apps/web-overlay/test/site-dates.test.ts` | 71 |
+| `apps/web-overlay/test/site-dates.test.ts` | 82 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 455 |
 | `apps/web-overlay/test/site-description.test.ts` | 542 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 169 |

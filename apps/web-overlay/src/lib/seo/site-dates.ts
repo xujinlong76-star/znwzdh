@@ -57,12 +57,28 @@ export function visibleSiteUpdatedMs(
   return updatedMs
 }
 
-/** 档案里的日期：缺失/非法时间戳返回 null，由调用方决定整行不渲染 */
-export function formatArchiveDay(ts: number | null | undefined): string | null {
-  if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return null
+/**
+ * 档案里的日期：缺失/非法时间戳返回 null，由调用方决定整行不渲染。
+ *
+ * 入参是契约时间戳（秒或毫秒，与 json-ld 的 createdAt 同口径），必须先经
+ * siteTimestampMs 归一——此前原始直传，秒级 createdAt/lastCheckedAt 被当
+ * 毫秒渲染成 1970 年日期，而更新时间走 visibleSiteUpdatedMs 归一后正常，
+ * 同页三行日期口径分叉。传 nowMs 时再加未来守卫（> nowMs + 24h 省略），
+ * 与 JSON-LD datePublished 的省略口径一致；不传则只归一不判未来
+ * （已归一的毫秒值重复归一不变，updatedDay 可照旧直传）。
+ */
+export function formatArchiveDay(
+  ts: number | null | undefined,
+  nowMs?: number,
+): string | null {
+  const ms = siteTimestampMs(ts)
+  if (ms === null) return null
+  if (nowMs !== undefined && (!Number.isFinite(nowMs) || ms > nowMs + SITE_DATE_FUTURE_TOLERANCE_MS)) {
+    return null
+  }
   // 超出 Date 可表示范围（>8.64e15）时 toLocaleDateString 不抛错、返回
   // 'Invalid Date' 字符串——整行省略口径下必须先判无效再格式化。
-  const date = new Date(ts)
+  const date = new Date(ms)
   if (Number.isNaN(date.getTime())) return null
   try {
     return date.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })

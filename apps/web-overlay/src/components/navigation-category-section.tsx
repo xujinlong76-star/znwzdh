@@ -1866,7 +1866,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   !isFilterActive &&
                                   selectedSubCatId === null &&
                                   Number.isFinite(limit) &&
-                                  sortedSubItems.length > limit
+                                  (category.previewTrimmed ? Math.max(sortedSubItems.length, subCategory.totalCount ?? 0) : sortedSubItems.length) > limit
                                 // 同级列表（↑/↓ 与拖拽的锚点）：取全部可见同级，不是当前
                                 // 选中的 tab 过滤后的 subGroups——tab 选中时 subGroups 只有
                                 // 一组，拿它当同级会把 ↑/↓ 全禁掉。

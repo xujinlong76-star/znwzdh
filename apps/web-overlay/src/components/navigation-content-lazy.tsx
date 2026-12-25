@@ -163,3 +163,14 @@ export const PluginSpotlightContent = dynamic(
   () => import('@/components/home-plugin-spotlight').then((m) => m.HomePluginSpotlight),
   { ssr: false, loading: () => null },
 )
+
+// 首屏瘦身（PR #1652 bundle-budget 收口）：纯客户端浮动快跳条与次要胶囊行延迟加载，
+// 不影响 SSR 站点链接与分类骨架。
+export const CategoryQuickJumpBar = dynamic(
+  () => import('@/components/category-quick-jump-bar').then((m) => m.CategoryQuickJumpBar),
+  { ssr: false, loading: () => null },
+)
+export const HomeCapsuleRow = dynamic(
+  () => import('@/components/home-capsule-row').then((m) => m.HomeCapsuleRow),
+  { ssr: false, loading: () => null },
+)

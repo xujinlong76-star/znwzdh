@@ -9,7 +9,6 @@ import { HalfScreenDock } from '@/components/half-screen-dock'
 import { NavigationCategorySection } from '@/components/navigation-category-section'
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
-import { HomeCapsuleRow } from '@/components/home-capsule-row'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import { HomeEditorialSpotlight } from '@/components/home-editorial-spotlight'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
@@ -50,6 +49,7 @@ import {
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
+  CategoryQuickJumpBar, HomeCapsuleRow,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
@@ -66,7 +66,6 @@ import {
   readLocalHiddenHomeModules,
   subscribeLocalHiddenHomeModules,
 } from '@/lib/personal-home-modules'
-import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
 import { Button } from '@/registry/new-york/ui/button'
 

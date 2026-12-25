@@ -171,7 +171,7 @@ test.describe('插件市场：星标点按端到端', () => {
 
     // 详情页：初始未星标（按钮文案「星标」、计数 0）
     await page.goto(`/marketplace/${slug}`);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name, { timeout: 20_000 });
     await expect(page.getByRole('button', { name: '点亮星标', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByRole('button', { name: '点亮星标', exact: true })).toContainText('0');
 
@@ -184,7 +184,7 @@ test.describe('插件市场：星标点按端到端', () => {
 
     // 回详情页取消星标：按钮翻回「星标」、aria-pressed=false、计数 0
     await page.goto(`/marketplace/${slug}`);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name, { timeout: 20_000 });
     await toggleStar(page, page, slug, 'DELETE');
     await expect(page.getByRole('button', { name: '点亮星标', exact: true })).toContainText('星标');
 

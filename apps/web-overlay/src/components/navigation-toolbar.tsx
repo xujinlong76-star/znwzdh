@@ -698,7 +698,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   }
                 }}
                 className={cn(
-                  'relative flex h-11 w-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors shrink-0 sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5',
+                  'relative flex h-11 min-w-11 w-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors shrink-0 sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5',
                   isEditingLayout
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',

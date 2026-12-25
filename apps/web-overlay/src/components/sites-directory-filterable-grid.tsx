@@ -7,8 +7,13 @@ import { Search, ExternalLink, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FilterBar } from '@/components/filter-bar'
 import { SiteCard } from '@/components/site-card'
+import dynamic from 'next/dynamic'
 import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
-import { EmptyState } from '@/components/ui/empty-state'
+// 空态仅在筛选无结果时出现，懒加载以守住 /sites 与 /sites/p/[n] 首屏预算。
+const EmptyState = dynamic(
+  () => import('@/components/ui/empty-state').then((m) => m.EmptyState),
+  { ssr: false, loading: () => null },
+)
 import type { HubSite } from '@/lib/navhub-api/types';
 /** 搜索载荷只需六字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/iconKey）。 */
 export type SearchableSite = Pick<HubSite, 'id' | 'slug' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>

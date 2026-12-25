@@ -83,8 +83,13 @@ import { brokenSiteNotice, buildDeadLinkWaybackUrl, hasUsableCarryoverTarget, is
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
+import dynamic from 'next/dynamic'
 import { SaveAnnotationPanel } from '@/components/save-annotation-panel'
-import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
+// SimilarSitesExplorer 体量较大（~89KB 源码）且位于详情页折叠线以下，改客户端懒加载以守住 /site/[id] 首屏预算。
+const SimilarSitesExplorer = dynamic(
+  () => import('@/components/similar-sites-explorer').then((m) => m.SimilarSitesExplorer),
+  { ssr: false, loading: () => null },
+)
 import { RELATION_TYPE_LABEL, safeHostname } from './site-detail-meta'
 import { similarTopicHref } from '@/lib/similar-helpers'
 import { externalLinkRelAttr } from '@/lib/site-settings'

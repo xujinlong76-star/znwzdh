@@ -62,21 +62,17 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
   // img 入 DOM + 图片真解码（complete && naturalWidth > 0），
   // 不用固定 3s。只等入 DOM 会在图标未加载完时抢跑下方断言；
   // 404/abort 时 naturalWidth 恒 0，poll 超时真红，不放行。
-  let clickedSubTab = false
   await expect
     .poll(
       async () => {
-        if (!clickedSubTab) {
-          // 豆包大模型位于「AI 工具 / 模型与数据集」第 26 位（共 66 站），
-          // 默认预览裁剪态只渲染前 N 张；先切到对应子分类标签触发全量展开。
-          const subTab = page.getByRole('tab', { name: /模型与数据集/ }).first()
-          if ((await subTab.count()) > 0) {
+        // 豆包大模型位于「AI 工具 / 模型与数据集」第 26 位（共 66 站），
+        // 默认预览裁剪态只渲染前 N 张；持续确保对应子分类标签已真正选中（防首帧未水合吞点击）。
+        const subTab = page.getByRole('tab', { name: /模型与数据集/ }).first()
+        if ((await subTab.count()) > 0) {
+          const selected = await subTab.getAttribute('aria-selected')
+          if (selected !== 'true') {
             await subTab.scrollIntoViewIfNeeded().catch(() => undefined)
-            const selected = await subTab.getAttribute('aria-selected')
-            if (selected !== 'true') {
-              await subTab.click({ timeout: 5_000 }).catch(() => undefined)
-            }
-            clickedSubTab = true
+            await subTab.click({ timeout: 5_000 }).catch(() => undefined)
           }
         }
         return page.evaluate(() => {

@@ -15,7 +15,7 @@
  *   --json            输出机器可读 JSON
  * 退出码：0 全部通过；1 任一预算超限 / 截断 / 破图 / 懒加载缺失 / 缓存头违例；2 参数或文件读取错误。
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -219,18 +219,25 @@ export function auditImagesAndLazy(root, budget) {
     if (!existsSync(dir)) continue
     for (const name of readdirSync(dir)) {
       const full = join(dir, name)
-      const st = statSync(full)
-      if (!st.isFile()) continue
       const lower = name.toLowerCase()
       const dot = lower.lastIndexOf('.')
       const ext = dot >= 0 ? lower.slice(dot) : ''
       if (!['.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico'].includes(ext)) continue
+      let st
+      let buf
+      const fd = openSync(full, 'r')
+      try {
+        st = fstatSync(fd)
+        if (!st.isFile()) continue
+        buf = readFileSync(fd)
+      } finally {
+        closeSync(fd)
+      }
       totalFiles++
       totalBytes += st.size
       const isSvg = ext === '.svg'
       const hardLimit = isSvg ? budget.images.maxSvgBytes : budget.images.maxRasterBytes
       const warnLimit = isSvg ? budget.images.warnSvgBytes : budget.images.warnRasterBytes
-      const buf = readFileSync(full)
       const dims = readImageDimensions(buf, ext)
       if (label === 'brand-icons' && st.size > hardLimit) {
         overLimitFiles.push({ file: `${label}/${name}`, bytes: st.size, hardLimit, dims })

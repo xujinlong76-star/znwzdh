@@ -1,0 +1,105 @@
+diff --git a/apps/web/src/app/page.tsx b/apps/web/src/app/page.tsx
+index 7b23026514bcffc52020fecb90f79c07c9f92499..51e53a3f8050287f93613395bdfdb49d6e188b5c 100644
+--- a/apps/web/src/app/page.tsx
++++ b/apps/web/src/app/page.tsx
+@@ -17,7 +17,7 @@ import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-ca
+ import { configuredSiteOrigin } from "@/lib/seo/origin";
+ import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
+ import { JsonLd } from "@/components/json-ld";
+-import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
++import { normalizeBrandName, pageShareMetadata, sanitizeBrandText } from "@/lib/seo/metadata";
+ import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
+ import {
+   homeMetaDescription,
+@@ -355,7 +355,11 @@ async function loadHomeSeo() {
+   // 拼接基底用收敛后的品牌名而不是原文案：配置里若还是上游旧名
+   // （NavSphere 系），normalizeBrandName 会给出站内统一品牌，原文案直接拼
+   // 会把旧名带进全站最重要的 title（2026-11-11 沙盒构建实测）。
+-  const title = titleLooksComplete ? rawTitle : `${brand} - 网址导航 | AI工具、短剧与在线工具大全`;
++  // 完整标题也不能原样透传：生产配置实测仍是旧品牌完整标题，
++  // 过 sanitizeBrandText 只换品牌、保留 SEO 后缀（2026-12-23）。
++  const title = titleLooksComplete
++    ? sanitizeBrandText(rawTitle)
++    : `${brand} - 网址导航 | AI工具、短剧与在线工具大全`;
+ 
+   const rawDesc = (siteData.basic.description ?? "").trim();
+   let description = rawDesc;
+@@ -409,7 +413,7 @@ async function loadHomeSeo() {
+       rootCount: 0,
+     })
+   ).slice(0, SITE_DESCRIPTION_MAX);
+-  return { title, description: finalDescription, brand };
++  return { title, description: sanitizeBrandText(finalDescription), brand };
+ }
+ 
+ /**
+@@ -438,7 +442,7 @@ export async function generateMetadata(): Promise<Metadata> {
+       title: seo.title,
+       description: seo.description,
+     })),
+-    keywords: homeMetaKeywords(siteData.basic.keywords, seo.brand),
++    keywords: sanitizeBrandText(homeMetaKeywords(siteData.basic.keywords, seo.brand)),
+     icons: {
+       icon: siteData.appearance.favicon,
+     },
+diff --git a/apps/web/src/lib/storage-adapter.ts b/apps/web/src/lib/storage-adapter.ts
+index 7693b2d7441c676112ad2ecc4e2763f024583b5f..9fba74d3befc4b405235a91da8beeff4b9398278 100644
+--- a/apps/web/src/lib/storage-adapter.ts
++++ b/apps/web/src/lib/storage-adapter.ts
+@@ -391,7 +391,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
+       const controller = new AbortController();
+       const timer = setTimeout(() => controller.abort(), effectiveTimeout);
+       try {
+-        return await doFetch(url, {
++        const pending = doFetch(url, {
+           ...init,
+           headers: headers(),
+           // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
+@@ -401,6 +401,21 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
+             ? { next: { revalidate: cacheRevalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) } }
+             : { cache: "no-store" as const }),
+         });
++        if (cacheRevalidateS === null) return await pending;
++        // 缓存读无信号可 abort：定时器只掐未挂上的 controller，中枢黑洞
++        // （TCP 连上不回包）时等待无界，首页 SSR/TTFB 被绑架、熔断也到不了。
++        // 与 hub.ts raceWithTimeout 同口径：race 只界定等多久，不取消底层
++        // fetch——它继续在后台填充 Data Cache，下一次请求即自愈；超时按
++        // 连接级故障抛给 call 的 catch，走既有熔断/构建期基线降级。
++        return await Promise.race([
++          pending,
++          new Promise<never>((_resolve, reject) => {
++            setTimeout(
++              () => reject(new Error("中枢缓存读等待超时（" + effectiveTimeout + "ms）")),
++              effectiveTimeout,
++            );
++          }),
++        ]);
+       } finally {
+         clearTimeout(timer);
+       }
+diff --git a/apps/web/test/submission-receipt-lookup.test.ts b/apps/web/test/submission-receipt-lookup.test.ts
+index 9cd67d23c652a0496eeee45fe39bce56e70e802f..db24f3fb3d7818117919c09ac12d375cf5f2d615 100644
+--- a/apps/web/test/submission-receipt-lookup.test.ts
++++ b/apps/web/test/submission-receipt-lookup.test.ts
+@@ -22,7 +22,9 @@ describe('投稿回执闭环：凭据可复制 + www 查询入口', () => {
+   it('表单成功态展示可复制 siteId 查询凭据，不只展示哈希编号', () => {
+     const form = overlaySource('src/components/submission-form.tsx')
+     expect(form).toContain('result.receipt.siteId')
+-    expect(form).toContain('navigator.clipboard.writeText')
++    // 复制走统一 copyText（非安全上下文直调 Clipboard API 会同步抛错且无反馈，#1340）
++    expect(form).toContain('copyText(result.receipt!.siteId)')
++    expect(form).not.toContain('navigator.clipboard')
+     expect(form).toContain('查询凭据')
+   })
+ 
+@@ -44,7 +46,9 @@ describe('投稿回执闭环：凭据可复制 + www 查询入口', () => {
+     const form = overlaySource('src/components/submission-form.tsx')
+     expect(form).toContain('已复制')
+     expect(form).toContain('复制失败')
+-    expect(form).toMatch(/clipboard\.writeText\([^)]*\)\s*\.then|\.catch\(/)
++    expect(form).toContain("setCopyState(copied.ok ? 'done' : 'failed')")
++    // 新投稿重置复制态，防新凭据继承「已复制」假成功
++    expect(form).toContain("setCopyState('idle')")
+   })
+ 
+   it('查询组件凭 siteId 查状态，含 rejected 原因展示，挂在投稿页', () => {

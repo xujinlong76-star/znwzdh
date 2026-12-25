@@ -8,6 +8,8 @@
  * 保证 feed 里的链接与站内链接、结构化数据指向同一地址。
  */
 
+import { SITE_DATE_FUTURE_TOLERANCE_MS, siteTimestampMs } from './site-dates'
+
 interface FeedSite {
   id: string
   slug?: string | null
@@ -48,9 +50,13 @@ export function escapeXml(value: string): string {
   return value.replace(INVALID_XML_CHARS, '').replace(/[&<>"']/g, (ch) => XML_ESCAPES[ch]!)
 }
 
-// 毫秒时间戳转 RFC 822 日期串（RSS pubDate 用）；无效值返回 null
-function toRfc822(ms: number | undefined): string | null {
-  if (typeof ms !== 'number' || !Number.isFinite(ms)) return null
+// 中枢时间戳（秒或毫秒）转 RFC 822 日期串（RSS pubDate 用）。
+// 与 site-dates/sitemap 同口径：秒级先归一（否则 pubDate 落到 1970 年，
+// 聚合器把最新收录当旧文），非法/未来（> 构建时刻 + 24h）省略不写错日期。
+function toRfc822(value: number | undefined, nowMs: number): string | null {
+  const ms = siteTimestampMs(value)
+  if (ms === null) return null
+  if (Number.isFinite(nowMs) && ms > nowMs + SITE_DATE_FUTURE_TOLERANCE_MS) return null
   const date = new Date(ms)
   if (Number.isNaN(date.getTime())) return null
   return date.toUTCString()
@@ -95,7 +101,7 @@ export function buildSiteFeedXml({
     const tags = (site.tags ?? []).filter((tag) => tag.trim()).slice(0, 5)
     const summary =
       (site.description ?? '').trim() || `${site.title}${tags.length ? `（${tags.join(' / ')}）` : ''}`
-    const pubDate = toRfc822(site.createdAt)
+    const pubDate = toRfc822(site.createdAt, lastBuildDate)
     lines.push(
       '    <item>',
       `      <title>${escapeXml(site.title)}</title>`,

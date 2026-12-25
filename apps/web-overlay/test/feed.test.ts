@@ -78,6 +78,23 @@ describe("buildSiteFeedXml：合法且可解析的 RSS 2.0", () => {
     expect(secondItem).not.toContain("<pubDate>");
   });
 
+  it("秒级 createdAt 归一为真实 pubDate，未来/0 省略（与 site-dates 同口径）", () => {
+    const build = Date.UTC(2026, 9, 21, 12, 0, 0);
+    const xml = buildSiteFeedXml({
+      origin: "https://nav.example",
+      title: "t",
+      lastBuildDate: build,
+      sites: [
+        { id: "sec", title: "秒级", createdAt: Date.UTC(2026, 9, 20, 8, 0, 0) / 1000 },
+        { id: "future", title: "未来", createdAt: build + 48 * 3600 * 1000 },
+        { id: "zero", title: "零", createdAt: 0 },
+      ],
+    });
+    expect(xml).toContain("<pubDate>Tue, 20 Oct 2026 08:00:00 GMT</pubDate>");
+    expect(xml).not.toContain("1970");
+    expect(xml.split("<pubDate>").length - 1).toBe(1);
+  });
+
   it("limit 截断条目数（feed 不承担分页）", () => {
     const many = Array.from({ length: 70 }, (_, i) => ({ id: `s-${i}`, title: `站点 ${i}` }));
     const xml = buildSiteFeedXml({ origin: "https://nav.example", title: "t", sites: many, limit: 50 });

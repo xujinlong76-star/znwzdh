@@ -1,7 +1,7 @@
 'use client'
 
-import { Suspense, useEffect, useRef, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,21 +25,10 @@ type Phase = 'loading' | 'success' | 'error'
  * 从 query 读 token，调用 /api/hub/account/verify-email 完成一次性消费。
  * 成功 → 引导登录；失败 → 提示重新发送。
  */
-// 契约级补缺（主理人 2026-11-01）：useSearchParams 必须包 Suspense，否则构建期 CSR bailout 阻断
-// 全仓 next build；仅加边界不改业务逻辑，未随本会话提交。
+// 邮箱验证页：进页即用 token 调验证接口，展示成功或失败。
+// token 在挂载 effect 内现读，避免整页 CSR bailout 使预渲染只剩空壳。
 export default function VerifyEmailPage() {
-  return (
-    <Suspense fallback={null}>
-      <VerifyEmailInner />
-    </Suspense>
-  )
-}
-
-// 邮箱验证页：进页即用 token 调验证接口，展示成功或失败
-function VerifyEmailInner() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const token = searchParams?.get('token') ?? ''
   const [phase, setPhase] = useState<Phase>('loading')
   const [message, setMessage] = useState('正在验证你的邮箱...')
   const [email, setEmail] = useState('')
@@ -75,6 +64,7 @@ function VerifyEmailInner() {
   useEffect(() => {
     if (started.current) return
     started.current = true
+    const token = new URLSearchParams(window.location.search).get('token') ?? ''
     if (!token) {
       setPhase('error')
       setMessage('缺少验证令牌，请通过邮件中的链接进入本页面')
@@ -100,7 +90,7 @@ function VerifyEmailInner() {
         setMessage('网络异常，请稍后重试')
       }
     })()
-  }, [token])
+  }, [])
 
   return (
     <main id="main-content" className="min-h-screen w-full bg-background flex items-center justify-center p-4">

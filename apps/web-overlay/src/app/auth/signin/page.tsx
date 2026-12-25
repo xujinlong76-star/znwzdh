@@ -1,13 +1,13 @@
 'use client'
 
 import { getCurrentSession, signInWithGithub, signInWithPassword } from '@/lib/auth-client'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect } from 'react'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { useCurrentYear } from '@/lib/use-current-year'
 import Link from 'next/link'
@@ -21,19 +21,22 @@ import {
 import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { signinGithubPresentation } from '@/lib/signin-github-presentation'
-import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { DEFAULT_CALLBACK_URL, normalizeCallbackUrl } from '@/lib/safe-callback'
 import { validateSignInForm } from '@/lib/auth-form-validation'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
-function SignInContent() {
+export default function SignInPage() {
   const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const callbackUrl = normalizeCallbackUrl(
-    searchParams?.get('callbackUrl'),
-    typeof window === 'undefined' ? 'http://localhost' : window.location.origin,
-  )
-  const urlError = searchParams?.get('error')
+  // query 只在 effect/handler 内现读（不用 search-params hook，避免整页 CSR bailout
+  // 使预渲染只剩转圈壳）；render 期初值与 SSR 一致，挂载后 effect 更新真值。
+  const [callbackUrl, setCallbackUrl] = useState(DEFAULT_CALLBACK_URL)
+  // 提交/GitHub 时现读，避免挂载 effect 未跑完就提交的竞态；白名单不变。
+  const readCallbackUrl = () =>
+    normalizeCallbackUrl(
+      new URLSearchParams(window.location.search).get('callbackUrl'),
+      window.location.origin,
+    )
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -48,11 +51,13 @@ function SignInContent() {
   // 已登录用户进登录页直接回跳（2026-12-18：此前已登录仍停在登录表单）。
   // callbackUrl 已过同源白名单；若它本身指向 auth 页则回首页防循环。
   useEffect(() => {
+    const cb = readCallbackUrl()
+    setCallbackUrl(cb)
     let cancelled = false
     getCurrentSession()
       .then((session) => {
         if (cancelled || !session) return
-        const target = callbackUrl.startsWith('/auth/') ? '/' : callbackUrl
+        const target = cb.startsWith('/auth/') ? '/' : cb
         router.replace(target)
       })
       .catch(() => { /* 会话探测失败即按未登录处理，留在登录页即可 */ })
@@ -74,17 +79,19 @@ function SignInContent() {
 
   // 映射 URL 传来的 NextAuth 错误代码（与表单提交共用同一套文案，见 lib/signin-failure.ts）
   useEffect(() => {
+    const urlError = new URLSearchParams(window.location.search).get('error')
     if (!urlError) return
     setErrorMessage(describeSignInFailure({ error: urlError }).message)
     // account_not_linked 等需要下一步动作（重发验证邮件）时一并渲染按钮，
     // 否则用户只看到提示却无路可走（2026-12-18）。
     setErrorAction(describeSignInFailure({ error: urlError }).action ?? null)
-  }, [urlError])
+  }, [])
 
   // 注册成功后跳回登录页：给出「已注册，请验证邮箱」的提示
-  const justRegistered = searchParams?.get('registered') === '1'
-  const registeredEmail = searchParams?.get('email') ?? ''
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const justRegistered = q.get('registered') === '1'
+    const registeredEmail = q.get('email') ?? ''
     if (!justRegistered) return
     setErrorMessage(null)
     setSuccessMessage(
@@ -92,7 +99,7 @@ function SignInContent() {
         ? `账号 ${registeredEmail} 已创建，请查收验证邮件完成激活`
         : '账号已创建，请查收验证邮件完成激活',
     )
-  }, [justRegistered, registeredEmail])
+  }, [])
 
   // 1. 凭证登录（密码 / Token）
   const handleCredentialsSignIn = async (e: React.FormEvent) => {
@@ -118,14 +125,15 @@ function SignInContent() {
       if (isSignInSuccess(res)) {
         // 软导航：留在当前文档内切到 /admin，admin layout 的 loading.tsx
         // 骨架随即接管等待态；硬导航会整文档卸载、白屏等 layout 的两次 await。
-        router.push(callbackUrl)
+        const targetUrl = readCallbackUrl()
+        router.push(targetUrl)
         router.refresh()
         // 兜底：软导航在服务端慢时可能长时间不落地（登录已成功却停在
         // 「验证凭证中...」）。8s 后仍在登录页则硬跳转——会话 cookie 已
         // 落地，整文档导航必然能进目标页。
         window.setTimeout(() => {
           if (window.location.pathname.startsWith('/auth/signin')) {
-            window.location.assign(callbackUrl)
+            window.location.assign(targetUrl)
           }
         }, 8000)
         return
@@ -180,7 +188,7 @@ function SignInContent() {
     setErrorMessage(null)
     setIsLoading(true)
     try {
-      await signInWithGithub(callbackUrl)
+      await signInWithGithub(readCallbackUrl())
     } catch (error) {
       setIsLoading(false)
       setErrorMessage('无法唤起 GitHub 授权登录，请检查网络或使用密码登录')
@@ -446,22 +454,3 @@ function SignInContent() {
   )
 }
 
-/**
- * 登录页入口：Suspense 包裹登录表单，加载时显示转圈。
- */
-export default function SignInPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="flex flex-col items-center gap-3 text-muted-foreground">
-            <Icons.spinner className="h-6 w-6 animate-spin text-primary" />
-            <span className="text-xs font-medium">加载登录页面...</span>
-          </div>
-        </div>
-      }
-    >
-      <SignInContent />
-    </Suspense>
-  )
-}

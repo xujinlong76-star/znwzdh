@@ -1,7 +1,7 @@
 'use client'
 
-import { Suspense, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,21 +24,10 @@ import { describeAuthFailure } from '@/lib/auth-error-message'
  * 从 query 读 token，填写新密码后调用 /api/hub/account/reset-password。
  * 令牌一次性消费，成功后引导登录。
  */
-// 契约级补缺（主理人 2026-11-01 23:5x）：useSearchParams 必须包在 Suspense 边界内，否则构建期
-// CSR bailout 报错阻断全仓 next build；仅加边界，不改页面逻辑，未随本会话提交。
+// 重置密码表单：校验 8 位以上与两次一致后提交 token 与新密码。
+// token 在提交 handler 内现读，避免整页 CSR bailout 使预渲染只剩空壳。
 export default function ResetPasswordPage() {
-  return (
-    <Suspense fallback={null}>
-      <ResetPasswordInner />
-    </Suspense>
-  )
-}
-
-// 重置密码表单：校验 8 位以上与两次一致后提交 token 与新密码
-function ResetPasswordInner() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const token = searchParams?.get('token') ?? ''
 
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -59,6 +48,7 @@ function ResetPasswordInner() {
       setErrorMessage('两次输入的密码不一致')
       return
     }
+    const token = new URLSearchParams(window.location.search).get('token') ?? ''
     setIsLoading(true)
     try {
       const res = await fetch('/api/hub/account/reset-password', {

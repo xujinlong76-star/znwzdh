@@ -2,8 +2,8 @@
 import { useSiteViewModel } from '@/components/site-view-context'
 import { useCurrentYear } from '@/lib/use-current-year'
 
-import { Suspense, useEffect, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'
-import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { DEFAULT_CALLBACK_URL, normalizeCallbackUrl } from '@/lib/safe-callback'
 import { describeSignupFailure } from '@/lib/auth-error-message'
 import { timeoutAwareErrorMessage } from '@/lib/fetch-timeout'
 import { validateSignUpForm } from '@/lib/auth-form-validation'
@@ -29,25 +29,20 @@ import { validateSignUpForm } from '@/lib/auth-form-validation'
  * 调用 /api/hub/account/register（BFF 转发到 API 中枢）。注册成功后引导用户
  * 查收验证邮件；开发环境未配 SMTP 时邮件会打印到 API 服务端日志。
  */
-// 契约级补缺（主理人 2026-11-01）：useSearchParams 必须包 Suspense，否则构建期 CSR bailout 阻断
-// 全仓 next build；仅加边界不改业务逻辑，未随本会话提交。
+// 注册表单：提交用户名/邮箱/密码，成功后跳登录页并带已注册提示。
+// query 只在挂载 effect 内现读，避免整页 CSR bailout 使预渲染只剩空壳。
 export default function SignUpPage() {
-  return (
-    <Suspense fallback={null}>
-      <SignUpInner />
-    </Suspense>
-  )
-}
-
-// 注册表单：提交用户名/邮箱/密码，成功后跳登录页并带已注册提示
-function SignUpInner() {
   const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const callbackUrl = normalizeCallbackUrl(
-    searchParams?.get('callbackUrl'),
-    typeof window === 'undefined' ? 'http://localhost' : window.location.origin,
-  )
+  const [callbackUrl, setCallbackUrl] = useState(DEFAULT_CALLBACK_URL)
+  useEffect(() => {
+    setCallbackUrl(
+      normalizeCallbackUrl(
+        new URLSearchParams(window.location.search).get('callbackUrl'),
+        window.location.origin,
+      ),
+    )
+  }, [])
 
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')

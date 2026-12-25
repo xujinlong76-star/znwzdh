@@ -1,0 +1,13 @@
+diff --git a/apps/web/UPSTREAM.md b/apps/web/UPSTREAM.md
+index 22fd125dcb68413b072799e55cfae40e452f4e35..4d28080b8ccbc95aeec5990e788563aa40e8f5cd 100644
+--- a/apps/web/UPSTREAM.md
++++ b/apps/web/UPSTREAM.md
+@@ -4,7 +4,7 @@ This directory is derived from [NavSphere](https://github.com/tianyaxiang/NavSph
+ 
+ - Upstream ref: 6ba74fab9f86aa6ba4e276c002128a8f5a0acc0a
+ - Upstream commit: 6ba74fab9f86aa6ba4e276c002128a8f5a0acc0a
+-- Vendored at: 2026-11-12T12:15:28.110Z
++- Vendored at: 2026-11-14T13:31:41.826Z
+ - Re-vendor: node scripts/vendor-web.mjs
+ 
+ NavHub-owned files live in apps/web-overlay/ (applied on top of upstream):

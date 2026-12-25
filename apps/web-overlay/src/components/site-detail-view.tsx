@@ -416,7 +416,7 @@ export function SiteDetailView({
           <div className="h-8 w-40 rounded-lg bg-muted/60 animate-pulse" />
           <div className="rounded-2xl border border-border/70 bg-card/50 p-6 sm:p-8 space-y-6 animate-pulse">
             <div className="flex flex-col sm:flex-row items-start gap-5">
-              <div className="h-16 w-16 rounded-2xl bg-muted shrink-0" />
+              <div className="h-16 w-16 rounded-none bg-muted shrink-0" />
               <div className="flex-1 space-y-3 w-full">
                 <div className="h-7 w-1/2 rounded bg-muted" />
                 <div className="h-4 w-full rounded bg-muted" />
@@ -686,13 +686,13 @@ export function SiteDetailView({
             className="mt-0! pointer-events-none absolute right-6 top-16 hidden sm:block w-14 h-14 text-border/70"
           />
           <div className="flex flex-col sm:flex-row items-start gap-5">
-            <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-muted/60 border border-border/60 p-2 flex items-center justify-center overflow-hidden shadow-2xs">
+            <div data-site-icon-frame="" className="flex-shrink-0 w-16 h-16 rounded-none bg-muted/60 border border-border/60 p-2 flex items-center justify-center overflow-hidden shadow-2xs">
               <SiteFavicon
                 title={site.title}
                 url={site.url}
                 icon={site.iconKey ?? undefined}
                 eager
-                className="w-full h-full object-contain rounded-xl"
+                className="w-full h-full object-contain rounded-none"
               />
             </div>
             <div className="flex-1 min-w-0 space-y-3">
@@ -921,8 +921,11 @@ export function SiteDetailView({
                   <span>{site.visitCount} 次点击</span>
                 </>
               )}
-              {site.health?.lastCheckedAt && (
-                <span>· 巡检时间: {new Date(site.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}</span>
+              {effectiveHealth?.lastCheckedAt && (
+                <span>
+                  · 巡检时间: {new Date(effectiveHealth.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}
+                  {site.status === 'broken' ? '（历史记录）' : isDecisionHealthStale ? '（已过期）' : ''}
+                </span>
               )}
             </div>
           </div>
@@ -945,7 +948,9 @@ export function SiteDetailView({
               href: r.targetSiteId ? siteDetailPath({ id: r.targetSiteId, slug: r.targetSlug }) : null,
               note: r.note ?? null, toolFacts: r.targetToolFacts ?? null,
             }))}
-          onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
+          onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })}
+          showScreenshot={false}
+        />
 
         {/* 纠错上报弹窗（升级第 10 条）：种类复选 + 详情 + 联系方式（可选） */}
         <Dialog open={reportOpen} onOpenChange={setReportOpen}>
@@ -1561,12 +1566,12 @@ export function SiteDetailView({
                         href={siteDetailPath(s)}
                         className="flex min-w-0 flex-1 items-center gap-3 group"
                       >
-                        <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
+                        <div data-site-icon-frame="" className="flex-shrink-0 w-9 h-9 rounded-none bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
                           <SiteFavicon
                             title={s.title}
                             url={s.url}
                             icon={s.iconKey ?? undefined}
-                            className="w-full h-full object-contain rounded"
+                            className="w-full h-full object-contain rounded-none"
                           />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -1599,7 +1604,7 @@ export function SiteDetailView({
                           <Square className="w-4 h-4 text-muted-foreground" />
                         )}
                       </button>
-                      <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
+                      <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center text-muted-foreground hover:text-primary p-1" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                         <ExternalLink className="w-3.5 h-3.5" />
                       </SiteOutboundLink>
                     </div>
@@ -1664,12 +1669,12 @@ export function SiteDetailView({
                       href={siteDetailPath(s)}
                       className="flex min-w-0 flex-1 items-center gap-3 group"
                     >
-                      <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
+                      <div data-site-icon-frame="" className="flex-shrink-0 w-9 h-9 rounded-none bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
                         <SiteFavicon
                           title={s.title}
                           url={s.url}
                           icon={s.iconKey ?? undefined}
-                          className="w-full h-full object-contain rounded"
+                          className="w-full h-full object-contain rounded-none"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -1683,7 +1688,7 @@ export function SiteDetailView({
                         )}
                       </div>
                     </Link>
-                    <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1 shrink-0" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
+                    <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center text-muted-foreground hover:text-primary p-1 shrink-0" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </SiteOutboundLink>
                   </div>

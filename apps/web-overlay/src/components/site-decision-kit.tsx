@@ -91,6 +91,7 @@ export function SiteDecisionKit({
   categorySlug = null,
   alternatives,
   onReportFact,
+  showScreenshot = true,
 }: {
   site: HubSite
   decision: SiteDecision | null
@@ -101,6 +102,8 @@ export function SiteDecisionKit({
   alternatives: AlternativeCandidate[]
   /** 核验事实纠错入口：传入预填详情，由详情页打开既有纠错弹窗；不传则不渲染 */
   onReportFact?: (detail: string) => void
+  /** 是否在决策卡内渲染截图（详情页展板已含 SiteScreenshot 时传 false 防双份渲染） */
+  showScreenshot?: boolean
 }) {
   const cspNonce = useCspNonce()
   // 收藏后站内收藏数即时刷新：服务端 favoritesCount 是 SSR 快照，
@@ -133,7 +136,7 @@ export function SiteDecisionKit({
   })
   const factRows = toolFactRows(decision?.toolFacts)
   const popularity = popularityDisplay(decision?.popularity)
-  const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
+  const shot = showScreenshot ? screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null) : null
   const directAnswer = buildAlternativeDirectAnswer({
     title: site.title,
     ownFacts: decision?.toolFacts,
@@ -209,7 +212,8 @@ export function SiteDecisionKit({
     verifiedFactCount,
     includeFactsCount: true,
   }
-  const hasPopularityBadge = resolveTrustBadges(trustBadgeInput).some((b) => b.kind === 'popularity')
+  const clientBadges = resolveTrustBadges(trustBadgeInput)
+  const hasPopularityBadge = clientBadges.some((b) => b.kind === 'popularity')
   const serverTrustBadges = filterServerTrustBadges(decision?.trustBadges, {
     url: site.url,
     status: site.status,
@@ -217,6 +221,11 @@ export function SiteDecisionKit({
     popularity: decision?.popularity ?? null,
     toolFacts: decision?.toolFacts ?? null,
     favoritesCount: decision?.favoritesCount,
+  }).filter((b) => {
+    // 仅去重客户端 TrustBadges 已完整展示同词同日期的 popularity 徽标；
+    // 保留带逐项溯源 evidence（如「核验于 …，据官网」）的 verified_facts。
+    if (b.kind === 'popularity' && hasPopularityBadge) return false
+    return true
   })
 
   return (

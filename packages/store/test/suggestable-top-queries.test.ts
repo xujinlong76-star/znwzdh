@@ -195,3 +195,68 @@ describe("热榜聚合缓存（2026-12-16 首页降级事故）", () => {
     expect(await repo.suggestableTopQueries(30, 10, { before: 1 })).toEqual([]);
   });
 });
+
+describe("cleanup-b6 残差摘取（W8-CLEANUP-1225，摘自 fix/cleanup-b6-1126）", () => {
+  it("形状残差：zz两连/xxx子串/整词test·测试·探针被拒，近形正常词放行", () => {
+    for (const junk of ["zz测试", "ZZabc", "xxx网站", "网站xxx", "test", "TEST", "测试", "探针"]) {
+      expect(suggestQueryRejection(junk), `残差漏网：${junk}`).not.toBeNull();
+    }
+    // 整词闸只毙整词：含「测试/test」的真实需求词与 zoom（单 z）不得误杀
+    for (const keep of ["心理测试", "性格测试", "test工具", "12306", "react", "zoom"]) {
+      expect(suggestQueryRejection(keep), `误杀：${keep}`).toBeNull();
+    }
+  });
+
+  it("zeroByKey 100% 闸：零结果行数≥搜索行数的词不进建议位，运维口径仍可见", async () => {
+    const repo = await freshRepo();
+    await seed(repo, "量子土豆种植指南", "person-a");
+    await seed(repo, "量子土豆种植指南", "person-b");
+    await repo.recordEvent("zero_result", { query: "量子土豆种植指南", identity: "person-a" });
+    await repo.recordEvent("zero_result", { query: "量子土豆种植指南", identity: "person-b" });
+    await seed(repo, "真实需求词", "person-a");
+    await seed(repo, "真实需求词", "person-b");
+    const board = await repo.suggestableTopQueries(30, 10);
+    expect(board.map((b) => b.query)).toEqual(["真实需求词"]);
+    // 运维口径不变：topQueries/zeroResultQueries 仍见原行，后台不失明
+    expect((await repo.topQueries(30, 10)).map((t) => t.query)).toContain("量子土豆种植指南");
+    expect((await repo.zeroResultQueries(30, 10)).map((z) => z.query)).toContain("量子土豆种植指南");
+  });
+
+  it("zeroByKey 归一键：大小写变体的搜索与零结果同键汇总后判闸", async () => {
+    const repo = await freshRepo();
+    await seed(repo, "FooBar", "person-a");
+    await seed(repo, "FooBar", "person-b");
+    await seed(repo, "foobar", "person-a");
+    await repo.recordEvent("zero_result", { query: "FOOBAR", identity: "person-a" });
+    await repo.recordEvent("zero_result", { query: "FOOBAR", identity: "person-b" });
+    await repo.recordEvent("zero_result", { query: "foobar", identity: "person-a" });
+    // 合并搜索 3 行、零结果异写合计 3 行 → 100% 零结果，整词毙掉
+    expect(await repo.suggestableTopQueries(30, 10)).toEqual([]);
+  });
+
+  it("半命中不误杀：3 行搜索 + 1 行零结果照常进榜且计数不变", async () => {
+    const repo = await freshRepo();
+    await seed(repo, "半命中词", "person-a", 2);
+    await seed(repo, "半命中词", "person-b");
+    await repo.recordEvent("zero_result", { query: "半命中词", identity: "person-a" });
+    const board = await repo.suggestableTopQueries(30, 10);
+    expect(board).toHaveLength(1);
+    expect(board[0]).toMatchObject({ query: "半命中词", count: 3, identities: 2 });
+  });
+
+  it("缓存交互：闸在 compute 内部，60s 内二读不变、远期 before 快照见闸后结果", async () => {
+    const repo = await freshRepo();
+    await seed(repo, "缓存闸词", "person-a");
+    await seed(repo, "缓存闸词", "person-b");
+    const first = await repo.suggestableTopQueries(30, 10);
+    expect(first.map((b) => b.query)).toEqual(["缓存闸词"]);
+    await repo.recordEvent("zero_result", { query: "缓存闸词", identity: "person-a" });
+    await repo.recordEvent("zero_result", { query: "缓存闸词", identity: "person-b" });
+    // TTL 内走缓存：新零结果行不立刻改榜（60s 陈旧语义）
+    const second = await repo.suggestableTopQueries(30, 10);
+    expect(second.map((b) => b.query)).toEqual(["缓存闸词"]);
+    // 远期上界绕过缓存真实计算 → 100% 闸生效
+    const fresh = await repo.suggestableTopQueries(30, 10, { before: Date.now() + 120_000 });
+    expect(fresh).toEqual([]);
+  });
+});

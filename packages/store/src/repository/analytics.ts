@@ -50,6 +50,11 @@ const SUGGEST_SHAPE_REJECTS: Array<{ re: RegExp; why: string }> = [
   // 审计/测试探针多次搜索凑齐身份门槛后混进「大家在搜」（2026-12-12 实测）。
   { re: /^(.)\1{2,}/u, why: "同字符重复前缀（探针词）" },
   { re: /不存在|没有的站|测试词/, why: "探针词，不是真实搜索意图" },
+  // U-464 残差摘自 cleanup-b6：zz 两连是探针填充前缀（zoom 单 z 放行）；
+  // xxx 子串是占位符痕迹。误伤边界：只毙建议位、不拦搜索本身；zztop、
+  // 含 xxx 的真实词为已知取舍（复核举真实合法反例则收窄占位形、不得丢弃）。
+  { re: /^z{2,}/i, why: "zz 开头：探针填充前缀" },
+  { re: /xxx/i, why: "xxx 占位符：探针/测试输入" },
   // 必须**同时**含数字和运算符才算算式：`12306`、`3.14` 是正常人搜的号码与版本号，
   // `2^10 * 8`、`1 + 1` 才是探针痕迹。纯数字另交给前面「≤3 位」那条（418 是 chip 痕迹）。
   { re: /^(?=[\d\s+\-*/%^().,]*\d)(?=[\d\s+\-*/%^().,]*[+\-*/%^])[\d\s+\-*/%^().,]+$/, why: "数字与算式" },
@@ -71,6 +76,9 @@ export function suggestQueryRejection(query: string): string | null {
   if (q.length < 2) return "少于 2 个字符（单字命中过宽，等于把首页塞进建议位）";
   if (q.length > SUGGEST_QUERY_MAX_LENGTH) return `超过 ${SUGGEST_QUERY_MAX_LENGTH} 个字符`;
   if (/^\d+$/.test(q) && q.length <= 3) return "≤3 位纯数字（示例 chip 与探针痕迹）";
+  // U-464 残差摘自 cleanup-b6：整词 test/测试/探针是探针输入本身；
+  // 只毙整词——心理测试/test工具 这类真实需求词放行。
+  if (["test", "测试", "探针"].includes(q.toLowerCase())) return "整词探针词，不是真实搜索意图";
   for (const { re, why } of SUGGEST_SHAPE_REJECTS) if (re.test(q)) return why;
   return null;
 }
@@ -180,10 +188,38 @@ async function computeSuggestableTopQueries(
       winnerRows.set(key, entry.count);
     }
   }
+  // 先过形状+身份/行数门槛筛候选，候选为空直接返回、不白跑 zero 查询。
+  const candidates = [...merged.entries()].filter(
+    ([, item]) =>
+      !suggestQueryRejection(item.query) &&
+      item.identities >= SUGGEST_MIN_IDENTITIES &&
+      item.count >= SUGGEST_MIN_EVENTS,
+  );
+  if (candidates.length === 0) return [];
+  /**
+   * U-464 残差摘自 cleanup-b6：zeroByKey 零结果率 100% 双向闸——同窗口
+   * [since, upper) 内 zero_result 行数 ≥ 搜索行数的词，搜了也找不到，
+   * 不进建议位。闸在 compute 内部（缓存包装 suggestableTopQueries 不动、
+   * 缓存键不变，60s 陈旧语义同前）；路由层 zero top-30 排除保留为第二道，
+   * 本闸在源头关闭「31 个高频零结果词挤出 top-30」的截断洞。按归一小写键
+   * 汇总，与 merged 同口径，大小写变体不漏。已知残余：全窗口 GROUP BY，
+   * IN(候选键) 限界本单不做、登记后续（性能门超判据再改限界重测）。
+   */
+  const zeroRows = await repo.raw(
+    "SELECT query, COUNT(*) AS cnt FROM events " +
+      "WHERE kind = 'zero_result' AND query IS NOT NULL AND query != '' AND created_at >= ? AND created_at < ? " +
+      "GROUP BY query",
+    [since, upper],
+  );
+  const zeroByKey = new Map<string, number>();
+  for (const r of zeroRows) {
+    const key = normalizeSuggestQuery(String(r.query ?? "")).toLowerCase();
+    if (!key) continue;
+    zeroByKey.set(key, (zeroByKey.get(key) ?? 0) + Number(r.cnt ?? 0));
+  }
   const kept: Array<{ query: string; count: number; identities: number }> = [];
-  for (const item of merged.values()) {
-    if (suggestQueryRejection(item.query)) continue;
-    if (item.identities < SUGGEST_MIN_IDENTITIES || item.count < SUGGEST_MIN_EVENTS) continue;
+  for (const [key, item] of candidates) {
+    if ((zeroByKey.get(key) ?? 0) >= item.count) continue;
     kept.push({ query: item.query, count: item.count, identities: item.identities });
   }
   kept.sort((a, b) => b.identities - a.identities || b.count - a.count || a.query.localeCompare(b.query));

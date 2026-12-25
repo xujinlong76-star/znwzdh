@@ -138,3 +138,44 @@ describe("GET /api/search/hotwords（搜索框热词）", () => {
     }
   });
 });
+
+describe("GET /api/search/hotwords 截断洞（W8-CLEANUP-1225 zeroByKey 源头闸）", () => {
+  let dir2: string;
+  let ctx2: AppContext;
+  let app2: Awaited<ReturnType<typeof buildServer>>;
+  const TARGET = "截断洞目标词";
+
+  beforeAll(async () => {
+    dir2 = mkdtempSync(join(tmpdir(), "navhub-search-hotwords-trunc-"));
+    ctx2 = await createContext(loadConfig({ ...base, sqlitePath: join(dir2, "hotwords.db") }));
+    app2 = await buildServer(ctx2);
+    await app2.ready();
+    // 31 个高频零结果词（各 3 行 zero_result）把路由层 zero top-30 挤满，
+    // 目标词的 2 行零结果排不进 zeroSet——旧口径靠路由第二道闸挡不住它。
+    for (let i = 1; i <= 31; i++) {
+      for (let j = 0; j < 3; j++) {
+        await ctx2.repo.recordEvent("zero_result", { query: `截断洞填充词${i}`, identity: `trunc-person-${j}` });
+      }
+    }
+    await ctx2.repo.recordEvent("search", { query: TARGET, identity: "trunc-person-a" });
+    await ctx2.repo.recordEvent("search", { query: TARGET, identity: "trunc-person-b" });
+    await ctx2.repo.recordEvent("zero_result", { query: TARGET, identity: "trunc-person-a" });
+    await ctx2.repo.recordEvent("zero_result", { query: TARGET, identity: "trunc-person-b" });
+    await ctx2.repo.recordEvent("search", { query: "截断洞真实热词", identity: "trunc-person-a" });
+    await ctx2.repo.recordEvent("search", { query: "截断洞真实热词", identity: "trunc-person-b" });
+  });
+
+  afterAll(async () => {
+    await app2.close();
+    await ctx2.close();
+    rmSync(dir2, { recursive: true, force: true });
+  });
+
+  it("100% 零结果目标词不进 hotwords（store 闸源头关闭，路由 top-30 保留第二道）", async () => {
+    const res = await app2.inject({ method: "GET", url: "/api/search/hotwords" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as { hotwords: string[] };
+    expect(body.hotwords).toContain("截断洞真实热词");
+    expect(body.hotwords).not.toContain(TARGET);
+  });
+});

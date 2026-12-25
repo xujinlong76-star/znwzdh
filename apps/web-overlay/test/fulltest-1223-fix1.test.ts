@@ -44,7 +44,10 @@ describe('全测修复 fix/fulltest-1223', () => {
     }
   })
   it('详情元数据取数重试，/favorites 有 SSR h1', () => {
-    expect(read('app/site/[id]/page.tsx')).toContain('hubGetWithRetry<HubSite>')
+    // 2026-12-26 详情 SSR 壳化修复：元数据改与正文共享 loadSiteProbe
+    // （hubGetProbeWithRetry failed 重试一次），不再独立 hubGetWithRetry
+    // 取数，断言随新行为更新不删（线5494 复核漏改第四处旧守卫）。
+    expect(read('app/site/[id]/page.tsx')).toContain('hubGetProbeWithRetry<HubSite>')
     expect(read('app/favorites/layout.tsx')).toContain('<h1 className="sr-only">我的收藏</h1>')
   })
   it('changelog 状态如实：both 部署 #340 后 api 项改已上线', () => {

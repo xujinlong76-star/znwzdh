@@ -172,7 +172,7 @@ export function sitesPageTitle(page: number): string {
 // 站点目录页描述：第 1 页与分页文案区分。
 export function sitesPageDescription(page: number): string {
   return page <= 1
-    ? '按收录顺序列出本站收录的全部站点，每页 60 个，可进入详情查看简介、分类与标签。'
+    ? '按收录顺序列出本站收录的全部站点：AI 工具、效率办公、学习资源与在线工具一页查全，每页 60 个，可进入详情查看简介、分类、标签与核验信息。'
     : `全部站点目录第 ${page} 页，每页 60 个站点，可进入详情查看简介、分类与标签。`
 }
 

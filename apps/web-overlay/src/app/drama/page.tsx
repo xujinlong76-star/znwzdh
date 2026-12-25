@@ -73,7 +73,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { sites } = await getDramaData();
   const audienceCount = sites.filter((s) => s.group !== "creators").length;
   const description =
-    `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`;
+    `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台一页直达，含免费短剧与热门剧入口；部分平台的短剧只在 App 内播，页内已标注。`;
   return {
     title: "短剧专区",
     description,

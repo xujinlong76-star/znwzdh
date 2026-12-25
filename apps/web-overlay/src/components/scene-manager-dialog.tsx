@@ -9,7 +9,7 @@
  * 布局改了场景不跟变——对话框顶部一句话写明白。
  */
 import React from 'react'
-import { Check, Layers, Pencil, RefreshCw, Star, Trash2 } from 'lucide-react'
+import { Check, Layers, Pencil, RefreshCw, Share2, Star, Trash2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
   Dialog,
@@ -56,6 +56,7 @@ import {
   type UserSceneWorkspaceFilter,
 } from '@/lib/modular/user-scenes'
 import { captureCurrentSceneState, shouldClearSwitchFlag, useUserScenes } from '@/components/scene-switcher'
+import { buildSceneShareUrl } from '@/lib/modular/scene-share'
 
 /**
  * 场景管理弹窗：新建、重命名、从当前更新、设默认、删除场景。
@@ -184,6 +185,28 @@ export function SceneManagerDialog({
     toast({ title: `已把「${scene.name}」设为默认场景`, description: '默认场景不在启动时自动应用；删除当前场景时会优先回落到它。' })
   }
 
+  // 分享场景：生成免登录一键装链接并复制；生成/复制失败都诚实提示，不假装已复制
+  const handleShare = async (scene: UserScene) => {
+    const built = buildSceneShareUrl(scene, window.location.origin)
+    if (!built.ok) {
+      toast({ title: '生成分享链接失败', description: built.reason, variant: 'destructive' })
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(built.url)
+      toast({
+        title: `已复制场景「${scene.name}」的分享链接`,
+        description: '对方打开链接预览后可一键装入自己的场景，无需登录；链接里只有这个场景的置顶、皮肤与布局。',
+      })
+    } catch {
+      toast({
+        title: '复制失败，请手动复制分享链接',
+        description: built.url,
+        variant: 'destructive',
+      })
+    }
+  }
+
   // 删除场景：先清删除确认态，失败提示原因
   const handleDelete = async (scene: UserScene) => {
     setDeleting(null)
@@ -254,7 +277,7 @@ export function SceneManagerDialog({
             <DialogTitle>管理我的场景</DialogTitle>
             <DialogDescription>
               场景是某一刻的置顶 + 皮肤 + 布局快照；布局改了场景不跟变，
-              用「用当前状态更新」重新捕获。场景只存在本机，不跨设备；
+              用「用当前状态更新」重新捕获。场景只存在本机，不跨设备；点「分享」可生成免登录一键装链接发给别人；
               切换不改变沉浸工作台的看板。
             </DialogDescription>
           </DialogHeader>
@@ -352,6 +375,16 @@ export function SceneManagerDialog({
                           设为默认
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleShare(scene)}
+                        disabled={busyId !== null}
+                        aria-label={`分享${scene.name}`}
+                      >
+                        <Share2 className="mr-1 h-3.5 w-3.5" />
+                        分享
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"

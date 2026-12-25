@@ -49,7 +49,7 @@ import {
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
-  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, TaskIntelBar,
+  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, TaskIntelBar, PersonalSpaceBar,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
@@ -2119,11 +2119,12 @@ export function NavigationContent({
             />
           )}
 
-          {/* A1 任务智能 2.0 + 长期 C 首页胶囊（William 点选乙）：任务条在上、胶囊精选在下，旧分类降二级折叠 */}
+          {/* A1 任务智能 2.0 + 长期 C 首页胶囊（William 点选乙）+ A2 个人起始页多空间：任务条在上、胶囊精选居中、个人空间条在下，旧分类降二级折叠 */}
           {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
             <>
               <TaskIntelBar />
               <HomeTaskCapsuleHub totalCategories={sortedCategories.length} />
+              <PersonalSpaceBar />
             </>
           ) : null}
 

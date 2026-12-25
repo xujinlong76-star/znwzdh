@@ -264,15 +264,26 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'yunpan-360-cn': '/brand-icons/yunpan-360-cn.png',
 }
 
-const DISALLOWED_THIRD_PARTY_ICON_RE =
-  /google\.com\/s2\/favicons|icons\.duckduckgo\.com\/ip3/i
+function isDisallowedThirdPartyIconUrl(value: string): boolean {
+  try {
+    const u = new URL(value)
+    const host = u.hostname.toLowerCase()
+    const path = u.pathname.toLowerCase()
+    if ((host === 'google.com' || host.endsWith('.google.com')) && path.startsWith('/s2/favicons')) return true
+    if (host === 'icons.duckduckgo.com' && path.startsWith('/ip3')) return true
+    return false
+  } catch {
+    return false
+  }
+}
 
 function isSafeCustomSubLinkIcon(value: string): boolean {
   const v = value.trim()
-  if (!v || DISALLOWED_THIRD_PARTY_ICON_RE.test(v)) return false
+  if (!v) return false
   if (/[\u0000-\u001f\u007f]/.test(v)) return false
   if (v.startsWith('//') || v.startsWith('/\\')) return false
   if (v.startsWith('/brand-icons/') || v.startsWith('/assets/') || v.startsWith('/icons/')) return true
+  if (isDisallowedThirdPartyIconUrl(v)) return false
   try {
     const u = new URL(v)
     return u.protocol === 'https:' && !u.username && !u.password

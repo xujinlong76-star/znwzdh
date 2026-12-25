@@ -6,13 +6,16 @@
  * JS/CSS 吃 2 核 CPU。构建/打包期预生成 .gz（level 9），nginx
  * 开 gzip_static 后零 CPU 直出，wire 还比 level 4 现压更小。
  *
+ * 2026-12-24 同批预生成 .br（brotli quality 11，打包期一次性
+ * CPU 换最小 wire），纯 Node 侧零新依赖产出，不包含 nginx 配置段。
+ *
  * 用法：node scripts/precompress-static.mjs <dir> [<dir>...]
  * 典型：node scripts/precompress-static.mjs apps/web/.next/static apps/web/public
  * nginx 侧：static location 加 `gzip_static on;`（见 DEPLOYMENT-RUNBOOK）。
  */
 import { closeSync, fstatSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const COMPRESSIBLE = new Set([".js", ".css", ".svg", ".json", ".html", ".txt", ".xml", ".map"]);
@@ -49,6 +52,12 @@ export function precompressDir(dir) {
       writeFileSync(`${path}.gz`, gz);
       files += 1;
       savedBytes += raw.length - gz.length;
+      // .br 同口径：收益为负不产出；savedBytes 只计 .gz 口径，
+      // 避免同一文件双计收益（.br 收益在报告里单独说明）。
+      const br = brotliCompressSync(raw, {
+        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 },
+      });
+      if (br.length < raw.length) writeFileSync(`${path}.br`, br);
     }
   };
   walk(dir);

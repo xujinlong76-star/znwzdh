@@ -377,11 +377,27 @@ export function SiteDecisionKit({
       {/* 证据层：逐字段核验事实 + 决策问答（含 FAQPage JSON-LD） */}
       {(factRows.length > 0 || faq.length > 0) && (
         <div data-decision-layer="evidence" className="space-y-2.5">
-          {factRows.length > 0 && (
+          {factRows.length > 0 && (() => {
+            const verifiedFreshCount = factRows.filter((r) => r.verified && !r.stale).length
+            const sampleInsufficient = verifiedFreshCount < 3
+            return (
             <div className="rounded-xl border border-border/70 bg-card px-3.5 py-3 shadow-2xs">
-              <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
+                <span
+                  data-testid="fact-sample-gate"
+                  className={cn(
+                    'rounded-none border px-1.5 py-0.5 text-[11px] font-medium',
+                    sampleInsufficient
+                      ? 'border-border/70 bg-muted/40 text-muted-foreground'
+                      : 'border-primary/30 bg-primary/8 text-primary',
+                  )}
+                >
+                  {sampleInsufficient ? `样本不足 · 已核 ${verifiedFreshCount}/${factRows.length}` : `核验充分 · ${verifiedFreshCount}/${factRows.length}`}
+                </span>
+              </div>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
-                逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
+                逐字段标注证据来源（官网核验 / 待核验）与日期；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
               </p>
               <dl className="mt-2 space-y-1.5">
                 {factRows.map((row) => (
@@ -389,6 +405,9 @@ export function SiteDecisionKit({
                     <dt className="shrink-0 font-medium text-foreground">{row.label}</dt>
                     <dd className={row.verified ? 'text-foreground' : 'text-muted-foreground'}>
                       {row.valueText}
+                      {row.verified && row.sourceUrl ? (
+                        <span className="ml-1 rounded-none border border-border/60 bg-muted/30 px-1 py-0 text-[10px] text-muted-foreground">官网核验</span>
+                      ) : null}
                       {row.verified && row.verifiedAt ? (
                         <span className="text-muted-foreground">
                           {' '}
@@ -433,7 +452,8 @@ export function SiteDecisionKit({
                 ))}
               </dl>
             </div>
-          )}
+            )
+          })()}
 
           {faq.length > 0 && (
             <div className="rounded-xl border border-border/70 bg-card px-4 py-3.5 shadow-2xs">

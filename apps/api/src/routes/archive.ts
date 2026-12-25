@@ -222,6 +222,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
     // 尝试拉取远程轻量网页文本或使用高保真离线模板
     let bodyText = escapeHtml(site.description || "");
+    let fetchedReal = false;
     // 出站预算：拿不到额度直接 429 + 统一 quota 包络，不排队。
     if (!archiveOutboundBudget.tryAcquire(1)) {
       const quota = archiveOutboundBudget.quotaSnapshot();
@@ -254,6 +255,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         if (bodyMatch && bodyMatch[1]) {
           // 严格清洗 HTML 标签与属性（防存储型/导出型 XSS）
           bodyText = sanitizeSnapshotHtml(bodyMatch[1]);
+          fetchedReal = true;
         }
       }
     } catch {
@@ -265,8 +267,9 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
     const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
 
+    // 抓取失败/非 2xx/无 <body> 时打上合成标记，防止降级壳被 24h 复用逻辑锁死。
     const htmlContent = `
-      <article class="prose max-w-none">
+      <article class="prose max-w-none"${fetchedReal ? "" : ` ${SYNTHETIC_ARCHIVE_MARKER}`}>
         <h1>${escapeHtml(site.title)}</h1>
         <p class="lead">${escapeHtml(site.description || "")}</p>
         <hr/>

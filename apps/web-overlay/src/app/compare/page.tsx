@@ -116,7 +116,7 @@ function ComparePageBody() {
             </p>
             <div>
               <Button asChild size="sm" variant="outline" className="min-h-11 text-xs">
-                <Link href={`/auth/signin?callbackUrl=${callbackUrl}`}>去登录</Link>
+                <Link href={`/auth/signin?callbackUrl=${callbackUrl}`} rel="nofollow">去登录</Link>
               </Button>
             </div>
           </div>

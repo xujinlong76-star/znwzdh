@@ -337,7 +337,7 @@ function ThemeField({ idPrefix }: { idPrefix: string }) {
       </p>
       {themes.length === 0 && !loading && !loadFailed && (
         <p className="text-[11px] leading-relaxed">
-          <Link href="/marketplace?kind=theme" className="font-medium text-primary underline underline-offset-2">
+          <Link href="/marketplace?kind=theme" rel="nofollow" className="font-medium text-primary underline underline-offset-2">
             去插件市场看看主题
           </Link>
         </p>

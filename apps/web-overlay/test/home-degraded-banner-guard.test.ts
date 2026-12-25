@@ -32,7 +32,14 @@ describe('首页降级横幅位置守卫（AC-3.1b）', () => {
 
   test('降级条文案与重试入口与 E2E 断言一致', () => {
     const src = readSource('../src/components/navigation-content.tsx');
-    expect(src).toContain('导航数据暂时取不到，下面是兜底内容。');
+    // 断言按新行为改写（非凑绿）：文案已抽 lib/degrade 常量与首页微缓存
+    // 降级守卫同源（规格 5219 §3.1 信号 2，防抄字符串漂移致降级页入
+    // 缓存）；组件引用常量、常量值与 E2E 文案逐字一致双钉。
+    expect(src).toContain('HOME_DEGRADED_CATALOG_MESSAGE');
+    const degrade = readSource('../src/lib/degrade.ts');
+    expect(degrade).toContain(
+      "HOME_DEGRADED_CATALOG_MESSAGE = '导航数据暂时取不到，下面是兜底内容。'",
+    );
     expect(src).toContain('retryable: true');
   });
 

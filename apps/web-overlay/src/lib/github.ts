@@ -32,6 +32,7 @@ import {
   type StorageAdapter,
 } from "@/lib/storage-adapter";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
+import { invalidateHomeMicroCache } from "@/lib/home-micro-cache";
 
 /** 惰性单例：避免每个请求都重建适配器（会重复读环境变量与构造闭包） */
 let cached: StorageAdapter | null = null;
@@ -246,7 +247,11 @@ function getCacheTtlForPath(path: string): number {
 }
 
 // 失效内容缓存：指定路径只清该路径，不指定则全清（含在途读请求）
+// 首页微缓存同批失效（/api/revalidate 与各写路由经此覆盖；hub 直写
+// 路径在 hub proxy route 另行接线）。只标 dirty 不删好模板：填充撞
+// 降级时未过期好模板继续下发至 TTL 到期（见 home-micro-cache）。
 export function invalidateContentCache(path?: string) {
+  invalidateHomeMicroCache();
   if (path) {
     contentCache.delete(path);
     inflightReads.delete(path);

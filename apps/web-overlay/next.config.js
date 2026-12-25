@@ -46,11 +46,14 @@ const CSP_DIRECTIVES = [
   // 投机算式已改为纯递归下降求值（apps/web-overlay/src/lib/arithmetic.ts），
   // 生产 CSP 不再需要 'unsafe-eval'；保留 'unsafe-inline' 是 Next 内联脚本/样式的边界（见文件头注释）。
   // GA 外链脚本给精确域名（enforce 下 GA 不被拦；绝不加 https: 通配）。
+  // script-src 三档分工：本清单为构建期过渡档（unsafe-inline）；
   // nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）由 proxy 按请求下发
   // 'self' + 'nonce-…' + 预绘脚本哈希并去掉 unsafe-inline（不用
-  // 'strict-dynamic'：PPR 静态壳实测证伪，见 src/lib/csp-policy.ts），
-  // 本清单是其非 script-src 部分的逐字同源（守卫见
-  // test/security-headers.test.ts 与 src/lib/csp-policy.ts）。
+  // 'strict-dynamic'：PPR 静态壳实测证伪，见 src/lib/csp-policy.ts）；
+  // hash 档仅首页微缓存（proxy 填充期对该份 HTML 内联脚本实算 sha256
+  // 配对下发，构建期不知道填充内容、绝不写入本清单，见
+  // src/lib/home-micro-cache.ts）。本清单是三档非 script-src 部分的
+  // 逐字同源（守卫见 test/security-headers.test.ts 与 csp-policy.ts）。
   "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com",
   // style 拆分：elem 保留 unsafe-inline（组件库运行时注入 <style>，如 chart.tsx；
   // 样式注入面远小于脚本），attr 单独成策（React 行内 style 属性，nonce 管不到属性）；

@@ -686,9 +686,9 @@ export function SiteDetailView({
                 className="w-full h-full object-contain rounded-xl"
               />
             </div>
-            <div className="flex-1 min-w-0 space-y-3">
+            <div className="w-full flex-1 min-w-0 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+                <h1 className="max-w-full break-words text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
                   {site.title}
                 </h1>
                 <div className="flex flex-wrap items-center gap-2">

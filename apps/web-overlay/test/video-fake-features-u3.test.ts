@@ -6,6 +6,8 @@ import { buildAlignedBilingualCues } from '@/lib/video-bilingual-transcriber'
 import { buildSlidesFromChapters } from '@/lib/video-slide-detector'
 import { extractHeuristicChapters } from '@/lib/video-ai-summary'
 import { evaluateVideoWithAIModel } from '@/lib/video-autonomous-ai-harvester'
+import { MultiSourceConnector } from '@/lib/video-multi-source-connector'
+import { signHmacSha256 } from '@/lib/webhook-signature'
 import type { VideoChapter } from '@/types/navigation'
 
 /**
@@ -83,9 +85,52 @@ describe('U-3 采集诚实化（排查同族）', () => {
   })
 
   it('入库不写死 healthStatus healthy（未探活只能 unverified）', () => {
+    // S1b 扩清单（2026-12-25）：原断言只守 harvester，webhook 连接器两处
+    // （processWebhook / processAdminTestPayload）同型漏网未被守住，现一并纳入。
+    // 不做全仓禁 healthy：harvester/multi-platform 等真 healthy 写入有平台
+    // 响应 + lastVerifiedAt 证据，误扩会误伤真写入；只钉未探活入库这两文件。
     const here = dirname(fileURLToPath(import.meta.url))
-    const src = readFileSync(join(here, '..', 'src', 'lib', 'video-autonomous-ai-harvester.ts'), 'utf8')
-    expect(src).not.toContain("healthStatus: 'healthy'")
-    expect(src).toContain("healthStatus: 'unverified'")
+    const cases: Array<[string, number]> = [
+      ['video-autonomous-ai-harvester.ts', 1],
+      ['video-multi-source-connector.ts', 2],
+    ]
+    for (const [file, unverifiedCount] of cases) {
+      const src = readFileSync(join(here, '..', 'src', 'lib', file), 'utf8')
+      expect(src, file).not.toContain("healthStatus: 'healthy'")
+      expect(src, file).toContain("healthStatus: 'unverified'")
+      expect(src.match(/healthStatus: 'unverified'/g)?.length ?? 0, file).toBe(unverifiedCount)
+    }
+  })
+
+  it('webhook 双通道入库 healthStatus 为 unverified 且无 lastVerifiedAt（S1b）', () => {
+    // payload 照 video-harvest-guard.test.ts 已证放行形态（bilibili + 真实 stats）。
+    const secret = 'u3-webhook-health-secret'
+    const connector = new MultiSourceConnector(secret)
+    const payload = {
+      event: 'video_published' as const,
+      timestamp: Date.now(),
+      source: 'bilibili' as const,
+      data: {
+        id: 'BV1U3HealthProbe',
+        title: 'DeepSeek-R1 分布式集群部署微调与 Agent 企业级实战',
+        description: '系统深入讲解 LLM、Agent 原理、RAG 向量检索以及分布式架构调优。',
+        author: '架构先锋',
+        durationSec: 2400,
+        url: 'https://www.bilibili.com/video/BV1U3HealthProbe',
+        domain: 'cat_ai_engineering',
+        stats: { views: 8000, likes: 300, danmaku: 80 },
+      },
+    }
+
+    const admin = connector.processAdminTestPayload(payload)
+    expect(admin.ok).toBe(true)
+    expect(admin.subItem?.videoConfig?.healthStatus).toBe('unverified')
+    expect(admin.subItem?.videoConfig?.lastVerifiedAt).toBeUndefined()
+
+    const raw = JSON.stringify(payload)
+    const webhook = connector.processWebhook(payload, signHmacSha256(raw, secret), raw)
+    expect(webhook.ok).toBe(true)
+    expect(webhook.subItem?.videoConfig?.healthStatus).toBe('unverified')
+    expect(webhook.subItem?.videoConfig?.lastVerifiedAt).toBeUndefined()
   })
 })

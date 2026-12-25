@@ -521,17 +521,46 @@ async function enterDiyMode(page: Page) {
  * 计数断言前先全部展开，让 DOM 反映真实列表；不改断言本身。
  */
 async function expandAllSubgroups(page: Page, block: Locator) {
-  for (let i = 0; i < 12; i++) {
-    const btn = block.getByRole('button', { name: /展开全部/ }).first();
-    if ((await btn.count()) === 0) return;
-    const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
-    await btn.click({ timeout: 5_000 }).catch(() => undefined);
+  // fail-closed：展开按钮清零才返回。旧写法点击/等待失败全被
+  // .catch(() => undefined) 吞掉、12 次上限后直接返回，展开未完成
+  // 被当真实计数——main E2E 1.2/3.3 确定性假红（拖拽前快照只读到
+  // 窗口渲染数 16，拖拽后展开成功读到 174，Expected 15 Received 174）。
+  // 上限放宽到 60：源块真实成员约 175 张、子分组数可能超过旧上限 12，
+  // 旧上限本身就可能在展开未完成时截断。超限仍有按钮则抛错带剩余数，
+  // 让失败指向展开环节而不是计数断言。
+  for (let i = 0; i < 60; i++) {
+    const expandBtns = block.getByRole('button', { name: /展开全部/ });
+    const beforeCount = await expandBtns.count();
+    if (beforeCount === 0) return;
+    const btn = expandBtns.first();
+    // 点击失败重试（滚入视口再点），三次仍失败则抛错，不静默放行。
+    let clicked = false;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3 && !clicked; attempt++) {
+      try {
+        await btn.scrollIntoViewIfNeeded({ timeout: 5_000 });
+        await btn.click({ timeout: 5_000 });
+        clicked = true;
+      } catch (error) {
+        lastError = error;
+        await page.waitForTimeout(300);
+      }
+    }
+    if (!clicked) {
+      throw new Error(
+        `expandAllSubgroups: 「展开全部」按钮点击 3 次均失败（剩余 ${beforeCount} 个）：${String(lastError)}`,
+      );
+    }
     // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
-    // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
+    // 固定 250ms 在负载下不够、空转时又白等。超时即抛错（fail-closed），
+    // 不再吞掉后拿未展开的渲染数去比对。
     await expect
       .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
-      .toBeLessThan(beforeCount)
-      .catch(() => undefined);
+      .toBeLessThan(beforeCount);
+  }
+  const remaining = await block.getByRole('button', { name: /展开全部/ }).count();
+  if (remaining > 0) {
+    throw new Error(`expandAllSubgroups: 展开 60 次后仍剩 ${remaining} 个「展开全部」按钮，计数口径未归一化`);
   }
 }
 
@@ -844,8 +873,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expandAllSubgroups(page, targetBlock);
     await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
-    const srcBefore = await getCardIdsInBlock(sourceBlock);
-    const dstBefore = await getCardIdsInBlock(targetBlock);
+    const srcBefore = await stableCardIds(page, sourceBlock);
+    const dstBefore = await stableCardIds(page, targetBlock);
     const draggedSiteId = srcBefore[0];
 
     await smoothDragTo(
@@ -859,8 +888,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expandAllSubgroups(page, targetBlock);
     await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
-    const srcAfter = await getCardIdsInBlock(sourceBlock);
-    const dstAfter = await getCardIdsInBlock(targetBlock);
+    const srcAfter = await stableCardIds(page, sourceBlock);
+    const dstAfter = await stableCardIds(page, targetBlock);
 
     expect(srcAfter.length).toBe(srcBefore.length - 1);
     expect(srcAfter).not.toContain(draggedSiteId);
@@ -1325,8 +1354,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await expandAllSubgroups(page, srcBlock);
     await expandAllSubgroups(page, dstBlock);
     await waitForBlocksSettled(page, srcBlock, dstBlock);
-    const srcBefore = await getCardIdsInBlock(srcBlock);
-    const dstBefore = await getCardIdsInBlock(dstBlock);
+    const srcBefore = await stableCardIds(page, srcBlock);
+    const dstBefore = await stableCardIds(page, dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
     // 1) Alt+拉框覆盖前 2+ 张卡片。
@@ -1410,8 +1439,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await expandAllSubgroups(page, srcBlock);
     await expandAllSubgroups(page, dstBlock);
     await waitForBlocksSettled(page, srcBlock, dstBlock);
-    const srcAfter = await getCardIdsInBlock(srcBlock);
-    const dstAfter = await getCardIdsInBlock(dstBlock);
+    const srcAfter = await stableCardIds(page, srcBlock);
+    const dstAfter = await stableCardIds(page, dstBlock);
     expect(srcAfter.length).toBe(srcBefore.length - selectedIds.length);
     expect(dstAfter.length).toBe(dstBefore.length + selectedIds.length);
     for (const id of selectedIds) {

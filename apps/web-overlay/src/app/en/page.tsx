@@ -58,7 +58,7 @@ export default function EnglishEntryPage() {
               origin,
               '58q8',
               DESCRIPTION,
-              `${origin.replace(/\/+$/, '')}/search?q={search_term_string}`,
+              `${origin.replace(/\/+$/, '')}/search?q={search_term_string}&region=GLOBAL&lang=en`,
               { path: '/en', inLanguage: 'en' },
             )}
           />

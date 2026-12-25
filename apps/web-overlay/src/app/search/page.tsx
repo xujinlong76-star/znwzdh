@@ -66,24 +66,42 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   const category = normalizeSearchCategory(sp.category)
   // U-183：纯分类页的标题/描述也要看得见作用域（否则退回通用「搜索站点」）。
   // loadCategories 带 3600s 服务端缓存，与分类页/站点页同口径；仅 category 非空时调用。
+  const lang = normalizeSearchLang(sp.lang)
+  const isEn = lang === 'en'
   const categoryName = category
     ? resolveCategoryName(category, await loadCategories(3600))
     : null
   // 查询词进标题前先截断：不把用户输入的长串原样铺到浏览器标签/分享卡里
-  const title = q
-    ? `搜索：${q.slice(0, 40)}`
-    : tag
-      ? `标签：${tag.slice(0, 40)}`
-      : category
-        ? `分类：${(categoryName ?? category).slice(0, 40)}`
-        : '搜索站点'
-  const description = q
-    ? `站内检索“${q.slice(0, 60)}”的匹配站点${tag ? `，限标签「${tag.slice(0, 40)}」` : ''}，支持中文、拼音与语义检索。`
-    : tag
-      ? `浏览标签「${tag.slice(0, 40)}」下的全部收录站点。`
-      : category
-        ? `浏览分类「${(categoryName ?? category).slice(0, 40)}」下的全部收录站点。`
-        : '按关键词检索站内收录的全部站点，支持中文、拼音与语义检索。'
+  const title = isEn
+    ? q
+      ? `Search: ${q.slice(0, 40)}`
+      : tag
+        ? `Tag: ${tag.slice(0, 40)}`
+        : category
+          ? `Category: ${(categoryName ?? category).slice(0, 40)}`
+          : 'International Search'
+    : q
+      ? `搜索：${q.slice(0, 40)}`
+      : tag
+        ? `标签：${tag.slice(0, 40)}`
+        : category
+          ? `分类：${(categoryName ?? category).slice(0, 40)}`
+          : '搜索站点'
+  const description = isEn
+    ? q
+      ? `International-priority search results for "${q.slice(0, 60)}" across listed sites.`
+      : tag
+        ? `Browse listed sites tagged "${tag.slice(0, 40)}" with international priority.`
+        : category
+          ? `Browse listed sites in "${(categoryName ?? category).slice(0, 40)}" with international priority.`
+          : 'Search listed websites with international and English priority.'
+    : q
+      ? `站内检索“${q.slice(0, 60)}”的匹配站点${tag ? `，限标签「${tag.slice(0, 40)}」` : ''}，支持中文、拼音与语义检索。`
+      : tag
+        ? `浏览标签「${tag.slice(0, 40)}」下的全部收录站点。`
+        : category
+          ? `浏览分类「${(categoryName ?? category).slice(0, 40)}」下的全部收录站点。`
+          : '按关键词检索站内收录的全部站点，支持中文、拼音与语义检索。'
 
   // 显式写 `title:` / `description:`（不用对象简写）：
   // test/route-titles.test.ts 靠正则识别标题来源，简写会被判定成「这个路由没有标题」。
@@ -98,7 +116,12 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
     // 分享卡缺 og:url、查询词标题进不了卡。经工厂补齐同源
     // title/description；og:url 归一 '/search' 与 canonical 同口径，
     // 不把 q/tag/category 参数变体分裂成多个分享归因地址。
-    ...(await pageShareMetadata({ url: '/search', title, description })),
+    ...(await pageShareMetadata({
+      url: '/search',
+      title,
+      description,
+      ...(isEn ? { locale: 'en_US' } : {}),
+    })),
   }
 }
 
@@ -137,7 +160,7 @@ async function SearchBody({ searchParams }: SearchPageProps) {
   if (overLimit !== null) {
     redirect(searchHref({ q, page: overLimit, tag, category, facets, nocorrect, region: rawRegion, lang: rawLang }))
   }
-  const hasFilter = q || tag || category || Object.keys(facets).length > 0
+  const hasFilter = Boolean(q || tag || category || Object.keys(facets).length > 0 || rawLang === 'en')
   // 分面爬取防御小步 4①：原始 URL 带 f_ 参数、归一化后却无任何有效筛选
   // （全是未知轴/未知值被白名单丢弃）且无 q/tag/category 时短路——不打
   // /api/search 主检索、也不取热词，直出真实空态（result=null，不伪造

@@ -11,6 +11,7 @@ import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
 import { HomeQuickDock } from '@/components/home-quick-dock'
+import { HomeTaskCapsuleHub } from '@/components/home-task-capsule-hub'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
@@ -48,7 +49,7 @@ import {
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
-  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
+  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, TaskIntelBar,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
@@ -69,7 +70,7 @@ import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
 import { Button } from '@/registry/new-york/ui/button'
 
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Menu, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, LayoutGrid, Menu, RotateCcw, Trash2 } from 'lucide-react'
 import { preferredScrollBehavior } from '@/lib/motion'
 
 import { cn } from '@/lib/utils'
@@ -210,6 +211,8 @@ export function NavigationContent({
     ariaLabel: '分类导航抽屉',
   })
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>('all')
+  // 长期 C：旧分类网格默认折叠为二级区，保留全部入口与 SEO 目录带
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false)
   const [isToolsOpen, setIsToolsOpen] = useState(false)
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
   /**
@@ -1725,6 +1728,7 @@ export function NavigationContent({
   }, [speedDialHidden])
 
   // 渲染首页快捷工具行（胶囊行与快捷工具入口）
+  const showLegacyCategories = categoriesExpanded || isEditingLayout || Boolean(focusedCategory) || activeWorkspace !== 'all'
   const renderHomeQuickToolsRow = () => (
     <div className="flex flex-col gap-1.5 min-[1400px]:flex-row min-[1400px]:items-center min-[1400px]:gap-2.5">
       <div className="min-w-0 min-[1400px]:shrink-0">
@@ -2115,6 +2119,14 @@ export function NavigationContent({
             />
           )}
 
+          {/* A1 任务智能 2.0 + 长期 C 首页胶囊（William 点选乙）：任务条在上、胶囊精选在下，旧分类降二级折叠 */}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
+            <>
+              <TaskIntelBar />
+              <HomeTaskCapsuleHub totalCategories={sortedCategories.length} />
+            </>
+          ) : null}
+
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
               点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}
           {viewMode !== 'workbench' && !isCategoryFocused ? (
@@ -2155,7 +2167,37 @@ export function NavigationContent({
               <ModularCanvas />
             </div>
           ) : (
-            <>
+            <div data-testid="home-legacy-categories-section" className="space-y-3">
+              {!isCategoryFocused && !isEditingLayout && sortedCategories.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/80 px-3 py-2 sm:px-4">
+                  <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
+                    <LayoutGrid className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate font-semibold text-foreground">
+                      传统分类浏览（{sortedCategories.length} 个大类）
+                    </span>
+                    <span className="hidden md:inline text-xs text-muted-foreground">
+                      默认收起以聚焦任务入口；侧栏与底部目录索引均已完整保留
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="toggle-legacy-categories"
+                    aria-expanded={categoriesExpanded}
+                    onClick={() => setCategoriesExpanded((prev) => !prev)}
+                    className="inline-flex min-h-11 sm:min-h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-background px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span>{categoriesExpanded ? '收起传统分类' : '展开按分类浏览'}</span>
+                    <ChevronDown
+                      className={cn(
+                        'h-3.5 w-3.5 transition-transform duration-200',
+                        categoriesExpanded && 'rotate-180',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
+              )}
+              {showLegacyCategories && (
               <DiyGridDragBoundary kit={dragKit} enabled={isEditingLayout} onDragEnd={handleCategoryDragEnd}>
               {(() => {
                 if (focusedCategory) {
@@ -2313,7 +2355,8 @@ export function NavigationContent({
                 )
               })()}
               </DiyGridDragBoundary>
-            </>
+              )}
+            </div>
           )}
 
           {/*

@@ -1,0 +1,119 @@
+{
+  "_meta": {
+    "work": "W924",
+    "source": "W890 Top30 前10条",
+    "note": "仅数据稿，不改数据库/组件；purpose≤30字，detail≥30字，主语完整、去模板化"
+  },
+  "items": [
+    {
+      "rank": 1,
+      "siteId": "b5fedf03-dd73-4698-822a-6f6fcf877fbd",
+      "title": "Amazon",
+      "url": "https://www.amazon.com/",
+      "purpose": "综合网购与数字服务入口",
+      "detail": "亚马逊官网提供图书、数码、家居等商品选购，以及会员配送与数字内容入口；商品详情、运费和售后规则以各站点页面展示为准，部分服务需注册账号后使用。",
+      "featured": 1,
+      "popularity_score": 79.26,
+      "oldDescription": "全球最大综合电商，海外购与全球商品覆盖最广。"
+    },
+    {
+      "rank": 2,
+      "siteId": "ded3eb04-e888-40de-bef1-6b76e8fc8268",
+      "title": "GitHub",
+      "url": "https://github.com",
+      "purpose": "代码托管与开源协作平台",
+      "detail": "GitHub 以 Git 仓库托管为核心，提供代码评审、议题跟踪、项目看板与自动化工作流，个人与团队可据此协作开发；公开仓库可直接浏览，私有仓库与团队功能需注册并依套餐权限使用。",
+      "featured": 1,
+      "popularity_score": 78.26,
+      "oldDescription": "全球最大代码托管与协作平台，开源协作事实标准。"
+    },
+    {
+      "rank": 3,
+      "siteId": "65edbb7c-f08f-4fbb-8339-7a336c4665d1",
+      "title": "GitHub Codespaces",
+      "url": "https://github.com/features/codespaces",
+      "purpose": "云端编码环境",
+      "detail": "GitHub Codespaces 在浏览器或编辑器中提供预配置的云端开发环境，可直接打开仓库、运行代码与调试，并按需调整计算规格；可用时长与计费方式按账号套餐和仓库所属计划执行。",
+      "featured": 1,
+      "popularity_score": 68.26,
+      "oldDescription": "云端开发环境，提供预配置的安全云端编码环境"
+    },
+    {
+      "rank": 4,
+      "siteId": "1d7b6e1e-b548-4e31-9ad3-c23c43c99acd",
+      "title": "淘宝",
+      "url": "https://www.taobao.com",
+      "purpose": "综合网购与商品比价平台",
+      "detail": "淘宝覆盖服饰、数码、家居与食品等日常消费类目，个人店铺与品牌店铺并存，支持购物车结算、物流查询与售后服务；浏览商品无需登录，下单和退款需登录账号并按交易页面规则办理。",
+      "featured": 1,
+      "popularity_score": 67.56,
+      "oldDescription": "阿里综合电商平台，商品最全、商家最多比价方便。"
+    },
+    {
+      "rank": 5,
+      "siteId": "a4a3a7d0-7ccc-4494-83dc-863e0d2f3029",
+      "title": "Google 日历",
+      "url": "https://calendar.google.com/",
+      "purpose": "日程安排与会议提醒",
+      "detail": "Google 日历用于创建日程、设置提醒与发送会议邀请，可与邮箱联系人和视频会议入口联动，并支持按日、周、月视图查看安排；共享与多端同步需登录 Google 账号后使用。",
+      "featured": 1,
+      "popularity_score": 65.26,
+      "oldDescription": "Google 日历日程与会议安排工具，邀请与提醒机制完善。"
+    },
+    {
+      "rank": 6,
+      "siteId": "d860991c-af9c-4590-bbbe-1b73c7352b5f",
+      "title": "百度百科",
+      "url": "https://baike.baidu.com/",
+      "purpose": "中文百科词条检索",
+      "detail": "百度百科收录人物、机构、地点与科技概念等中文词条，可查看释义、参考资料与编辑历史；条目由用户协作编写并标注引用来源，涉及时效或争议内容建议对照原始资料核实。",
+      "featured": 1,
+      "popularity_score": 64.07,
+      "oldDescription": "中文互联网体量庞大的百科词条库。"
+    },
+    {
+      "rank": 7,
+      "siteId": "f4fc135c-b6a8-4082-a198-f1f40f9196a2",
+      "title": "Internet Archive",
+      "url": "https://archive.org/",
+      "purpose": "网页快照与数字资料档案",
+      "detail": "Internet Archive 保存网页历史快照、图书、音视频与软件等公开数字资料，支持按关键词和时间范围检索；部分资料受版权或借阅规则限制，下载与在线阅览权限以条目页说明为准。",
+      "featured": 1,
+      "popularity_score": 64.06,
+      "oldDescription": "互联网档案库，图书、网页快照与影音资料检索。"
+    },
+    {
+      "rank": 8,
+      "siteId": "a900e8d9-436c-4d4b-86ac-a9105f7aa025",
+      "title": "Hugging Face",
+      "url": "https://huggingface.co",
+      "purpose": "开源模型与数据集社区",
+      "detail": "Hugging Face 提供开源模型权重、数据集与演示空间的托管和检索，支持在线体验、版本管理与接口调用；部分模型与数据集附带许可条件，商用前需查看仓库内的许可证与使用说明。",
+      "featured": 1,
+      "popularity_score": 63.71,
+      "oldDescription": "开源模型与数据集社区，模型下载与在线推理。"
+    },
+    {
+      "rank": 9,
+      "siteId": "c99d86dd-36e6-4556-b335-fd3f8c13fc8b",
+      "title": "OpenAI Sora",
+      "url": "https://openai.com/sora",
+      "purpose": "视频生成服务停用说明入口",
+      "detail": "OpenAI Sora 条目当前指向官方停用说明页，提供内容导出与退款等相关信息；如需了解视频生成服务的最新状态或后续安排，请以 OpenAI 官网公告为准，本页不再提供在线生成功能。",
+      "featured": 1,
+      "popularity_score": 62.64,
+      "oldDescription": "已停用，现跳转官方停用说明页（内容导出与退款信息）"
+    },
+    {
+      "rank": 10,
+      "siteId": "94a84e15-df52-40f6-af8e-238a2ea7caa3",
+      "title": "维基百科",
+      "url": "https://zh.wikipedia.org",
+      "purpose": "自由内容百科全书",
+      "detail": "维基百科是由志愿者协作编写的自由内容百科，中文版按主题、分类与词条检索知识条目，并展示编辑历史与来源引用；条目质量和时效性随编辑状态变化，引用时建议核对文末参考资料。",
+      "featured": 1,
+      "popularity_score": 60.1,
+      "oldDescription": "自由的百科全书，中文条目按主题检索。"
+    }
+  ]
+}

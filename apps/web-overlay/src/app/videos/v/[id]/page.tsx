@@ -20,6 +20,7 @@ import {
   enrichVideoItemSeo,
   generateVideoBreadcrumbSchema,
   generateVideoObjectSchema,
+  isVideoSitemapIndexable,
 } from '@/lib/video-seo'
 import { lookupVideoPlatform } from '@/lib/video-platform-registry'
 import { signIcon } from '@/lib/media-proxy'
@@ -218,7 +219,9 @@ export async function generateMetadata({
     vc?.seoDescription?.trim() ? vc.seoDescription : item.description,
     `${item.title}（${categoryTitle}精选视频课程，支持章节跳转与字幕检索）。`,
   )
-  const isIndexable = vc?.indexable !== false && vc?.healthStatus !== 'broken' && item.enabled !== false
+  // 与正文 JSON-LD、videos sitemap 同一判定（isVideoSitemapIndexable）：
+  // 此前 metadata 与 JSON-LD 各写一份，noindex 态仍输出结构化数据。
+  const isIndexable = isVideoSitemapIndexable(item)
 
   return {
     title,
@@ -260,7 +263,10 @@ export default async function VideoSeoDetailPage({
   const rawEmbedUrl = buildVideoEmbedUrlForSeo(vc)
   const embedUrl = safeSrc(rawEmbedUrl)
 
-  const jsonLdPayload = siteUrl
+  // noindex 态（indexable=false/broken/disabled/无 videoConfig）关闭整组
+  // JSON-LD：给不收录页盖 VideoObject/BreadcrumbList 只会污染索引信号，
+  // 与 metadata robots 同源判定；可见面包屑保留。
+  const jsonLdPayload = siteUrl && isVideoSitemapIndexable(item)
     ? {
         '@context': 'https://schema.org',
         '@graph': [

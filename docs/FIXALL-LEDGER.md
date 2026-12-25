@@ -64,3 +64,8 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+## 2026-12-25 00:47 CST fixall 周期
+- main `898b606c44315106f16eafa3007243bb60aba5d5`；open PR 127、issue 18；runner 1/4 online（3 Linux offline，queued 不算通过）。
+- 线上：首页 200/529,049B/TTFB 2.07s；health degraded 自报 `7ba899c0971131b53fcf6c521be1da0252562521`（落后 main，不以 health SHA 单独判版本）；sitemap 500（修复 #1493/#1499 已在验收队列）；robots 静态影子仍在（多 Disallow /search、/videos?*，删静态文件为服务器侧用户项）。流量无数据源标无。
+- 本轮修复（#844 认领 8040051015）：视频详情 `/videos/v/[id]` noindex 态（indexable=false/broken/disabled）此前仍无条件输出 VideoObject+BreadcrumbList JSON-LD；metadata、正文 JSON-LD、videos sitemap 三处统一走导出的 `isVideoSitemapIndexable` 同源判定，noindex 态关闭整组 JSON-LD，可见面包屑保留。守卫测试 seo-video-detail-noindex-jsonld.test.ts。未合并等逐单验收，不部署。

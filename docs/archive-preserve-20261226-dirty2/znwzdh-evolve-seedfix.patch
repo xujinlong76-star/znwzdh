@@ -1,0 +1,31 @@
+diff --git a/apps/api/src/seed.ts b/apps/api/src/seed.ts
+index d8227bb588e05b58f5d4fdc1b7f36c0fdbf32756..38a6ca55159770a4fbe50f70aa086dad33b9873d 100644
+--- a/apps/api/src/seed.ts
++++ b/apps/api/src/seed.ts
+@@ -249,8 +249,8 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
+    * 写回通道）；已有数据则整段跳过。基线结论决定下面 seed-data 站点循环
+    * 还跑不跑：
+    *  - imported / skipped_existing：部署带了内容文件且库已与之对齐——文件
+-   *    就是事实源，84 站兜底循环必须跳过。否则每次重启都会把 26 个只在
+-   *    seed-data 里有的站重新塞回库（总数涨到 324 与文件对不上），还会用
++   *    就是事实源，84 站兜底循环必须跳过。否则每次重启都会把 21 个只在
++   *    seed-data 里有的站重新塞回库（总数涨到 346 与文件对不上），还会用
+    *    种子里的长描述覆盖运营在后台改过的短描述；
+    *  - missing_file / failed / disabled：没有可用的基线（独立跑中枢包、
+    *    导入出错、显式关闭），落回 84 站兜底，保证站点不至于空着。
+diff --git a/apps/web-overlay/src/navsphere/content/navigation.json b/apps/web-overlay/src/navsphere/content/navigation.json
+index be7a9d73d4a4a362f27fa80a7b20684153288209..086cccd17364676db546d80ee91e5212f91f733b 100644
+--- a/apps/web-overlay/src/navsphere/content/navigation.json
++++ b/apps/web-overlay/src/navsphere/content/navigation.json
+@@ -3206,9 +3206,9 @@
+             {
+               "id": "nav-541673d083aa",
+               "title": "国家数字图书馆",
+-              "href": "http://www.nlc.cn",
++              "href": "https://www.nlc.cn",
+               "description": "中国国家图书馆数字资源入口",
+-              "icon": "http://www.nlc.cn/favicon.ico",
++              "icon": "https://www.nlc.cn/template_resource/20186/img/favicon.ico",
+               "enabled": true,
+               "tags": [
+                 "官方",

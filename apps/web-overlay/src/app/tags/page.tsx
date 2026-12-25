@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const payload = await loadTags()
   return {
     title: '标签总览',
-    description: '按标签浏览全部站点，找到同一主题下的其它资源',
+    description: '按标签浏览全部收录站点：同一主题、同一用途的 AI 工具与网站归到一处，点开标签即可查看该主题下的全部资源与详情，顺着标签发现同类平替',
     alternates: { canonical: '/tags' },
     ...(!payload || payload.tags.length === 0
       ? { robots: { index: false, follow: true } }
@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ...(await pageShareMetadata({
       url: '/tags',
       title: '标签总览',
-      description: '按标签浏览全部站点，找到同一主题下的其它资源',
+      description: '按标签浏览全部收录站点：同一主题、同一用途的 AI 工具与网站归到一处，点开标签即可查看该主题下的全部资源与详情，顺着标签发现同类平替',
     })),
   }
 }

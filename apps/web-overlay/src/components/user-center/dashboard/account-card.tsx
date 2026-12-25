@@ -5,7 +5,7 @@
  *
  * 匿名态资产感知（Local-First 匿名安全舱）：
  * - 匿名标识收纳为右上角轻量标签（短码 + 复制），点击复制完整 UUID；
- * - 安全背书人话化：主文案「仅本机可见的端到端加密（E2EE）」，点击展开技术细节；
+ * - 安全说明人话化：主文案「匿名数据默认只保存在本机」，点击展开普通收藏与加密金库的区分；
  * - 有成长数据时 3 格改为本机收藏 / 成长等级 / 离线安全舱，并显示登录防丢失提示；
  * - 本机离线数据快照导出（.json）；
  * - 本地存储占用与健康度探测（navigator.storage.estimate）。
@@ -64,7 +64,7 @@ export function AccountCard({
   const [copied, setCopied] = useState(false)
   const [storageText, setStorageText] = useState<string | null>(null)
   const [watchlistCount, setWatchlistCount] = useState<number>(0)
-  const [e2eeOpen, setE2eeOpen] = useState(false)
+  const [securityOpen, setSecurityOpen] = useState(false)
   const { toast } = useToast()
   // 匿名 ID 来自 localStorage：服务端渲染时没有，首帧只能占位「…」。
   // 挂载后才显示真值，否则服务端占位与客户端真值水合不一致（/me 匿名态
@@ -244,27 +244,27 @@ export function AccountCard({
             </div>
           </div>
 
-          {/* 安全背书：主文案人话化，点击展开技术细节；UUID 已收纳至右上角轻量标签 */}
+          {/* 安全说明：主文案只述本机保存事实，点击展开普通收藏与加密金库的区分；UUID 已收纳至右上角轻量标签 */}
           <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-2 text-xs">
             <button
               type="button"
-              onClick={() => setE2eeOpen((v) => !v)}
-              aria-expanded={e2eeOpen}
+              onClick={() => setSecurityOpen((v) => !v)}
+              aria-expanded={securityOpen}
               className="flex min-h-9 w-full items-center gap-1.5 rounded py-1 text-left text-[11px] font-medium text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-emerald-400"
             >
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="flex-1">仅本机可见的端到端加密（E2EE）</span>
+              <span className="flex-1">匿名数据默认只保存在本机</span>
               <ChevronDown
                 className={cn(
                   'h-3.5 w-3.5 shrink-0 transition-transform',
-                  e2eeOpen && 'rotate-180',
+                  securityOpen && 'rotate-180',
                 )}
                 aria-hidden
               />
             </button>
-            {e2eeOpen && (
+            {securityOpen && (
               <p className="mt-1.5 pl-5 text-[11px] leading-relaxed text-muted-foreground">
-                E2EE 端到端密钥受本机设备环境隔离
+                本机收藏与偏好未做端到端加密；登录后普通收藏以明文字段同步并按账号隔离，端到端加密仅适用于可选的加密金库。
               </p>
             )}
           </div>

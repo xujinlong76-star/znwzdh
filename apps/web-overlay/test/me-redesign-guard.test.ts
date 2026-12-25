@@ -69,6 +69,14 @@ describe('用户中心（/me）重新设计守卫', () => {
     expect(card).toContain('本机收藏')
     expect(card).toContain('追剧清单')
     expect(card).toContain('离线占用')
+    // 隐私文案守卫（线5429备稿）：匿名本机收藏是明文保存/同步，E2EE 只属可选加密金库，
+    // 账号卡不得再把本机保存泛化成端到端加密背书（旧句在真实旧码上必红）。
+    expect(card).toContain('匿名数据默认只保存在本机')
+    expect(card).toContain('本机收藏与偏好未做端到端加密')
+    expect(card).toContain('普通收藏以明文字段同步并按账号隔离')
+    expect(card).toContain('端到端加密仅适用于可选的加密金库')
+    expect(card).not.toContain('仅本机可见的端到端加密（E2EE）')
+    expect(card).not.toContain('E2EE 端到端密钥受本机设备环境隔离')
   })
 
   it('全部入口采用 2×2 平衡象限卡片组，消除 4-3-3-3 尾部留白', () => {

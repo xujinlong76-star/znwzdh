@@ -1,0 +1,16 @@
+diff --git a/apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts b/apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts
+index edb656df03..ad00c3e0dc 100644
+--- a/apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts
++++ b/apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts
+@@ -113,4 +113,11 @@ describe('U-61：持久错误行常驻 + 行内重试', () => {
+     const successBlock = modal.slice(successAt, successAt + 1200)
+     expect(successBlock).toContain('setGenerationError(null)')
+   })
++
++  it('失败 toast 原文案保留（只加持久行，不删不改既有 toast）', () => {
++    // 移植自 B 支 6fe32ffb 守卫第 6 项：A 支 diff 里 toast 行是未动的上下文行，
++    // 行为上有保障，此处钉死「不删现有 toast」。
++    expect(modal).toContain('toast.error(`生成失败: ${errMsg}`)')
++    expect(modal).toContain('模型规划响应超时。已自动放宽时限，建议重试')
++  })
+ })

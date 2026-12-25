@@ -1,0 +1,460 @@
+{
+  "_meta": {
+    "work": "W1013",
+    "source": "W890 无标签 2986 站（本地 data/navhub.db readOnly，deleted_at IS NULL，按 featured DESC, popularity_score DESC, visit_count DESC 取前 30）",
+    "vocabulary": "本地库既有 tags 表（2692 个受控标签，group_name=topic），不造新标签词",
+    "note": "仅候选映射数据稿，不改库、不改组件；待数据线人工复核后按 site_tags 写入。"
+  },
+  "items": [
+    {
+      "rank": 1,
+      "siteId": "e1a95e50-135a-4929-8b52-3d1b0d73cc64",
+      "title": "Google Earth Studio",
+      "url": "https://www.google.com/earth/studio/",
+      "category_id": "reg-media-toolkit",
+      "featured": 1,
+      "popularity_score": 83.57,
+      "candidateTags": [
+        "谷歌",
+        "地图",
+        "可视化"
+      ],
+      "reason": "谷歌官方卫星视角地图与三维动画制作工具，归入地图与可视化场景。"
+    },
+    {
+      "rank": 2,
+      "siteId": "b5fedf03-dd73-4698-822a-6f6fcf877fbd",
+      "title": "Amazon",
+      "url": "https://www.amazon.com/",
+      "category_id": "reg-cross-border-shopping",
+      "featured": 1,
+      "popularity_score": 79.26,
+      "candidateTags": [
+        "电商",
+        "海外购物",
+        "国际"
+      ],
+      "reason": "综合跨境电商平台，覆盖海外购与全球商品选购。"
+    },
+    {
+      "rank": 3,
+      "siteId": "111acfef-d5ed-4ae9-9e8d-2ba0187c30f8",
+      "title": "Google Play Games",
+      "url": "https://play.google.com/store/games",
+      "category_id": "reg-mobile-game-channels",
+      "featured": 1,
+      "popularity_score": 77.44,
+      "candidateTags": [
+        "游戏",
+        "谷歌",
+        "官方"
+      ],
+      "reason": "谷歌官方 Android 手游与跨端游戏分发平台。"
+    },
+    {
+      "rank": 4,
+      "siteId": "ca8ece0f-6a6e-42b2-ba3a-4cc41ef8c38b",
+      "title": "Google Play",
+      "url": "https://play.google.com/",
+      "category_id": "reg-mobile-game-channels",
+      "featured": 1,
+      "popularity_score": 77.44,
+      "candidateTags": [
+        "谷歌",
+        "官方",
+        "移动端"
+      ],
+      "reason": "谷歌官方安卓应用与游戏商店，属于移动端分发入口。"
+    },
+    {
+      "rank": 5,
+      "siteId": "fa5769fb-e980-4802-9627-997d8182c947",
+      "title": "App Store",
+      "url": "https://apps.apple.com/",
+      "category_id": "reg-mobile-game-channels",
+      "featured": 1,
+      "popularity_score": 76.58,
+      "candidateTags": [
+        "苹果",
+        "官方",
+        "移动端"
+      ],
+      "reason": "苹果官方 iOS 应用与游戏分发商店。"
+    },
+    {
+      "rank": 6,
+      "siteId": "709c2ccd-0eac-47cb-bff8-0544e41ba6bf",
+      "title": "Google 表单 (Google Forms)",
+      "url": "https://docs.google.com/forms/",
+      "category_id": "reg-forms-and-surveys",
+      "featured": 1,
+      "popularity_score": 74.08,
+      "candidateTags": [
+        "表单",
+        "在线问卷",
+        "谷歌"
+      ],
+      "reason": "谷歌云端问卷与表单工具，数据可汇入表格。"
+    },
+    {
+      "rank": 7,
+      "siteId": "62e71f60-0858-4263-9d39-1d1f4a9c4ab6",
+      "title": "Apple（中国大陆）",
+      "url": "https://www.apple.com/cn/",
+      "category_id": "reg-ecommerce",
+      "featured": 1,
+      "popularity_score": 73.16,
+      "candidateTags": [
+        "苹果",
+        "官方",
+        "电商"
+      ],
+      "reason": "苹果中国大陆官方在线商店，销售硬件与配件。"
+    },
+    {
+      "rank": 8,
+      "siteId": "30dcd605-6fbc-49ad-b2da-2b871dbe8771",
+      "title": "Apple TV+",
+      "url": "https://www.apple.com/apple-tv/",
+      "category_id": "reg-overseas-streaming",
+      "featured": 1,
+      "popularity_score": 73.16,
+      "candidateTags": [
+        "流媒体",
+        "影视流媒体",
+        "苹果"
+      ],
+      "reason": "苹果原创剧集与影视流媒体订阅服务。"
+    },
+    {
+      "rank": 9,
+      "siteId": "65b6cb12-a596-4ef7-94e0-e9ab78556f09",
+      "title": "Wayback Machine (互联网档案馆时光机)",
+      "url": "https://web.archive.org",
+      "category_id": "reg-media-toolkit",
+      "featured": 1,
+      "popularity_score": 69.02,
+      "candidateTags": [
+        "学术图书馆",
+        "免费",
+        "搜索"
+      ],
+      "reason": "互联网档案馆时光机，可免费检索已删除网页的历史快照与数字资料。"
+    },
+    {
+      "rank": 10,
+      "siteId": "ef42ced8-d1a5-4a4b-9f58-46ed3e88e3dd",
+      "title": "Microsoft Dynamics 365",
+      "url": "https://dynamics.microsoft.com/",
+      "category_id": "ad8b19bc-b009-403b-9076-867941db8163",
+      "featured": 1,
+      "popularity_score": 66.61,
+      "candidateTags": [
+        "微软",
+        "企业级",
+        "企业"
+      ],
+      "reason": "微软企业级 CRM 与 ERP 云套件，面向销售与客服流程管理。"
+    },
+    {
+      "rank": 11,
+      "siteId": "494010ad-0abb-4532-ae46-70b8f7315ce7",
+      "title": "Google 翻译",
+      "url": "https://translate.google.com/",
+      "category_id": "reg-dictionaries-and-translators",
+      "featured": 1,
+      "popularity_score": 65.36,
+      "candidateTags": [
+        "翻译",
+        "谷歌",
+        "免费"
+      ],
+      "reason": "谷歌多语种在线翻译服务，支持网页与文档整篇翻译。"
+    },
+    {
+      "rank": 12,
+      "siteId": "f4fc135c-b6a8-4082-a198-f1f40f9196a2",
+      "title": "Internet Archive",
+      "url": "https://archive.org/",
+      "category_id": "reg-digital-libraries",
+      "featured": 1,
+      "popularity_score": 64.06,
+      "candidateTags": [
+        "学术图书馆",
+        "免费",
+        "在线"
+      ],
+      "reason": "互联网档案库，在线提供图书、网页快照与影音资料检索。"
+    },
+    {
+      "rank": 13,
+      "siteId": "36295019-f4fe-4bfe-ae6c-75880b6a4f5b",
+      "title": "PubMed Central (PMC)",
+      "url": "https://pmc.ncbi.nlm.nih.gov",
+      "category_id": "reg-open-access",
+      "featured": 1,
+      "popularity_score": 62.7,
+      "candidateTags": [
+        "医学文献",
+        "学术",
+        "免费"
+      ],
+      "reason": "NIH 运营的生物医学与生命科学免费全文文献库。"
+    },
+    {
+      "rank": 14,
+      "siteId": "a21c79df-9804-443f-ae3d-8050363ca0f6",
+      "title": "世界卫生组织",
+      "url": "https://www.who.int/",
+      "category_id": "reg-healthcare",
+      "featured": 1,
+      "popularity_score": 59.24,
+      "candidateTags": [
+        "公共卫生",
+        "健康",
+        "国际"
+      ],
+      "reason": "国际公共卫生机构，发布疾病监测与健康数据指南。"
+    },
+    {
+      "rank": 15,
+      "siteId": "45b2c983-0585-4587-b2f3-927a717cc145",
+      "title": "美国国立卫生研究院",
+      "url": "https://www.nih.gov/",
+      "category_id": "reg-literature-search",
+      "featured": 1,
+      "popularity_score": 58.25,
+      "candidateTags": [
+        "医学资讯",
+        "科研",
+        "学术"
+      ],
+      "reason": "美国国家级医学研究机构官网，发布科研资助与健康信息。"
+    },
+    {
+      "rank": 16,
+      "siteId": "ab45e35e-5ad3-4817-b59e-6659a3615240",
+      "title": "NASA",
+      "url": "https://www.nasa.gov/",
+      "category_id": "reg-popular-science",
+      "featured": 1,
+      "popularity_score": 57.53,
+      "candidateTags": [
+        "航空",
+        "大众科普",
+        "官方"
+      ],
+      "reason": "美国宇航局官网，发布航天任务、影像与科普资源。"
+    },
+    {
+      "rank": 17,
+      "siteId": "6ece01ce-b8ae-4ec7-98b8-417c6a24e4cd",
+      "title": "工业和信息化部",
+      "url": "https://www.miit.gov.cn/",
+      "category_id": "reg-government-affairs",
+      "featured": 1,
+      "popularity_score": 57.15,
+      "candidateTags": [
+        "中央政府",
+        "官方",
+        "中文"
+      ],
+      "reason": "工信部官网，发布工业运行与通信行业监管政策。"
+    },
+    {
+      "rank": 18,
+      "siteId": "aa5048ba-8b90-42e8-94e8-f307d7aa5344",
+      "title": "Google Analytics",
+      "url": "https://analytics.google.com/",
+      "category_id": "reg-product-analytics",
+      "featured": 1,
+      "popularity_score": 56.6,
+      "candidateTags": [
+        "数据分析",
+        "产品分析",
+        "谷歌"
+      ],
+      "reason": "谷歌网站流量与事件转化分析平台。"
+    },
+    {
+      "rank": 19,
+      "siteId": "6847f663-2041-4bcd-a966-00ca19f5296f",
+      "title": "閃剪 / 度加剪辑 (百度出品)",
+      "url": "https://dujia.baidu.com",
+      "category_id": "reg-video-editing",
+      "featured": 1,
+      "popularity_score": 56.25,
+      "candidateTags": [
+        "视频",
+        "AI 视频",
+        "视频剪辑"
+      ],
+      "reason": "百度出品的 AIGC 成片与视频剪辑创作工具。"
+    },
+    {
+      "rank": 20,
+      "siteId": "4bdc5133-5570-41d3-9dec-ffa507a8781a",
+      "title": "AWS Fault Injection Service (FIS)",
+      "url": "https://aws.amazon.com/fis/",
+      "category_id": "reg-sre-and-postmortem",
+      "featured": 1,
+      "popularity_score": 55.03,
+      "candidateTags": [
+        "AWS",
+        "云",
+        "故障"
+      ],
+      "reason": "亚马逊云托管混沌工程服务，用于受控故障演练。"
+    },
+    {
+      "rank": 21,
+      "siteId": "ddcdfa63-19c8-461d-8d74-c38f43c60ff9",
+      "title": "Apple Music",
+      "url": "https://music.apple.com/",
+      "category_id": "reg-music",
+      "featured": 1,
+      "popularity_score": 54.2,
+      "candidateTags": [
+        "在线音乐",
+        "流媒体",
+        "苹果"
+      ],
+      "reason": "苹果音乐流媒体服务，提供无损与空间音频曲库。"
+    },
+    {
+      "rank": 22,
+      "siteId": "62cb71b8-08b6-4a28-b85a-f2b04f26bc11",
+      "title": "支付宝",
+      "url": "https://www.alipay.com/",
+      "category_id": "reg-payments-and-wallets",
+      "featured": 1,
+      "popularity_score": 53.3,
+      "candidateTags": [
+        "移动支付",
+        "支付宝",
+        "国民应用"
+      ],
+      "reason": "国民级支付与生活服务平台，覆盖缴费与转账。"
+    },
+    {
+      "rank": 23,
+      "siteId": "3fa40234-7e61-409e-8f5f-e270bb5057ed",
+      "title": "Google Ads",
+      "url": "https://ads.google.com/",
+      "category_id": "reg-monetization-and-mcn",
+      "featured": 1,
+      "popularity_score": 52.93,
+      "candidateTags": [
+        "谷歌",
+        "广告创意",
+        "国际"
+      ],
+      "reason": "谷歌全球广告投放平台，适合出海与搜索流量投放。"
+    },
+    {
+      "rank": 24,
+      "siteId": "401909f9-b749-4858-89ba-4911ccc2a514",
+      "title": "世界银行",
+      "url": "https://www.worldbank.org/",
+      "category_id": "reg-research-and-reports",
+      "featured": 1,
+      "popularity_score": 52.01,
+      "candidateTags": [
+        "世界银行",
+        "发展指标",
+        "报告"
+      ],
+      "reason": "全球发展数据与研究报告来源，覆盖贫困与基建指标。"
+    },
+    {
+      "rank": 25,
+      "siteId": "0829b981-9ea8-4489-b5b8-8ff9f930d3e0",
+      "title": "KPL",
+      "url": "https://kpl.qq.com/",
+      "category_id": "reg-esports-events",
+      "featured": 1,
+      "popularity_score": 51.91,
+      "candidateTags": [
+        "KPL 电竞",
+        "游戏直播",
+        "游戏资讯"
+      ],
+      "reason": "王者荣耀职业联赛官网，提供赛程、选手数据与直播入口。"
+    },
+    {
+      "rank": 26,
+      "siteId": "e252644d-f5b3-4831-b85b-2eb127c57174",
+      "title": "NOAA",
+      "url": "https://www.noaa.gov/",
+      "category_id": "reg-weather-and-environment",
+      "featured": 1,
+      "popularity_score": 51.51,
+      "candidateTags": [
+        "天气",
+        "海洋预报",
+        "自然科学"
+      ],
+      "reason": "美国海洋与大气管理局，发布气候与海洋监测数据。"
+    },
+    {
+      "rank": 27,
+      "siteId": "1c6dc6e7-5e21-4f60-9208-8c51ce359d69",
+      "title": "央视网视频 CCTV",
+      "url": "https://tv.cctv.com/",
+      "category_id": "reg-long-video",
+      "featured": 1,
+      "popularity_score": 50.7,
+      "candidateTags": [
+        "央视",
+        "高清直播",
+        "新闻联播"
+      ],
+      "reason": "中央电视台全频道高清直播与新闻联播点播平台。"
+    },
+    {
+      "rank": 28,
+      "siteId": "04d02397-353d-4da1-a877-6aceebfa2279",
+      "title": "jq 命令行 JSON 处理器",
+      "url": "https://github.com/stedolan/jq",
+      "category_id": "reg-cheatsheets",
+      "featured": 1,
+      "popularity_score": 50.33,
+      "candidateTags": [
+        "命令行",
+        "终端",
+        "JSON"
+      ],
+      "reason": "终端中解析、过滤与格式化 JSON 的流式处理器。"
+    },
+    {
+      "rank": 29,
+      "siteId": "12aa213f-b766-48c1-8002-c2814a47fc7f",
+      "title": "Sonarr",
+      "url": "https://github.com/Sonarr/Sonarr",
+      "category_id": "54d6db0b-76f1-41cc-a455-5b8fab63140a",
+      "featured": 1,
+      "popularity_score": 50.33,
+      "candidateTags": [
+        "开源",
+        "自托管",
+        "自动化"
+      ],
+      "reason": "开源自托管的剧集自动追踪、抓取与整理工具。"
+    },
+    {
+      "rank": 30,
+      "siteId": "15a6e6e6-b68c-43ba-80aa-5798150d5858",
+      "title": "Dear ImGui",
+      "url": "https://github.com/ocornut/imgui",
+      "category_id": "reg-cross-platform-desktop",
+      "featured": 1,
+      "popularity_score": 50.33,
+      "candidateTags": [
+        "开源",
+        "开发",
+        "工具"
+      ],
+      "reason": "开源 C++ 即时模式图形界面库，用于引擎与图形调试器。"
+    }
+  ]
+}

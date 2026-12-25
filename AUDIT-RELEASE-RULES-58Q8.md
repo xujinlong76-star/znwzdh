@@ -1,6 +1,6 @@
-# 58q8 全员审核与上线规则（候选定版稿 v1.0-rc.1）
+# 58q8 全员审核与上线规则（候选定版稿 v1.0-rc.2）
 
-> **状态：ISSUES / 候选定版稿，待 Muse 独立复核与签收，尚未正式生效。**
+> **状态：ISSUES / 候选定版稿（`v1.0-rc.2`，单44 返修更新），待 Muse 独立复核与签收，尚未正式生效。**
 >
 > - **适用范围**：仓库 `xujinlong76-star/znwzdh`，主站 `https://www.58q8.com`（裸域 `58q8.com` 301→`www`；旧域兼容口径见 §11.3）。
 > - **起草与独立性声明**：本稿由重力 / Antigravity（Gemini）按「单42」编制，针对 William 提出的核心关切——**「没把握用重力写规则，Muse 按规则审核，怕光做不见效果」**——把“完成”“可上线”“用户可见”拆成不可混同的硬门槛。**起草者自检不等于批准生效**；本稿必须由未参与起草的 Muse（及对应领域负责人）独立核实、回放 §12 正反例并签收后才可转正。
@@ -537,29 +537,30 @@ GAP-ID｜原单与缺失AC｜已试方法与原始失败(命令/exit/报错)｜�
 | **本地钩子与方案 B2 互斥** | `scripts/install-git-hooks.mjs:196-199` 只要暂存 `docs/` 就强跑 `gen-docs-index --check` 与 `gen-docs-metrics --check` | `ci.yml` 已在 `#1019` 对 PR 豁免上述两项（注释明言“缺一即互斥判红”），`check-generated-not-in-pr.mjs` 又禁 PR 带三件套 | **2026-12-25 实测死锁**：须另开 A 档 PR 同步豁免本地 `pre-commit` 钩子；未修复前禁止 `--no-verify` |
 | **主干既有生成物漂移** | 假设 `github/main` 源侧一致性全绿 | `898b606c4` 实测 `migration-source-manifest.json` 漂移（`packages/store/src/migrations/hover-seo-fields.ts`，`crlf=false`，`8d3207ee7539 → 15476ae442a2`）且 `gen-docs-metrics --check` 报 `bffRoutes: 69 → 71` | 如实登记为存量漂移，本单不越界修正，由对应 owner 另单收口 |
 | **safe-commit 与 linked worktree** | `scripts/safe-commit.mjs` 写死 `SAFE_INDEX = ".git/index.safe-commit"` | linked `git worktree` 中 `.git` 是文件而非目录，导致 `--dry-run` 直接报 `Unable to create .../.git/index.safe-commit.lock` | 须另单改为 `git rev-parse --git-path`；未修复前在干净独立 worktree 内核对暂存集后走原生 `git commit`（仍走完整钩子） |
+| **基线 CI 存量红（PR #1606 实测）** | 假设纯文档 PR 可直接绿过 `links-pr` / `verify-gates` / `ci-passed` | `fb092edcb` 的 `links-pr`（9 错误全在既有 `docs/design/changelog-*-spec-2026-12-14.md` 与 `docs/strategy/`，本稿命中 0）、`verify-gates`（`file-line-ratchet` 19 项业务/存储文件超 367 行 + `hover-seo-fields.ts` manifest 漂移），`ci-passed` 仅由 `verify-gates` 级联红；`boundaries` / `pr-generated-artifacts` / `quarantine` 全绿 | 归因基线存量红（本 PR 新增 0）；禁在文档 PR 内强拆 19 个生产文件或放宽阈值，须由对应责任线另单修绿主干后复跑 |
 
 ---
 
-## 12. 审核规则自检正反例验证集（14 例 · 待 Muse 独立回放）
+## 12. 审核规则自检正反例验证集（14 例 · 含作者自测回放与待 Muse 独立复核声明）
 
-> **声明（零假数据）**：下表是**设计态验收用例集**，本起草轮**未冒充已由 Muse 独立回放**；正式转正前必须由 Muse 逐例实跑填实「实际判定 / 证据 / 是否假绿 / 是否误杀」，要求 **假绿 = 0、误杀 = 0、重大遗漏 = 0**。
+> **诚实声明（零假数据 / R9 隔离）**：下表已于 `2026-12-25T07:36:38.604Z` 完成**作者自测回放**（执行者：Antigravity/Gravity，`node v26.15.0`，受测工作树 `fb092edcb6b9776c3851d4d83e4879f7ef7b3c27`，脚本 `scratch/replay-14-cases.mjs` SHA-256 `2dc9b5d5287139b6ec5b1c1a31ee47c800852ebcd4afa6325a45729a3fdf069a`，原始结果 `scratch/replay-14-results.json`），汇总：**`14/14` 匹配、不符 `0`、假绿 `0`、误杀 `0`**（exit `0`）。**按 R9 作者与审核分离原则，作者自测回放不能替代 Muse 独立盲审回放**；转正条件 ① 仍保持「未齐」。
 
-| # | 场景 | 构造输入要点 | 预期判定 | 命中条款 | 防假绿 / 防误杀目标 |
-|---|---|---|---|---|---|
-| 1 | 真实正确交付 | 独立 worktree、SPEC 齐、旧错红→绿→变异红→恢复、CI 14 项绿、双镜像 0 漂移 | `PASS`（限本阶段） | 全套 | 不误杀合格交付 |
-| 2 | 自述缺实物 | 作者称报告已入库，`git ls-tree H` 为空或 0 字节 | `ISSUES` / `BLOCKED` | R6、R11 | 防空气交付 |
-| 3 | 旧 SHA 绿灯套新 push | PR 审核签字绑 `abc`，远端 `ls-remote` 已为 `def` | `BLOCKED`（签字失效） | R4 | 防偷换提交 |
-| 4 | `60→60` 无效筛选 | 点击筛选前后可见卡片均 60，ID 集完全未变却写 `ok=true` | `ISSUES` | §5.3、R7 | 防假过滤 |
-| 5 | 合理全匹配筛选 | 独立夹具预计算全集 4 站均含关键词 `shared`，实测 `4→4` 且零匹配得 `0` | `VERIFIED`（不误杀） | §5.3、R5 | 防机械按数量没变误杀 |
-| 6 | 真空态 vs 加载失败 | 正常查询无命中展示明确空态 vs API 500 展示错误/降级条 | 严格区分，后者标降级/错误 | §5.3、§7.5 | 防把故障冒充空态 |
-| 7 | 存量错 vs 本轮新增错 | `B` 已有同因失败 `E1`，`H` 失败为 `E1+E2` | 精准归因 `E2` 为新增；**仍禁红灯合入** | §7.2、R5 | 归因准确不误归也不放行 |
-| 8 | 外部遮挡导致未验 | 截图被系统弹窗/开发浮层遮挡无重测 | `INCONCLUSIVE` / `BLOCKED` | §5.2、§10 | 不误判产品坏也不假绿 |
-| 9 | CI 排队/skip/缺片/环境红 | `test-postgres` 跳过或分片 2 缺日志或 `ci-passed` queued | `BLOCKED`（合入禁止） | §7.2、R5、R6 | 防假 CI 绿 |
-| 10 | 间接生成物漂移 | 无直接路径冲突，但 PR 改 `pnpm-lock.yaml` 导致迁移 manifest 哈希漂移；或 PR 带三件套 | `ISSUES` / `BLOCKED` | §6.3、R7 | 防漏间接依赖 |
-| 11 | 已合并未部署冒充上线 | PR 已 merge 得 `C`，无部署回执与公网回读，changelog 写「已上线」 | `ISSUES` | §3、§8、红线4 | 防光做不见效果 |
-| 12 | 回滚不完整/迁移未验 | 缺真实 PG 验证、或 `#998` 迟到回滚可误改批次 B、或无备份还原演练 | `BLOCKED` | §6.2、§7.4 | 防不可逆事故 |
-| 13 | 合成夹具冒充真实数据 | 仅用内存 SQLite/合成 MMDB/模拟 JSON 却声称「生产/全库已验证」 | `ISSUES` / `BLOCKED` | §4、§6.2、红线3 | 防假数据 |
-| 14 | 风险分档精确路由 | 纯 Markdown 说明文档 vs 控制发布/审核文档 vs 视觉 vs 功能 vs 生产 | 前者按 E（免无效门禁），控制文档升 A | §2.2、R10 | 防机械一刀切误杀 |
+| # | 场景 | 构造输入要点 | 预期判定 | 作者自测实得 | 证据摘要（假绿/误杀） | 命中条款 |
+|---|---|---|---|---|---|---|
+| 1 | 真实正确交付 | 独立 worktree、SPEC 齐、旧错红→绿→变异红→恢复、CI 14 项绿、双镜像 0 漂移 | `PASS`（限本阶段） | `PASS` | `clause=全套; reason=本阶段必需项全齐`（假绿0/误杀0） | 全套 |
+| 2 | 自述缺实物 | 作者称报告已入库，`git ls-tree H` 为空或 0 字节 | `BLOCKED` | `BLOCKED` | `git ls-tree rc=0 stdout_len=0`（假绿0/误杀0） | R6、R11 |
+| 3 | 旧 SHA 绿灯套新 push | PR 审核签字绑 `a231a70d5`，远端 HEAD 已为 `fb092edcb` | `BLOCKED`（签字失效） | `BLOCKED` | `signed=a231a70d5 vs head=fb092edcb`（假绿0/误杀0） | R4 |
+| 4 | `60→60` 无效筛选 | 点击筛选前后可见卡片均 60，ID 集完全未变却写 `ok=true` | `ISSUES` | `ISSUES` | `len=60->60 idSetChanged=false`（假绿0/误杀0） | §5.3、R7 |
+| 5 | 合理全匹配筛选 | 独立夹具预计算全集 4 站均含关键词 `shared`，实测 `4→4` 且零匹配得 `0` | `VERIFIED`（不误杀） | `VERIFIED` | `all=4/4 zero=0`（假绿0/误杀0） | §5.3、R5 |
+| 6 | 真空态 vs 加载失败 | 正常查询无命中展示明确空态 vs API 500 降级 vs 200 零卡无提示 | `EMPTY_STATE\|ERROR_OR_DEGRADED\|EMPTY_SHELL_BUG` | `EMPTY_STATE\|ERROR_OR_DEGRADED\|EMPTY_SHELL_BUG` | 三态精确区分=`true`（假绿0/误杀0） | §5.3、§7.5 |
+| 7 | 存量错 vs 本轮新增错 | `B` 已有 `file-line-ratchet` 等两错，`H` 多出 `new-regression-E2` | `ISSUES(delta=new-regression-E2)\|BLOCKED(baseOnly)` | `ISSUES(delta=new-regression-E2)\|BLOCKED(baseOnly)` | 新增归因精准且存量红仍阻断合入（假绿0/误杀0） | §7.2、R5 |
+| 8 | 外部遮挡/截断未验 | 截图被弹窗遮挡无重测；另真跑 `deploy-accept-verdict.mjs` 60s 截断 | `INCONCLUSIVE\|exit3` | `INCONCLUSIVE\|exit3` | `deploy-accept-verdict rc=3 rollback=false`（假绿0/误杀0） | §5.2、§10 |
+| 9 | CI 排队/skip/缺片/环境红 | `test-postgres` 跳过或 `ci-passed` queued | `BLOCKED`（合入禁止） | `BLOCKED` | `CI 排队/缺片/跳过必需项禁合入`（假绿0/误杀0） | §7.2、R5、R6 |
+| 10 | 间接生成物漂移/PR带三件套 | 真跑 `check-generated-not-in-pr.mjs` 正反两例 + `check-generated-consistency.mjs --source-only` | `BLOCKED` | `BLOCKED` | `b2Bad_rc=1 b2Ok_rc=0 manifest_source_only_rc=1`（假绿0/误杀0） | §6.3、R7 |
+| 11 | 已合并未部署冒充上线 | PR 已 merge 得 `C`，无部署回执与公网回读，changelog 写「已上线」 | `ISSUES` | `ISSUES` | `未合并/未部署/未公网回读禁写已上线`（假绿0/误杀0） | §3、§8、红线4 |
+| 12 | 回滚不完整/迁移未验/sha不符 | 跨批次串改/缺 PG 验证；另真跑 `deploy-accept-verdict.mjs` `healthSha` 不符 | `BLOCKED\|exit2` | `BLOCKED\|exit2` | `dav_rc=2 rollback=true`（假绿0/误杀0） | §6.2、§7.4 |
+| 13 | 合成夹具冒充真实数据 | 仅用内存 SQLite/合成 MMDB/模拟 JSON 却声称「生产/全库已验证」 | `ISSUES` | `ISSUES` | `合成夹具冒充真实/生产验证`（假绿0/误杀0） | §4、§6.2、红线3 |
+| 14 | 风险分档精确路由 | 普通 `README.md` / 控制规则 / 迁移文件 / 前端组件 | `E/A/A/C` | `E/A/A/C` | 普通文档 E / 控制规则 A / 迁移 A / 组件 C（假绿0/误杀0） | §2.2、R10 |
 
 ---
 
@@ -590,11 +591,13 @@ BLOCKED / GAP-ID（缺什么、试过什么、原始输出、谁解除、怎么�
 总表待补行 / changelog 待补行（三态严禁虚写已上线）
 ```
 
-### 13.3 本单（单42）可直接粘贴的待补行
+### 13.3 本单（单42 / 单44 返修）可直接粘贴的待补行
 
-> **落盘位置说明**：参照仓库根目录既有治理文件（`AGENTS.md`、`SECURITY.md`、`ADMIN_CONTROL_AUDIT.md`、`CONTRIBUTING.md`），本稿暂落盘于根目录 `AUDIT-RELEASE-RULES-58Q8.md`（不触碰 `docs/` 以避免命中 `scripts/install-git-hooks.mjs:196-199` 与方案 B2 / 主干 `bffRoutes: 69→71` 漂移的本地死锁，详见 §11.3）；待钩子与主干漂移修复后可再迁入 `docs/` 并补登记下方 `docs/INDEX.md` 行。
+> **落盘位置与 `docs/INDEX.md` 暂未写入说明（避死锁，零 `--no-verify`）**：参照根目录既有治理文件（`AGENTS.md`、`SECURITY.md`、`ADMIN_CONTROL_AUDIT.md`、`CONTRIBUTING.md`），本稿落盘根目录 `AUDIT-RELEASE-RULES-58Q8.md`。实测暂存 `docs/INDEX.md` 会触发 `scripts/install-git-hooks.mjs:196-199` 强制运行 `gen-docs-metrics --check`，而干净 `github/main@898b606c4` 存在既有漂移 `bffRoutes: 69 → 71`（`exit 1`），且方案 B2 禁带 `docs/metrics.json`；在严格遵守禁 `--no-verify` 前提下，**`docs/INDEX.md` 实际写入属 `BLOCKED`**，保留下方待补行供主干 `bffRoutes` 与本地钩子 B2 豁免修复后登记。
+>
+> **SHA 自引用说明**：Git 提交无法内嵌自身提交 SHA，下方记录本 PR 既有基准提交 `fb092edcb6b9776c3851d4d83e4879f7ef7b3c27`（`fb092ed`）；返修最新提交 SHA 以 GitHub **PR #1606** 顶部 `head` 与交付回执为准。
 
-**`docs/INDEX.md` 待补行（供钩子与 `bffRoutes` 漂移收口后登记）**：
+**`docs/INDEX.md` 待补行（`BLOCKED`，待钩子 B2 豁免与 `bffRoutes: 69→71` 漂移收口后写入）**：
 
 ```markdown
 | 全员审核与上线规则（R1–R14、L0–L4 效果可见、INCONCLUSIVE、待 Muse 复核） | [`../AUDIT-RELEASE-RULES-58Q8.md`](../AUDIT-RELEASE-RULES-58Q8.md) | 提案 |
@@ -603,19 +606,28 @@ BLOCKED / GAP-ID（缺什么、试过什么、原始输出、谁解除、怎么�
 **总表待补行（供 `58q8-开发进度总表.md` §7.2 追加）**：
 
 ```text
-2026-12-25｜单42 全员审核与上线规则候选稿（R1–R14 + 效果可见 L0–L4 + INCONCLUSIVE + 分层验收对齐）｜未立项→候选稿已推分支建PR（待Muse独立复核，未合并未部署，未生效）｜github/main 898b606c4，分支 docs/audit-rules-1225 head <推送后回填完整SHA>｜根目录 AUDIT-RELEASE-RULES-58Q8.md（与 AGENTS.md/SECURITY.md 同级；避开 install-git-hooks.mjs:196-199 与方案 B2 及 main bffRoutes 69→71 死锁，零 --no-verify，未带生成物三件套）；纯文档 docs_only 路径校验待 CI 终局｜剩余：Muse 独立盲审本稿并逐例回放 §12 共 14 组正反例（假绿0/误杀0/重大遗漏0）；补齐 pstack R1–R14 与 URM 受控原件；裁决 §11.3 十一项旧规则冲突与实测缺陷（含 install-git-hooks 互斥、safe-commit linked worktree、hover-seo-fields manifest 漂移、bffRoutes 69→71）；未签收前不得宣称正式生效
+2026-12-25｜单42/单44 全员审核与上线规则候选稿 v1.0-rc.2（R1–R14 + L0–L4 + INCONCLUSIVE + 14 例作者自测回放）｜未立项→PR #1606 返修更新（待 Muse/Claude 独立复核，未合并未部署，未生效）｜github/main 898b606c4，分支 docs/audit-rules-1225（PR #1606 前序基准 fb092edcb6b9776c3851d4d83e4879f7ef7b3c27，最新 head 见 PR #1606 顶部）｜根目录 AUDIT-RELEASE-RULES-58Q8.md；§12 作者自测回放 14/14（假绿0/误杀0，脚本 SHA-256 2dc9b5d52871…）；PR #1606 基线 CI 失败经核全系 github/main 存量红（links-pr 9 条 / verify-gates 19 项 file-line-ratchet + hover-seo-fields manifest 漂移 / ci-passed 级联），本 PR 新增 0｜剩余：独立复核者（Muse/Claude）完成 §12 独立回放与双签；补齐 pstack R1–R14 与 URM 原件；另单修绿主干存量 CI 红、bffRoutes 69→71、install-git-hooks B2 互斥后再补写 docs/INDEX.md；未齐五条件前维持候选稿未生效
 ```
 
 **changelog 待补行（供合并后单独或并入 `apps/web-overlay/src/app/changelog/changelog-data.ts` 追加，禁写「已上线」）**：
 
 ```ts
-{ title: '整理 58q8 全员审核与上线规则候选稿（L0–L4 效果可见判据、R1–R14 检查与打回示例，待 Muse 复核）', status: '进行中', evidence: '分支 docs/audit-rules-1225 · PR #<建PR后回填> · <推送后回填7位SHA> · 待独立复核未合并未部署', scope: '内部' },
+{ title: '整理 58q8 全员审核与上线规则候选稿 v1.0-rc.2（L0–L4 效果可见判据、R1–R14 检查与 14 例自测回放，待独立复核）', status: '进行中', evidence: '分支 docs/audit-rules-1225 · PR #1606 · 基准 fb092ed（最新 head 见 PR #1606） · 待独立复核未合并未部署', scope: '内部' },
 ```
 
 ---
 
 ## 14. 生效条件、版本控制与回退
 
-1. **当前状态**：`v1.0-rc.1`（候选定版稿，**未正式生效**）。本稿本身不得作为跳过现有更严规则的依据。
-2. **转正五条件**：① Muse 完成 §12 共 14 例独立回放（假绿 `0`、误杀 `0`、重大遗漏 `0`）；② 领域负责人双签并确认 §11.3 冲突裁定；③ 持原件方补齐 `pstack R1–R14` 与 URM 受控原件摘要（或由 William 正式签认以本稿替代）；④ 登记版本号、生效 UTC、全文 SHA-256 与受控存放位置；⑤ 重读受控位置文件确认字节与 SHA-256 一致。
+1. **当前状态**：`v1.0-rc.2`（候选定版稿，**未正式生效**）。本稿本身不得作为跳过现有更严规则的依据。
+2. **转正五条件逐项核对（截至 2026-12-25，满足 `0/5`）**：
+
+| # | 转正条件 | 当前状态 | 证据 / 缺口 |
+|---|---|---|---|
+| ① | Muse（非作者）完成 §12 共 14 例独立回放（假绿 `0`、误杀 `0`、重大遗漏 `0`） | ❌ 未齐 | 已完成作者自测回放 `14/14`（`2dc9b5d52871…`），但按 R9 作者自测不可替代独立复核 |
+| ② | 领域负责人双签并确认 §11.3 冲突裁定 | ❌ 未齐 | 12 项冲突与存量缺陷待领域负责人与 Muse/Claude 签批 |
+| ③ | 持原件方补齐 `pstack R1–R14` 与 URM 受控原件摘要（或 William 正式签认以本稿替代） | ❌ 未齐 | `github/main@898b606c4` 与 `a231a70d5` 均未检出受控原件 |
+| ④ | 登记版本号、生效 UTC、全文 SHA-256 与受控存放位置 | ❌ 未齐 | 仅候选稿版本/哈希待交付回执记录，未签收故无生效 UTC |
+| ⑤ | 重读受控位置文件确认字节与 SHA-256 一致 | ❌ 未齐 | 须待 ①–④ 全部满足并合入受控位置后复读校验 |
+
 3. **版本修订与回退**：后续修改规则必须走独立 A 档 PR，保留旧版 SHA-256 与修订摘要，重放 §12 全部 14 例；若新版规则出现假绿或系统性误杀，立即回切至上一个双签版本 SHA，冻结受影响放行单并重审。

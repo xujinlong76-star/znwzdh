@@ -447,6 +447,12 @@ async function enterDiyMode(page: Page) {
     page.off('response', onResponse);
   }
   await expect(page.locator('[data-bento-canvas="rgl"]')).toBeVisible({ timeout: 20_000 });
+  // 进入 DIY 态后触发 previewTrimmed 分类异步拉取全量：先等它落盘再采稳定卡序，
+  // 避免 1.1/3.1 拖完后全量替换覆盖当前索引。
+  await expect
+    .poll(() => page.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+    .toBe(0)
+    .catch(() => undefined);
   // 渐进渲染下首区块卡片逐帧补齐：拖拽/计数断言前等首区块至少 3 张卡落地
   // 渐进渲染的补卡由可见性驱动：静态轮询不滚动时首区块卡数恒为 1（CI 实测）。
   // 轮询中把首区块滚入视口触发揭示，直到至少 3 张卡落地。

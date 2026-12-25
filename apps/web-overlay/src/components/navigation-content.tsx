@@ -958,15 +958,19 @@ export function NavigationContent({
     }
   }, [mounted, renderedCategories, loadCategory])
 
-  // flight 分片：DIY「跨分类归类」（siteCategoryOverrides）要整树在手
-  // 才能正确移动站点——源分类与目标分类都须已加载，否则被移动的站点
-  // 会错误地留在源分类、或目标分类只剩移入的几条。有重映射时直接取齐
-  // 全部分类；无重映射的绝大多数用户不受影响。
+  // flight 分片：DIY 跨分类归类 / 自定义排序 / 2x1·2x2 异形卡 / 文件夹 / 置顶
+  // 都可能引用超出首屏预览裁剪（前 16 条）的站点——刷新时若不取齐整树，
+  // 被移到前排或设为 2x2 的站点会因不在 previewTrimmed 切片内而静默消失。
+  // 匿名未做 DIY 定制的用户四项均为空，零额外请求。
   useEffect(() => {
     if (!mounted) return
-    if (!siteCategoryOverrides || Object.keys(siteCategoryOverrides).length === 0) return
+    const hasOverrides = Boolean(siteCategoryOverrides && Object.keys(siteCategoryOverrides).length > 0)
+    const hasOrders = Object.values(homeDiyConfig.siteOrderByCategory ?? {}).some((arr) => Array.isArray(arr) && arr.length > 0)
+    const hasPins = Object.values(pinnedSiteIdsByCategory ?? {}).some((arr) => Array.isArray(arr) && arr.length > 0)
+    const hasBlockItems = Object.values(workspaceLayoutV2?.blockOverrides ?? {}).some((cfg) => Boolean(cfg?.siteOrder?.length || cfg?.itemOrder?.length || cfg?.pinnedSiteIds?.length))
+    if (!hasOverrides && !hasOrders && !hasPins && !hasBlockItems) return
     loadAllCategories()
-  }, [mounted, siteCategoryOverrides, loadAllCategories])
+  }, [mounted, siteCategoryOverrides, homeDiyConfig.siteOrderByCategory, pinnedSiteIdsByCategory, workspaceLayoutV2?.blockOverrides, loadAllCategories])
 
   // 分类 id → 本页渲染站点数（区块头口径）；胶囊计数见 buildPillCounts。
   const treeSiteCounts = useMemo(

@@ -30,6 +30,8 @@ const SELF_CANONICAL = [
   { file: "src/app/privacy/page.tsx", snippet: "canonical: '/privacy'" },
   { file: "src/app/terms/page.tsx", snippet: "canonical: '/terms'" },
   { file: "src/app/hot/page.tsx", snippet: "canonical: '/hot'" },
+  // /search 虽 noindex，canonical 自指收敛 q/page/tag 参数变体（2026-12-26 补守卫，此前清单漏列）。
+  { file: "src/app/search/page.tsx", snippet: "canonical: '/search'" },
   { file: "src/app/category/page.tsx", snippet: "canonical: '/category'" },
   { file: "src/app/collections/layout.tsx", snippet: "canonical: '/collections'" },
   { file: "src/app/tags/page.tsx", snippet: "canonical: '/tags'" },

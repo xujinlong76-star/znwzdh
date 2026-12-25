@@ -138,3 +138,21 @@ describe('marketplace 私密四页分享卡 og:url 守卫（#844）', () => {
     }
   })
 })
+
+describe('/search 索引口径（noindex+canonical 与 robots 分面防御配对）', () => {
+  // /search 此前不在 NOINDEX_ROUTES 也不在 canonical 清单：noindex 与
+  // canonical 靠页面自觉，注释还一度与 robots.ts 互相矛盾（注释称
+  // 「刻意不 Disallow」，实际 2026-12-24 分面爬取防御已整段禁抓，
+  // DISALLOW 快照由 facet-crawl-defense.test.ts 钉住）。这里把页面侧
+  // 三件套锁住，防止任一侧被单方面改掉、口径再次分叉。
+  it('search 页声明 noindex,follow 且 canonical 自指 /search', () => {
+    const src = appFile('search/page.tsx')
+    expect(src).not.toBe('')
+    expect(src).toContain('robots: { index: false, follow: true }')
+    expect(src).toContain("alternates: { canonical: '/search' }")
+  })
+
+  it('search 页注释不再宣称 robots 不 Disallow（与现行口径矛盾的旧说法）', () => {
+    expect(appFile('search/page.tsx')).not.toContain('刻意不 Disallow')
+  })
+})

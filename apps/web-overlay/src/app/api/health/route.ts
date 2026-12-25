@@ -115,20 +115,25 @@ function viewFromProbe(probe: HubProbe<HubHealthBody>, latencyMs: number, base: 
   const body = probe.data ?? {}
   const caps = body.capabilities ?? null
   const rawNotes = caps?.notes
+  const db = body.db && typeof body.db.ok === 'boolean' ? body.db.ok : null
+  // 中枢 /api/health 的 ok 只回答「进程活着」，DB 故障时仍 200 + db.ok:false；
+  // Web 层必须把 db.ok:false 读成 degraded，否则 strict=1 探不到数据库故障。
+  // db 缺失（null）保持「未知不判 degraded」，与下方能力位同口径。
+  const dbDown = db === false
   return {
     ...empty,
-    ok: true,
+    ok: !dbDown,
     probe: 'ok',
     latencyMs,
     mode: typeof body.mode === 'string' ? body.mode : null,
-    db: body.db && typeof body.db.ok === 'boolean' ? body.db.ok : null,
+    db,
     capabilities: {
       semantic: boolOrNull(caps?.semantic),
       fts: boolOrNull(caps?.fts),
       llm: boolOrNull(caps?.llm),
     },
     notes: Array.isArray(rawNotes) ? rawNotes.filter((n): n is string => typeof n === 'string') : [],
-    reason: null,
+    reason: dbDown ? '中枢数据库不可用（/api/health db.ok=false）' : null,
     probedAt,
     fromCache: false,
   }

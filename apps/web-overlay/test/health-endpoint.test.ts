@@ -133,6 +133,40 @@ describe("/api/health：运行时与探针语义", () => {
     expect(body.hub.capabilities).toEqual({ semantic: null, fts: null, llm: null });
   });
 
+  it("中枢 200 但 db.ok=false → 匿名 status=degraded、strict=1 答 503，明细 hub.ok 与 hub.db 一致", async () => {
+    process.env.NAVHUB_INTERNAL_TOKEN = "s3cret";
+    const auth = { "x-navhub-internal-token": "s3cret" };
+    stubHub(() => new Response(JSON.stringify(hubBody({ db: { ok: false } })), { status: 200 }));
+
+    const anon = await getHealth();
+    expect(anon.status).toBe(200);
+    expect(anon.body).toEqual({ ok: true, status: "degraded", build: { sha: null, version: null } });
+    expect((await getHealth("?strict=1")).status).toBe(503);
+
+    const detail = await getHealth("", auth);
+    expect(detail.body.hub.ok).toBe(false);
+    expect(detail.body.hub.db).toBe(false);
+    expect(detail.body.hub.probe).toBe("ok");
+    expect(detail.body.hub.reason).toContain("中枢数据库不可用");
+  });
+
+  it("db.ok 缺失保持未知（null）不判 degraded，db.ok=true 时 status=ok 且 strict=1 仍 200", async () => {
+    process.env.NAVHUB_INTERNAL_TOKEN = "s3cret";
+    const auth = { "x-navhub-internal-token": "s3cret" };
+    stubHub(() => new Response(JSON.stringify({ ok: true, capabilities: { notes: [] } }), { status: 200 }));
+    const unknown = await getHealth("", auth);
+    expect(unknown.body.hub.db).toBeNull();
+    expect(unknown.body.hub.ok).toBe(true);
+    expect(unknown.body.status).toBe("ok");
+
+    stubHub(() => new Response(JSON.stringify(hubBody()), { status: 200 }));
+    const healthy = await getHealth("?strict=1", auth);
+    expect(healthy.status).toBe(200);
+    expect(healthy.body.status).toBe("ok");
+    expect(healthy.body.hub.db).toBe(true);
+    expect(healthy.body.hub.ok).toBe(true);
+  });
+
   it("notes 里的非字符串项被丢掉，而不是渲染成乱码", async () => {
     stubHub(() => new Response(JSON.stringify(hubBody()), { status: 200 }));
     process.env.NAVHUB_INTERNAL_TOKEN = "s3cret";

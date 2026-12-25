@@ -884,7 +884,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
 
       {/* 底部：微标签行 */}
       {effectiveCardElements.showTags && item.tags && item.tags.length > 0 && (
-        <div className="nav-site-tags relative z-20 mt-2.5 flex flex-wrap items-center gap-1">
+        <div className="nav-site-tags relative z-20 mt-2.5 flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden">
           {item.tags.slice(0, 2).map((tag) => (
             <Link
               key={tag}
@@ -892,7 +892,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
               onClick={handleTagClick}
               tabIndex={-1}
               data-card-action=""
-              className="pointer-events-auto inline-flex items-center rounded-md border border-border/50 bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+              className="pointer-events-auto inline-flex max-w-[96px] shrink-0 items-center truncate rounded-md border border-border/50 bg-muted/50 px-1.5 py-px font-mono text-[10px] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
             >
               #{tag}
             </Link>

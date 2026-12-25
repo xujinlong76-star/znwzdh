@@ -170,7 +170,9 @@ export const CategoryQuickJumpBar = dynamic(
   () => import('@/components/category-quick-jump-bar').then((m) => m.CategoryQuickJumpBar),
   { ssr: false, loading: () => null },
 )
-export const HomeCapsuleRow = dynamic(
-  () => import('@/components/home-capsule-row').then((m) => m.HomeCapsuleRow),
+// HomeCapsuleRow 须保持 SSR（含 daypart「识别时段」占位与「切换工作区与快捷功能」入口）；
+// 改将纯客户端的 HomeQuickDock（localStorage 足迹/收藏坞）懒加载以同样守住首屏预算。
+export const HomeQuickDock = dynamic(
+  () => import('@/components/home-quick-dock').then((m) => m.HomeQuickDock),
   { ssr: false, loading: () => null },
 )

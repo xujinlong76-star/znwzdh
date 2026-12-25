@@ -291,22 +291,24 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
  */
 async function expandAllSubgroups(page: Page, block: Locator) {
   for (let round = 0; round < 3; round++) {
-    let clickedAny = false;
+    if ((await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
+      await expect
+        .poll(() => block.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+        .toBe(0)
+        .catch(() => undefined);
+    }
     for (let i = 0; i < 24; i++) {
       const btn = block.getByRole('button', { name: /展开全部/ }).first();
       if ((await btn.count()) === 0) break;
-      clickedAny = true;
       const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
       await btn.scrollIntoViewIfNeeded().catch(() => undefined);
       await btn.click({ timeout: 5_000 }).catch(() => undefined);
-      // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
-      // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
       await expect
         .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
         .toBeLessThan(beforeCount)
         .catch(() => undefined);
     }
-    if (clickedAny && (await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
+    if ((await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
       await expect
         .poll(() => block.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
         .toBe(0)
@@ -322,7 +324,12 @@ async function expandAllSubgroups(page: Page, block: Locator) {
       .poll(() => block.locator('[data-grid-folded]').count(), { timeout: 15_000 })
       .toBe(0)
       .catch(() => undefined);
-    if ((await block.getByRole('button', { name: /展开全部/ }).count()) === 0) break;
+    if (
+      (await block.getByRole('button', { name: /展开全部/ }).count()) === 0 &&
+      (await block.locator('[data-preview-trimmed="true"]').count()) === 0
+    ) {
+      break;
+    }
   }
 }
 

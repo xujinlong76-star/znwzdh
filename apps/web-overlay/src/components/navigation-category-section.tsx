@@ -588,8 +588,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   // 预览裁剪 partial：用户展开任一组 / 启用筛选 / 切到非默认子分类时
   // 需要全量数据，通知父级按需取数替换。默认选中子分类（多子类分类
   // 的初始态）不触发，避免挂载即全量拉取把 flight 瘦身抵消。
-  const needsFullCategory =
-    Object.values(expandedGroups).some(Boolean) ||
+  const needsFullCategory = isEditingLayout || Object.values(expandedGroups).some(Boolean) ||
     isFilterActive ||
     (selectedSubCatId !== null && selectedSubCatId !== (initialSelectedSubCatId ?? defaultSubCatId))
   useEffect(() => {

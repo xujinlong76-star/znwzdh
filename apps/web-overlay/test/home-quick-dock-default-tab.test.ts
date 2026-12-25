@@ -170,7 +170,7 @@ describe('接线守卫：默认 tab 只做一次、手动选择不被覆盖、�
 
   it('挂载位置与数据源（DS1204-C2b 自 frequent/recent 接线守卫移植）', () => {
     // navigation-content 在 mod:speed-dial 之后、分类网格之前挂载三合一坞
-    expect(NAV_SRC).toContain("import { HomeQuickDock } from '@/components/home-quick-dock'")
+    expect(NAV_SRC).toMatch(/import\s*\{[^}]*\bHomeQuickDock\b[^}]*\}\s*from\s*'(?:@\/components\/home-quick-dock|\.\/navigation-content-lazy)'/)
     const rowAt = NAV_SRC.indexOf('<HomeQuickDock')
     const dockAt = NAV_SRC.indexOf('mod:speed-dial')
     const gridAt = NAV_SRC.indexOf('<DiyGridDragBoundary')

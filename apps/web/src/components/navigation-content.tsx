@@ -9,7 +9,7 @@ import { HalfScreenDock } from '@/components/half-screen-dock'
 import { NavigationCategorySection } from '@/components/navigation-category-section'
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
-import { HomeQuickDock } from '@/components/home-quick-dock'
+import { HomeCapsuleRow } from '@/components/home-capsule-row'
 import { HomeEditorialSpotlight } from '@/components/home-editorial-spotlight'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
@@ -49,7 +49,7 @@ import {
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
-  CategoryQuickJumpBar, HomeCapsuleRow,
+  CategoryQuickJumpBar, HomeQuickDock,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,

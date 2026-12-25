@@ -13,6 +13,7 @@ export interface SceneShareButtonProps {
   sceneId: string
   title: string
   stepAnchor?: string
+  label?: string
   className?: string
 }
 
@@ -48,7 +49,7 @@ async function copyShareText(text: string): Promise<boolean> {
   }
 }
 
-export function SceneShareButton({ sceneId, title, stepAnchor, className = '' }: SceneShareButtonProps) {
+export function SceneShareButton({ sceneId, title, stepAnchor, label = '复制分享链接', className = '' }: SceneShareButtonProps) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   const handleCopy = async () => {
@@ -86,7 +87,7 @@ export function SceneShareButton({ sceneId, title, stepAnchor, className = '' }:
           ? '已复制分享链接'
           : status === 'failed'
             ? '复制受限，请复制地址栏'
-            : '复制分享链接'}
+            : label}
       </span>
     </button>
   )

@@ -112,9 +112,8 @@ afterAll(async () => {
 });
 
 describe("A3 场景包一键办成（六大任务流 + 分类门控 + 回落标注）", () => {
-  it("覆盖学生/办公/政务/长辈/追剧/AI 六大场景，且总数守住 ≤26", () => {
-    expect(SCENE_PACKS.length).toBeGreaterThanOrEqual(24);
-    expect(SCENE_PACKS.length).toBeLessThanOrEqual(26);
+  it("覆盖学生/办公/政务/长辈/追剧/AI 六大场景，且总数钉死为 26", () => {
+    expect(SCENE_PACKS.length).toBe(26);
     for (const id of SIX_PILLAR_IDS) {
       const pack = scenePackById(id);
       expect(pack, `缺少六大支柱场景: ${id}`).toBeTruthy();
@@ -142,6 +141,44 @@ describe("A3 场景包一键办成（六大任务流 + 分类门控 + 回落标�
       }
     }
     expect(existsSync(resolve(REPO_ROOT, "apps/web-overlay/src/components/scenes/scene-share-button.tsx"))).toBe(true);
+  });
+
+  it("假数据守卫：cost=free 包不得含购票/寄件/VIP/会员解锁/付费 pin；诚实措辞与长辈模式对齐", () => {
+    const navRaw = JSON.parse(
+      readFileSync(resolve(REPO_ROOT, "apps/web-overlay/src/navsphere/content/navigation.json"), "utf8"),
+    ) as {
+      navigationItems?: Array<{
+        items?: Array<{ id?: string; description?: string }>;
+        subCategories?: Array<{ items?: Array<{ id?: string; description?: string }> }>;
+      }>;
+    };
+    const descById = new Map<string, string>();
+    for (const cat of navRaw.navigationItems ?? []) {
+      for (const item of cat.items ?? []) if (item.id) descById.set(item.id, item.description ?? "");
+      for (const sub of cat.subCategories ?? []) {
+        for (const item of sub.items ?? []) if (item.id) descById.set(item.id, item.description ?? "");
+      }
+    }
+    const paidSignalRe = /(购票|寄件|按单计费|会员解锁|VIP|付费|看广告免费|部分免费)/i;
+    for (const pack of SCENE_PACKS) {
+      if (SCENE_META[pack.id]?.cost !== "free") continue;
+      for (const step of pack.steps) {
+        for (const pin of step.pins ?? []) {
+          const pinDesc = descById.get(pin) ?? "";
+          expect(pinDesc, `cost=free 包 ${pack.id} 的 pin ${pin} 含收费/购票/会员信号: ${pinDesc}`).not.toMatch(paidSignalRe);
+        }
+      }
+    }
+    // 必修 ①②③ 措辞与口径核对
+    const gov = scenePackById("gov-service")!;
+    const elder = scenePackById("elder-life")!;
+    expect(SCENE_META["gov-service"]!.cost).toBe("mixed");
+    expect(SCENE_META["elder-life"]!.cost).toBe("mixed");
+    expect(gov.description).not.toContain("只收录权威政府及公共服务官网");
+    expect(elder.description).not.toContain("免费看短剧与影视");
+    expect(elder.description).toContain("长辈模式");
+    expect(elder.description).not.toContain("字大清晰一步直达");
+    expect(elder.steps[2]!.label).not.toContain("免费看短剧");
   });
 
   it("gov-service 分类门控优先拦截噪声；elder-life 空门控自动回落标 fallback=true；双简介只出现一次", async () => {

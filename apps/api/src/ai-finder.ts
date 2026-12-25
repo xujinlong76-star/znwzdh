@@ -488,7 +488,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "gov-service",
     title: "政务办事",
-    description: "查政务、办社保医保、查税务发票与购票寄件的三步官方入口：只收录权威政府及公共服务官网，减少搜到中介或假冒站点的风险。",
+    description: "查政务、办社保医保、查税务发票与购票寄件的三步入口：优先汇集政府与公共服务官方入口（第 3 步含购票与快递寄递官网），具体费用与域名后缀请以打开后的官网页面为准。",
     intro: "我要查政务办社保",
     steps: [
       {
@@ -517,7 +517,7 @@ export const SCENE_PACKS: ScenePack[] = [
   {
     id: "elder-life",
     title: "长辈日常直达",
-    description: "给父母和长辈准备的三步常用入口：查社保医保走官方平台、出门看天气买火车票、休闲免费看短剧与影视，字大清晰一步直达。",
+    description: "给父母和长辈准备的三步常用入口：查社保医保走官方平台、出门看天气买火车票、休闲看短剧与影视（部分免费，会员按平台页面为准），可配合长辈模式（20px 特大字）一步直达。",
     intro: "给爸妈准备常用网址",
     steps: [
       {
@@ -535,7 +535,7 @@ export const SCENE_PACKS: ScenePack[] = [
         pins: ["nav-585fa0c618e7", "nav-d9f255845165"],
       },
       {
-        label: "第三步：免费看短剧影视",
+        label: "第三步：看短剧与影视",
         queries: ["短剧", "影视"],
         purpose: "休闲看短剧与长视频，收费规则以平台页面为准",
         categories: ["reg-short-drama-free", "reg-long-video"],
@@ -745,7 +745,7 @@ export const SCENE_META: Record<string, SceneMeta> = {
   "online-shopping": { group: "life", cost: "mixed", level: "starter", weight: 2 },
   "gov-service": {
     group: "life",
-    cost: "free",
+    cost: "mixed",
     level: "starter",
     weight: 4,
     stepTips: [
@@ -756,7 +756,7 @@ export const SCENE_META: Record<string, SceneMeta> = {
   },
   "elder-life": {
     group: "life",
-    cost: "free",
+    cost: "mixed",
     level: "starter",
     weight: 4,
     stepTips: [

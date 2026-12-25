@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { AppContext } from "../src/context.ts";
-import { SCENE_PACKS, type ScenePack } from "../src/ai-finder.ts";
+import type { ScenePack } from "../src/ai-finder.ts";
 import {
   createSceneSummariesCache,
   resolveSceneGroups,
@@ -77,8 +77,8 @@ describe("resolveSceneSummaries 单飞：并发冷请求只展开一轮", () => 
       resolveSceneSummaries(concurrent.ctx),
       resolveSceneSummaries(concurrent.ctx),
     ]);
-    expect(a.scenes).toHaveLength(SCENE_PACKS.length);
-    expect(b.scenes).toHaveLength(SCENE_PACKS.length);
+    expect(a.scenes).toHaveLength(26);
+    expect(b.scenes).toHaveLength(26);
     expect(concurrent.calls.length).toBe(singleRound);
   });
 });

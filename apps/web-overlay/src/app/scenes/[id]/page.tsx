@@ -256,6 +256,13 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                     {step.sites.length > 0 ? (
                       <span className="ml-auto text-xs font-normal text-muted-foreground">{step.sites.length} 个网站</span>
                     ) : null}
+                    <SceneShareButton
+                      sceneId={scene.id}
+                      title={`${scene.title} · ${stepShortLabel(step.label)}`}
+                      stepAnchor={`step-${stepIndex + 1}`}
+                      label="分享此步"
+                      className="min-h-11 sm:min-h-9 px-2.5 text-xs"
+                    />
                     <SceneStepToggle sceneId={scene.id} stepIndex={stepIndex} />
                   </h2>
                   {step.fallback ? (

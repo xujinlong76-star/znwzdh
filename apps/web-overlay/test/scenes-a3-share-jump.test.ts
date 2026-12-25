@@ -35,6 +35,17 @@ describe('A3 场景落地页分享 URL、一步直达与零假数据守卫', () 
     expect(html).toContain('复制分享链接')
     expect(html).not.toMatch(/undefined|NaN/)
 
+    const stepHtml = renderToString(
+      createElement(SceneShareButton, {
+        sceneId: 'gov-service',
+        title: '政务办事 · 办社保医保与税务办理',
+        stepAnchor: 'step-2',
+        label: '分享此步',
+      }),
+    )
+    expect(stepHtml).toContain('分享此步')
+    expect(stepHtml).not.toMatch(/undefined|NaN/)
+
     const src = overlayFile('src/components/scenes/scene-share-button.tsx')
     expect(src).toContain('/scenes/')
     expect(src).toContain('min-h-11')
@@ -44,6 +55,7 @@ describe('A3 场景落地页分享 URL、一步直达与零假数据守卫', () 
   it('/scenes/[id]/page.tsx 挂载步骤直达锚点、分享按钮、双简介仅渲染一次、零 aggregateRating', () => {
     const pageSrc = overlayFile('src/app/scenes/[id]/page.tsx')
     expect(pageSrc).toContain('SceneShareButton')
+    expect(pageSrc).toContain('stepAnchor={`step-${stepIndex + 1}`}')
     expect(pageSrc).toContain('aria-label="步骤直达"')
     expect(pageSrc).toMatch(/id=\{`step-\$\{\w+ \+ 1\}`\}/)
     expect(pageSrc).toMatch(/href=\{`#step-\$\{\w+ \+ 1\}`\}/)

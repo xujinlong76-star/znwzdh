@@ -20,7 +20,7 @@ import { safeWindowOpen } from '@/lib/safe-url'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
-import { fetchInstalledPlugins, uninstallPlugin, installPlugin, disablePlugin, enablePlugin, fetchPluginDetail, type HubPluginInstalledItem } from '@/lib/navhub-api/plugins';
+import { fetchInstalledPlugins, uninstallPlugin, installPlugin, disablePlugin, enablePlugin, fetchPluginDetail, fetchPluginVersionDetail, rollbackPlugin, type HubPluginInstalledItem } from '@/lib/navhub-api/plugins';
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
@@ -40,10 +40,16 @@ import {
   type InstalledSearchEngine,
 } from '@/lib/plugins/search-pack-runtime'
 import {
+  BATCH_UPDATE_SNAPSHOT_STOP_MESSAGE,
+  clearBatchUpdateSnapshot,
   getUpdatablePlugins,
   hasPluginUpdate,
-  runBatchUpdate,
+  planBatchRollback,
+  runBatchRollback,
+  runGuardedBatchUpdate,
   summarizeBatchUpdate,
+  type BatchUpdateSnapshot,
+  type BatchUpdateSnapshotItem,
 } from '@/lib/plugins/plugin-updates'
 import {
   pluginReviewUrl,
@@ -97,17 +103,22 @@ export default function InstalledPluginsPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null)
   // K6：横幅常驻到用户关闭；失败时附带重试回调，横幅内给「重试」按钮
   const [actionRetry, setActionRetry] = useState<(() => void) | null>(null)
+  // 切片1：批量更新回执横幅可附「按快照回滚」入口（整批回更新前版本）。
+  const [actionRollback, setActionRollback] = useState<(() => void) | null>(null)
+  const [rollingBack, setRollingBack] = useState(false)
 
-  /** 横幅写入：成功/失败都常驻（不自动消失），失败可附重试回调。 */
-  const showActionMessage = (message: string, retry?: () => void) => {
+  /** 横幅写入：成功/失败都常驻（不自动消失），失败可附重试、批量可附回滚。 */
+  const showActionMessage = (message: string, retry?: () => void, rollback?: () => void) => {
     setActionMessage(message)
     setActionRetry(retry ? () => retry : null)
+    setActionRollback(rollback ? () => rollback : null)
   }
 
   // 关闭操作结果横幅。
   const dismissActionMessage = () => {
     setActionMessage(null)
     setActionRetry(null)
+    setActionRollback(null)
   }
   // 加载失败 ≠ 没装插件：fetchInstalledPlugins 失败时回落空列表并触发
   // onDegraded（L93 旧注释的说法已过期）；渲染用 notice && items.length === 0
@@ -294,12 +305,17 @@ export default function InstalledPluginsPage() {
    * 批量不逐个邀评（N 个弹窗是骚扰），单点升级的邀评不受影响。
    * 自动更新不在这里做：默认开/关策略待裁决，本批只做手动一键批量。
    */
-  const handleUpdateAll = async (targets: HubPluginInstalledItem[]) => {
-    if (updatingAll || targets.length === 0) return
+  const handleUpdateAll = async (
+    targets: HubPluginInstalledItem[],
+    preserveExistingSnapshot = false,
+  ) => {
+    if (updatingAll || rollingBack || targets.length === 0) return
     setUpdatingAll(true)
     setBatchProgress({ done: 0, total: targets.length })
     try {
-      const result = await runBatchUpdate(
+      // 写前快照闸（切片1）：抓不到/写不进一条不写；重试保留整批原快照，
+      // 不被只含失败项的重试批覆盖（preserveExistingSnapshot）。
+      const guarded = await runGuardedBatchUpdate(
         targets,
         async (item) => {
           try {
@@ -309,17 +325,118 @@ export default function InstalledPluginsPage() {
             setBatchProgress((prev) => (prev ? { ...prev, done: prev.done + 1 } : prev))
           }
         },
-        (err) => failureDescription(err),
+        {
+          storage: typeof window !== 'undefined' ? window.localStorage : null,
+          preserveExistingSnapshot,
+          describeError: (err) => failureDescription(err),
+        },
       )
-      const receipt = summarizeBatchUpdate(result)
+      if (!guarded.ok) {
+        showActionMessage(BATCH_UPDATE_SNAPSHOT_STOP_MESSAGE)
+        return
+      }
+      const receipt = summarizeBatchUpdate(guarded.result)
+      const persistedNote = guarded.persisted
+        ? ''
+        : '（回滚快照仅保存在本次会话内存中，刷新页面后不可回滚）'
+      const succeeded = guarded.result.succeeded
       showActionMessage(
-        receipt.message,
-        receipt.allSucceeded ? undefined : () => void handleUpdateAll(receipt.failedItems),
+        `${receipt.message}${persistedNote}`,
+        receipt.allSucceeded
+          ? undefined
+          : () => void handleUpdateAll(receipt.failedItems, true),
+        succeeded.length > 0
+          ? () =>
+              void handleBatchRollback(
+                guarded.snapshot,
+                planBatchRollback(
+                  guarded.snapshot,
+                  succeeded.map((i) => ({ slug: i.slug, version: i.version })),
+                ),
+              )
+          : undefined,
       )
       await loadData()
     } finally {
       setUpdatingAll(false)
       setBatchProgress(null)
+    }
+  }
+
+  /**
+   * 整批按快照回滚（切片1）：逐个对已升项调 rollback API 回更新前版本；
+   * 未升/失败项不在 plan 里天然跳过。disabled 项只回版本不启用——回滚后
+   * 再 disable 一次如实钉住停用态（不依赖服务端 upsert 是否清 disabled_at）。
+   * 主题/搜索包按回滚后版本清单重应用运行时。全部成功清除快照；
+   * 部分失败保留快照、横幅重试只重滚失败项。
+   */
+  const handleBatchRollback = async (
+    snapshot: BatchUpdateSnapshot,
+    plan: BatchUpdateSnapshotItem[],
+  ) => {
+    if (rollingBack || updatingAll || plan.length === 0) return
+    setRollingBack(true)
+    try {
+      const rb = await runBatchRollback(
+        plan,
+        async (snap) => {
+          const res = await rollbackPlugin(snap.slug, snap.installedVersion)
+          if (!res.ok) throw new Error(`回滚「${snap.slug}」失败`)
+          if (snap.disabled) {
+            await disablePlugin(snap.slug)
+            return
+          }
+          // 按回滚后版本清单重应用运行时（与版本时间线同口径，尽力而为：
+          // 重应用失败不推翻回滚结果，下次进已安装页对账可再同步）。
+          try {
+            const detail = await fetchPluginVersionDetail(snap.slug, snap.installedVersion)
+            const manifest = detail?.manifest as
+              | { kind?: string; name?: string; payload?: Record<string, unknown> }
+              | null
+              | undefined
+            const payload = manifest?.payload
+            if (
+              snap.kind === 'theme' &&
+              activeThemeState?.slug === snap.slug &&
+              payload &&
+              'tokens' in payload
+            ) {
+              setActiveTheme({
+                slug: snap.slug,
+                name: manifest?.name ?? snap.slug,
+                tokens: payload.tokens as never,
+                accent: payload.accent as never,
+              })
+              setActiveThemeState(getActiveTheme())
+              setThemeSuspended(isThemeSuspended())
+            } else if (snap.kind === 'search-pack' && payload && 'engines' in payload) {
+              registerSearchPackEngines(snap.slug, payload.engines as never)
+            }
+          } catch {
+            // 见上：不推翻回滚
+          }
+        },
+        (err) => failureDescription(err),
+      )
+      if (rb.failed.length === 0) {
+        clearBatchUpdateSnapshot(
+          typeof window !== 'undefined' ? window.localStorage : null,
+        )
+        showActionMessage(`已按快照回滚 ${rb.succeeded.length} 个插件至批量更新前版本`)
+      } else {
+        const names = rb.failed.map((f) => `「${f.item.slug}」`).join('、')
+        showActionMessage(
+          `按快照回滚完成：成功 ${rb.succeeded.length} 个，失败 ${rb.failed.length} 个（${names}），快照已保留可重试`,
+          () =>
+            void handleBatchRollback(
+              snapshot,
+              rb.failed.map((f) => f.item),
+            ),
+        )
+      }
+      await loadData()
+    } finally {
+      setRollingBack(false)
     }
   }
 
@@ -528,6 +645,19 @@ export default function InstalledPluginsPage() {
                   className="text-xs font-medium underline underline-offset-2 hover:opacity-80"
                 >
                   重试
+                </button>
+              )}
+              {actionRollback && (
+                <button
+                  disabled={rollingBack || updatingAll}
+                  onClick={() => {
+                    const rollback = actionRollback
+                    dismissActionMessage()
+                    rollback()
+                  }}
+                  className="text-xs font-medium underline underline-offset-2 hover:opacity-80 disabled:opacity-50"
+                >
+                  {rollingBack ? '正在回滚…' : '按快照回滚'}
                 </button>
               )}
               <button

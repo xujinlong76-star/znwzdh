@@ -43,8 +43,11 @@ function resolveCategoryName(category: string, categories: HubCategory[] | null)
  * 索引口径：搜索结果一律 noindex,follow（与 /marketplace 筛选视图同口径）。
  * 结果随查询词与数据随时变化，收进索引只会制造重复且很快过期的页面；
  * follow 保留，让结果行里的 /site/{id} 详情页仍有内链权重。
- * 页面**不进 sitemap**，robots.txt 也**刻意不 Disallow**——禁抓会让爬虫
- * 读不到这里的 noindex。
+ * 页面**不进 sitemap**；robots.txt 自 2026-12-24 分面爬取防御起整段
+ * Disallow /search（分面组合 URL 空间无界，禁抓省爬取预算，代价是爬虫
+ * 读不到这里的 noindex、已进索引的 search URL 可能以纯 URL 形态滞留，
+ * 已接受，见 robots.ts 文件头与 facet-crawl-defense 守卫）。页面级
+ * noindex+canonical 仍保留作第二道口径，不要按旧注释把 Disallow 撤掉。
  */
 // Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 

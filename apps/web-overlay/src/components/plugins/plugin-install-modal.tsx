@@ -33,7 +33,7 @@ import {
   saveInstallAutoBackup,
 } from '@/lib/modular/workspace-snapshots'
 import { pushPluginUndo } from '@/lib/plugin-undo'
-import { setActiveTheme, resetTheme } from '@/lib/plugins/theme-runtime'
+import { getActiveTheme, setActiveTheme, resetTheme } from '@/lib/plugins/theme-runtime'
 import {
   registerSearchPackEngines,
   unregisterSearchPackEngines,
@@ -428,6 +428,32 @@ export function PluginInstallModal({
     return { used: true, ok: true, failReason: null, notice }
   }
 
+  /** 在调用服务端 installPlugin 前预检预览会话，防止服务端已登记而本地布局无法落盘造成状态撕裂。 */
+  const preflightPreviewSession = (): 'changed' | 'all-off' | 'storage' | null => {
+    const session = getActivePreviewDraft()
+    if (!session || session.pluginSlug !== plugin?.slug || session.mode !== presetMode) {
+      return null
+    }
+    const storage = browserWorkspaceSnapshotStorage()
+    if (!storage) return 'storage'
+    const io = browserWorkspaceWorkbenchIO(storage)
+    const current = io.readCurrentState()
+    const currentJson = JSON.stringify(
+      current ? normalizeWorkspaceState(current) : { version: 2, activeBoardId: '', boards: [] },
+    )
+    if (currentJson !== JSON.stringify(normalizeWorkspaceState(session.base))) {
+      return 'changed'
+    }
+    const toggled = applyPreviewToggles({
+      draft: session.draft,
+      report: session.report,
+      base: session.base,
+      mode: session.mode,
+      disabledWidgetIds,
+    })
+    return toggled.report.ok ? null : 'all-off'
+  }
+
   // 确认安装：未选站点先提示；否则调安装接口，遇冲突时等用户二次确认
   const handleConfirm = async (acknowledgeConflicts = false) => {
     if (emptySiteSelection) {
@@ -435,6 +461,19 @@ export function PluginInstallModal({
         description: "当前未勾选任何站点，全不选不会安装任何内容。",
       })
       return
+    }
+    if (mode !== 'uninstall' && plugin.kind === 'workspace-preset') {
+      const preflightFail = preflightPreviewSession()
+      if (preflightFail) {
+        const reasonText =
+          preflightFail === 'changed'
+            ? '工作台在预览期间被改动，请重新打开预览、确认最新布局后再安装。'
+            : preflightFail === 'all-off'
+              ? '已关闭全部新增模块，本次安装不会改动工作台。'
+              : '浏览器存储不可用，工作台布局没能写入。'
+        toast.error('未执行安装', { description: reasonText })
+        return
+      }
     }
     setLoading(true)
     const startedAt = Date.now()
@@ -596,8 +635,8 @@ export function PluginInstallModal({
         // 卸载
         const res = await uninstallPlugin(plugin.slug, effectiveIdentity, removeSites)
 
-        // 若卸载的是正在生效的主题，回退系统默认
-        if (plugin.kind === 'theme') {
+        // 若卸载的正是当前生效的主题，回退系统默认（避免卸载未生效主题时误清当前主题）
+        if (plugin.kind === 'theme' && getActiveTheme()?.slug === plugin.slug) {
           resetTheme()
         }
 

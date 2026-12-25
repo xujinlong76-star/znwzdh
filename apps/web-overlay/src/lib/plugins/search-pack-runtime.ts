@@ -142,6 +142,37 @@ export function getAllSearchEngines(): InstalledSearchEngine[] {
  * 覆盖式：先移除该插件此前的注册，再写入最新清单；同前缀的其它插件引擎让位，
  * 避免重复前缀在 `!` 直达时命中歧义。清单已过服务端校验，这里仍做防御性归一化。
  */
+/** 只允许 http(s) 绝对 URL 模板、不含内嵌凭据且含 {q} 占位符（防 javascript:/data:/vbscript: 注入）。 */
+function isSafeHttpUrlTemplate(raw: string): boolean {
+  if (!raw || !raw.includes('{q}')) return false
+  try {
+    const parsed = new URL(raw.replace('{q}', 'test'))
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
+    if (parsed.username || parsed.password) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 校验搜索图标：短文本/emoji 放行；URL 形只认无凭据 http(s)，防 javascript:/data:。 */
+function isSafeSearchIcon(raw: string): boolean {
+  const v = raw.trim()
+  if (!v) return false
+  if (v.startsWith('//')) return false
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v)) {
+    try {
+      const u = new URL(v)
+      return (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password
+    } catch {
+      return false
+    }
+  }
+  return true
+}
+
+const VALID_ENGINE_PREFIX_RE = /^![a-zA-Z0-9_-]{1,15}$/
+
 export function registerSearchPackEngines(slug: string, engines: unknown): void {
   const list = Array.isArray(engines) ? engines : []
   const normalized: InstalledSearchEngine[] = []
@@ -150,14 +181,16 @@ export function registerSearchPackEngines(slug: string, engines: unknown): void 
     const engine = raw as Record<string, unknown>
     const prefix = typeof engine.prefix === 'string' ? engine.prefix.trim() : ''
     const searchUrl = typeof engine.searchUrl === 'string' ? engine.searchUrl.trim() : ''
-    if (!prefix || !searchUrl.includes('{q}')) continue
+    if (!VALID_ENGINE_PREFIX_RE.test(prefix) || !isSafeHttpUrlTemplate(searchUrl)) continue
+    const icon =
+      typeof engine.icon === 'string' && isSafeSearchIcon(engine.icon) ? engine.icon.trim() : undefined
     normalized.push({
       id: typeof engine.id === 'string' && engine.id.trim() ? engine.id : `${slug}::${prefix}`,
       name: typeof engine.name === 'string' && engine.name.trim() ? engine.name.trim() : prefix,
       prefix,
       searchUrl,
       ...(typeof engine.description === 'string' ? { description: engine.description } : {}),
-      ...(typeof engine.icon === 'string' ? { icon: engine.icon } : {}),
+      ...(icon ? { icon } : {}),
       pluginSlug: slug,
     })
   }
@@ -201,7 +234,7 @@ export function matchSearchShortcut(
   const keyword = match[2]?.trim() ?? ''
 
   const targetEngine = engines.find((e) => e.prefix.toLowerCase() === prefix)
-  if (!targetEngine) return { matched: false }
+  if (!targetEngine || !isSafeHttpUrlTemplate(targetEngine.searchUrl)) return { matched: false }
 
   const directUrl = targetEngine.searchUrl.replace('{q}', encodeURIComponent(keyword))
   return {

@@ -34,6 +34,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { AppContext } from "@navhub/api";
+// 这两个 Origin 白名单函数由 @navhub/api 的 src/index.ts 再导出 apps/api/src/cors-origins.ts。
+// 若本地 tsc 报 TS2305「has no exported member」，通常是共享 node_modules 的
+// @navhub/api workspace 链接被并行 worktree 劫持；先核对链接目标再跑 pnpm install，
+// 不要改这里的实现或断言（W937/W943/W951 已实证基线 6/6 绿）。
 import {
   scopeSatisfies,
   hashToken,

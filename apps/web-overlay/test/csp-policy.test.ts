@@ -15,7 +15,7 @@
  */
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { buildCspDirectives, buildCspHeaderValue, cspNonceEnabled, resolveCspMode } from '../src/lib/csp-policy'
+import { buildCspDirectives, buildCspDirectivesForMode, buildCspHeaderValue, cspNonceEnabled, resolveCspMode, sanitizeScriptHashes } from '../src/lib/csp-policy'
 import { PREPAINT_SCRIPT_HASHES } from '../src/lib/csp-script-hashes'
 import { buildThemePrepaintScript } from '../src/lib/theme-bootstrap'
 import { DENSITY_PREPAINT_SCRIPT } from '../src/lib/density-bootstrap'
@@ -82,6 +82,52 @@ describe('CSP nonce 策略构建', () => {
     const bad = buildCspDirectives(undefined, { posthogHost: 'javascript:alert(1)' })
     expect(directive(bad, 'connect-src')).toContain('https://us.i.posthog.com')
     expect(bad).not.toContain('javascript:')
+  })
+})
+
+describe('CSP hash 档（首页微缓存填充期实算，规格 5219）', () => {
+  const fillHash = 'sha256-' + createHash('sha256').update('self.__next_f.push([])').digest('base64')
+
+  it('hash 档 script-src：self + 预绘哈希 + 填充哈希，无 nonce/unsafe-inline/strict-dynamic', () => {
+    const csp = buildCspDirectivesForMode({ kind: 'hash', hashes: [fillHash] })
+    const scriptSrc = directive(csp, 'script-src')
+    expect(scriptSrc).toContain("'self'")
+    expect(scriptSrc).toContain(`'${fillHash}'`)
+    for (const hash of PREPAINT_SCRIPT_HASHES) expect(scriptSrc).toContain(`'${hash}'`)
+    expect(scriptSrc).not.toContain('nonce-')
+    expect(scriptSrc).not.toContain("'unsafe-inline'")
+    expect(scriptSrc).not.toContain('strict-dynamic')
+    // style 有意保留 unsafe-inline（规格 §1.4，非遗漏）
+    expect(directive(csp, 'style-src-attr')).toContain("'unsafe-inline'")
+  })
+
+  it('三档除 script-src 外逐字一致（改一处漏改另一处先红）', () => {
+    const strip = (csp: string) =>
+      csp
+        .split(';')
+        .map((d) => d.trim())
+        .filter((d) => !d.startsWith('script-src'))
+        .join('; ')
+    const transition = strip(buildCspDirectivesForMode({ kind: 'transition' }))
+    expect(strip(buildCspDirectivesForMode({ kind: 'nonce', nonce: 'abc' }))).toBe(transition)
+    expect(strip(buildCspDirectivesForMode({ kind: 'hash', hashes: [fillHash] }))).toBe(transition)
+  })
+
+  it('hash 清单净化：非法形态剔除防策略注入、去重', () => {
+    expect(sanitizeScriptHashes([fillHash, fillHash, "x'; script-src *", 'sha256-short'])).toEqual([
+      fillHash,
+    ])
+    const csp = buildCspDirectivesForMode({ kind: 'hash', hashes: ["x'; script-src *"] })
+    expect(csp).not.toContain('script-src *')
+  })
+
+  it('buildCspHeaderValue mode 入参走 hash 档', () => {
+    const value = buildCspHeaderValue({
+      mode: { kind: 'hash', hashes: [fillHash] },
+      reportUri: '/api/csp-report',
+    })
+    expect(directive(value, 'script-src')).toContain(`'${fillHash}'`)
+    expect(value).toContain('report-to csp-endpoint')
   })
 })
 

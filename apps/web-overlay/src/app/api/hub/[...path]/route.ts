@@ -6,6 +6,7 @@ import { readServerSession } from '@/lib/auth-server-session'
 import { readRequestSessionGovernance } from '@/lib/session-governance'
 import { canonicalUserId } from '@/lib/me-identity'
 import { HUB_CACHE_TAG, shouldInvalidateAfter } from '@/lib/server/hub-cache'
+import { invalidateHomeMicroCache } from '@/lib/home-micro-cache'
 import { hubSessionRevoked } from '@/lib/server/hub'
 import {
   ANON_COOKIE,
@@ -456,6 +457,8 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     // 而写请求已经在上面成功落地——缓存层异常不能把「成功」谎报成「上游故障」。
     // 最坏代价只是再吃一个 revalidate 窗口的旧数据，比让客户端重试一次已成功的写轻。
     if (shouldInvalidateAfter(method, upstream.status)) {
+      // 首页微缓存同批失效（写后下个匿名请求重填新模板）
+      invalidateHomeMicroCache()
       try {
         revalidateTag(HUB_CACHE_TAG, 'max')
       } catch (err) {

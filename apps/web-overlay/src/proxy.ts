@@ -13,6 +13,15 @@ import {
   cspNonceEnabled,
   resolveCspMode,
 } from '@/lib/csp-policy'
+import {
+  buildRejectedFillCsp,
+  classifyHomeCacheRequest,
+  getOrFillHomeMicroCache,
+  homeFillToken,
+  HOME_MICRO_CACHE_FILL_WAIT_MS,
+  type HomeCacheEntry,
+  type HomeFillResult,
+} from '@/lib/home-micro-cache'
 
 /**
  * Edge 中间件（P2 之后）。
@@ -156,18 +165,32 @@ function buildCspNonceContext(): CspNonceContext | null {
 }
 
 /**
+ * 内部标记头防伪：x-csp-mode / x-home-fill-token / x-nonce 只允许 proxy
+ * 自己写入，外部请求携带一律剥离（fail-closed 回 nonce 档，外部永远
+ * 拿不到 hash 档直连渲染）。
+ */
+function stripInternalHeaders(headers: Headers): Headers {
+  headers.delete('x-csp-mode')
+  headers.delete('x-home-fill-token')
+  headers.delete('x-nonce')
+  return headers
+}
+
+/**
  * 把 nonce 上下文落到响应：CSP 头 + Reporting-Endpoints；x-nonce 随请求头传给服务端组件。
  * 收口不变量（143 合并门 G1）：凡经本函数的文档响应，内部 html lang 头恒由
  * proxy 按 pathname 无条件覆写，与 CSP 档位无关——ctx 空有二因：nonce=0 时
  * 布局不读头（无害），CSP=off 且 nonce 开时布局仍按 cspNonceEnabled 读头，
  * 不覆写则伪造头直达布局且 /en 拿不到 en。ctx 空时不发明 x-nonce、不下发 CSP 头。
+ * 两不变量叠加（rebase 解冲突）：先 stripInternalHeaders 剥内部标记头，
+ * 再覆写 html lang 头，最后 ctx 空返回——只取一侧即回归（丢防伪或丢 lang）。
  */
 function applyCspNonce(
   req: NextRequest,
   makeResponse: (requestHeaders: Headers) => NextResponse,
   ctx: CspNonceContext | null,
 ): NextResponse {
-  const requestHeaders = new Headers(req.headers)
+  const requestHeaders = stripInternalHeaders(new Headers(req.headers))
   // 无条件覆写内部 html lang 头（防客户端伪造）：nonce 档下根布局本就已调
   // connection()，借此在 SSR 首字节直出 <html lang="en">，不再只靠客户端脚本。
   requestHeaders.set(HTML_LANG_HEADER, resolveHtmlLangForPath(req.nextUrl.pathname))
@@ -183,12 +206,144 @@ function applyCspNonce(
 }
 
 /**
+ * 首页 15 秒微缓存（hash 档，规格 5219 路径 A′）：匿名零 Cookie GET/HEAD
+ * `/` 无 query 才进；命中原样下发缓存 HTML + 配对 hash CSP；未命中
+ * single-flight 内部填充（请求本机 Next、带进程内令牌 + x-csp-mode: hash、
+ * 不带 x-nonce/Cookie），降级多信号守卫拒缓存。填充等待超 3s 或填充
+ * 不可用（未知内联脚本等）回落现行 nonce 直连，绝不挂死、绝不下发
+ * 无 CSP 的 hash 档 HTML。逃生门 NAVHUB_HOME_MICRO_CACHE=0 回 nonce 直连。
+ * 诊断头 X-Home-Cache: HIT|MISS|STALE-GOOD|BYPASS-<reason>（枚举写死）。
+ */
+function homeCacheResponse(
+  req: NextRequest,
+  html: string,
+  cacheState: string,
+  csp: { headerName: string; value: string } | null,
+  reportingEndpoints: string | null,
+): NextResponse {
+  const headers: Record<string, string> = {
+    'content-type': 'text/html; charset=utf-8',
+    // 禁共享代理再缓存：微缓存只在应用内一层，避免双层陈旧
+    'cache-control': 'private, no-cache, must-revalidate',
+    'x-home-cache': cacheState,
+  }
+  if (csp) headers[csp.headerName] = csp.value
+  if (reportingEndpoints) headers['Reporting-Endpoints'] = reportingEndpoints
+  return new NextResponse(req.method === 'HEAD' ? null : html, { status: 200, headers })
+}
+
+function entryResponse(req: NextRequest, entry: HomeCacheEntry, state: string): NextResponse {
+  return homeCacheResponse(
+    req,
+    entry.html,
+    state,
+    entry.cspHeaderName && entry.cspValue
+      ? { headerName: entry.cspHeaderName, value: entry.cspValue }
+      : null,
+    entry.reportingEndpoints,
+  )
+}
+
+async function fillHomeFromOrigin(req: NextRequest): Promise<HomeFillResult | null> {
+  const port = process.env.PORT || '3000'
+  const res = await fetch(`http://127.0.0.1:${port}/`, {
+    method: 'GET',
+    headers: {
+      accept: 'text/html',
+      'accept-language': req.headers.get('accept-language') ?? 'zh-CN',
+      'x-csp-mode': 'hash',
+      'x-home-fill-token': homeFillToken(),
+    },
+    redirect: 'manual',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(10_000),
+  })
+  return {
+    status: res.status,
+    html: await res.text(),
+    contentType: res.headers.get('content-type'),
+    setCookie: res.headers.has('set-cookie'),
+  }
+}
+
+async function handleHomeMicroCache(
+  req: NextRequest,
+  csp: CspNonceContext | null,
+): Promise<NextResponse | null> {
+  const verdict = classifyHomeCacheRequest(
+    {
+      method: req.method,
+      pathname: req.nextUrl.pathname,
+      search: req.nextUrl.search,
+      cookie: req.headers.get('cookie'),
+      authorization: req.headers.get('authorization'),
+      acceptLanguage: req.headers.get('accept-language'),
+    },
+    process.env,
+  )
+  if (!verdict.eligible) return null
+  const outcomePromise = getOrFillHomeMicroCache(() => fillHomeFromOrigin(req), process.env)
+  const outcome = await Promise.race([
+    outcomePromise,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), HOME_MICRO_CACHE_FILL_WAIT_MS)),
+  ])
+  if (!outcome) {
+    // 填充慢：本次回落 nonce 直连，填充在后台继续供后续请求命中
+    const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    response.headers.set('x-home-cache', 'BYPASS-fill-timeout')
+    return response
+  }
+  switch (outcome.kind) {
+    case 'hit':
+      return entryResponse(req, outcome.entry, 'HIT')
+    case 'miss':
+      return entryResponse(req, outcome.entry, 'MISS')
+    case 'stale-good':
+      return entryResponse(req, outcome.entry, 'STALE-GOOD')
+    case 'rejected': {
+      // 冷态降级：透传本次降级页 + 配对 hash CSP，不入缓存，下个请求重试填充
+      const rejectedCsp = buildRejectedFillCsp(outcome.inspection, process.env)
+      const reportUri = process.env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
+      return homeCacheResponse(
+        req,
+        outcome.fill.html,
+        `BYPASS-${outcome.inspection.signals[0] ?? 'rejected'}`,
+        rejectedCsp,
+        rejectedCsp ? `csp-endpoint="${reportUri}"` : null,
+      )
+    }
+    case 'unavailable': {
+      const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+      response.headers.set('x-home-cache', `BYPASS-${outcome.reason}`)
+      return response
+    }
+  }
+}
+
+/**
  * Edge 中间件：首页视图模式重写、/admin 守卫、公开详情页存在性闸，
  * 其余请求放行；nonce 档下为每个文档请求下发按请求 nonce 的 CSP。
  * @param req 请求
  * @returns 重写/守卫响应或放行
  */
 export default async function proxy(req: NextRequest): Promise<NextResponse> {
+  // 首页微缓存内部填充请求：令牌匹配才认 hash 档标记，放行渲染且不挂
+  // nonce（内联脚本填充期实算 hash）；令牌不匹配的外部伪造在各路径
+  // stripInternalHeaders 剥离。填充请求不进别名/视图/守卫路径。
+  if (
+    req.nextUrl.pathname === '/' &&
+    req.headers.get('x-csp-mode') === 'hash' &&
+    req.headers.get('x-home-fill-token') === homeFillToken()
+  ) {
+    const requestHeaders = new Headers(req.headers)
+    requestHeaders.delete('x-home-fill-token')
+    requestHeaders.delete('x-nonce')
+    requestHeaders.delete('cookie')
+    // G1 不变量字面一致：填充放行亦无条件覆写内部 html lang 头，
+    // 不透传外部伪造值（填充请求由 proxy 自发、不带 lang 头）。
+    requestHeaders.set(HTML_LANG_HEADER, resolveHtmlLangForPath(req.nextUrl.pathname))
+    return NextResponse.next({ request: { headers: requestHeaders } })
+  }
   const csp = buildCspNonceContext()
   // 公开别名真 308（2026-12-13 #643 部署后实测）：next.config redirects
   // 在 standalone 部署后未生效（/plugins 等仍 404），页面级
@@ -222,6 +377,8 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     return response
   }
   if (req.nextUrl.pathname === '/') {
+    const microCached = await handleHomeMicroCache(req, csp)
+    if (microCached) return microCached
     const target = resolveHomeViewModeTarget(req)
     if (target) {
       return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)

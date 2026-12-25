@@ -11,7 +11,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 数据由客户端调服务端 /api/weather 取（服务端代理 Open-Meteo），首屏骨架先出。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const description = '实时天气、24 小时逐小时预报、7 日预报与空气质量，数据来自 Open-Meteo。'
+  const description = '实时天气查询：城市搜索、实况、24 小时逐小时预报、7 日预报与空气质量，数据来自 Open-Meteo，出门前一页看清温度、降水与风力。'
   return {
     title: '天气',
     description,

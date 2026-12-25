@@ -1,0 +1,37 @@
+{
+ "arena.ai": {
+  "evidence": "英文界面、无中文版；站名括号注原名含汉字致规则误判 zh（2026-12-26 线5399/5481 判定，未直连验活待电脑侧复核）",
+  "language": [
+   "en"
+  ],
+  "title": "Arena（原 LMArena）"
+ },
+ "datatracker.ietf.org": {
+  "evidence": "英文界面；站名后缀「搜索」致规则误判 zh（2026-12-26 线5399/5481 判定，未直连验活待电脑侧复核）",
+  "language": [
+   "en"
+  ],
+  "title": "IETF RFC 搜索"
+ },
+ "docs.oracle.com/en/java/javase": {
+  "evidence": "URL 路径自带 /en/，英文文档；站名后缀「官方文档」致规则误判 zh（2026-12-26 线5399/5481 核实）",
+  "language": [
+   "en"
+  ],
+  "title": "Java 官方文档"
+ },
+ "go.dev/doc": {
+  "evidence": "英文官方文档、无中文版；站名后缀「官方文档」致规则误判 zh（2026-12-26 线5399/5481 判定，未直连验活待电脑侧复核）",
+  "language": [
+   "en"
+  ],
+  "title": "Go 官方文档"
+ },
+ "leetcode.com": {
+  "evidence": "国际版英文站，中文站为 leetcode.cn 另站；站名后缀「国际版」致规则误判 zh（2026-12-26 线5399/5481 判定，未直连验活待电脑侧复核）",
+  "language": [
+   "en"
+  ],
+  "title": "LeetCode国际版"
+ }
+}

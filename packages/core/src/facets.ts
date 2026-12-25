@@ -8,6 +8,8 @@
  * 3. 渐进式披露：支持与主分类树 (Categories) 及领域标签 (Tags) 自由交叉叠加。
  */
 
+import { pricingOverrideKey } from "./pricing.ts";
+
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
@@ -432,14 +434,47 @@ function hostnameOf(url: string): string {
   }
 }
 
+/** language 分面受控值（与 CONTROLLED_FACETS language 轴 options 同口径）。 */
+export type LanguageValue = "zh" | "en" | "multilingual";
+
+export interface LanguageOverride {
+  language: LanguageValue[];
+  /** 证据注记：落地界面语言依据 + 核实日期；禁止「站名像中文」式弱证据。 */
+  evidence: string;
+  /** 覆盖表撰写时的站名，仅供人读对照，不参与匹配。 */
+  title?: string | undefined;
+}
+
+/**
+ * 人工核实语言覆盖表（URL 键 → 覆盖条目），由宿主注入，core 内不读盘
+ * （与 pricing-overrides 同纪律：language-overrides.json 随宿主 bundle 走）。
+ * 语义：覆盖表=人工定版，优先级高于强信号规则与管理员手标（存量治愈
+ * 范围见 apps/api/src/facet-backfill.ts 签名限定）；键必须带 path
+ * （同 host 中文版并存，如 leetcode.com 英文 vs leetcode.cn 中文），
+ * 键形复用 pricingOverrideKey 防口径漂移；新增条目须带 evidence。
+ */
+export type LanguageOverrides = Readonly<Record<string, LanguageOverride>>;
+
+// 按 URL 查语言覆写表（键为规范化 host+path）；无覆写返回 null
+export function lookupLanguageOverride(rawUrl: string, overrides: LanguageOverrides): LanguageOverride | null {
+  const key = pricingOverrideKey(rawUrl);
+  if (!key) return null;
+  return overrides[key] ?? null;
+}
+
 /**
  * 语言支持推导（强信号）：
+ * - 人工核实覆盖表命中 → 整表替换返回定版值（不与规则结果合并，
+ *   合并会把站名 CJK 误判的假阳 zh 留下，如「LeetCode国际版」）；
  * - zh：站名本身是中文（站点以中文名示人）、.cn 域名、或标签明示中文/汉化/国产；
  * - en：标签明示英文/English；
  * - multilingual：标签明示多语言/多国语言/国际化/i18n。
  * 描述文本不作信号（站内简介由编辑统一用中文撰写，与站点界面语言无关）。
+ * overrides 可选：不传时纯规则推导（存量签名判定与旧调用零改动兼容）。
  */
-export function deriveLanguageFacets(input: FacetSignalInput): string[] {
+export function deriveLanguageFacets(input: FacetSignalInput, overrides: LanguageOverrides = {}): string[] {
+  const override = lookupLanguageOverride(input.url, overrides);
+  if (override) return [...override.language];
   const tags = tagSet(input.tags);
   const out: string[] = [];
   const title = input.title ?? "";

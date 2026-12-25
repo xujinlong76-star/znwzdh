@@ -11,10 +11,15 @@
  * - pricing 每站必落一个值：人工核实覆盖表 > 强信号规则 > unknown 显式
  *   「未标注」，绝不猜；platform 只补无条件真值 web（本站收录标准即
  *   「可在线访问的网址」，见覆盖表文件头与 backfill 脚本同一口径）；
+ * - language 例外：人工核实覆盖表（language-overrides.json）命中站常驻
+ *   签名治愈——存量恰为规则推导签名（如站名 CJK 误判的 [zh]）时整键
+ *   替换为定版值；与定版一致或非签名的人工组合一律不动（管理员把
+ *   覆盖表站手标回恰 [zh] 会在下次回填被回滚为定版值，定版优先）；
  * - 本服务失败不该拖垮调用方主流程：调用点各自 try/catch 只记日志。
  */
-import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverrides, type PricingValue } from "@navhub/core";
+import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, lookupLanguageOverride, type LanguageOverrides, type PricingOverrides, type PricingValue } from "@navhub/core";
 import pricingOverridesJson from "../../../packages/core/src/pricing-overrides.json" with { type: "json" };
+import languageOverridesJson from "../../../packages/core/src/language-overrides.json" with { type: "json" };
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -32,6 +37,12 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
  * 回填不会把应命中覆盖表的站写成 unknown 粘住。
  */
 const PRICING_OVERRIDES = pricingOverridesJson as unknown as PricingOverrides;
+
+/**
+ * 人工核实语言覆盖表：同 pricing 直引注入随 bundle 走，缺文件构建即红，
+ * 不静默降级空表（空表会让误判 zh 的存量签名永远治不掉）。
+ */
+const LANGUAGE_OVERRIDES = languageOverridesJson as unknown as LanguageOverrides;
 
 export interface FacetBackfillSite {
   id: string;
@@ -59,6 +70,8 @@ export interface FacetBackfillReport {
   filledScene: number;
   /** 本次治愈的 scene 旧兜底签名站点数（重导/清除，人工标注不算）。 */
   healedScene: number;
+  /** 本次治愈的 language 覆盖表签名站点数（存量恰为规则误判签名，人工组合不算）。 */
+  healedLanguage: number;
   /** 新写入 pricing 的值分布。 */
   byValue: Partial<Record<PricingValue, number>>;
   /** 新写入 pricing 的来源分布：override=人工核实表 / rule=强信号规则 / unknown=显式未标注。 */
@@ -84,6 +97,7 @@ export async function backfillDerivedFacets(
     filledForm: 0,
     filledScene: 0,
     healedScene: 0,
+    healedLanguage: 0,
     byValue: {},
     bySource: { override: 0, rule: 0, unknown: 0 },
   };
@@ -149,8 +163,24 @@ export async function backfillDerivedFacets(
     }
     // A15：language / form / scene 强信号推导（只填空缺，推导不出留空走未标注桶）
     const signal = { url: site.url, title: site.title ?? undefined, tags: site.tags };
-    if ((facets.language?.length ?? 0) === 0) {
-      report.filledLanguage += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "language", deriveLanguageFacets(signal));
+    // language 覆盖表常驻签名治愈：覆盖表=人工定版。存量为空按定版填；
+    // 存量恰为不带覆盖表的规则推导签名（如 A 档 5 站误判 [zh]）=污染行，
+    // 整键替换为定版值；其余存量（与定版一致、或非签名人工组合如
+    // [zh,multilingual]）一律不动——已知残余靠覆盖表 evidence 复核，
+    // 不代码强压。规则信号漂移致签名不再相等时同样不治愈、单独登记。
+    const languageOverride = lookupLanguageOverride(site.url, LANGUAGE_OVERRIDES);
+    const storedLanguage = facets.language ?? [];
+    if (languageOverride) {
+      const sameSet = (a: string[], b: readonly string[]) =>
+        a.length === b.length && a.every((v) => b.includes(v));
+      if (storedLanguage.length === 0) {
+        report.filledLanguage += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "language", [...languageOverride.language]);
+      } else if (!sameSet(storedLanguage, languageOverride.language) && sameSet(storedLanguage, deriveLanguageFacets(signal))) {
+        await ctx.repo.replaceSiteFacetValues(site.id, "language", [...languageOverride.language]);
+        report.healedLanguage += 1;
+      }
+    } else if (storedLanguage.length === 0) {
+      report.filledLanguage += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "language", deriveLanguageFacets(signal, LANGUAGE_OVERRIDES));
     }
     if ((facets.form?.length ?? 0) === 0) {
       report.filledForm += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "form", deriveFormFacets(signal));
@@ -173,6 +203,6 @@ export function formatFacetBackfillReport(report: FacetBackfillReport): string {
   return (
     `扫描 ${report.scanned} 站：补 pricing ${report.filledPricing} 条` +
     `（人工核实表 ${report.bySource.override} / 强信号规则 ${report.bySource.rule} / 未标注 ${report.bySource.unknown}），` +
-    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条，治愈 scene 旧兜底 ${report.healedScene} 站，已有标注跳过 ${report.alreadyLabeled} 站`
+    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条，治愈 scene 旧兜底 ${report.healedScene} 站、language 覆盖表签名 ${report.healedLanguage} 站，已有标注跳过 ${report.alreadyLabeled} 站`
   );
 }

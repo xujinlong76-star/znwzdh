@@ -94,7 +94,7 @@ export default function SimilarSitesPage() {
             <div className="h-64 rounded-3xl border border-border/70 bg-card/50 animate-pulse" />
           }
         >
-          <SimilarHubClient />
+          <SimilarHubClient headingLevel="h2" />
         </Suspense>
       </div>
       <Footer />

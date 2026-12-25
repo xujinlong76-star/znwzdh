@@ -54,4 +54,16 @@ describe('/similar 平替枢纽页收录口径', () => {
     // 锚文本用任务词，不用泛词
     expect(page).not.toMatch(/label: '(点击|更多|查看|详情)'/)
   })
+
+  it('单 H1：枢纽页 SSR H1 唯一，客户端岛标题降 h2；详情页保持 h1', () => {
+    // 线上实测（2026-12-24）：/similar 曾有 2 个 H1（SSR + 客户端岛），
+    // /similar/[domain] 客户端岛 H1 为唯一 H1，不能一刀切降级。
+    const client = read('../src/components/similar-hub-client.tsx')
+    const domainPage = read('../src/app/similar/[domain]/page.tsx')
+    expect(page).toContain('<SimilarHubClient headingLevel="h2" />')
+    expect(client).toContain("headingLevel = 'h1'")
+    expect(client).toContain('<HeadingTag')
+    expect(client).not.toContain('<h1')
+    expect(domainPage).not.toContain('headingLevel')
+  })
 })

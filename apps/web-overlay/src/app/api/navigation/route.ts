@@ -113,9 +113,12 @@ async function validateAndSaveNavigationData(
   if (invalidItems.length > 0) {
     // 只列可疑项的 id，不打整包：这几个对象可能各自挂着上千条站点
     // id 来自请求体，进日志前 encodeURIComponent 编码防伪造日志行
-    // （CodeQL js/log-injection #252；[\r\n] 替换与 JSON.stringify 转义
-    // 均未被扫描识别为净化，2026-12-23 main 扫描仍报，改百分号编码口径）
-    const reported = invalidItems.slice(0, MAX_REPORTED_IDS).map((item: NavigationItem) => encodeURIComponent(String(item.id || '(无 id)')))
+    // （CodeQL js/log-injection #252；百分号编码保 id 可定位，但扫描
+    // 不把 encodeURIComponent 认作净化——2026-12-23 main d203004a
+    // 分析后 #252 仍 open。再叠加 CodeQL 官方文档的净化写法
+    // replace(/\n|\r/g, '') 作扫描可识别屏障；编码产物本无换行，
+    // 该替换为纵深防御，日志格式与既有测试预期不变）
+    const reported = invalidItems.slice(0, MAX_REPORTED_IDS).map((item: NavigationItem) => encodeURIComponent(String(item.id || '(无 id)')).replace(/\n|\r/g, ''))
     console.error(
       `Invalid navigation items: ${invalidItems.length} 个类目结构不合法` +
         `（${reported.join(', ')}${invalidItems.length > reported.length ? ' …' : ''}）`,

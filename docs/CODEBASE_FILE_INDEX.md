@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-25T17:35:14.685Z（--check 比对时忽略本行）
+> 生成时间：2026-12-25T18:20:47.864Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 671 | 668 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9864 | 3302 | 6562 |
+| `apps/web-overlay` | 9867 | 3305 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 281 | 281 | 0 |
 | `scripts` | 425 | 425 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12677** | **6009** | **6667** |
+| **合计** | **12680** | **6012** | **6667** |
 
 ## `根级文件`
 
@@ -45,7 +45,7 @@
 | `.nvmrc` | 1 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
 | `AGENTS.md` | 22 |
-| `CHANGELOG.md` | 91 |
+| `CHANGELOG.md` | 93 |
 | `CODE_OF_CONDUCT.md` | 98 |
 | `CONTRIBUTING.md` | 113 |
 | `Dockerfile` | 53 |
@@ -814,7 +814,7 @@
 | `apps/web/src/app/api/search/route.ts` | 94 |
 | `apps/web/src/app/page.tsx` | 548 |
 | `apps/web/src/app/videos/page.tsx` | 145 |
-| `apps/web/src/components/navigation-content.tsx` | 2653 |
+| `apps/web/src/components/navigation-content.tsx` | 2693 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
 | `apps/web/src/lib/arithmetic.ts` | 133 |
 | `apps/web/src/lib/client-vector-search.ts` | 224 |
@@ -2303,6 +2303,7 @@
 | `apps/web-overlay/src/components/home-plugin-spotlight.tsx` | 64 |
 | `apps/web-overlay/src/components/home-quick-dock.tsx` | 341 |
 | `apps/web-overlay/src/components/home-subtitle-hint.tsx` | 141 |
+| `apps/web-overlay/src/components/home-task-capsule-hub.tsx` | 383 |
 | `apps/web-overlay/src/components/home-today-zone.tsx` | 94 |
 | `apps/web-overlay/src/components/home-windows/ai-finder-dialog.tsx` | 554 |
 | `apps/web-overlay/src/components/home-windows/appearance-guide-dialog.tsx` | 433 |
@@ -2361,7 +2362,7 @@
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 171 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 164 |
-| `apps/web-overlay/src/components/navigation-content.tsx` | 2653 |
+| `apps/web-overlay/src/components/navigation-content.tsx` | 2693 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 715 |
 | `apps/web-overlay/src/components/newsletter-subscribe.tsx` | 78 |
 | `apps/web-overlay/src/components/not-found-view.tsx` | 146 |
@@ -2745,6 +2746,7 @@
 | `apps/web-overlay/src/lib/high-contrast.ts` | 182 |
 | `apps/web-overlay/src/lib/highlight.ts` | 63 |
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
+| `apps/web-overlay/src/lib/home-task-capsules.ts` | 817 |
 | `apps/web-overlay/src/lib/homepage-slim.ts` | 78 |
 | `apps/web-overlay/src/lib/hot-site-projection.ts` | 65 |
 | `apps/web-overlay/src/lib/html-lang-prepaint.ts` | 27 |
@@ -3504,6 +3506,7 @@
 | `apps/web-overlay/test/home-small-windows.test.ts` | 119 |
 | `apps/web-overlay/test/home-ssr-slim.test.ts` | 38 |
 | `apps/web-overlay/test/home-subcategory-collapse.test.ts` | 33 |
+| `apps/web-overlay/test/home-task-capsule-hub.test.ts` | 199 |
 | `apps/web-overlay/test/home-title-brand-1223.test.ts` | 50 |
 | `apps/web-overlay/test/home-today-zone.test.ts` | 112 |
 | `apps/web-overlay/test/home-ui-guard.test.ts` | 182 |
@@ -5026,7 +5029,7 @@
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
 | `e2e/display-mode.spec.ts` | 1136 |
-| `e2e/diy-layout.spec.ts` | 1477 |
+| `e2e/diy-layout.spec.ts` | 1510 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 1055 |
 | `e2e/diy-phase2-bento.spec.ts` | 599 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 554 |
@@ -5043,7 +5046,7 @@
 | `e2e/front-pages.spec.ts` | 67 |
 | `e2e/global-setup.ts` | 32 |
 | `e2e/half-screen-dock.spec.ts` | 304 |
-| `e2e/helpers.ts` | 726 |
+| `e2e/helpers.ts` | 740 |
 | `e2e/high-contrast.spec.ts` | 434 |
 | `e2e/home-bottom-occlusion-probe.spec.ts` | 138 |
 | `e2e/home-brand-icons.spec.ts` | 106 |

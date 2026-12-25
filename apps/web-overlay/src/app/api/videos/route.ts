@@ -12,6 +12,7 @@ import { mutateVideoLibrary } from '@/lib/video-library-store'
 import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
 import { isVideoShrinkBlock } from '@/lib/video-write-guard'
 import { signCategory, signIcon } from '@/lib/media-proxy'
+import { projectCardCategory } from '@/lib/video-card-projection'
 import type { NavigationItem, NavigationCategory, NavigationData, NavigationSubItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -42,55 +43,6 @@ function compactCategory(cat: NavigationItem): NavigationItem {
       items: (sub.items || []).map(sign),
     })),
   }
-}
-
-/**
- * /videos 分类卡片按需投影（view=card）。
- *
- * 三层消费面白名单，按「谁读什么」从调用点反推：
- *   ITEM_TOP   video-card.tsx 读的条目顶层字段（含 mediaProxyIconUrl，B 站封面必走预签代理）
- *   CARD_VC    video-card.tsx / video-content.tsx 读的 videoConfig 子字段
- *   CAT_TOP / SUB_TOP  分类与子分类壳，items 由投影重建
- * 已知丢弃：videoConfig 的脏键 p（不在 VideoConfig 类型里）、stats 的
- * likes/coins/favorites/danmaku（另 4 处采集/评分消费方不在 /videos 渲染路径，走完整响应）。
- * publishedAt 原样透传（string / undefined 混存），不 Date.parse、不给默认值。
- */
-const CARD_ITEM_TOP = ['id', 'title', 'href', 'description', 'icon', 'tags', 'enabled', 'mediaProxyIconUrl'] as const
-const CARD_VC_KEYS = ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt', 'qualityScore', 'freshnessScore', 'pinned'] as const
-const CARD_CAT_TOP = ['id', 'title', 'description', 'icon', 'enabled', 'totalCount'] as const
-const CARD_SUB_TOP = ['id', 'title', 'description', 'totalCount'] as const
-
-// 只保留卡片渲染需要的视频条目字段
-function projectCardItem(it: NavigationSubItem): NavigationSubItem {
-  const out: Record<string, unknown> = {}
-  for (const k of CARD_ITEM_TOP) if (it[k] !== undefined) out[k] = it[k]
-  if (it.videoConfig) {
-    const vc: Record<string, unknown> = {}
-    for (const k of CARD_VC_KEYS) {
-      if (k === 'stats') {
-        const views = it.videoConfig.stats?.views
-        if (views !== undefined) vc.stats = { views }
-      } else if (it.videoConfig[k] !== undefined) {
-        vc[k] = it.videoConfig[k]
-      }
-    }
-    if (Object.keys(vc).length) out.videoConfig = vc
-  }
-  return out as unknown as NavigationSubItem
-}
-
-// 只保留卡片渲染需要的分类字段
-function projectCardCategory(cat: NavigationItem): NavigationItem {
-  const out: Record<string, unknown> = {}
-  for (const k of CARD_CAT_TOP) if (cat[k] !== undefined) out[k] = cat[k]
-  out.items = (cat.items || []).map(projectCardItem)
-  out.subCategories = (cat.subCategories || []).map((sub) => {
-    const s: Record<string, unknown> = {}
-    for (const k of CARD_SUB_TOP) if (sub[k] !== undefined) s[k] = sub[k]
-    s.items = (sub.items || []).map(projectCardItem)
-    return s
-  })
-  return out as unknown as NavigationItem
 }
 
 /** 为管理端看板提供极轻量概要视图（剥离长描述与视频重度字段，保留条目与保鲜度用于图表与看板展示） */

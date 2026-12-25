@@ -113,3 +113,65 @@ describe("check-generated-not-in-pr：PR 含文档生成物必须拦下", () => 
     expect(r.status).toBe(0);
   });
 });
+
+describe("check-generated-not-in-pr：--staged 本地暂存闸（方案 B2 左移）", () => {
+  function initTempRepo() {
+    const repo = mkdtempSync(join(tmpdir(), "navhub-staged-gen-"));
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+    return repo;
+  }
+
+  function runStaged(cwd: string, env: Record<string, string | undefined> = {}) {
+    const merged: Record<string, string | undefined> = { ...process.env, ...env };
+    for (const k of Object.keys(env)) if (env[k] === undefined) delete merged[k];
+    try {
+      const out = execFileSync(process.execPath, [SCRIPT, "--staged"], {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: merged,
+      });
+      return { status: 0, out: String(out) };
+    } catch (error) {
+      const e = error as { status?: number; stdout?: string; stderr?: string };
+      return { status: e.status ?? -1, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+    }
+  }
+
+  it("暂存含 docs/metrics.json / docs-index.json / CODEBASE_FILE_INDEX.md → exit 1 并点名", () => {
+    const repo = initTempRepo();
+    try {
+      execFileSync("node", ["-e", "require('fs').mkdirSync('docs',{recursive:true}); require('fs').writeFileSync('docs/metrics.json','{}')"], { cwd: repo });
+      execFileSync("git", ["add", "docs/metrics.json"], { cwd: repo });
+      const r = runStaged(repo, { NAVHUB_PR_FILES: undefined, GITHUB_EVENT_PATH: undefined });
+      expect(r.status).toBe(1);
+      expect(r.out).toContain("docs/metrics.json");
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("暂存仅含普通文件或空暂存 → exit 0", () => {
+    const repo = initTempRepo();
+    try {
+      const empty = runStaged(repo, { NAVHUB_PR_FILES: undefined, GITHUB_EVENT_PATH: undefined });
+      expect(empty.status).toBe(0);
+      execFileSync("node", ["-e", "require('fs').writeFileSync('normal.ts','export const x = 1;\\n')"], { cwd: repo });
+      execFileSync("git", ["add", "normal.ts"], { cwd: repo });
+      const ok = runStaged(repo, { NAVHUB_PR_FILES: undefined, GITHUB_EVENT_PATH: undefined });
+      expect(ok.status).toBe(0);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it("--staged 下 git 不可用时失败关闭 → exit 2", () => {
+    const repo = initTempRepo();
+    try {
+      const r = runStaged(repo, { PATH: "", NAVHUB_PR_FILES: undefined, GITHUB_EVENT_PATH: undefined });
+      expect(r.status).toBe(2);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});

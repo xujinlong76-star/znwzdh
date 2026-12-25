@@ -187,15 +187,27 @@ if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(\\.github/wor
   node scripts/check-gates-registry.mjs || exit 1
 fi
 
-# 文档生成物漂移：docs-index / metrics 是生成物，ADR-0012 入库未同批重出索引、
-# metrics 结构性数字两天漂移（2026-12-03 深研 M-14）都曾让基线自带红灯。
-# 本次暂存触及文档、生成器、check 清单或 metrics 的结构性输入
-# （schema 表数 / ci 作业数 / 页面与 BFF 路由数 / 测试文件规模）时，
-# 两道 --check 当场判红，修法即重跑生成器同批提交。CI 的 check-web-overlay
-# 作业无条件复跑同一对检查（本地钩子可被 --no-verify 绕过，CI 不可）。
-if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(docs/|scripts/gen-docs-|scripts/check-.*\\.mjs$|packages/store/src/schema\\.ts|\\.github/workflows/ci\\.yml|apps/web-overlay/src/app/)|\\.(test|spec)\\.(ts|tsx|mjs)$'; then
-  node scripts/gen-docs-index.mjs --check || exit 1
-  node scripts/gen-docs-metrics.mjs --check || exit 1
+# 文档生成物三件套（方案 B2 全闭环，#1019 扩围 + 单37 解除本地死锁）：
+# - PR/特性分支禁带三件套（docs/CODEBASE_FILE_INDEX.md、docs/docs-index.json、
+#   docs/metrics.json），CI 的 verify-gates 已对 pull_request 豁免三件套 --check
+#   并由 pr-generated-artifacts 拦带入，合并进 main 后由 regen-generated-docs
+#   workflow 唯一重出回推 main。
+# - 旧版 pre-commit 在分支上无条件跑三件套 --check，形成「不带被本地拦、带了被
+#   PR CI 拦」的死锁，迫使每单绕过全部 pre-commit。现按分支严格分工：
+#   · main / master：保留三件套 --check（直推/合入主干当场兜底）；
+#   · 其它分支（PR/特性分支）：左移 check-generated-not-in-pr --staged 禁带三件套，
+#     并在触及源侧登记/迁移闭包输入时跑 check-generated-consistency --source-only。
+_navhub_branch=$(git symbolic-ref --short -q HEAD 2>/dev/null || echo "")
+if [ "$_navhub_branch" = "main" ] || [ "$_navhub_branch" = "master" ]; then
+  if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(docs/|scripts/gen-docs-|scripts/check-.*\\.mjs$|packages/store/src/schema\\.ts|\\.github/workflows/ci\\.yml|apps/web-overlay/src/app/)|\\.(test|spec)\\.(ts|tsx|mjs)$'; then
+    node scripts/gen-docs-index.mjs --check || exit 1
+    node scripts/gen-docs-metrics.mjs --check || exit 1
+  fi
+else
+  node scripts/check-generated-not-in-pr.mjs --staged || exit 1
+  if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(scripts/gen-docs-index\\.mjs$|scripts/check-.*\\.mjs$|packages/store/src/migrations/|\\.github/workflows/ci\\.yml$|package\\.json$|pnpm-lock\\.yaml$)'; then
+    node scripts/check-generated-consistency.mjs --source-only || exit 1
+  fi
 fi
 
 # 解析级快速门禁：只查 staged 的 TS/TSX，秒级；先把标点级错误挡住

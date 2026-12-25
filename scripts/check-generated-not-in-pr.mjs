@@ -9,10 +9,11 @@
  * 合并到 main 后由唯一 job 统一 regen。本脚本就是 PR 侧那道闸。
  *
  * 文件清单来源（按优先级）：
+ *   0. --staged（本地 pre-commit 用；读 git diff --cached --name-only --diff-filter=ACMRD，git 不可用则 exit 2）
  *   1. NAVHUB_PR_FILES（换行分隔的路径列表；自测与 CI 注入用）
  *   2. NAVHUB_PR_FILES_FILE（清单文件路径；自测用）
  *   3. GITHUB_EVENT_PATH（pull_request 事件；取 base/head 后 git diff --name-only 算清单）
- * 三者皆无（或事件不是 pull_request）→ 本地非 PR 上下文，跳过（exit 0）。
+ * 四者皆无（或事件不是 pull_request）→ 本地非 PR 上下文，跳过（exit 0）。
  *
  * 判据：清单里出现下列任一精确路径 → exit 1：
  *   - docs/CODEBASE_FILE_INDEX.md
@@ -83,9 +84,35 @@ function readFilesFromEvent(eventPath) {
   }
 }
 
+function readStagedFiles() {
+  try {
+    const out = execFileSync(
+      "git",
+      ["diff", "--cached", "--name-only", "--diff-filter=ACMRD"],
+      {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        maxBuffer: 32 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    return { files: out.split(/\r?\n/) };
+  } catch (err) {
+    return { error: `无法读取暂存清单（git diff --cached 失败）：${err.message}` };
+  }
+}
+
 function main() {
+  const staged = process.argv.slice(2).includes("--staged");
   let files;
-  if (process.env.NAVHUB_PR_FILES !== undefined) {
+  if (staged) {
+    const r = readStagedFiles();
+    if (r.error) {
+      console.error(`${P}${r.error}`);
+      process.exit(2);
+    }
+    files = r.files;
+  } else if (process.env.NAVHUB_PR_FILES !== undefined) {
     files = String(process.env.NAVHUB_PR_FILES).split(/\r?\n/);
   } else if (process.env.NAVHUB_PR_FILES_FILE) {
     const f = resolve(ROOT, process.env.NAVHUB_PR_FILES_FILE);

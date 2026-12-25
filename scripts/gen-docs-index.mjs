@@ -444,7 +444,7 @@ function check() {
   if (problems.length) {
     console.error("[docs-index] ❌ --check 未通过（" + problems.length + " 项）：");
     for (const p of problems) console.error("  - " + p);
-    console.error("  修法：node scripts/gen-docs-index.mjs（重新生成）后连同新增文档一起提交。");
+    console.error("  修法：方案 B2 下 PR/特性分支禁带 docs/docs-index.json（提交会被 pr-generated-artifacts 拦下）；合并到 main 后由 regen-generated-docs workflow 统一重出回推。若新增 check-*.mjs 漏登记，只补 scripts/gen-docs-index.mjs 的 CHECK_SCRIPTS。");
     process.exit(1);
   }
   const idx = existing.json;

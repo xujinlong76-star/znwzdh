@@ -38,13 +38,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const cols = await loadCollections()
   return {
     title: '合集',
-    description: '按主题整理的站点合集',
+    description: '按主题整理的网站与 AI 工具合集：把同一用途、同一场景的站点归到一处，方便横向对比、逐个查看详情并直达官网，找工具不用再逐个搜索试错',
     alternates: { canonical: '/collections' },
     ...(!cols || cols.length === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({
       url: '/collections',
       title: '合集',
-      description: '按主题整理的站点合集',
+      description: '按主题整理的网站与 AI 工具合集：把同一用途、同一场景的站点归到一处，方便横向对比、逐个查看详情并直达官网，找工具不用再逐个搜索试错',
     })),
   }
 }

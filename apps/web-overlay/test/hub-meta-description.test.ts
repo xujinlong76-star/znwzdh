@@ -18,8 +18,12 @@ const OVERLAY = resolve(HERE, "..");
 
 const HUB_FILES = [
   "src/app/collections/layout.tsx",
+  // page 级 generateMetadata 覆盖 layout：实际渲染层必须同扫，
+  // 否则只改 layout 时守卫假绿、线上仍是短描述（2026-12-25 fixall）。
+  "src/app/collections/page.tsx",
   "src/app/tags/page.tsx",
   "src/app/marketplace/layout.tsx",
+  "src/app/marketplace/page.tsx",
 ];
 
 function descriptionsOf(rel: string): string[] {
@@ -28,7 +32,7 @@ function descriptionsOf(rel: string): string[] {
   const src = readFileSync(p, "utf8");
   const found: string[] = [];
   for (const m of src.matchAll(/description:\s*'([^']+)'/g)) found.push(m[1]);
-  for (const m of src.matchAll(/const description = '([^']+)'/g)) found.push(m[1]);
+  for (const m of src.matchAll(/const \w*[Dd]escription = '([^']+)'/g)) found.push(m[1]);
   return found;
 }
 

@@ -1149,6 +1149,17 @@ img {
   border-radius: 0 !important;
 }
 
+/* 卡片图标区直角（William 2026-12-09 全站图片直角定则延伸，2026-12-25 落地）：
+   img 已全局直角，但承载盒（rounded-[10px] / rounded-lg / rounded-md）
+   与 SiteFavicon 根容器（rounded-xs）仍带圆角，使直角 favicon 在圆角底块里
+   呈圆角观感。仅清圆角，不动尺寸、padding、底色与组件结构；选择器只锁
+   「以 SiteFavicon 根为直系子级的图标盒」与 SiteFavicon 根本身，
+   不波及卡片壳、按钮、胶囊、状态点。底层字母徽标被根容器 overflow-hidden 裁为直角。 */
+div[aria-label$=" 图标"],
+div:has(> div[aria-label$=" 图标"]) {
+  border-radius: 0 !important;
+}
+
 /* 详情页官网子站快捷入口（2026-12-24 谷歌88样板 + 百度13同步，九类导航与悬停/点按说明弹窗）：
    类串收敛进 CSS，SSR 增量预算 ≤30KB / DOM ≤400（连同谷歌全量 88 条均守住，见 site-sub-links.test.ts）。
    直角、悬停明显、域名走 ::after 省节点、弹窗仅用语义 token 兼容深浅双风格。 */

@@ -1,0 +1,13 @@
+diff --git a/apps/web-overlay/next-env.d.ts b/apps/web-overlay/next-env.d.ts
+new file mode 100644
+index 0000000000..a419cbe4e3
+--- /dev/null
++++ b/apps/web-overlay/next-env.d.ts
+@@ -0,0 +1,7 @@
++/// <reference types="next" />
++/// <reference types="next/image-types/global" />
++import "./.next/dev/types/routes.d.ts";
++import "./.next/dev/types/root-params.d.ts";
++
++// NOTE: This file should not be edited
++// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.

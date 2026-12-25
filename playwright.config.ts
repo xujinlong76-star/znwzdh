@@ -153,12 +153,10 @@ const e2eServerEnv = {
   // 改走正常密码表单（e2e/helpers.ts signInAsAdmin），口令只在用例进程内填写、不进包。
   NAVHUB_E2E_ADMIN_SEED: '1',
   NAVHUB_E2E_ADMIN_PASSWORD: e2eAdminPassword,
-  // CI runner 内存有限（4 workers Chromium + Next + API 同机）：round10
-  // E2E 分片 4/4 实证 Next prod 服务在后段被静默杀死（18:05:14 后无日志、
-  // 18:13 用例 ERR_CONNECTION_REFUSED），连带 @touch 收敛与还原轮询假红。
-  // 给服务端 Node 进程封堆上限，让 GC 提前回收而不是涨到被 OOM killer 选中；
-  // 只作用于 Playwright 起的服务端进程，不影响生产与本地 dev。
-  NODE_OPTIONS: '--max-old-space-size=2048',
+  // Playwright webServer 的 Next 生产构建曾因 2 GiB V8 heap 上限触发 OOM。
+  // 保留 runner 注入的 Node flags（例如 --use-env-proxy），并将服务端 heap 上限
+  // 提升到 4 GiB；只作用于 Playwright 启动的 E2E 服务，不影响生产进程。
+  NODE_OPTIONS: [process.env.NODE_OPTIONS, '--max-old-space-size=4096'].filter(Boolean).join(' '),
 };
 
 /**

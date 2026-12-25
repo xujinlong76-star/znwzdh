@@ -16,6 +16,8 @@
 | [0010](0010-request-body-contract-single-source.md) | 请求体契约无单一事实源（114 处内联 zod 散在 34 文件）：只立项不实施 | proposed | 2026-12-01 |
 | [0011](0011-category-paged-route-and-index-tiering.md) | 分类页分层路由与不可索引层：`/category/{slug}` + `/category/{slug}/p/{n}`，分页 noindex 自指、sitemap 只收第 1 页 | accepted | 2026-12-02 |
 | [0012](0012-auth-stack-migration-nextauth-to-better-auth.md) | 认证栈迁移：next-auth@5.0.0-beta.32 → better-auth（一次性切换，不做双栈并行） | accepted | 2026-12-02 |
+| [0013](0013-open-mode-scope-grant.md) | 开放模式 Scope 授予不变式（仅 onRequest hook 授予，handler 只读） | accepted | 2026-12-05 |
+| [0014](ADR-HEAD-twin-route-scope-1225.md) | HEAD 孪生路由 scope 继承决策：网关判决层 HEAD→GET，不把 HEAD 写入 HUB_ROUTES | proposed | 2026-12-25 |
 
 **对应方案条目**：0001 → P-5 / B-13（多实例语义无 ADR）；0002 → A-4；0003 → T-1；0004 → 架构/BFF 白名单等价性工单；0005 → overlay 边界工单；0006 → 定时任务双跑工单。
 

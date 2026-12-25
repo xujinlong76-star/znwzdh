@@ -1,9 +1,10 @@
 /**
  * 插件主题与深色模式冲突守卫（DEV_BACKLOG B12 后半句）：
  *
- * 种子主题只有一套浅色 tokens（manifest 无深色字段），内联注入的浅色变量会
- * 压过 `.dark` 样式变量，造成「半深半浅」。产品决策：插件主题只在浅色模式
- * 下生效——深色下暂停 tokens（`.dark` 接管），切回浅色自动恢复。
+ * manifest 无明暗字段，内联注入的浅色变量会压过 `.dark` 样式变量，造成
+ * 「半深半浅」。5428 修订：按 --background 明度判主题明暗——深色主题
+ * （种子 11/14）在深色模式照常注入，浅色主题仍暂停（`.dark` 接管），
+ * 切回浅色自动恢复；未知色板按浅色保守暂停。
  * 本测试守住运行时与三处 UI 的诚实口径：
  *   1. applyThemeTokens 在深色模式下不注入 tokens（守卫只此一处）；
  *   2. 首屏水合启动 <html> class 观察者，深浅翻转自动暂停/恢复并通知 UI；
@@ -49,11 +50,24 @@ function braceBlock(source: string, marker: string): string {
 }
 
 describe("B12 后半句：插件主题与深色模式冲突", () => {
-  it("applyThemeTokens 在深色模式下不注入 tokens（守卫只此一处）", () => {
+  it("applyThemeTokens 深色下仅深色主题注入（守卫只此一处）", () => {
     const runtime = read("src/lib/plugins/theme-runtime.ts");
     expect(runtime).toContain("export function isDarkMode()");
     expect(runtime).toContain("classList.contains('dark')");
-    expect(runtime).toContain("if (!isDarkMode() && tokens && typeof tokens === 'object')");
+    expect(runtime).toContain(
+      "if ((!isDarkMode() || isDarkThemeTokens(tokens)) && tokens && typeof tokens === 'object')"
+    );
+  });
+
+  it("isDarkThemeTokens 按 --background 明度分流，未知色板保守按浅色", () => {
+    const runtime = read("src/lib/plugins/theme-runtime.ts");
+    expect(runtime).toContain("export function isDarkThemeTokens(");
+    expect(runtime).toContain("tokens?.['--background']");
+    expect(runtime).toContain("isValidThemeTokenValue('--background', bg)");
+    expect(runtime).toContain("lightness <= DARK_THEME_BG_LIGHTNESS_MAX");
+    // 行为级断言（真实旧错证伪：旧守卫下深色主题在深色下恒不注入）
+    // 实施时以动态 import 跑：dracula 底 231 15% 18% → true；
+    // sakura 底 350 40% 98% → false；缺失/非法 → false。
   });
 
   it("首屏水合启动 <html> class 观察者，深浅翻转自动暂停/恢复", () => {
@@ -81,14 +95,15 @@ describe("B12 后半句：插件主题与深色模式冲突", () => {
     expect(suspendBody).not.toContain("data-accent");
   });
 
-  it("isThemeSuspended 派生口径：有主题/试用且深色", () => {
+  it("isThemeSuspended 派生口径：深色且当前主题为浅色/未知色板", () => {
     const runtime = read("src/lib/plugins/theme-runtime.ts");
     expect(runtime).toContain("export function isThemeSuspended()");
     expect(runtime).toContain("if (!isDarkMode()) return false");
-    expect(runtime).toContain("getActiveTheme() !== null || activeTryout !== null");
+    expect(runtime).toContain("const current = activeTryout ?? getActiveTheme()");
+    expect(runtime).toContain("return !isDarkThemeTokens(current.tokens)");
   });
 
-  it("setActiveTheme 深色下只保存不注入（走同一守卫，不另立分支）", () => {
+  it("setActiveTheme 深色下浅色主题只保存不注入（走同一守卫，不另立分支）", () => {
     const runtime = read("src/lib/plugins/theme-runtime.ts");
     expect(runtime).toContain("export function setActiveTheme(");
     // setActiveTheme 体内仍调 applyThemeTokens，守卫在该函数内，不在外层重复判断

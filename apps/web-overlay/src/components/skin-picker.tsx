@@ -11,8 +11,10 @@
  * 的直接启用；切换与设置页、管家页共用 lib/plugins/theme-runtime
  * 的同一套函数，不另立真相。
  *
- * 深色模式下主题只保存不注入（theme-runtime 的 B12 守卫）：暂停时明说，
- * 不谎称正在使用。取不到列表时明说并给去市场的链接，不画空菜单。
+ * 深色模式下浅色主题只保存不注入、深色主题照常注入（theme-runtime
+ * 的 B12 守卫，5428 按 --background 明度分流）：暂停时明说，不谎称
+ * 正在使用。入口：顶栏外观浮层与外观向导弹窗各一处。取不到列表时
+ * 明说并给去市场的链接，不画空菜单。
  */
 
 import React from 'react'
@@ -50,9 +52,12 @@ export { isThemeIconUrl } from '@/lib/theme-icon'
 /**
  * 皮肤选择器：浏览、安装与切换主题皮肤。
  * @param className 追加类名
+ * @param modal 菜单是否模态（缺省 true）；顶栏外观浮层内传 false——模态
+ * scroll-lock 会让吸顶 header 跳位（navigation-toolbar 2026-12-13 实证），
+ * 向导弹窗内保持默认模态
  * @returns 皮肤选择器
  */
-export function SkinPicker({ className }: { className?: string }) {
+export function SkinPicker({ className, modal }: { className?: string; modal?: boolean }) {
   const { toast } = useToast()
   const [open, setOpen] = React.useState(false)
   const [themes, setThemes] = React.useState<HubPluginItem[]>([])
@@ -194,6 +199,7 @@ export function SkinPicker({ className }: { className?: string }) {
 
   return (
     <DropdownMenu
+      modal={modal}
       open={open}
       onOpenChange={(next: boolean) => {
         setOpen(next)
@@ -212,7 +218,7 @@ export function SkinPicker({ className }: { className?: string }) {
           <Palette className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
+      <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)]">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
           皮肤（成套主题，{themes.length > 0 ? `${themes.length} 套` : loaded ? '暂无皮肤' : '从插件市场读取'}）
         </DropdownMenuLabel>

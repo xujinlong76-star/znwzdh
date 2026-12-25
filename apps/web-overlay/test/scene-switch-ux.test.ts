@@ -64,6 +64,22 @@ describe('工具栏下拉接线', () => {
     expect(toolbar).toContain('onOpenAppearanceGuide')
   })
 
+  it('皮肤入口提级：顶栏外观浮层内嵌 SkinPicker，不再三级深', () => {
+    const popover = src('../src/components/appearance-quick-popover.tsx')
+    expect(popover).toContain("from '@/components/skin-picker'")
+    // 浮层内传 modal={false}：模态 scroll-lock 会让吸顶 header 跳位
+    // （5432 核查，navigation-toolbar 2026-12-13 实证同类）
+    expect(popover).toContain('<SkinPicker modal={false} />')
+    // 向导弹窗内入口保留且保持默认模态（两处共用同一组件，不另立真相）
+    const dialog = src('../src/components/home-windows/appearance-guide-dialog.tsx')
+    expect(dialog).toContain('<SkinPicker />')
+    const picker = src('../src/components/skin-picker.tsx')
+    expect(picker).toContain('modal?: boolean')
+    expect(picker).toContain('modal={modal}')
+    // 菜单宽度上限：窄屏 + 大字号下 w-72 不溢出视口（5432 核查）
+    expect(picker).toContain('w-72 max-w-[calc(100vw-1rem)]')
+  })
+
   it('下拉列出场景、打勾当前（aria-selected）、点一切换、三件套 toast 点名', () => {
     const switcher = src('../src/components/scene-switcher.tsx')
     expect(switcher).toContain('aria-selected={isActive}')

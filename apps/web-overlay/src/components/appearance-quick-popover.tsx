@@ -15,6 +15,7 @@ import { FontSizeToggle } from '@/components/font-size-toggle'
 import { HighContrastToggle } from '@/components/high-contrast-toggle'
 import { ElderModeToggle } from '@/components/elder-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
+import { SkinPicker } from '@/components/skin-picker'
 
 interface AppearanceQuickPopoverProps {
   /** F4′：可选 tab，缺省 'appearance'；传 'guide' 时弹窗直接落在新手向导 Tab */
@@ -42,7 +43,7 @@ export function AppearanceQuickPopover({
           variant="ghost"
           size="icon"
           className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-          title="外观与阅读设置（深浅主题 / 字号 / 高对比 / 长辈模式 / 密度）"
+          title="外观与阅读设置（皮肤 / 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度）"
           aria-label="打开外观与阅读设置"
         >
           <Palette className="h-4 w-4" />
@@ -85,6 +86,14 @@ export function AppearanceQuickPopover({
               <p className="text-xs text-muted-foreground">切换界面色彩主题</p>
             </div>
             <ModeToggle />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
+            <div>
+              <p className="text-xs font-medium text-foreground">皮肤</p>
+              <p className="text-xs text-muted-foreground">成套主题一键换，深色皮肤深色下也生效</p>
+            </div>
+            <SkinPicker modal={false} />
           </div>
 
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">

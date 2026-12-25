@@ -8,11 +8,13 @@
  * 2. 响应式与持久化：在 LocalStorage 记录 activeTheme，客户端首屏即时水合；
  * 3. 干净回滚：resetTheme 彻底移除所有注入的 style properties 与 accent 标记，无残留。
  *
- * B12 后半句（深色模式冲突）：种子主题只有一套浅色 tokens（manifest 无深色
- * 字段），内联注入的浅色变量会压过 `.dark` 样式变量，造成「半深半浅」。
- * 产品决策：插件主题只在浅色模式下生效——深色下暂停 tokens（`.dark` 接管），
- * 切回浅色自动恢复。data-accent 不动：它是与 DIY 共用的强调色 hue，
- * `[data-accent]` 规则深浅两用，暂停主题不应误伤它。
+ * B12 后半句（深色模式冲突，5428 修订）：manifest 无明暗字段，内联注入的
+ * 浅色变量会压过 `.dark` 样式变量，造成「半深半浅」；但种子 14 套里
+ * 11 套本就是深色色板（--background 明度 ≤22%），一律暂停等于深色用户
+ * 选任何皮肤都看不到效果。修订口径：按 --background 明度判主题明暗
+ * （isDarkThemeTokens），深色主题在深色模式照常注入，浅色主题仍暂停
+ * （`.dark` 接管）、切回浅色自动恢复。data-accent 不动：它是与 DIY
+ * 共用的强调色 hue，`[data-accent]` 规则深浅两用，暂停不应误伤它。
  */
 
 import { isValidThemeTokenValue, THEME_COLOR_VARS, type ThemeAccent } from './plugin-manifest'
@@ -20,6 +22,21 @@ import { readRaw, removeRaw, writeRaw } from '../browser-storage'
 
 
 export const THEME_STORAGE_KEY = 'navhub_active_theme_v1'
+
+/** 深色主题判定阈值：种子深色 --background 明度 ≤22%、浅色 ≥97%，50% 两侧余量都大 */
+const DARK_THEME_BG_LIGHTNESS_MAX = 50
+
+/**
+ * 按 --background 的 HSL 明度判主题明暗（manifest 无明暗字段，不另立真相）。
+ * tokens 缺失/--background 缺失或形态非法时返回 false（按浅色保守处理：
+ * 深色下暂停，维持 B12 原保护，不把未知色板注入深色页）。
+ */
+export function isDarkThemeTokens(tokens?: Record<string, string>): boolean {
+  const bg = tokens?.['--background']
+  if (typeof bg !== 'string' || !isValidThemeTokenValue('--background', bg)) return false
+  const lightness = Number.parseFloat(bg.trim().split(/\s+/)[2])
+  return Number.isFinite(lightness) && lightness <= DARK_THEME_BG_LIGHTNESS_MAX
+}
 
 /** 深色模式判定：next-themes 以 `class="dark"` 挂在 <html> 上（attribute="class"） */
 export function isDarkMode(): boolean {
@@ -53,9 +70,10 @@ const VALID_VARS_SET = new Set<string>([...THEME_COLOR_VARS, '--radius'])
 /**
  * 将主题 tokens 注入当前 document 根节点。
  *
- * 深色模式下不注入 tokens：内联样式会压过 `.dark` 样式变量，浅色 tokens
- * （如樱花薄雾的粉白底）会让深色页变成「半深半浅」。只留 data-accent
- * （强调色 hue 深浅两用）；tokens 待切回浅色由模式观察者恢复。
+ * 深色模式下只注入深色主题的 tokens：浅色 tokens（如樱花薄雾的粉白底）
+ * 内联注入会压过 `.dark` 样式变量，让深色页变成「半深半浅」，故浅色
+ * 主题在深色下只留 data-accent（强调色 hue 深浅两用），tokens 待切回
+ * 浅色由模式观察者恢复；深色主题（Dracula/OLED 等）深色下照常注入。
  * 调用方无需自行判断深浅：setActiveTheme / 试用 / 水合都走这一处守卫。
  */
 export function applyThemeTokens(
@@ -66,8 +84,8 @@ export function applyThemeTokens(
 
   const root = document.documentElement
 
-  // 1. 注入 CSS 变量（深色模式下跳过，见上）
-  if (!isDarkMode() && tokens && typeof tokens === 'object') {
+  // 1. 注入 CSS 变量（深色模式下仅深色主题注入，见上）
+  if ((!isDarkMode() || isDarkThemeTokens(tokens)) && tokens && typeof tokens === 'object') {
     for (const [key, val] of Object.entries(tokens)) {
       // 注入前按清单口径复验值形态：持久化的旧主题可能带非法值（如 --radius 被写成 hsl()），跳过不注入
       if (VALID_VARS_SET.has(key) && typeof val === 'string' && isValidThemeTokenValue(key, val)) {
@@ -126,8 +144,9 @@ export function getActiveTheme(): ActiveThemeConfig | null {
 
 /**
  * 设置并持久化当前主题。
- * 深色模式下只保存不注入 tokens（applyThemeTokens 的守卫），切回浅色由
- * 模式观察者自动恢复；UI 读 isThemeSuspended() 标注暂停状态，不谎称生效。
+ * 深色模式下浅色主题只保存不注入 tokens（applyThemeTokens 的守卫），
+ * 深色主题照常注入；切回浅色由模式观察者自动恢复。UI 读
+ * isThemeSuspended() 标注暂停状态，不谎称生效。
  * 显式激活压过试用：试用是「看看而已」，用户一点启用就是拍板；不清掉残留
  * 试用，切回浅色时会把试用 tokens 盖回来、取消试用还会倒回试用前的主题。
  */
@@ -192,7 +211,8 @@ export function setActiveTheme(config: Omit<ActiveThemeConfig, 'appliedAt'>): vo
 
 /**
  * 客户端首屏初始化（水合时调用）。
- * 深色模式下 applyThemeTokens 自带守卫（tokens 不注入），只恢复 accent；
+ * 深色模式下 applyThemeTokens 自带守卫（浅色主题 tokens 不注入、深色
+ * 主题照常注入），accent 两种都恢复；
  * 同时启动深浅模式观察者，此后模式翻转自动暂停/恢复，无需各调用方操心。
  */
 export function initThemeRuntime(): ActiveThemeConfig | null {
@@ -249,8 +269,8 @@ export function startThemeTryout(config: ThemeTryoutConfig): void {
     original: current,
   }
 
-  // 先清空当前 document 变量（深色模式下 applyThemeTokens 的守卫会跳过注入，
-  // 试用只记录不生效，飘带读 isThemeSuspended() 标注暂停）
+  // 先清空当前 document 变量（深色模式下浅色主题试用只记录不生效，
+  // 深色主题照常注入；飘带读 isThemeSuspended() 标注暂停）
   const root = document.documentElement
   for (const varName of VALID_VARS_SET) {
     root.style.removeProperty(varName)
@@ -308,7 +328,7 @@ export function commitThemeTryout(): void {
 }
 
 /* ------------------------------------------------------------------ *
- * 深浅模式跟随 (B12 后半句)：主题只在浅色模式下生效
+ * 深浅模式跟随 (B12 后半句，5428 修订)：浅色主题只在浅色模式下生效，深色主题深浅都生效
  * ------------------------------------------------------------------ */
 
 let modeObserver: MutationObserver | null = null
@@ -321,12 +341,16 @@ let lastModeDark: boolean | null = null
 export function isThemeSuspended(): boolean {
   if (typeof document === 'undefined') return false
   if (!isDarkMode()) return false
-  return getActiveTheme() !== null || activeTryout !== null
+  const current = activeTryout ?? getActiveTheme()
+  if (current === null) return false
+  // 深色主题在深色下已注入，不算暂停；浅色/未知色板才暂停
+  return !isDarkThemeTokens(current.tokens)
 }
 
 /**
- * 跟随深浅翻转：深色暂停 tokens（只清内联变量，`.dark` 接管）、浅色按当前
- * 主题/试用恢复；随后派发主题变更事件，让设置页与管家页刷新暂停文案。
+ * 跟随深浅翻转：切深色时浅色主题暂停 tokens（只清内联变量，`.dark`
+ * 接管）、深色主题重新注入；切浅色按当前主题/试用恢复；随后派发主题
+ * 变更事件，让设置页与管家页刷新暂停文案。
  * 只改内联样式不碰 class，不会触发观察者自身循环；与深浅无关的 class
  * 变动直接跳过，不重复应用、不重复派发事件。
  */
@@ -336,7 +360,8 @@ function syncThemeWithMode(): void {
   if (lastModeDark !== null && lastModeDark === dark) return
   lastModeDark = dark
   const hasThemeState = getActiveTheme() !== null || activeTryout !== null
-  if (dark) {
+  const current = activeTryout ?? getActiveTheme()
+  if (dark && !(current && isDarkThemeTokens(current.tokens))) {
     suspendThemeTokens()
   } else if (activeTryout) {
     applyThemeTokens(activeTryout.tokens, activeTryout.accent)

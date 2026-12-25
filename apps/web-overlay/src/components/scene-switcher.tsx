@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * 我的场景 — 首页工具栏下拉（SkinPicker 左侧）。
+ * 我的场景 — 外观向导弹窗内下拉（与 SkinPicker 相邻，见 appearance-guide-dialog）。
  *
  * 切换 = 预检 → 备份 → 一次 DIY 提交 → 皮肤 → 明暗 → 写 doc
  * （lib/modular/scene-apply 的 applyScene），失败全量回滚。

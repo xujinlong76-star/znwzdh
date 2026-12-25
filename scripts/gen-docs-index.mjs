@@ -216,6 +216,7 @@ const CHECK_SCRIPTS = [
   ["check-file-line-ratchet.test.mjs", "文件行数棘轮判据自检（vitest）：回放存量巨石回增与新文件超阈值两种真实旧错形态断言判红，防放宽阈值或 --update-baseline 抬高基线"],
   ["check-destructive-migrations.mjs", "破坏性迁移守卫（2026-12-18 安全改造）：查 base..head 全 diff 新增行 DROP/TRUNCATE/ALTER...DROP 与既有迁移改/删/重命名，deploy.yml 真部署硬阻断、放行仅 dispatch 显式"],
   ["check-destructive-migrations.test.mjs", "破坏性迁移守卫单测（vitest）：复刻旧内联逻辑逐条证明其漏检（改既有迁移/DROP INDEX/TRUNCATE/ALTER DROP CONSTRAINT/删迁移）而新守卫会红"],
+  ["check-home-perf-budget.mjs", "首页性能预算可执行守卫（单29）：对齐 scripts/home-perf-budget.json，校验 HTML/gzip/RSC flight/块数/截断、缓存隔离头与 CSP、--audit-images 图标体积与破图/懒加载审计"],
 
 ];
 

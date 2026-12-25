@@ -255,8 +255,8 @@ const LOCAL_LOGO_ENTRIES: ReadonlyArray<string> = [
   'npmjs.com=npms',
   'vite.dev=vites',
   'pnpm.io=pnpms',
-  'tongyi.aliyun.com=https://img.alicdn.com/imgextra/i1/O1CN01BN6Jtc1lCfJNviV7H_!!6000000004783-2-tps-134-133.png',
-  'wan2.aliyun.com=https://img.alicdn.com/imgextra/i1/O1CN01BN6Jtc1lCfJNviV7H_!!6000000004783-2-tps-134-133.png',
+  'tongyi.aliyun.com=/brand-icons/lingma-aliyun.png',
+  'wan2.aliyun.com=/brand-icons/lingma-aliyun.png',
   // 2026-11-16：旧值 https://zhiwen.xfyun.cn/favicon.ico 经 curl 验证 404，
   // 改用同站验证过的 favicon.png（200 image/png 14725B）。
   'zhiwen.xfyun.cn=https://zhiwen.xfyun.cn/favicon.png',
@@ -1526,6 +1526,8 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   'pavo-ai.work': 'light',
   'pimento.ai': 'light',
   'pimento.design': 'light',
+  // 2026-12-25（阶段1 图标治理）：Windsurf 复用 codeium-com.svg 纯黑透明底标，暗色模式隐身，给 light 固定白底块。
+  'windsurf.com': 'light',
 }
 
 /** 底块 class：主题无关固定底色 + 与 Cursor 芯片同款的内边距、描边与圆角。 */
@@ -1824,13 +1826,13 @@ function resolveSiteIconUncached(
     }
 
     // lowerTitle 已在上方主机名规范化后声明（Firefly 标题规则需先于 map 查找）。
-    if (lowerTitle.includes('万相') || lowerTitle.includes('wan2')) return 'https://img.alicdn.com/imgextra/i1/O1CN01BN6Jtc1lCfJNviV7H_!!6000000004783-2-tps-134-133.png'
+    if (lowerTitle.includes('万相') || lowerTitle.includes('wan2')) return '/brand-icons/lingma-aliyun.png'
     if (lowerTitle.includes('智文')) return 'https://zhiwen.xfyun.cn/favicon.png'
     if (lowerTitle.includes('roo code')) return 'https://github.com/RooVetGit.png?size=64'
     if (lowerTitle.includes('kimi')) return '/brand-icons/kimi-search.png'
     if (lowerTitle.includes('豆包')) return '/brand-icons/doubao.png'
     if (lowerTitle.includes('文心一言')) return '/brand-icons/wenxin.png'
-    if (lowerTitle.includes('通义灵码')) return 'https://img.alicdn.com/imgextra/i1/O1CN01BN6Jtc1lCfJNviV7H_!!6000000004783-2-tps-134-133.png'
+    if (lowerTitle.includes('通义灵码')) return '/brand-icons/lingma-aliyun.png'
     if (lowerTitle.includes('runway')) return '/brand-icons/runway.png'
     if (lowerTitle.includes('deepseek')) return '/brand-icons/deepseek.png'
     if (lowerTitle.includes('gemini')) return '/brand-icons/gemini.svg'

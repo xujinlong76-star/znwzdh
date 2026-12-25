@@ -2,7 +2,7 @@
   "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing（主源 navigation+seed-data）与 maxMissingDefault（navigation-default）分源只降不升、不许互借额度；maxRemote（主源远程引用计数）只降不升；pendingQueue 逐站登记三源无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
   "maxMissing": 9,
   "maxMissingDefault": 9,
-  "maxRemote": 499,
+  "maxRemote": 4,
   "pendingQueue": [
     {
       "source": "navigation",

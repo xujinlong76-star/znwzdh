@@ -52,6 +52,7 @@ const LIGHT_CASES: Array<{ url: string; title: string }> = [
   { url: 'https://app.pavo-ai.work/', title: 'Pavo' },
   { url: 'https://pimento.ai/', title: 'Pimento' },
   { url: 'https://pimento.design/', title: 'Pimento' },
+  { url: 'https://www.windsurf.com/', title: 'Windsurf' },
 ]
 
 const DARK_CASES: Array<{ url: string; title: string }> = [
@@ -122,6 +123,7 @@ describe('resolveLogoTile（深色底块统一处理）', () => {
       'radix-ui.com',
       'sourcehut.org',
       'tianyin.163.com',
+      'windsurf.com',
     ])
   })
 })

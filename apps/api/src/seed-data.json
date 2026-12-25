@@ -20,7 +20,7 @@
         "代码补全",
         "编程助手"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/copilot.svg"
     },
     {
       "url": "https://cursor.com",
@@ -31,7 +31,7 @@
         "代码编辑器",
         "AI 编程"
       ],
-      "icon": "https://cursor.com/favicon.ico"
+      "icon": "/brand-icons/cursor.png"
     },
     {
       "url": "https://claude.ai",
@@ -53,7 +53,7 @@
         "大模型",
         "中文"
       ],
-      "icon": "https://chat.deepseek.com/favicon.ico"
+      "icon": "/brand-icons/deepseek.png"
     },
     {
       "url": "https://chatgpt.com",
@@ -75,7 +75,7 @@
         "模型库",
         "数据集"
       ],
-      "icon": "https://huggingface.co/favicon.ico"
+      "icon": "/brand-icons/huggingface.png"
     },
     {
       "url": "https://ollama.com",
@@ -86,7 +86,7 @@
         "本地部署",
         "大模型"
       ],
-      "icon": "https://ollama.com/favicon.ico",
+      "icon": "/brand-icons/ollama.svg",
       "facets": {
         "pricing": [
           "open_source"
@@ -102,7 +102,7 @@
         "AI 绘图",
         "生成"
       ],
-      "icon": "https://midjourney.com/favicon.ico"
+      "icon": "/brand-icons/midjourney.png"
     },
     {
       "url": "https://suno.com",
@@ -113,7 +113,7 @@
         "AI 音乐",
         "生成"
       ],
-      "icon": "https://suno.com/favicon.ico"
+      "icon": "/brand-icons/suno.png"
     },
     {
       "url": "https://modelscope.cn",
@@ -124,7 +124,7 @@
         "模型库",
         "国内"
       ],
-      "icon": "https://modelscope.cn/favicon.ico"
+      "icon": "/brand-icons/modelscope.png"
     },
     {
       "url": "https://github.com/cline/cline",
@@ -136,7 +136,7 @@
         "AI 编程",
         "自主"
       ],
-      "icon": "https://github.com/favicon.ico",
+      "icon": "/brand-icons/gh-cline.png",
       "facets": {
         "pricing": [
           "open_source"
@@ -152,7 +152,7 @@
         "Agentic IDE",
         "AI 编程"
       ],
-      "icon": "https://windsurf.ai/favicon.ico"
+      "icon": "/brand-icons/devin.svg"
     },
     {
       "url": "https://github.com/vllm-project/vllm",
@@ -163,7 +163,7 @@
         "模型推理",
         "高吞吐"
       ],
-      "icon": "https://github.com/favicon.ico",
+      "icon": "/brand-icons/gh-vllm-project.png",
       "facets": {
         "pricing": [
           "open_source"
@@ -179,7 +179,7 @@
         "大模型",
         "开源"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/gh-qwenlm.jpg"
     },
     {
       "url": "https://github.com/langchain-ai/langgraph",
@@ -190,7 +190,7 @@
         "多智能体",
         "编排"
       ],
-      "icon": "https://github.com/favicon.ico",
+      "icon": "/brand-icons/gh-langchain-ai.png",
       "facets": {
         "pricing": [
           "open_source"
@@ -207,7 +207,7 @@
         "TypeScript",
         "数据库"
       ],
-      "icon": "https://orm.drizzle.team/favicon.ico",
+      "icon": "/brand-icons/drizzle.png",
       "facets": {
         "pricing": [
           "open_source"
@@ -223,7 +223,7 @@
         "运行时",
         "极速"
       ],
-      "icon": "https://bun.sh/favicon.ico",
+      "icon": "/brand-icons/bun.svg",
       "facets": {
         "pricing": [
           "open_source"
@@ -239,7 +239,7 @@
         "后端框架",
         "高性能"
       ],
-      "icon": "https://fastify.dev/favicon.ico",
+      "icon": "/brand-icons/fastify.svg",
       "facets": {
         "pricing": [
           "open_source"
@@ -255,7 +255,7 @@
         "代码托管",
         "国内"
       ],
-      "icon": "https://gitee.com/favicon.ico"
+      "icon": "/brand-icons/gitee.png"
     },
     {
       "url": "https://npmjs.com",
@@ -266,7 +266,7 @@
         "包管理",
         "JavaScript"
       ],
-      "icon": "https://npmjs.com/favicon.ico"
+      "icon": "/brand-icons/npm.svg"
     },
     {
       "url": "https://registry.npmmirror.com",
@@ -277,7 +277,7 @@
         "镜像",
         "包管理"
       ],
-      "icon": "https://registry.npmmirror.com/favicon.ico"
+      "icon": "/brand-icons/npmmirror.png"
     },
     {
       "url": "https://hub.docker.com",
@@ -288,7 +288,7 @@
         "容器",
         "部署"
       ],
-      "icon": "https://hub.docker.com/favicon.ico"
+      "icon": "/brand-icons/docker-hub.png"
     },
     {
       "url": "https://kubernetes.io",
@@ -299,7 +299,7 @@
         "容器",
         "编排"
       ],
-      "icon": "https://kubernetes.io/favicon.ico",
+      "icon": "/brand-icons/kubernetes.svg",
       "facets": {
         "pricing": [
           "open_source"
@@ -315,7 +315,7 @@
         "文档",
         "Web"
       ],
-      "icon": "https://developer.mozilla.org/favicon.ico"
+      "icon": "/brand-icons/mdn.svg"
     },
     {
       "url": "https://stackoverflow.com",
@@ -326,7 +326,7 @@
         "问答",
         "社区"
       ],
-      "icon": "https://stackoverflow.com/favicon.ico"
+      "icon": "/brand-icons/stackoverflow.png"
     },
     {
       "url": "https://vercel.com",
@@ -381,7 +381,7 @@
         "图标",
         "素材"
       ],
-      "icon": "https://iconify.design/favicon.ico",
+      "icon": "/brand-icons/iconify.svg",
       "facets": {
         "pricing": [
           "open_source"
@@ -397,7 +397,7 @@
         "配色",
         "工具"
       ],
-      "icon": "https://coolors.co/favicon.ico"
+      "icon": "/brand-icons/coolors.png"
     },
     {
       "url": "https://excalidraw.com",
@@ -408,7 +408,7 @@
         "白板",
         "流程图"
       ],
-      "icon": "https://excalidraw.com/favicon.ico",
+      "icon": "/brand-icons/excalidraw.png",
       "facets": {
         "pricing": [
           "open_source"
@@ -446,7 +446,7 @@
         "组件",
         "CSS"
       ],
-      "icon": "https://uiverse.io/favicon.ico"
+      "icon": "/brand-icons/uiverse.png"
     },
     {
       "url": "https://dribbble.com",
@@ -457,7 +457,7 @@
         "灵感",
         "社区"
       ],
-      "icon": "https://dribbble.com/favicon.ico"
+      "icon": "/brand-icons/dribbble.svg"
     },
     {
       "url": "https://pixlr.com/remove-background",
@@ -468,7 +468,7 @@
         "抠图",
         "AI"
       ],
-      "icon": "https://pixlr.com/favicon.ico"
+      "icon": "/brand-icons/pixlr.png"
     },
     {
       "url": "https://developer.mozilla.org/zh-CN",
@@ -479,7 +479,7 @@
         "文档",
         "前端"
       ],
-      "icon": "https://developer.mozilla.org/favicon.ico"
+      "icon": "/brand-icons/mdn.svg"
     },
     {
       "url": "https://zh.wikipedia.org",
@@ -490,7 +490,7 @@
         "百科",
         "知识"
       ],
-      "icon": "https://zh.wikipedia.org/favicon.ico"
+      "icon": "/brand-icons/wikipedia.png"
     },
     {
       "url": "https://www.runoob.com",
@@ -501,7 +501,7 @@
         "教程",
         "入门"
       ],
-      "icon": "https://runoob.com/favicon.ico"
+      "icon": "/brand-icons/runoob.png"
     },
     {
       "url": "https://www.bilibili.com",
@@ -512,7 +512,7 @@
         "视频",
         "课程"
       ],
-      "icon": "https://bilibili.com/favicon.ico"
+      "icon": "/brand-icons/bilibili.png"
     },
     {
       "url": "https://leetcode.cn",
@@ -523,7 +523,7 @@
         "算法",
         "练习"
       ],
-      "icon": "https://leetcode.cn/favicon.ico"
+      "icon": "/brand-icons/leetcode-cn.png"
     },
     {
       "url": "https://www.coursera.org",
@@ -534,7 +534,7 @@
         "课程",
         "国际"
       ],
-      "icon": "https://coursera.org/favicon.ico"
+      "icon": "/brand-icons/coursera.png"
     },
     {
       "url": "https://arxiv.org",
@@ -545,7 +545,7 @@
         "论文",
         "科研"
       ],
-      "icon": "https://arxiv.org/favicon.ico"
+      "icon": "/brand-icons/arxiv.png"
     },
     {
       "url": "https://github.com/trending",
@@ -556,7 +556,7 @@
         "趋势",
         "开源"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/github-trending.svg"
     },
     {
       "url": "https://huggingface.co/papers/trending",
@@ -567,7 +567,7 @@
         "论文",
         "代码"
       ],
-      "icon": "https://paperswithcode.com/favicon.ico"
+      "icon": "/brand-icons/huggingface-papers.svg"
     },
     {
       "url": "https://roadmap.sh",
@@ -578,7 +578,7 @@
         "路线图",
         "规划"
       ],
-      "icon": "https://roadmap.sh/favicon.ico"
+      "icon": "/brand-icons/roadmap.png"
     },
     {
       "url": "https://weather.com.cn",
@@ -589,7 +589,7 @@
         "天气",
         "查询"
       ],
-      "icon": "https://weather.com.cn/favicon.ico"
+      "icon": "/brand-icons/weather.png"
     },
     {
       "url": "https://map.baidu.com",
@@ -600,7 +600,7 @@
         "地图",
         "导航"
       ],
-      "icon": "https://map.baidu.com/favicon.ico"
+      "icon": "/brand-icons/baidumap.png"
     },
     {
       "url": "https://www.amap.com",
@@ -611,7 +611,7 @@
         "地图",
         "路况"
       ],
-      "icon": "https://amap.com/favicon.ico"
+      "icon": "/brand-icons/amap.png"
     },
     {
       "url": "https://www.12306.cn",
@@ -622,7 +622,7 @@
         "出行",
         "购票"
       ],
-      "icon": "https://12306.cn/favicon.ico"
+      "icon": "/brand-icons/12306.png"
     },
     {
       "url": "https://www.taobao.com",
@@ -633,7 +633,7 @@
         "购物",
         "电商"
       ],
-      "icon": "https://taobao.com/favicon.ico"
+      "icon": "/brand-icons/taobao.png"
     },
     {
       "url": "https://www.jd.com/?cu=true",
@@ -644,7 +644,7 @@
         "购物",
         "电商"
       ],
-      "icon": "https://jd.com/favicon.ico"
+      "icon": "/brand-icons/jd.png"
     },
     {
       "url": "https://www.xiaohongshu.com",
@@ -655,7 +655,7 @@
         "社区",
         "生活"
       ],
-      "icon": "https://xiaohongshu.com/favicon.ico"
+      "icon": "/brand-icons/xiaohongshu.png"
     },
     {
       "url": "https://www.zhihu.com",
@@ -666,7 +666,7 @@
         "问答",
         "社区"
       ],
-      "icon": "https://zhihu.com/favicon.ico"
+      "icon": "/brand-icons/zhihu.png"
     },
     {
       "url": "https://www.douban.com",
@@ -677,7 +677,7 @@
         "书影音",
         "评分"
       ],
-      "icon": "https://douban.com/favicon.ico"
+      "icon": "/brand-icons/douban.png"
     },
     {
       "url": "https://www.12377.cn",
@@ -688,7 +688,7 @@
         "政务",
         "举报"
       ],
-      "icon": "https://12377.cn/favicon.ico"
+      "icon": "/brand-icons/12377-cn.png"
     },
     {
       "url": "https://www.irfanview.com",
@@ -701,7 +701,7 @@
         "Windows",
         "免费"
       ],
-      "icon": "https://www.irfanview.com/favicon.ico"
+      "icon": "/brand-icons/irfanview-com.png"
     },
     {
       "url": "https://imageglass.org",
@@ -714,7 +714,7 @@
         "开源",
         "Windows"
       ],
-      "icon": "https://imageglass.org/favicon.ico"
+      "icon": "/brand-icons/imageglass-org.png"
     },
     {
       "url": "https://www.bandisoft.com/honeyview/",
@@ -727,7 +727,7 @@
         "压缩包预览",
         "Windows"
       ],
-      "icon": "https://www.bandisoft.com/favicon.ico"
+      "icon": "/brand-icons/bandisoft-com.png"
     },
     {
       "url": "https://www.xnview.com",
@@ -740,7 +740,7 @@
         "跨平台",
         "批量转换"
       ],
-      "icon": "https://www.xnview.com/favicon.ico"
+      "icon": "/brand-icons/xnview-com.png"
     },
     {
       "url": "https://www.faststone.org",
@@ -753,7 +753,7 @@
         "免费",
         "Windows"
       ],
-      "icon": "https://www.faststone.org/favicon.ico"
+      "icon": "/brand-icons/faststone-org.png"
     },
     {
       "url": "https://tinyurl.com",
@@ -765,7 +765,7 @@
         "网址缩短",
         "二维码"
       ],
-      "icon": "https://tinyurl.com/favicon.ico"
+      "icon": "/brand-icons/tinyurl-com.png"
     },
     {
       "url": "https://v.gd",
@@ -777,7 +777,7 @@
         "网址缩短",
         "点击统计"
       ],
-      "icon": "https://v.gd/favicon.ico"
+      "icon": "/brand-icons/v-gd.png"
     },
     {
       "url": "https://short.io",
@@ -790,7 +790,7 @@
         "自定义域名",
         "API"
       ],
-      "icon": "https://short.io/favicon.ico"
+      "icon": "/brand-icons/short-io.png"
     },
     {
       "url": "https://yourls.org",
@@ -803,7 +803,7 @@
         "开源",
         "PHP"
       ],
-      "icon": "https://yourls.org/favicon.ico"
+      "icon": "/brand-icons/yourls-org.svg"
     },
     {
       "url": "https://polrproject.org",
@@ -816,7 +816,7 @@
         "开源",
         "Laravel"
       ],
-      "icon": "https://polrproject.org/favicon.ico"
+      "icon": "/brand-icons/polrproject-org.png"
     },
     {
       "url": "https://dub.co",
@@ -829,7 +829,7 @@
         "开源",
         "API"
       ],
-      "icon": "https://dub.co/favicon.ico"
+      "icon": "/brand-icons/dub-co.png"
     },
     {
       "url": "https://raindrop.io",
@@ -841,7 +841,7 @@
         "收藏管理",
         "跨平台"
       ],
-      "icon": "https://raindrop.io/favicon.ico"
+      "icon": "/brand-icons/raindrop-io.png"
     },
     {
       "url": "https://github.com/sissbruecker/linkding",
@@ -854,7 +854,7 @@
         "开源",
         "Docker"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/gh-sissbruecker.png"
     },
     {
       "url": "https://floccus.org",
@@ -867,7 +867,7 @@
         "开源",
         "WebDAV"
       ],
-      "icon": "https://floccus.org/favicon.ico"
+      "icon": "/brand-icons/floccus-org.png"
     },
     {
       "url": "https://wallabag.org",
@@ -880,7 +880,7 @@
         "自建",
         "开源"
       ],
-      "icon": "https://wallabag.org/favicon.ico"
+      "icon": "/brand-icons/wallabag-org.png"
     },
     {
       "url": "https://github.com/ohmyzsh/ohmyzsh",
@@ -893,7 +893,7 @@
         "zsh",
         "开源"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/gh-ohmyzsh.png"
     },
     {
       "url": "https://github.com/bash-it/bash-it",
@@ -906,7 +906,7 @@
         "bash",
         "开源"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/gh-bash-it.png"
     },
     {
       "url": "https://github.com/nicknisi/dotfiles",
@@ -919,7 +919,7 @@
         "shell",
         "开源"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/gh-nicknisi.png"
     },
     {
       "url": "https://github.com",
@@ -932,7 +932,7 @@
         "Git",
         "协作"
       ],
-      "icon": "https://github.com/favicon.ico"
+      "icon": "/brand-icons/github.svg"
     },
     {
       "url": "https://www.notion.com",
@@ -945,7 +945,7 @@
         "看板",
         "协作"
       ],
-      "icon": "https://www.notion.com/favicon.ico"
+      "icon": "/brand-icons/notion.png"
     },
     {
       "url": "https://npmmirror.com",
@@ -958,7 +958,7 @@
         "加速",
         "包管理"
       ],
-      "icon": "https://npmmirror.com/favicon.ico"
+      "icon": "/brand-icons/npmmirror-com.png"
     },
     {
       "url": "https://coolify.io",
@@ -971,7 +971,7 @@
         "PaaS",
         "开源"
       ],
-      "icon": "https://coolify.io/favicon.ico",
+      "icon": "/brand-icons/coolify.png",
       "facets": {
         "pricing": [
           "open_source"
@@ -988,7 +988,7 @@
         "PaaS",
         "托管"
       ],
-      "icon": "https://zeabur.com/favicon.ico"
+      "icon": "/brand-icons/zeabur.svg"
     },
     {
       "url": "https://www.cloudflare.com/products/pages/",
@@ -1000,7 +1000,7 @@
         "边缘网络",
         "部署"
       ],
-      "icon": "https://www.cloudflare.com/favicon.ico"
+      "icon": "/brand-icons/cloudflare.png"
     },
     {
       "url": "https://www.pexels.com",
@@ -1012,7 +1012,7 @@
         "免版权",
         "视频素材"
       ],
-      "icon": "https://www.pexels.com/favicon.ico"
+      "icon": "/brand-icons/pexels.png"
     },
     {
       "url": "https://pixabay.com",
@@ -1025,7 +1025,7 @@
         "插画",
         "矢量"
       ],
-      "icon": "https://pixabay.com/favicon.ico"
+      "icon": "/brand-icons/pixabay-com.png"
     },
     {
       "url": "https://app.diagrams.net",
@@ -1038,7 +1038,7 @@
         "白板",
         "开源"
       ],
-      "icon": "https://app.diagrams.net/favicon.ico",
+      "icon": "/brand-icons/diagrams.png",
       "facets": {
         "pricing": [
           "open_source"
@@ -1055,7 +1055,7 @@
         "视频",
         "追剧"
       ],
-      "icon": "https://www.iqiyi.com/favicon.ico"
+      "icon": "/brand-icons/iqiyi.png"
     },
     {
       "url": "https://v.qq.com",
@@ -1067,7 +1067,7 @@
         "视频",
         "追剧"
       ],
-      "icon": "https://v.qq.com/favicon.ico"
+      "icon": "/brand-icons/tencent-video.png"
     },
     {
       "url": "https://www.youku.com",
@@ -1079,7 +1079,7 @@
         "视频",
         "追剧"
       ],
-      "icon": "https://www.youku.com/favicon.ico"
+      "icon": "/brand-icons/youku.png"
     },
     {
       "url": "https://www.mgtv.com",
@@ -1091,7 +1091,7 @@
         "视频",
         "追剧"
       ],
-      "icon": "https://www.mgtv.com/favicon.ico"
+      "icon": "/brand-icons/mgtv.png"
     },
     {
       "url": "https://www.douyin.com",
@@ -1103,7 +1103,7 @@
         "短视频",
         "解说"
       ],
-      "icon": "https://www.douyin.com/favicon.ico"
+      "icon": "/brand-icons/douyin.png"
     },
     {
       "url": "https://yz.chsi.com.cn",
@@ -1115,7 +1115,7 @@
         "报名",
         "官方"
       ],
-      "icon": "https://yz.chsi.com.cn/favicon.ico"
+      "icon": "/brand-icons/yz.png"
     },
     {
       "url": "https://www.chsi.com.cn",
@@ -1127,7 +1127,7 @@
         "学历",
         "官方"
       ],
-      "icon": "https://www.chsi.com.cn/favicon.ico"
+      "icon": "/brand-icons/chsi-com-cn.png"
     },
     {
       "url": "https://www.mohrss.gov.cn",
@@ -1139,7 +1139,7 @@
         "政策",
         "官方"
       ],
-      "icon": "https://www.mohrss.gov.cn/favicon.ico"
+      "icon": "/brand-icons/mohrss-gov-cn.png"
     },
     {
       "url": "https://www.huatu.com",
@@ -1151,7 +1151,7 @@
         "培训",
         "刷题"
       ],
-      "icon": "https://www.huatu.com/favicon.ico"
+      "icon": "/brand-icons/huatu.png"
     },
     {
       "url": "https://www.fenbi.com",
@@ -1163,7 +1163,7 @@
         "考研",
         "刷题"
       ],
-      "icon": "https://www.fenbi.com/favicon.ico"
+      "icon": "/brand-icons/fenbi.png"
     },
     {
       "url": "https://www.icourse163.org",
@@ -1175,7 +1175,7 @@
         "课程",
         "免费"
       ],
-      "icon": "https://www.icourse163.org/favicon.ico"
+      "icon": "/brand-icons/icourse163.png"
     },
     {
       "url": "https://runwayml.com",
@@ -1186,7 +1186,7 @@
         "AI视频",
         "文生视频"
       ],
-      "icon": "https://runwayml.com/favicon.ico"
+      "icon": "/brand-icons/runway.png"
     },
     {
       "url": "https://pika.art",
@@ -1197,7 +1197,7 @@
         "AI视频",
         "短视频"
       ],
-      "icon": "https://pika.art/favicon.ico"
+      "icon": "/brand-icons/pika.svg"
     },
     {
       "url": "https://www.lumalabs.ai",
@@ -1208,7 +1208,7 @@
         "AI视频",
         "图生视频"
       ],
-      "icon": "https://www.lumalabs.ai/favicon.ico"
+      "icon": "/brand-icons/luma.png"
     },
     {
       "url": "https://jimeng.jianying.com",
@@ -1219,7 +1219,7 @@
         "AI视频",
         "国产"
       ],
-      "icon": "https://jimeng.jianying.com/favicon.ico"
+      "icon": "/brand-icons/jimeng.png"
     },
     {
       "url": "https://klingai.com",
@@ -1230,7 +1230,7 @@
         "AI视频",
         "国产"
       ],
-      "icon": "https://klingai.com/favicon.ico"
+      "icon": "/brand-icons/klingai.png"
     },
     {
       "url": "https://hailuoai.com",
@@ -1241,7 +1241,7 @@
         "AI视频",
         "国产"
       ],
-      "icon": "https://hailuoai.com/favicon.ico"
+      "icon": "/brand-icons/hailuoai.png"
     },
     {
       "url": "https://www.feishu.cn",
@@ -1252,7 +1252,7 @@
         "协作",
         "文档"
       ],
-      "icon": "https://www.feishu.cn/favicon.ico"
+      "icon": "/brand-icons/feishu.png"
     },
     {
       "url": "https://www.dingtalk.com",
@@ -1263,7 +1263,7 @@
         "协作",
         "考勤"
       ],
-      "icon": "https://www.dingtalk.com/favicon.ico"
+      "icon": "/brand-icons/dingtalk-com.png"
     },
     {
       "url": "https://docs.qq.com",
@@ -1274,7 +1274,7 @@
         "文档",
         "表格"
       ],
-      "icon": "https://docs.qq.com/favicon.ico"
+      "icon": "/brand-icons/tencent-docs.jpg"
     },
     {
       "url": "https://www.wps.cn",
@@ -1285,7 +1285,7 @@
         "文档",
         "办公套件"
       ],
-      "icon": "https://www.wps.cn/favicon.ico"
+      "icon": "/brand-icons/wps-cn.png"
     },
     {
       "url": "https://www.yuque.com",
@@ -1296,7 +1296,7 @@
         "文档",
         "知识库"
       ],
-      "icon": "https://www.yuque.com/favicon.ico"
+      "icon": "/brand-icons/yuque.png"
     },
     {
       "url": "https://www.baidu.com",
@@ -1307,7 +1307,7 @@
         "搜索",
         "搜索引擎"
       ],
-      "icon": "https://www.baidu.com/favicon.ico"
+      "icon": "/brand-icons/baidu.png"
     },
     {
       "url": "https://weixin.qq.com",
@@ -1318,7 +1318,7 @@
         "聊天",
         "社交"
       ],
-      "icon": "https://weixin.qq.com/favicon.ico"
+      "icon": "/brand-icons/weixin.png"
     },
     {
       "url": "https://fanyi.baidu.com",
@@ -1329,7 +1329,7 @@
         "翻译",
         "词典"
       ],
-      "icon": "https://fanyi.baidu.com/favicon.ico"
+      "icon": "/brand-icons/fanyi-baidu-com.png"
     },
     {
       "url": "https://www.gjzwfw.gov.cn",
@@ -1340,7 +1340,7 @@
         "政务",
         "办事"
       ],
-      "icon": "https://www.gjzwfw.gov.cn/favicon.ico"
+      "icon": "/brand-icons/gjzwfw-gov.png"
     },
     {
       "url": "https://www.nhsa.gov.cn",
@@ -1351,7 +1351,7 @@
         "医保",
         "医疗"
       ],
-      "icon": "https://www.nhsa.gov.cn/favicon.ico"
+      "icon": "/brand-icons/nhsa.jpg"
     },
     {
       "url": "https://www.alipay.com",
@@ -1362,7 +1362,7 @@
         "支付",
         "生活"
       ],
-      "icon": "https://www.alipay.com/favicon.ico"
+      "icon": "/brand-icons/alipay.png"
     },
     {
       "url": "https://www.meituan.com",
@@ -1373,7 +1373,7 @@
         "外卖",
         "生活"
       ],
-      "icon": "https://www.meituan.com/favicon.ico"
+      "icon": "/brand-icons/meituan-com.png"
     },
     {
       "url": "https://www.didiglobal.com",
@@ -1384,7 +1384,7 @@
         "打车",
         "出行"
       ],
-      "icon": "https://www.didiglobal.com/favicon.ico"
+      "icon": "/brand-icons/didi.png"
     },
     {
       "url": "https://www.guahao.com",
@@ -1406,7 +1406,7 @@
         "求职",
         "互联网"
       ],
-      "icon": "https://www.zhipin.com/favicon.ico"
+      "icon": "/brand-icons/zhipin.png"
     },
     {
       "url": "https://www.zhaopin.com",
@@ -1417,7 +1417,7 @@
         "求职",
         "综合"
       ],
-      "icon": "https://www.zhaopin.com/favicon.ico"
+      "icon": "/brand-icons/zhaopin.png"
     },
     {
       "url": "https://www.51job.com",
@@ -1428,7 +1428,7 @@
         "求职",
         "综合"
       ],
-      "icon": "https://www.51job.com/favicon.ico"
+      "icon": "/brand-icons/51job.png"
     },
     {
       "url": "https://www.lagou.com",
@@ -1439,7 +1439,7 @@
         "求职",
         "互联网"
       ],
-      "icon": "https://www.lagou.com/favicon.ico"
+      "icon": "/brand-icons/lagou.png"
     },
     {
       "url": "https://www.liepin.com",
@@ -1450,7 +1450,7 @@
         "求职",
         "猎头"
       ],
-      "icon": "https://www.liepin.com/favicon.ico"
+      "icon": "/brand-icons/liepin.png"
     },
     {
       "url": "https://www.shixiseng.com",
@@ -1461,7 +1461,7 @@
         "实习",
         "校招"
       ],
-      "icon": "https://www.shixiseng.com/favicon.ico"
+      "icon": "/brand-icons/shixiseng-com.png"
     },
     {
       "url": "https://www.cnki.net",
@@ -1472,7 +1472,7 @@
         "文献",
         "中文"
       ],
-      "icon": "https://www.cnki.net/favicon.ico"
+      "icon": "/brand-icons/cnki.png"
     },
     {
       "url": "https://scholar.google.com",
@@ -1483,7 +1483,7 @@
         "文献",
         "检索"
       ],
-      "icon": "https://scholar.google.com/favicon.ico"
+      "icon": "/brand-icons/scholar-google-com.png"
     },
     {
       "url": "https://www.semanticscholar.org",
@@ -1494,7 +1494,7 @@
         "文献",
         "AI"
       ],
-      "icon": "https://www.semanticscholar.org/favicon.ico"
+      "icon": "/brand-icons/semanticscholar.png"
     },
     {
       "url": "https://pubmed.ncbi.nlm.nih.gov",
@@ -1505,7 +1505,7 @@
         "医学",
         "文献"
       ],
-      "icon": "https://pubmed.ncbi.nlm.nih.gov/favicon.ico"
+      "icon": "/brand-icons/pubmed-ncbi-nlm-nih-gov.png"
     },
     {
       "url": "https://www.zotero.org",
@@ -1516,7 +1516,7 @@
         "文献管理",
         "工具"
       ],
-      "icon": "https://www.zotero.org/favicon.ico"
+      "icon": "/brand-icons/zotero-org.png"
     },
     {
       "url": "https://www.pinduoduo.com",
@@ -1527,7 +1527,7 @@
         "购物",
         "拼单"
       ],
-      "icon": "https://www.pinduoduo.com/favicon.ico"
+      "icon": "/brand-icons/pinduoduo.png"
     },
     {
       "url": "https://www.smzdm.com",
@@ -1538,7 +1538,7 @@
         "省钱",
         "比价"
       ],
-      "icon": "https://www.smzdm.com/favicon.ico"
+      "icon": "/brand-icons/smzdm-com.png"
     },
     {
       "url": "https://www.manmanbuy.com",
@@ -1549,7 +1549,7 @@
         "省钱",
         "比价"
       ],
-      "icon": "https://www.manmanbuy.com/favicon.ico"
+      "icon": "/brand-icons/manmanbuy-com.png"
     },
     {
       "url": "https://www.fanli.com",
@@ -1560,7 +1560,7 @@
         "省钱",
         "返利"
       ],
-      "icon": "https://www.fanli.com/favicon.ico"
+      "icon": "/brand-icons/fanli-com.png"
     },
     {
       "url": "https://www.jjwxc.net",
@@ -1571,7 +1571,7 @@
         "小说",
         "言情"
       ],
-      "icon": "https://www.jjwxc.net/favicon.ico"
+      "icon": "/brand-icons/jjwxc.png"
     },
     {
       "url": "https://fanqie.com",
@@ -1582,7 +1582,7 @@
         "小说",
         "免费"
       ],
-      "icon": "https://fanqie.com/favicon.ico"
+      "icon": "/brand-icons/fanqie.png"
     },
     {
       "url": "https://www.zongheng.com",
@@ -1593,7 +1593,7 @@
         "小说",
         "男频"
       ],
-      "icon": "https://www.zongheng.com/favicon.ico"
+      "icon": "/brand-icons/zongheng.png"
     },
     {
       "url": "https://www.mtime.com",
@@ -1604,7 +1604,7 @@
         "电影",
         "资讯"
       ],
-      "icon": "https://www.mtime.com/favicon.ico"
+      "icon": "/brand-icons/mtime.jpg"
     },
     {
       "url": "https://www.taopiaopiao.com",
@@ -1615,7 +1615,7 @@
         "电影",
         "购票"
       ],
-      "icon": "https://www.taopiaopiao.com/favicon.ico"
+      "icon": "/brand-icons/taopiaopiao-com.png"
     },
     {
       "url": "https://kimi.moonshot.cn",
@@ -1626,7 +1626,7 @@
         "AI",
         "对话"
       ],
-      "icon": "https://kimi.moonshot.cn/favicon.ico"
+      "icon": "/brand-icons/kimi-search.png"
     },
     {
       "url": "https://www.windsurf.com",
@@ -1637,7 +1637,7 @@
         "AI",
         "编程"
       ],
-      "icon": "https://www.windsurf.com/favicon.ico"
+      "icon": "/brand-icons/codeium-com.svg"
     },
     {
       "url": "https://www.tabnine.com",
@@ -1648,7 +1648,7 @@
         "AI",
         "补全"
       ],
-      "icon": "https://www.tabnine.com/favicon.ico"
+      "icon": "/brand-icons/tabnine-com.png"
     },
     {
       "url": "https://tongyi.aliyun.com/lingma",
@@ -1659,7 +1659,7 @@
         "AI",
         "编程"
       ],
-      "icon": "https://tongyi.aliyun.com/favicon.ico"
+      "icon": "/brand-icons/tongyi-aliyun-com.png"
     },
     {
       "url": "https://javascript.info",
@@ -1670,7 +1670,7 @@
         "前端",
         "JavaScript"
       ],
-      "icon": "https://javascript.info/favicon.ico"
+      "icon": "/brand-icons/javascript-info.png"
     },
     {
       "url": "https://es6.ruanyifeng.com",
@@ -1681,7 +1681,7 @@
         "前端",
         "ES6"
       ],
-      "icon": "https://es6.ruanyifeng.com/favicon.ico"
+      "icon": "/brand-icons/ruanyifeng-com.png"
     },
     {
       "url": "https://www.photopea.com",
@@ -1692,7 +1692,7 @@
         "设计",
         "修图"
       ],
-      "icon": "https://www.photopea.com/favicon.ico"
+      "icon": "/brand-icons/photopea.png"
     },
     {
       "url": "https://www.libreoffice.org",
@@ -1703,7 +1703,7 @@
         "办公",
         "开源"
       ],
-      "icon": "https://www.libreoffice.org/favicon.ico"
+      "icon": "/brand-icons/libreoffice-org.png"
     }
   ],
   "collections": [

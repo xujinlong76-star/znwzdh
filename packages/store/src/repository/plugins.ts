@@ -1534,6 +1534,46 @@ export async function installPlugin(
     applied.bundleItems = bundleItems;
   }
 
+  let wasActive = false;
+  let installedMeta = "";
+  const persistInstallState = async () => {
+    const now = Date.now();
+    const existingInstall = await getPluginInstall(repo, plugin.id, who);
+    wasActive = !!existingInstall && existingInstall.removedAt === null;
+    installedMeta = JSON.stringify({ ...applied, manifest: targetManifest });
+    if (existingInstall) {
+      await repo.run(
+        // 升级（removed_at 为 NULL 的活跃安装）不刷新 installed_at：它是
+        // trending 7 天窗口的计数依据，刷新等于把升级算成新安装刷榜；
+        // 卸载后重装（removed_at 非 NULL）才记新安装时间。
+        "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = CASE WHEN removed_at IS NULL THEN installed_at ELSE ? END, removed_at = NULL WHERE plugin_id = ? AND identity = ?",
+        [targetVersion, installedMeta, now, plugin.id, who],
+      );
+    } else {
+      await repo.run(
+        "INSERT INTO plugin_installs (plugin_id, identity, version, meta, installed_at, removed_at) VALUES (?,?,?,?,?,NULL)",
+        [plugin.id, who, targetVersion, installedMeta, now],
+      );
+    }
+    if (!wasActive) {
+      // 相对自增，不能写「读到的快照 + 1」：两个身份并发首装会各自读到同一个 N 再写回 N+1。
+      await repo.run("UPDATE plugins SET install_count = install_count + 1 WHERE id = ?", [plugin.id]);
+    }
+    await repo.audit({
+      actor: actor?.actor ?? who,
+      actorKind: actor?.actorKind ?? "identity",
+      action: "plugin.install",
+      target: slug,
+      diff: {
+        version: targetVersion,
+        sitesAdded: applied.sitesAdded,
+        sitesSkipped: applied.sitesSkipped,
+        categoriesCreated: applied.categoriesCreated,
+      },
+      ip: actor?.ip,
+    });
+  };
+
   if (targetManifest.kind === "site-pack") {
     const payload = targetManifest.payload as SitePackPayload;
     // A-2：selectedSites 一旦传了数组（含空数组）就按它过滤；只有省略
@@ -1541,6 +1581,7 @@ export async function installPlugin(
     const sitesToInstall = Array.isArray(options?.selectedSites)
       ? payload.sites.filter((s) => options!.selectedSites!.includes(s.url))
       : payload.sites;
+    // 站点写入、安装登记与 install_count 自增必须在同一事务内，防止中途失败留下孤儿站点。
     await repo.withTransaction(async () => {
       // 只认权威树：安装不再凭空造类目行。`plugin:*` 类目既是 106 个平铺根的成因，
       // 也是「卸载/启动清扫把新树叶子一起吃掉」的反噬入口——不造行，反噬路径自动消失。
@@ -1656,50 +1697,17 @@ export async function installPlugin(
       }
       if (gapTitles.size > 0) applied.categoryGaps = [...gapTitles.values()];
       if (parentMismatches.length > 0) applied.categoryParentMismatches = parentMismatches;
+      await persistInstallState();
+    });
+  } else {
+    if (targetManifest.kind === "search-pack") {
+      const payload = targetManifest.payload as SearchPackPayload;
+      applied.enginesAdded = Array.isArray(payload?.engines) ? payload.engines.length : 0;
+    }
+    await repo.withTransaction(async () => {
+      await persistInstallState();
     });
   }
-
-  if (targetManifest.kind === "search-pack") {
-    const payload = targetManifest.payload as SearchPackPayload;
-    applied.enginesAdded = Array.isArray(payload?.engines) ? payload.engines.length : 0;
-  }
-
-  const now = Date.now();
-  const existingInstall = await getPluginInstall(repo, plugin.id, who);
-  const wasActive = !!existingInstall && existingInstall.removedAt === null;
-  const meta = JSON.stringify({ ...applied, manifest: targetManifest });
-  if (existingInstall) {
-    await repo.run(
-      // 升级（removed_at 为 NULL 的活跃安装）不刷新 installed_at：它是
-      // trending 7 天窗口的计数依据，刷新等于把升级算成新安装刷榜；
-      // 卸载后重装（removed_at 非 NULL）才记新安装时间。
-      "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = CASE WHEN removed_at IS NULL THEN installed_at ELSE ? END, removed_at = NULL WHERE plugin_id = ? AND identity = ?",
-      [targetVersion, meta, now, plugin.id, who],
-    );
-  } else {
-    await repo.run(
-      "INSERT INTO plugin_installs (plugin_id, identity, version, meta, installed_at, removed_at) VALUES (?,?,?,?,?,NULL)",
-      [plugin.id, who, targetVersion, meta, now],
-    );
-  }
-  if (!wasActive) {
-    // 相对自增，不能写「读到的快照 + 1」：plugin 是函数开头读的、这行又在事务外，
-    // 两个身份并发首装会各自读到同一个 N 再写回 N+1，丢掉一次安装（星标计数早已是这种写法）。
-    await repo.run("UPDATE plugins SET install_count = install_count + 1 WHERE id = ?", [plugin.id]);
-  }
-  await repo.audit({
-    actor: actor?.actor ?? who,
-    actorKind: actor?.actorKind ?? "identity",
-    action: "plugin.install",
-    target: slug,
-    diff: {
-      version: targetVersion,
-      sitesAdded: applied.sitesAdded,
-      sitesSkipped: applied.sitesSkipped,
-      categoriesCreated: applied.categoriesCreated,
-    },
-    ip: actor?.ip,
-  });
   const refreshed = await getPluginBySlug(repo, slug);
   const install = await getPluginInstall(repo, plugin.id, who);
   if (!refreshed || !install) throw new Error("安装后无法读回插件状态");
@@ -1764,53 +1772,60 @@ export async function rollbackPlugin(
     throw new Error(`找不到版本 ${targetVersion} 的历史快照`);
   }
   const targetManifest = targetSnapshot.manifest;
+  // 先预检目标版本兼容性，绝不在校验失败前删除任何新版独有站点。
+  const compatError = checkPluginCompat(targetManifest);
+  if (compatError) throw new Error(compatError);
+
   let sitesRemoved = 0;
-  if (targetManifest.kind === "site-pack") {
-    // 当前已装版的清单：优先版本历史快照，其次安装记录 meta 里的清单
-    const fromSnapshot = await getPluginVersion(repo, plugin.id, fromVersion);
-    const fromManifest = fromSnapshot?.manifest ?? (await getPluginInstalledManifest(repo, plugin.id, who));
-    if (!fromManifest || fromManifest.kind !== "site-pack") {
-      throw new Error(`找不到已安装版本 v${fromVersion} 的清单快照，无法计算回滚差集`);
-    }
-    const targetUrls = new Set(
-      ((targetManifest.payload as SitePackPayload).sites ?? []).map((s) => siteUrlKey(s.url)),
-    );
-    const removedUrls = ((fromManifest.payload as SitePackPayload).sites ?? [])
-      .map((s) => s.url)
-      .filter((u) => !targetUrls.has(siteUrlKey(u)));
-    if (removedUrls.length > 0) {
-      const otherActiveInstalls = await repo.raw(
-        "SELECT 1 FROM plugin_installs WHERE plugin_id = ? AND identity != ? AND removed_at IS NULL LIMIT 1",
-        [plugin.id, who],
+  let installed!: PluginInstallResult;
+  await repo.withTransaction(async () => {
+    if (targetManifest.kind === "site-pack") {
+      // 当前已装版的清单：优先版本历史快照，其次安装记录 meta 里的清单
+      const fromSnapshot = await getPluginVersion(repo, plugin.id, fromVersion);
+      const fromManifest = fromSnapshot?.manifest ?? (await getPluginInstalledManifest(repo, plugin.id, who));
+      if (!fromManifest || fromManifest.kind !== "site-pack") {
+        throw new Error(`找不到已安装版本 v${fromVersion} 的清单快照，无法计算回滚差集`);
+      }
+      const targetUrls = new Set(
+        ((targetManifest.payload as SitePackPayload).sites ?? []).map((s) => siteUrlKey(s.url)),
       );
-      if (otherActiveInstalls.length > 0) {
-        throw new Error("有其他用户仍在使用新版，无法移除新版独有站点，回滚已取消（你的安装未改动）");
-      }
-      const removedKeys = new Set(removedUrls.map((u) => siteUrlKey(u)));
-      const rows = await repo.raw("SELECT id, url FROM sites WHERE source = ? AND deleted_at IS NULL", [
-        `plugin:${slug}`,
-      ]);
-      for (const row of rows) {
-        if (!removedKeys.has(siteUrlKey(String(row.url)))) continue;
-        await repo.deleteSite(String(row.id));
-        sitesRemoved++;
+      const removedUrls = ((fromManifest.payload as SitePackPayload).sites ?? [])
+        .map((s) => s.url)
+        .filter((u) => !targetUrls.has(siteUrlKey(u)));
+      if (removedUrls.length > 0) {
+        const otherActiveInstalls = await repo.raw(
+          "SELECT 1 FROM plugin_installs WHERE plugin_id = ? AND identity != ? AND removed_at IS NULL LIMIT 1",
+          [plugin.id, who],
+        );
+        if (otherActiveInstalls.length > 0) {
+          throw new Error("有其他用户仍在使用新版，无法移除新版独有站点，回滚已取消（你的安装未改动）");
+        }
+        const removedKeys = new Set(removedUrls.map((u) => siteUrlKey(u)));
+        const rows = await repo.raw("SELECT id, url FROM sites WHERE source = ? AND deleted_at IS NULL", [
+          `plugin:${slug}`,
+        ]);
+        for (const row of rows) {
+          if (!removedKeys.has(siteUrlKey(String(row.url)))) continue;
+          await repo.deleteSite(String(row.id));
+          sitesRemoved++;
+        }
       }
     }
-  }
-  const installed = await installPlugin(repo, slug, who, actor, { version: targetVersion });
-  await repo.audit({
-    actor: actor?.actor ?? who,
-    actorKind: actor?.actorKind ?? "identity",
-    action: "plugin.rollback",
-    target: slug,
-    diff: {
-      from: fromVersion,
-      to: targetVersion,
-      sitesRemoved,
-      sitesAdded: installed.applied.sitesAdded,
-      sitesSkipped: installed.applied.sitesSkipped,
-    },
-    ip: actor?.ip,
+    installed = await installPlugin(repo, slug, who, actor, { version: targetVersion });
+    await repo.audit({
+      actor: actor?.actor ?? who,
+      actorKind: actor?.actorKind ?? "identity",
+      action: "plugin.rollback",
+      target: slug,
+      diff: {
+        from: fromVersion,
+        to: targetVersion,
+        sitesRemoved,
+        sitesAdded: installed.applied.sitesAdded,
+        sitesSkipped: installed.applied.sitesSkipped,
+      },
+      ip: actor?.ip,
+    });
   });
   return { ...installed, rolledBackFrom: fromVersion, rolledBackTo: targetVersion, sitesRemoved };
 }
@@ -1832,71 +1847,74 @@ export async function uninstallPlugin(
   }
   let removedSites = 0;
   let removedCategories = 0;
-  // 组合包只解绑自身，不级联卸载成员，也不删除成员带来的站点/主题/预设。
-  if (options.removeSites && plugin.kind === "site-pack") {
-    // 检查是否有其他身份依然活跃安装此插件；若有，绝不可级联删除共享站点与分类！
-    const otherActiveInstalls = await repo.raw(
-      "SELECT 1 FROM plugin_installs WHERE plugin_id = ? AND identity != ? AND removed_at IS NULL LIMIT 1",
-      [plugin.id, who],
-    );
-    const hasOtherActiveInstalls = otherActiveInstalls.length > 0;
-
-    if (!hasOtherActiveInstalls) {
-      // 1. 只软删「来源仍是该插件」的站点（用户改过的来源已变，不会被误伤）；进回收站可恢复
-      const rows = await repo.raw("SELECT id FROM sites WHERE source = ? AND deleted_at IS NULL", [`plugin:${slug}`]);
-      for (const row of rows) {
-        await repo.deleteSite(String(row.id));
-        removedSites++;
-      }
-
-      // 2. 同步清理该插件创建的网址分类与子分类
-      const pluginCats = await repo.raw(
-        "SELECT id, parent_id FROM categories WHERE source = ?",
-        [`plugin:${slug}`]
+  // 软删站点/清理分类、标记 removed_at 与 install_count 递减必须同事务原子提交或回滚。
+  await repo.withTransaction(async () => {
+    // 组合包只解绑自身，不级联卸载成员，也不删除成员带来的站点/主题/预设。
+    if (options.removeSites && plugin.kind === "site-pack") {
+      // 检查是否有其他身份依然活跃安装此插件；若有，绝不可级联删除共享站点与分类！
+      const otherActiveInstalls = await repo.raw(
+        "SELECT 1 FROM plugin_installs WHERE plugin_id = ? AND identity != ? AND removed_at IS NULL LIMIT 1",
+        [plugin.id, who],
       );
-      // 子分类排在前面优先清理，避免外键或 anchor 约束问题
-      pluginCats.sort((a, b) => {
-        const aIsChild = a.parent_id ? 1 : 0;
-        const bIsChild = b.parent_id ? 1 : 0;
-        return bIsChild - aIsChild;
-      });
+      const hasOtherActiveInstalls = otherActiveInstalls.length > 0;
 
-      for (const cat of pluginCats) {
-        // 检查是否有非本插件来源的站点。回收站里的站点也算引用：直接 DELETE 分类
-        // 会在恢复站点时把它扔进「未分类」（schema 没有外键，甚至留下悬空 category_id）。
-        // 本插件来源的站点在上一步已软删、且用户明确要求 removeSites，不阻止清理。
-        const otherSites = await repo.raw(
-          "SELECT 1 AS ok FROM sites WHERE (category_id = ? OR sub_category_id = ?) AND source != ? LIMIT 1",
-          [cat.id, cat.id, `plugin:${slug}`],
+      if (!hasOtherActiveInstalls) {
+        // 1. 只软删「来源仍是该插件」的站点（用户改过的来源已变，不会被误伤）；进回收站可恢复
+        const rows = await repo.raw("SELECT id FROM sites WHERE source = ? AND deleted_at IS NULL", [`plugin:${slug}`]);
+        for (const row of rows) {
+          await repo.deleteSite(String(row.id));
+          removedSites++;
+        }
+
+        // 2. 同步清理该插件创建的网址分类与子分类
+        const pluginCats = await repo.raw(
+          "SELECT id, parent_id FROM categories WHERE source = ?",
+          [`plugin:${slug}`]
         );
-        if (otherSites.length > 0) {
-          // 用户数据（含回收站）仍引用该分类，保留并把 source 转为 api，避免误删
-          await repo.run("UPDATE categories SET source = 'api', updated_at = ? WHERE id = ?", [Date.now(), cat.id]);
-        } else {
-          // 只有本插件的站点引用，彻底删除分类
-          await repo.deleteCategory(String(cat.id));
-          removedCategories++;
+        // 子分类排在前面优先清理，避免外键或 anchor 约束问题
+        pluginCats.sort((a, b) => {
+          const aIsChild = a.parent_id ? 1 : 0;
+          const bIsChild = b.parent_id ? 1 : 0;
+          return bIsChild - aIsChild;
+        });
+
+        for (const cat of pluginCats) {
+          // 检查是否有非本插件来源的站点。回收站里的站点也算引用：直接 DELETE 分类
+          // 会在恢复站点时把它扔进「未分类」（schema 没有外键，甚至留下悬空 category_id）。
+          // 本插件来源的站点在上一步已软删、且用户明确要求 removeSites，不阻止清理。
+          const otherSites = await repo.raw(
+            "SELECT 1 AS ok FROM sites WHERE (category_id = ? OR sub_category_id = ?) AND source != ? LIMIT 1",
+            [cat.id, cat.id, `plugin:${slug}`],
+          );
+          if (otherSites.length > 0) {
+            // 用户数据（含回收站）仍引用该分类，保留并把 source 转为 api，避免误删
+            await repo.run("UPDATE categories SET source = 'api', updated_at = ? WHERE id = ?", [Date.now(), cat.id]);
+          } else {
+            // 只有本插件的站点引用，彻底删除分类
+            await repo.deleteCategory(String(cat.id));
+            removedCategories++;
+          }
         }
       }
     }
-  }
-  await repo.run("UPDATE plugin_installs SET removed_at = ? WHERE plugin_id = ? AND identity = ?", [
-    Date.now(),
-    plugin.id,
-    who,
-  ]);
-  // 同上：卸载与安装可能并发，用 SQL 内的条件递减代替「快照 - 1」，
-  // 既不会覆盖并发的自增，也不会因两次并发卸载把计数减成负数。
-  await repo.run("UPDATE plugins SET install_count = CASE WHEN install_count > 0 THEN install_count - 1 ELSE 0 END WHERE id = ?", [
-    plugin.id,
-  ]);
-  await repo.audit({
-    actor: actor?.actor ?? who,
-    actorKind: actor?.actorKind ?? "identity",
-    action: "plugin.uninstall",
-    target: slug,
-    diff: { version: install.version, removedSites, removedCategories },
-    ip: actor?.ip,
+    await repo.run("UPDATE plugin_installs SET removed_at = ? WHERE plugin_id = ? AND identity = ?", [
+      Date.now(),
+      plugin.id,
+      who,
+    ]);
+    // 同上：卸载与安装可能并发，用 SQL 内的条件递减代替「快照 - 1」，
+    // 既不会覆盖并发的自增，也不会因两次并发卸载把计数减成负数。
+    await repo.run("UPDATE plugins SET install_count = CASE WHEN install_count > 0 THEN install_count - 1 ELSE 0 END WHERE id = ?", [
+      plugin.id,
+    ]);
+    await repo.audit({
+      actor: actor?.actor ?? who,
+      actorKind: actor?.actorKind ?? "identity",
+      action: "plugin.uninstall",
+      target: slug,
+      diff: { version: install.version, removedSites, removedCategories },
+      ip: actor?.ip,
+    });
   });
   const refreshed = await getPluginBySlug(repo, slug);
   if (!refreshed) throw new Error("卸载后无法读回插件状态");

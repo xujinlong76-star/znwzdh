@@ -118,7 +118,29 @@ export function getActiveTheme(): ActiveThemeConfig | null {
   try {
     const raw = readRaw(THEME_STORAGE_KEY)
     if (!raw) return null
-    return JSON.parse(raw) as ActiveThemeConfig
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const rec = parsed as Record<string, unknown>
+    if (typeof rec.slug !== 'string' || !rec.slug.trim()) return null
+    if (typeof rec.name !== 'string') return null
+    if (typeof rec.appliedAt !== 'number' || !Number.isFinite(rec.appliedAt)) return null
+    let tokens: Record<string, string> | undefined
+    if (rec.tokens && typeof rec.tokens === 'object' && !Array.isArray(rec.tokens)) {
+      const cleaned: Record<string, string> = {}
+      for (const [k, v] of Object.entries(rec.tokens as Record<string, unknown>)) {
+        if (VALID_VARS_SET.has(k) && typeof v === 'string' && isValidThemeTokenValue(k, v)) {
+          cleaned[k] = v.trim()
+        }
+      }
+      if (Object.keys(cleaned).length > 0) tokens = cleaned
+    }
+    return {
+      slug: rec.slug.trim(),
+      name: rec.name,
+      appliedAt: rec.appliedAt,
+      ...(typeof rec.accent === 'string' ? { accent: rec.accent as ThemeAccent } : {}),
+      ...(tokens ? { tokens } : {}),
+    }
   } catch {
     return null
   }

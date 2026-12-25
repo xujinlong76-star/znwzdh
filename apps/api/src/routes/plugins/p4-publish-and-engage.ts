@@ -533,15 +533,19 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
             selectedSites,
           },
         );
-        // 新建站点进检索向量索引（失败只记 capabilities.notes，不影响安装结果）
+        // 新建站点进检索向量索引（失败只记日志，绝不影响已提交的安装结果）
         if (result.applied.createdSiteIds.length > 0) {
-          // 一次 IN 查询取回整批站点，避免逐条 getSite 的 N+1
-          const siteMap = await ctx.repo.getSitesByIds(result.applied.createdSiteIds);
-          const sites = result.applied.createdSiteIds
-            .map((id) => siteMap.get(id))
-            .filter((s): s is NonNullable<typeof s> => !!s)
-            .map((s) => ({ id: s.id, title: s.title, description: s.description ?? null, url: s.url }));
-          await indexSitesBatch(ctx, sites);
+          try {
+            // 一次 IN 查询取回整批站点，避免逐条 getSite 的 N+1
+            const siteMap = await ctx.repo.getSitesByIds(result.applied.createdSiteIds);
+            const sites = result.applied.createdSiteIds
+              .map((id) => siteMap.get(id))
+              .filter((s): s is NonNullable<typeof s> => !!s)
+              .map((s) => ({ id: s.id, title: s.title, description: s.description ?? null, url: s.url }));
+            await indexSitesBatch(ctx, sites);
+          } catch (indexErr) {
+            console.error("[plugins] install indexSitesBatch failed:", indexErr);
+          }
         }
         // 服务端漏斗：重复安装/升级不计入“新安装”，避免转化率虚高
         if (!result.alreadyInstalled) {
@@ -603,14 +607,18 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
             ip: req.ip,
           },
         );
-        // 回滚补回的站点进检索向量索引（失败不影响回滚结果）
+        // 回滚补回的站点进检索向量索引（失败只记日志，绝不影响已提交的回滚结果）
         if (result.applied.createdSiteIds.length > 0) {
-          const siteMap = await ctx.repo.getSitesByIds(result.applied.createdSiteIds);
-          const sites = result.applied.createdSiteIds
-            .map((id) => siteMap.get(id))
-            .filter((s): s is NonNullable<typeof s> => !!s)
-            .map((s) => ({ id: s.id, title: s.title, description: s.description ?? null, url: s.url }));
-          await indexSitesBatch(ctx, sites);
+          try {
+            const siteMap = await ctx.repo.getSitesByIds(result.applied.createdSiteIds);
+            const sites = result.applied.createdSiteIds
+              .map((id) => siteMap.get(id))
+              .filter((s): s is NonNullable<typeof s> => !!s)
+              .map((s) => ({ id: s.id, title: s.title, description: s.description ?? null, url: s.url }));
+            await indexSitesBatch(ctx, sites);
+          } catch (indexErr) {
+            console.error("[plugins] rollback indexSitesBatch failed:", indexErr);
+          }
         }
         void ctx.repo.recordEvent("plugin_rollback", {
           identity: who,

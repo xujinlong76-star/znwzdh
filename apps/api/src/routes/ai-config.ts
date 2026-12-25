@@ -871,8 +871,16 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           timeoutMs: body.data.thinking ? 90_000 : 45_000,
         });
 
-        const rawManifest =
-          parsed.manifest && typeof parsed.manifest === "object" ? parsed.manifest : parsed;
+        const candidateManifest = parsed.manifest !== undefined ? parsed.manifest : parsed;
+        if (!candidateManifest || typeof candidateManifest !== "object" || Array.isArray(candidateManifest)) {
+          return sendError(
+            reply,
+            400,
+            undefined,
+            "模型返回的插件清单不是有效对象，请重试或调整提示词",
+          );
+        }
+        const rawManifest = candidateManifest as Record<string, unknown>;
 
         // 基础自愈与默认字段修补
         rawManifest.manifestVersion = 1;
@@ -892,28 +900,40 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           rawManifest.license = "MIT";
         }
 
-        // 针对 site-pack URL 自动修补协议
-        if (rawManifest.kind === "site-pack" && rawManifest.payload?.sites && Array.isArray(rawManifest.payload.sites)) {
-          for (const s of rawManifest.payload.sites) {
-            if (s && typeof s.url === "string") {
-              const u = s.url.trim();
-              if (!u.startsWith("http://") && !u.startsWith("https://")) {
-                s.url = `https://${u}`;
+        const payloadObj =
+          rawManifest.payload && typeof rawManifest.payload === "object" && !Array.isArray(rawManifest.payload)
+            ? (rawManifest.payload as Record<string, unknown>)
+            : null;
+
+        // 针对 site-pack URL 仅给无协议前缀的裸域名补 https://（严禁把 javascript:/data: 等伪协议改写成 https://）
+        if (rawManifest.kind === "site-pack" && Array.isArray(payloadObj?.sites)) {
+          for (const rawSite of payloadObj.sites) {
+            if (rawSite && typeof rawSite === "object" && !Array.isArray(rawSite)) {
+              const s = rawSite as Record<string, unknown>;
+              if (typeof s.url === "string") {
+                const u = s.url.trim();
+                if (u && !u.startsWith("//") && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(u)) {
+                  s.url = `https://${u}`;
+                }
               }
             }
           }
         }
 
-        // 针对 search-pack 自动修补 {q} 与前缀 !
-        if (rawManifest.kind === "search-pack" && rawManifest.payload?.engines && Array.isArray(rawManifest.payload.engines)) {
-          for (let idx = 0; idx < rawManifest.payload.engines.length; idx++) {
-            const e = rawManifest.payload.engines[idx];
-            if (e && typeof e === "object") {
+        // 针对 search-pack 自动修补 {q} 与前缀 !（仅对 http(s) URL 追加 {q}，防止污染伪协议）
+        if (rawManifest.kind === "search-pack" && Array.isArray(payloadObj?.engines)) {
+          for (let idx = 0; idx < payloadObj.engines.length; idx++) {
+            const rawEngine = payloadObj.engines[idx];
+            if (rawEngine && typeof rawEngine === "object" && !Array.isArray(rawEngine)) {
+              const e = rawEngine as Record<string, unknown>;
               if (typeof e.prefix === "string" && !e.prefix.startsWith("!")) {
                 e.prefix = `!${e.prefix.replace(/[^a-zA-Z0-9_-]/g, "") || `s${idx + 1}`}`;
               }
-              if (typeof e.searchUrl === "string" && !e.searchUrl.includes("{q}")) {
-                e.searchUrl = e.searchUrl.includes("?") ? `${e.searchUrl}&q={q}` : `${e.searchUrl}?q={q}`;
+              if (typeof e.searchUrl === "string") {
+                const su = e.searchUrl.trim();
+                if (/^https?:\/\//i.test(su) && !su.includes("{q}")) {
+                  e.searchUrl = su.includes("?") ? `${su}&q={q}` : `${su}?q={q}`;
+                }
               }
             }
           }

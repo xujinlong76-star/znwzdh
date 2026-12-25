@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { migrateColumns, migrateSiteSlugs, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
+import { migrateColumns, migrateSiteSlugs, migrateWorkspaceBlobs, migrateDbOnlyPerformanceIndexes, cleanupOrphanPluginCategories } from "./migrate.ts";
 import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
 import { JOBS_TABLE_DDL_PG, JOBS_TABLE_DDL_SQLITE } from "./jobs-schema.ts";
 import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin-taps-schema.ts";
@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 CREATE INDEX IF NOT EXISTS categories_anchor_idx ON categories(anchor);
 CREATE INDEX IF NOT EXISTS categories_parent_idx ON categories(parent_id);
+-- 分类排序复合索引（2026-12-25 W954 补登记；原仅存在于存量库，新库缺失）
+CREATE INDEX IF NOT EXISTS idx_categories_parent_sort ON categories(parent_id, sort);
 CREATE UNIQUE INDEX IF NOT EXISTS categories_slug_idx ON categories(slug) WHERE slug IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS sites (
@@ -130,6 +132,8 @@ CREATE TABLE IF NOT EXISTS sites (
 -- 注意：sites 的 url 唯一索引（部分索引 WHERE deleted_at IS NULL）不在此处创建——
 -- 旧库还没有 deleted_at 列，DDL 会失败。由 migrateSiteIndexes 在列迁移后创建。
 CREATE INDEX IF NOT EXISTS sites_category_idx ON sites(category_id);
+-- 分类+状态复合索引（2026-12-25 W954 补登记；Q02/Q06 在统计刷新后选此索引）
+CREATE INDEX IF NOT EXISTS idx_sites_cat_status ON sites(category_id, status);
 CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id);
 CREATE INDEX IF NOT EXISTS sites_status_idx ON sites(status);
 CREATE INDEX IF NOT EXISTS sites_pinyin_full_idx ON sites(pinyin_full);
@@ -1047,6 +1051,8 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 CREATE INDEX IF NOT EXISTS categories_anchor_idx ON categories(anchor);
 CREATE INDEX IF NOT EXISTS categories_parent_idx ON categories(parent_id);
+-- 分类排序复合索引（2026-12-25 W954 补登记，与 DDL_SQLITE 对齐）
+CREATE INDEX IF NOT EXISTS idx_categories_parent_sort ON categories(parent_id, sort);
 CREATE UNIQUE INDEX IF NOT EXISTS categories_slug_idx ON categories(slug) WHERE slug IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS sites (
@@ -1094,6 +1100,8 @@ CREATE TABLE IF NOT EXISTS sites (
 -- 注意：sites 的 url 唯一索引（部分索引 WHERE deleted_at IS NULL）不在此处创建——
 -- 旧库还没有 deleted_at 列，DDL 会失败。由 migrateSiteIndexes 在列迁移后创建。
 CREATE INDEX IF NOT EXISTS sites_category_idx ON sites(category_id);
+-- 分类+状态复合索引（2026-12-25 W954 补登记，与 DDL_SQLITE 对齐）
+CREATE INDEX IF NOT EXISTS idx_sites_cat_status ON sites(category_id, status);
 CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id);
 CREATE INDEX IF NOT EXISTS sites_status_idx ON sites(status);
 CREATE INDEX IF NOT EXISTS sites_pinyin_full_idx ON sites(pinyin_full);
@@ -2009,6 +2017,9 @@ export async function openDb(config: {
     // 顺序不能反：存量重复会让 CREATE UNIQUE INDEX 失败，而那里是逐语句 try/catch，
     // 失败等于静默跳过索引 —— 看起来迁移成功，实际约束从未生效。
     await runVersionedMigrations(db);
+    // 存量库补建 3 条 DB 独有性能索引（含依赖新列的 idx_sites_browse_covering，
+    // 不能在 DDL 阶段建——旧库缺 deleted_at/popularity_score 列会整段 exec 失败）。
+    await migrateDbOnlyPerformanceIndexes(db);
     // slug 空缺补齐（2026-12-24）：不走 createSite 的插入路径（快照/插件包/直插）
     // 留下的 NULL 行在此补齐；无待补行时一条查询返回。只补 NULL、永不重写。
     await migrateSiteSlugs(db);
@@ -2078,6 +2089,7 @@ export async function openDb(config: {
 
   // 同 sqlite 分支：dedupe 必须早于 users_email_unique_idx 的创建（在 migrateSiteIndexes 内）。
   await runVersionedMigrations(db);
+  await migrateDbOnlyPerformanceIndexes(db);
   await migrateSiteSlugs(db);
   await migrateWorkspaceBlobs(db);
 

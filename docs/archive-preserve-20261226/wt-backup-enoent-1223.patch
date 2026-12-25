@@ -1,0 +1,1088 @@
+From 6f0a98b41089245dcd1c44c8e26e1920a146b420 Mon Sep 17 00:00:00 2001
+From: Muse <muse@local>
+Date: Tue, 22 Dec 2026 16:21:16 +0000
+Subject: [PATCH] =?UTF-8?q?fix(backup):=20=E5=8C=BA=E5=88=86=20ENOENT=20?=
+ =?UTF-8?q?=E7=9C=9F=E4=B8=8D=E5=AD=98=E5=9C=A8=E4=B8=8E=20EACCES/EIO=20?=
+ =?UTF-8?q?=E6=9C=AA=E6=A0=B8=E5=AE=9E?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+清单/逻辑包/暂存/轮换/启动换文件统一四态：不可核实不报不存在不报已验证、不能暂存恢复或轮换删除；管理员清单保留较旧已验证备份，登记时间不当验证成功。回归 backup-unverified-enoent 10/10（旧红 9 失败）。手工门禁：相关备份测试 62/62、eslint 源文件、check-generated-all、check-import-boundaries、check-rest-contract-coverage 均过；typecheck 基底 store/events.ts TS2532 既有失败（未触碰文件）。未推送未合并未部署，Windows 临时 worktree 验收待核实。
+---
+ apps/api/src/context.ts                       |   2 +
+ apps/api/src/jobs.ts                          |  35 +-
+ .../src/jobs/tasks/scheduled-backup.task.ts   | 398 ++++++++++++++----
+ apps/api/src/routes/backup.ts                 |   3 +-
+ .../api/test/backup-unverified-enoent.test.ts | 344 +++++++++++++++
+ 5 files changed, 702 insertions(+), 80 deletions(-)
+ create mode 100644 apps/api/test/backup-unverified-enoent.test.ts
+
+diff --git a/apps/api/src/context.ts b/apps/api/src/context.ts
+index 516c8343bc..7abbc866f9 100644
+--- a/apps/api/src/context.ts
++++ b/apps/api/src/context.ts
+@@ -85,6 +85,8 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
+       notes.push(`已应用物理恢复暂存：来源 ${restored.sourceFile ?? "?"}，旧库留底 ${restored.previousDb ?? "（无旧库）"}`);
+     } else if (restored.rejected) {
+       notes.push(`物理恢复暂存被拒绝：${restored.reason ?? "未知原因"}（已以当前库启动）`);
++    } else if (restored.unverified) {
++      notes.push(`物理恢复暂存未核实：${restored.reason ?? "未知原因"}（已以当前库启动，暂存件保留待重试）`);
+     }
+   }
+   const db = await openDb({
+diff --git a/apps/api/src/jobs.ts b/apps/api/src/jobs.ts
+index 8206958276..f78342e8c5 100644
+--- a/apps/api/src/jobs.ts
++++ b/apps/api/src/jobs.ts
+@@ -26,7 +26,7 @@ import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation
+ import { runPluginAuditJob } from "./audit-queue-service.ts";
+ import { runCrawlFetch } from "./jobs/tasks/crawl-fetch.task.ts";
+ import { runTapSyncJob } from "./tap-sync-service.ts";import { clearActiveJobRunner, registerActiveJobRunner } from "./jobs/active-runner.ts";
+-import { runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
++import { classifyBackupFsError, runScheduledBackup, type ScheduledBackupPayload } from "./jobs/tasks/scheduled-backup.task.ts";
+ import { runSiteSelfHealingTask } from "./jobs/tasks/site-self-healing.task.ts";
+ import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.task.ts";
+ import { scrubAuditDiffsOnce } from "./jobs/tasks/audit-scrub.task.ts";
+@@ -2154,10 +2154,18 @@ export class JobRunner {
+     // 只读 staging 目录内的文件：入队来源不止端点，payload 里的路径不可信。
+     // 校验放在 try 外，越界路径要报自己的错，不能被当成「文件已被清理」。
+     const stagingFile = assertRestoreStagingPath(stagingPath);
+-    const stagingInfo = await stat(stagingFile).catch(() => {
+-      // 可选读取：读不到按缺省值处理，调用方已处理空值。
+-      return null;
+-    });
++    let stagingInfo: Awaited<ReturnType<typeof stat>> | null = null;
++    try {
++      stagingInfo = await stat(stagingFile);
++    } catch (err) {
++      if (classifyBackupFsError(err) !== "missing") {
++        // EACCES/EIO 未核实：不报「已被清理」，任务失败待重试，零写入
++        throw new Error(
++          `读取恢复 staging 未核实（${String((err as { code?: unknown })?.code ?? "UNKNOWN")}），未执行任何写入`,
++        );
++      }
++      // ENOENT 真不存在：落到下面 readFile 给出统一的缺失失败
++    }
+     if (stagingInfo && stagingInfo.size > RESTORE_STAGING_MAX_BYTES) {
+       throw new Error(
+         `backup_restore staging 文件超过上限（${stagingInfo.size} > ${RESTORE_STAGING_MAX_BYTES} 字节），拒绝读取`,
+@@ -2165,11 +2173,22 @@ export class JobRunner {
+     }
+ 
+     let plan: StagedPlan;
++    let stagingRaw: string;
+     try {
+-      plan = JSON.parse(await readFile(stagingFile, "utf8")) as StagedPlan;
++      stagingRaw = await readFile(stagingFile, "utf8");
+     } catch (err) {
+-      // 文件不在 = 已被处理过或过期清理；明确失败，不要当成功（否则 status 会谎报完成）
+-      throw new Error("读取恢复 staging 失败（可能已被处理或过期）：" + String((err as Error)?.message ?? "unknown"));
++      // ENOENT=已被处理或过期清理；EACCES/EIO=未核实。两者都明确失败、零写入，
++      // 不要当成功（否则 status 会谎报完成），也不要把未核实报成不存在。
++      throw new Error(
++        classifyBackupFsError(err) === "missing"
++          ? "读取恢复 staging 失败（文件不存在，可能已被处理或过期）"
++          : `读取恢复 staging 未核实（${String((err as { code?: unknown })?.code ?? "UNKNOWN")}），未执行任何写入`,
++      );
++    }
++    try {
++      plan = JSON.parse(stagingRaw) as StagedPlan;
++    } catch {
++      throw new Error("读取恢复 staging 失败（计划不可解析），未执行任何写入");
+     }
+ 
+     const categories = plan.categories ?? [];
+diff --git a/apps/api/src/jobs/tasks/scheduled-backup.task.ts b/apps/api/src/jobs/tasks/scheduled-backup.task.ts
+index a090d9e737..745106d643 100644
+--- a/apps/api/src/jobs/tasks/scheduled-backup.task.ts
++++ b/apps/api/src/jobs/tasks/scheduled-backup.task.ts
+@@ -36,7 +36,7 @@
+  */
+ import { spawn } from "node:child_process";
+ import { createHash, createHmac } from "node:crypto";
+-import { createReadStream, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
++import { createReadStream, existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+ import { basename, dirname, join } from "node:path";
+ import { buildColdBackupPayload } from "@navhub/core";
+@@ -128,6 +128,41 @@ const LOGICAL_MANIFEST_SUFFIX = ".logical-manifest.json";
+ /** 残留 .tmp 超过此时长才清理（给并发/崩溃恢复留窗口） */
+ const STALE_TMP_MS = 24 * 3600_000;
+ 
++/**
++ * 备份核实四态。`missing` 只认 ENOENT（真不存在）；EACCES/EIO/EPERM 等
++ * 一律 `unverified`（这次没测准 ≠ 文件没了，更 ≠ 已验证）。
++ * 不可核实条目：清单如实标注、不得暂存恢复、不得轮换删除。
++ */
++export type BackupVerifyState = "verified" | "missing" | "mismatch" | "unverified";
++
++/** 文件系统错误分类：只有 ENOENT 是真不存在，其余（含无 code）未核实。 */
++export function classifyBackupFsError(err: unknown): "missing" | "unverified" {
++  return (err as { code?: unknown })?.code === "ENOENT" ? "missing" : "unverified";
++}
++
++function fsErrorCode(err: unknown): string {
++  const code = (err as { code?: unknown })?.code;
++  return typeof code === "string" && code ? code : "UNKNOWN";
++}
++
++function unverifiedReason(what: string, err: unknown): string {
++  return `${what}未核实（${fsErrorCode(err)}，无法确认存在与完整性，已按未验证处理）`;
++}
++
++/**
++ * 占名探测：ENOENT 才算空位；EACCES/EIO 时抛未核实中止，
++ * 绝不把「测不到」当「不存在」去覆盖可能已有的备份/留底。
++ */
++async function pathOccupied(path: string): Promise<boolean> {
++  try {
++    await stat(path);
++    return true;
++  } catch (err) {
++    if (classifyBackupFsError(err) === "missing") return false;
++    throw new Error(unverifiedReason(`目标路径 ${path} `, err));
++  }
++}
++
+ export function resolveBackupDir(ctx: AppContext, payload: ScheduledBackupPayload = {}): string {
+   if (payload.dir) return payload.dir;
+   if (ctx.config.backup.dir) return ctx.config.backup.dir;
+@@ -195,23 +230,51 @@ export function planRetention(
+   };
+ }
+ 
+-/** 读备份目录全部 manifest；不可解析的记 warning 且不进清单（其文件永不自动删）。 */
++/**
++ * 读备份目录全部 manifest；不可解析/不可读的记 warning 且不进清单
++ * （其文件永不自动删）。目录本身三态可区分：空目录 ok、ENOENT missing、
++ * 其余（EACCES/EIO/ENOTDIR…）unverified——不可读不许冒充「没有备份」。
++ */
+ export async function listBackupManifests(
+   dir: string,
+-): Promise<{ manifests: BackupManifest[]; warnings: string[] }> {
++): Promise<{
++  manifests: BackupManifest[];
++  warnings: string[];
++  directoryState: "ok" | "missing" | "unverified";
++}> {
+   const warnings: string[] = [];
+   let names: string[];
+   try {
+     names = await readdir(dir);
+-  } catch {
+-    return { manifests: [], warnings };
++  } catch (err) {
++    if (classifyBackupFsError(err) === "missing") {
++      return { manifests: [], warnings, directoryState: "missing" };
++    }
++    warnings.push(`备份目录${unverifiedReason("读取", err)}（清单未确认，文件保留不删）`);
++    return { manifests: [], warnings, directoryState: "unverified" };
+   }
+   const manifests: BackupManifest[] = [];
+   for (const name of names.filter((n) => n.endsWith(MANIFEST_SUFFIX)).sort()) {
++    let raw: string;
++    try {
++      raw = await readFile(join(dir, name), "utf8");
++    } catch (err) {
++      warnings.push(
++        classifyBackupFsError(err) === "missing"
++          ? `manifest 不存在（读取时已消失），已跳过：${name}`
++          : `manifest ${unverifiedReason("读取", err)}，已跳过（文件保留不删）：${name}`,
++      );
++      continue;
++    }
+     try {
+-      const raw = await readFile(join(dir, name), "utf8");
+       const parsed = JSON.parse(raw) as BackupManifest;
+-      if (parsed?.version !== 1 || typeof parsed.file !== "string" || typeof parsed.sha256 !== "string") {
++      if (
++        parsed?.version !== 1 ||
++        typeof parsed.file !== "string" ||
++        typeof parsed.sha256 !== "string" ||
++        typeof parsed.createdAt !== "number" ||
++        !Number.isFinite(parsed.createdAt)
++      ) {
+         warnings.push(`manifest 形状不合法，已跳过（文件保留不删）：${name}`);
+         continue;
+       }
+@@ -221,25 +284,40 @@ export async function listBackupManifests(
+     }
+   }
+   manifests.sort((a, b) => b.createdAt - a.createdAt);
+-  return { manifests, warnings };
++  return { manifests, warnings, directoryState: "ok" };
+ }
+ 
+-/** 校验一份备份文件与 manifest 是否一致（存在性 + sha256 实算）。 */
++/** 校验一份备份文件与 manifest 是否一致（存在性 + sha256 实算，四态）。 */
+ export async function verifyBackupFile(
+   dir: string,
+   manifest: BackupManifest,
+-): Promise<{ ok: boolean; reason?: string; sha256?: string }> {
++): Promise<{ ok: boolean; state: BackupVerifyState; reason?: string; sha256?: string; errorCode?: string }> {
+   const path = join(dir, manifest.file);
+   try {
+     await stat(path);
+-  } catch {
+-    return { ok: false, reason: "备份文件不存在" };
++  } catch (err) {
++    return classifyBackupFsError(err) === "missing"
++      ? { ok: false, state: "missing", reason: "备份文件不存在", errorCode: fsErrorCode(err) }
++      : { ok: false, state: "unverified", reason: unverifiedReason("备份文件", err), errorCode: fsErrorCode(err) };
++  }
++  let actual: string;
++  try {
++    actual = await sha256File(path);
++  } catch (err) {
++    // stat 成功、读取失败（EIO/EACCES/EISDIR…）：未核实，不报不存在、不报已验证
++    return classifyBackupFsError(err) === "missing"
++      ? { ok: false, state: "missing", reason: "备份文件不存在", errorCode: fsErrorCode(err) }
++      : { ok: false, state: "unverified", reason: unverifiedReason("备份文件读取", err), errorCode: fsErrorCode(err) };
+   }
+-  const actual = await sha256File(path);
+   if (actual !== manifest.sha256) {
+-    return { ok: false, reason: `sha256 不符（清单 ${manifest.sha256.slice(0, 12)}… ≠ 实算 ${actual.slice(0, 12)}…）`, sha256: actual };
++    return {
++      ok: false,
++      state: "mismatch",
++      reason: `sha256 不符（清单 ${manifest.sha256.slice(0, 12)}… ≠ 实算 ${actual.slice(0, 12)}…）`,
++      sha256: actual,
++    };
+   }
+-  return { ok: true, sha256: actual };
++  return { ok: true, state: "verified", sha256: actual };
+ }
+ 
+ /** 规范化 JSON：键排序稳定序列化，载荷哈希的唯一口径（与线A 信封规格对齐）。 */
+@@ -288,21 +366,45 @@ export async function buildLogicalEnvelope(ctx: AppContext, now: number): Promis
+   return JSON.stringify(envelope, null, 2) + "\n";
+ }
+ 
+-/** 读逻辑 manifest；缺失/不可解析返回 null（调用方按「不可校验」保守处理）。 */
+-export async function readLogicalManifest(
++export interface LogicalManifestRead {
++  manifest: LogicalBackupManifest | null;
++  /** ok=读到；missing=ENOENT 真缺失；invalid=不可解析/形状不合；unverified=EACCES/EIO 等未核实 */
++  state: "ok" | "missing" | "invalid" | "unverified";
++  reason?: string;
++}
++
++/** 读逻辑 manifest（四态）：真缺失与读取未核实必须分开，后者不许凭信封自洽冒充已验证。 */
++export async function readLogicalManifestResult(
+   dir: string,
+   logicalFile: string,
+-): Promise<LogicalBackupManifest | null> {
++): Promise<LogicalManifestRead> {
++  let raw: string;
++  try {
++    raw = await readFile(join(dir, `${logicalFile}${LOGICAL_MANIFEST_SUFFIX}`), "utf8");
++  } catch (err) {
++    return classifyBackupFsError(err) === "missing"
++      ? { manifest: null, state: "missing", reason: "逻辑 manifest 不存在" }
++      : { manifest: null, state: "unverified", reason: unverifiedReason("逻辑 manifest 读取", err) };
++  }
+   try {
+-    const raw = await readFile(join(dir, `${logicalFile}${LOGICAL_MANIFEST_SUFFIX}`), "utf8");
+     const parsed = JSON.parse(raw) as LogicalBackupManifest;
+-    if (parsed?.version !== 1 || parsed.kind !== "logical" || parsed.file !== logicalFile) return null;
+-    return parsed;
++    if (parsed?.version !== 1 || parsed.kind !== "logical" || parsed.file !== logicalFile) {
++      return { manifest: null, state: "invalid", reason: "逻辑 manifest 形状不合法" };
++    }
++    return { manifest: parsed, state: "ok" };
+   } catch {
+-    return null;
++    return { manifest: null, state: "invalid", reason: "逻辑 manifest 不可解析" };
+   }
+ }
+ 
++/** 读逻辑 manifest；缺失/不可解析/未核实返回 null（调用方按「不可校验」保守处理）。 */
++export async function readLogicalManifest(
++  dir: string,
++  logicalFile: string,
++): Promise<LogicalBackupManifest | null> {
++  return (await readLogicalManifestResult(dir, logicalFile)).manifest;
++}
++
+ /**
+  * 校验逻辑冷备：文件存在 → 文件 sha256 与逻辑 manifest 一致 → 信封结构 →
+  * payloadSha256 复算一致 → counts 与载荷数组一致。任一环失败判红并给原因。
+@@ -311,41 +413,68 @@ export async function readLogicalManifest(
+ export async function verifyLogicalPackage(
+   dir: string,
+   logicalFile: string,
+-): Promise<{ ok: boolean; reason?: string; counts?: { categories: number; sites: number } }> {
++): Promise<{
++  ok: boolean;
++  state: BackupVerifyState;
++  reason?: string;
++  counts?: { categories: number; sites: number };
++  errorCode?: string;
++}> {
+   const path = join(dir, logicalFile);
+   try {
+     await stat(path);
+-  } catch {
+-    return { ok: false, reason: "逻辑包文件不存在" };
++  } catch (err) {
++    return classifyBackupFsError(err) === "missing"
++      ? { ok: false, state: "missing", reason: "逻辑包文件不存在", errorCode: fsErrorCode(err) }
++      : { ok: false, state: "unverified", reason: unverifiedReason("逻辑包文件", err), errorCode: fsErrorCode(err) };
+   }
+-  const manifest = await readLogicalManifest(dir, logicalFile);
++  const manifestRead = await readLogicalManifestResult(dir, logicalFile);
++  if (manifestRead.state === "unverified") {
++    return { ok: false, state: "unverified", reason: manifestRead.reason };
++  }
++  const manifest = manifestRead.manifest;
+   if (manifest) {
+-    const actual = await sha256File(path);
++    let actual: string;
++    try {
++      actual = await sha256File(path);
++    } catch (err) {
++      return classifyBackupFsError(err) === "missing"
++        ? { ok: false, state: "missing", reason: "逻辑包文件不存在", errorCode: fsErrorCode(err) }
++        : { ok: false, state: "unverified", reason: unverifiedReason("逻辑包读取", err), errorCode: fsErrorCode(err) };
++    }
+     if (actual !== manifest.sha256) {
+-      return { ok: false, reason: `逻辑包 sha256 不符（清单 ${manifest.sha256.slice(0, 12)}… ≠ 实算 ${actual.slice(0, 12)}…）` };
++      return { ok: false, state: "mismatch", reason: `逻辑包 sha256 不符（清单 ${manifest.sha256.slice(0, 12)}… ≠ 实算 ${actual.slice(0, 12)}…）` };
+     }
+   }
++  let raw: string;
++  try {
++    raw = await readFile(path, "utf8");
++  } catch (err) {
++    return classifyBackupFsError(err) === "missing"
++      ? { ok: false, state: "missing", reason: "逻辑包文件不存在", errorCode: fsErrorCode(err) }
++      : { ok: false, state: "unverified", reason: unverifiedReason("逻辑包读取", err), errorCode: fsErrorCode(err) };
++  }
+   let envelope: LogicalEnvelope;
+   try {
+-    envelope = JSON.parse(await readFile(path, "utf8")) as LogicalEnvelope;
++    envelope = JSON.parse(raw) as LogicalEnvelope;
+   } catch {
+-    return { ok: false, reason: "逻辑包不可解析" };
++    return { ok: false, state: "mismatch", reason: "逻辑包不可解析" };
+   }
+   if (envelope?.schemaVersion !== 2 || !envelope.payload || !Array.isArray(envelope.payload.categories) || !Array.isArray(envelope.payload.sites)) {
+-    return { ok: false, reason: "逻辑包信封结构不合法" };
++    return { ok: false, state: "mismatch", reason: "逻辑包信封结构不合法" };
+   }
+   const payloadHash = createHash("sha256").update(stableStringify(envelope.payload)).digest("hex");
+   if (payloadHash !== envelope.payloadSha256) {
+-    return { ok: false, reason: "逻辑包载荷哈希不符（内容已被篡改或损坏）" };
++    return { ok: false, state: "mismatch", reason: "逻辑包载荷哈希不符（内容已被篡改或损坏）" };
+   }
+   const counts = { categories: envelope.payload.categories.length, sites: envelope.payload.sites.length };
+   if (envelope.counts?.categories !== counts.categories || envelope.counts?.sites !== counts.sites) {
+-    return { ok: false, reason: `逻辑包 counts 不一致（头 ${envelope.counts?.categories}/${envelope.counts?.sites} ≠ 载荷 ${counts.categories}/${counts.sites}）` };
++    return { ok: false, state: "mismatch", reason: `逻辑包 counts 不一致（头 ${envelope.counts?.categories}/${envelope.counts?.sites} ≠ 载荷 ${counts.categories}/${counts.sites}）` };
+   }
+   if (manifest && manifest.payloadSha256 !== envelope.payloadSha256) {
+-    return { ok: false, reason: "逻辑包清单与信封载荷哈希不一致" };
++    return { ok: false, state: "mismatch", reason: "逻辑包清单与信封载荷哈希不一致" };
+   }
+-  return { ok: true, counts };
++  return { ok: true, state: "verified", counts };
+ }
+ 
+ function runCommand(
+@@ -442,7 +571,7 @@ export async function runScheduledBackup(
+   const baseFile = backupFileName(now, dialect);
+   // 同秒两次备份（手动触发撞上定时）不得互相覆盖：目标已存在则加序号后缀。
+   let file = baseFile;
+-  for (let n = 2; await stat(join(dir, file)).then(() => true, () => false); n++) {
++  for (let n = 2; await pathOccupied(join(dir, file)); n++) {
+     file = baseFile.replace(/(\.[^.]+)$/, `-${n}$1`);
+   }
+   const stem = file.replace(/\.[^.]+$/, "");
+@@ -579,9 +708,9 @@ export async function runScheduledBackup(
+       continue;
+     }
+     if (m.logicalFile) {
+-      const logicalManifest = await readLogicalManifest(dir, m.logicalFile);
+-      if (!logicalManifest) {
+-        warnings.push(`保留策略跳过删除（逻辑 manifest 缺失或不可解析，整对保留）：${m.file}`);
++      const logicalManifest = await readLogicalManifestResult(dir, m.logicalFile);
++      if (!logicalManifest.manifest) {
++        warnings.push(`保留策略跳过删除（${logicalManifest.reason}，整对保留）：${m.file}`);
+         continue;
+       }
+       const logicalVerified = await verifyLogicalPackage(dir, m.logicalFile);
+@@ -589,18 +718,26 @@ export async function runScheduledBackup(
+         warnings.push(`保留策略跳过删除（${logicalVerified.reason}，整对保留）：${m.file}`);
+         continue;
+       }
+-      await rm(join(dir, m.logicalFile), { force: true });
+-      await rm(join(dir, `${m.logicalFile}${LOGICAL_MANIFEST_SUFFIX}`), { force: true });
+     }
+-    await rm(join(dir, m.file), { force: true });
+-    await rm(join(dir, `${m.file}${MANIFEST_SUFFIX}`), { force: true });
++    try {
++      if (m.logicalFile) {
++        await rm(join(dir, m.logicalFile), { force: true });
++        await rm(join(dir, `${m.logicalFile}${LOGICAL_MANIFEST_SUFFIX}`), { force: true });
++      }
++      await rm(join(dir, m.file), { force: true });
++      await rm(join(dir, `${m.file}${MANIFEST_SUFFIX}`), { force: true });
++    } catch (err) {
++      // 删除本身 IO 失败：不计数、不中断整轮；残留下一轮按未核实/缺失口径再判
++      warnings.push(`保留策略删除未完成（${unverifiedReason("删除", err)}）：${m.file}`);
++      continue;
++    }
+     pruned.push(m.file);
+   }
+   // 过期残留 .tmp（崩溃遗留）：超过 24h 才清，不碰在途写入
+   for (const name of await readdir(dir).catch(() => [] as string[])) {
+     if (!name.endsWith(".tmp")) continue;
+     const st = await stat(join(dir, name)).catch(() => {
+-      // 单个残留 stat 失败按不存在处理：跳过它，不中断其余残留清理
++      // 单个残留 stat 失败（不存在或未核实）：一律跳过不删，不中断其余清理
+       return null;
+     });
+     if (st && now - st.mtimeMs > STALE_TMP_MS) {
+@@ -669,21 +806,33 @@ export interface BackupStatus {
+     kind?: "scheduled" | "pre-restore";
+     /** 文件是否仍在且与清单 sha256 一致（状态接口现场实算，不信旧登记） */
+     verified: boolean;
++    /** 四态：verified/missing/mismatch/unverified（EACCES/EIO 不报不存在） */
++    verifyState: BackupVerifyState;
+     verifyReason?: string;
+     /** 同批逻辑冷备（双产出备份才有） */
+     logicalFile?: string;
+     logicalVerified?: boolean;
++    logicalVerifyState?: BackupVerifyState;
+     logicalReason?: string;
+     counts?: { categories: number; sites: number };
+   }>;
++  /** 备份目录三态：ok（含空目录）/missing（ENOENT）/unverified（不可读） */
++  directoryState: "ok" | "missing" | "unverified";
++  /**
++   * 最近一份**现场验证通过**备份的登记时间；无已验证备份为 null。
++   * 登记时间本身不当验证/恢复成功证据（见 lastRegisteredBackupAt）。
++   */
+   lastBackupAt: number | null;
++  lastVerifiedBackupAt: number | null;
++  /** 最近一份登记（manifest）时间，不代表文件仍在或已验证 */
++  lastRegisteredBackupAt: number | null;
+   warnings: string[];
+ }
+ 
+ /** 管理面备份状态：清单 + 现场 sha256 复核（状态不许谎报）。 */
+ export async function backupStatus(ctx: AppContext): Promise<BackupStatus> {
+   const dir = resolveBackupDir(ctx);
+-  const { manifests, warnings } = await listBackupManifests(dir);
++  const { manifests, warnings, directoryState } = await listBackupManifests(dir);
+   const backups: BackupStatus["backups"] = [];
+   for (const m of manifests) {
+     const verified = await verifyBackupFile(dir, m);
+@@ -696,14 +845,17 @@ export async function backupStatus(ctx: AppContext): Promise<BackupStatus> {
+       sites: m.sites,
+       kind: m.kind,
+       verified: verified.ok,
++      verifyState: verified.state,
+       verifyReason: verified.ok ? undefined : verified.reason,
+     };
+     if (m.logicalFile) {
+       const logical = await verifyLogicalPackage(dir, m.logicalFile);
+       entry.logicalFile = m.logicalFile;
+       entry.logicalVerified = logical.ok;
++      entry.logicalVerifyState = logical.state;
+       entry.logicalReason = logical.ok ? undefined : logical.reason;
+-      entry.counts = logical.counts ?? m.counts;
++      // counts 只报现场验过的；登记 counts 不冒充已验证计数
++      entry.counts = logical.ok ? logical.counts : undefined;
+     }
+     backups.push(entry);
+   }
+@@ -722,7 +874,11 @@ export async function backupStatus(ctx: AppContext): Promise<BackupStatus> {
+       partial: s3Parts > 0 && s3Parts < 4,
+     },
+     backups,
+-    lastBackupAt: manifests[0]?.createdAt ?? null,
++    directoryState,
++    // 登记时间不当验证成功：lastBackupAt 只落在现场验证通过的那份
++    lastBackupAt: backups.find((b) => b.verified)?.createdAt ?? null,
++    lastVerifiedBackupAt: backups.find((b) => b.verified)?.createdAt ?? null,
++    lastRegisteredBackupAt: manifests[0]?.createdAt ?? null,
+     warnings,
+   };
+ }
+@@ -841,12 +997,36 @@ export async function stagePhysicalRestore(ctx: AppContext, file: string): Promi
+     throw new Error("物理恢复入口本期仅支持 SQLite；PG 请走 pg_restore 人工流程（先以 scheduled_backup 留底当前库）");
+   }
+   const dir = resolveBackupDir(ctx);
+-  const { manifests } = await listBackupManifests(dir);
++  const { manifests, directoryState, warnings } = await listBackupManifests(dir);
++  if (directoryState === "unverified") {
++    throw new Error(`恢复目标未核实：备份目录不可读（${warnings.join("；")}），已中止暂存`);
++  }
+   const manifest = manifests.find((m) => m.file === file && basename(m.file) === file);
+-  if (!manifest) throw new Error(`备份不存在或未登记：${file}`);
++  if (!manifest) {
++    // 清单里有未核实 manifest 时，「没找到」不等于不存在
++    if (warnings.some((w) => w.includes("未核实"))) {
++      throw new Error(`恢复目标未核实：备份清单读取未核实，无法确认登记（${warnings.join("；")}），已中止暂存`);
++    }
++    throw new Error(`备份不存在或未登记：${file}`);
++  }
+   const verified = await verifyBackupFile(dir, manifest);
+-  if (!verified.ok) throw new Error(`恢复目标校验失败：${verified.reason}`);
+-  const inspected = await ctx.repo.inspectSqliteSnapshot(join(dir, manifest.file));
++  if (!verified.ok) {
++    throw new Error(
++      verified.state === "unverified"
++        ? `恢复目标未核实：${verified.reason}，已中止暂存`
++        : `恢复目标校验失败：${verified.reason}`,
++    );
++  }
++  let inspected: Awaited<ReturnType<AppContext["repo"]["inspectSqliteSnapshot"]>>;
++  try {
++    inspected = await ctx.repo.inspectSqliteSnapshot(join(dir, manifest.file));
++  } catch (err) {
++    // 带 fs code 的是读取未核实；无 code 的原样抛（路由层收敛文案的既有契约）
++    if ((err as { code?: unknown })?.code) {
++      throw new Error(`恢复目标未核实：${unverifiedReason("快照体检读取", err)}，已中止暂存`);
++    }
++    throw err;
++  }
+   if (inspected.integrity !== "ok") {
+     throw new Error(`恢复目标 integrity_check 未通过：${inspected.integrity}`);
+   }
+@@ -854,7 +1034,7 @@ export async function stagePhysicalRestore(ctx: AppContext, file: string): Promi
+   const now = Date.now();
+   // 当前库留底：恢复可逆的第一道保险；kind=pre-restore 永不自动轮换删除
+   let safetyFile = `pre-restore-${restoreStamp(now)}.db`;
+-  for (let n = 2; await stat(join(dir, safetyFile)).then(() => true, () => false); n++) {
++  for (let n = 2; await pathOccupied(join(dir, safetyFile)); n++) {
+     safetyFile = `pre-restore-${restoreStamp(now)}-${n}.db`;
+   }
+   const safetyTmp = join(dir, `${safetyFile}.tmp`);
+@@ -886,19 +1066,29 @@ export async function stagePhysicalRestore(ctx: AppContext, file: string): Promi
+   const dbPath = ctx.config.sqlitePath;
+   const pendingPath = `${dbPath}.restore-pending`;
+   const markerPath = `${dbPath}.restore-pending.json`;
+-  await copyFile(join(dir, manifest.file), pendingPath);
+-  const pendingSha = await sha256File(pendingPath);
+-  if (pendingSha !== manifest.sha256) {
++  try {
++    await copyFile(join(dir, manifest.file), pendingPath);
++    const pendingSha = await sha256File(pendingPath);
++    if (pendingSha !== manifest.sha256) {
++      throw new Error("恢复暂存副本 sha256 与清单不符，已中止（当前库留底保留）");
++    }
++    await writeFile(
++      markerPath,
++      JSON.stringify({ version: 1, sourceFile: manifest.file, sha256: manifest.sha256, stagedAt: now, safetyFile }, null, 2) + "\n",
++      "utf8",
++    );
++  } catch (err) {
+     await rm(pendingPath, { force: true }).catch(() => {
+       // 坏暂存副本清理失败不掩盖中止原因：照常 throw，残留由过期清理兜底
+     });
+-    throw new Error("恢复暂存副本 sha256 与清单不符，已中止（当前库留底保留）");
++    await rm(markerPath, { force: true }).catch(() => {
++      // 同上：标记清理失败不掩盖中止原因
++    });
++    if ((err as { code?: unknown })?.code) {
++      throw new Error(`恢复暂存未核实：${unverifiedReason("暂存副本写入/复核", err)}，已中止（当前库留底保留）`);
++    }
++    throw err;
+   }
+-  await writeFile(
+-    markerPath,
+-    JSON.stringify({ version: 1, sourceFile: manifest.file, sha256: manifest.sha256, stagedAt: now, safetyFile }, null, 2) + "\n",
+-    "utf8",
+-  );
+   return {
+     staged: true,
+     restartRequired: true,
+@@ -912,6 +1102,8 @@ export async function stagePhysicalRestore(ctx: AppContext, file: string): Promi
+ export interface AppliedRestore {
+   applied: boolean;
+   rejected?: boolean;
++  /** EACCES/EIO 等未核实：不换文件、暂存件保留待下次启动重试（不判 rejected） */
++  unverified?: boolean;
+   reason?: string;
+   sourceFile?: string;
+   /** 换文件前的旧库留底路径（与库同目录，含 -wal/-shm 一并移走） */
+@@ -927,35 +1119,99 @@ export interface AppliedRestore {
+ export function applyPendingPhysicalRestore(sqlitePath: string): AppliedRestore {
+   const pendingPath = `${sqlitePath}.restore-pending`;
+   const markerPath = `${sqlitePath}.restore-pending.json`;
+-  if (!existsSync(pendingPath) && !existsSync(markerPath)) return { applied: false };
++  // existsSync 分不清 ENOENT 与 EACCES/EIO：逐个 stat 分类
++  const probe = (path: string): "present" | "missing" | "unverified" => {
++    try {
++      statSync(path);
++      return "present";
++    } catch (err) {
++      return classifyBackupFsError(err);
++    }
++  };
++  const pendingState = probe(pendingPath);
++  const markerState = probe(markerPath);
++  if (pendingState === "missing" && markerState === "missing") return { applied: false };
+   const ts = restoreStamp(Date.now());
+   const reject = (reason: string): AppliedRestore => {
+     if (existsSync(pendingPath)) renameSync(pendingPath, `${pendingPath}.rejected-${ts}`);
+     if (existsSync(markerPath)) renameSync(markerPath, `${markerPath}.rejected-${ts}`);
+     return { applied: false, rejected: true, reason };
+   };
+-  if (!existsSync(pendingPath) || !existsSync(markerPath)) {
++  if (pendingState === "unverified" || markerState === "unverified") {
++    return {
++      applied: false,
++      unverified: true,
++      reason: "恢复暂存未核实（暂存件/标记读取失败），已保留暂存件待下次启动重试，未换文件",
++    };
++  }
++  if (pendingState === "missing" || markerState === "missing") {
+     return reject("恢复暂存不完整（标记与副本缺一），已拒绝换文件");
+   }
++  let markerRaw: string;
++  try {
++    markerRaw = readFileSync(markerPath, "utf8");
++  } catch (err) {
++    return classifyBackupFsError(err) === "missing"
++      ? reject("恢复暂存不完整（标记已消失），已拒绝换文件")
++      : {
++          applied: false,
++          unverified: true,
++          reason: `恢复暂存未核实：${unverifiedReason("恢复标记读取", err)}，已保留暂存件待重试，未换文件`,
++        };
++  }
+   let marker: { sha256?: string; sourceFile?: string };
+   try {
+-    marker = JSON.parse(readFileSync(markerPath, "utf8")) as { sha256?: string; sourceFile?: string };
++    marker = JSON.parse(markerRaw) as { sha256?: string; sourceFile?: string };
+   } catch {
+     return reject("恢复标记不可解析，已拒绝换文件");
+   }
+-  const actual = createHash("sha256").update(readFileSync(pendingPath)).digest("hex");
++  let pendingBytes: Buffer;
++  try {
++    pendingBytes = readFileSync(pendingPath);
++  } catch (err) {
++    return classifyBackupFsError(err) === "missing"
++      ? reject("恢复暂存不完整（副本已消失），已拒绝换文件")
++      : {
++          applied: false,
++          unverified: true,
++          reason: `恢复暂存未核实：${unverifiedReason("恢复暂存副本读取", err)}，已保留暂存件待重试，未换文件`,
++        };
++  }
++  const actual = createHash("sha256").update(pendingBytes).digest("hex");
+   if (!marker.sha256 || actual !== marker.sha256) {
+     return reject("恢复暂存副本 sha256 与标记不符，已拒绝换文件");
+   }
+   let previousDb: string | undefined;
+-  if (existsSync(sqlitePath)) {
+-    previousDb = `${sqlitePath}.pre-restore-${ts}`;
+-    renameSync(sqlitePath, previousDb);
+-    for (const suffix of ["-wal", "-shm"]) {
+-      if (existsSync(`${sqlitePath}${suffix}`)) renameSync(`${sqlitePath}${suffix}`, `${previousDb}${suffix}`);
++  const moved: Array<[string, string]> = [];
++  try {
++    if (existsSync(sqlitePath)) {
++      previousDb = `${sqlitePath}.pre-restore-${ts}`;
++      renameSync(sqlitePath, previousDb);
++      moved.push([sqlitePath, previousDb]);
++      for (const suffix of ["-wal", "-shm"]) {
++        if (existsSync(`${sqlitePath}${suffix}`)) {
++          renameSync(`${sqlitePath}${suffix}`, `${previousDb}${suffix}`);
++          moved.push([`${sqlitePath}${suffix}`, `${previousDb}${suffix}`]);
++        }
++      }
++    }
++    renameSync(pendingPath, sqlitePath);
++  } catch (err) {
++    // 换文件半途失败：把已移走的旧库原样移回（回滚），暂存件保留
++    for (const [from, to] of [...moved].reverse()) {
++      try {
++        if (existsSync(to) && !existsSync(from)) renameSync(to, from);
++      } catch {
++        // 回滚单步失败不掩盖原始错误；留底路径仍在 reason 里可人工恢复
++      }
+     }
++    return {
++      applied: false,
++      unverified: true,
++      reason: `恢复换文件未核实：${unverifiedReason("换文件", err)}，旧库已回滚${previousDb ? `（留底 ${previousDb}）` : ""}，暂存件保留待重试`,
++      previousDb,
++    };
+   }
+-  renameSync(pendingPath, sqlitePath);
+   rmSync(markerPath, { force: true });
+   return { applied: true, sourceFile: marker.sourceFile, previousDb };
+ }
+diff --git a/apps/api/src/routes/backup.ts b/apps/api/src/routes/backup.ts
+index f283a7889d..d93e80e0b0 100644
+--- a/apps/api/src/routes/backup.ts
++++ b/apps/api/src/routes/backup.ts
+@@ -427,7 +427,8 @@ export async function sweepStaleStaging(
+   try {
+     names = await readdir(dir);
+   } catch {
+-    // 目录还不存在（第一次恢复）：没有可清的东西
++    // ENOENT=目录还不存在（第一次恢复）；EACCES/EIO=未核实。
++    // 两者都不删任何文件、不打断主流程，但未核实绝不当「已清干净」。
+     return 0;
+   }
+   let removed = 0;
+diff --git a/apps/api/test/backup-unverified-enoent.test.ts b/apps/api/test/backup-unverified-enoent.test.ts
+new file mode 100644
+index 0000000000..c2ad68d563
+--- /dev/null
++++ b/apps/api/test/backup-unverified-enoent.test.ts
+@@ -0,0 +1,344 @@
++/**
++ * 备份清单/恢复的 ENOENT 与未核实（EACCES/EIO 等）区分回归。
++ *
++ * 合成数据口径：空目录 ≠ 不可读目录；单文件 stat 成功但读取失败
++ * （此处以「同名目录」触发 EISDIR，root 下 chmod 造不出 EACCES；
++ * EIO/EACCES 的分类由 classifyBackupFsError 直测钉住）不得报
++ * 「不存在」、不得报「已验证」。不可核实条目不得暂存恢复、
++ * 不得轮换删除；登记时间（manifest.createdAt）不当验证成功。
++ */
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import {
++  existsSync,
++  mkdirSync,
++  mkdtempSync,
++  readFileSync,
++  readdirSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { createHash } from "node:crypto";
++import { createContext, type AppContext } from "../src/context.ts";
++import { buildServer } from "../src/server.ts";
++import { loadConfig } from "../src/config.ts";
++import * as scheduledBackup from "../src/jobs/tasks/scheduled-backup.task.ts";
++import {
++  applyPendingPhysicalRestore,
++  backupStatus,
++  listBackupManifests,
++  runScheduledBackup,
++  stableStringify,
++  stagePhysicalRestore,
++  verifyBackupFile,
++  verifyLogicalPackage,
++  type BackupManifest,
++} from "../src/jobs/tasks/scheduled-backup.task.ts";
++
++const sha256Of = (text: string) => createHash("sha256").update(text).digest("hex");
++
++let dir: string;
++let backupDir: string;
++let dbPath: string;
++let ctx: AppContext;
++let app: Awaited<ReturnType<typeof buildServer>>;
++
++const OLD_AT = 1_700_000_000_000;
++const NEW_AT = 1_800_000_000_000;
++
++function writeManifest(
++  targetDir: string,
++  file: string,
++  createdAt: number,
++  sha256: string,
++  extra: Partial<BackupManifest> = {},
++): BackupManifest {
++  const manifest: BackupManifest = {
++    version: 1,
++    file,
++    dialect: "sqlite",
++    createdAt,
++    sizeBytes: 10,
++    sha256,
++    integrity: "ok",
++    kind: "scheduled",
++    ...extra,
++  };
++  writeFileSync(join(targetDir, `${file}.manifest.json`), JSON.stringify(manifest));
++  return manifest;
++}
++
++beforeAll(async () => {
++  dir = mkdtempSync(join(tmpdir(), "navhub-backup-unverified-"));
++  backupDir = join(dir, "backups");
++  mkdirSync(backupDir, { recursive: true });
++  dbPath = join(dir, "job.db");
++  ctx = await createContext(
++    loadConfig({
++      mode: "lite",
++      sqlitePath: dbPath,
++      backup: { dir: backupDir, keepDaily: 7, keepWeekly: 4, intervalMs: 86_400_000 },
++      embedding: {
++        model: "Xenova/bge-small-zh-v1.5",
++        endpoint: "https://hf-mirror.com",
++        dtype: "q8",
++        cacheDir: join(dir, "models"),
++        dim: 512,
++        enabled: false,
++      },
++      corsOrigins: ["*"],
++    }),
++  );
++  await ctx.repo.run(
++    "INSERT INTO categories (id, anchor, title, sort, created_at, updated_at) VALUES (?, ?, ?, 0, 0, 0)",
++    ["cat-unverified", "cat-unverified", "未核实分类"],
++  );
++  await ctx.repo.run(
++    "INSERT INTO sites (id, category_id, title, url, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)",
++    ["site-unverified-1", "cat-unverified", "未核实站点1", "https://unverified-1.test/"],
++  );
++  app = await buildServer(ctx);
++  await app.ready();
++});
++
++afterAll(async () => {
++  await app.close().catch(() => undefined);
++  await ctx.close().catch(() => undefined);
++  rmSync(dir, { recursive: true, force: true });
++});
++
++describe("ENOENT 与未核实分类", () => {
++  it("classifyBackupFsError：ENOENT=missing，EACCES/EIO/EPERM=unverified", () => {
++    const classify = (scheduledBackup as Record<string, unknown>).classifyBackupFsError as
++      | ((err: unknown) => string)
++      | undefined;
++    expect(typeof classify).toBe("function");
++    expect(classify!(Object.assign(new Error("no"), { code: "ENOENT" }))).toBe("missing");
++    for (const code of ["EACCES", "EIO", "EPERM", "EISDIR", "ENOTDIR"]) {
++      expect(classify!(Object.assign(new Error(code), { code })), code).toBe("unverified");
++    }
++    expect(classify!(new Error("no code"))).toBe("unverified");
++  });
++
++  it("空目录 / 不存在目录 / 不可读目录（路径是文件）三者可区分", async () => {
++    const emptyDir = join(dir, "empty");
++    mkdirSync(emptyDir, { recursive: true });
++    const empty = await listBackupManifests(emptyDir);
++    expect(empty.manifests).toEqual([]);
++    expect(empty.warnings).toEqual([]);
++    expect((empty as Record<string, unknown>).directoryState).toBe("ok");
++
++    const missing = await listBackupManifests(join(dir, "no-such-dir"));
++    expect(missing.manifests).toEqual([]);
++    expect(missing.warnings).toEqual([]);
++    expect((missing as Record<string, unknown>).directoryState).toBe("missing");
++
++    const fileAsDir = join(dir, "not-a-dir");
++    writeFileSync(fileAsDir, "x");
++    const unreadable = await listBackupManifests(fileAsDir);
++    expect(unreadable.manifests).toEqual([]);
++    expect((unreadable as Record<string, unknown>).directoryState).toBe("unverified");
++    expect(unreadable.warnings.join(" ")).toContain("未核实");
++    expect(unreadable.warnings.join(" ")).not.toContain("不存在");
++  });
++
++  it("manifest 读取失败（同名目录）报未核实不报不可解析，且不拖垮好清单", async () => {
++    const target = join(dir, "manifest-io");
++    mkdirSync(target, { recursive: true });
++    writeFileSync(join(target, "good.db"), "good-bytes");
++    writeManifest(target, "good.db", OLD_AT, sha256Of("good-bytes"));
++    mkdirSync(join(target, "bad.db.manifest.json"));
++    const listed = await listBackupManifests(target);
++    expect(listed.manifests.map((m) => m.file)).toEqual(["good.db"]);
++    expect(listed.warnings.join(" ")).toContain("未核实");
++    expect(listed.warnings.join(" ")).not.toContain("不可解析");
++  });
++
++  it("verifyBackupFile：不存在 / 读取失败 / 哈希不符 / 已验证四态", async () => {
++    const target = join(dir, "verify-states");
++    mkdirSync(target, { recursive: true });
++
++    const missing = await verifyBackupFile(target, writeManifest(target, "gone.db", OLD_AT, sha256Of("x")));
++    expect(missing.ok).toBe(false);
++    expect((missing as Record<string, unknown>).state).toBe("missing");
++    expect(missing.reason).toContain("不存在");
++
++    // stat 成功、读取失败：同名目录触发 EISDIR
++    mkdirSync(join(target, "io.db"));
++    const io = await verifyBackupFile(target, writeManifest(target, "io.db", NEW_AT, sha256Of("x")));
++    expect(io.ok).toBe(false);
++    expect((io as Record<string, unknown>).state).toBe("unverified");
++    expect(io.reason).toContain("未核实");
++    expect(io.reason).not.toContain("不存在");
++
++    writeFileSync(join(target, "tampered.db"), "actual");
++    const mismatch = await verifyBackupFile(
++      target,
++      writeManifest(target, "tampered.db", OLD_AT, sha256Of("expected")),
++    );
++    expect(mismatch.ok).toBe(false);
++    expect((mismatch as Record<string, unknown>).state).toBe("mismatch");
++
++    writeFileSync(join(target, "fine.db"), "fine");
++    const fine = await verifyBackupFile(target, writeManifest(target, "fine.db", OLD_AT, sha256Of("fine")));
++    expect(fine.ok).toBe(true);
++    expect((fine as Record<string, unknown>).state).toBe("verified");
++  });
++
++  it("verifyLogicalPackage：文件读取失败与逻辑 manifest 读取失败都未核实", async () => {
++    const target = join(dir, "logical-io");
++    mkdirSync(target, { recursive: true });
++    mkdirSync(join(target, "io.nhbak.json"));
++    const io = await verifyLogicalPackage(target, "io.nhbak.json");
++    expect(io.ok).toBe(false);
++    expect((io as Record<string, unknown>).state).toBe("unverified");
++    expect(io.reason).toContain("未核实");
++    expect(io.reason).not.toContain("不存在");
++
++    // 信封自洽但逻辑 manifest 读不出：不能凭信封自报已验证
++    const payload = { version: "1.0", categories: [], sites: [] };
++    const text = JSON.stringify({
++      schemaVersion: 2,
++      exportedAt: OLD_AT,
++      generator: "test",
++      counts: { categories: 0, sites: 0 },
++      payloadSha256: sha256Of(stableStringify(payload)),
++      encryption: null,
++      payload,
++    });
++    writeFileSync(join(target, "pair.nhbak.json"), text);
++    mkdirSync(join(target, "pair.nhbak.json.logical-manifest.json"));
++    const pair = await verifyLogicalPackage(target, "pair.nhbak.json");
++    expect(pair.ok).toBe(false);
++    expect((pair as Record<string, unknown>).state).toBe("unverified");
++
++    const gone = await verifyLogicalPackage(target, "gone.nhbak.json");
++    expect(gone.ok).toBe(false);
++    expect((gone as Record<string, unknown>).state).toBe("missing");
++    expect(gone.reason).toContain("不存在");
++  });
++});
++
++describe("管理员清单与暂存/轮换", () => {
++  it("最新文件读取失败时清单仍 200、保留较旧已验证备份、登记时间不当验证", async () => {
++    writeFileSync(join(backupDir, "old-good.db"), "old-good-bytes");
++    writeManifest(backupDir, "old-good.db", OLD_AT, sha256Of("old-good-bytes"));
++    mkdirSync(join(backupDir, "new-io.db"));
++    writeManifest(backupDir, "new-io.db", NEW_AT, sha256Of("new-bytes"));
++
++    const status = await backupStatus(ctx);
++    const latest = status.backups.find((b) => b.file === "new-io.db");
++    const older = status.backups.find((b) => b.file === "old-good.db");
++    expect(latest?.verified).toBe(false);
++    expect((latest as Record<string, unknown>)?.verifyState).toBe("unverified");
++    expect(latest?.verifyReason).toContain("未核实");
++    expect(older?.verified).toBe(true);
++    // 登记时间只进 lastRegisteredBackupAt；lastBackupAt 必须落在已验证的那份
++    expect((status as Record<string, unknown>).lastRegisteredBackupAt).toBe(NEW_AT);
++    expect((status as Record<string, unknown>).lastVerifiedBackupAt).toBe(OLD_AT);
++    expect(status.lastBackupAt).toBe(OLD_AT);
++
++    const res = await app.inject({ method: "GET", url: "/api/admin/maintenance/backups" });
++    expect(res.statusCode).toBe(200);
++    const body = res.json();
++    expect(body.backups.find((b: { file: string }) => b.file === "old-good.db")?.verified).toBe(true);
++    expect(body.backups.find((b: { file: string }) => b.file === "new-io.db")?.verifyState).toBe("unverified");
++    expect(body.lastBackupAt).toBe(OLD_AT);
++  });
++
++  it("不可核实条目不能暂存恢复：抛未核实且零暂存/零留底写入", async () => {
++    const before = readdirSync(backupDir).filter((n) => n.startsWith("pre-restore-"));
++    await expect(stagePhysicalRestore(ctx, "new-io.db")).rejects.toThrow(/未核实/);
++    expect(existsSync(`${dbPath}.restore-pending`)).toBe(false);
++    expect(existsSync(`${dbPath}.restore-pending.json`)).toBe(false);
++    expect(readdirSync(backupDir).filter((n) => n.startsWith("pre-restore-"))).toEqual(before);
++
++    const res = await app.inject({
++      method: "POST",
++      url: "/api/admin/maintenance/backups/restore",
++      payload: { file: "new-io.db" },
++    });
++    expect(res.statusCode).toBe(400);
++    expect(res.json().message).toContain("未核实");
++    expect(existsSync(`${dbPath}.restore-pending`)).toBe(false);
++  });
++
++  it("不可核实条目不能轮换删除，已验证旧备份照常轮换", async () => {
++    const target = join(dir, "rotation");
++    mkdirSync(target, { recursive: true });
++    mkdirSync(join(target, "keep-io.db"));
++    writeManifest(target, "keep-io.db", OLD_AT, sha256Of("io"));
++    writeFileSync(join(target, "prune-good.db"), "prune-me");
++    writeManifest(target, "prune-good.db", OLD_AT + 1000, sha256Of("prune-me"));
++
++    const summary = await runScheduledBackup(ctx, { dir: target, keepDaily: 1, keepWeekly: 0 });
++    const remaining = readdirSync(target);
++    expect(remaining).toContain("keep-io.db");
++    expect(remaining).toContain("keep-io.db.manifest.json");
++    expect(remaining).not.toContain("prune-good.db");
++    expect(summary.pruned).toContain("prune-good.db");
++    expect(summary.pruned).not.toContain("keep-io.db");
++    expect(summary.warnings.some((w) => w.includes("keep-io.db") && w.includes("未核实"))).toBe(true);
++  });
++});
++
++describe("启动换文件与真实 SQLite 恢复/回滚", () => {
++  it("暂存副本不可读（同名目录）→ 未核实不换文件、暂存件保留待重试", () => {
++    const pending = `${dbPath}.restore-pending`;
++    const marker = `${dbPath}.restore-pending.json`;
++    mkdirSync(pending);
++    writeFileSync(marker, JSON.stringify({ version: 1, sourceFile: "x.db", sha256: sha256Of("x") }));
++    try {
++      const applied = applyPendingPhysicalRestore(dbPath);
++      expect(applied.applied).toBe(false);
++      expect((applied as Record<string, unknown>).unverified).toBe(true);
++      expect(applied.rejected).toBeFalsy();
++      expect(existsSync(pending)).toBe(true);
++      expect(existsSync(marker)).toBe(true);
++    } finally {
++      rmSync(pending, { recursive: true, force: true });
++      rmSync(marker, { force: true });
++    }
++  });
++
++  it("一次性真实 SQLite：备份→改坏→暂存→换文件恢复；篡改暂存被拒且当前库可回滚留底", async () => {
++    const summary = await runScheduledBackup(ctx, {});
++    await ctx.repo.run("UPDATE sites SET title = ? WHERE id = ?", ["改坏的标题", "site-unverified-1"]);
++    const staged = await stagePhysicalRestore(ctx, summary.file);
++    expect(staged.staged).toBe(true);
++    // 留底是改坏后的当前库（回滚源），可独立打开核对
++    const safety = await ctx.repo.inspectSqliteSnapshot(join(backupDir, staged.safetyFile));
++    expect(safety.integrity).toBe("ok");
++    expect(safety.sites).toBe(1);
++
++    await app.close();
++    await ctx.close();
++    const applied = applyPendingPhysicalRestore(dbPath);
++    expect(applied.applied).toBe(true);
++    expect(applied.previousDb).toBeTruthy();
++    expect(existsSync(applied.previousDb!)).toBe(true);
++
++    ctx = await createContext(ctx.config);
++    app = await buildServer(ctx);
++    await app.ready();
++    const rows = await ctx.repo.raw("SELECT title FROM sites WHERE id = ?", ["site-unverified-1"]);
++    expect(String(rows[0]?.title)).toBe("未核实站点1");
++
++    // 回滚证据：换下的旧库留底仍是改坏时点，可打开核对（不是登记时间冒充）
++    const previous = await ctx.repo.inspectSqliteSnapshot(applied.previousDb!);
++    expect(previous.integrity).toBe("ok");
++    expect(previous.sites).toBe(1);
++    expect(readFileSync(applied.previousDb!).length).toBeGreaterThan(0);
++
++    // 篡改的暂存件被拒，恢复后的当前库原样
++    const summary2 = await runScheduledBackup(ctx, {});
++    await stagePhysicalRestore(ctx, summary2.file);
++    writeFileSync(`${dbPath}.restore-pending`, "tampered");
++    const rejected = applyPendingPhysicalRestore(dbPath);
++    expect(rejected.applied).toBe(false);
++    expect(rejected.rejected).toBe(true);
++    const rows2 = await ctx.repo.raw("SELECT title FROM sites WHERE id = ?", ["site-unverified-1"]);
++    expect(String(rows2[0]?.title)).toBe("未核实站点1");
++  });
++});
+-- 
+2.43.0
+

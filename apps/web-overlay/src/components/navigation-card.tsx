@@ -669,11 +669,11 @@ export function SiteCardBody({
               />
             </div>
             <div className="min-w-0 flex-1 pr-7">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h3 className={cn('truncate font-bold text-foreground', isLarge ? 'text-base' : 'text-sm')}>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <h3 className={cn('min-w-0 flex-1 truncate font-bold text-foreground', isLarge ? 'text-base' : 'text-sm')}>
                   {item.title}
                 </h3>
-                <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
                   {bentoSpan.replace('x', '×')}
                 </span>
                 {/* 展示分层 Phase 2：健康徽标受字段开关 showHealth 门控（关掉即不渲染，

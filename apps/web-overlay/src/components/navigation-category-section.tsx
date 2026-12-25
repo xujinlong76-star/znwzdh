@@ -56,6 +56,7 @@ import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
+import { partialPreviewHasShortfall } from '@/lib/modular/category-index'
 import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
@@ -138,9 +139,18 @@ export interface NavigationCategorySectionProps {
   onTrashBlock?: (blockId: string, title: string) => void
   /** Phase 2：紧凑大纲态（手动全景模式或拖动高区块时的视觉紧凑态） */
   isCompactOutline?: boolean
-  /** 预览裁剪 partial 分类需要全量时回调（展开/筛选/切子分类触发，
-   * 父级按需取数整类替换）；全量分类传了也不会被误触发取数。 */
+  /** 预览裁剪 partial 分类需要全量时回调（展开/筛选/切子分类/预览
+   * 张数超过已下发条数触发，父级按需取数整类替换）；全量分类传了
+   * 也不会被误触发取数。 */
   onNeedFullCategory?: () => void
+  /** partial 分类全量取数进行中（父级 loadingCategoryIds 命中）：
+   * 分区渲染加载态，避免展开/预览缺口时静默停在已下发张数。 */
+  isLoadingFullCategory?: boolean
+  /** partial 分类全量取数失败（父级 failedCategoryIds 命中）：
+   * 分区渲染失败态 + 重试入口。 */
+  loadFullCategoryFailed?: boolean
+  /** 失败态重试：重新取全量（缺省回落 onNeedFullCategory）。 */
+  onRetryFullCategory?: () => void
 }
 
 /**
@@ -207,6 +217,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   onTrashBlock,
   isCompactOutline = false,
   onNeedFullCategory,
+  isLoadingFullCategory = false,
+  loadFullCategoryFailed = false,
+  onRetryFullCategory,
 }: NavigationCategorySectionProps) {
   "use memo"
   const {
@@ -659,16 +672,88 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   const isFilterActive = Boolean(filterKeyword.trim() || selectedTag)
 
-  // 预览裁剪 partial：用户展开任一组 / 启用筛选 / 切到非默认子分类时
-  // 需要全量数据，通知父级按需取数替换。默认选中子分类（多子类分类
-  // 的初始态）不触发，避免挂载即全量拉取把 flight 瘦身抵消。
+  const showDirectGroup =
+    selectedSubCatId === null ||
+    selectedSubCatId === '__direct__' ||
+    (isEditingLayout && sortedDirectItems.length > 0)
+
+  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）。
+  const directTotalCount = category.previewTrimmed
+    ? Math.max(
+        sortedDirectItems.length,
+        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
+      )
+    : sortedDirectItems.length
+
+  /**
+   * 预览缺口（2026-12-26 RSC 瘦身返修）：初始每组默认只下发 6 条，
+   * 水合后 previewLimit 按真实列数×模式算（宽屏 standard 8、
+   * icon-wall 16 等），超过已下发可见条数时若不取全量，首屏卡片
+   * 静默停在 6 张（standard 还出现 4+2 孤儿行）。只看当前可见组：
+   * 直属组（showDirectGroup 时）+ 当前选中的子分类组（未选=全部
+   * 平铺组）；折叠态不触发（预览不可见，展开折叠后再判）。列数
+   * 未知时 previewLimit=cardsPerGroup（默认 4）不触发，SSR/水合
+   * 首帧不发请求，列数测得后才补取。
+   */
+  const previewShortfall =
+    category.previewTrimmed === true &&
+    !isCollapsed &&
+    partialPreviewHasShortfall(
+      [
+        ...(showDirectGroup
+          ? [{ delivered: sortedDirectItems.length, total: directTotalCount }]
+          : []),
+        ...(selectedSubCatId === '__direct__'
+          ? []
+          : sortedSubCategories
+              .filter(
+                (entry) =>
+                  selectedSubCatId === null || entry.subCategory.id === selectedSubCatId,
+              )
+              .map((entry) => ({
+                delivered: entry.sortedSubItems.length,
+                total:
+                  typeof entry.subCategory.totalCount === 'number'
+                    ? entry.subCategory.totalCount
+                    : entry.sortedSubItems.length,
+              }))),
+      ],
+      previewLimit,
+    )
+
+  // 预览裁剪 partial：预览张数超过已下发条数 / 用户展开任一组 /
+  // 启用筛选 / 切到非默认子分类 / 聚焦全量展示时需要全量数据，
+  // 通知父级按需取数替换。默认选中子分类（多子类分类的初始态）
+  // 本身不触发（但其预览缺口会触发，见上）。
   const needsFullCategory =
-    Object.values(expandedGroups).some(Boolean) ||
-    isFilterActive ||
-    (selectedSubCatId !== null && selectedSubCatId !== (initialSelectedSubCatId ?? defaultSubCatId))
+    category.previewTrimmed === true &&
+    (previewShortfall ||
+      showCompleteContent ||
+      Object.values(expandedGroups).some(Boolean) ||
+      isFilterActive ||
+      (selectedSubCatId !== null && selectedSubCatId !== (initialSelectedSubCatId ?? defaultSubCatId)))
+  /**
+   * 自动取数每分类只尝试一次（直到取到全量、previewTrimmed 消失
+   * 后重置）：onNeedFullCategory 是父级内联回调、每轮渲染新身份，
+   * 若失败后 effect 随重渲染反复触发，会形成失败重试环（父级
+   * setFailedCategoryIds 每轮新建 Set 又触发重渲染）。失败后由
+   * 分区失败条的重试按钮手动再取，不自动连环重试。
+   */
+  const fullFetchAttemptedForRef = useRef<string | null>(null)
   useEffect(() => {
-    if (needsFullCategory) onNeedFullCategory?.()
-  }, [needsFullCategory, onNeedFullCategory])
+    if (category.previewTrimmed !== true) {
+      fullFetchAttemptedForRef.current = null
+      return
+    }
+    if (
+      needsFullCategory &&
+      onNeedFullCategory &&
+      fullFetchAttemptedForRef.current !== category.id
+    ) {
+      fullFetchAttemptedForRef.current = category.id
+      onNeedFullCategory()
+    }
+  }, [needsFullCategory, onNeedFullCategory, category.id, category.previewTrimmed])
 
   const filteredDirectItems = useMemo(() => {
     if (!isFilterActive) return sortedDirectItems
@@ -687,18 +772,6 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }).filter((entry) => isEditingLayout || entry.filteredSubItems.length > 0)
   }, [sortedSubCategories, isFilterActive, matchesFilter, isEditingLayout])
 
-  const showDirectGroup =
-    selectedSubCatId === null ||
-    selectedSubCatId === '__direct__' ||
-    (isEditingLayout && sortedDirectItems.length > 0)
-
-  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）。
-  const directTotalCount = category.previewTrimmed
-    ? Math.max(
-        sortedDirectItems.length,
-        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
-      )
-    : sortedDirectItems.length
   const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
@@ -1327,6 +1400,42 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               ? `松开鼠标，直接收录卡片至「${category.title}」专属分类`
                               : `松开鼠标，将卡片重归类至「${category.title}」分类`}
                           </span>
+                        </div>
+                      )}
+
+                      {/* partial 分类全量取数状态条（2026-12-26 RSC 瘦身返修）：
+                          预览缺口/展开触发取数期间给加载态，失败给重试入口，
+                          不让用户面对「展开了只有已下发的几张」且无从重试。
+                          取到全量后 previewTrimmed 消失，本条自动撤下。 */}
+                      {category.previewTrimmed === true && isLoadingFullCategory && (
+                        <div
+                          role="status"
+                          data-testid="partial-category-loading"
+                          className="mb-2 flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-border border-t-primary"
+                          />
+                          <span>正在载入「{category.title}」全部站点…</span>
+                        </div>
+                      )}
+                      {category.previewTrimmed === true && !isLoadingFullCategory && loadFullCategoryFailed && (
+                        <div
+                          role="alert"
+                          data-testid="partial-category-failed"
+                          className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/15 px-3 py-1.5 text-xs text-destructive-text"
+                        >
+                          <span>「{category.title}」全部站点载入失败，当前只显示部分站点。</span>
+                          <button
+                            type="button"
+                            data-testid="partial-category-retry"
+                            onClick={() => (onRetryFullCategory ?? onNeedFullCategory)?.()}
+                            className="inline-flex min-h-7 items-center gap-1 rounded-md border border-destructive/40 px-2 py-0.5 font-medium hover:bg-destructive/15 cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                            <span>重试</span>
+                          </button>
                         </div>
                       )}
 

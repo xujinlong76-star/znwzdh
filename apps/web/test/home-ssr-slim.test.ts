@@ -27,7 +27,7 @@ describe("首页 SSR 瘦身默认（58q8 线①）", () => {
     expect(src).toContain("const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 2;");
     expect(src).toContain("process.env.NAVHUB_HOME_INITIAL_SSR_CATEGORIES");
   });
-  it("初始每组进 flight 站点默认 6（首屏渲染 4 卡+余量，展开按需取全量），env 可调", () => {
+  it("初始每组进 flight 站点默认 6（首屏渲染 4 卡+余量，预览缺口/展开按需取全量），env 可调", () => {
     expect(src).toContain("const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 6;");
     expect(src).toContain("process.env.NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP");
   });

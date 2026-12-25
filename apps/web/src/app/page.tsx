@@ -228,8 +228,10 @@ function homeInitialSsrCategories(): number {
  * 默认 16 时实测前 2 分类 1,912 站裁到 783 站，仍远超首屏渲染量
  * （每组默认渲染 4 卡，2026-12-26 公网样本 flight 双份约 789KB、
  * 每块 803 处 slug）。2026-12-26 改默认 6（4 卡+列数变化余量；
- * icon-wall 等大预览模式/展开/筛选/聚焦走 partial 按需取全量替换，
- * loadCategory 不短路）；env 设 16 可回滚旧行为。
+ * 预览张数超过已下发条数时分区自动触发 partial 取全量替换并渲染
+ * 加载/失败重试态，展开/筛选/聚焦同通道，loadCategory 不短路；
+ * 代价是宽屏/高密度模式用户首屏多一次分类取数）；env 设 16 可
+ * 回滚旧行为（改生产 env 后须重启/重部署才生效，非热开关）。
  * 环境变量 NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP 可调；0=不裁剪。
  */
 const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 6;

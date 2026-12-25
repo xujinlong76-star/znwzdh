@@ -57,7 +57,7 @@ module.exports = {
     const headers = [${base}];
     const reportUri = process.env.NAVHUB_CSP_REPORT_URI || "/api/csp-report";
     const value = CSP + "; report-uri " + reportUri + "; report-to csp-endpoint";
-    const nonceMode = ${mutate.nonceDefaultOff ? 'process.env.NAVHUB_CSP_NONCE === "1"' : 'process.env.NAVHUB_CSP_NONCE !== "0"'};
+    const nonceMode = ${mutate.nonceDefaultOff ? 'process.env.NAVHUB_CSP_NONCE === "1"' : 'process.env.NAVHUB_CSP_NONCE !== "0" || process.env.NAVHUB_CSP_HASH === "1"'};
     const off = process.env.NAVHUB_CSP === "off";
     const reportOnly = process.env.NAVHUB_CSP !== "1" && (process.env.NAVHUB_CSP_REPORT_ONLY === "1" || process.env.NODE_ENV === "development");
     if (!nonceMode && !off && !reportOnly && ${mutate.enforce !== false}) {
@@ -73,7 +73,7 @@ module.exports = {
 `;
 }
 
-const COMPOSE_OK = ["services:", "  web:", "    build:", "      args:", "        NAVHUB_CSP: ${NAVHUB_CSP:-}", "        NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}", "        NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}", "        NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}", ""].join("\n");
+const COMPOSE_OK = ["services:", "  web:", "    build:", "      args:", "        NAVHUB_CSP: ${NAVHUB_CSP:-}", "        NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}", "        NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}", "        NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}", "        NAVHUB_CSP_HASH: ${NAVHUB_CSP_HASH:-}", ""].join("\n");
 
 function fixture(name: string, opts: { config: string; compose: string }) {
   const root = join(dir, name);
@@ -95,7 +95,7 @@ describe("check-csp-headers 坏夹具自测", () => {
   it("完整契约 → 绿", () => {
     const root = fixture("ok", { config: configSource(), compose: COMPOSE_OK });
     const r = run(root);
-    expect(r.out).toContain("12/12 通过");
+    expect(r.out).toContain("13/13 通过"); // 2026-12-25 hash 档新增构建期不下发检查
     expect(r.status).toBe(0);
   });
 

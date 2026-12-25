@@ -9,9 +9,11 @@ import { notFoundHtml } from '@/lib/not-found-html'
 import {
   buildCspHeaderValue,
   buildReportingEndpointsValue,
+  cspHashEnabled,
   cspNonceEnabled,
   resolveCspMode,
 } from '@/lib/csp-policy'
+import { resolveSafeGaId } from '@/lib/csp-inline-scripts'
 
 /**
  * Edge 中间件（P2 之后）。
@@ -119,6 +121,10 @@ function resolveHomeViewModeTarget(req: NextRequest): URL | null {
  * 按请求生成唯一 nonce，把 nonce 档 CSP 写进响应头，并以 x-nonce 请求头
  * 传给服务端组件（layout/JSON-LD 据此给内联脚本挂 nonce；Next 自身的
  * 内联启动脚本由框架读取响应头 CSP 自动挂 nonce）。
+ * hash 路线（NAVHUB_CSP_HASH=1，2026-12-25）：不生成 nonce，确定性
+ * 下发内容哈希档 CSP，HTML 逐字节可缓存（nginx 微缓存前提）；框架
+ * flight 脚本未覆盖面见 csp-policy.ts CSP_HASH_UNCOVERED_INLINE，
+ * 首版与 NAVHUB_CSP_REPORT_ONLY=1 同开观察。
  *
  * 与构建期路径的分工：nonce 档下 next.config.js 不再下发 CSP（构建期与
  * 运行时同口径，默认两边都开；关须两边同设 NAVHUB_CSP_NONCE=0），档位
@@ -128,23 +134,43 @@ function resolveHomeViewModeTarget(req: NextRequest): URL | null {
  * nonce 时本函数恒返回 null，proxy 行为与改造前逐字一致（P0-6：首页
  * 不进认证路径的硬约束不回退——nonce 生成是本地随机数，不发网络请求）。
  */
-interface CspNonceContext {
-  nonce: string
+interface CspContext {
+  /** nonce 档的每请求 nonce；hash 档为 null（确定性策略，HTML 可缓存） */
+  nonce: string | null
   headerName: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'
   headerValue: string
   reportingEndpoints: string
 }
 
-function buildCspNonceContext(): CspNonceContext | null {
-  if (!cspNonceEnabled(process.env)) return null
+function buildCspContext(): CspContext | null {
+  const hashTier = cspHashEnabled(process.env)
+  if (!hashTier && !cspNonceEnabled(process.env)) return null
   const mode = resolveCspMode(process.env)
   if (mode === 'off') return null
   const reportUri = process.env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
+  const headerName =
+    mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only'
+  if (hashTier) {
+    // hash 档（2026-12-25）：策略由登记内联脚本内容哈希确定性生成，
+    // 逐请求逐字节相同、无 nonce——HTML 可被 nginx 微缓存的前提。
+    // GA 哈希与 layout 渲染共用 resolveSafeGaId 白名单口径。
+    return {
+      nonce: null,
+      headerName,
+      headerValue: buildCspHeaderValue({
+        tier: 'hash',
+        gaId: resolveSafeGaId(process.env.GA_ID),
+        reportUri,
+        posthogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+      }),
+      reportingEndpoints: buildReportingEndpointsValue(reportUri),
+    }
+  }
   // randomUUID 提供 122 位熵，base64 后作 nonce（Next 官方 nonce 模式同款做法）
   const nonce = btoa(crypto.randomUUID())
   return {
     nonce,
-    headerName: mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',
+    headerName,
     headerValue: buildCspHeaderValue({
       nonce,
       reportUri,
@@ -154,18 +180,26 @@ function buildCspNonceContext(): CspNonceContext | null {
   }
 }
 
-/** 把 nonce 上下文落到响应：CSP 头 + Reporting-Endpoints；x-nonce 随请求头传给服务端组件。 */
-function applyCspNonce(
+/**
+ * 把 CSP 上下文落到响应：CSP 头 + Reporting-Endpoints。
+ * nonce 档另以 x-nonce 请求头传给服务端组件；hash 档不下发 x-nonce
+ * （并删除客户端伪造的入站 x-nonce），请求头不带每请求随机量。
+ */
+function applyCsp(
   req: NextRequest,
   makeResponse: (requestHeaders: Headers) => NextResponse,
-  ctx: CspNonceContext | null,
+  ctx: CspContext | null,
 ): NextResponse {
   if (!ctx) return makeResponse(new Headers(req.headers))
   const requestHeaders = new Headers(req.headers)
-  requestHeaders.set('x-nonce', ctx.nonce)
-  // Next 官方 nonce 模式：请求头须同时带 CSP 本身，框架据此给自身脚本标签
-  // 盖 nonce（只带 x-nonce 时框架脚本无 nonce，strict-dynamic 下会被拦）。
-  requestHeaders.set(ctx.headerName, ctx.headerValue)
+  if (ctx.nonce) {
+    requestHeaders.set('x-nonce', ctx.nonce)
+    // Next 官方 nonce 模式：请求头须同时带 CSP 本身，框架据此给自身脚本标签
+    // 盖 nonce（只带 x-nonce 时框架脚本无 nonce，strict-dynamic 下会被拦）。
+    requestHeaders.set(ctx.headerName, ctx.headerValue)
+  } else {
+    requestHeaders.delete('x-nonce')
+  }
   const response = makeResponse(requestHeaders)
   response.headers.set(ctx.headerName, ctx.headerValue)
   response.headers.set('Reporting-Endpoints', ctx.reportingEndpoints)
@@ -179,7 +213,7 @@ function applyCspNonce(
  * @returns 重写/守卫响应或放行
  */
 export default async function proxy(req: NextRequest): Promise<NextResponse> {
-  const csp = buildCspNonceContext()
+  const csp = buildCspContext()
   // 公开别名真 308（2026-12-13 #643 部署后实测）：next.config redirects
   // 在 standalone 部署后未生效（/plugins 等仍 404），页面级
   // permanentRedirect 又会被流式壳冲成 200（/category/reg-*）。
@@ -214,9 +248,9 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
   if (req.nextUrl.pathname === '/') {
     const target = resolveHomeViewModeTarget(req)
     if (target) {
-      return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
+      return applyCsp(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
     }
-    return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    return applyCsp(req, (headers) => NextResponse.next({ request: { headers } }), csp)
   }
   if (req.nextUrl.pathname.startsWith('/admin')) {
     const guarded = await guardAdmin(req)
@@ -227,7 +261,7 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
       guarded.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
       return guarded
     }
-    return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    return applyCsp(req, (headers) => NextResponse.next({ request: { headers } }), csp)
   }
   // A-03 v2 存在性闸：Cache Components 下页面级 notFound() 只能产出
   // 软 404（静态壳先刷 200，2026-12-11 生产栈实测），真状态码必须在
@@ -254,7 +288,7 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     }
     return new NextResponse(notFoundHtml(req.nextUrl.pathname), { status: 404, headers })
   }
-  return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+  return applyCsp(req, (headers) => NextResponse.next({ request: { headers } }), csp)
 }
 
 export const config = {

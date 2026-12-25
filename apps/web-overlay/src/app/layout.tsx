@@ -41,6 +41,7 @@ import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
 import { cspNonceEnabled } from '@/lib/csp-policy'
+import { buildGaConfigScript, DEV_SW_CLEANUP_SCRIPT, resolveSafeGaId } from '@/lib/csp-inline-scripts'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
 import { HTML_LANG_PREPAINT_SCRIPT } from '@/lib/html-lang-prepaint'
 import { readSiteSettings } from '@/lib/site-config-source'
@@ -213,24 +214,7 @@ async function CspNonceScripts({ gaId }: { gaId: string | null }) {
         id="dev-sw-cache-cleanup"
         nonce={nonce}
         strategy="afterInteractive"
-        dangerouslySetInnerHTML={{
-          __html: `
-              (function() {
-                if (typeof window === 'undefined') return;
-                if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
-                if ('serviceWorker' in navigator) {
-                  navigator.serviceWorker.getRegistrations().then(function(regs) {
-                    for (var i = 0; i < regs.length; i++) regs[i].unregister();
-                  }).catch(function() {});
-                }
-                if ('caches' in window) {
-                  caches.keys().then(function(keys) {
-                    for (var j = 0; j < keys.length; j++) caches.delete(keys[j]);
-                  }).catch(function() {});
-                }
-              })();
-            `,
-        }}
+        dangerouslySetInnerHTML={{ __html: DEV_SW_CLEANUP_SCRIPT }}
       />
       {/* 百度自动推送（普通收录 JS 推送，不占 API 配额）：lazyOnload 异步
           加载不阻塞首屏；CSP script-src 已放行 zz.bdstatic.com 精确域名。 */}
@@ -251,14 +235,7 @@ async function CspNonceScripts({ gaId }: { gaId: string | null }) {
             id="google-analytics"
             nonce={nonce}
             strategy="afterInteractive"
-            dangerouslySetInnerHTML={{
-              __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${gaId}');
-                `,
-            }}
+            dangerouslySetInnerHTML={{ __html: buildGaConfigScript(gaId) }}
           />
         </>
       ) : null}
@@ -295,8 +272,7 @@ export default async function RootLayout({
   }
   // 安全：GA_ID 会内插进 dangerouslySetInnerHTML 与 script src，必须白名单。
   // 非法值（如攻击者通过环境注入 `"'><script>`）直接不注入，避免存储型 XSS。
-  const rawGaId = process.env.GA_ID
-  const safeGaId = rawGaId && /^G-[A-Z0-9]+$/.test(rawGaId) ? rawGaId : null
+  const safeGaId = resolveSafeGaId(process.env.GA_ID)
   const gaId = safeGaId
   // CSP nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）分工（Cache Components 兼容）：
   // 首屏预绘脚本（主题/密度/字号/长辈/高对比/插件护盾）内容是编译期

@@ -43,6 +43,7 @@ const CSP_KEYS = [
   "NAVHUB_CSP_REPORT_ONLY",
   "NAVHUB_CSP_REPORT_URI",
   "NAVHUB_CSP_NONCE",
+  "NAVHUB_CSP_HASH",
   "NEXT_PUBLIC_POSTHOG_HOST",
   "NAVHUB_HSTS",
   "NAVHUB_PUBLIC_URL",
@@ -99,12 +100,18 @@ const withUri = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP: "1", NAVHU
 const nonceMode = await headersFor({ NAVHUB_CSP_NONCE: "1" });
 const cspOff = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP: "off" });
 const devMode = await headersFor({ NAVHUB_CSP_NONCE: "0", NODE_ENV: "development" });
+const hashMode = await headersFor({ NAVHUB_CSP_NONCE: "0", NAVHUB_CSP_HASH: "1" });
 
 check("默认档构建期不下发 CSP（nonce 默认开，proxy 运行时 enforce 下发）", () => {
   assert.equal(defaultMode["content-security-policy"], undefined);
   assert.equal(defaultMode["content-security-policy-report-only"], undefined);
   assert.equal(defaultMode["reporting-endpoints"], undefined);
   assert.ok(defaultMode["x-content-type-options"], "默认档基础安全头不得缺失");
+});
+check("HASH=1 构建期不下发 CSP（hash 档由 proxy 确定性下发，2026-12-25）", () => {
+  assert.equal(hashMode["content-security-policy"], undefined);
+  assert.equal(hashMode["content-security-policy-report-only"], undefined);
+  assert.ok(hashMode["x-content-type-options"], "hash 档基础安全头不得缺失");
 });
 check("NONCE=0 构建期默认 enforce（2026-12-07 默认切 enforce）", () => {
   assert.match(buildEnforce["content-security-policy"] || "", /default-src 'self'/);
@@ -145,7 +152,7 @@ check("基础安全头在所有档位始终下发", () => {
 check("compose 暴露 NAVHUB_CSP* 构建参数", () => {
   assert.ok(existsSync(COMPOSE_PATH), "docker/docker-compose.yml 不存在");
   const src = readFileSync(COMPOSE_PATH, "utf8");
-  for (const key of ["NAVHUB_CSP", "NAVHUB_CSP_REPORT_ONLY", "NAVHUB_CSP_REPORT_URI", "NAVHUB_CSP_NONCE"]) {
+  for (const key of ["NAVHUB_CSP", "NAVHUB_CSP_REPORT_ONLY", "NAVHUB_CSP_REPORT_URI", "NAVHUB_CSP_NONCE", "NAVHUB_CSP_HASH"]) {
     assert.ok(new RegExp(`^\\s+${key}:`, "m").test(src), `compose build.args 缺少 ${key}`);
   }
 });

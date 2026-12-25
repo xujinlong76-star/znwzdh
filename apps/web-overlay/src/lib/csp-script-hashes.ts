@@ -1,40 +1,48 @@
 /**
- * 首屏预绘脚本的 CSP sha256 哈希白名单（nonce 档 script-src 用）。
+ * 内联脚本的 CSP sha256 哈希清单（nonce 档与 hash 档共用）。
  *
- * 为什么用哈希而不是 nonce：预绘脚本必须在静态壳里、样式表之前同步
- * 执行（防主题/密度/字号闪烁），而 nonce 每请求唯一、只能由动态渲染
- * 注入——根布局读 headers() 会让全部路由在 Cache Components 下被判
- * blocking 预渲染（2026-12-07 隔离栈实测 /_not-found 生成失败）。
- * 预绘脚本内容是编译期常量（主题脚本只有 light/dark/system 三个
- * 变体），哈希放行与静态壳天然兼容；每请求 nonce 只留给真正动态的
- * 脚本（GA、Next 框架脚本、srcdoc 沙盒 harness）。
+ * 哈希从登记表（csp-inline-scripts.ts）的脚本常量自动复算注入，
+ * 禁止手写哈希：改任何登记脚本字符串，哈希自动跟随，不存在「改脚本
+ * 漏改哈希」的漂移面；test/csp-policy.test.ts 与
+ * test/csp-hash-tier.test.ts 仍从源码常量独立复算逐项比对，登记表
+ * 漏项或复算口径变化先红、不会静默放行错位。
  *
- * 维护纪律：改任何预绘脚本字符串（theme-bootstrap / density-bootstrap
- * / font-size / elder-mode / high-contrast / plugin-shield-script /
- * html-lang-prepaint）
- * 必须同步更新这里的哈希；test/csp-policy.test.ts 会从源码常量复算
- * 并逐项比对，漏改先红、不会静默放行错位。
+ * 为什么预绘脚本用哈希而不是 nonce：预绘脚本必须在静态壳里、样式表
+ * 之前同步执行（防主题/密度/字号闪烁），而 nonce 每请求唯一、只能由
+ * 动态渲染注入——根布局读 headers() 会让全部路由在 Cache Components
+ * 下被判 blocking 预渲染（2026-12-07 隔离栈实测 /_not-found 生成
+ * 失败）。预绘脚本内容是编译期常量，哈希放行与静态壳天然兼容。
+ * hash 档（NAVHUB_CSP_HASH=1，2026-12-25）把同一机制扩到全部登记
+ * 内联脚本，替代 per-request nonce 使 HTML 逐字节可缓存（nginx
+ * 15 秒微缓存前提）；框架 flight 脚本无法哈希的未覆盖面见
+ * csp-policy.ts 的 CSP_HASH_UNCOVERED_INLINE。
  *
  * 哈希口径：对 dangerouslySetInnerHTML 输出的脚本字节做 SHA-256 后
  * base64（CSP 'sha256-…' 标准形态），不含 <script> 标签本身。
+ * 本模块只被服务端引用（csp-policy → proxy/layout），node:crypto
+ * 同步复算在 Next 16 proxy 的 Node runtime 与 RSC 均可用。
  */
-export const PREPAINT_SCRIPT_HASHES: readonly string[] = [
-  // buildThemePrepaintScript('light')
-  'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=',
-  // buildThemePrepaintScript('dark')
-  'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=',
-  // buildThemePrepaintScript('system')
-  'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=',
-  // DENSITY_PREPAINT_SCRIPT
-  'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=',
-  // FONT_SIZE_PREPAINT_SCRIPT
-  'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=',
-  // ELDER_MODE_PREPAINT_SCRIPT
-  'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=',
-  // HIGH_CONTRAST_PREPAINT_SCRIPT
-  'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=',
-  // PLUGIN_SHIELD_SCRIPT
-  'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=',
-  // HTML_LANG_PREPAINT_SCRIPT
-  'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=',
-]
+import { createHash } from 'node:crypto'
+import {
+  buildGaConfigScript,
+  DEV_SW_CLEANUP_SCRIPT,
+  PREPAINT_INLINE_SCRIPTS,
+} from './csp-inline-scripts'
+
+function sha256(script: string): string {
+  return 'sha256-' + createHash('sha256').update(script, 'utf8').digest('base64')
+}
+
+/** 首屏预绘脚本哈希（nonce 档 script-src 放行静态壳预绘脚本用）。 */
+export const PREPAINT_SCRIPT_HASHES: readonly string[] = PREPAINT_INLINE_SCRIPTS.map(sha256)
+
+/**
+ * hash 档全部登记内联脚本哈希：预绘 + dev SW 清理 + GA 配置
+ * （gaId 为白名单校验后的值，null 时不含 GA 项——layout 此时也不
+ * 渲染 GA 脚本，两边同口径）。
+ */
+export function inlineScriptHashes(gaId: string | null): readonly string[] {
+  const scripts = [...PREPAINT_INLINE_SCRIPTS, DEV_SW_CLEANUP_SCRIPT]
+  if (gaId) scripts.push(buildGaConfigScript(gaId))
+  return scripts.map(sha256)
+}

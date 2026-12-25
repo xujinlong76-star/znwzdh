@@ -242,8 +242,10 @@ const nextConfig = {
     // NAVHUB_CSP* 成为运行时变量（与本文件其余构建期开关不同，见
     // docs/CSP-ROLLOUT.md nonce 节）。构建期与运行时必须同口径：默认两边
     // 都是开；关 nonce 须构建期与运行时同设 NAVHUB_CSP_NONCE=0，只设一边
-    // 会双下发或无 CSP。
-    const cspNonceMode = process.env.NAVHUB_CSP_NONCE !== "0";
+    // 会双下发或无 CSP。hash 档（NAVHUB_CSP_HASH=1，2026-12-25）同理
+    // 由 proxy 确定性下发、构建期不下发；开 hash 须构建期与运行时同设。
+    const cspNonceMode =
+      process.env.NAVHUB_CSP_NONCE !== "0" || process.env.NAVHUB_CSP_HASH === "1";
     // 构建期档位与 lib/csp-policy.ts resolveCspMode 逐字同口径（守卫断言）：
     // off 全关；NAVHUB_CSP=1 enforce（优先于观察档）；REPORT_ONLY=1 观察档；
     // dev 默认观察档（HMR 依赖 eval）；其余默认 enforce（2026-12-07 拍板）。

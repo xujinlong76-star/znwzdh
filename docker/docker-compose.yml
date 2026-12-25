@@ -226,6 +226,8 @@ services:
         # nonce 档（§6.1）：默认开（构建期不下发静态 CSP、proxy 按请求下发）；
         # 关须构建期与运行时同设 NAVHUB_CSP_NONCE=0，只设一边会双下发或无 CSP。
         NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
+        # hash 档（2026-12-25）：构建期与运行时同设 =1，首版同开 REPORT_ONLY=1。
+        NAVHUB_CSP_HASH: ${NAVHUB_CSP_HASH:-}
         # HSTS/IndexNow 是构建期读取（next.config.js headers/rewrites 在 next build
         # 时固化）：只给运行时 env 不够，build.args 必须同名透传到 Dockerfile.web ARG。
         NAVHUB_HSTS: ${NAVHUB_HSTS:-}
@@ -327,6 +329,7 @@ services:
       # NAVHUB_CSP_REPORT_URI 由 proxy 运行时求值，故运行时也要透传（非 nonce 档
       # 下这三个运行时值不生效，构建期值已固化进 routes-manifest）。
       NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
+      NAVHUB_CSP_HASH: ${NAVHUB_CSP_HASH:-}
       NAVHUB_CSP: ${NAVHUB_CSP:-}
       NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}
       NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}

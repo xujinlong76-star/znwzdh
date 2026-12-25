@@ -1,12 +1,17 @@
 /**
  * CSP 策略构建器（§6.1 nonce 路线与构建期策略的共同事实源）。
  *
- * 两条下发路径共用同一份指令清单，区别只在 script-src 的信任机制：
+ * 三条下发路径共用同一份指令清单，区别只在 script-src 的信任机制：
  *  - 构建期路径（next.config.js headers()）：script-src 保留 'unsafe-inline'
  *    过渡档（首屏预涂脚本与 Next 动态内联脚本靠它放行）；
- *  - nonce 路径（proxy.ts 按请求生成 nonce）：script-src 改为
+ *  - nonce 路径（proxy.ts 按请求生成 nonce，默认）：script-src 改为
  *    'self' + 'nonce-…' + 预绘脚本哈希，去掉 'unsafe-inline'——注入的
- *    内联脚本没有 nonce 就会被拦，这才是 CSP 防 XSS 的实际收益。
+ *    内联脚本没有 nonce 就会被拦，这才是 CSP 防 XSS 的实际收益；
+ *  - hash 路径（proxy.ts 确定性下发，NAVHUB_CSP_HASH=1，2026-12-25）：
+ *    script-src 改为 'self' + 全部登记内联脚本的 sha256 内容哈希，
+ *    策略与 HTML 逐字节可缓存（nginx 微缓存前提）；框架 flight 脚本
+ *    无法哈希的未覆盖面见 CSP_HASH_UNCOVERED_INLINE，首版先
+ *    Report-Only 观察。
  *    不用 'strict-dynamic'：2026-12-07 enforce 实测证伪——PPR 预渲染
  *    静态壳里的框架 chunk <script src> 在构建期写死、拿不到每请求
  *    nonce，strict-dynamic 使 'self' 对脚本失效，全站 chunk 被拦
@@ -46,14 +51,40 @@
  *  - manifest-src 'self'：/manifest.webmanifest 同源生成。
  */
 
-import { PREPAINT_SCRIPT_HASHES } from './csp-script-hashes'
+import { inlineScriptHashes, PREPAINT_SCRIPT_HASHES } from './csp-script-hashes'
 
 export type CspMode = 'enforce' | 'report-only' | 'off'
+
+/** script-src 信任档：nonce（默认）/ hash（微缓存）/ 构建期 unsafe-inline 过渡档 */
+export type CspScriptTier = 'nonce' | 'hash' | 'unsafe-inline'
 
 export interface CspPolicyOptions {
   /** PostHog 直发端点（NEXT_PUBLIC_POSTHOG_HOST）；非法/缺省回落官方默认端点 */
   posthogHost?: string
+  /**
+   * 脚本信任档。缺省时由 nonce 参数推导（传 nonce → nonce 档，
+   * 不传 → 构建期 unsafe-inline 档，旧调用方行为不变）；
+   * tier:'hash' 时 script-src 用登记内联脚本的内容哈希替代 nonce，
+   * 策略逐请求逐字节相同（nginx 微缓存前提，2026-12-25）。
+   */
+  tier?: CspScriptTier
+  /** hash 档 GA 配置脚本哈希用（白名单校验后的 GA ID，null/缺省不含） */
+  gaId?: string | null
 }
+
+/**
+ * hash 档未覆盖的内联脚本（如实登记，不假装全覆盖）：
+ * 这些脚本内容动态、无法内容哈希，hash 档 enforce 下会被 script-src
+ * 拦下。首版 hash 档必须先 Report-Only 观察（NAVHUB_CSP_HASH=1 +
+ * NAVHUB_CSP_REPORT_ONLY=1）用违规数据确认拦截面，再决定 enforce
+ * 路径（框架支持或接受 unsafe-inline 档）；观察期 HTML 已逐字节
+ * 可缓存，微缓存收益不依赖 enforce。详见 docs/CSP-ROLLOUT.md §8。
+ */
+export const CSP_HASH_UNCOVERED_INLINE: readonly string[] = [
+  'Next 框架 flight/$RC 流式内联脚本：内容随路由与数据变化无法哈希，enforce 下被拦会水合失效（2026-12-07 collect-prod-enforce4 实测 14 次 inline 拦截 + React #419）',
+  'srcdoc 沙盒 harness（video-code-sandbox / video-opaque-sandbox）：用户交互后动态拼装，继承父页 CSP，hash 档无 nonce 可注入，enforce 下沙盒内联脚本被拦',
+  '客户端动态插入的内联脚本（如有新增）：未登记进 csp-inline-scripts.ts 的一律被拦，新增内联脚本必须先登记',
+]
 
 export const DEFAULT_POSTHOG_HOST = 'https://us.i.posthog.com'
 export const CSP_REPORT_ENDPOINT_NAME = 'csp-endpoint'
@@ -76,13 +107,22 @@ export function resolvePosthogOrigin(raw: string | undefined): string {
  */
 export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {}): string {
   const posthogOrigin = resolvePosthogOrigin(options.posthogHost)
+  const tier: CspScriptTier = options.tier ?? (nonce ? 'nonce' : 'unsafe-inline')
   // nonce 档额外放行首屏预绘脚本的 sha256 哈希：预绘脚本在静态壳里同步
   // 执行、拿不到每请求 nonce，靠哈希放行（见 csp-script-hashes.ts）。
   // 哈希只放行逐字一致的那几段编译期常量脚本；'self' 放行同源 chunk
   // （strict-dynamic 与 PPR 静态壳不兼容，实测证伪见文件头注释）。
-  const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com`
-    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com"
+  // hash 档（2026-12-25）：全部登记内联脚本靠内容哈希放行、无 nonce、
+  // 无 'unsafe-inline'（CSP2+ 浏览器在 hash 在场时忽略 unsafe-inline，
+  // 混写既不放行框架脚本又误导口径，故绝不混写）；策略与 HTML 逐请求
+  // 逐字节相同，是 nginx 15 秒微缓存的前提。未覆盖面见
+  // CSP_HASH_UNCOVERED_INLINE，首版先 Report-Only 观察再议 enforce。
+  const scriptSrc =
+    tier === 'hash'
+      ? `script-src 'self' ${inlineScriptHashes(options.gaId ?? null).map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com`
+      : tier === 'nonce' && nonce
+        ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com`
+        : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com"
   return [
     "default-src 'self'",
     scriptSrc,
@@ -109,8 +149,14 @@ export function buildCspHeaderValue(args: {
   nonce?: string
   reportUri: string
   posthogHost?: string
+  tier?: CspScriptTier
+  gaId?: string | null
 }): string {
-  const directives = buildCspDirectives(args.nonce, { posthogHost: args.posthogHost })
+  const directives = buildCspDirectives(args.nonce, {
+    posthogHost: args.posthogHost,
+    tier: args.tier,
+    gaId: args.gaId,
+  })
   return `${directives}; report-uri ${args.reportUri}; report-to ${CSP_REPORT_ENDPOINT_NAME}`
 }
 
@@ -138,10 +184,26 @@ export function resolveCspMode(env: Record<string, string | undefined>): CspMode
 }
 
 /**
+ * hash 路线开关（2026-12-25 William 点选「CSP 改 hash、开首页 15 秒
+ * 微缓存」）：NAVHUB_CSP_HASH=1 时 proxy 下发确定性 hash 档策略、
+ * 不生成 per-request nonce，HTML 逐字节可缓存。默认关——hash 档
+ * enforce 会拦框架 flight 内联脚本（CSP_HASH_UNCOVERED_INLINE），
+ * 首版须与 NAVHUB_CSP_REPORT_ONLY=1 同开观察，enforce 路径待违规
+ * 数据与框架覆盖结论后再定，不裸上。构建期与运行时须同设（构建期
+ * 决定 next.config.js 是否下发、运行时决定 proxy 下发哪档）。
+ */
+export function cspHashEnabled(env: Record<string, string | undefined>): boolean {
+  return env.NAVHUB_CSP_HASH === '1'
+}
+
+/**
  * nonce 路线开关：默认开（2026-12-07 随默认 enforce 一并翻转——enforce
  * 的实际 XSS 收益在 nonce 档，构建期档 script-src 仍带 'unsafe-inline'
- * 过渡）；NAVHUB_CSP_NONCE=0 时回构建期路径（next.config.js 下发）。
+ * 过渡）；NAVHUB_CSP_NONCE=0 时回构建期路径（next.config.js 下发）；
+ * hash 档开时 nonce 路线关（hash 替代 nonce：layout 不再 connection()
+ * 切动态渲染、getCspNonce 不读 headers()，HTML 才可缓存）。
  */
 export function cspNonceEnabled(env: Record<string, string | undefined>): boolean {
+  if (cspHashEnabled(env)) return false
   return env.NAVHUB_CSP_NONCE !== '0'
 }

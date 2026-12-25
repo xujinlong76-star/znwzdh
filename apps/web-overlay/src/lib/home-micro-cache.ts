@@ -1,0 +1,579 @@
+/**
+ * 首页 15 秒微缓存 + 填充期精确 sha256 hash CSP（2026-12-26）。
+ *
+ * 形态：匿名零 Cookie / 零身份头的 GET/HEAD `/` 请求走进程内单条目微缓存，
+ * TTL 15s、无 SWR、single-flight 合并填充。分面机器人与跟踪 query（不涉及
+ * 认证/预览/回调敏感参数）一律合并到单一规范 `/` 槽位，避免无意义 query
+ * 击穿缓存、放大 2核2G 源站负载或撑爆内存。
+ *
+ * 填充请求仅由 proxy 携带进程内随机令牌经 loopback 发起（外部伪造的
+ * x-csp-mode / x-home-fill-token / x-nonce 一律无条件剥离），不挂 nonce；
+ * 拿到完整 HTML 后严格校验全部内联脚本形态并逐段实算 sha256，CSP 头与
+ * HTML 字节配对缓存并原样下发。其余路由与带 Cookie/身份头/敏感 query 的
+ * 首页请求维持现行 per-request nonce 路线零串话。
+ *
+ * 安全语义（如实标注）：
+ * - DOM 型 XSS（脚本不在原始 HTML 内）仍被 hash CSP 完全拦截；
+ * - 填充期形态白名单拒绝未知内联脚本并回落 nonce 直连，构成注入绊线；
+ * - 残余风险：若服务端渲染期已被注入一段伪装合法 self.__next_f.push([
+ *   前缀且不含 <script 的脚本，填充期 hash 会一并放行（弱于 per-request
+ *   nonce）。上线评审须确认接受该残余风险，或改用保留 nonce 的模板重签路线。
+ *
+ * 不 import node:*（github.ts 经 layout 链可能进入边缘打包），哈希走 WebCrypto。
+ */
+
+import { buildCspHeaderValue, resolveCspMode, type CspMode } from './csp-policy'
+import { PREPAINT_SCRIPT_HASHES } from './csp-script-hashes'
+import { HOME_DEGRADED_CATALOG_MESSAGE } from './degrade'
+
+export const HOME_MICRO_CACHE_TTL_MS = 15_000
+export const HOME_MICRO_CACHE_MAX_BYTES = 2_000_000
+/**
+ * 体积下限保守缺省值（记忆口径降级页约 529KB、完整页约 812KB）：
+ * 过低则漏拦降级页，过高则 fail-safe 拒缓存（宁可不缓存，绝不误缓存降级页）。
+ * 可经 NAVHUB_HOME_MIN_BYTES 按生产实际完整页大小 70% 校准注入。
+ */
+export const HOME_MICRO_CACHE_MIN_BYTES = 550_000
+export const HOME_MICRO_CACHE_MAX_HASHES = 64
+export const HOME_MICRO_CACHE_MAX_CSP_BYTES = 8_192
+/** 填充等待上限：慢填充时本次回落 nonce 直连，填充在后台继续 single-flight。 */
+export const HOME_MICRO_CACHE_FILL_WAIT_MS = 4_000
+export const HOME_MICRO_CACHE_FILL_TIMEOUT_MS = 12_000
+
+/** 公共可缓存匿名响应的 Vary 与 Cache-Control 口径（防反代误串）。 */
+export const HOME_CACHE_VARY = 'Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language'
+export const HOME_CACHE_PUBLIC_CC = 'public, max-age=0, s-maxage=15'
+export const HOME_CACHE_PRIVATE_NO_STORE_CC = 'private, no-store, max-age=0, must-revalidate'
+
+export type HomeCacheBypassReason =
+  | 'disabled'
+  | 'method'
+  | 'path'
+  | 'cookie'
+  | 'auth'
+  | 'proxy-identity'
+  | 'rsc'
+  | 'sensitive-query'
+
+export type HomeCacheClassification =
+  | { eligible: true; queryMode: 'canonical' | 'coalesced' }
+  | { eligible: false; reason: HomeCacheBypassReason }
+
+const PROXY_IDENTITY_HEADERS = [
+  'x-forwarded-user',
+  'x-auth-request-user',
+  'x-auth-request-email',
+  'cf-access-authenticated-user-email',
+  'x-navhub-session',
+  'x-user-id',
+  'x-auth-token',
+] as const
+
+const RSC_INTERNAL_HEADERS = [
+  'rsc',
+  'next-router-state-tree',
+  'next-router-prefetch',
+  'next-url',
+  'x-middleware-invoke',
+  'next-action',
+  'x-nextjs-data',
+] as const
+
+const SENSITIVE_QUERY_KEYS = new Set([
+  'code',
+  'state',
+  'token',
+  'session',
+  'sig',
+  'signature',
+  'callbackurl',
+  'redirect',
+  'return',
+  'error',
+  'logout',
+  'auth',
+  'preview',
+  'draft',
+  'nocache',
+  'no-cache',
+  'refresh',
+  'debug',
+  'verify',
+  'invite',
+  'reset',
+])
+
+function headerLookup(
+  headers: Headers | Record<string, string | undefined> | undefined,
+  name: string,
+): string | null {
+  if (!headers) return null
+  if (typeof (headers as Headers).get === 'function') {
+    return (headers as Headers).get(name)
+  }
+  const rec = headers as Record<string, string | undefined>
+  const direct = rec[name]
+  if (direct !== undefined) return direct
+  const lower = name.toLowerCase()
+  for (const [k, v] of Object.entries(rec)) {
+    if (k.toLowerCase() === lower && v !== undefined) return v
+  }
+  return null
+}
+
+/**
+ * 资格闸：严守零 Cookie / 零鉴权 / 零反代身份头 / 零 RSC / 零敏感 query；
+ * 其余非敏感 query（跟踪/分面/随机爬虫参数）全部合并到单一规范 `/` 槽位。
+ * `/` 固定为中文首页（英文为独立 `/en` 路由），不对 Accept-Language 旁路，
+ * 否则 Googlebot 与海外分面爬虫会 100% 击穿缓存。
+ */
+export function classifyHomeCacheRequest(
+  req: {
+    method: string
+    pathname: string
+    search: string
+    cookie?: string | null
+    authorization?: string | null
+    headers?: Headers | Record<string, string | undefined>
+  },
+  env: Record<string, string | undefined>,
+): HomeCacheClassification {
+  if (env.NAVHUB_HOME_MICRO_CACHE === '0') return { eligible: false, reason: 'disabled' }
+  const m = req.method.toUpperCase()
+  if (m !== 'GET' && m !== 'HEAD') return { eligible: false, reason: 'method' }
+  if (req.pathname !== '/') return { eligible: false, reason: 'path' }
+  const cookie = req.cookie ?? headerLookup(req.headers, 'cookie')
+  if (cookie && cookie.trim().length > 0) return { eligible: false, reason: 'cookie' }
+  const auth = req.authorization ?? headerLookup(req.headers, 'authorization')
+  if (auth && auth.trim().length > 0) return { eligible: false, reason: 'auth' }
+  for (const h of PROXY_IDENTITY_HEADERS) {
+    const val = headerLookup(req.headers, h)
+    if (val && val.trim().length > 0) return { eligible: false, reason: 'proxy-identity' }
+  }
+  for (const h of RSC_INTERNAL_HEADERS) {
+    const val = headerLookup(req.headers, h)
+    if (val !== null && val.trim().length > 0) return { eligible: false, reason: 'rsc' }
+  }
+  const rawSearch = (req.search ?? '').trim()
+  if (rawSearch && rawSearch !== '?') {
+    const qs = rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch
+    const params = new URLSearchParams(qs)
+    for (const key of params.keys()) {
+      if (SENSITIVE_QUERY_KEYS.has(key.toLowerCase())) {
+        return { eligible: false, reason: 'sensitive-query' }
+      }
+    }
+    return { eligible: true, queryMode: 'coalesced' }
+  }
+  return { eligible: true, queryMode: 'canonical' }
+}
+
+export interface InlineScript {
+  attrs: string
+  body: string
+  type: string | null
+  id: string | null
+  hasNonce: boolean
+}
+
+const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
+
+/** 提取全部无 src 的内联 <script> 标签（不含外链 chunk）。 */
+export function extractInlineScripts(html: string): InlineScript[] {
+  const out: InlineScript[] = []
+  SCRIPT_TAG_RE.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = SCRIPT_TAG_RE.exec(html)) !== null) {
+    const attrs = m[1] ?? ''
+    if (/\bsrc\s*=/i.test(attrs)) continue
+    const type =
+      /\btype\s*=\s*"([^"]*)"/i.exec(attrs)?.[1] ??
+      /\btype\s*=\s*'([^']*)'/i.exec(attrs)?.[1] ??
+      null
+    const id =
+      /\bid\s*=\s*"([^"]*)"/i.exec(attrs)?.[1] ??
+      /\bid\s*=\s*'([^']*)'/i.exec(attrs)?.[1] ??
+      null
+    out.push({ attrs, body: m[2] ?? '', type, id, hasNonce: /\bnonce\s*=/i.test(attrs) })
+  }
+  return out
+}
+
+const PREPAINT_HASH_SET = new Set(PREPAINT_SCRIPT_HASHES)
+const GA_CONFIG_RE =
+  /^window\.dataLayer\s*=\s*window\.dataLayer\s*\|\|\s*\[\];\s*function gtag\(\)\{dataLayer\.push\(arguments\);\}\s*gtag\('js',\s*new Date\(\)\);\s*gtag\('config',\s*'G-[A-Z0-9]+'\);?\s*$/
+const NEXT_FLIGHT_PREFIX_RE = /^(?:\(self\.__next_f=self\.__next_f\|\|\[\]\)\.push\(\[|self\.__next_f\.push\(\[)/
+const NEXT_STREAM_HELPER_RE = /^(?:\$R[CBVM]\(|self\.__next_r\s*=|\(function\(\)\{.*\$R[CBVM]\()/
+
+/** sha256-base64，口径与 csp-script-hashes 一致：脚本字节、不含标签。 */
+export async function sha256ScriptHash(body: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body))
+  let binary = ''
+  for (const byte of new Uint8Array(digest)) binary += String.fromCharCode(byte)
+  return `sha256-${btoa(binary)}`
+}
+
+/**
+ * 严格内联脚本形态白名单（未知形态一律拒缓存并回落 nonce 直连）：
+ * - application/ld+json：必须通过 JSON.parse() 才合法（数据块不进 script-src）；
+ * - PREPAINT_SCRIPT_HASHES：9 个编译期常量预绘脚本；
+ * - Next.js flight：严格 push([ 前缀且不含未转义 <script；
+ * - Next.js 流式运行时：$RC/$RB/$RV/$RM 或 self.__next_r；
+ * - GA 配置段：严格正则锁定白名单 G-ID；
+ * - dev SW 清理段：静态 localhost/127.0.0.1 清理逻辑（无用户输入）。
+ */
+export function isKnownInlineScriptShape(script: InlineScript, hash: string): boolean {
+  const lowerType = (script.type ?? '').trim().toLowerCase()
+  if (lowerType === 'application/ld+json') {
+    try {
+      JSON.parse(script.body)
+      return true
+    } catch {
+      return false
+    }
+  }
+  if (PREPAINT_HASH_SET.has(hash)) return true
+  const body = script.body.trim()
+  if (!body) return false
+  if (NEXT_FLIGHT_PREFIX_RE.test(body) && !/<script/i.test(body)) return true
+  if (NEXT_STREAM_HELPER_RE.test(body) && !/<script/i.test(body)) return true
+  if (GA_CONFIG_RE.test(body)) return true
+  if (
+    body.includes("window.location.hostname !== 'localhost'") &&
+    body.includes('127.0.0.1') &&
+    body.includes('serviceWorker') &&
+    body.includes('getRegistrations') &&
+    body.includes('caches.delete')
+  ) {
+    return true
+  }
+  // Turbopack / Next 生产压缩版 dev-sw-cache-cleanup 或 __next_s 引导块
+  if (
+    script.id === 'dev-sw-cache-cleanup' &&
+    body.includes('localhost') &&
+    body.includes('serviceWorker') &&
+    !body.includes('fetch(') &&
+    !body.includes('eval(')
+  ) {
+    return true
+  }
+  return false
+}
+
+export type HomeGuardSignal =
+  | 'degraded-catalog'
+  | 'degraded-banner'
+  | 'low-volume'
+  | 'low-site-count'
+  | 'oversize'
+  | 'truncated'
+  | 'unknown-inline-script'
+  | 'nonce-present'
+  | 'too-many-hashes'
+
+export interface HomeHtmlInspection {
+  cacheable: boolean
+  signals: HomeGuardSignal[]
+  /** 仅含可执行内联脚本的 sha256（去重，不含 non-executable ld+json） */
+  hashes: string[]
+  bytes: number
+  siteCount: number | null
+  unknownScriptCount: number
+}
+
+/** 提取 flight 内 totalCount 之和（仅作 env 注入阈值的同形态相对基线）。 */
+export function extractSiteCountSignal(html: string): number | null {
+  const re = /\\?"totalCount\\?"\s*:\s*(\d+)/g
+  let sum = 0
+  let found = false
+  let m: RegExpExecArray | null
+  while ((m = re.exec(html)) !== null) {
+    sum += Number(m[1])
+    found = true
+  }
+  return found ? sum : null
+}
+
+/** 多信号检查首页 HTML：任一异常信号命中即拒缓存。 */
+export async function inspectHomeHtml(
+  html: string,
+  options: { minBytes?: number; minSiteCount?: number } = {},
+): Promise<HomeHtmlInspection> {
+  const bytes = new TextEncoder().encode(html).length
+  const signals: HomeGuardSignal[] = []
+  if (/\\?"degradedCatalog\\?"\s*:\s*true/.test(html)) signals.push('degraded-catalog')
+  if (html.includes(HOME_DEGRADED_CATALOG_MESSAGE)) signals.push('degraded-banner')
+  const minBytes = options.minBytes ?? HOME_MICRO_CACHE_MIN_BYTES
+  if (bytes < minBytes) signals.push('low-volume')
+  if (bytes > HOME_MICRO_CACHE_MAX_BYTES) signals.push('oversize')
+  if (!/<\/html>\s*$/i.test(html.trimEnd())) signals.push('truncated')
+  const siteCount = extractSiteCountSignal(html)
+  if (options.minSiteCount !== undefined && siteCount !== null && siteCount < options.minSiteCount) {
+    signals.push('low-site-count')
+  }
+  const scripts = extractInlineScripts(html)
+  const hashSet = new Set<string>()
+  let unknownScriptCount = 0
+  let noncePresent = false
+  for (const script of scripts) {
+    if (script.hasNonce) noncePresent = true
+    const lowerType = (script.type ?? '').trim().toLowerCase()
+    const hash = await sha256ScriptHash(script.body)
+    if (!isKnownInlineScriptShape(script, hash)) {
+      unknownScriptCount += 1
+    }
+    // 数据块（application/ld+json）不受 script-src 控制，不占 CSP 头体积
+    if (lowerType !== 'application/ld+json') {
+      hashSet.add(hash)
+    }
+  }
+  if (noncePresent) signals.push('nonce-present')
+  if (unknownScriptCount > 0) signals.push('unknown-inline-script')
+  const hashes = [...hashSet]
+  if (hashes.length > HOME_MICRO_CACHE_MAX_HASHES) signals.push('too-many-hashes')
+  return { cacheable: signals.length === 0, signals, hashes, bytes, siteCount, unknownScriptCount }
+}
+
+export interface HomeCacheEntry {
+  html: string
+  cspHeaderName: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only' | null
+  cspValue: string | null
+  reportingEndpoints: string | null
+  storedAt: number
+  expiresAt: number
+  bytes: number
+  hashCount: number
+}
+
+export interface HomeFillResult {
+  status: number
+  html: string
+  contentType: string | null
+  setCookie: boolean
+}
+
+export interface HomeMicroCacheStats {
+  hits: number
+  misses: number
+  staleGood: number
+  rejected: number
+  unavailable: number
+  coalescedQueries: number
+}
+
+interface HomeMicroCacheStore {
+  entry: HomeCacheEntry | null
+  dirty: boolean
+  generation: number
+  inflight: Promise<HomeFillOutcome> | null
+  fillToken: string | null
+  stats: HomeMicroCacheStats
+}
+
+const STORE_KEY = '__navhubHomeMicroCacheStore'
+
+function store(): HomeMicroCacheStore {
+  const g = globalThis as Record<string, unknown>
+  let s = g[STORE_KEY] as HomeMicroCacheStore | undefined
+  if (!s) {
+    s = {
+      entry: null,
+      dirty: false,
+      generation: 0,
+      inflight: null,
+      fillToken: null,
+      stats: { hits: 0, misses: 0, staleGood: 0, rejected: 0, unavailable: 0, coalescedQueries: 0 },
+    }
+    g[STORE_KEY] = s
+  }
+  return s
+}
+
+/**
+ * 失效：标 dirty + generation++（防在途填充把旧模板回写覆盖）。
+ * 不立即删除未过期好模板：若紧接的回源撞降级，好模板继续服务至 TTL 到期
+ * （绝不续命）；若回源健康则立刻覆盖并清除 dirty（健康恢复自动生效）。
+ */
+export function invalidateHomeMicroCache(): void {
+  const s = store()
+  s.dirty = true
+  s.generation += 1
+}
+
+export function recordCoalescedHomeQuery(): void {
+  store().stats.coalescedQueries += 1
+}
+
+export function peekHomeMicroCache(): {
+  hasEntry: boolean
+  dirty: boolean
+  generation: number
+  stats: HomeMicroCacheStats
+} {
+  const s = store()
+  return {
+    hasEntry: s.entry !== null,
+    dirty: s.dirty,
+    generation: s.generation,
+    stats: { ...s.stats },
+  }
+}
+
+export function resetHomeMicroCacheForTest(): void {
+  const s = store()
+  s.entry = null
+  s.dirty = false
+  s.generation = 0
+  s.inflight = null
+  s.stats = { hits: 0, misses: 0, staleGood: 0, rejected: 0, unavailable: 0, coalescedQueries: 0 }
+}
+
+/** 进程内随机填充令牌（永不下发给客户端响应）。 */
+export function homeFillToken(): string {
+  const s = store()
+  if (!s.fillToken) s.fillToken = crypto.randomUUID()
+  return s.fillToken
+}
+
+export type HomeFillOutcome =
+  | { kind: 'hit'; entry: HomeCacheEntry }
+  | { kind: 'miss'; entry: HomeCacheEntry }
+  | { kind: 'stale-good'; entry: HomeCacheEntry; signals: HomeGuardSignal[] }
+  | { kind: 'rejected'; fill: HomeFillResult; inspection: HomeHtmlInspection }
+  | { kind: 'unavailable'; reason: string; signals?: HomeGuardSignal[] }
+
+function buildEntry(
+  html: string,
+  inspection: HomeHtmlInspection,
+  env: Record<string, string | undefined>,
+  now: number,
+): HomeCacheEntry | null {
+  const mode: CspMode = resolveCspMode(env)
+  const reportUri = env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
+  const cspValue =
+    mode === 'off'
+      ? null
+      : buildCspHeaderValue({
+          mode: { kind: 'hash', hashes: inspection.hashes },
+          reportUri,
+          posthogHost: env.NEXT_PUBLIC_POSTHOG_HOST,
+        })
+  if (cspValue && new TextEncoder().encode(cspValue).length > HOME_MICRO_CACHE_MAX_CSP_BYTES) {
+    return null
+  }
+  return {
+    html,
+    cspHeaderName:
+      mode === 'off' ? null : mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',
+    cspValue,
+    reportingEndpoints: mode === 'off' ? null : `csp-endpoint="${reportUri}"`,
+    storedAt: now,
+    expiresAt: now + HOME_MICRO_CACHE_TTL_MS,
+    bytes: inspection.bytes,
+    hashCount: inspection.hashes.length,
+  }
+}
+
+/** 取缓存或填充（single-flight：并发洪峰只回源一次）。 */
+export async function getOrFillHomeMicroCache(
+  fill: () => Promise<HomeFillResult | null>,
+  env: Record<string, string | undefined>,
+  now: () => number = Date.now,
+): Promise<HomeFillOutcome> {
+  const s = store()
+  const t = now()
+  if (s.entry && !s.dirty && t < s.entry.expiresAt) {
+    s.stats.hits += 1
+    return { kind: 'hit', entry: s.entry }
+  }
+  if (s.inflight) return s.inflight
+  const generationAtStart = s.generation
+  const promise = (async (): Promise<HomeFillOutcome> => {
+    let result: HomeFillResult | null
+    try {
+      result = await fill()
+    } catch {
+      result = null
+    }
+    if (!result) {
+      s.stats.unavailable += 1
+      return { kind: 'unavailable', reason: 'fill-failed' }
+    }
+    if (result.status !== 200) {
+      s.stats.unavailable += 1
+      return { kind: 'unavailable', reason: `status-${result.status}` }
+    }
+    if (result.setCookie) {
+      s.stats.unavailable += 1
+      return { kind: 'unavailable', reason: 'set-cookie' }
+    }
+    if (!result.contentType?.toLowerCase().includes('text/html')) {
+      s.stats.unavailable += 1
+      return { kind: 'unavailable', reason: 'non-html' }
+    }
+    const minBytes = Number(env.NAVHUB_HOME_MIN_BYTES) || undefined
+    const minSiteCount = Number(env.NAVHUB_HOME_MIN_SITE_COUNT) || undefined
+    const inspection = await inspectHomeHtml(result.html, { minBytes, minSiteCount })
+    const goodEntry = s.entry && now() < s.entry.expiresAt ? s.entry : null
+    if (inspection.signals.includes('unknown-inline-script') || inspection.signals.includes('nonce-present')) {
+      if (goodEntry) {
+        s.stats.staleGood += 1
+        return { kind: 'stale-good', entry: goodEntry, signals: inspection.signals }
+      }
+      s.stats.unavailable += 1
+      return { kind: 'unavailable', reason: 'unknown-inline-script', signals: inspection.signals }
+    }
+    if (!inspection.cacheable) {
+      console.warn(
+        `[home-micro-cache] fill rejected signals=${inspection.signals.join(',')} bytes=${inspection.bytes} siteCount=${inspection.siteCount ?? 'null'}`,
+      )
+      if (goodEntry) {
+        s.stats.staleGood += 1
+        return { kind: 'stale-good', entry: goodEntry, signals: inspection.signals }
+      }
+      s.stats.rejected += 1
+      return { kind: 'rejected', fill: result, inspection }
+    }
+    const entry = buildEntry(result.html, inspection, env, now())
+    if (!entry) {
+      if (goodEntry) {
+        s.stats.staleGood += 1
+        return { kind: 'stale-good', entry: goodEntry, signals: ['too-many-hashes'] }
+      }
+      s.stats.rejected += 1
+      return { kind: 'rejected', fill: result, inspection }
+    }
+    s.stats.misses += 1
+    if (s.generation !== generationAtStart) {
+      // 填充期间发生失效：本次结果不回写缓存，下个请求重填
+      return { kind: 'miss', entry }
+    }
+    s.entry = entry
+    s.dirty = false
+    return { kind: 'miss', entry }
+  })()
+  s.inflight = promise
+  try {
+    return await promise
+  } finally {
+    if (s.inflight === promise) s.inflight = null
+  }
+}
+
+/** 降级透传响应组装配对 hash CSP（off 档不下发）。 */
+export function buildRejectedFillCsp(
+  inspection: HomeHtmlInspection,
+  env: Record<string, string | undefined>,
+): { headerName: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'; value: string } | null {
+  const mode = resolveCspMode(env)
+  if (mode === 'off') return null
+  const reportUri = env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
+  return {
+    headerName: mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',
+    value: buildCspHeaderValue({
+      mode: { kind: 'hash', hashes: inspection.hashes },
+      reportUri,
+      posthogHost: env.NEXT_PUBLIC_POSTHOG_HOST,
+    }),
+  }
+}

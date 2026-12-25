@@ -12,6 +12,10 @@ import { cspNonceEnabled } from '@/lib/csp-policy'
  */
 export async function getCspNonce(): Promise<string | undefined> {
   if (!cspNonceEnabled(process.env)) return undefined
-  const value = (await headers()).get('x-nonce')
+  const requestHeaders = await headers()
+  // 首页 hash 档内部填充请求（外部伪造已由 proxy 无条件剥离）：
+  // 不输出 meta csp-nonce、动态脚本不挂 nonce，以便填充期实算 sha256 配对下发。
+  if (requestHeaders.get('x-csp-mode') === 'hash') return undefined
+  const value = requestHeaders.get('x-nonce')
   return value && value.length > 0 ? value : undefined
 }

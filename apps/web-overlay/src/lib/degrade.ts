@@ -16,6 +16,12 @@
 /** navhub-api 的降级回调：请求失败但已返回兜底值时被调用 */
 export type DegradedHandler = (error: unknown) => void
 
+/**
+ * 首页目录降级横幅文案（单一事实源，与 navigation-content.tsx 渲染字面量逐字一致）：
+ * 首页微缓存降级守卫（lib/home-micro-cache.ts）引用此常量，测试锁两边一致。
+ */
+export const HOME_DEGRADED_CATALOG_MESSAGE = '导航数据暂时取不到，下面是兜底内容。'
+
 export interface DegradeNotice {
   /** 面向用户的一句话原因，可直接渲染 */
   message: string

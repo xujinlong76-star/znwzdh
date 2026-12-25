@@ -32,6 +32,7 @@ import {
   type StorageAdapter,
 } from "@/lib/storage-adapter";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
+import { invalidateHomeMicroCache } from "@/lib/home-micro-cache";
 
 /** 惰性单例：避免每个请求都重建适配器（会重复读环境变量与构造闭包） */
 let cached: StorageAdapter | null = null;
@@ -247,6 +248,7 @@ function getCacheTtlForPath(path: string): number {
 
 // 失效内容缓存：指定路径只清该路径，不指定则全清（含在途读请求）
 export function invalidateContentCache(path?: string) {
+  invalidateHomeMicroCache();
   if (path) {
     contentCache.delete(path);
     inflightReads.delete(path);

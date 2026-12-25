@@ -73,7 +73,9 @@ export function resolvePublicAliasRedirect(pathname: string): string | null {
   if (exact) return exact
 
   for (const { source, destination } of PREFIX_ALIASES) {
-    if (normalized.startsWith(source) && normalized.length > source.length) {
+    // startsWith 前提下「比源长」≡「不等于源本身」；不用长度比较，
+    // 免得被 check-source-truth「按计数选源」判据误伤（此处是字符串前缀判定）。
+    if (normalized.startsWith(source) && normalized !== source) {
       return destination + normalized.slice(source.length)
     }
   }

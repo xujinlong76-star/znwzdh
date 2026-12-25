@@ -1,5 +1,7 @@
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { softwareApplicationLd } from '@/lib/seo/json-ld'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
+import { clampMetaDescription } from '@/lib/seo/site-description'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { loadPluginDetail } from '@/lib/server/plugin-detail'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -17,8 +19,15 @@ async function loadPluginMeta(slug: string): Promise<{ name: string; description
   if (probe.status !== 'ok') return null
   const plugin = probe.data.plugin
   return {
-    name: plugin.name.slice(0, 60),
-    description: (plugin.description || '58q8插件市场：声明式插件，一键安装即用。').slice(0, 160),
+    // 名称走 clampMetaTitle（trim/空白压缩/60 上限）：纯空白名此前原样进
+    // 可见面包屑与 JSON-LD；空白时退通用名，不下发空标签（#844）。
+    name: clampMetaTitle(plugin.name) || '插件详情',
+    // 与 page generateMetadata 同口径：纯空白 description 不得顶掉兜底，
+    // JSON-LD description 与 meta/OG 同源收口（#844）。
+    description: clampMetaDescription(
+      plugin.description,
+      '58q8插件市场：声明式插件，一键安装即用。',
+    ),
   }
 }
 

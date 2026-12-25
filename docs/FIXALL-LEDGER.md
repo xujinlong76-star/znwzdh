@@ -64,3 +64,8 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+## 2026-12-25 01:47 CST fixall 周期
+- main `898b606c44315106f16eafa3007243bb60aba5d5`；open PR 131（draft 21）；CodeQL 3（均有在途单）、dependabot 0；runner 1/4 online，main checks 含 probe/Regen/E2E desktop failure（均有在途单），queued 不算通过。
+- 线上：www 首页 200/529,049B、health degraded 自报 `7ba899c0971131b53fcf6c521be1da0252562521`、sitemap.xml 500、feed.xml 503（在途单/部署用户项覆盖，不重复）；流量无数据源标无。
+- 本轮修复（#844 认领 8041820695）：`/marketplace/[slug]` page+layout description 裸 slice 改走 clampMetaDescription（纯空白不再顶掉兜底），layout 名称走 clampMetaTitle+空白兜底，新增守卫测试。报告 docs/strategy/fixall-20261225-0147.md。未合并等逐单验收，不部署。

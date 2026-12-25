@@ -50,6 +50,8 @@ export const LEGACY_GROUP_BY_ID: Record<string, SceneGroupId> = {
   'watch-drama': 'life',
   'travel-plan': 'life',
   'online-shopping': 'life',
+  'gov-service': 'life',
+  'elder-life': 'life',
 }
 
 const KNOWN_GROUP_IDS: ReadonlySet<string> = new Set(['ai', 'office', 'media', 'study', 'life'])

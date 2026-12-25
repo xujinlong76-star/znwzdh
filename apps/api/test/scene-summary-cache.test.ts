@@ -39,7 +39,7 @@ describe("场景摘要缓存", () => {
       Array.from({ length: 5 }, () => resolveSceneSummaries(ctx)),
     );
 
-    expect(results.every((r) => r.scenes.length === 24)).toBe(true);
+    expect(results.every((r) => r.scenes.length === SCENE_PACKS.length)).toBe(true);
     expect(searchCalls).toBeGreaterThan(0);
     const firstBuildCalls = searchCalls;
 

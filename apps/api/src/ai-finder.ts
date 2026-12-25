@@ -86,9 +86,25 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "做一份 PPT 要连着用好几个网站：先找模板和灵感，再在线做稿件，最后配上图片与图标素材。这个场景按先后顺序，把每一步能直接打开的网站都备好了。",
     intro: "我要做一份 PPT",
     steps: [
-      { label: "第一步：找模板与灵感", queries: ["PPT 模板", "在线设计"] },
-      { label: "第二步：做稿件", queries: ["AI PPT", "PPT 生成"] },
-      { label: "第三步：配图与图标", queries: ["免费图片素材", "图标"] },
+      {
+        label: "第一步：找模板与灵感",
+        queries: ["PPT 模板", "在线设计"],
+        purpose: "先定结构与视觉模板，减少反复改版",
+        categories: ["reg-online-design-tools", "reg-ai-writing-office"],
+      },
+      {
+        label: "第二步：做稿件",
+        queries: ["AI PPT", "PPT 生成"],
+        purpose: "把大纲快速变成可编辑演示文稿",
+        categories: ["reg-ai-writing-office"],
+        pins: ["nav-1a3d3fffa479", "nav-e8c1d7818ad0"],
+      },
+      {
+        label: "第三步：配图与图标",
+        queries: ["免费图片素材", "图标"],
+        purpose: "补齐清晰配图与统一风格图标",
+        categories: ["reg-stock-media", "reg-icons-and-typefaces"],
+      },
     ],
   },
   {
@@ -144,9 +160,27 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "写论文的三个关键环节：查文献找资料、用写作工具成文与排版、最后查重与降重。每个环节都给出了能直接打开的学术与写作网站，按顺序用即可。",
     intro: "我要写论文查文献",
     steps: [
-      { label: "第一步：查文献", queries: ["文献检索", "学术论文"] },
-      { label: "第二步：写作与排版", queries: ["写作助手", "AI 写作"] },
-      { label: "第三步：查重与降重", queries: ["知网", "论文查重"] },
+      {
+        label: "第一步：查文献",
+        queries: ["文献检索", "学术论文"],
+        purpose: "先检索权威期刊与预印本，留好引用出处",
+        categories: ["reg-literature-search"],
+        pins: ["nav-8cc857bd66f6", "nav-bd7aa388347c"],
+      },
+      {
+        label: "第二步：写作与排版",
+        queries: ["写作助手", "AI 写作"],
+        purpose: "搭提纲成文并检查结构与表述",
+        categories: ["reg-paper-writing", "reg-ai-writing-office"],
+        pins: ["nav-13c7322f7903"],
+      },
+      {
+        label: "第三步：查重与降重",
+        queries: ["知网", "论文查重"],
+        purpose: "提交前查核重复率与引文格式",
+        categories: ["reg-literature-search", "reg-paper-writing"],
+        pins: ["nav-3328def7415c", "nav-f5cd763016e6"],
+      },
     ],
   },
   {
@@ -155,8 +189,20 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "想看短剧先找对平台。这个场景先给短剧平台，再补长剧与电影的在线视频站，照着顺序打开就能看；平台的收费情况以打开后的页面为准。",
     intro: "我想看短剧",
     steps: [
-      { label: "第一步：找短剧平台", queries: ["短剧"] },
-      { label: "第二步：看长剧与电影", queries: ["看剧", "影视平台"] },
+      {
+        label: "第一步：找短剧平台",
+        queries: ["短剧"],
+        purpose: "按免费或会员规则直达主流短剧入口",
+        categories: ["reg-short-drama-free", "reg-short-drama-platform"],
+        pins: ["nav-557388e01d50"],
+      },
+      {
+        label: "第二步：看长剧与电影",
+        queries: ["看剧", "影视平台"],
+        purpose: "追更热播长剧、电影与综艺正片",
+        categories: ["reg-long-video"],
+        pins: ["nav-8652182b18e7"],
+      },
     ],
   },
   {
@@ -350,9 +396,25 @@ export const SCENE_PACKS: ScenePack[] = [
     description: "搭一个 AI 智能体的三步：选搭建平台、编排自动化工作流、挑模型与数据集。适合想把重复工作交给 AI 的人。",
     intro: "我想搭一个 AI 智能体",
     steps: [
-      { label: "第一步：选搭建平台", queries: ["智能体", "智能体搭建"] },
-      { label: "第二步：编排工作流", queries: ["工作流搭建", "自动化工作流"] },
-      { label: "第三步：选模型与数据集", queries: ["模型社区", "开源模型"] },
+      {
+        label: "第一步：选搭建平台",
+        queries: ["智能体", "智能体搭建"],
+        purpose: "选定适合自己场景的智能体搭建平台",
+        categories: ["reg-agents-and-automation"],
+        pins: ["nav-bbcdb118d8b3"],
+      },
+      {
+        label: "第二步：编排工作流",
+        queries: ["工作流搭建", "自动化工作流"],
+        purpose: "把输入、调用工具与输出结果串成最短链路",
+        categories: ["reg-agents-and-automation"],
+      },
+      {
+        label: "第三步：选模型与数据集",
+        queries: ["模型社区", "开源模型"],
+        purpose: "按能力、协议与开源许可挑选底座模型与数据",
+        categories: ["reg-models-and-datasets"],
+      },
     ],
   },
   {
@@ -421,6 +483,64 @@ export const SCENE_PACKS: ScenePack[] = [
       { label: "第一步：查公告与报名", queries: ["公务员考试", "考研"] },
       { label: "第二步：学系统课程", queries: ["公考培训", "考研网课"] },
       { label: "第三步：刷题与模考", queries: ["题库", "刷题"] },
+    ],
+  },
+  {
+    id: "gov-service",
+    title: "政务办事",
+    description: "查政务、办社保医保、查税务发票与购票寄件的三步官方入口：只收录权威政府及公共服务官网，减少搜到中介或假冒站点的风险。",
+    intro: "我要查政务办社保",
+    steps: [
+      {
+        label: "第一步：全国政务与政策查询",
+        queries: ["国家政务", "中国政府网"],
+        purpose: "先从官方总入口核实办事材料与跨省通办路径",
+        categories: ["reg-government-affairs"],
+        pins: ["nav-d50d05676f74", "nav-9091518d1b44"],
+      },
+      {
+        label: "第二步：社保医保与税务办理",
+        queries: ["社保", "医保"],
+        purpose: "直达人社社保、医保局与税务官方查询办理入口",
+        categories: ["reg-government-affairs"],
+        pins: ["nav-e37f051563b4", "nav-afd6d4d87e3a"],
+      },
+      {
+        label: "第三步：出行购票与快递查询",
+        queries: ["12306", "顺丰速运"],
+        purpose: "办理完毕后直达官方购票或证件寄递查询",
+        categories: ["reg-transit-and-mobility"],
+        pins: ["nav-d9f255845165", "nav-fd71b93480c0"],
+      },
+    ],
+  },
+  {
+    id: "elder-life",
+    title: "长辈日常直达",
+    description: "给父母和长辈准备的三步常用入口：查社保医保走官方平台、出门看天气买火车票、休闲免费看短剧与影视，字大清晰一步直达。",
+    intro: "给爸妈准备常用网址",
+    steps: [
+      {
+        label: "第一步：办社保查医保",
+        queries: ["社保", "国家政务"],
+        purpose: "直达国家官方平台，查社保、医保更安心",
+        categories: ["reg-government-affairs"],
+        pins: ["nav-d50d05676f74", "nav-e37f051563b4"],
+      },
+      {
+        label: "第二步：查天气买车票",
+        queries: ["天气预报", "12306"],
+        purpose: "出门前看天气预报，买火车票走官方 12306",
+        categories: ["reg-weather-and-environment", "reg-transit-and-mobility"],
+        pins: ["nav-585fa0c618e7", "nav-d9f255845165"],
+      },
+      {
+        label: "第三步：免费看短剧影视",
+        queries: ["短剧", "影视"],
+        purpose: "休闲看短剧与长视频，收费规则以平台页面为准",
+        categories: ["reg-short-drama-free", "reg-long-video"],
+        pins: ["nav-557388e01d50", "nav-8652182b18e7"],
+      },
     ],
   },
 ];
@@ -595,15 +715,56 @@ export const SCENE_META: Record<string, SceneMeta> = {
     ],
   },
 
-  "write-paper": { group: "study", cost: "mixed", level: "starter", weight: 3 },
+  "write-paper": {
+    group: "study",
+    cost: "mixed",
+    level: "starter",
+    weight: 3,
+    stepTips: [
+      "先搜综述论文理清脉络，再按参考文献顺藤摸瓜查一手文献。",
+      "写初稿先搭二级标题和每段一句话论点，润色放到结构定稿后。",
+      "提交查重只认学校/期刊指定的官方或授权入口，注意隐私保护。",
+    ],
+  },
   "learn-english": { group: "study", cost: "mixed", level: "starter", weight: 3 },
   "learn-coding": { group: "study", cost: "mixed", level: "starter", weight: 2 },
   "write-code": { group: "study", cost: "mixed", level: "pro", weight: 2 },
   "exam-prep": { group: "study", cost: "mixed", level: "starter", weight: 2 },
 
-  "watch-drama": { group: "life", cost: "mixed", level: "starter", weight: 3 },
+  "watch-drama": {
+    group: "life",
+    cost: "mixed",
+    level: "starter",
+    weight: 3,
+    stepTips: [
+      "看短剧前留意页面是否标注「看广告免费」或「会员解锁」，避免误购。",
+      "长剧与电影建议认准官方正版视频平台，画质与字幕更稳定。",
+    ],
+  },
   "travel-plan": { group: "life", cost: "mixed", level: "starter", weight: 2 },
   "online-shopping": { group: "life", cost: "mixed", level: "starter", weight: 2 },
+  "gov-service": {
+    group: "life",
+    cost: "free",
+    level: "starter",
+    weight: 4,
+    stepTips: [
+      "核对浏览器地址栏域名是否为 .gov.cn 官方后缀，谨防收费代办或山寨站。",
+      "跨省异地医保与社保查询通常需实名认证，请只在官方门户操作。",
+      "纸质材料寄递和车票改签同样建议通过快递官网或铁路 12306 完成。",
+    ],
+  },
+  "elder-life": {
+    group: "life",
+    cost: "free",
+    level: "starter",
+    weight: 4,
+    stepTips: [
+      "可配合首页「长辈」个人空间一键切换 20px 特大字，查社保医保更省眼。",
+      "遇到短信链接声称「退票改签」不要点，直接从这里打开 12306 核实。",
+      "短剧或视频平台若弹出自动续费，提醒长辈先关闭免密支付。",
+    ],
+  },
 };
 
 /** 未登记的 id 兜底：不编造分类，落到「生活娱乐」并给中性默认值（新增场景不会崩页面） */

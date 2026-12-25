@@ -13,10 +13,11 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
+import { SceneShareButton } from '@/components/scenes/scene-share-button'
 import { SceneProgressBar, SceneStartBeacon, SceneStepToggle } from '@/components/scenes/scene-progress'
 import { SceneFunnelTracker, SceneOutboundTracker } from '@/components/scenes/scene-outbound-tracker'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
-import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
+import { costLabel, groupOfScene, groupTitle, levelLabel, stepShortLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
 import { sceneFactBadges } from '@/lib/site-decision'
@@ -187,6 +188,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
               <SceneProgressBar sceneId={scene.id} totalSteps={scene.steps.length} />
               <div className="flex flex-wrap items-center gap-3">
                 <SceneFavoriteButton sceneId={scene.id} showLabel className="min-h-10 px-3 text-sm" />
+                <SceneShareButton sceneId={scene.id} title={scene.title} />
                 {scene.generated ? (
                   <span className="inline-flex min-h-7 items-center gap-1 rounded-full border border-pinned/40 bg-pinned/10 px-2.5 text-[11px] text-foreground">
                     <Sparkles className="h-3.5 w-3.5" aria-hidden />
@@ -210,9 +212,37 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
               </p>
             ) : null}
 
+            {scene.steps.length >= 2 ? (
+              <nav
+                aria-label="步骤直达"
+                data-testid="scene-step-quickjump"
+                className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"
+              >
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">一步直达：</span>
+                {scene.steps.map((step, idx) => (
+                  <a
+                    key={`jump-${step.label}`}
+                    href={`#step-${idx + 1}`}
+                    className="inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+                  >
+                    <span className="font-mono text-[11px] text-primary">{idx + 1}</span>
+                    <span>{stepShortLabel(step.label)}</span>
+                    {step.fallback ? (
+                      <span className="text-[10px] text-muted-foreground">相关推荐</span>
+                    ) : null}
+                  </a>
+                ))}
+              </nav>
+            ) : null}
+
             <div className="space-y-6">
               {scene.steps.map((step, stepIndex) => (
-                <section key={step.label} aria-label={step.label} className="space-y-3">
+                <section
+                  key={step.label}
+                  id={`step-${stepIndex + 1}`}
+                  aria-label={step.label}
+                  className="scroll-mt-20 space-y-3"
+                >
                   <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                     {step.label}
                     {step.fallback ? (

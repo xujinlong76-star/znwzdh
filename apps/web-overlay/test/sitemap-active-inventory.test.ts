@@ -91,14 +91,46 @@ describe('sitemap：活跃站点库存必须完整，不能把上游错误当作
     }
   })
 
-  it('附属族返回畸形对象（非数组）时不抛错，站点清单照常生成', async () => {
+  it('附属族单族畸形（非数组）时不抛错，站点清单照常生成', async () => {
     hubGet.mockImplementation(async (path: string) => {
       if (path.startsWith('/api/sites?')) return siteRows(0, 7)
       if (path.startsWith('/api/plugins?')) return { items: [], total: 0 }
       if (path === '/api/scenes') return { scenes: { ok: false } }
+      if (path.startsWith('/api/tags')) return []
       return { ok: false, error: 'NOT_FOUND' }
     })
     expect((await buildSitemapEntries('https://example.test')).filter(row => row.url.includes('/site/'))).toHaveLength(7)
+  })
+
+  // 2026-12-24 线上实测：sitemap 只剩 2,670 loc（site 2,646 + 静态），
+  // tag/category/collection/scene/plugin 族全缺——附属族全空的残缺清单
+  // 被当完整版缓存。tags+categories 双核心同时失败且站点非空不可能是
+  // 合法空库（站点挂在分类树上），必须抛错保旧快照。用全新 origin：
+  // wrapper 的 last-good 按 origin 存，前序用例的旧快照会掩盖抛错。
+  it.each([null, { ok: false, error: 'NOT_FOUND' }])(
+    'tags+categories 双核心同时失败（%s）且站点非空时拒绝缓存残缺清单',
+    async (value) => {
+      hubGet.mockImplementation(async (path: string) => {
+        if (path.startsWith('/api/sites?')) return siteRows(0, 7)
+        if (path.startsWith('/api/plugins?')) return { items: [], total: 0 }
+        if (path === '/api/scenes') return { scenes: [] }
+        if (path.startsWith('/api/tags') || path === '/api/categories') return value
+        return []
+      })
+      const origin = `https://dual-core-${value === null ? 'null' : 'malformed'}.example.test`
+      await expect(buildSitemapEntries(origin)).rejects.toThrow(/双核心取数失败/)
+    },
+  )
+
+  it('双核心失败但站点为空（真实空库）不抛错，保留静态页', async () => {
+    hubGet.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/sites?')) return []
+      if (path.startsWith('/api/plugins?')) return { items: [], total: 0 }
+      if (path === '/api/scenes') return { scenes: [] }
+      return null
+    })
+    const urls = (await buildSitemapEntries('https://dual-core-empty.example.test')).map(row => row.url)
+    expect(urls).toContain('https://dual-core-empty.example.test/marketplace')
   })
 
   it('站点数量超过上限时严格限制分页，最后一批不请求 20000 之后的页', async () => {

@@ -71,18 +71,56 @@ export function resolvePosthogOrigin(raw: string | undefined): string {
 }
 
 /**
+ * script-src 三档判别联合（2026-12-25 点选 hash 档加入）：
+ * - nonce：其余路由现行路线，每请求 nonce + 预绘哈希；
+ * - hash：仅首页微缓存填充期实算的内联脚本 sha256 清单（与缓存 HTML
+ *   字节配对，见 lib/home-micro-cache.ts）；flight 内联脚本内容随数据
+ *   变化、不可构建期 hash，故 hash 只在填充期对该份 HTML 实算；
+ * - transition：构建期过渡档（next.config.js 同源），保留 unsafe-inline。
+ * style 三指令三档均保留 'unsafe-inline'（style-src-attr 的 React 行内
+ * style 属性 hash/nonce 均管不到，强行收紧等于全站样式失效；有意保留
+ * 非遗漏，规格 §1.4）。
+ */
+export type CspScriptMode =
+  | { kind: 'nonce'; nonce: string }
+  | { kind: 'hash'; hashes: readonly string[] }
+  | { kind: 'transition' }
+
+const SHA256_HASH_RE = /^sha256-[A-Za-z0-9+/]{43}=$/
+
+/** hash 清单净化：只接受标准 sha256-base64 形态、去重、防策略注入。 */
+export function sanitizeScriptHashes(hashes: readonly string[]): string[] {
+  return [...new Set(hashes.filter((h) => SHA256_HASH_RE.test(h)))]
+}
+
+/**
  * 构建 CSP 指令串（不含 report-uri/report-to 上报尾巴）。
  * @param nonce 传入时走 nonce 档 script-src；缺省为构建期过渡档
  */
 export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {}): string {
+  return buildCspDirectivesForMode(
+    nonce ? { kind: 'nonce', nonce } : { kind: 'transition' },
+    options,
+  )
+}
+
+/** 三档统一构建：除 script-src 外其余指令三档逐字一致（单测钉死）。 */
+export function buildCspDirectivesForMode(
+  mode: CspScriptMode,
+  options: CspPolicyOptions = {},
+): string {
   const posthogOrigin = resolvePosthogOrigin(options.posthogHost)
-  // nonce 档额外放行首屏预绘脚本的 sha256 哈希：预绘脚本在静态壳里同步
-  // 执行、拿不到每请求 nonce，靠哈希放行（见 csp-script-hashes.ts）。
-  // 哈希只放行逐字一致的那几段编译期常量脚本；'self' 放行同源 chunk
-  // （strict-dynamic 与 PPR 静态壳不兼容，实测证伪见文件头注释）。
-  const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com`
-    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com"
+  // nonce/hash 档额外放行首屏预绘脚本的 sha256 哈希：预绘脚本在静态壳
+  // 里同步执行、拿不到每请求 nonce，靠哈希放行（见 csp-script-hashes.ts）。
+  // 'self' 放行同源 chunk（strict-dynamic 与 PPR 静态壳不兼容，实测证伪
+  // 见文件头注释）。hash 档清单 = 预绘哈希 ∪ 填充期实算哈希（去重）。
+  const prepaint = PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')
+  const scriptSrc =
+    mode.kind === 'nonce'
+      ? `script-src 'self' 'nonce-${mode.nonce}' ${prepaint} https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com`
+      : mode.kind === 'hash'
+        ? `script-src 'self' ${[...new Set([...PREPAINT_SCRIPT_HASHES, ...sanitizeScriptHashes(mode.hashes)])].map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com`
+        : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com"
   return [
     "default-src 'self'",
     scriptSrc,
@@ -107,10 +145,14 @@ export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {
 /** 完整 CSP 头值：指令 + report-uri + report-to（双通道并存）。 */
 export function buildCspHeaderValue(args: {
   nonce?: string
+  /** 三档判别联合；传入时优先于 nonce 旧入参 */
+  mode?: CspScriptMode
   reportUri: string
   posthogHost?: string
 }): string {
-  const directives = buildCspDirectives(args.nonce, { posthogHost: args.posthogHost })
+  const directives = args.mode
+    ? buildCspDirectivesForMode(args.mode, { posthogHost: args.posthogHost })
+    : buildCspDirectives(args.nonce, { posthogHost: args.posthogHost })
   return `${directives}; report-uri ${args.reportUri}; report-to ${CSP_REPORT_ENDPOINT_NAME}`
 }
 

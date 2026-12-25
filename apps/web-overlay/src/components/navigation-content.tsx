@@ -42,6 +42,7 @@ import {
 } from '@/lib/modular/workspace-layout-v2'
 // F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
+import { HOME_DEGRADED_CATALOG_MESSAGE } from '@/lib/degrade'
 import {
   BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
   HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
@@ -2131,7 +2132,7 @@ export function NavigationContent({
               两种模式（workbench / 常规）都能看到。不承诺「立即恢复」，只给重试入口。 */}
           {degradedCatalog && (
             <HubDegradedNotice
-              notice={{ message: '导航数据暂时取不到，下面是兜底内容。', retryable: true }}
+              notice={{ message: HOME_DEGRADED_CATALOG_MESSAGE, retryable: true }}
               onRetry={onRetryCatalog ?? (() => window.location.reload())}
               subject="首页导航"
             />

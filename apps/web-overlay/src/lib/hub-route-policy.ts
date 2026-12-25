@@ -73,19 +73,29 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
  */
 export function decideHubRequest(path: readonly string[], method: string): HubPolicyDecision {
   const upper = method.toUpperCase()
+  // Fastify 为每条 GET 自动生成 HEAD 孪生路由并继承 GET 的 scope（server.ts:235），
+  // 而 HUB_ROUTES 只登记显式注册的方法、不含 HEAD。把 HEAD 按 GET 判决，避免
+  // 同路径存在更严方法时落入下方「同路径最严 scope」把公开 HEAD 误拦成 admin。
+  const effective = upper === 'HEAD' ? 'GET' : upper
   const full = '/api/' + path.join('/')
 
   // 字面量路由优先于参数路由：`/api/plugins/taps`（admin）必须压过
   // `/api/plugins/:slug`（public），否则同名 slug 会把管理面读接口放成匿名。
-  const literal = COMPILED.find((r) => r.method === upper && r.path === full)
+  const literal = COMPILED.find((r) => r.method === effective && r.path === full)
   if (literal) return fromRoute(literal)
 
   // 同路径不同方法可能有不同 scope：再找方法精确命中（参数化路径）。
   // 多条参数路由同时命中时按特异性取与上游 handler 一致的那条，
   // 不能按生成表顺序取第一条（见 moreSpecific）。
-  const exactMatches = COMPILED.filter((r) => r.method === upper && r.re.test(full))
+  const exactMatches = COMPILED.filter((r) => r.method === effective && r.re.test(full))
   if (exactMatches.length > 0) {
     return fromRoute(exactMatches.reduce(moreSpecific))
+  }
+
+  // HEAD 没有对应的 GET 登记：上游不会生成该孪生路由（404），网关直接默认拒绝，
+  // 不得因同路径存在 public POST 而放行。
+  if (upper === 'HEAD') {
+    return { access: 'deny', route: null, reason: `HEAD 孪生路由没有对应的 GET 登记（${upper} ${full}）` }
   }
 
   // 方法不命中但路径存在：按该路径上最严格的声明处理（默认拒绝，避免方法穿越）

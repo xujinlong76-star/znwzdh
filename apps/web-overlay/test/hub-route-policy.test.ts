@@ -120,6 +120,49 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
   // 网关却先命中 public 的 :slug/install 匿名放行；反向地
   // GET /api/plugins/author/health 上游命中 public 的 author/:key，
   // 网关却先命中 read 的 :slug/health 把匿名作者页误拦成管理员。
+  // W895：HEAD 是 Fastify 为每条 GET 自动生成的孪生路由并继承 GET 的 scope
+  // （apps/api/src/server.ts:235），但 gen-hub-route-policy.mjs 只登记显式方法，
+  // HUB_ROUTES 里没有 HEAD 条目。同路径还存在 write/admin 方法时，网关此前的
+  // 「方法未命中→同路径最严 scope」会把公开 HEAD 误判成 admin。
+  it('HEAD 孪生路由继承 GET 的 scope（同路径存在更严方法时也不误拦）', () => {
+    const getRoutes = HUB_ROUTES.filter((r) => r.method === 'GET')
+    expect(getRoutes.length).toBeGreaterThan(100)
+    const leaks: string[] = []
+    for (const route of getRoutes) {
+      const decision = decideHubRequest(concrete(route.path), 'HEAD')
+      const expected = route.scope === 'public' ? 'public' : 'admin'
+      if (decision.access !== expected) {
+        leaks.push(`HEAD ${route.path} (GET scope=${route.scope}) -> ${decision.access}`)
+      }
+    }
+    expect(leaks).toEqual([])
+  })
+
+  // 只有非 GET 方法的路径没有 HEAD 孪生路由（上游 404），网关同样必须拒绝，
+  // 不得因同路径 public POST 而把 HEAD 放行成 public。
+  it('无 GET 登记的路径不凭空放行 HEAD', () => {
+    const getPaths = new Set(HUB_ROUTES.filter((r) => r.method === 'GET').map((r) => r.path))
+    // 按 GET 路由的匹配语义（:param / * 通配）判断是否存在孪生 HEAD：
+    // GET /api/sites/:id 会覆盖 POST /api/sites/batch，上游 HEAD 孪生仍存在。
+    const getRes = HUB_ROUTES.filter((r) => r.method === 'GET').map((r) =>
+      new RegExp('^' + r.path.split('/').map((s) =>
+        s.startsWith(':') ? '[^/]+' : s === '*' ? '.*' : s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      ).join('/') + '$'),
+    )
+    const postOnly = [...new Set(
+      HUB_ROUTES.filter((r) => r.method !== 'GET' && !getPaths.has(r.path))
+        .map((r) => concrete(r.path).join('/'))
+        .filter((p) => !getRes.some((re) => re.test('/api/' + p))),
+    )]
+    expect(postOnly.length).toBeGreaterThan(50)
+    const leaks: string[] = []
+    for (const path of postOnly) {
+      const decision = decideHubRequest(path.split('/'), 'HEAD')
+      if (decision.access !== 'deny') leaks.push(`HEAD ${path} -> ${decision.access}`)
+    }
+    expect(leaks).toEqual([])
+  })
+
   it('参数路由重叠按静态段特异性判决（与上游路由一致）', () => {
     const delInstall = decideHubRequest(['plugins', 'taps', 'install'], 'DELETE')
     expect(delInstall.access).toBe('admin')

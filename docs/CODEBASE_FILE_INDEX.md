@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-25T17:09:40.870Z（--check 比对时忽略本行）
+> 生成时间：2026-12-25T17:35:14.685Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 671 | 668 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9858 | 3296 | 6562 |
+| `apps/web-overlay` | 9864 | 3302 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 281 | 281 | 0 |
 | `scripts` | 425 | 425 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12671** | **6003** | **6667** |
+| **合计** | **12677** | **6009** | **6667** |
 
 ## `根级文件`
 
@@ -814,7 +814,7 @@
 | `apps/web/src/app/api/search/route.ts` | 94 |
 | `apps/web/src/app/page.tsx` | 548 |
 | `apps/web/src/app/videos/page.tsx` | 145 |
-| `apps/web/src/components/navigation-content.tsx` | 2650 |
+| `apps/web/src/components/navigation-content.tsx` | 2653 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
 | `apps/web/src/lib/arithmetic.ts` | 133 |
 | `apps/web/src/lib/client-vector-search.ts` | 224 |
@@ -2358,10 +2358,10 @@
 | `apps/web-overlay/src/components/navigation-card.tsx` | 1707 |
 | `apps/web-overlay/src/components/navigation-category-section-meta.ts` | 38 |
 | `apps/web-overlay/src/components/navigation-category-section.tsx` | 2039 |
-| `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 165 |
+| `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 171 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 164 |
-| `apps/web-overlay/src/components/navigation-content.tsx` | 2650 |
+| `apps/web-overlay/src/components/navigation-content.tsx` | 2653 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 715 |
 | `apps/web-overlay/src/components/newsletter-subscribe.tsx` | 78 |
 | `apps/web-overlay/src/components/not-found-view.tsx` | 146 |
@@ -2482,6 +2482,7 @@
 | `apps/web-overlay/src/components/submission-receipt-lookup.tsx` | 86 |
 | `apps/web-overlay/src/components/tag-cloud.tsx` | 434 |
 | `apps/web-overlay/src/components/tag-results-board.tsx` | 402 |
+| `apps/web-overlay/src/components/task-intel-bar.tsx` | 343 |
 | `apps/web-overlay/src/components/tech-comparison-card.tsx` | 200 |
 | `apps/web-overlay/src/components/theme-provider.tsx` | 157 |
 | `apps/web-overlay/src/components/theme/fluid-glass-canvas.tsx` | 158 |
@@ -3033,6 +3034,9 @@
 | `apps/web-overlay/src/lib/tag-cloud-payload.ts` | 118 |
 | `apps/web-overlay/src/lib/tag-hygiene.ts` | 360 |
 | `apps/web-overlay/src/lib/tag-site-card.ts` | 38 |
+| `apps/web-overlay/src/lib/task-intel/catalog.ts` | 2381 |
+| `apps/web-overlay/src/lib/task-intel/engine.ts` | 363 |
+| `apps/web-overlay/src/lib/task-intel/slots.ts` | 404 |
 | `apps/web-overlay/src/lib/telemetry-contract.ts` | 46 |
 | `apps/web-overlay/src/lib/telemetry-status.ts` | 77 |
 | `apps/web-overlay/src/lib/theme-bootstrap.ts` | 45 |
@@ -3437,6 +3441,7 @@
 | `apps/web-overlay/test/filter-bar.test.ts` | 104 |
 | `apps/web-overlay/test/first-visit-degrade-honesty.test.ts` | 153 |
 | `apps/web-overlay/test/first-visit-trust.test.ts` | 320 |
+| `apps/web-overlay/test/fixtures/task-intel-100-queries.json` | 102 |
 | `apps/web-overlay/test/floating-quick-nav-diy-decouple.test.ts` | 93 |
 | `apps/web-overlay/test/font-size-mobile-entry.test.ts` | 69 |
 | `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
@@ -3999,6 +4004,7 @@
 | `apps/web-overlay/test/tag-url-consistency.test.ts` | 60 |
 | `apps/web-overlay/test/tailwind-animate-plugin.test.ts` | 159 |
 | `apps/web-overlay/test/tailwind-source.test.ts` | 184 |
+| `apps/web-overlay/test/task-intel-a1.test.ts` | 253 |
 | `apps/web-overlay/test/telemetry-status.test.ts` | 153 |
 | `apps/web-overlay/test/theme-dark-suspend.test.ts` | 180 |
 | `apps/web-overlay/test/theme-settings-field.test.ts` | 95 |

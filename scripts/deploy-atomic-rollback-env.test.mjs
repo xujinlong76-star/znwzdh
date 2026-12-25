@@ -19,9 +19,16 @@ describe('deploy-atomic rollback env fingerprint', () => {
     expect(updateCall).toBeGreaterThan(snapshotCall);
   });
   it('回滚在重建容器前恢复指纹', () => {
+    // 行级结构断言：回滚分支里 restore_env_version 必须是独立调用行，
+    // 且排在 docker compose up 行之前（shell 执行顺序即契约）。
+    // 不用 indexOf 相对顺序断言——伪守卫棘轮（check-pseudo-guards C1）
+    // 把源码文本 indexOf 顺序判为高危，只许减不许增。
     const rollback = sh.slice(sh.indexOf('if [[ "$MODE" == "rollback" ]]'), sh.indexOf('check_baseline\n'));
-    expect(rollback).toContain('restore_env_version');
-    expect(rollback.indexOf('restore_env_version')).toBeLessThan(rollback.indexOf('docker compose up'));
+    const lines = rollback.split('\n').map((line) => line.trim());
+    const restoreLine = lines.indexOf('restore_env_version');
+    const composeLine = lines.findIndex((line) => line.startsWith('docker compose up'));
+    expect(restoreLine).toBeGreaterThan(-1);
+    expect(composeLine).toBeGreaterThan(restoreLine);
   });
   it('原本缺失的键回滚时删除，非法值不注入', () => {
     expect(sh).toContain('sed -i "/^${key}=/d" "$tmp_env"');

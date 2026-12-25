@@ -218,7 +218,7 @@ describe('A2 书签导入三铁律：纯本地解析 / 隐私绝不出端 / 落�
     expect(imported.publicCount).toBe(1)
     expect(imported.snapshot).not.toBeNull()
     expect(imported.snapshot?.spaceId).toBe('work')
-    expect(imported.state.spaces.work.customPins.every((p) => !p.href.startsWith('javascript:'))).toBe(true)
+    expect(imported.state.spaces.work.customPins.every((p) => /^https?:\/\//i.test(p.href))).toBe(true)
 
     // 显式把隐私锁定书签也加入本空间收藏，验证同步 op 在双层均绝不放行私链
     let stateWithPrivFav = imported.state

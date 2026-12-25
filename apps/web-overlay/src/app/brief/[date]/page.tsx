@@ -11,6 +11,7 @@ import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { formatHotValue, localizeHotLabel } from '@/lib/format-hot-value'
 import { formatClock, loadBriefByDate } from '@/lib/server/brief'
 import { siteDetailPath } from '@/lib/seo/site-url'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * 某一天的简报详情（/brief/YYYY-MM-DD）。
@@ -40,12 +41,17 @@ export async function generateMetadata({
   const { date } = await params
   // 垃圾日期不生成 title/canonical，直接 404（与页面同口径）
   if (!isRealDateKey(date)) notFound()
+  const title = `${date} 每日简报`
+  const description = `${date} 的每日简报详情：当天的全网热榜精选与站内新收录全量条目。`
   return {
-    title: `${date} 每日简报`,
-    description: `${date} 的每日简报详情：当天的全网热榜精选与站内新收录全量条目。`,
+    title,
+    description,
     alternates: { canonical: `/brief/${date}` },
     // 往期快照不进索引，避免与 /brief 今日版重复收录
     robots: { index: false, follow: true },
+    // 分享卡与 /brief 同口径：og:url 自指本日期页，标题/描述与本页一致，
+    // 不让分享回退到根布局默认卡（fixall 2026-12-24 实测此页漏补）
+    ...(await pageShareMetadata({ url: `/brief/${date}`, title, description })),
   }
 }
 
@@ -67,7 +73,10 @@ export default async function BriefDetailPage({
   return (
     <Container as="main" id="main-content">
       <div className="space-y-6 py-4 sm:space-y-8 sm:py-8">
+        {/* 本页 noindex（往期快照）：面包屑只留可见 DOM，不出结构化数据，
+            与 Breadcrumbs 组件口径一致（noindex 页传 jsonLd={false}） */}
         <Breadcrumbs
+          jsonLd={false}
           items={[
             { label: '首页', path: '/' },
             { label: '每日简报', path: '/brief' },
@@ -122,7 +131,7 @@ export default async function BriefDetailPage({
                             <a
                               href={safeHref(pick.url)}
                               target="_blank"
-                              rel="noopener noreferrer"
+                              rel="nofollow noopener noreferrer"
                               className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1 py-1 transition-colors hover:bg-accent"
                             >
                               <span className="min-w-0 flex-1 truncate text-sm">{pick.title}</span>
@@ -132,8 +141,13 @@ export default async function BriefDetailPage({
                               {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
                               <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
                             </a>
+                            {/* rel=nofollow 与 /brief HotRow 同口径：每行一个唯一
+                                /search?q=<新闻标题> URL，/search 为 noindex,follow，
+                                follow 只会让爬虫逐个抓取无收录价值的搜索页、
+                                烧抓取预算；用户点击行为不变 */}
                             <Link
                               href={`/search?q=${encodeURIComponent(pick.title)}`}
+                              rel="nofollow"
                               aria-label={`站内搜「${pick.title}」`}
                               className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-link"
                             >

@@ -40,6 +40,7 @@ import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
+import { BAIDU_AUTO_PUSH_SCRIPT } from '@/lib/baidu-auto-push'
 import { cspNonceEnabled } from '@/lib/csp-policy'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
 import { HTML_LANG_PREPAINT_SCRIPT } from '@/lib/html-lang-prepaint'
@@ -232,13 +233,15 @@ async function CspNonceScripts({ gaId }: { gaId: string | null }) {
             `,
         }}
       />
-      {/* 百度自动推送（普通收录 JS 推送，不占 API 配额）：lazyOnload 异步
-          加载不阻塞首屏；CSP script-src 已放行 zz.bdstatic.com 精确域名。 */}
+      {/* 百度自动推送（普通收录 JS 推送，不占 API 配额）：push.js 外发完整
+          URL+查询串，必须门控加载——noindex/私有前缀/带查询串或 hash 时
+          不加载（见 lib/baidu-auto-push.ts），防私有页 URL 与搜索词外发。
+          lazyOnload 不阻塞首屏；CSP script-src 已放行 zz.bdstatic.com。 */}
       <Script
         id="baidu-auto-push"
         nonce={nonce}
         strategy="lazyOnload"
-        src="https://zz.bdstatic.com/linksubmit/push.js"
+        dangerouslySetInnerHTML={{ __html: BAIDU_AUTO_PUSH_SCRIPT }}
       />
       {gaId ? (
         <>

@@ -176,3 +176,8 @@ export const HomeQuickDock = dynamic(
   () => import('@/components/home-quick-dock').then((m) => m.HomeQuickDock),
   { ssr: false, loading: () => null },
 )
+// A1 任务智能 2.0：懒加载，不进首页初始 SSR/JS 关键路径
+export const TaskIntelBar = dynamic(
+  () => import('@/components/task-intel-bar').then((m) => m.TaskIntelBar),
+  { ssr: false, loading: () => null },
+)

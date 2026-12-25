@@ -1,0 +1,119 @@
+{
+  "_meta": {
+    "work": "W961",
+    "source": "W890 Top30 第21-30条",
+    "note": "仅数据稿，不改数据库/组件；purpose≤30字，detail≥30字，主语完整、去模板化，不与既有描述及 batch2/batch3 重复"
+  },
+  "items": [
+    {
+      "rank": 21,
+      "siteId": "a2afefc7-45d3-4afe-90f5-8dadf06ed464",
+      "title": "快手",
+      "url": "https://www.kuaishou.com/",
+      "purpose": "短视频与直播社区",
+      "detail": "快手提供短视频浏览、直播互动与电商购物入口，内容覆盖生活记录、才艺表演与商品讲解；网页端可看部分公开内容，发布作品、关注互动与下单需登录账号，活动规则以站内页面为准。",
+      "oldDescription": "快手头部短视频社区，记录生活与直播电商并重。",
+      "featured": 1,
+      "popularity_score": 51.42
+    },
+    {
+      "rank": 22,
+      "siteId": "d9607aee-4a22-4449-9097-02750d8260e5",
+      "title": "OECD",
+      "url": "https://www.oecd.org/",
+      "purpose": "国际经济与合作研究组织",
+      "detail": "经合组织官网发布成员国经济展望、教育评估、产业与税收政策研究报告及跨国统计数据库，资料以英文和法文为主；报告观点与指标口径以各出版物原文及数据说明为准。",
+      "oldDescription": "经合组织，跨国经济社会指标与政策研究权威。",
+      "featured": 1,
+      "popularity_score": 51.39
+    },
+    {
+      "rank": 23,
+      "siteId": "b41b5682-b1ee-47c3-8cf1-d68a4ab4fbba",
+      "title": "百度贴吧",
+      "url": "https://tieba.baidu.com/",
+      "purpose": "按兴趣分区的主题论坛",
+      "detail": "百度贴吧以关键词汇聚主题吧，用户可检索历史帖子、参与讨论、发帖回帖并关注吧内动态；浏览多数内容无需登录，发帖、私信与签到需登录百度账号，各吧管理规则以吧内公告为准。",
+      "oldDescription": "百度贴吧按兴趣聚合的巨型论坛社区，长尾话题聚集地。",
+      "featured": 1,
+      "popularity_score": 50.78
+    },
+    {
+      "rank": 24,
+      "siteId": "d25dd315-b916-4bfc-9579-79160e0337e6",
+      "title": "LobeChat",
+      "url": "https://github.com/lobehub/lobe-chat",
+      "purpose": "开源多模型聊天与智能体框架",
+      "detail": "LobeChat 仓库提供可自托管的开源聊天界面与智能体协作能力，支持接入多种模型服务并管理插件与知识库；部署与模型密钥需自行配置，具体功能与许可条件以仓库说明和发布版本为准。",
+      "oldDescription": "LobeHub 开源 AI 智能体协作平台，可将智能体加入团队聊天并自主完成工作",
+      "featured": 1,
+      "popularity_score": 50.33
+    },
+    {
+      "rank": 25,
+      "siteId": "5c1441b0-3b2d-4a38-92fb-622639248c0d",
+      "title": "Roo Code MCP 体系",
+      "url": "https://github.com/RooCodeInc/Roo-Code",
+      "purpose": "VS Code 编程助手与 MCP 扩展",
+      "detail": "Roo Code 仓库介绍面向 VS Code 的 AI 编程助手及其 MCP 工具扩展方式，可辅助代码编写、重构与仓库内任务执行；官方仓库已归档停止维护，使用时请留意分支状态与许可说明。",
+      "oldDescription": "Roo Code 为 VS Code AI 编程助手，内置 MCP 市场可安装 MCP 服务器。官方仓库 RooCodeInc/Roo-Code 已于 2026-05-15 归档停更。",
+      "featured": 1,
+      "popularity_score": 50.33
+    },
+    {
+      "rank": 26,
+      "siteId": "220af2eb-7fc0-40a4-a5a6-b88128b3fa1d",
+      "title": "JSON Server",
+      "url": "https://github.com/typicode/json-server",
+      "purpose": "本地 JSON 模拟 REST 接口",
+      "detail": "JSON Server 可用一份 JSON 文件快速启动本地 REST 风格接口，支持增删改查与简单筛选，适合前端联调与原型验证；项目定位为开发测试用途，生产部署前需自行评估鉴权与持久化方案。",
+      "oldDescription": "用 JSON 文件秒起 REST API，typocode 出品，前端联调常用。",
+      "featured": 1,
+      "popularity_score": 50.33
+    },
+    {
+      "rank": 27,
+      "siteId": "259757d0-f89b-4e70-b2c2-8800e3ecd19c",
+      "title": "Sloth",
+      "url": "https://github.com/slok/sloth",
+      "purpose": "Prometheus SLO 规则生成器",
+      "detail": "Sloth 根据 YAML 编写的服务等级目标配置生成 Prometheus 多窗口多燃烧率告警规则，便于统一 SLI 与错误预算口径；生成结果需结合现有监控体系核对指标名称与采集频率后上线。",
+      "oldDescription": "根据简洁 YAML 规范自动生成标准化 Prometheus 多窗口多燃烧率 SLO 告警规则的开源工具",
+      "featured": 1,
+      "popularity_score": 50.33
+    },
+    {
+      "rank": 28,
+      "siteId": "2b3b6b45-9ec7-48bf-8789-f9f6d45ebac3",
+      "title": "Zustand",
+      "url": "https://github.com/pmndrs/zustand",
+      "purpose": "轻量 React 状态管理库",
+      "detail": "Zustand 提供基于 hooks 的轻量状态管理方案，无需外层 Provider 即可在组件中读写 store，并支持中间件扩展持久化与调试；具体 API 与 TypeScript 用法以仓库文档和对应版本为准。",
+      "oldDescription": "极简 React 状态管理库，无需 Provider、API 小巧直观。",
+      "featured": 1,
+      "popularity_score": 50.33
+    },
+    {
+      "rank": 29,
+      "siteId": "4478d69e-fbf7-44cb-aee7-6571298b4216",
+      "title": "Awesome MCP Servers",
+      "url": "https://github.com/wong2/awesome-mcp-servers",
+      "purpose": "MCP 服务开源清单",
+      "detail": "该仓库汇总社区维护的 MCP 服务实现与相关工具，按类别列出项目链接和简要说明，便于查找模型上下文协议的服务端参考；条目由社区贡献，维护状态与安全边界需逐个仓库自行核查。",
+      "oldDescription": "社区高星精选 MCP 服务列表，汇集全球开发者贡献的高频工具。",
+      "featured": 1,
+      "popularity_score": 50.33
+    },
+    {
+      "rank": 30,
+      "siteId": "464ec648-6623-453d-9aa4-daa4a6ffea22",
+      "title": "Umi-OCR",
+      "url": "https://github.com/hiroi-sora/Umi-OCR",
+      "purpose": "离线批量图片与 PDF 文字识别",
+      "detail": "Umi-OCR 提供本地离线运行的批量文字识别能力，支持截图、图片与 PDF 文档提取文字并导出结果；无需上传文件到外部服务，识别语言包与系统依赖以仓库发行说明为准。",
+      "oldDescription": "开源离线批量 OCR 工具，支持截图识别与 PDF 识别，免安装。",
+      "featured": 1,
+      "popularity_score": 50.33
+    }
+  ]
+}

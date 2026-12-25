@@ -24,6 +24,8 @@ import {
   getOrFillHomeMicroCache,
   homeFillToken,
   recordCoalescedHomeQuery,
+  sanitizeCircuitReason,
+  tripHomeMicroCacheCircuit,
   type HomeCacheEntry,
   type HomeFillResult,
 } from '@/lib/home-micro-cache'
@@ -213,6 +215,7 @@ function homeCacheResponse(
   cspPair: { headerName: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'; value: string } | null,
   reportingEndpoints: string | null,
   isCacheHit: boolean,
+  circuitState: 'closed' | 'recovered' = 'closed',
 ): NextResponse {
   const headers: Record<string, string> = {
     'content-type': 'text/html; charset=utf-8',
@@ -221,6 +224,7 @@ function homeCacheResponse(
     vary: HOME_CACHE_VARY,
     'x-home-cache': cacheState,
     'x-home-cache-query': queryMode,
+    'x-home-cache-circuit': circuitState,
   }
   if (cspPair) headers[cspPair.headerName] = cspPair.value
   if (reportingEndpoints) headers['Reporting-Endpoints'] = reportingEndpoints
@@ -232,6 +236,7 @@ function entryResponse(
   entry: HomeCacheEntry,
   state: string,
   queryMode: 'canonical' | 'coalesced',
+  circuitState: 'closed' | 'recovered' = 'closed',
 ): NextResponse {
   return homeCacheResponse(
     req,
@@ -243,12 +248,18 @@ function entryResponse(
       : null,
     entry.reportingEndpoints,
     true,
+    circuitState,
   )
 }
 
-async function fillHomeFromOrigin(req: NextRequest): Promise<HomeFillResult | null> {
+async function fillHomeFromOrigin(req: NextRequest, externalSignal?: AbortSignal): Promise<HomeFillResult | null> {
   const rawPort = process.env.PORT || req.nextUrl.port || '3000'
   const port = /^\d{1,5}$/.test(rawPort) ? rawPort : '3000'
+  const timeoutSignal = AbortSignal.timeout(HOME_MICRO_CACHE_FILL_TIMEOUT_MS)
+  const signal =
+    externalSignal && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([externalSignal, timeoutSignal])
+      : externalSignal ?? timeoutSignal
   const res = await fetch(`http://127.0.0.1:${port}/`, {
     method: 'GET',
     headers: {
@@ -259,7 +270,7 @@ async function fillHomeFromOrigin(req: NextRequest): Promise<HomeFillResult | nu
     },
     redirect: 'manual',
     cache: 'no-store',
-    signal: AbortSignal.timeout(HOME_MICRO_CACHE_FILL_TIMEOUT_MS),
+    signal,
   })
   return {
     status: res.status,
@@ -294,23 +305,42 @@ async function handleHomeMicroCache(
     return { kind: 'bypass', mode: 'personalized' }
   }
   if (verdict.queryMode === 'coalesced') recordCoalescedHomeQuery()
-  const outcomePromise = getOrFillHomeMicroCache(() => fillHomeFromOrigin(req), process.env)
+  const fillAbort = new AbortController()
+  const outcomePromise = getOrFillHomeMicroCache(() => fillHomeFromOrigin(req, fillAbort.signal), process.env)
+  let waitTimer: ReturnType<typeof setTimeout> | undefined
   const outcome = await Promise.race([
     outcomePromise,
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), HOME_MICRO_CACHE_FILL_WAIT_MS)),
+    new Promise<null>((resolve) => {
+      waitTimer = setTimeout(() => resolve(null), HOME_MICRO_CACHE_FILL_WAIT_MS)
+    }),
   ])
+  if (waitTimer !== undefined) clearTimeout(waitTimer)
   if (!outcome) {
+    // 先熔断（递增 generation 防 AbortError 重复开熔断），再中止在途填充避免双渲染
+    tripHomeMicroCacheCircuit('fill-timeout')
+    fillAbort.abort()
     const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
     response.headers.set('cache-control', HOME_CACHE_PRIVATE_NO_STORE_CC)
     response.headers.set('vary', HOME_CACHE_VARY)
     response.headers.set('x-home-cache', 'BYPASS-fill-timeout')
+    response.headers.set('x-home-cache-circuit', 'open')
+    response.headers.set('x-home-cache-circuit-reason', 'fill-timeout')
     return { kind: 'handled', response }
   }
   switch (outcome.kind) {
     case 'hit':
       return { kind: 'handled', response: entryResponse(req, outcome.entry, 'HIT', verdict.queryMode) }
     case 'miss':
-      return { kind: 'handled', response: entryResponse(req, outcome.entry, 'MISS', verdict.queryMode) }
+      return {
+        kind: 'handled',
+        response: entryResponse(
+          req,
+          outcome.entry,
+          'MISS',
+          verdict.queryMode,
+          outcome.recovered ? 'recovered' : 'closed',
+        ),
+      }
     case 'stale-good':
       return { kind: 'handled', response: entryResponse(req, outcome.entry, 'STALE-GOOD', verdict.queryMode) }
     case 'rejected': {
@@ -331,10 +361,14 @@ async function handleHomeMicroCache(
       }
     }
     case 'unavailable': {
+      const safeReason = sanitizeCircuitReason(outcome.reason)
+      const safeCircuitReason = sanitizeCircuitReason(outcome.circuitReason ?? outcome.reason)
       const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
       response.headers.set('cache-control', HOME_CACHE_PRIVATE_NO_STORE_CC)
       response.headers.set('vary', HOME_CACHE_VARY)
-      response.headers.set('x-home-cache', `BYPASS-${outcome.reason}`)
+      response.headers.set('x-home-cache', `BYPASS-${safeReason}`)
+      response.headers.set('x-home-cache-circuit', 'open')
+      response.headers.set('x-home-cache-circuit-reason', safeCircuitReason)
       return { kind: 'handled', response }
     }
   }

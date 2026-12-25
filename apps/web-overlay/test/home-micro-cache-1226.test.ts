@@ -457,3 +457,326 @@ describe('降级页拒缓存、健康恢复自动失效与 15s TTL（先红后�
     expect(hubRouteSrc).toContain('invalidateHomeMicroCache')
   })
 })
+
+describe('unavailable 全集熔断、零双渲染、可观测与自动恢复（返修先红后绿）', () => {
+  it('manifest-unavailable（清单空/含非法哈希）首请求即熔断：0 次回环填充、清暖缓存、60s 短路后自动恢复', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    mc.resetHomeMicroCacheForTest()
+    let clock = 3_000_000
+    let fillCount = 0
+
+    // 先预热一条健康缓存，确认 unavailable 到来时绝不继续共享旧条目
+    const warm = await mc.getOrFillHomeMicroCache(
+      async () => ({ status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }),
+      { NODE_ENV: 'production' },
+      () => clock,
+    )
+    expect(warm.kind).toBe('miss')
+    expect(mc.peekHomeMicroCache(() => clock).hasEntry).toBe(true)
+
+    mc.invalidateHomeMicroCache()
+    for (const badManifest of [[], ['sha256-corrupted']]) {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const out = await mc.getOrFillHomeMicroCache(
+        async () => {
+          fillCount += 1
+          return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+        },
+        { NODE_ENV: 'production' },
+        () => clock,
+        { manifestHashes: badManifest },
+      )
+      expect(out).toMatchObject({ kind: 'unavailable', reason: 'manifest-unavailable' })
+      expect(fillCount).toBe(0)
+      expect(mc.peekHomeMicroCache(() => clock).hasEntry).toBe(false)
+      expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(true)
+      expect(mc.peekHomeMicroCache(() => clock).circuitReason).toBe('manifest-unavailable')
+      expect(warnSpy).toHaveBeenCalled()
+      warnSpy.mockRestore()
+
+      // 冷却期内 5 次请求全部短路，零回源填充
+      clock += 30_000
+      for (let i = 0; i < 5; i++) {
+        const sc = await mc.getOrFillHomeMicroCache(
+          async () => {
+            fillCount += 1
+            return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+          },
+          { NODE_ENV: 'production' },
+          () => clock,
+          { manifestHashes: badManifest },
+        )
+        expect(sc).toMatchObject({
+          kind: 'unavailable',
+          reason: 'circuit-open',
+          circuitReason: 'manifest-unavailable',
+        })
+      }
+      expect(fillCount).toBe(0)
+
+      // 冷却到期 + 清单恢复 → 自动解除熔断并重新缓存
+      clock += 30_000
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {})
+      const recovered = await mc.getOrFillHomeMicroCache(
+        async () => {
+          fillCount += 1
+          return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+        },
+        { NODE_ENV: 'production' },
+        () => clock,
+      )
+      expect(recovered).toMatchObject({ kind: 'miss', recovered: true })
+      expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(false)
+      expect(mc.peekHomeMicroCache(() => clock).stats.circuitRecoveries).toBeGreaterThanOrEqual(1)
+      expect(infoSpy).toHaveBeenCalled()
+      infoSpy.mockRestore()
+      fillCount = 0
+      mc.invalidateHomeMicroCache()
+    }
+  })
+
+  it('partial-script-unavailable（未闭合 <script / 部分脚本哈希无效）一律熔断不共享不双渲染', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    mc.resetHomeMicroCacheForTest()
+    let clock = 4_000_000
+
+    const unclosedHtml = `${makeValidHtml().replace('</body></html>', '')}<script>window.partial=1</body></html>`
+    const inspected = await mc.inspectHomeHtml(unclosedHtml)
+    expect(inspected.cacheable).toBe(false)
+    expect(inspected.signals).toContain('partial-script-unavailable')
+
+    let fillCount = 0
+    const first = await mc.getOrFillHomeMicroCache(
+      async () => {
+        fillCount += 1
+        return { status: 200, html: unclosedHtml, contentType: 'text/html', setCookie: false }
+      },
+      { NODE_ENV: 'production' },
+      () => clock,
+    )
+    expect(first).toMatchObject({ kind: 'unavailable', reason: 'partial-script-unavailable' })
+    expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(true)
+    expect(mc.peekHomeMicroCache(() => clock).hasEntry).toBe(false)
+
+    // 冷却期内短路不双渲染
+    const sc = await mc.getOrFillHomeMicroCache(
+      async () => {
+        fillCount += 1
+        return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+      },
+      { NODE_ENV: 'production' },
+      () => clock + 10_000,
+    )
+    expect(sc).toMatchObject({ kind: 'unavailable', reason: 'circuit-open', circuitReason: 'partial-script-unavailable' })
+    expect(fillCount).toBe(1)
+
+    // 模拟部分脚本 hash 无效（第一段合法，第二段返回空串）
+    mc.resetHomeMicroCacheForTest()
+    let callIdx = 0
+    const partialHash = await mc.getOrFillHomeMicroCache(
+      async () => ({ status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }),
+      { NODE_ENV: 'production' },
+      () => clock,
+      {
+        hashFn: async () => {
+          callIdx += 1
+          return callIdx === 1 ? PREPAINT_SCRIPT_HASHES[0]! : 'bad-hash'
+        },
+      },
+    )
+    expect(partialHash).toMatchObject({ kind: 'unavailable', reason: 'partial-script-unavailable' })
+    expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(true)
+  })
+
+  it('hash-failed（WebCrypto 抛错）不崩溃并立即熔断，恢复后自动解除', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    mc.resetHomeMicroCacheForTest()
+    let clock = 5_000_000
+    let fillCount = 0
+
+    const out = await mc.getOrFillHomeMicroCache(
+      async () => {
+        fillCount += 1
+        return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+      },
+      { NODE_ENV: 'production' },
+      () => clock,
+      {
+        hashFn: async () => {
+          throw new Error('subtle digest secret=user-token-xyz')
+        },
+      },
+    )
+    expect(out).toMatchObject({ kind: 'unavailable', reason: 'hash-failed' })
+    expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(true)
+    expect(mc.peekHomeMicroCache(() => clock).circuitReason).toBe('hash-failed')
+
+    // 冷却期短路不双渲染
+    const sc = await mc.getOrFillHomeMicroCache(
+      async () => {
+        fillCount += 1
+        return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+      },
+      { NODE_ENV: 'production' },
+      () => clock + 5_000,
+    )
+    expect(sc).toMatchObject({ kind: 'unavailable', reason: 'circuit-open', circuitReason: 'hash-failed' })
+    expect(fillCount).toBe(1)
+
+    // 冷却到期后恢复
+    clock += 60_000
+    const recovered = await mc.getOrFillHomeMicroCache(
+      async () => {
+        fillCount += 1
+        return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+      },
+      { NODE_ENV: 'production' },
+      () => clock,
+    )
+    expect(recovered).toMatchObject({ kind: 'miss', recovered: true })
+    expect(fillCount).toBe(2)
+  })
+
+  it('fill-failed / status-502 / set-cookie / non-html / fill-timeout / csp-too-large 逐场景一律熔断清缓存', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    const cases: Array<{
+      name: string
+      expectedReason: string
+      fill: () => Promise<{ status: number; html: string; contentType: string | null; setCookie: boolean } | null>
+      extraEnv?: Record<string, string>
+    }> = [
+      { name: 'fill-null', expectedReason: 'fill-failed', fill: async () => null },
+      { name: 'fill-throw', expectedReason: 'fill-failed', fill: async () => { throw new Error('boom secret=abc') } },
+      { name: 'fill-timeout-abort', expectedReason: 'fill-timeout', fill: async () => { const err = new Error('timeout'); err.name = 'AbortError'; throw err } },
+      { name: 'status-502', expectedReason: 'status-502', fill: async () => ({ status: 502, html: makeValidHtml(), contentType: 'text/html', setCookie: false }) },
+      { name: 'set-cookie', expectedReason: 'set-cookie', fill: async () => ({ status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: true }) },
+      { name: 'non-html', expectedReason: 'non-html', fill: async () => ({ status: 200, html: '{"ok":true}', contentType: 'application/json', setCookie: false }) },
+      {
+        name: 'csp-too-large',
+        expectedReason: 'csp-too-large',
+        fill: async () => ({ status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }),
+        extraEnv: { NAVHUB_CSP_REPORT_URI: `https://csp.example/${'r'.repeat(9000)}` },
+      },
+    ]
+
+    let clock = 6_000_000
+    for (const c of cases) {
+      mc.resetHomeMicroCacheForTest()
+      // 预热健康条目，验证 unavailable 到来时不继续共享旧缓存
+      await mc.getOrFillHomeMicroCache(
+        async () => ({ status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }),
+        { NODE_ENV: 'production' },
+        () => clock,
+      )
+      mc.invalidateHomeMicroCache()
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      let calls = 0
+      const out = await mc.getOrFillHomeMicroCache(
+        async () => {
+          calls += 1
+          return c.fill()
+        },
+        { NODE_ENV: 'production', ...c.extraEnv },
+        () => clock,
+      )
+      expect(out, c.name).toMatchObject({ kind: 'unavailable', reason: c.expectedReason })
+      expect(mc.peekHomeMicroCache(() => clock).circuitOpen, c.name).toBe(true)
+      expect(mc.peekHomeMicroCache(() => clock).hasEntry, c.name).toBe(false)
+      const logLine = warnSpy.mock.calls.map((args) => args.join(' ')).join('\n')
+      expect(logLine, c.name).not.toContain('secret=abc')
+      warnSpy.mockRestore()
+
+      // 冷却期内不再回源双渲染
+      const sc = await mc.getOrFillHomeMicroCache(
+        async () => {
+          calls += 1
+          return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+        },
+        { NODE_ENV: 'production' },
+        () => clock + 1_000,
+      )
+      expect(sc, c.name).toMatchObject({
+        kind: 'unavailable',
+        reason: 'circuit-open',
+        circuitReason: c.expectedReason,
+      })
+      expect(calls, c.name).toBe(1)
+      clock += 70_000
+    }
+  })
+
+  it('proxy 遇到等待超时立即中止填充并打开熔断；响应头可观测且零泄漏用户数据、严守 private/no-store + nonce CSP', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubEnv('NODE_ENV', 'production')
+      const mc = await import('../src/lib/home-micro-cache')
+      mc.resetHomeMicroCacheForTest()
+
+      let fetchCalls = 0
+      let abortedCount = 0
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((_url: unknown, init?: RequestInit) => {
+          fetchCalls += 1
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              abortedCount += 1
+              const err = new Error('aborted')
+              err.name = 'AbortError'
+              reject(err)
+            })
+          })
+        }),
+      )
+
+      const firstPromise = proxy(makeReq('/?utm_source=leak-check-xyz'))
+      await vi.advanceTimersByTimeAsync(mc.HOME_MICRO_CACHE_FILL_WAIT_MS + 10)
+      const first = await firstPromise
+
+      expect(first.headers.get('x-home-cache')).toBe('BYPASS-fill-timeout')
+      expect(first.headers.get('x-home-cache-circuit')).toBe('open')
+      expect(first.headers.get('x-home-cache-circuit-reason')).toBe('fill-timeout')
+      expect(first.headers.get('cache-control')).toBe(mc.HOME_CACHE_PRIVATE_NO_STORE_CC)
+      expect(first.headers.get('vary')).toContain('Cookie')
+      const firstCsp = first.headers.get('content-security-policy') ?? ''
+      const firstScriptSrc = firstCsp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src ')) ?? ''
+      expect(firstScriptSrc).toMatch(/'nonce-[^']+'/)
+      expect(firstScriptSrc).not.toContain("'unsafe-inline'")
+      expect(firstScriptSrc).not.toContain("'strict-dynamic'")
+      expect(firstScriptSrc).not.toContain("'unsafe-eval'")
+      expect(abortedCount).toBe(1)
+      // 响应诊断头绝不泄漏 query
+      expect(first.headers.get('x-home-cache-circuit-reason')).not.toContain('leak-check-xyz')
+      expect(first.headers.get('x-home-cache')).not.toContain('leak-check-xyz')
+
+      // 冷却期内下一请求立即短路，不发起第二次 loopback 填充
+      const second = await proxy(makeReq('/?tag=noise'))
+      expect(second.headers.get('x-home-cache')).toBe('BYPASS-circuit-open')
+      expect(second.headers.get('x-home-cache-circuit')).toBe('open')
+      expect(second.headers.get('x-home-cache-circuit-reason')).toBe('fill-timeout')
+      expect(second.headers.get('cache-control')).toBe(mc.HOME_CACHE_PRIVATE_NO_STORE_CC)
+      expect(fetchCalls).toBe(1)
+
+      // 冷却到期且上游恢复 → 自动解除熔断并带 x-home-cache-circuit: recovered
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          fetchCalls += 1
+          return new Response(makeValidHtml(), {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+          })
+        }),
+      )
+      await vi.advanceTimersByTimeAsync(mc.HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS + 10)
+      const recovered = await proxy(makeReq('/'))
+      expect(recovered.headers.get('x-home-cache')).toBe('MISS')
+      expect(recovered.headers.get('x-home-cache-circuit')).toBe('recovered')
+      expect(recovered.headers.get('x-home-cache-circuit-reason')).toBeNull()
+      expect(recovered.headers.get('cache-control')).toBe(mc.HOME_CACHE_HIT_CC)
+      expect(fetchCalls).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

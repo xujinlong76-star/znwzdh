@@ -204,10 +204,61 @@ export function extractInlineScripts(html: string): InlineScript[] {
 }
 
 const PREPAINT_HASH_SET = new Set(PREPAINT_SCRIPT_HASHES)
+const SCRIPT_HASH_TOKEN_RE = /^sha256-[A-Za-z0-9+/]{43}=$/
+const CIRCUIT_REASON_RE = /^[a-z0-9-]{1,40}$/
 const GA_CONFIG_RE =
   /^window\.dataLayer\s*=\s*window\.dataLayer\s*\|\|\s*\[\];\s*function gtag\(\)\{dataLayer\.push\(arguments\);\}\s*gtag\('js',\s*new Date\(\)\);\s*gtag\('config',\s*'G-[A-Z0-9]+'\);?\s*$/
 const NEXT_FLIGHT_PREFIX_RE = /^(?:\(self\.__next_f=self\.__next_f\|\|\[\]\)\.push\(\[|self\.__next_f\.push\(\[)/
 const NEXT_STREAM_HELPER_RE = /^(?:\$R[CBVM]\(|self\.__next_r\s*=|\(function\(\)\{.*\$R[CBVM]\()/
+
+/** 校验脚本哈希清单：必须非空且每项均为标准 sha256-base64 令牌。 */
+export function validateScriptHashManifest(
+  manifest: readonly string[] | null | undefined,
+): boolean {
+  if (!Array.isArray(manifest) || manifest.length === 0) return false
+  for (const item of manifest) {
+    if (typeof item !== 'string' || !SCRIPT_HASH_TOKEN_RE.test(item.trim())) return false
+  }
+  return true
+}
+
+/** 诊断头与日志中的熔断原因净化：只允许受控枚举串，杜绝泄漏任何用户数据或错误堆栈。 */
+export function sanitizeCircuitReason(reason: string | null | undefined): string {
+  const text = typeof reason === 'string' ? reason.trim().toLowerCase() : ''
+  return CIRCUIT_REASON_RE.test(text) ? text : 'unavailable'
+}
+
+/** O(n) 线性检测未闭合/残缺的 <script 标签（防正则回溯与部分脚本漏算哈希）。 */
+export function hasUnclosedScriptTag(html: string): boolean {
+  const lower = html.toLowerCase()
+  let pos = 0
+  while (pos < lower.length) {
+    const open = lower.indexOf('<script', pos)
+    if (open === -1) break
+    const nextCh = lower[open + 7]
+    if (
+      nextCh !== undefined &&
+      nextCh !== '>' &&
+      nextCh !== '/' &&
+      nextCh !== ' ' &&
+      nextCh !== '\t' &&
+      nextCh !== '\n' &&
+      nextCh !== '\r'
+    ) {
+      pos = open + 7
+      continue
+    }
+    const tagEnd = lower.indexOf('>', open + 7)
+    if (tagEnd === -1) return true
+    if (lower[tagEnd - 1] === '/') return true
+    const close = lower.indexOf('</script', tagEnd + 1)
+    if (close === -1) return true
+    const closeEnd = lower.indexOf('>', close + 8)
+    if (closeEnd === -1) return true
+    pos = closeEnd + 1
+  }
+  return false
+}
 
 /** sha256-base64，口径与 csp-script-hashes 一致：脚本字节、不含标签。 */
 export async function sha256ScriptHash(body: string): Promise<string> {
@@ -271,6 +322,10 @@ export type HomeGuardSignal =
   | 'low-site-count'
   | 'oversize'
   | 'truncated'
+  | 'manifest-unavailable'
+  | 'partial-script-unavailable'
+  | 'hash-failed'
+  | 'csp-too-large'
   | 'unknown-inline-script'
   | 'nonce-present'
   | 'too-many-hashes'
@@ -298,13 +353,27 @@ export function extractSiteCountSignal(html: string): number | null {
   return found ? sum : null
 }
 
+export interface InspectHomeHtmlOptions {
+  minBytes?: number
+  minSiteCount?: number
+  manifestHashes?: readonly string[]
+  hashFn?: (body: string) => Promise<string>
+}
+
+export interface GetOrFillHomeMicroCacheOptions {
+  manifestHashes?: readonly string[]
+  hashFn?: (body: string) => Promise<string>
+}
+
 /** 多信号检查首页 HTML：任一异常信号命中即拒缓存。 */
 export async function inspectHomeHtml(
   html: string,
-  options: { minBytes?: number; minSiteCount?: number } = {},
+  options: InspectHomeHtmlOptions = {},
 ): Promise<HomeHtmlInspection> {
   const bytes = new TextEncoder().encode(html).length
   const signals: HomeGuardSignal[] = []
+  const manifest = options.manifestHashes ?? PREPAINT_SCRIPT_HASHES
+  if (!validateScriptHashManifest(manifest)) signals.push('manifest-unavailable')
   if (/\\?"degradedCatalog\\?"\s*:\s*true/.test(html)) signals.push('degraded-catalog')
   if (html.includes(HOME_DEGRADED_CATALOG_MESSAGE)) signals.push('degraded-banner')
   const minBytes = options.minBytes ?? HOME_MICRO_CACHE_MIN_BYTES
@@ -315,21 +384,41 @@ export async function inspectHomeHtml(
   if (options.minSiteCount !== undefined && siteCount !== null && siteCount < options.minSiteCount) {
     signals.push('low-site-count')
   }
+  if (hasUnclosedScriptTag(html)) signals.push('partial-script-unavailable')
   const scripts = extractInlineScripts(html)
+  const manifestSet = new Set(validateScriptHashManifest(manifest) ? manifest.map((h) => h.trim()) : [])
+  const hashFn = options.hashFn ?? sha256ScriptHash
   const hashSet = new Set<string>()
   let unknownScriptCount = 0
   let noncePresent = false
+  let hashFailed = false
+  let partialHashInvalid = false
   for (const script of scripts) {
     if (script.hasNonce) noncePresent = true
     const lowerType = (script.type ?? '').trim().toLowerCase()
-    const hash = await sha256ScriptHash(script.body)
-    if (!isKnownInlineScriptShape(script, hash)) {
+    let hash = ''
+    try {
+      hash = (await hashFn(script.body)).trim()
+    } catch {
+      hashFailed = true
+      continue
+    }
+    if (!SCRIPT_HASH_TOKEN_RE.test(hash)) {
+      partialHashInvalid = true
+      continue
+    }
+    const isKnown = manifestSet.has(hash) || isKnownInlineScriptShape(script, hash)
+    if (!isKnown) {
       unknownScriptCount += 1
     }
     // 数据块（application/ld+json）不受 script-src 控制，不占 CSP 头体积
     if (lowerType !== 'application/ld+json') {
       hashSet.add(hash)
     }
+  }
+  if (hashFailed) signals.push('hash-failed')
+  if (partialHashInvalid && !signals.includes('partial-script-unavailable')) {
+    signals.push('partial-script-unavailable')
   }
   if (noncePresent) signals.push('nonce-present')
   if (unknownScriptCount > 0) signals.push('unknown-inline-script')
@@ -365,6 +454,8 @@ export interface HomeMicroCacheStats {
   coalescedQueries: number
   circuitOpens: number
   circuitShortCircuits: number
+  circuitRecoveries: number
+  lastRecoveredAt: number | null
 }
 
 interface HomeMicroCacheStore {
@@ -401,6 +492,8 @@ function store(): HomeMicroCacheStore {
         coalescedQueries: 0,
         circuitOpens: 0,
         circuitShortCircuits: 0,
+        circuitRecoveries: 0,
+        lastRecoveredAt: null,
       },
     }
     g[STORE_KEY] = s
@@ -408,17 +501,42 @@ function store(): HomeMicroCacheStore {
   return s
 }
 
+/** 显式打开 60s 负缓存熔断（清空缓存防共享、递增 generation 防在途旧填充回写、输出零 PII 诊断日志）。 */
+export function tripHomeMicroCacheCircuit(
+  reason: string,
+  now: number = Date.now(),
+  meta?: { unknownCount?: number },
+): string {
+  const s = store()
+  const safeReason = sanitizeCircuitReason(reason)
+  s.entry = null
+  s.dirty = false
+  s.generation += 1
+  s.circuitOpenUntil = now + HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS
+  s.circuitReason = safeReason
+  s.stats.circuitOpens += 1
+  s.stats.unavailable += 1
+  console.warn(
+    `[home-micro-cache] circuit opened reason=${safeReason} cooldownMs=${HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS} unknown=${meta?.unknownCount ?? 0}`,
+  )
+  return safeReason
+}
+
 /**
  * 失效：标 dirty + generation++（防在途填充把旧模板回写覆盖），并复位熔断。
- * 不立即删除未过期好模板：若紧接的回源撞降级，好模板继续服务至 TTL 到期
- * （绝不续命）；若回源健康则立刻覆盖并清除 dirty（健康恢复自动生效）。
+ * 不立即删除未过期好模板：若紧接的回源撞降级（rejected），好模板继续服务至 TTL 到期
+ * （绝不续命）；若回源触发 unavailable，熔断会立刻清空并回落 nonce 直连。
  */
 export function invalidateHomeMicroCache(): void {
   const s = store()
+  const prevReason = s.circuitReason
   s.dirty = true
   s.generation += 1
   s.circuitOpenUntil = 0
   s.circuitReason = null
+  if (prevReason) {
+    console.info(`[home-micro-cache] circuit reset reason=invalidate prevReason=${sanitizeCircuitReason(prevReason)}`)
+  }
 }
 
 export function recordCoalescedHomeQuery(): void {
@@ -464,6 +582,8 @@ export function resetHomeMicroCacheForTest(): void {
     coalescedQueries: 0,
     circuitOpens: 0,
     circuitShortCircuits: 0,
+    circuitRecoveries: 0,
+    lastRecoveredAt: null,
   }
 }
 
@@ -476,10 +596,30 @@ export function homeFillToken(): string {
 
 export type HomeFillOutcome =
   | { kind: 'hit'; entry: HomeCacheEntry }
-  | { kind: 'miss'; entry: HomeCacheEntry }
+  | { kind: 'miss'; entry: HomeCacheEntry; recovered?: boolean }
   | { kind: 'stale-good'; entry: HomeCacheEntry; signals: HomeGuardSignal[] }
   | { kind: 'rejected'; fill: HomeFillResult; inspection: HomeHtmlInspection }
-  | { kind: 'unavailable'; reason: string; signals?: HomeGuardSignal[] }
+  | { kind: 'unavailable'; reason: string; circuitReason?: string; signals?: HomeGuardSignal[] }
+
+const UNAVAILABLE_SIGNAL_PRIORITY: readonly HomeGuardSignal[] = [
+  'manifest-unavailable',
+  'hash-failed',
+  'partial-script-unavailable',
+  'unknown-inline-script',
+  'nonce-present',
+  'too-many-hashes',
+]
+
+function isTimeoutError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const name = (err as { name?: unknown }).name
+  return name === 'AbortError' || name === 'TimeoutError'
+}
+
+function normalizeStatusReason(status: number): string {
+  if (Number.isInteger(status) && status >= 100 && status <= 599) return `status-${status}`
+  return 'status-invalid'
+}
 
 function buildEntry(
   html: string,
@@ -513,86 +653,89 @@ function buildEntry(
   }
 }
 
-/** 取缓存或填充（single-flight：并发洪峰只回源一次）。 */
+/** 取缓存或填充（single-flight：并发洪峰只回源一次；unavailable 全集一律熔断清缓存、不共享、不双渲染）。 */
 export async function getOrFillHomeMicroCache(
   fill: () => Promise<HomeFillResult | null>,
   env: Record<string, string | undefined>,
   now: () => number = Date.now,
+  options: GetOrFillHomeMicroCacheOptions = {},
 ): Promise<HomeFillOutcome> {
   const s = store()
   const t = now()
-  if (s.entry && !s.dirty && t < s.entry.expiresAt) {
-    s.stats.hits += 1
-    return { kind: 'hit', entry: s.entry }
-  }
-  // 熔断冷却期内短路返回，绝不重复发起双渲染填充
+  // 熔断冷却期内短路返回，绝不共享旧缓存、绝不发起回源双渲染
   if (s.circuitOpenUntil > 0 && t < s.circuitOpenUntil) {
+    const safeCircuitReason = sanitizeCircuitReason(s.circuitReason)
     s.stats.circuitShortCircuits += 1
-    if (s.entry && t < s.entry.expiresAt) {
-      s.stats.staleGood += 1
-      return { kind: 'stale-good', entry: s.entry, signals: ['unknown-inline-script'] }
-    }
     s.stats.unavailable += 1
     return {
       kind: 'unavailable',
       reason: 'circuit-open',
-      signals: s.circuitReason ? [s.circuitReason as HomeGuardSignal] : undefined,
+      circuitReason: safeCircuitReason,
+      signals: [safeCircuitReason as HomeGuardSignal],
     }
   }
+  const manifest = options.manifestHashes ?? PREPAINT_SCRIPT_HASHES
+  if (!validateScriptHashManifest(manifest)) {
+    const safeReason = tripHomeMicroCacheCircuit('manifest-unavailable', t)
+    return {
+      kind: 'unavailable',
+      reason: safeReason,
+      circuitReason: safeReason,
+      signals: ['manifest-unavailable'],
+    }
+  }
+  if (s.entry && !s.dirty && t < s.entry.expiresAt) {
+    s.stats.hits += 1
+    return { kind: 'hit', entry: s.entry }
+  }
   if (s.inflight) return s.inflight
+  const wasRecovering = s.circuitOpenUntil > 0 && s.circuitReason !== null
+  const prevCircuitReason = s.circuitReason
   const generationAtStart = s.generation
+  const tripIfCurrent = (
+    reason: string,
+    signals?: HomeGuardSignal[],
+    unknownCount = 0,
+  ): HomeFillOutcome => {
+    const safeReason = sanitizeCircuitReason(reason)
+    if (s.generation === generationAtStart) {
+      tripHomeMicroCacheCircuit(safeReason, now(), { unknownCount })
+    } else {
+      s.stats.unavailable += 1
+    }
+    return {
+      kind: 'unavailable',
+      reason: safeReason,
+      circuitReason: s.generation !== generationAtStart && s.circuitReason ? s.circuitReason : safeReason,
+      ...(signals ? { signals } : {}),
+    }
+  }
   const promise = (async (): Promise<HomeFillOutcome> => {
     let result: HomeFillResult | null
     try {
       result = await fill()
-    } catch {
-      result = null
+    } catch (err) {
+      return tripIfCurrent(isTimeoutError(err) ? 'fill-timeout' : 'fill-failed')
     }
-    if (!result) {
-      s.stats.unavailable += 1
-      return { kind: 'unavailable', reason: 'fill-failed' }
-    }
-    if (result.status !== 200) {
-      s.stats.unavailable += 1
-      return { kind: 'unavailable', reason: `status-${result.status}` }
-    }
-    if (result.setCookie) {
-      s.stats.unavailable += 1
-      return { kind: 'unavailable', reason: 'set-cookie' }
-    }
-    if (!result.contentType?.toLowerCase().includes('text/html')) {
-      s.stats.unavailable += 1
-      return { kind: 'unavailable', reason: 'non-html' }
-    }
+    if (!result) return tripIfCurrent('fill-failed')
+    if (result.status !== 200) return tripIfCurrent(normalizeStatusReason(result.status))
+    if (result.setCookie) return tripIfCurrent('set-cookie')
+    if (!result.contentType?.toLowerCase().includes('text/html')) return tripIfCurrent('non-html')
     const minBytes = Number(env.NAVHUB_HOME_MIN_BYTES) || undefined
     const minSiteCount = Number(env.NAVHUB_HOME_MIN_SITE_COUNT) || undefined
-    const inspection = await inspectHomeHtml(result.html, { minBytes, minSiteCount })
-    const goodEntry = s.entry && now() < s.entry.expiresAt ? s.entry : null
-    if (
-      inspection.signals.includes('unknown-inline-script') ||
-      inspection.signals.includes('nonce-present') ||
-      inspection.signals.includes('too-many-hashes')
-    ) {
-      const reasonSignal = inspection.signals.includes('unknown-inline-script')
-        ? 'unknown-inline-script'
-        : inspection.signals.includes('nonce-present')
-          ? 'nonce-present'
-          : 'too-many-hashes'
-      if (s.generation === generationAtStart) {
-        s.circuitOpenUntil = now() + HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS
-        s.circuitReason = reasonSignal
-        s.stats.circuitOpens += 1
-        console.warn(
-          `[home-micro-cache] circuit opened reason=${reasonSignal} cooldownMs=${HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS} unknown=${inspection.unknownScriptCount}`,
-        )
-      }
-      if (goodEntry) {
-        s.stats.staleGood += 1
-        return { kind: 'stale-good', entry: goodEntry, signals: inspection.signals }
-      }
-      s.stats.unavailable += 1
-      return { kind: 'unavailable', reason: reasonSignal, signals: inspection.signals }
+    const inspection = await inspectHomeHtml(result.html, {
+      minBytes,
+      minSiteCount,
+      manifestHashes: options.manifestHashes,
+      hashFn: options.hashFn,
+    })
+    const unavailableSignal = UNAVAILABLE_SIGNAL_PRIORITY.find((sig) =>
+      inspection.signals.includes(sig),
+    )
+    if (unavailableSignal) {
+      return tripIfCurrent(unavailableSignal, inspection.signals, inspection.unknownScriptCount)
     }
+    const goodEntry = s.entry && now() < s.entry.expiresAt ? s.entry : null
     if (!inspection.cacheable) {
       console.warn(
         `[home-micro-cache] fill rejected signals=${inspection.signals.join(',')} bytes=${inspection.bytes} siteCount=${inspection.siteCount ?? 'null'}`,
@@ -606,22 +749,25 @@ export async function getOrFillHomeMicroCache(
     }
     const entry = buildEntry(result.html, inspection, env, now())
     if (!entry) {
-      if (goodEntry) {
-        s.stats.staleGood += 1
-        return { kind: 'stale-good', entry: goodEntry, signals: ['too-many-hashes'] }
-      }
-      s.stats.rejected += 1
-      return { kind: 'rejected', fill: result, inspection }
+      return tripIfCurrent('csp-too-large', ['csp-too-large'])
     }
     s.stats.misses += 1
     if (s.generation !== generationAtStart) {
-      // 填充期间发生失效：本次结果不回写缓存，下个请求重填
+      // 填充期间发生失效或超时熔断：本次结果绝不回写缓存或解除熔断
       return { kind: 'miss', entry }
     }
     s.entry = entry
     s.dirty = false
     s.circuitOpenUntil = 0
     s.circuitReason = null
+    if (wasRecovering) {
+      s.stats.circuitRecoveries += 1
+      s.stats.lastRecoveredAt = now()
+      console.info(
+        `[home-micro-cache] circuit recovered prevReason=${sanitizeCircuitReason(prevCircuitReason)}`,
+      )
+      return { kind: 'miss', entry, recovered: true }
+    }
     return { kind: 'miss', entry }
   })()
   s.inflight = promise
@@ -632,13 +778,14 @@ export async function getOrFillHomeMicroCache(
   }
 }
 
-/** 降级透传响应组装配对 hash CSP（off 档不下发）。 */
+/** 降级透传响应组装配对 hash CSP（off 档或清单不可用返回 null）。 */
 export function buildRejectedFillCsp(
   inspection: HomeHtmlInspection,
   env: Record<string, string | undefined>,
 ): { headerName: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'; value: string } | null {
   const mode = resolveCspMode(env)
   if (mode === 'off') return null
+  if (!validateScriptHashManifest(PREPAINT_SCRIPT_HASHES)) return null
   const reportUri = env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
   return {
     headerName: mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only',

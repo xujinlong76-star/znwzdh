@@ -133,7 +133,7 @@ export function normalizeSceneDetail(raw: unknown): HubSceneDetail | null {
 
 /** 场景列表：失败返回 null，调用方降级（不生成假清单） */
 export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | null> {
-  // 20s：24 个场景首次展开实测 6–12s（本机 SQLite 冷缓存），默认 10s 会先降级成
+  // 20s：26 个场景首次展开实测约 6–12s（本机 SQLite 冷缓存），默认 10s 会先降级成
   // 「暂时加载不出来」。有界失败仍由 hubGet 收敛为 null，不会挂死页面。
   const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate, 20_000)
   if (!body || !Array.isArray(body.scenes)) return null
@@ -175,7 +175,7 @@ export function normalizeSceneSummary(raw: unknown): HubSceneSummary | null {
  */
 export async function loadSceneDetail(id: string, revalidate = 60): Promise<HubProbe<HubSceneDetailPayload>> {
   // AI 生成清单（gen- 前缀）走独立取数：按落库的步骤重建，站点仍为实时召回。
-  // 不与编辑场景共用 /api/scenes/:id，避免把用户生成内容混进 24 个精选包里。
+  // 不与编辑场景共用 /api/scenes/:id，避免把用户生成内容混进 26 个精选包里。
   const source = id.startsWith('gen-')
     ? `/api/scenes/g/${encodeURIComponent(id)}`
     : `/api/scenes/${encodeURIComponent(id)}`

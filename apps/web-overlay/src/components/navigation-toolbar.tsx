@@ -9,6 +9,7 @@
  */
 import { memo, useEffect, useRef, useState } from 'react'
 import { sanitizeBrandText } from '@/lib/brand'
+import { SCENE_PACK_COUNT } from '@/components/scenes/scene-groups'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -480,7 +481,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                         <Workflow className="h-4 w-4 text-teal-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">场景工作流</span>
-                          <span className="truncate text-[11px] text-muted-foreground">24 个场景包，把一件事办完的网站流程</span>
+                          <span className="truncate text-[11px] text-muted-foreground">{SCENE_PACK_COUNT} 个场景包，把一件事办完的网站流程</span>
                         </div>
                       </Link>
                     </DropdownMenuItem>

@@ -243,27 +243,31 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                   aria-label={step.label}
                   className="scroll-mt-20 space-y-3"
                 >
-                  <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
-                    {step.label}
-                    {step.fallback ? (
-                      <span className="rounded-full border border-scene-life/40 bg-scene-life/10 px-2 py-0.5 text-xs font-medium text-foreground">
-                        相关推荐
-                      </span>
-                    ) : null}
-                    {!step.fallback && step.recommendedSiteId && step.sites.length > 1 ? (
-                      <span className="text-xs font-normal text-muted-foreground">不想挑的话，点编辑推荐的那个</span>
-                    ) : null}
-                    {step.sites.length > 0 ? (
-                      <span className="ml-auto text-xs font-normal text-muted-foreground">{step.sites.length} 个网站</span>
-                    ) : null}
-                    <SceneShareButton
-                      sceneId={scene.id}
-                      title={`${scene.title} · ${stepShortLabel(step.label)}`}
-                      stepAnchor={`step-${stepIndex + 1}`}
-                      label="分享此步"
-                      className="min-h-11 sm:min-h-9 px-2.5 text-xs"
-                    />
-                    <SceneStepToggle sceneId={scene.id} stepIndex={stepIndex} />
+                  <h2 className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold text-foreground">
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      {step.label}
+                      {step.fallback ? (
+                        <span className="rounded-full border border-scene-life/40 bg-scene-life/10 px-2 py-0.5 text-xs font-medium text-foreground">
+                          相关推荐
+                        </span>
+                      ) : null}
+                      {!step.fallback && step.recommendedSiteId && step.sites.length > 1 ? (
+                        <span className="text-xs font-normal text-muted-foreground">不想挑的话，点编辑推荐的那个</span>
+                      ) : null}
+                    </span>
+                    <span className="flex shrink-0 flex-wrap items-center gap-2">
+                      {step.sites.length > 0 ? (
+                        <span className="text-xs font-normal text-muted-foreground">{step.sites.length} 个网站</span>
+                      ) : null}
+                      <SceneShareButton
+                        sceneId={scene.id}
+                        title={`${scene.title} · ${stepShortLabel(step.label)}`}
+                        stepAnchor={`step-${stepIndex + 1}`}
+                        label="分享此步"
+                        className="min-h-11 sm:min-h-9 px-2.5 text-xs"
+                      />
+                      <SceneStepToggle sceneId={scene.id} stepIndex={stepIndex} />
+                    </span>
                   </h2>
                   {step.fallback ? (
                     <p className="text-sm text-muted-foreground">

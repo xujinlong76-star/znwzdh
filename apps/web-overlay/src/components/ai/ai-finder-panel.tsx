@@ -26,7 +26,7 @@ import { aiFindModeOf, aiFindOutcomeOf, trackAiFindQuery } from '@/lib/ai-find-t
  * 这里不做任何二次拼接 URL。未配密钥/额度用完时服务端会降级并在 notice 里
  * 如实说明，本组件原样展示，不把本地检索结果冒充 AI 推荐。
  *
- * 场景包共 24 个，场景区一页只展示 SCENE_PAGE_SIZE 个，「换一批」整页轮换；
+ * 场景包共 26 个，场景区一页只展示 SCENE_PAGE_SIZE 个，「换一批」整页轮换；
  * 点开过的场景只在本机 localStorage 计数（不回传服务端），常用的自动排前面
  * 并带「常用」标记，无记录时就是服务端给的默认顺序。
  *

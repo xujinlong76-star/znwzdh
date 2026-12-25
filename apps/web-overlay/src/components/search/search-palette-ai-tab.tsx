@@ -4,7 +4,7 @@
  * 统一三合一搜索窗内的「AI 找站」面板标签页。
  *
  * 与顶栏搜索输入框共用同一个输入值，避免首页重复出现多个搜索框：
- *   - 24 个场景包按本机使用频次置前（带「常用」徽标与「换一批」轮换）；
+ *   - 26 个场景包按本机使用频次置前（带「常用」徽标与「换一批」轮换）；
  *   - 直连 POST /api/ai/find，在搜索下拉窗内原位返回步骤/站点推荐卡片；
  *   - 模式隔离（search-command-panel-1130）：本页不设「找相似」入口，
  *     平替改走顶栏 Tab 切到「找相似」；
@@ -86,6 +86,8 @@ export const AI_FALLBACK_SCENES: Array<{ id: string; title: string; query: strin
   { id: 'online-shopping', title: '网购购物', query: '我想网购东西' },
   { id: 'write-novel', title: '写小说', query: '我想写网络小说' },
   { id: 'exam-prep', title: '考公考研', query: '我在准备考公考研' },
+  { id: 'gov-service', title: '政务办事', query: '我要查政务办社保' },
+  { id: 'elder-life', title: '长辈日常直达', query: '给爸妈准备常用网址' },
 ]
 
 // 取 URL 主机名并去 www 前缀，解析失败返回原串
@@ -251,7 +253,7 @@ export function SearchPaletteAiTab({
               onClick={onClosePanel}
               className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline"
             >
-              <span>全部 24 场景</span>
+              <span>全部 {scenes.length} 场景</span>
               <ExternalLink className="h-3 w-3" />
             </Link>
           </div>

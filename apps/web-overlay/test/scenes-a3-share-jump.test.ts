@@ -15,7 +15,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SceneShareButton } from '@/components/scenes/scene-share-button'
-import { LEGACY_GROUP_BY_ID } from '@/components/scenes/scene-groups'
+import { LEGACY_GROUP_BY_ID, SCENE_PACK_COUNT } from '@/components/scenes/scene-groups'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(HERE, '..', '..', '..')
@@ -72,5 +72,17 @@ describe('A3 场景落地页分享 URL、一步直达与零假数据守卫', () 
   it('LEGACY_GROUP_BY_ID 已登记 gov-service 与 elder-life（兼容旧中枢窗口）', () => {
     expect(LEGACY_GROUP_BY_ID['gov-service']).toBe('life')
     expect(LEGACY_GROUP_BY_ID['elder-life']).toBe('life')
+  })
+
+  it('单源场景计数：工具栏与搜索 AI 页签禁硬编码 24/26 且 SCENE_PACK_COUNT === 26 与后端一致', () => {
+    expect(SCENE_PACK_COUNT).toBe(26)
+    const toolbarSrc = overlayFile('src/components/navigation-toolbar.tsx')
+    expect(toolbarSrc).toContain('SCENE_PACK_COUNT')
+    expect(toolbarSrc).not.toMatch(/2[46]\s*个场景包/)
+
+    const aiTabSrc = overlayFile('src/components/search/search-palette-ai-tab.tsx')
+    expect(aiTabSrc).not.toMatch(/全部\s*2[46]\s*场景/)
+    expect(aiTabSrc).toContain('gov-service')
+    expect(aiTabSrc).toContain('elder-life')
   })
 })

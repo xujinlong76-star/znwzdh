@@ -5,9 +5,9 @@ import type { HubSceneSummary, SceneCost, SceneGroupId, SceneLevel } from '@/lib
  *
  * 分类本身由中枢 `/api/scenes` 下发（`group` 字段，单一事实源在 SCENE_PACKS 旁的
  * SCENE_META）。这里的 `LEGACY_GROUP_BY_ID` **只为一件事**：本机/预发还连着旧版
- * 中枢（P2 上线窗口内 /api/scenes 不返回 group）时，Tab 不能让 24 个场景全落进
+ * 中枢（P2 上线窗口内 /api/scenes 不返回 group）时，Tab 不能让 26 个场景全落进
  * 「生活娱乐」。上线后中枢字段齐了，这张表自然失效，届时可整块删除——
- * 它不是第二份场景清单，只是 24 个 id 到 5 个分类的兼容映射。
+ * 它不是第二份场景清单，只是 26 个 id 到 5 个分类的兼容映射。
  */
 
 interface SceneGroupTab {
@@ -53,6 +53,9 @@ export const LEGACY_GROUP_BY_ID: Record<string, SceneGroupId> = {
   'gov-service': 'life',
   'elder-life': 'life',
 }
+
+/** 兼容映射派生的前端兜底场景包总数（单一事实源，禁各处硬编码数字） */
+export const SCENE_PACK_COUNT = Object.keys(LEGACY_GROUP_BY_ID).length
 
 const KNOWN_GROUP_IDS: ReadonlySet<string> = new Set(['ai', 'office', 'media', 'study', 'life'])
 

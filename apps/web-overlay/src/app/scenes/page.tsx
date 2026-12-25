@@ -15,7 +15,7 @@ import { scenesIndexDescription } from '@/lib/seo/scene-meta'
 /**
  * 场景包索引页（/scenes，服务端渲染）。
  *
- * 存在理由（SEO_PLAN §二 第一后续项）：24 个场景包此前只活在首页组件与
+ * 存在理由（SEO_PLAN §二 第一后续项）：26 个场景包此前只活在首页组件与
  * POST /api/ai/find 里，爬虫抓不到、链接没法分享，任务型搜索流量（「做 PPT
  * 的网站」「做短剧流程」）全接不住。这里把每个场景做成可索引的真实页面
  * 入口：数据全部来自中枢只读接口 GET /api/scenes，与首页场景区、AI 找站

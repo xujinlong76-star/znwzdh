@@ -195,7 +195,7 @@ export interface SceneDetailView {
   updatedAt: number | null;
   /**
    * 是否由「一句话生成」临时组装（非编辑清单）：true 时调用方须标注
-   * 「AI 生成·未审核」，不得与 24 个编辑场景混为一谈，也不进 sitemap。
+   * 「AI 生成·未审核」，不得与 26 个编辑场景混为一谈，也不进 sitemap。
    */
   generated?: boolean;
 }
@@ -403,7 +403,7 @@ function refreshSceneSummaries(ctx: AppContext, entry: SceneSummaryEntry): Promi
 
 // 无缓存展开全部场景摘要：有限并发 worker 池，按原下标写回
 async function resolveUncached(ctx: AppContext): Promise<{ scenes: SceneSummaryView[]; retrievalFailed: boolean }> {
-  // 24 个场景彼此独立：跨步骤去重集合 usedAcrossSteps 是 resolveSceneGroups
+  // 26 个场景彼此独立：跨步骤去重集合 usedAcrossSteps 是 resolveSceneGroups
   // 内部的局部状态，不同场景之间不共享，因此并行展开不改变任何场景的去重口径。
   // 此前逐个 await 串行展开，实测 24 场景约 2.6–4.1s（每个 ~110ms × 24）。
   // 这里用有限并发worker池，按 SCENE_PACKS 原下标写回结果，输出顺序与串行逐字一致。

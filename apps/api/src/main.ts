@@ -188,7 +188,7 @@ backgroundChain = shuttingDown ? null : runPostListenBoot({
   },
 });
 
-// 场景包摘要启动预热：24 个场景 × 三步 × 检索词首次展开约 6–12s（SQLite 冷缓存），
+// 场景包摘要启动预热：26 个场景 × 三步 × 检索词首次展开约 6–12s（SQLite 冷缓存），
 // 而 web 页面取数有 10s 超时。listen 后再异步预热，首个访问和预热共用同一个
 // in-flight Promise，不会重复展开；NAVHUB_SCENES_WARM_ON_BOOT=0 可关闭。
 if (process.env.NAVHUB_SCENES_WARM_ON_BOOT !== "0") {

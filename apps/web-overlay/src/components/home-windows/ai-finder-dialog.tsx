@@ -3,7 +3,7 @@
 /**
  * 「AI 智能找站 × 找相似网站」融合搜索工作台弹窗：
  *   - 首页内联融合条点击「大窗 / 深度横评」或顶栏「AI 找站 · 找相似」按钮时呼出；
- *   - 支持「AI 找站（自然语言 + 24 场景包）」与「找相似网站（SimilarSites 级 5 维雷达 + VS 横评 + Markdown 导出）」
+ *   - 支持「AI 找站（自然语言 + 26 场景包）」与「找相似网站（SimilarSites 级 5 维雷达 + VS 横评 + Markdown 导出）」
  *     在同一窗口无痛切换与双向联动（AI 推荐卡片一键跳到找相似平替）。
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'

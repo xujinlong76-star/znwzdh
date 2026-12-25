@@ -1,7 +1,7 @@
 /**
  * 场景包只读接口：GET /api/scenes 与 GET /api/scenes/:id
  *
- * 为什么需要：24 个场景包此前只活在 POST /api/ai/find 的进程内展开里，
+ * 为什么需要：26 个场景包此前只活在 POST /api/ai/find 的进程内展开里，
  * 没有可抓取、可分享的落地页——任务型搜索流量（「做PPT的网站」「做短剧
  * 流程」）全接不住。落地页 /scenes 与 /scenes/{id} 的取数走这里。
  *

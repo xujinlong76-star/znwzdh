@@ -70,6 +70,16 @@ describe('auth 四页：去 CSR bailout，预渲染直出表单', () => {
     // false=挂载后确认缺 token（警告+禁用）、true=有 token
     expect(src).toMatch(/const \[hasToken, setHasToken\] = useState<boolean \| null>\(null\)/)
     expect(src).toContain('hasToken === false')
+    // 挂载 effect 必须把存在性写进三态（6097 非阻塞观察补硬）：
+    // 删 effect 会使 hasToken 恒 null、警告永不显，旧守卫仍绿
+    expect(src).toMatch(
+      /useEffect\(\(\) => \{\s*setHasToken\(Boolean\(new URLSearchParams\(window\.location\.search\)\.get\('token'\)\)\)\s*\}, \[\]\)/,
+    )
+    // 警告条条件绑死三态 false（防只留文案、删条件）
+    expect(src).toContain('{hasToken === false && !successMessage && (')
+    // 三处 disabled（新密码/确认/提交）计数绑死（6097）：
+    // 删一两处旧守卫仍绿，计数须恰为 3
+    expect(src.match(/disabled=\{isLoading \|\| hasToken === false\}/g) ?? []).toHaveLength(3)
     // render 期不得再引用未声明的 token（f9436c72 悬空引用四处，TS2304）：
     // 警告条与三处 disabled 一律改走 hasToken
     expect(src).not.toContain('{!token')

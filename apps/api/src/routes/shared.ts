@@ -399,6 +399,24 @@ export function isSafeAvatarUrl(raw: string): boolean {
  * @param req 请求
  * @returns 身份标识或 null
  */
+/**
+ * 身份 Vary 全集（单一常量，2026-12-25 线2026/2071 PR-A）：响应因身份而异
+ * 的缓存端点 cache.vary 一律引用它，server.ts PERSONALIZATION_HEADERS 同引
+ * 此常量防两处口径漂移。含 identityOf 认的两个别名（x-user-id/x-anon-id）
+ * ——存量 SEARCH/COMPARE/VERIFY_VARY 各缺别名即因此串过。机理：private
+ * 只挡共享代理、不挡同机浏览器私有缓存，身份走 Header 不改 URL，未声明
+ * vary 时同机另一身份按 URL 复用个性化响应；onSend 累加去重保留
+ * Origin/Accept-Encoding。query/body 身份天然分键不进 Vary。
+ */
+export const IDENTITY_VARY = [
+  "x-navhub-user-id",
+  "x-user-id",
+  "x-navhub-anon-id",
+  "x-anon-id",
+  "authorization",
+  "cookie",
+];
+
 export function identityOf(req: {
   query: Record<string, unknown>;
   body: unknown;

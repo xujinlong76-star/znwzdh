@@ -18,6 +18,7 @@ import {
 import { safeDecodeParam,
   badRequest,
   identityTrusted,
+  IDENTITY_VARY,
   notFound,
   requestIdentityOf,
   unauthorized,
@@ -51,7 +52,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
    */
   app.get(
     "/api/plugins",
-    { config: { scope: "public", cache: { maxAge: 0, vary: ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"] } } },
+    { config: { scope: "public", cache: { maxAge: 0, vary: IDENTITY_VARY } } },
     async (req) => {
       const q = req.query as Record<string, string | string[] | undefined>;
       const kind = typeof q.kind === "string" ? q.kind.trim() : undefined;

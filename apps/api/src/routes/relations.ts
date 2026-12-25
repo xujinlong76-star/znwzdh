@@ -7,7 +7,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CONTROLLED_RELATION_TYPES, RelationsUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
-import { badRequest, notFound, parseIntParam, siteVisibleToCaller } from "./shared.ts";
+import { badRequest, IDENTITY_VARY, notFound, parseIntParam, siteVisibleToCaller } from "./shared.ts";
 import { toolFactsOf } from "../site-decision.ts";
 
 // 注册关系路由：关系类型、站点关系与关系图（读公开）
@@ -24,7 +24,7 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   /**
    * 获取指定站点的双向实体关系
    */
-  app.get("/api/sites/:id/relations", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+  app.get("/api/sites/:id/relations", { config: { scope: "public", cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
@@ -86,7 +86,7 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   /**
    * 获取以该站点为中心的局部知识图谱 (Ego-Graph)
    */
-  app.get("/api/sites/:id/graph", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+  app.get("/api/sites/:id/graph", { config: { scope: "public", cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const maxNeighbors = parseIntParam((req.query as Record<string, unknown>)?.maxNeighbors, 15, 1, 50);
 

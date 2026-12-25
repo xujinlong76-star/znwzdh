@@ -44,6 +44,7 @@ import {
 } from "./auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import {
+  IDENTITY_VARY,
   identityOf,
   hasCrossIdentityBody,
   isUserDomainWritePath,
@@ -664,15 +665,8 @@ export async function buildServer(ctx: AppContext) {
     staleWhileRevalidate?: number;
   }
 
-  /** 与 `/api/search` 的 SEARCH_VARY 同口径：出现这些头就说明响应可能因人而异 */
-  const PERSONALIZATION_HEADERS = [
-    "x-navhub-user-id",
-    "x-user-id",
-    "x-navhub-anon-id",
-    "x-anon-id",
-    "authorization",
-    "cookie",
-  ];
+  /** 与 shared.ts IDENTITY_VARY 同一常量：出现这些头就说明响应可能因人而异 */
+  const PERSONALIZATION_HEADERS = IDENTITY_VARY;
 
   /**
    * GET 与 HEAD 走同一套策略：`exposeHeadRoutes` 会按 GET 路由自动生成 HEAD，

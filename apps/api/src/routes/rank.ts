@@ -12,7 +12,7 @@ import {
   projectEmbeddingToBall,
 } from "@navhub/core";
 
-import { parsePagination, siteVisibleToCaller } from "./shared.ts";
+import { IDENTITY_VARY, parsePagination, siteVisibleToCaller } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 
@@ -56,7 +56,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
    * 站点无关（不含任何身份字段），每次请求都要走一遍向量检索 + 批量取站点，
    * 因此给最短的一档缓存：60s + ETag。降级/不可用的空结果最多也只错 60s。
    */
-  app.get("/api/rank/similar/:siteId", { config: { cache: { maxAge: 60, etag: true } } }, async (req) => {
+  app.get("/api/rank/similar/:siteId", { config: { cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY } } }, async (req) => {
     const { siteId } = req.params as { siteId: string };
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 6, maxLimit: 20 });
@@ -83,7 +83,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
    * 结合真实 BGE 语义向量（或标签/类目特征降级投影）计算双曲测地线距离与同层级平替得分。
    * 与 similar 同为「站点无关的重计算」公开端点，缓存口径一致（60s + ETag）。
    */
-  app.get("/api/rank/alternatives/:siteId", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+  app.get("/api/rank/alternatives/:siteId", { config: { scope: "public", cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY } } }, async (req, reply) => {
     const { siteId } = req.params as { siteId: string };
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 6, maxLimit: 20 });

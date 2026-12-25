@@ -36,7 +36,7 @@ import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
-import { identityTrusted, requestIdentityOf, safeJsonParse, siteVisibleToCaller } from "./shared.ts";
+import { identityTrusted, IDENTITY_VARY, requestIdentityOf, safeJsonParse, siteVisibleToCaller } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 
 /** 动态配方候选（与 /api/ai/find 同一立场：模型只能在站内候选里挑） */
@@ -219,7 +219,7 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     {
       config: {
         scope: "public",
-        cache: { maxAge: 300, etag: true },
+        cache: { maxAge: 300, etag: true, vary: IDENTITY_VARY },
         rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" },
       },
     },
@@ -366,7 +366,7 @@ ${candidateContext}
     {
       config: {
         scope: "public",
-        cache: { maxAge: 300, etag: true },
+        cache: { maxAge: 300, etag: true, vary: IDENTITY_VARY },
         rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 30, timeWindow: "1 minute" },
       },
     },
@@ -654,7 +654,7 @@ ${candidateContext}
   /**
    * Wayback 时间机器自愈端点：查询指定站点的历史镜像快照与瞬时访问入口
    */
-  app.get("/api/sites/:id/wayback", { config: { scope: "public", cache: { maxAge: 300 }, rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+  app.get("/api/sites/:id/wayback", { config: { scope: "public", cache: { maxAge: 300, vary: IDENTITY_VARY }, rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
     if (!site || !siteVisibleToCaller(ctx, req as never, site)) {

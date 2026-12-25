@@ -17,7 +17,7 @@
  * 未变的格子不进 changes；diff 响应里没有任何结论性文字。
  *
  * 缓存：快照与 diff 响应一律 private, max-age=60 + etag；
- * Vary 含全部身份头（抄 compare.ts 的 COMPARE_VARY，防串用户）；
+ * Vary 含全部身份头（shared.ts IDENTITY_VARY，防串用户）；
  * POST（201）由 server.ts 的 onSend hook 强制 no-store。
  */
 import type { FastifyPluginAsync } from "fastify";
@@ -26,9 +26,9 @@ import type { ComparisonSnapshot } from "@navhub/store";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 import { requireAskIdentity } from "./ask.ts";
+import { IDENTITY_VARY } from "./shared.ts";
 
-/** 与 /api/compare 的 COMPARE_VARY 同款：响应因人而异，必须逐身份头分缓存键。 */
-const COMPARE_VARY = ["x-navhub-anon-id", "x-user-id", "x-navhub-user-id", "authorization", "cookie"];
+// 身份 Vary 用 shared.ts IDENTITY_VARY 全集（含 x-anon-id，此前本地 5 头缺它）：响应因人而异，必须逐身份头分缓存键。
 
 /** 对照表的七个维度（顺序即表内行顺序，与 lib/compare.ts 的 COMPARE_DIMENSIONS 同源）。 */
 export const SNAPSHOT_DIMENSIONS = [
@@ -233,7 +233,7 @@ export const compareSnapshotsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
       config: {
         scope: "public",
         rateLimit: { max: 120, timeWindow: "1 minute" },
-        cache: { maxAge: 60, etag: true, vary: COMPARE_VARY },
+        cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY },
       },
     },
     async (req, reply) => {
@@ -256,7 +256,7 @@ export const compareSnapshotsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = a
       config: {
         scope: "public",
         rateLimit: { max: 120, timeWindow: "1 minute" },
-        cache: { maxAge: 60, etag: true, vary: COMPARE_VARY },
+        cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY },
       },
     },
     async (req, reply) => {

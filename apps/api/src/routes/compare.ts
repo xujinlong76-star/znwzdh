@@ -28,9 +28,9 @@ import { buildSiteComparison, CompareSitesInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 import { optionalAskIdentity } from "./ask.ts";
+import { IDENTITY_VARY } from "./shared.ts";
 
-/** 与 /api/search 的 SEARCH_VARY 同款：响应因人而异，必须逐身份头分缓存键。 */
-const COMPARE_VARY = ["x-navhub-anon-id", "x-user-id", "x-navhub-user-id", "authorization", "cookie"];
+// 身份 Vary 用 shared.ts IDENTITY_VARY 全集（含 x-anon-id，此前本地 5 头缺它）：响应因人而异，必须逐身份头分缓存键。
 
 // 注册对照路由：GET /api/compare（2–3 站并排事实对照）
 export const compareRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -42,7 +42,7 @@ export const compareRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       config: {
         scope: "public",
         rateLimit: { max: 120, timeWindow: "1 minute" },
-        cache: { maxAge: 60, etag: true, vary: COMPARE_VARY },
+        cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY },
       },
     },
     async (req, reply) => {

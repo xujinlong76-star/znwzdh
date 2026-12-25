@@ -50,6 +50,7 @@ import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
 import { requireAskIdentity } from "./ask.ts";
+import { IDENTITY_VARY } from "./shared.ts";
 import {
   checkRobotsAllowed,
   probeWithCandidateProfile,
@@ -78,7 +79,7 @@ export const verifyOutboundBudget = new OutboundBudget({
   windowMs: 60_000,
 });
 
-const VERIFY_VARY = ["x-navhub-anon-id", "x-user-id", "x-navhub-user-id", "authorization", "cookie"];
+// 身份 Vary 用 shared.ts IDENTITY_VARY 全集（含 x-anon-id，此前本地 5 头缺它）。
 
 export type VerifyOutcomeKind = SiteProbeResult["kind"];
 export type VerifyStatus = "idle" | "pending" | "done" | "robots_disallowed";
@@ -342,7 +343,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       config: {
         scope: "public",
         rateLimit: { max: 120, timeWindow: "1 minute" },
-        cache: { maxAge: 0, vary: VERIFY_VARY },
+        cache: { maxAge: 0, vary: IDENTITY_VARY },
       },
     },
     async (req, reply) => {

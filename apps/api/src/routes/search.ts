@@ -8,7 +8,7 @@ import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
 import { slugify } from "@navhub/store";
 import { recordSearchChannels, recordSearchSuggestionsDegraded, recordSearchWriteFailure } from "../metrics.ts";
 import { refreshUserProfile } from "../profile-service.ts";
-import { badRequest, clampFacets, FACET_MAX_JSON_LENGTH, identityTrusted, requestIdentityOf } from "./shared.ts";
+import { badRequest, clampFacets, FACET_MAX_JSON_LENGTH, identityTrusted, IDENTITY_VARY, requestIdentityOf } from "./shared.ts";
 
 import { z } from "zod";
 import type { AppContext } from "../context.ts";
@@ -23,7 +23,7 @@ import type { AppContext } from "../context.ts";
  * 「登录前 / 登录后」或「甲 / 乙」搜同一个词会直接复用彼此的个性化结果，服务端毫无察觉。
  * query 里的 `userId/anonId` 会改变 URL，天然分键，不必列进来。
  */
-const SEARCH_VARY = ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"];
+// 身份 Vary 用 shared.ts IDENTITY_VARY 全集（含两别名，此前本地 4 头缺别名）。
 
 /**
  * 搜索命中站点对象的公开形态：剥掉巡检内部字段 `health.error` /
@@ -148,7 +148,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     return { hotwords, ...(degraded ? { suggestionsDegraded: true } : {}) };
   });
 
-  app.get("/api/search", { config: { rateLimit: { max: 600, timeWindow: "1 minute" }, cache: { maxAge: 20, etag: true, vary: SEARCH_VARY } } }, async (req, reply) => {
+  app.get("/api/search", { config: { rateLimit: { max: 600, timeWindow: "1 minute" }, cache: { maxAge: 20, etag: true, vary: IDENTITY_VARY } } }, async (req, reply) => {
     const parsed = searchBody.safeParse(req.query ?? {});
     if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);
     const facetFilter = clampFacets(parsed.data.facets);

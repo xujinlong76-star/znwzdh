@@ -40,6 +40,7 @@ import {
   migrateSitesPatrolIndex,
   migrateSitesSubCategoryIndex,
   migrateFacetSummaryIndexes,
+  migrateFacetFilterCoveringIndex,
   withMigrationTransaction,
   recordMigrationFailure,
 } from "../migrate.ts";
@@ -823,6 +824,18 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     name: "S1 lang→language 分面归一（逐行来源记录）",
     up: async (db: Db) => {
       if ((await migrateLangToLanguage(db)).deferred) return { deferred: true };
+    },
+  },
+  {
+    // 2026-12-25 W884/W896：分面过滤覆盖索引 + sqlite_stat1 全量刷新。
+    // Q14 走 COVERING INDEX site_facets_key_val_site_idx；Q02/Q06 借 ANALYZE
+    // 改走既有 idx_sites_cat_status；增量统计维护见 driver.ts PRAGMA optimize。
+    // 守卫 facet-filter-covering-index.test.ts。纯建索引+统计刷新，无需回滚登记。
+    version: "20261225_facet_filter_cover_analyze",
+    checksum: "v1_facet_filter_cover_analyze",
+    name: "分面过滤覆盖索引 site_facets_key_val_site_idx 与 ANALYZE 统计刷新",
+    up: async (db: Db) => {
+      await migrateFacetFilterCoveringIndex(db);
     },
   },
 ];

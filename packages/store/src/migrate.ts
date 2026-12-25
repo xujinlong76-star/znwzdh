@@ -1011,6 +1011,25 @@ export async function migrateFacetSummaryIndexes(db: MigrationDb): Promise<void>
   await execSql(db, SITES_ELIG_COVER_INDEX_DDL);
 }
 
+/**
+ * 分面过滤覆盖索引 + 统计信息刷新（2026-12-25 W884/W896）。
+ *
+ * filterSiteIdsByFacets 的主查询 `SELECT DISTINCT site_id FROM site_facets
+ * WHERE facet_key = ? AND facet_value IN (...)` 原先只命中
+ * site_facets_key_val_idx(facet_key, facet_value)，需对 6353 行逐行回表取 site_id
+ * 再去重；补 site_id 到索引尾列后 planner 改用 COVERING INDEX，无回表。
+ * 同时全量 ANALYZE 刷新 sqlite_stat1：W884 实测旧统计 site_facets 记 9751 行
+ * vs 实际 21112 行（2.16x），导致 Q02/Q06 放弃既有 idx_sites_cat_status。
+ * 增量维护见 driver.ts openDb 的 PRAGMA optimize。
+ */
+export const SITE_FACETS_FILTER_COVER_INDEX_DDL =
+  "CREATE INDEX IF NOT EXISTS site_facets_key_val_site_idx ON site_facets(facet_key, facet_value, site_id)";
+
+export async function migrateFacetFilterCoveringIndex(db: MigrationDb): Promise<void> {
+  await execSql(db, SITE_FACETS_FILTER_COVER_INDEX_DDL);
+  await execSql(db, "ANALYZE");
+}
+
 /** 补建 site_reports / submission_reviews（存量库追加过 DDL 的救场迁移）。 */
 export async function migrateSiteReportsAndReviews(db: MigrationDb): Promise<void> {
   for (const sqlText of SITE_REPORTS_AND_REVIEWS_DDL) await execSql(db, sqlText);

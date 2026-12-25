@@ -173,6 +173,8 @@ CREATE TABLE IF NOT EXISTS site_facets (
   PRIMARY KEY (site_id, facet_key, facet_value)
 );
 CREATE INDEX IF NOT EXISTS site_facets_key_val_idx ON site_facets(facet_key, facet_value);
+-- 分面过滤覆盖索引（2026-12-25 W884/W896）：SELECT DISTINCT site_id WHERE facet_key=? AND facet_value IN (...) 免回表；存量库由迁移 20261225_facet_filter_cover_analyze 补建
+CREATE INDEX IF NOT EXISTS site_facets_key_val_site_idx ON site_facets(facet_key, facet_value, site_id);
 -- 分面汇总 GROUP BY LOWER(facet_key), LOWER(facet_value) 的表达式覆盖索引（2026-12-24 治慢 A 步；存量库由迁移 20261224_facet_summary_indexes 补建，sites_elig_cover_idx 含 deleted_at 只能走迁移）
 CREATE INDEX IF NOT EXISTS site_facets_lower_key_val_site_idx ON site_facets(LOWER(facet_key), LOWER(facet_value), site_id);
 CREATE INDEX IF NOT EXISTS site_facets_site_idx ON site_facets(site_id);
@@ -1128,6 +1130,8 @@ CREATE TABLE IF NOT EXISTS site_facets (
   PRIMARY KEY (site_id, facet_key, facet_value)
 );
 CREATE INDEX IF NOT EXISTS site_facets_key_val_idx ON site_facets(facet_key, facet_value);
+-- 分面过滤覆盖索引（2026-12-25 W884/W896）；与 DDL_SQLITE 对齐
+CREATE INDEX IF NOT EXISTS site_facets_key_val_site_idx ON site_facets(facet_key, facet_value, site_id);
 -- 分面汇总 GROUP BY LOWER(facet_key), LOWER(facet_value) 的表达式覆盖索引（2026-12-24 治慢 A 步；存量库由迁移 20261224_facet_summary_indexes 补建，sites_elig_cover_idx 含 deleted_at 只能走迁移）
 CREATE INDEX IF NOT EXISTS site_facets_lower_key_val_site_idx ON site_facets(LOWER(facet_key), LOWER(facet_value), site_id);
 CREATE INDEX IF NOT EXISTS site_facets_site_idx ON site_facets(site_id);
@@ -2009,6 +2013,11 @@ export async function openDb(config: {
     // 顺序不能反：存量重复会让 CREATE UNIQUE INDEX 失败，而那里是逐语句 try/catch，
     // 失败等于静默跳过索引 —— 看起来迁移成功，实际约束从未生效。
     await runVersionedMigrations(db);
+    // sqlite_stat1 增量维护（2026-12-25 W884/W896）：迁移内 ANALYZE 做一次全量刷新，
+    // 此后每次打开只对自上次 ANALYZE 后变更量超阈值的表重采样，避免存量库在批量
+    // 写入后统计再次过期（W884 实测 site_facets 记 9751 行 vs 实际 21112 行）。
+    // 最坏情况下（只读/旧 SQLite）静默跳过，不影响启动。
+    try { raw.pragma("optimize"); } catch { /* 统计刷新失败不阻断启动 */ }
     // slug 空缺补齐（2026-12-24）：不走 createSite 的插入路径（快照/插件包/直插）
     // 留下的 NULL 行在此补齐；无待补行时一条查询返回。只补 NULL、永不重写。
     await migrateSiteSlugs(db);

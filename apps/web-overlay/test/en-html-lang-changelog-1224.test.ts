@@ -55,17 +55,50 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
       expect(e.evidence ?? '', e.title).toContain('Deploy #340')
     }
   })
-  it('部署回读收尾已上线；12-24 补录未上线项如实标注', () => {
-    // 2026-12-24 补录：收尾条目随 PR #1460 合入并已上线改实；
-    // 同日补录 30 条（已合并未部署 8 + 进行中 22）不得写成已上线；
-    // 诚实化修正再补 bumpVisit 进行中 1 条，计数改 31/8/23（R7 改写注释）。
+  it('部署回读收尾已上线；摘缺后未上线 44 条如实标注', () => {
+    // 2026-12-26 摘缺重做（线5273，自现 main 重摘）：现 main 未上线
+    // 31 条（已合并未部署 8 + 进行中 23，含 bumpVisit）基础上摘入
+    // 13 条（甲组 5 已部署待公网回读暂标进行中 + 乙组 7 已合并未部署
+    // + 更新日志守卫分支 1 进行中），计数按实数改写不删除：
+    // 未上线 31 → 44（已合并未部署 8 → 15，进行中 23 → 29）。
+    // 收尾条与主 sitemap 双记与现 main 版对齐：收尾保持已上线
+    // （诚实化批定版，不退回），双记 main 已去重为 1 条、本批只
+    // 补全标题与双证据；changelog.json 不改（6910 条，禁 regen，
+    // 止血合并后统一重生成）。
     const closing = all.find((e) => e.title.includes('部署回读收尾'))
     expect(closing?.status).toBe('已上线')
     expect(closing?.evidence ?? '').toContain('PR #1460')
     const pending = all.filter((e) => e.status !== '已上线')
-    expect(pending).toHaveLength(31)
-    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(8)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(23)
+    expect(pending).toHaveLength(44)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(15)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(29)
+  })
+  it('摘缺 13 条齐全且进行中子状态注明', () => {
+    const gapfillKeys = [
+      'PR #1417', 'PR #1419', 'PR #1431', 'PR #1434', 'PR #1455',
+      'PR #1476', 'PR #1479', 'PR #1485', 'PR #1503', 'PR #1535',
+      'PR #1536', 'PR #1500', 'fix/changelog-guard-nojson-1226@44cdd808',
+    ]
+    for (const key of gapfillKeys) {
+      expect(
+        all.some((e) => (e.evidence ?? '').includes(key)),
+        key,
+      ).toBe(true)
+    }
+    // 甲组 5（已部署待公网回读）+ 守卫 1（已推未合并）共 6 条：
+    // evidence 必须注明子状态，防冒充已上线。
+    const substatus = all.filter(
+      (e) =>
+        e.status === '进行中' &&
+        (/已部署待公网回读/.test(e.evidence ?? '') ||
+          e.title.includes('更新日志富排版守卫')),
+    )
+    expect(substatus).toHaveLength(6)
+    for (const e of substatus) {
+      expect(e.evidence ?? '', e.title).toMatch(
+        /已部署待公网回读|已推未合并/,
+      )
+    }
   })
 })
 

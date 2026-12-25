@@ -145,7 +145,10 @@ describe('首页任务胶囊组件与多引擎复用', () => {
     expect(src).toContain('name="q"')
     expect(src).toContain('buildZeroResultEngines')
     // 不得自建第二份外搜地址表
-    expect(src).not.toMatch(/https:\/\/(www\.)?(baidu|bing|google|sogou|zhihu)\.com\/(s|search|web)/i)
+    for (const host of ['baidu.com', 'bing.com', 'google.com', 'sogou.com', 'zhihu.com']) {
+      expect(src).not.toContain(`https://${host}/`)
+      expect(src).not.toContain(`https://www.${host}/`)
+    }
     // 图标容器保持直角，无 rounded-full 图片
     expect(src).toContain('rounded-none')
     expect(src).toContain('navhub:focus-search')

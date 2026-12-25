@@ -165,3 +165,59 @@ describe("契约冻结：feature / access 两维分面", () => {
     }
   });
 });
+
+/**
+ * feature/no_login 免注册推导（5394 核查 + 5396 备稿，2026-12-26 实施）：
+ * 此前 feature 轴无自动标注来源、筛选恒空。守卫先红：基底无
+ * deriveFeatureFacets 且 navigation 全量命中 0 站，断言 6 站必红。
+ * 判据只认文案明示强信号 + 限定语/浏览交易两类否决，不为凑覆盖放宽。
+ */
+describe("deriveFeatureFacets 免注册强信号", () => {
+  it("文案明示 → no_login（hover/description/英文短语/标签精确词）", async () => {
+    const { deriveFeatureFacets } = await import("../src/facets.ts");
+    expect(deriveFeatureFacets({ url: "https://x.dev", hoverDescription: "完全免费开放，无需注册即可阅读，部分提供中文" })).toEqual(["no_login"]);
+    expect(deriveFeatureFacets({ url: "https://x.dev", description: "免费免登录即可生成" })).toEqual(["no_login"]);
+    expect(deriveFeatureFacets({ url: "https://x.dev", description: "No sign-up required to use" })).toEqual(["no_login"]);
+    expect(deriveFeatureFacets({ url: "https://x.dev", tags: ["免注册"] })).toEqual(["no_login"]);
+    // 子功能门槛不否决核心功能免注册（维基/百度型）
+    expect(deriveFeatureFacets({ url: "https://x.dev", hoverDescription: "阅读无需注册，编辑条目建议注册账号" })).toEqual(["no_login"]);
+    expect(deriveFeatureFacets({ url: "https://x.dev", hoverDescription: "打开即可搜索，无需注册；发帖互动需登录账号" })).toEqual(["no_login"]);
+  });
+
+  it("限定语/浏览交易否决与弱信号不标", async () => {
+    const { deriveFeatureFacets } = await import("../src/facets.ts");
+    // Adobe Express 型：部分免登录不等于核心功能免注册
+    expect(deriveFeatureFacets({ url: "https://x.dev", description: "首次使用免登录，多次使用后可能需登录" })).toEqual([]);
+    // 电商型：浏览免登录、下单需注册，交易才是核心功能
+    expect(deriveFeatureFacets({ url: "https://x.dev", hoverDescription: "浏览商品无需登录，下单需注册账号并绑定支付方式" })).toEqual([]);
+    // 词序负例：免费注册/注册免费不是免注册
+    expect(deriveFeatureFacets({ url: "https://x.dev", description: "免费注册即可使用" })).toEqual([]);
+    expect(deriveFeatureFacets({ url: "https://x.dev", description: "注册免费，立即体验" })).toEqual([]);
+    expect(deriveFeatureFacets({ url: "https://x.dev", description: "一款工具", tags: ["免费", "开源"] })).toEqual([]);
+    expect(deriveFeatureFacets({ url: "https://x.dev" })).toEqual([]);
+  });
+
+  it("数据级守卫：navigation 全量命中恰 6 站，Adobe 与三家电商不在集内", async () => {
+    const { deriveFeatureFacets } = await import("../src/facets.ts");
+    const { readFileSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const navPath = fileURLToPath(new URL("../../../apps/web-overlay/src/navsphere/content/navigation.json", import.meta.url));
+    const nav = JSON.parse(readFileSync(navPath, "utf8")) as {
+      navigationItems: Array<{
+        subCategories: Array<{
+          items: Array<{ title: string; href: string; description?: string; hoverDescription?: string; tags?: string[] }>;
+        }>;
+      }>;
+    };
+    const sites = nav.navigationItems.flatMap((c) => c.subCategories.flatMap((s) => s.items));
+    const hits = sites
+      .filter((s) => deriveFeatureFacets({ url: s.href, description: s.description, hoverDescription: s.hoverDescription, tags: s.tags }).length > 0)
+      .map((s) => s.title)
+      .sort();
+    // 名单变更必须在 PR 附文案证据（编辑核实后写明示文案），不许只改数字
+    expect(hits).toEqual(["MDN Web Docs", "Melolo", "Project Gutenberg", "凹凸工坊", "百度搜索", "维基百科"].sort());
+    for (const excluded of ["Adobe Express", "淘宝", "拼多多", "唯品会"]) {
+      expect(hits).not.toContain(excluded);
+    }
+  });
+});

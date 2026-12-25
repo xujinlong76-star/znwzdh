@@ -115,3 +115,53 @@ describe("writeNavigationData 快照写回挂钩", () => {
     expect(await pricingOf("site-novel-new")).toEqual(["unknown"]);
   });
 });
+
+describe("feature=no_login 免注册回填（5396 判据）", () => {
+  it("description/hover 明示命中、限定语否决、手标不覆盖、幂等", async () => {
+    const cat = await ctx.repo.createCategory({ title: "免注册回填类目" });
+    const byDesc = await ctx.repo.createSite({
+      url: "https://noreg-desc.example.com",
+      title: "免登录工具",
+      description: "免费免登录即可生成",
+      categoryId: cat.id,
+    });
+    const byHover = await ctx.repo.createSite({
+      url: "https://noreg-hover.example.com",
+      title: "Hover Tool",
+      description: "在线文档",
+      categoryId: cat.id,
+    });
+    const vetoed = await ctx.repo.createSite({
+      url: "https://noreg-veto.example.com",
+      title: "限定工具",
+      description: "首次使用免登录，多次使用后可能需登录",
+      categoryId: cat.id,
+    });
+    const manual = await ctx.repo.createSite({
+      url: "https://noreg-manual.example.com",
+      title: "手标工具",
+      description: "一款工具",
+      categoryId: cat.id,
+      facets: { feature: ["no_login"] },
+    });
+
+    const featureOf = async (id: string) => (await ctx.repo.getSite(id))?.facets?.feature;
+    const report = await backfillDerivedFacets(ctx, [
+      { id: byDesc.id, url: byDesc.url, title: byDesc.title, description: byDesc.description, tags: byDesc.tags, facets: byDesc.facets },
+      // hover 信号只在 hoverDescription：钉住透传不丢（5396 细节一）
+      { id: byHover.id, url: byHover.url, title: byHover.title, description: byHover.description, hoverDescription: "完全免费开放，无需注册即可阅读", tags: byHover.tags, facets: byHover.facets },
+      { id: vetoed.id, url: vetoed.url, title: vetoed.title, description: vetoed.description, tags: vetoed.tags, facets: vetoed.facets },
+      { id: manual.id, url: manual.url, title: manual.title, description: manual.description, tags: manual.tags, facets: manual.facets },
+    ]);
+
+    expect(await featureOf(byDesc.id)).toEqual(["no_login"]);
+    expect(await featureOf(byHover.id)).toEqual(["no_login"]);
+    expect(await featureOf(vetoed.id) ?? []).toEqual([]);
+    expect(await featureOf(manual.id)).toEqual(["no_login"]);
+    expect(report.filledFeature).toBe(2);
+
+    // 幂等：已标站第二遍不再新增 feature
+    const again = await backfillDerivedFacets(ctx, await ctx.repo.listAllSites(undefined, {}));
+    expect(again.filledFeature).toBe(0);
+  });
+});

@@ -416,6 +416,9 @@ export interface FacetSignalInput {
   url: string;
   title?: string | undefined;
   tags?: string[] | undefined;
+  /** 站内编辑文案（feature/no_login 推导消费；language/form 不消费）。 */
+  description?: string | undefined;
+  hoverDescription?: string | undefined;
 }
 
 const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
@@ -474,6 +477,41 @@ export function deriveFormFacets(input: FacetSignalInput): string[] {
   if (has("框架", "组件库", "代码库", "函数库", "library", "framework")) out.push("library");
   if (has("saas", "在线saas")) out.push("saas");
   return out;
+}
+
+/**
+ * 常见特性推导（feature/no_login 免注册，5394/5396 校准）：
+ * 此前 feature 轴无任何自动标注来源，筛选恒空（仅靠管理员手标/历史行）。
+ * 只认无歧义强信号，宁缺毋滥（5394 免费档启发式误标的教训，不为凑覆盖放宽）：
+ * - 正信号：编辑文案（description/hoverDescription）明示免注册/免登录等，
+ *   或标签精确词 {免注册,免登录,无需注册,无需登录}。「免费注册/注册免费」
+ *   词序不同天然不命中。
+ * - 否决一（限定语绑定）：「首次/多次/限时/试用/部分功能/部分内容」与
+ *   免注册表述同句绑定——部分免登录（如 Adobe Express「首次免登录」）
+ *   不等于「直接使用核心功能」。限定词表须窄：裸「部分」（MDN「部分提供
+ *   中文」）不入表，避免误杀。
+ * - 否决二（浏览限定+交易门槛）：「浏览无需登录，下单需注册」型电商——
+ *   浏览不是电商核心功能（交易才是），不标。
+ * - 不设 blanket 否决：文案另处「发帖互动需登录/编辑建议注册」是子功能
+ *   门槛，核心功能免注册仍成立（百度搜索/维基百科）。
+ * 免费/open_source/类目/域名一律不作推断证据。
+ */
+const NO_LOGIN_POSITIVE_RE =
+  /免注册|免登录|无需注册|无需登录|无须注册|无须登录|不用注册|不用登录|不注册也能|不登录也能|no sign-up required|no account needed|no account required|no login required/i;
+const NO_LOGIN_QUALIFIER_VETO_RE =
+  /(首次|多次|限时|试用|部分功能|部分内容)[^。；;]{0,16}(免注册|免登录|无需注册|无需登录|无须注册|无须登录|不用注册|不用登录)|(免注册|免登录|无需注册|无需登录|无须注册|无须登录|不用注册|不用登录)[^。；;]{0,16}(首次|多次|可能需|限时|试用)/;
+const NO_LOGIN_BROWSE_TRADE_VETO_RE =
+  /浏览[^。；;]{0,20}(免登录|无需登录|免注册|无需注册)[^。；;]{0,30}(下单|参团|购买|支付)[^。；;]{0,16}(需|需要)(注册|登录)/;
+
+export function deriveFeatureFacets(input: FacetSignalInput): string[] {
+  const text = [input.description ?? "", input.hoverDescription ?? ""].join("。");
+  const tags = tagSet(input.tags);
+  const hit =
+    NO_LOGIN_POSITIVE_RE.test(text) ||
+    ["免注册", "免登录", "无需注册", "无需登录"].some((t) => tags.has(t));
+  if (!hit) return [];
+  if (NO_LOGIN_QUALIFIER_VETO_RE.test(text) || NO_LOGIN_BROWSE_TRADE_VETO_RE.test(text)) return [];
+  return ["no_login"];
 }
 
 /**

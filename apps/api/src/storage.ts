@@ -764,7 +764,7 @@ export async function writeNavigationData(
     // createSiteWithId 等价性冲突；下一次写回的 heal 会照常给它们补齐。
     const healSites = revivedIds.size > 0 ? allSites.filter((s) => !revivedIds.has(s.id)) : allSites;
     const facetReport = await backfillDerivedFacets(ctx, healSites);
-    if (facetReport.filledPricing > 0 || facetReport.filledPlatform > 0) {
+    if (facetReport.filledPricing > 0 || facetReport.filledPlatform > 0 || facetReport.filledFeature > 0) {
       console.info(`[storage] 分面回填：${formatFacetBackfillReport(facetReport)}`);
     }
   } catch (err) {

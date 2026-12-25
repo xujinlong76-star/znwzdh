@@ -13,7 +13,7 @@
  *   「可在线访问的网址」，见覆盖表文件头与 backfill 脚本同一口径）；
  * - 本服务失败不该拖垮调用方主流程：调用点各自 try/catch 只记日志。
  */
-import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverrides, type PricingValue } from "@navhub/core";
+import { deriveFeatureFacets, deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverrides, type PricingValue } from "@navhub/core";
 import pricingOverridesJson from "../../../packages/core/src/pricing-overrides.json" with { type: "json" };
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
@@ -39,6 +39,8 @@ export interface FacetBackfillSite {
   categoryId?: string | null;
   title?: string | null;
   description?: string | null;
+  /** hover 文案：feature/no_login 信号多在此（5396：6 命中站中 4 站只在 hover）。 */
+  hoverDescription?: string | null;
   tags?: string[];
   facets?: Record<string, string[]> | undefined;
 }
@@ -57,6 +59,8 @@ export interface FacetBackfillReport {
   filledForm: number;
   /** 本次新写入的 scene 行数（按一级类目映射）。 */
   filledScene: number;
+  /** 本次新写入的 feature=no_login 行数（文案明示强信号推导）。 */
+  filledFeature: number;
   /** 本次治愈的 scene 旧兜底签名站点数（重导/清除，人工标注不算）。 */
   healedScene: number;
   /** 新写入 pricing 的值分布。 */
@@ -83,6 +87,7 @@ export async function backfillDerivedFacets(
     filledLanguage: 0,
     filledForm: 0,
     filledScene: 0,
+    filledFeature: 0,
     healedScene: 0,
     byValue: {},
     bySource: { override: 0, rule: 0, unknown: 0 },
@@ -148,12 +153,21 @@ export async function backfillDerivedFacets(
       report.filledPlatform += 1;
     }
     // A15：language / form / scene 强信号推导（只填空缺，推导不出留空走未标注桶）
-    const signal = { url: site.url, title: site.title ?? undefined, tags: site.tags };
+    const signal = {
+      url: site.url,
+      title: site.title ?? undefined,
+      tags: site.tags,
+      description: site.description ?? undefined,
+      hoverDescription: site.hoverDescription ?? undefined,
+    };
     if ((facets.language?.length ?? 0) === 0) {
       report.filledLanguage += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "language", deriveLanguageFacets(signal));
     }
     if ((facets.form?.length ?? 0) === 0) {
       report.filledForm += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "form", deriveFormFacets(signal));
+    }
+    if ((facets.feature?.length ?? 0) === 0) {
+      report.filledFeature += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "feature", deriveFeatureFacets(signal));
     }
     const rootSlug = site.categoryId ? rootSlugByCategoryId.get(site.categoryId) : undefined;
     if (legacySceneSiteIds.has(site.id) || isLegacySceneFallback(facets.scene)) {
@@ -173,6 +187,6 @@ export function formatFacetBackfillReport(report: FacetBackfillReport): string {
   return (
     `扫描 ${report.scanned} 站：补 pricing ${report.filledPricing} 条` +
     `（人工核实表 ${report.bySource.override} / 强信号规则 ${report.bySource.rule} / 未标注 ${report.bySource.unknown}），` +
-    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条，治愈 scene 旧兜底 ${report.healedScene} 站，已有标注跳过 ${report.alreadyLabeled} 站`
+    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条、feature ${report.filledFeature} 条，治愈 scene 旧兜底 ${report.healedScene} 站，已有标注跳过 ${report.alreadyLabeled} 站`
   );
 }

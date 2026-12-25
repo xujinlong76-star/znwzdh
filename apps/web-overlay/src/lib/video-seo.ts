@@ -734,18 +734,29 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
   }
 }
 
-// 转义 XML 特殊字符 < > & ' "（视频 sitemap 用）
+/**
+ * XML 1.0 非法字符：C0 控制符（换行/制表符保留）、孤代理、FFFE/FFFF。
+ * 标题/描述/作者/标签来自采集数据，一条脏值即可让整片 sitemap/feed
+ * XML 解析失败被搜索引擎丢弃；主 feed（lib/seo/feed.ts）已剥 C0，
+ * 此处同口径并补孤代理/FFFE/FFFF。合法代理对（emoji 等）保留。
+ */
+const INVALID_XML_CHARS =
+  /([\uD800-\uDBFF][\uDC00-\uDFFF])|[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/g
+
+// 转义 XML 特殊字符 < > & ' "（视频 sitemap 用），先剥 XML 非法字符
 function escapeXml(unsafe: string): string {
-  return unsafe.replace(/[<>&'"]/g, (c) => {
-    switch (c) {
-      case '<': return '&lt;'
-      case '>': return '&gt;'
-      case '&': return '&amp;'
-      case '\'': return '&apos;'
-      case '"': return '&quot;'
-      default: return c
-    }
-  })
+  return unsafe
+    .replace(INVALID_XML_CHARS, (_match, pair: string | undefined) => pair ?? '')
+    .replace(/[<>&'"]/g, (c) => {
+      switch (c) {
+        case '<': return '&lt;'
+        case '>': return '&gt;'
+        case '&': return '&amp;'
+        case '\'': return '&apos;'
+        case '"': return '&quot;'
+        default: return c
+      }
+    })
 }
 
 interface IndexNowSubmitOptions {

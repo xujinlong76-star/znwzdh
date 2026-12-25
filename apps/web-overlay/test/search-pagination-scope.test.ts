@@ -53,21 +53,21 @@ describe('U-112：翻页/重试/重搜不丢分类/分面', () => {
     expect(sig).toContain('facets?: Record<string, string[]>')
   })
 
-  it('Pagination 三链接（上一页/页码/下一页）均显式透传 category 与 facets', () => {
-    expect(results).toContain('searchHref({ q, page: page - 1, tag, category, facets })')
-    expect(results).toContain('searchHref({ q, page: n, tag, category, facets })')
-    expect(results).toContain('searchHref({ q, page: page + 1, tag, category, facets })')
+  it('Pagination 三链接（上一页/页码/下一页）均显式透传 category/facets 与语言区域作用域', () => {
+    expect(results).toMatch(/searchHref\(\{\s*q,\s*page:\s*page\s*-\s*1,\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
+    expect(results).toMatch(/searchHref\(\{\s*q,\s*page:\s*n,\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
+    expect(results).toMatch(/searchHref\(\{\s*q,\s*page:\s*page\s*\+\s*1,\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
     // 旧的丢 scope 写法必须消失，不能只在新链接旁残留
     expect(results).not.toContain('searchHref({ q, page: page - 1, tag })')
     expect(results).not.toContain('searchHref({ q, page: n, tag })')
     expect(results).not.toContain('searchHref({ q, page: page + 1, tag })')
   })
 
-  it('FailedNotice 重试链接显式透传 category 与 facets', () => {
+  it('FailedNotice 重试链接显式透传 category/facets 与语言区域作用域', () => {
     const label = results.indexOf('重试\n')
     expect(label, 'search-results.tsx 缺少「重试」链接').toBeGreaterThan(-1)
     const link = results.slice(Math.max(0, label - 300), label)
-    expect(link).toContain('searchHref({ q, page, tag, category, facets })')
+    expect(link).toMatch(/searchHref\(\{\s*q,\s*page,\s*tag,\s*category,\s*facets,\s*\.\.\.(?:scope|intlScope\(region,\s*lang\))\s*\}\)/)
     expect(results).not.toContain('searchHref({ q, page, tag })')
   })
 
@@ -138,9 +138,9 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
   const cat = 'ai-tools'
   const facets = { pricing: ['free'] }
 
-  it('纠正横幅「已替你纠正为」：纠正后词保留 category/facets，tag 仍走 tagApplied 口径', () => {
-    expect(results).toContain(
-      'searchHref({ q: correction.corrected, tag: tagApplied ? tag : null, category, facets })',
+  it('纠正横幅「已替你纠正为」：纠正后词保留 category/facets/语言区域，tag 仍走 tagApplied 口径', () => {
+    expect(results).toMatch(
+      /searchHref\(\{\s*q:\s*correction\.corrected,\s*tag:\s*tagApplied\s*\?\s*tag\s*:\s*null,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/,
     )
     expect(results).not.toContain(
       'searchHref({ q: correction.corrected, tag: tagApplied ? tag : null })',
@@ -151,9 +151,9 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
     expect(href).toContain('tag=ai')
   })
 
-  it('纠正横幅回退「搜原来的」：保留 category/facets 与 nocorrect=1', () => {
-    expect(results).toContain(
-      'searchHref({ q: correction.original, tag: tagApplied ? tag : null, category, facets, nocorrect: true })',
+  it('纠正横幅回退「搜原来的」：保留 category/facets/语言区域与 nocorrect=1', () => {
+    expect(results).toMatch(
+      /searchHref\(\{\s*q:\s*correction\.original,\s*tag:\s*tagApplied\s*\?\s*tag\s*:\s*null,\s*category,\s*facets,\s*nocorrect:\s*true,\s*\.\.\.scope\s*\}\)/,
     )
     const href = searchHref({ q: '笔记工俱', tag: 'ai', category: cat, facets, nocorrect: true })
     expect(href).toContain('category=ai-tools')
@@ -161,18 +161,18 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
     expect(href).toContain('nocorrect=1')
   })
 
-  it('纠正横幅 didYouMean：保留 category/facets，tag 仍走 tagApplied 口径', () => {
-    expect(results).toContain(
-      'searchHref({ q: didYouMean, tag: tagApplied ? tag : null, category, facets })',
+  it('纠正横幅 didYouMean：保留 category/facets/语言区域，tag 仍走 tagApplied 口径', () => {
+    expect(results).toMatch(
+      /searchHref\(\{\s*q:\s*didYouMean,\s*tag:\s*tagApplied\s*\?\s*tag\s*:\s*null,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/,
     )
     expect(results).not.toContain('searchHref({ q: didYouMean, tag: tagApplied ? tag : null })')
   })
 
-  it('零结果「去掉标签筛选」：只丢 tag，保留 category/facets', () => {
+  it('零结果「去掉标签筛选」：只丢 tag，保留 category/facets/语言区域', () => {
     const label = results.indexOf('去掉标签筛选')
     expect(label, 'search-results.tsx 缺少「去掉标签筛选」链接').toBeGreaterThan(-1)
     const link = results.slice(Math.max(0, label - 300), label)
-    expect(link).toContain('searchHref({ q, category, facets })')
+    expect(link).toMatch(/searchHref\(\{\s*q,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
     expect(results).not.toContain('searchHref({ q })')
     // URL 口径：不传 tag 时 tag 参数消失，category 与 f_* 仍在
     const href = searchHref({ q: '笔记', category: cat, facets })
@@ -180,21 +180,21 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
     expect(href).not.toContain('tag=')
   })
 
-  it('零结果「换个词试试」：新词保留 category/facets（!tag 守卫下本无 tag 可丢）', () => {
+  it('零结果「换个词试试」：新词保留 category/facets/语言区域（!tag 守卫下本无 tag 可丢）', () => {
     const label = results.indexOf('换个词试试</p>')
     expect(label, 'search-results.tsx 缺少「换个词试试」').toBeGreaterThan(-1)
     const block = results.slice(label, label + 800)
-    expect(block).toContain('searchHref({ q: item, category, facets })')
+    expect(block).toMatch(/searchHref\(\{\s*q:\s*item,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
     const href = searchHref({ q: '备忘录', category: cat, facets })
     expect(href).toContain('category=ai-tools')
     expect(href).toContain('f_pricing=free')
   })
 
-  it('零结果「大家在搜」：透传 tag 保留热门词入口，不加 !tag 守卫', () => {
+  it('零结果「大家在搜」：透传 tag/语言区域保留热门词入口，不加 !tag 守卫', () => {
     const label = results.indexOf('大家在搜</p>')
     expect(label, 'search-results.tsx 缺少「大家在搜」').toBeGreaterThan(-1)
     const block = results.slice(label, label + 800)
-    expect(block).toContain('searchHref({ q: item, tag, category, facets })')
+    expect(block).toMatch(/searchHref\(\{\s*q:\s*item,\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
     // 裁决：不加 !tag 守卫——守卫会整段隐藏热门词、丢掉发现入口；
     // EmptyResults 的 tag 已是 tagApplied 口径（调用处传 tagApplied ? tag : null），
     // 透传 tag 既保作用域又保入口。
@@ -214,7 +214,7 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
     expect(sig).toContain('facets = {},')
     expect(sig).toContain('category?: string | null')
     expect(sig).toContain('facets?: Record<string, string[]>')
-    expect(results).toContain('searchHref({ q: q || undefined, tag: t.slug, category, facets })')
+    expect(results).toMatch(/searchHref\(\{\s*q:\s*q\s*\|\|\s*undefined,\s*tag:\s*t\.slug,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/)
     const call = results.indexOf('<SearchRelatedTags')
     expect(call, 'search-results.tsx 缺少 <SearchRelatedTags 调用').toBeGreaterThan(-1)
     const callText = results.slice(call, results.indexOf('/>', call))
@@ -234,11 +234,11 @@ describe('U-112 残留：横幅/零结果/相关标签/结果行 chip 不丢分�
     const sig = results.slice(start, results.indexOf('}) {', start))
     expect(sig).toContain('category?: string | null')
     expect(sig).toContain('facets?: Record<string, string[]>')
-    expect(results).toContain('href={searchHref({ tag, category, facets })}')
+    expect(results).toMatch(/href=\{searchHref\(\{\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)\}/)
     expect(results).not.toContain('href={searchHref({ tag })}')
-    // 三处调用点（正常结果 / 巡检打不开分区 / 零结果今日热榜）均透传作用域
-    expect(results).toContain('<ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} />')
-    expect(results).toContain('<UnavailableSection hits={unavailable} q={q} category={category} facets={facets} />')
+    // 三处调用点（正常结果 / 巡检打不开分区 / 零结果今日热榜）均透传作用域与语言区域
+    expect(results).toMatch(/<ResultRow\s+key=\{hit\.siteId\}\s+hit=\{hit\}\s+q=\{q\}\s+category=\{category\}\s+facets=\{facets\}\s+externalRel=\{externalRel\}\s+region=\{region\}\s+lang=\{lang\}\s*\/>/)
+    expect(results).toMatch(/<UnavailableSection\s+hits=\{unavailable\}\s+q=\{q\}\s+category=\{category\}\s+facets=\{facets\}\s+region=\{region\}\s+lang=\{lang\}\s*\/>/)
     // URL 口径：只带 tag+scope 时无 q 参数，category 与 f_* 仍在
     const href = searchHref({ tag: 'ai', category: cat, facets })
     expect(href).toBe('/search?tag=ai&category=ai-tools&f_pricing=free')

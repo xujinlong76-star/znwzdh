@@ -72,7 +72,7 @@ describe('P3-13：结果行标题是站内详情，站外链接是次级「直�
   it('标题链进站内详情 /site/:id，标题文本在该链内', () => {
     const html = renderRow('https://foo.example.com')
     expect(html).toContain('href="/site/site-foo"')
-    expect(html).toContain('>Foo Site</a>')
+    expect(html).toMatch(/<a[^>]*href="\/site\/site-foo"[^>]*>(?:<span class="truncate">)?Foo Site(?:<\/span>)?<\/a>/)
   })
 
   it('站外链接是次级「直达」（target=_blank），且排在标题链之后', () => {
@@ -93,7 +93,7 @@ describe('P3-13：结果行标题是站内详情，站外链接是次级「直�
   it('站外地址不可用时不渲染「直达」，标题仍链进站内详情', () => {
     const html = renderRow('not-a-url')
     expect(html).toContain('href="/site/site-foo"')
-    expect(html).toContain('>Foo Site</a>')
+    expect(html).toMatch(/<a[^>]*href="\/site\/site-foo"[^>]*>(?:<span class="truncate">)?Foo Site(?:<\/span>)?<\/a>/)
     expect(html).not.toContain('直达')
     expect(html).not.toContain('target="_blank"')
   })

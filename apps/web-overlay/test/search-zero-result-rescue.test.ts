@@ -152,7 +152,7 @@ describe("零结果救援：/search 页", () => {
   it("相关分类：中枢推断出的分类给一个浏览入口（不带原查询词）", () => {
     expect(results).toContain("相关分类");
     expect(results).toContain("inferredCategory");
-    expect(results).toContain("searchHref({ category: inferredCategory })");
+    expect(results).toMatch(/searchHref\(\{\s*category:\s*inferredCategory,\s*\.\.\.scope\s*\}\)/);
     expect(results).toContain("浏览「{inferredCategory}」分类的全部站点");
   });
 
@@ -243,9 +243,14 @@ describe("U-28 零结果定性：标题说清「站内未收录」，三态不�
 
   it("B 态（纠正后仍 0 命中）：标题点明「换了纠正后的词还是没有」", () => {
     expect(results).toContain("换了“${correction.corrected}”还是没有——站内暂时没有收录匹配的站点。");
-    // B 分支只在 correction 存在时出现：标题段里 correction 条件在 B 文案之前
-    const titleStart = results.indexOf('<p className="text-sm font-medium text-foreground">');
-    const titleBlock = results.slice(titleStart, results.indexOf("</p>", titleStart));
+    // B 分支只在 correction 存在时出现：定位 U-28 定性标题段落（避开上方 lang=en 提示段落）
+    const u28Idx = results.indexOf("U-28：零结果标题必须定性");
+    expect(u28Idx, "search-results.tsx 缺少 U-28 零结果标题锚点").toBeGreaterThan(-1);
+    const titleStart = results.indexOf('<p className="text-sm font-medium text-foreground">', u28Idx);
+    expect(titleStart, "search-results.tsx 缺少 U-28 标题 <p>").toBeGreaterThan(-1);
+    const titleEnd = results.indexOf("</p>", titleStart);
+    expect(titleEnd).toBeGreaterThan(titleStart);
+    const titleBlock = results.slice(titleStart, titleEnd);
     expect(titleBlock.indexOf(": correction")).toBeGreaterThan(-1);
     expect(titleBlock.indexOf("换了“${correction.corrected}”还是没有")).toBeGreaterThan(
       titleBlock.indexOf(": correction"),
@@ -265,7 +270,7 @@ describe("U-28 零结果定性：标题说清「站内未收录」，三态不�
 
   it("C 态（取数失败）：EmptyResults 根本不渲染，改由 FailedNotice 明示失败", () => {
     expect(results).toContain("!failed && hits.length === 0 && unavailable.length === 0");
-    expect(results).toContain("<FailedNotice q={q} page={page} tag={tag} category={category} facets={facets} />");
+    expect(results).toMatch(/<FailedNotice\s+q=\{q\}\s+page=\{page\}\s+tag=\{tag\}\s+category=\{category\}\s+facets=\{facets\}\s+region=\{region\}\s+lang=\{lang\}\s*\/>/);
     expect(results).toContain("不是「没有收录这个站点」");
     const server = overlaySource("src/lib/server/search.ts");
     // C 必须有真实失败信号：只有中枢取数返回 null 才算失败，0 命中永远走 A
@@ -290,7 +295,7 @@ describe("U-143：零结果「回到第 1 页」不丢分类/分面", () => {
     const label = results.indexOf("回到第 1 页\n");
     expect(label, "search-results.tsx 缺少「回到第 1 页」链接").toBeGreaterThan(-1);
     const link = results.slice(Math.max(0, label - 300), label);
-    expect(link).toContain("searchHref({ q, tag, category, facets })");
+    expect(link).toMatch(/searchHref\(\{\s*q,\s*tag,\s*category,\s*facets,\s*\.\.\.scope\s*\}\)/);
   });
 });
 

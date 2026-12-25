@@ -126,13 +126,13 @@ export function getActiveTheme(): ActiveThemeConfig | null {
     if (typeof rec.appliedAt !== 'number' || !Number.isFinite(rec.appliedAt)) return null
     let tokens: Record<string, string> | undefined
     if (rec.tokens && typeof rec.tokens === 'object' && !Array.isArray(rec.tokens)) {
-      const cleaned: Record<string, string> = {}
+      const cleanedEntries: Array<[string, string]> = []
       for (const [k, v] of Object.entries(rec.tokens as Record<string, unknown>)) {
         if (VALID_VARS_SET.has(k) && typeof v === 'string' && isValidThemeTokenValue(k, v)) {
-          cleaned[k] = v.trim()
+          cleanedEntries.push([k, v.trim()])
         }
       }
-      if (Object.keys(cleaned).length > 0) tokens = cleaned
+      if (cleanedEntries.length > 0) tokens = Object.fromEntries(cleanedEntries)
     }
     return {
       slug: rec.slug.trim(),

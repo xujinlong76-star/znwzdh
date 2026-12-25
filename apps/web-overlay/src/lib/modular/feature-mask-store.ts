@@ -98,13 +98,8 @@ export const L1_MODULE_CATALOG: readonly FeatureCatalogDefinition[] = [
     description: '新手操作引导与 DIY 排版快速入口横幅',
     parentTitle: 'L1 全局功能组件',
   },
-  {
-    id: 'mod:hero-deck',
-    level: 'L1_MODULE',
-    title: '极速启动展板（多引擎聚合搜索 / 时钟 / 收藏足迹）',
-    description: '首屏 Bento 仪表盘，卸载后站点分类流直接置顶吸附',
-    parentTitle: 'L1 全局功能组件',
-  },
+  // U-440：mod:hero-deck 目录项已退役（HomeHeroDeck 组件已删除、首页
+  // 零挂载）；旧持久化掩码含该 id 时加载/undo/restore 按未知 id 容忍。
   {
     id: 'mod:speed-dial',
     level: 'L1_MODULE',

@@ -36,14 +36,16 @@ describe('不可变基础配置 + 用户差异掩码层 + 时间轴回收站 (Fe
   })
 
   it('暴露完整的 L1 全局模块、L3 卡片微元素与 L4 交互特性元数据目录', () => {
-    // 7 = 首屏瘦身批退役 mod:hero-header 后 L1 由 8 减至 7
-    // （workspace-bar / onboarding-card / hero-deck / speed-dial /
-    // crdt-pill / footer-directory / footer）；守卫计数同步更新（U-264）。
-    expect(L1_MODULE_CATALOG.length).toBeGreaterThanOrEqual(7)
+    // 6 = U-440 退役 mod:hero-deck 后 L1 由现数 7 减至 6（开工实数重算，
+    // 非照抄旧支）：workspace-bar / onboarding-card / speed-dial /
+    // crdt-pill / footer-directory / footer。HomeHeroDeck 组件已删除且
+    // 首页零挂载（无 data-feature-id="mod:hero-deck"），目录项与
+    // globals.css 的 data-pruned 选择器一并退役，守卫改守「不存在」。
+    expect(L1_MODULE_CATALOG.length).toBe(6)
     expect(L3_MICRO_CATALOG.length).toBe(5)
     expect(L4_FEATURE_CATALOG.length).toBe(4)
     expect(L1_MODULE_CATALOG.some((m) => m.id === 'mod:speed-dial')).toBe(true)
-    expect(L1_MODULE_CATALOG.some((m) => m.id === 'mod:hero-deck')).toBe(true)
+    expect(L1_MODULE_CATALOG.some((m) => m.id === 'mod:hero-deck')).toBe(false)
     expect(L4_FEATURE_CATALOG.some((f) => f.id === 'feat:diy-fab')).toBe(true)
   })
 
@@ -103,10 +105,12 @@ describe('不可变基础配置 + 用户差异掩码层 + 时间轴回收站 (Fe
   })
 
   it('支持单步撤销 (undoLastFeatureRemove)、单项精确还原 (restoreFeatureToMask) 与全量重置 (restoreAllFeaturesToDefault)', () => {
+    // U-440：undo/restore 基准改 mod:speed-dial（mod:hero-deck 已退役，
+    // 旧掩码容忍见本文件末尾兼容用例）。
     removeFeatureFromMask({
-      id: 'mod:hero-deck',
+      id: 'mod:speed-dial',
       level: 'L1_MODULE',
-      title: '极速启动展板',
+      title: '高频极速直达坞',
       deletedAt: 100,
     })
     removeFeatureFromMask({
@@ -120,12 +124,12 @@ describe('不可变基础配置 + 用户差异掩码层 + 时间轴回收站 (Fe
     const undone = undoLastFeatureRemove()
     expect(undone?.id).toBe('site:1024')
     expect(isSitePruned(getFeatureMaskSnapshot(), '1024')).toBe(false)
-    expect(isModulePruned(getFeatureMaskSnapshot(), 'mod:hero-deck')).toBe(true)
+    expect(isModulePruned(getFeatureMaskSnapshot(), 'mod:speed-dial')).toBe(true)
 
-    // 2. 单项还原 (mod:hero-deck)
-    const restored = restoreFeatureToMask('mod:hero-deck')
-    expect(restored?.title).toBe('极速启动展板')
-    expect(isModulePruned(getFeatureMaskSnapshot(), 'mod:hero-deck')).toBe(false)
+    // 2. 单项还原 (mod:speed-dial)
+    const restored = restoreFeatureToMask('mod:speed-dial')
+    expect(restored?.title).toBe('高频极速直达坞')
+    expect(isModulePruned(getFeatureMaskSnapshot(), 'mod:speed-dial')).toBe(false)
     expect(getFeatureMaskSnapshot().trashBin).toHaveLength(0)
 
     // 3. 全量重置
@@ -218,5 +222,26 @@ describe('不可变基础配置 + 用户差异掩码层 + 时间轴回收站 (Fe
     expect(recall.matchedPrunedSiteIds).toContain('888')
     expect(recall.titles).toContain('AI 音频语音')
     expect(recall.titles).toContain('Suno 音乐生成')
+  })
+
+  it('U-440 兼容锚：旧持久化掩码含已退役 mod:hero-deck 时 undo/restore 不报错（未知 id 容忍）', () => {
+    // 模拟退役前用户掩码：hiddenModules/trashBin 里仍有 mod:hero-deck。
+    // 目录已无此项，但加载后的单项还原与撤销必须容忍未知 id，不得抛错
+    // 或把回收站冲掉（DIY heroDeckWidgets/heroDeckCollapsed 持久字段
+    // 属 import/share 兼容面，本单不动）。
+    removeFeatureFromMask({
+      id: 'mod:hero-deck',
+      level: 'L1_MODULE',
+      title: '极速启动展板',
+      deletedAt: 100,
+    })
+    expect(isModulePruned(getFeatureMaskSnapshot(), 'mod:hero-deck')).toBe(true)
+    const restored = restoreFeatureToMask('mod:hero-deck')
+    expect(restored?.id).toBe('mod:hero-deck')
+    expect(isModulePruned(getFeatureMaskSnapshot(), 'mod:hero-deck')).toBe(false)
+    expect(getFeatureMaskSnapshot().trashBin).toHaveLength(0)
+    // 不存在的未知 id 还原/撤销同样不报错
+    expect(restoreFeatureToMask('mod:hero-deck')).toBeNull()
+    expect(undoLastFeatureRemove()).toBeNull()
   })
 })

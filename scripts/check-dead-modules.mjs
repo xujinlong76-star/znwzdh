@@ -69,8 +69,9 @@ let BASELINE = [
   // （属于门禁盲区 C：守卫测试按源码路径 import，删了测试先红）。
   // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
   // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
-  "apps/web-overlay/src/components/home-hero-deck.tsx",
-  "apps/web-overlay/src/components/home-today-more.tsx",
+  // 2026-12-25 U-440：home-hero-deck.tsx / home-today-more.tsx 文件均已
+  // 删除（守卫 test/hero-deck-cls、home-small-windows 断言不复活），
+  // 基线条目 stale 同步移除；home-announcement 条目已于 2026-12-11 移除。
   "apps/web-overlay/src/components/speed-dial-dock.tsx",
   // --- 2026-11-24 仓库合并（2aa451fe）后的登记（远程 favorites 架构接管渲染位置）---
   // 同批登记的另六项（favorites-quickstart、useFavoritesSyncBridge、conflict-drawer、

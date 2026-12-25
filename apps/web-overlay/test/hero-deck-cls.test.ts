@@ -1,9 +1,10 @@
 /**
- * 首屏展板的水合骨架守卫。
+ * 首屏展板退役守卫（U-440）。
  *
- * 真实缺陷（改动前）：`HomeHeroDeck` 以 `ssr: false` 懒加载且没有 loading 占位。
- * 展板默认展开（4 张 min-h-[160px] 卡片），首帧分类区贴在顶部，水合完成后
- * 整页向下跳约 200px——首屏点击会落到「刚被推下来」的另一张卡上。
+ * HomeHeroDeck 组件已删除、首页零挂载；本守卫改守「不复活」：组件文件
+ * 不得回来、navigation-content 不得挂载、globals.css 不得留
+ * mod:hero-deck 的 data-pruned 选择器残留；同时小窗（WidgetBoxDialog /
+ * PinnedCornerWidgets）仍须 ssr: false 按需懒加载，零首屏水合跳动。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -19,10 +20,21 @@ function overlaySource(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
-describe("首屏展板已小窗化：必须按需懒加载，零首屏水合跳动", () => {
-  it("WidgetBoxDialog 与 PinnedCornerWidgets 均为 ssr: false 按需懒加载", () => {
+describe("首屏展板已退役不复活 + 小窗按需懒加载，零首屏水合跳动", () => {
+  it("HomeHeroDeck 不复活：组件文件不存在、零挂载、globals 无 mod:hero-deck 选择器残留", () => {
+    const componentCandidates = [
+      resolve(HERE, "..", "src/components/home-hero-deck.tsx"),
+      resolve(HERE, "..", "..", "web-overlay", "src/components/home-hero-deck.tsx"),
+    ];
+    expect(componentCandidates.some((p) => existsSync(p))).toBe(false);
     const src = overlaySource("src/components/navigation-content.tsx");
-    expect(src).not.toContain("<HomeHeroDeck />");
+    expect(src).not.toContain("<HomeHeroDeck");
+    expect(src).not.toContain('data-feature-id="mod:hero-deck"');
+    const globals = overlaySource("src/styles/globals.css");
+    expect(globals).not.toContain('[data-feature-id="mod:hero-deck"]');
+  });
+
+  it("WidgetBoxDialog 与 PinnedCornerWidgets 均为 ssr: false 按需懒加载", () => {
     // #487（a508c5dd）：dynamic() 定义抽到 navigation-content-lazy.tsx，
     // 懒加载行为本身未变；定义锚点改读 lazy 桶。
     const lazy = overlaySource("src/components/navigation-content-lazy.tsx");

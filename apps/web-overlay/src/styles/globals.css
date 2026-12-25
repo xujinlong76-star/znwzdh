@@ -438,7 +438,7 @@
     --density-factor: 1;
     --density-card-padding: 0.625rem;
     --density-grid-gap: 0.875rem;
-    --density-icon-size: 2.5rem;
+    --density-icon-size: 2.75rem;
     --density-item-gap: 0.625rem;
   }
 
@@ -514,7 +514,7 @@
     --density-factor: 0.75;
     --density-card-padding: 0.625rem;
     --density-grid-gap: 0.625rem;
-    --density-icon-size: 2.125rem;
+    --density-icon-size: 2.25rem;
     --density-item-gap: 0.5rem;
   }
 
@@ -523,7 +523,7 @@
     --density-factor: 1.25;
     --density-card-padding: 1.25rem;
     --density-grid-gap: 1.375rem;
-    --density-icon-size: 2.875rem;
+    --density-icon-size: 3rem;
     --density-item-gap: 1rem;
   }
 

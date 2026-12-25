@@ -1905,10 +1905,18 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   // 用 state 存上一次 effectiveIcon（渲染期调整 state 模式）而非 ref：
   // 渲染期写 ref 会让 React Compiler 对本组件 bailout（2026-12-04 第二批改写，行为等价）。
   const [prevEffectiveIcon, setPrevEffectiveIcon] = useState(effectiveIcon)
+  const [qualityFallback, setQualityFallback] = useState<{
+    original: string
+    replacement: string
+  } | null>(null)
   if (prevEffectiveIcon !== effectiveIcon) {
     setPrevEffectiveIcon(effectiveIcon)
     setImgError(false)
     setImgLoaded(false)
+    setQualityFallback(null)
+  }
+  if (qualityFallback?.original === effectiveIcon) {
+    effectiveIcon = qualityFallback.replacement
   }
 
   // 特殊站点图标自愈：部分站点原生返回纯白/透明矢量图，在浅色底色下对比度不足（如 Cursor 官网透明白立方体）
@@ -1992,25 +2000,38 @@ export const SiteFavicon = React.memo(function SiteFavicon({
           loading={eager ? 'eager' : 'lazy'}
           fetchPriority={eager ? 'high' : 'low'}
           decoding="async"
-          width={24}
-          height={24}
+          width={64}
+          height={64}
           onError={() => {
             markIconFailed(effectiveIcon)
             setImgError(true)
           }}
           onLoad={(e) => {
+            const naturalWidth = e.currentTarget.naturalWidth
+            const naturalHeight = e.currentTarget.naturalHeight
             if (
               e.currentTarget.complete &&
-              (e.currentTarget.naturalWidth <= 1 ||
-                (e.currentTarget.naturalWidth === 16 &&
-                  e.currentTarget.naturalHeight === 16 &&
+              (naturalWidth <= 1 ||
+                (naturalWidth === 16 &&
+                  naturalHeight === 16 &&
                   // 同理：includes 会被 https://evil.com/?google.com/s2/favicons 骗过，
                   // 改为按 hostname 判断图标是否来自 Google favicon 服务。
                   isAllowedHost(effectiveIcon, ['google.com', 'gstatic.com'])))
             ) {
               markIconFailed(effectiveIcon)
               setImgError(true)
-            } else if (e.currentTarget.naturalWidth > 1) {
+            } else if (
+              effectiveIcon.startsWith('/brand-icons/') &&
+              naturalWidth > 1 &&
+              naturalWidth < 64 &&
+              naturalHeight < 64 &&
+              url &&
+              isAbsoluteHttpUrl(url)
+            ) {
+              const proxyUrl = `/api/hub/assets/icon?url=${encodeURIComponent(url)}${displayTitle ? `&title=${encodeURIComponent(displayTitle)}` : ''}`
+              setQualityFallback({ original: effectiveIcon, replacement: proxyUrl })
+              setImgLoaded(false)
+            } else if (naturalWidth > 1) {
               setImgLoaded(true)
             }
           }}

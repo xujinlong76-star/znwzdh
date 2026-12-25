@@ -314,7 +314,7 @@ if (argv.includes("--check")) {
   if (problems.length) {
     console.error("[docs-metrics] ❌ 文档数字需同步：");
     for (const p of problems) console.error("  - " + p);
-    console.error("  修法：node scripts/gen-docs-metrics.mjs（生成）后连同文档引用一起提交");
+    console.error("  修法：方案 B2 下 PR/特性分支禁带 docs/metrics.json（提交会被 pr-generated-artifacts 拦下）；合并到 main 后由 regen-generated-docs workflow 统一重出回推。仅在 main 或本地核对时运行 node scripts/gen-docs-metrics.mjs。");
     process.exit(1);
   }
   const grew = scale.filter(([k, a, b]) => b > a).map(([k, a, b]) => `${k} ${a}→${b}`);

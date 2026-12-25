@@ -132,4 +132,26 @@ describe("存量回填 migrateSiteSlugs", () => {
     expect(await migrateSiteSlugs(db)).toBe(1);
     expect((await repo.getSite("baidu"))).not.toBeNull();
   });
+
+  it("旧库 sites 缺 title_en 列时不崩，仍按 title/url 回填 slug", async () => {
+    const Database = (await import("better-sqlite3")).default;
+    const raw = new Database(":memory:");
+    try {
+      raw.exec(
+        "CREATE TABLE sites (id TEXT PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL, slug TEXT, created_at INTEGER NOT NULL)",
+      );
+      raw.prepare("INSERT INTO sites (id, url, title, slug, created_at) VALUES (?, ?, ?, NULL, ?)").run(
+        "legacy-no-title-en",
+        "https://www.zhihu.com/",
+        "知乎",
+        1000,
+      );
+      const written = await migrateSiteSlugs({ dialect: "sqlite", sqlite: raw });
+      expect(written).toBe(1);
+      const row = raw.prepare("SELECT slug FROM sites WHERE id = ?").get("legacy-no-title-en") as { slug: string | null };
+      expect(row.slug).toBe("zhihu");
+    } finally {
+      raw.close();
+    }
+  });
 });

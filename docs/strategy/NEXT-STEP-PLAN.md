@@ -8,10 +8,10 @@
 > 大而全目录扩张、信息流、站内社交、独立稍后读、新建课程、搬运星级、意向售卖、
 > 新标签页组件/CPS/搜索劫持、通用 MCP/agent 目录与托管网关、超级羊毛整包移植、llms.txt 专项。
 
-## 当前实测基线（2026-12-25 13:28 CST，轮次219；runner 0/4→1/4，首页体流停滞新证据）
+## 当前实测基线（2026-12-25 14:28 CST，轮次220；队列 157→161、首页停滞恶化、六单复核证据入表）
 
-- main `898b606c44315106f16eafa3007243bb60aba5d5`（12-24 21:56 CST 后未前移）；open PR 157（draft 21）、open issue 18（CD 回滚告警 14）；**runner 1/4 online（Windows online、3 台 Linux offline，12:28 的 0/4 已部分恢复）**，main CI pending 零 job（12-24 13:56Z 起，queued 不算通过）。必需检查（ruleset main-protection）=「CI 整体通过」+links-pr+CodeQL，基线红普遍，单合任一单都解不了必需检查红，验收须把基线红与本单增量红分开判。队首三单均已有独立复核通过证据：#1598（维护轮 11:32，#844 8054758920）、#1491（fixall 11:17，8054519247）、#1557（维护轮 10:28，8053612516），等逐单验收、未合并。fixall 11:47 联合预检 15 单（8055199395）：behind0 七单红集全为基线同集/子集，文件重叠仅 #1491×#1525（二选一）、#1423×#1601（不同区）；#1601 多一 MCP 红已定性基础设施 flaky 并重跑转绿（12:24，8055816318），验收按绿计。collections 无上限核实属实但降级挂账，不单独开 PR。
-- 线上（13:30 CST 低频串行复测）：首页 200/529,057B，TTFB 1.37s 但总耗时 32.97s（首测 25s 未下完仅 325,296B）——响应体流停滞而非首字节慢，正是 #1491（体流总超时）/#1598（health 探测超时）关键链队首要治的形态，验收序证据再加强；载荷仍在 600KB 预算内；health degraded 自报 `7ba899c0971131b53fcf6c521be1da0252562521` v1.6.0（落后 main，不以 health SHA 单独判版本）；`/sitemap.xml` 500/0B、`/feed.xml` 503、robots 为服务器静态影子（多 Disallow `/search`、`/videos?*`）；apex 301→www。流量/收录无新数据源标无。
+- main `898b606c44315106f16eafa3007243bb60aba5d5`（12-24 21:56 CST 后未前移）；open PR 161（draft 24；13:28 后新增 #1602/#1603/#1605 draft 与 #1604 sitemap 撞名守卫）、open issue 18（CD 回滚告警 14）；**runner 1/4 online（Windows online、3 台 Linux offline）**，main CI pending 零 job（12-24 13:56Z 起，queued 不算通过）。必需检查（ruleset main-protection）=「CI 整体通过」+links-pr+CodeQL，基线红普遍，单合任一单都解不了必需检查红，验收须把基线红与本单增量红分开判。验收序六单独立复核证据齐（轮220 入表）：#1598（8054758920）、#1491（8054519247）、#1499（维护 13:28 认领称前五单复核齐）、#1595（fixall 12:47，8056337001）、#1600（fixall 13:17，8056993233）、#1414（维护 13:28，8057286169）；#1416 逻辑通过但验收前须刷新基线（behind80，8057683882）；#1557（8053612516）。等逐单验收、未合并。fixall 11:47 联合预检 15 单（8055199395）：behind0 七单红集全为基线同集/子集，文件重叠仅 #1491×#1525（二选一）、#1423×#1601（不同区）；#1601 多一 MCP 红已定性基础设施 flaky 并重跑转绿（12:24，8055816318），验收按绿计。collections 无上限核实属实但降级挂账，不单独开 PR。
+- 线上（14:31 CST 低频串行复测，停滞恶化）：首页 TTFB 2.29s、40s 超时仅下 194,224B 未下完（13:30 为 32.97s 下完 529,057B）——体流停滞加重，正是 #1491/#1598 队首要治的形态；health 200 degraded 自报 `7ba899c0971131b53fcf6c521be1da0252562521` v1.6.0、TTFB 8.71s（落后 main，不以 health SHA 单独判版本）；`/sitemap.xml` 500/0B、`/feed.xml` 503、robots 静态影子（多 Disallow `/search`、`/videos?*`）；apex 301→www。流量/收录无新数据源标无。
 - fixall 08:17 已证（#844 评论 8050628856）：sitemap 分片 #1547 与 lastmod 纪律 #1550 只在 main 未上线，线上 `/sitemap/core.xml` 404，500 来自旧构建而非 main 代码。再开 sitemap PR 即重复。
 - 研究收敛结论（轮次213止）：tool-facts 逐字段 source/verifiedAt/TTL/探活强于绝大多数同行；国内直连/国内可用结构化呈现是反复确认空位；可迁移项均为并入既有切片（平替短名单表、不可核实专节、额度变更追踪、类目×定价切面绑字段、决策卡可引用句、TTL 降权），无独立新功能过价值门。瓶颈在逐单验收→服务器排查→真部署→收录回路。
 
@@ -34,17 +34,18 @@
 |---|---|---|---|
 | 1 | #1598 health 两处探测 1s 超时 | behind0/blocked | 轮216 提前为关键链首单：直击 degraded 探针无界等待；验收须核超时语义不掩盖 degraded 根因（服务器日志仍第一阻塞） |
 | 2 | #1491 storage 体流总超时 | behind0/blocked | 与 #1525 二选一首选（同改 `storage-adapter.ts`+同一测试）；fixall 11:17 独立复核通过（#844 8054519247），可逐单验收 |
-| 3 | #1499 sitemap 双核心抛错保旧快照 | behind0/blocked | 增量真实、未被 #1547 取代：改的正是 #1547 新建的 `sitemap-server.ts`（+19/−1）；checks failure 为基线红 |
-| 4 | #1416 旧页 308 承接 | behind80/blocked | 直接 SEO 承接、低风险 |
+| 3 | #1499 sitemap 双核心抛错保旧快照 | behind0/blocked | 增量真实、未被 #1547 取代：改的正是 #1547 新建的 `sitemap-server.ts`（+19/−1）；checks failure 为基线红；独立复核齐（维护 13:28） |
+| 3b | #1604 sitemap 分片撞名守卫 | behind0/blocked，head `5de1aecfea80` | 轮220 入序（fixall 14:17 新开，sitemap 族随 #1499）：`assembleShards` 片名全局唯一，基名保留、撞名确定性 `-x{n}` 改名、无撞名命名不变；战略轮220 独立复核逻辑通过（残余：此前撞名片本就不可达，改名无存量 URL 损失）；本地 harness 红→6/6 PASS 为 fixall 自证，CI 未终局 |
+| 4 | #1416 旧页 308 承接 | behind80/blocked，head `aff81e8845d3` | 直接 SEO 承接、低风险；fixall 13:47 独立复核逻辑通过（8057683882），验收前须刷新基线（behind80） |
 | 5 | #1452 E2E 堆内存 OOM【high: workflows】 | behind64/blocked | 改 `.github/workflows/ci.yml` 仅抬 `--max-old-space-size=4096`、注释自认只抬上限；按 high 口径审，验收须核是修泄漏还是只抬堆上限（后者掩盖） |
-| 6 | #1595 feed last-good 兜底 | behind0/blocked | 降序：503 变陈旧 200 属卫生项，对发现/收录贡献近零 |
+| 6 | #1595 feed last-good 兜底 | behind0/blocked | 降序：503 变陈旧 200 属卫生项；fixall 12:47 独立复核通过（8056337001） |
 | 7 | #1493 sitemap 瘦身查询分流 | behind42/blocked | 分片后价值下降；合前复核，证不出增量提请关闭 |
 | 8 | #1411 robots 口径对账 / #1526 GA_ID 守卫 | behind82/32/blocked | 分别等用户删静态 robots.txt、GA_ID 入服务器环境时同步合，单独合无效果 |
 | 9 | #1557 Regen manifest 同步【迁移闭包相邻】 | behind2/blocked | 轮216 降至关键链末尾/真部署前再生：非必需检查解锁项，价值=manifest 与 main 对齐，后续每合代码单可能再过期，越早合越易再过期；维护轮 10:28 独立复核通过（#844 8053612516），按「对齐单」判不按「解红单」判 |
-| 末 | #1414 百度 SEO【安全敏感：CSP 放宽】 | **blocked/behind0**（维护轮已 rebase，head `705c7839ed3c`） | 状态订正（轮216），内容口径不变：不因 mergeable 提前——sitemap 块已被 #1547+#1499 覆盖、百度 JS 自动推送给 script-src 放行 `zz.bdstatic.com` 且已有 API 推送路线；拆分评估、末位，等部署+百度密钥解锁后再议 |
+| 末 | #1414 百度 SEO【安全敏感：CSP 放宽】 | **blocked/behind0**（维护轮已 rebase，head `705c7839ed3c`） | 状态订正（轮216），内容口径不变：不因 mergeable 提前——sitemap 块已被 #1547+#1499 覆盖、百度 JS 自动推送给 script-src 放行 `zz.bdstatic.com` 且已有 API 推送路线；拆分评估、末位，等部署+百度密钥解锁后再议；维护 13:28 独立复核通过（8057286169，CSP 仅加精确域名+守卫断言） |
 | 末（绑 #1414） | #1415 百度 API 推送 workflow【high: workflows】 | open/blocked（轮218 补入表，此前漏表） | 真正执行百度 API 推送的单（`.github/workflows/baidu-push.yml`+`.env.example`+`scripts/baidu-push.mjs`）；不合此单则用户填完 `NAVHUB_BAIDU_PUSH_TOKEN` 百度推送仍不上线、阶段3 百度读数无从产生。与 #1414 绑定末位、等密钥入 Secret 后按 high 口径验收；若判不合须在此写明理由 |
 
-- 目标：按序逐单验收合并，队列从 157 降下来；#553/#690/draft/#826/#1020 不动。关单判据（轮次215 补）：增量被 main 取代且文件级证实、或与已合单二选一落败且复测无增量者，提请用户关闭，不 rebase 续命。
+- 目标：按序逐单验收合并，队列从 161 降下来（轮220 实测仍在涨：13:28 后 +4，产出>验收，战略线不新开切片）；#553/#690/draft/#826/#1020 不动。关单判据（轮次215 补）：增量被 main 取代且文件级证实、或与已合单二选一落败且复测无增量者，提请用户关闭，不 rebase 续命。
 - 验收：每单合前复测 behind/冲突/checks（基线红单独标注，不冒充全绿）；合后 main CI 复测再合下一单。CI 降级判据（轮218 预写死，防临场豁免）：runner 全 offline 或 main CI 合后 2 小时仍 pending/零 job 时，不无限等——下一单放行证据=该单 checks 失败集 ⊆ 基线红集（以 #1491 失败集为基线、逐项 diff 留 #844）且 behind0/mergeable 且已有独立复核；任一新增红（非已证 flaky）即停。降级只放行「逐单验收顺序」，不改变合并须用户逐单验收、不自动合并的规则。
 - 预期指标：无流量指标；解锁阶段2。状态：方案完成，用户验收待。
 
@@ -75,6 +76,8 @@
 - 场景完成率埋点（#1132 已合入上线）读数回填后，按有效工具发现次数迭代阶段4/5 顺序。状态：方案完成，读数无。
 
 ## 增量日志
+
+- 2026-12-25 14:28 CST 轮次220：main 未前移（898b606c）、open PR 157→161（draft 21→24，新增 #1602/#1603/#1605 draft、#1604 非 draft）、open issue 18、runner 1/4（Linux 全 offline）、main CI 仍 pending 零 job。线上停滞恶化：首页 40s 超时仅 194,224B、health degraded TTFB 8.71s、sitemap 500、feed 503。增量=①六单复核证据入表（此前 #1595/#1600/#1414/#1416 复核未入方案，用户验收时无据可查）；②#1604 独立复核通过并入序 3b（sitemap 族）；③基线刷新同步 #1599 既有分支。不新开切片/PR。REA/克隆仍不过价值门（阶段0/1 未解锁，research 空）；P0 五簇不改序；tool-facts 无新到期（Vidu 12-28 条件式）。下一项：用户逐单验收 #1598 起（六单复核齐），或服务器/runner 解锁。阻塞在：用户（验收+服务器+runner）。
 
 - 2026-12-25 13:28 CST 轮次219：main 未前移（898b606c）、open PR 157、open issue 18、关键链各单仍 blocked。变化两项：①runner 0/4→1/4（Windows online），CI 降级判据暂不触发但 Linux 仍全 offline、main CI 仍无终局；②首页体流停滞实测（TTFB 1.37s/总 32.97s/529,057B，首测 25s 截断），health 仍 degraded 7ba899c、sitemap 500、feed 503、robots 静态影子、无 gtag。增量=新证据入基线并同步 #1599 既有分支，关键链序不变（#1598→#1491→#1499），不新开切片/PR。REA/克隆仍不过价值门（阶段0/1 未解锁）；tool-facts 无新到期（Vidu 12-28 stale 条件式维持）。下一项：用户逐单验收 #1598 起，或服务器/runner 解锁。阻塞在：用户（验收+服务器+runner）。
 - 2026-12-25 12:28 CST 轮次218：实测 main 未前移、open PR 157、线上无变化，但 runner 1/4→0/4 全 offline（main CI pending 零 job）。增量=线⑩反方抓到方案三漏洞并当轮修复同步 #1599 既有分支：①#1415 百度 API 推送 workflow 此前漏表（不合则填密钥也不上线），绑 #1414 末位入表标 high；②#1452（workflows）/#1557（迁移 manifest）补 high/相邻标注、#1414 标 CSP 安全敏感；③预写 CI 降级判据（合后 CI 2 小时未终局时以失败集⊆基线红集+behind0+独立复核放行下一单验收序）。另入账 #1598 独立复核通过、fixall 联合预检 15 单、#1601 MCP 红 flaky 定性。REA/克隆本轮仍不过价值门（research 空、无改变顺序的证据缺口）；P0 五簇不改序；tool-facts 无到期续核（Vidu 12-28 stale、条件式维持）。无新切片、无新 PR。下一项：用户逐单验收 #1598 起（队首三单复核证据齐），或服务器/runner 解锁。阻塞在：用户（验收+服务器+runner）。

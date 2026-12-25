@@ -199,11 +199,29 @@ async function scrollRevealAll(page: Page) {
   });
 }
 
+// 首页胶囊改版：旧分类默认折叠，DIY 用例先展开传统分类再断言 layout-block
+async function expandLegacyCategories(page: Page) {
+  const toggle = page.getByTestId('toggle-legacy-categories');
+  await page
+    .waitForFunction(
+      () =>
+        document.querySelector('[data-testid="toggle-legacy-categories"]') !== null ||
+        document.querySelector('[data-testid="layout-block"]') !== null,
+      undefined,
+      { timeout: 25_000 },
+    )
+    .catch(() => {});
+  if (await toggle.isVisible().catch(() => false)) {
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  }
+}
+
 async function reloadPage(page: Page) {
   // 重载偶发 ERR_ABORTED（帧在导航中途被拆）：回退到整页 goto，断言不变
   await page.reload({ waitUntil: 'domcontentloaded' }).catch(async () => {
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   });
+  await expandLegacyCategories(page);
 }
 
 async function openPackPanel(page: Page) {
@@ -762,6 +780,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     }
     await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expandLegacyCategories(page);
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
   });
 
@@ -905,6 +924,7 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
   test('1.5 窄视口（390x844）底部工具栏零溢出 & 分类 Tag 无竖排折字', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expandLegacyCategories(page);
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 20_000 });
     await enterDiyMode(page);
 
@@ -994,6 +1014,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expandLegacyCategories(page);
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
@@ -1025,6 +1046,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expandLegacyCategories(page);
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
     await arrangeFirstTwoSideBySide(page);
@@ -1069,6 +1091,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expandLegacyCategories(page);
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
@@ -1096,6 +1119,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await armCleanStorageOnce(page);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expandLegacyCategories(page);
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
     await enterDiyMode(page);
 
@@ -1180,6 +1204,7 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     }
     await armCleanStorageOnce(page, true);
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+    await expandLegacyCategories(page);
     await expect(page.getByTestId('layout-block').first()).toBeVisible({ timeout: 25_000 });
   });
 

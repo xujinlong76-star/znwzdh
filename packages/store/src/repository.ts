@@ -42,6 +42,7 @@ import type {
 } from "./repository/records.ts";
 
 import * as sitesRepo from "./repository/sites.ts";
+import type { RelationVisibilityOptions } from "./repository/site-relations.ts";
 import * as sitesBatchRepo from "./repository/sites-batch.ts";
 import * as categoriesRepo from "./repository/categories.ts";
 import * as registrySeedRepo from "./repository/category-registry.ts";
@@ -481,13 +482,13 @@ export class Repository extends JobsDelegations {
   }
 
 /** 取某站点的出站 / 入站 / 全部关联。 */
-  async getDetailedSiteRelations(siteId: string): Promise<{ outgoing: SiteRelation[]; incoming: SiteRelation[]; all: SiteRelation[] }> {
-    return sitesRepo.getDetailedSiteRelations(this, siteId);
+  async getDetailedSiteRelations(siteId: string, options?: RelationVisibilityOptions): Promise<{ outgoing: SiteRelation[]; incoming: SiteRelation[]; all: SiteRelation[] }> {
+    return sitesRepo.getDetailedSiteRelations(this, siteId, options);
   }
 
 /** 取某站点的知识图谱邻居；找不到返回 null。 */
-  async getSiteKnowledgeGraph(siteId: string, maxNeighbors?: number): Promise<SiteKnowledgeGraph | null> {
-    return sitesRepo.getSiteKnowledgeGraph(this, siteId, maxNeighbors);
+  async getSiteKnowledgeGraph(siteId: string, maxNeighbors?: number, options?: RelationVisibilityOptions): Promise<SiteKnowledgeGraph | null> {
+    return sitesRepo.getSiteKnowledgeGraph(this, siteId, maxNeighbors, options);
   }
 
 /** 按查询文本匹配站点关联（默认 5 条）。 */

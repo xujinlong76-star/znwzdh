@@ -395,11 +395,6 @@ export function isSafeAvatarUrl(raw: string): boolean {
 }
 
 /**
- * 取请求身份：从 userId / anonId 头或令牌解析。
- * @param req 请求
- * @returns 身份标识或 null
- */
-/**
  * 身份 Vary 全集（单一常量，2026-12-25 线2026/2071 PR-A）：响应因身份而异
  * 的缓存端点 cache.vary 一律引用它，server.ts PERSONALIZATION_HEADERS 同引
  * 此常量防两处口径漂移。含 identityOf 认的两个别名（x-user-id/x-anon-id）
@@ -417,6 +412,11 @@ export const IDENTITY_VARY = [
   "cookie",
 ];
 
+/**
+ * 取请求身份：从 userId / anonId 头或令牌解析。
+ * @param req 请求
+ * @returns 身份标识或 null
+ */
 export function identityOf(req: {
   query: Record<string, unknown>;
   body: unknown;

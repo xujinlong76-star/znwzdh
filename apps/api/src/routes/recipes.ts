@@ -207,6 +207,24 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
   const dynamicScaffoldCache = makeVersionedCache<any>();
   const actionIntentCache = makeVersionedCache<any>();
 
+  /**
+   * 四内存缓存的 source 分区段（PR-B）：自带 LLM 配置的用户（source=user）
+   * 产物只进自己分区，另一自带配置用户/系统层同查询必须重算；系统/env/
+   * default 层保留 shared 共享命中。分区含模型指纹（model+baseUrl），
+   * 模型切换自动换桶。只哈希不落明文，apiKey 永不进键。配额语义不变：
+   * 同分区命中不预留、跨分区各自预留。TTL/上限不变，分区增多淘汰加快可接受。
+   */
+  const cachePartition = (
+    identity: string | null,
+    llm: Awaited<ReturnType<typeof resolveLlm>>,
+  ): string => {
+    const fingerprint = [llm.provider.model, llm.provider.baseUrl].join("\n");
+    if (llm.source === "user") {
+      return `user:${createHash("sha256").update([identity ?? "", fingerprint].join("\n")).digest("hex").slice(0, 16)}`;
+    }
+    return `shared:${createHash("sha256").update(fingerprint).digest("hex").slice(0, 16)}`;
+  };
+
   /* ----------------- 架构配方 & 竞品对比 & 确定性 Favicon ----------------- */
 
   /**
@@ -269,7 +287,7 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // 判据必须带上这次召回到的候选：配方里的 recommended.id/title/url 全部是从这批
       // 站点里挑出来的，只按 q 缓存会让馆藏变动之后继续供着旧候选集的配方。
       // q 的大小写归一保留在 key 前缀里，候选指纹只负责「同一批候选」这一件事。
-      const cacheKey = `recipe:${normKey}::${createHash("sha256").update(candidateContext).digest("hex").slice(0, 32)}`;
+      const cacheKey = `recipe:${normKey}::${createHash("sha256").update(candidateContext).digest("hex").slice(0, 32)}::${cachePartition(identity, llm)}`;
       const cacheVersion = await navVersion();
       const cached = dynamicRecipeCache.get(cacheKey, cacheVersion);
       if (cached) {
@@ -449,7 +467,7 @@ ${candidateContext}
       const cacheKey = `${pairKey}::${createHash("sha256")
         .update(context.fingerprint)
         .digest("hex")
-        .slice(0, 32)}`;
+        .slice(0, 32)}::${cachePartition(identity, llm)}`;
       const cacheVersion = await navVersion();
       const cached = dynamicComparisonCache.get(cacheKey, cacheVersion);
       if (cached) {
@@ -901,21 +919,24 @@ ${candidateContext}
       }
 
       const { recipeTitle, targetGoal, layers } = body.data;
+      // PR-B 分区要求身份解析+resolveLlm 在查缓存之前（旧序先查缓存，
+      // 自带配置用户的产物会被任何人命中）。缓存命中仍先于就绪检查返回，
+      // LLM 暂时不可用时同分区旧产物照常供。
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
       // key 必须覆盖整段提示词的输入：旧 key 只含配方标题与工具名，
       // 同一个标题换个目标场景（或工具描述被改）就会命中别人那一份脚手架，
       // 而且返回的是与本次提问无关的 envTemplate/SOP——这是答非所问，不是「缓存加速」。
       const cacheKey = `scaffold:${createHash("sha256")
         .update(JSON.stringify([recipeTitle, targetGoal, layers]))
         .digest("hex")
-        .slice(0, 32)}`;
+        .slice(0, 32)}::${cachePartition(identity, llm)}`;
       const cacheVersion = await navVersion();
       const cached = dynamicScaffoldCache.get(cacheKey, cacheVersion);
       if (cached) {
         return { ok: true, cached: true, ...cached };
       }
 
-      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
-      const llm = await resolveLlm(ctx, identity);
       if (!llmProviderReadyAny(llm)) {
         return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }
@@ -1093,15 +1114,16 @@ ${candidateContext}
       // 命中判据取整段提示词：结论同时取决于用户提问与这次召回到的候选工具，
       // 只按 q 缓存会让站内新增/改名/下架工具之后继续供着针对旧候选集的推荐，
       // 而 primaryTool/alternativeTool 的标题必须能在当前候选里落地，否则点进去就是死链。
-      const cacheKey = `intent:${createHash("sha256").update(prompt).digest("hex").slice(0, 32)}`;
+      // PR-B 分区：身份解析+resolveLlm 提前到查缓存之前（同 scaffold）。
+      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
+      const llm = await resolveLlm(ctx, identity);
+      const cacheKey = `intent:${createHash("sha256").update(prompt).digest("hex").slice(0, 32)}::${cachePartition(identity, llm)}`;
       const cacheVersion = await navVersion();
       const cached = actionIntentCache.get(cacheKey, cacheVersion);
       if (cached) {
         return { ok: true, cached: true, ...cached };
       }
 
-      const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
-      const llm = await resolveLlm(ctx, identity);
       if (!llmProviderReadyAny(llm)) {
         return sendError(reply, 503, undefined, "AI 服务尚未就绪");
       }

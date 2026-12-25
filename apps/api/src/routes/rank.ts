@@ -13,6 +13,7 @@ import {
 } from "@navhub/core";
 
 import { IDENTITY_VARY, parsePagination, siteVisibleToCaller } from "./shared.ts";
+import { isPubliclyVisibleSite } from "../storage.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 
@@ -53,25 +54,35 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   /**
    * 相似站点（向量 KNN，零新依赖的相关推荐）
    *
-   * 站点无关（不含任何身份字段），每次请求都要走一遍向量检索 + 批量取站点，
-   * 因此给最短的一档缓存：60s + ETag。降级/不可用的空结果最多也只错 60s。
+   * 每次请求都要走一遍向量检索 + 批量取站点，因此给最短的一档缓存：
+   * 60s + ETag + IDENTITY_VARY（PR-B 补闸后响应随身份而异）。
    */
-  app.get("/api/rank/similar/:siteId", { config: { cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY } } }, async (req) => {
+  app.get("/api/rank/similar/:siteId", { config: { cache: { maxAge: 60, etag: true, vary: IDENTITY_VARY } } }, async (req, reply) => {
     const { siteId } = req.params as { siteId: string };
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 6, maxLimit: 20 });
+    // 可见性闸（PR-B）：未发布站不作相似推荐公开入口，口径与 alternatives 一致；
+    // 闸在 embedding 降级分支之前，pending 目标匿名恒 404、不再 200 空结果泄漏存在性。
+    const targetSite = await ctx.repo.getSite(siteId);
+    if (!targetSite || !siteVisibleToCaller(ctx, req as never, targetSite)) {
+      return sendError(reply, 404, undefined, "站点不存在");
+    }
     if (!ctx.embedding || !ctx.vectors) {
       return { hits: [], semanticAvailable: false, reason: "语义检索不可用" };
     }
     try {
       const vec = await ctx.repo.getEmbedding(siteId);
       if (!vec) return { hits: [], semanticAvailable: true, reason: "该站点暂无向量" };
-      const matches = await ctx.vectors.search(vec, limit + 1);
+      // 多取候选再过滤未发布/停用站（PR-B）：只取 limit+1 过滤后会 underfill。
+      const matches = await ctx.vectors.search(vec, Math.max(limit * 3, limit + 1));
       // 批量取站点：matches 逐个 getSite 是 N+1，改为一次 IN 查询
-      const wanted = matches.filter((m) => m.siteId !== siteId).slice(0, limit);
+      const wanted = matches.filter((m) => m.siteId !== siteId);
       const similarMap = await ctx.repo.getSitesByIds(wanted.map((m) => m.siteId));
-      const hits = wanted.map((m) => ({ site: similarMap.get(m.siteId) ?? null, distance: m.distance }));
-      return { hits: hits.filter((h) => h.site), semanticAvailable: true };
+      const hits = wanted
+        .map((m) => ({ site: similarMap.get(m.siteId) ?? null, distance: m.distance }))
+        .filter((h) => h.site && isPubliclyVisibleSite(h.site))
+        .slice(0, limit);
+      return { hits, semanticAvailable: true };
     } catch {
       // 模型不可用不该让推荐端点 5xx
       return { hits: [], semanticAvailable: false, reason: "向量检索失败" };
@@ -116,7 +127,9 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
           for (let i = 0; i < candidates.length; i++) {
             const candId = candidates[i]!.siteId;
             const candSite = candSiteMap.get(candId);
-            if (!candSite || candSite.status === "broken") continue;
+            // 平替是公开推荐位（PR-B）：pending/archived/disabled 候选对匿名与
+            // admin 同口径排除（不开编辑面后门），broken 既有排除不回退。
+            if (!candSite || candSite.status === "broken" || !isPubliclyVisibleSite(candSite)) continue;
             // 缺向量的候选以前用「目标坐标 × 系数」造一个假近邻：它和自身的距离恒为 0，
             // 索引与 embeddings 表一旦漂移，那个站点就会出现在所有站点的「同类产品」首位。
             // 现在跳过——没有向量就没有语义证据，宁可少给几条也不编。
@@ -142,10 +155,10 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       }
 
       // 启发式双曲特征投影兜底（无本地向量时按同分类 + 标签 Jaccard 构造双曲坐标）
-      const allSites = await ctx.repo.listSites({ limit: 200 });
+      const allSites = await ctx.repo.listSites({ limit: 200, excludeStatuses: ["pending", "archived"] });
       const targetTags = new Set(targetSite.tags ?? []);
       const fallbackHits = allSites
-        .filter((s) => s.id !== siteId && s.status !== "broken")
+        .filter((s) => s.id !== siteId && s.status !== "broken" && isPubliclyVisibleSite(s))
         .map((cand) => {
           const candTags = new Set(cand.tags ?? []);
           let overlap = 0;

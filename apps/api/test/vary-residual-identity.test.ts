@@ -10,11 +10,13 @@
  * 7 端点声明 + 存量 5 处 alias（search/plugins/compare/compare-snapshots/
  * verify）对齐，server PERSONALIZATION_HEADERS 改引用同一常量防漂移。
  *
- * 边界（不得宣称残余清零）：similar 补可见性闸、relations/alternatives
- * 未发布候选过滤、四处服务端内存缓存身份分区归 PR-B；本文件只断言
- * similar 200 带 Vary，不钉其可见性。recipes/comparisons 用无 q 确定性
- * 路径（PRESET_RECIPES / {ok:false,matrix:null}），是契约断言（钉声明
- * 存在），载荷级身份差异由 PR-B 分区守卫覆盖。wayback 外呼以
+ * PR-B（堆叠于 PR-A）在此文件追加载荷隔离守卫：similar 补可见性闸、
+ * relations/graph 未发布邻居过滤（graph 过滤在 slice 前）、alternatives
+ * 未发布候选过滤（匿名与 admin 同口径）；四处服务端内存缓存 source 分区
+ * 守卫在 recipes-ai-cache-key.test.ts。边界（不得宣称残余清零）：
+ * favicon/:id pending 首字母直读、archive 状态翻转窗口另单未关。
+ * recipes/comparisons 用无 q 确定性路径（PRESET_RECIPES /
+ * {ok:false,matrix:null}），是契约断言（钉声明存在）。wayback 外呼以
  * guardedFetch 桩接管（同 wayback-heal.test.ts），禁止真出网。
  *
  * 非空性：删任一端点的 vary 声明，对应断言立刻因 Vary 缺 6 头失败；
@@ -75,6 +77,10 @@ let app: Awaited<ReturnType<typeof buildServer>>;
 let activeId: string;
 let active2Id: string;
 let pendingId: string;
+let archivedId: string;
+let disabledId: string;
+let brokenId: string;
+let graphCenterId: string;
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-vary-residual-"));
@@ -108,6 +114,53 @@ beforeAll(async () => {
   activeId = active.id;
   active2Id = active2.id;
   pendingId = pending.id;
+  // PR-B 载荷隔离 fixture：archived/disabled/broken 候选 + graph 中心站
+  const archived = await ctx.repo.createSite({
+    url: "https://vary-archived.example.com",
+    title: "已归档站",
+    categoryId: cat.id,
+    status: "archived",
+  });
+  const disabled = await ctx.repo.createSite({
+    url: "https://vary-disabled.example.com",
+    title: "已停用站",
+    categoryId: cat.id,
+    status: "active",
+    enabled: false,
+  } as never);
+  const broken = await ctx.repo.createSite({
+    url: "https://vary-broken.example.com",
+    title: "已失效站",
+    categoryId: cat.id,
+    status: "broken",
+  });
+  const graphCenter = await ctx.repo.createSite({
+    url: "https://vary-graph-center.example.com",
+    title: "图谱中心站",
+    categoryId: cat.id,
+    status: "active",
+  });
+  archivedId = archived.id;
+  disabledId = disabled.id;
+  brokenId = broken.id;
+  graphCenterId = graphCenter.id;
+  // active 出边：pending 邻居 + active 邻居 + 外部关系行（无站内目标）
+  await ctx.repo.setSiteRelations(activeId, [
+    { targetSiteId: pendingId, targetTitle: "待审站", targetUrl: "https://vary-pending.example.com", relationType: "alternative", confidence: 0.9 },
+    { targetSiteId: active2Id, targetTitle: "已上线站二", targetUrl: "https://vary-active2.example.com", relationType: "related", confidence: 0.8 },
+    { targetTitle: "外部工具", targetUrl: "https://vary-external.example.org", relationType: "related", confidence: 0.7 },
+  ]);
+  // pending -> active 对称入边：匿名看 active 时不得经 incoming/all 泄漏 pending
+  await ctx.repo.setSiteRelations(pendingId, [
+    { targetSiteId: activeId, targetTitle: "已上线站", targetUrl: "https://vary-active.example.com", relationType: "alternative", confidence: 0.95 },
+  ]);
+  // graph underfill fixture：未发布邻居置信度更高排前面，过滤须在 slice 之前
+  await ctx.repo.setSiteRelations(graphCenterId, [
+    { targetSiteId: pendingId, targetTitle: "待审站", targetUrl: "https://vary-pending.example.com", relationType: "related", confidence: 0.99 },
+    { targetSiteId: archivedId, targetTitle: "已归档站", targetUrl: "https://vary-archived.example.com", relationType: "related", confidence: 0.98 },
+    { targetSiteId: active2Id, targetTitle: "已上线站二", targetUrl: "https://vary-active2.example.com", relationType: "related", confidence: 0.5 },
+    { targetSiteId: activeId, targetTitle: "已上线站", targetUrl: "https://vary-active.example.com", relationType: "related", confidence: 0.49 },
+  ]);
   app = await buildServer(ctx);
   await app.ready();
 });
@@ -137,7 +190,7 @@ describe("7 端点身份 Vary（PR-A）", () => {
     expect(anon.statusCode).toBe(404);
   });
 
-  it("similar：200 带 6 头 Vary（可见性补闸归 PR-B，本 PR 只钉 Vary）", async () => {
+  it("similar：active 站 200 带 6 头 Vary（pending 补闸见 PR-B 组）", async () => {
     const res = await app.inject({ method: "GET", url: `/api/rank/similar/${activeId}` });
     expect(res.statusCode).toBe(200);
     expect(res.headers["cache-control"]).toBe("private, max-age=60");
@@ -209,5 +262,81 @@ describe("存量 alias 对齐 6 头（search/plugins/compare）", () => {
     });
     expect(res.statusCode).toBe(200);
     expectIdentityVary(res.headers);
+  });
+});
+
+describe("PR-B 载荷隔离：similar 补闸 + 邻居/候选未发布过滤", () => {
+  it("similar：pending 目标匿名 404（embedding 关闭亦然）、admin 200；不存在站匿名 404", async () => {
+    const anon = await app.inject({ method: "GET", url: `/api/rank/similar/${pendingId}` });
+    expect(anon.statusCode).toBe(404);
+    expect(anon.body).not.toContain("待审站");
+    const admin = await app.inject({ method: "GET", url: `/api/rank/similar/${pendingId}`, headers: auth });
+    expect(admin.statusCode).toBe(200);
+    const missing = await app.inject({ method: "GET", url: "/api/rank/similar/no-such-site-id" });
+    expect(missing.statusCode).toBe(404);
+  });
+
+  it("alternatives 兜底路：pending/archived/disabled/broken 候选匿名与 admin 均不出现", async () => {
+    for (const headers of [undefined, auth] as const) {
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/rank/alternatives/${activeId}?limit=20`,
+        headers,
+      });
+      expect(res.statusCode).toBe(200);
+      const ids = (res.json().hits as Array<{ site: { id: string } }>).map((h) => h.site.id);
+      expect(ids).toContain(active2Id);
+      for (const bad of [pendingId, archivedId, disabledId, brokenId]) {
+        expect(ids).not.toContain(bad);
+      }
+      expect(res.body).not.toContain("待审站");
+      expect(res.body).not.toContain("已归档站");
+    }
+  });
+
+  it("relations：active 中心匿名不含 pending 邻居标题/URL、total 与三数组一致、外部行保留；admin 全含", async () => {
+    const anon = await app.inject({ method: "GET", url: `/api/sites/${activeId}/relations` });
+    expect(anon.statusCode).toBe(200);
+    expect(anon.body).not.toContain("待审站");
+    expect(anon.body).not.toContain("vary-pending.example.com");
+    const body = anon.json();
+    expect(body.total).toBe(body.all.length);
+    const urls = (body.all as Array<{ targetUrl: string }>).map((r) => r.targetUrl);
+    expect(urls).toContain("https://vary-active2.example.com");
+    expect(urls).toContain("https://vary-external.example.org");
+    for (const rows of [body.outgoing, body.incoming, body.all]) {
+      for (const r of rows as Array<{ targetSiteId?: string | null; sourceSiteId?: string | null }>) {
+        expect(r.targetSiteId).not.toBe(pendingId);
+      }
+    }
+    for (const r of body.incoming as Array<{ sourceSiteId?: string | null }>) {
+      expect(r.sourceSiteId).not.toBe(pendingId);
+    }
+
+    const admin = await app.inject({ method: "GET", url: `/api/sites/${activeId}/relations`, headers: auth });
+    expect(admin.statusCode).toBe(200);
+    expect(admin.body).toContain("待审站");
+    expect(admin.json().total).toBe(admin.json().all.length);
+    expect(admin.json().total).toBeGreaterThan(body.total);
+  });
+
+  it("graph：匿名节点不含未发布邻居且过滤在 slice 前不 underfill；admin 全含", async () => {
+    const anon = await app.inject({ method: "GET", url: `/api/sites/${graphCenterId}/graph?maxNeighbors=2` });
+    expect(anon.statusCode).toBe(200);
+    expect(anon.body).not.toContain("待审站");
+    expect(anon.body).not.toContain("已归档站");
+    const nodes = anon.json().nodes as Array<{ id: string; isCenter: boolean }>;
+    // 中心 + 2 个公开邻居：先 slice 后过滤会只剩中心（underfill）
+    expect(nodes).toHaveLength(3);
+    expect(nodes.map((n) => n.id)).toContain(active2Id);
+    expect(nodes.map((n) => n.id)).toContain(activeId);
+
+    const admin = await app.inject({
+      method: "GET",
+      url: `/api/sites/${graphCenterId}/graph?maxNeighbors=2`,
+      headers: auth,
+    });
+    expect(admin.statusCode).toBe(200);
+    expect(admin.body).toContain("待审站");
   });
 });

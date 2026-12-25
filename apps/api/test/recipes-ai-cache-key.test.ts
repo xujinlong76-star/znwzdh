@@ -384,3 +384,165 @@ describe("动态 AI 缓存 TTL", () => {
     }
   });
 });
+
+/**
+ * PR-B 四内存缓存 source 分区：自带 LLM 配置的用户（source=user）产物不得被
+ * 另一自带配置用户或系统层命中；系统/env 层保留共享命中；模型指纹变化换桶。
+ * 身份走 x-navhub-user-id 头（开放模式 identityTrusted），用户配置经
+ * saveUserLlmConfig 种子（端点字面 IP 不查 DNS，fetch 桩接管不出网）。
+ */
+describe("PR-B 四缓存 source 分区（user 隔离 / shared 保留）", () => {
+  const asUser = (id: string) => ({ "x-navhub-user-id": id });
+
+  beforeAll(async () => {
+    const { saveUserLlmConfig } = await import("../src/llm-config.ts");
+    for (const [identity, model] of [
+      ["prb-user-a", "prb-model-a"],
+      ["prb-user-b", "prb-model-b"],
+    ] as const) {
+      await saveUserLlmConfig(ctx, identity, {
+        baseUrl: "https://93.184.216.34/v1",
+        model,
+        apiKey: "test-user-key",
+      } as never);
+    }
+  });
+
+  it("scaffold：A 生成后 B 同请求重算、A 再查命中、模型指纹变化换桶", async () => {
+    const restore = stubLlm();
+    try {
+      const body = { recipeTitle: "PRB分区脚手架", targetGoal: "验证用户隔离", layers };
+      const a1 = await app.inject({ method: "POST", url: "/api/recipes/scaffold", payload: body, headers: asUser("prb-user-a") });
+      expect(a1.statusCode, a1.body).toBe(200);
+      expect(a1.json().cached).toBe(false);
+      expect(generations).toHaveLength(1);
+
+      const b1 = await app.inject({ method: "POST", url: "/api/recipes/scaffold", payload: body, headers: asUser("prb-user-b") });
+      expect(b1.json().cached).toBe(false);
+      expect(b1.json().envTemplate).toBe("第2次生成的脚手架");
+      expect(generations).toHaveLength(2);
+
+      const a2 = await app.inject({ method: "POST", url: "/api/recipes/scaffold", payload: body, headers: asUser("prb-user-a") });
+      expect(a2.json().cached).toBe(true);
+      expect(a2.json().envTemplate).toBe("第1次生成的脚手架");
+      expect(generations).toHaveLength(2);
+
+      // A 换模型 → 指纹换桶重算；换回原模型 → 原桶仍命中
+      const { saveUserLlmConfig } = await import("../src/llm-config.ts");
+      await saveUserLlmConfig(ctx, "prb-user-a", {
+        baseUrl: "https://93.184.216.34/v1",
+        model: "prb-model-a2",
+        apiKey: "test-user-key",
+      } as never);
+      const a3 = await app.inject({ method: "POST", url: "/api/recipes/scaffold", payload: body, headers: asUser("prb-user-a") });
+      expect(a3.json().cached).toBe(false);
+      expect(generations).toHaveLength(3);
+      await saveUserLlmConfig(ctx, "prb-user-a", {
+        baseUrl: "https://93.184.216.34/v1",
+        model: "prb-model-a",
+        apiKey: "test-user-key",
+      } as never);
+    } finally {
+      restore();
+    }
+  });
+
+  it("scaffold 系统层共享：两匿名同请求第二次命中（shared 分区保留）", async () => {
+    const restore = stubLlm();
+    try {
+      const body = { recipeTitle: "PRB共享脚手架", targetGoal: "验证系统层共享", layers };
+      const first = await scaffold(body);
+      expect(first.json().cached).toBe(false);
+      const second = await app.inject({
+        method: "POST",
+        url: "/api/recipes/scaffold",
+        payload: body,
+        headers: asUser("prb-no-config-user"),
+      });
+      expect(second.json().cached).toBe(true);
+      expect(generations).toHaveLength(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it("recipes：A 生成后 B 同查询重算、A 再查命中", async () => {
+    const Q = "PRB分区配方场景";
+    const id = String((await ctx.repo.createSite({
+      url: "https://prb-recipe.example.com",
+      title: Q,
+      description: "PRB 分区配方候选",
+      categoryId: "cat-intent",
+    })).id);
+    const restore = stubLlm();
+    try {
+      const get = (headers?: Record<string, string>) =>
+        app.inject({ method: "GET", url: `/api/recipes?q=${encodeURIComponent(Q)}`, headers });
+      expect((await get(asUser("prb-user-a"))).json().item?.title).toBe("第1次生成的配方");
+      const b = await get(asUser("prb-user-b"));
+      expect(b.json().cached).toBeUndefined();
+      expect(b.json().item?.title).toBe("第2次生成的配方");
+      const a2 = await get(asUser("prb-user-a"));
+      expect(a2.json().cached).toBe(true);
+      expect(a2.json().item?.title).toBe("第1次生成的配方");
+      expect(generations).toHaveLength(2);
+    } finally {
+      restore();
+      await ctx.repo.deleteSite(id);
+    }
+  });
+
+  it("comparisons：A 生成后 B 同查询重算、A 再查命中", async () => {
+    const A = "PRB分区甲工具";
+    const B = "PRB分区乙工具";
+    const id = String((await ctx.repo.createSite({
+      url: "https://prb-cmp.example.com",
+      title: A,
+      description: "PRB 分区对比候选",
+      categoryId: "cat-intent",
+    })).id);
+    const restore = stubLlm();
+    try {
+      const get = (headers?: Record<string, string>) =>
+        app.inject({ method: "GET", url: `/api/comparisons?q=${encodeURIComponent(`${A} vs ${B}`)}`, headers });
+      expect((await get(asUser("prb-user-a"))).json().matrix?.verdict).toBe("第1次选型结论");
+      const b = await get(asUser("prb-user-b"));
+      expect(b.json().cached).toBeUndefined();
+      expect(b.json().matrix?.verdict).toBe("第2次选型结论");
+      const a2 = await get(asUser("prb-user-a"));
+      expect(a2.json().cached).toBe(true);
+      expect(a2.json().matrix?.verdict).toBe("第1次选型结论");
+      expect(generations).toHaveLength(2);
+    } finally {
+      restore();
+      await ctx.repo.deleteSite(id);
+    }
+  });
+
+  it("intent：A 生成后 B 同查询重算、A 再查命中", async () => {
+    const Q = "PRB分区意图工具";
+    const id = String((await ctx.repo.createSite({
+      url: "https://prb-intent.example.com",
+      title: "声纹切分测试工具",
+      description: `PRB 分区意图候选 ${Q}`,
+      categoryId: "cat-intent",
+    })).id);
+    const restore = stubLlm();
+    try {
+      const get = (headers?: Record<string, string>) =>
+        app.inject({ method: "GET", url: `/api/intent/action?q=${encodeURIComponent(Q)}`, headers });
+      const a1 = await get(asUser("prb-user-a"));
+      expect(a1.statusCode, a1.body).toBe(200);
+      expect(a1.json().cached).toBe(false);
+      const b = await get(asUser("prb-user-b"));
+      expect(b.json().cached).toBe(false);
+      expect(generations).toHaveLength(2);
+      const a2 = await get(asUser("prb-user-a"));
+      expect(a2.json().cached).toBe(true);
+      expect(generations).toHaveLength(2);
+    } finally {
+      restore();
+      await ctx.repo.deleteSite(id);
+    }
+  });
+});

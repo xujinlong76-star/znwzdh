@@ -63,11 +63,22 @@ export async function setSiteRelations(
 }
 
 /**
+ * 邻居可见性选项（PR-B）：路由层按调用方能否看未发布站决定传谓词与否——
+ * 能看（编辑面）不传、保留全量；不能看传公开可见谓词，未发布/停用邻居
+ * 从 outgoing/incoming/all 一并过滤（total 由调用方按过滤后 all 重算）。
+ * 外部关系行（无站内目标、targetUrl 不命中站内站点）保留。
+ */
+export interface RelationVisibilityOptions {
+  isSiteVisible?: ((site: { enabled: boolean; status: string }) => boolean) | undefined;
+}
+
+/**
  * 获取站点的完整关联详情（含出边、入边及对称反向推导）
  */
 export async function getDetailedSiteRelations(
   repo: Repository,
-  siteId: string
+  siteId: string,
+  options?: RelationVisibilityOptions
 ): Promise<{ outgoing: SiteRelation[]; incoming: SiteRelation[]; all: SiteRelation[] }> {
   const outRows = await repo.raw(
     "SELECT * FROM site_relations WHERE source_site_id = ? ORDER BY relation_type ASC, confidence DESC",
@@ -79,7 +90,7 @@ export async function getDetailedSiteRelations(
   );
 
   let outgoing = outRows.map(rowToSiteRelation);
-  const incoming = inRows.map(rowToSiteRelation);
+  let incoming = inRows.map(rowToSiteRelation);
   // 富化 targetSlug：详情页平替/生态内链走 /site/{slug}，不直拼 UUID。
   const slugTargetIds = [...new Set([...outgoing, ...incoming].map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)))];
   if (slugTargetIds.length > 0) {
@@ -98,6 +109,43 @@ export async function getDetailedSiteRelations(
         sourceSiteId: siteId,
       }));
     }
+  }
+
+  // PR-B 邻居过滤：谓词存在时批量查邻居状态（禁逐行查），未发布/停用/
+  // 已删除邻居整行去掉——标题与 URL 都不下发。无 targetSiteId 的行再按
+  // targetUrl 批量核站内站点（兜底 site.relations 可能没带 id），命中
+  // 不可见站同样去掉，未命中才是真外部行、保留。
+  const isSiteVisible = options?.isSiteVisible;
+  if (isSiteVisible) {
+    const neighborIds = [
+      ...new Set([
+        ...outgoing.map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)),
+        ...incoming.map((r) => r.sourceSiteId).filter((v): v is string => Boolean(v)),
+      ]),
+    ];
+    const neighborById = neighborIds.length > 0 ? await repo.getSitesByIds(neighborIds) : new Map();
+    const idVisible = (id: string | null | undefined): boolean => {
+      if (!id) return true;
+      const site = neighborById.get(id);
+      return Boolean(site && isSiteVisible(site));
+    };
+    const urlOnly = outgoing.filter((r) => !r.targetSiteId && r.targetUrl);
+    const invisibleUrls = new Set<string>();
+    if (urlOnly.length > 0) {
+      const urls = [...new Set(urlOnly.map((r) => r.targetUrl))];
+      const rows = await repo.raw(
+        `SELECT url, enabled, status FROM sites WHERE deleted_at IS NULL AND url IN (${urls.map(() => "?").join(",")})`,
+        urls
+      );
+      for (const row of rows) {
+        const site = { enabled: Boolean(row.enabled), status: String(row.status) };
+        if (!isSiteVisible(site)) invisibleUrls.add(String(row.url));
+      }
+    }
+    outgoing = outgoing.filter(
+      (r) => idVisible(r.targetSiteId) && !invisibleUrls.has(r.targetUrl)
+    );
+    incoming = incoming.filter((r) => idVisible(r.sourceSiteId));
   }
 
   const seen = new Set<string>();
@@ -159,13 +207,15 @@ export async function getSiteRelations(
 export async function getSiteKnowledgeGraph(
   repo: Repository,
   siteId: string,
-  maxNeighbors = 15
+  maxNeighbors = 15,
+  options?: RelationVisibilityOptions
 ): Promise<SiteKnowledgeGraph | null> {
   const center = await repo.getSite(siteId);
   if (!center) return null;
 
   const centerCat = center.categoryId ? await repo.getCategory(center.categoryId) : null;
-  const detailed = await getDetailedSiteRelations(repo, siteId);
+  // 过滤在 store 层、slice(maxNeighbors) 之前（PR-B）：路由层后过滤会 underfill。
+  const detailed = await getDetailedSiteRelations(repo, siteId, options);
 
   const nodesMap = new Map<string, SiteKnowledgeGraph["nodes"][number]>();
   nodesMap.set(center.id, {

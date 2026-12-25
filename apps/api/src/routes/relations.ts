@@ -7,7 +7,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CONTROLLED_RELATION_TYPES, RelationsUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
-import { badRequest, IDENTITY_VARY, notFound, parseIntParam, siteVisibleToCaller } from "./shared.ts";
+import { badRequest, canSeeUnpublishedSites, IDENTITY_VARY, notFound, parseIntParam, siteVisibleToCaller } from "./shared.ts";
+import { isPubliclyVisibleSite } from "../storage.ts";
 import { toolFactsOf } from "../site-decision.ts";
 
 // 注册关系路由：关系类型、站点关系与关系图（读公开）
@@ -31,7 +32,12 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return notFound(reply, "站点不存在");
     }
 
-    const detailed = await ctx.repo.getDetailedSiteRelations(id);
+    // PR-B：中心站可见不等于邻居可见——不能看未发布站的调用方只拿公开
+    // 邻居（total 按过滤后 all 重算）；能看未发布保留编辑面全量。
+    const detailed = await ctx.repo.getDetailedSiteRelations(
+      id,
+      canSeeUnpublishedSites(ctx, req as never) ? undefined : { isSiteVisible: isPubliclyVisibleSite },
+    );
     // 战略轮次19：平替直答实验——给每条关系附目标站核验事实（按 targetUrl
     // 命中 tool-facts，未命中为 null）。前端双核验门控后才显示首选平替，
     // 无核验不下结论；此处只透传事实信封，不做推荐判断。
@@ -94,7 +100,11 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
       return notFound(reply, "站点不存在");
     }
-    const graph = await ctx.repo.getSiteKnowledgeGraph(id, maxNeighbors);
+    const graph = await ctx.repo.getSiteKnowledgeGraph(
+      id,
+      maxNeighbors,
+      canSeeUnpublishedSites(ctx, req as never) ? undefined : { isSiteVisible: isPubliclyVisibleSite },
+    );
     if (!graph) {
       return notFound(reply, "站点不存在");
     }

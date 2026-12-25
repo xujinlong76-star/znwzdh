@@ -473,7 +473,7 @@ describe("第十二轮复扫新发现（N1-N10）", () => {
 
   it("N5/N8 枚举键逐处与 N10 HTTP 状态不编造", () => {
     expect(src("src/components/home-diy-outline-dialog.tsx")).toContain("Object.hasOwn(categoryTitleMap, slug.trim())");
-    expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind)");
+    expect(src("src/app/search/search-results-support.tsx")).toContain("Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind)");
     expect(src("src/app/admin/data/restore/page.impl.tsx")).toContain("Object.hasOwn(REASON_TEXT, reason)");
     expect(src("src/app/admin/site/page.impl.tsx")).toContain("Object.hasOwn(HOME_SECTION_LABELS, key)");
     expect(src("src/components/plugins/plugin-url-health/pack-tab-lists.tsx")).toContain("HTTP {item.status ?? '—'}");

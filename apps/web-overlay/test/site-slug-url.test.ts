@@ -100,8 +100,6 @@ const ID_ONLY_ALLOWLIST = new Set([
   'src/app/me/annotations/page.tsx',
   // 收藏预取只有 siteId（客户端私有面）
   'src/lib/route-prefetch.ts',
-  // 搜索面板控制器入参只有 siteId（调用方有站点对象时应先解析 slug）
-  'src/hooks/use-search-palette-controller.ts',
   // 详情页自身的 canonical/redirect/breadcrumb 构造（slug 归一逻辑本体）
   'src/app/site/[id]/page.tsx',
   // helper 本体与 canonical 构造面（均已走 slug key）

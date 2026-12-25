@@ -25,11 +25,18 @@ export const LLMS_ENTRIES: ReadonlyArray<{
   { path: '/sites', label: '全站目录检索', note: '全部收录站点的目录页' },
   { path: '/tags', label: '主题标签索引', note: '按标签聚合的工具索引' },
   { path: '/hot', label: '热门工具', note: '近期热门收录工具' },
+  { path: '/drama', label: '短剧专区', note: '短剧榜单快照与排播日历入口' },
+  { path: '/similar', label: '平替发现', note: '按站点域名查找可替代工具' },
+  { path: '/compare', label: '多工具对比', note: '多工具并列字段对比台' },
+  { path: '/graph', label: '工具生态图谱', note: '站点关系与生态连接浏览' },
   { path: '/videos', label: 'AI 实战视频', note: 'AI 工具实操演示与教程合集' },
   { path: '/marketplace', label: '插件与网址包市场', note: '行业网址包、主题与多引擎搜索包' },
+  { path: '/marketplace/categories', label: '插件分类浏览', note: '按类别浏览市场扩展与网址包' },
   { path: '/brief', label: '每日简报', note: 'AI 工具与行业动态简报' },
   { path: '/about', label: '关于58q8导航', note: '站点定位与核验方法说明' },
   { path: '/changelog', label: '更新日记', note: '每次完成工作的记录与状态' },
+  { path: '/privacy', label: '隐私政策', note: '本地存储与隐私保护说明' },
+  { path: '/terms', label: '使用条款', note: '服务范围与使用规范' },
   { path: '/en', label: 'English entry', note: 'English introduction to the 58q8 directory' },
 ]
 
@@ -51,6 +58,8 @@ export function buildLlmsTxt(origin: string): string {
     '',
     '## 说明',
     '- 工具详情页路径形态为 /site/{id}，平替发现为 /similar/{domain}，多工具对比为 /compare。',
+    '- 支持全站命令面板（Ctrl/⌘+Shift+K 或 /）直达任务、站点、子站与场景包；Ctrl/⌘+K 聚焦顶栏搜索框。',
+    '- 离线阅读页位于 /offline（仅读取本机收藏与最近访问），PWA 清单位于 /manifest.webmanifest，RSS 订阅位于 /feed.xml。',
     '- 收录量、价格与可用性以各详情页的核验日期为准，本文件不写易过期的计数。',
     '',
   ]

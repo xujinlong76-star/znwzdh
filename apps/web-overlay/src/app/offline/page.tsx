@@ -3,6 +3,7 @@ import { pageShareMetadata } from "@/lib/seo/metadata"
 import Link from "next/link"
 import { ArrowLeft, CloudOff, WifiOff } from "lucide-react"
 import { OfflineContent } from "@/components/offline-content"
+import { PwaHomeGuide } from "@/components/pwa-home-guide"
 
 // 自愈周期（ISR 3600s）：本页是静态外壳（数据都在客户端）。缺 NAVHUB_SITE_URL 的
 // 构建会把 http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进
@@ -72,6 +73,7 @@ export default function OfflinePage() {
       </div>
 
       <OfflineContent />
+      <PwaHomeGuide />
     </main>
   )
 }

@@ -61,6 +61,7 @@ import { safeHref } from '@/lib/safe-url'
 import { buildZeroResultEngines } from '@/lib/zero-result-engines'
 import { OmnibarIntentCards } from '@/components/search/omnibar-extensions'
 import { SpotlightResults } from '@/components/search/spotlight-results'
+import { spotlightQuickJumpBadge } from '@/lib/search/spotlight-quick-jumps'
 import { SiteFavicon } from '@/components/site-favicon'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { reportClick } from '@/lib/navhub-api/search'
@@ -713,6 +714,55 @@ export function SpotlightZeroResults({ c }: { c: SpotlightController }) {
   )
 }
 
+export function SpotlightQuickJumps({ c }: { c: SearchControllerForQuickJumps }) {
+  const { quickJumpItems, quickJumpOffset, selectedIndex, optionIdOf, openQuickJump } = c
+  if (quickJumpItems.length === 0) return null
+  return (
+    <div
+      role="listbox"
+      id="spotlight-quickjump-listbox"
+      aria-label="任务、场景包与子站直达"
+      className="pt-2 border-t border-border/40 space-y-1"
+    >
+      <div role="presentation" className="px-3 py-1 text-xs font-semibold text-muted-foreground">
+        任务、场景包与子站直达
+      </div>
+      {quickJumpItems.map((item, idx) => {
+        const flatIndex = quickJumpOffset + idx
+        const isSelected = flatIndex === selectedIndex
+        return (
+          <div
+            key={item.id}
+            id={optionIdOf(flatIndex)}
+            role="option"
+            aria-selected={isSelected}
+            onClick={() => openQuickJump(item)}
+            className={`flex min-h-11 items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer transition-colors ${
+              isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-muted/40 text-foreground'
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 rounded-sm border border-border bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-secondary-foreground">
+                  {spotlightQuickJumpBadge(item.kind)}
+                </span>
+                <span className="truncate text-xs font-semibold">{item.title}</span>
+              </div>
+              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.subtitle}</p>
+            </div>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+type SearchControllerForQuickJumps = Pick<
+  SpotlightController,
+  'quickJumpItems' | 'quickJumpOffset' | 'selectedIndex' | 'optionIdOf' | 'openQuickJump'
+>
+
 export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
   const { router, setOpen, omni, query, setQuery, loading, pluginHits, videoHits, totalVideoCount, sitesUnavailable, semanticUnavailable, pluginUnavailable, pluginSemanticFallback, selectedIndex, setNocorrectQuery, rankedHits, didYouMean, correction, copiedId, setArchiveSite, setArchiveReaderOpen, preferences, matchedTools, inputRef, openSite, externalSearchHref, externalSearchName, isCommandMode, isAiMode, quicklinkMatch, quicklinkActive, quicklinkOffset, handleApplySuggestion, handleCopy, openQuicklink, displayHits, relatedStartIndex, optionIdOf } = c
   return (
@@ -876,6 +926,8 @@ export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
                 onNavigate={(href) => router.push(href)}
                 onClose={() => setOpen(false)}
               />
+
+              <SpotlightQuickJumps c={c} />
 
               <SpotlightZeroResults c={c} />
               {/* 插件通道挂了但站点有结果：不能让「插件市场没有匹配」冒充事实 */}

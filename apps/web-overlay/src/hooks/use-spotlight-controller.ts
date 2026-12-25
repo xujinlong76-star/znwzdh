@@ -35,6 +35,12 @@ import { useUnifiedOmnibar } from '@/hooks/use-unified-omnibar'
 import { filterOmniCommands } from '@/lib/search/omni-command-router'
 import { buildSpotlightSystemCommands } from '@/components/search/omnibar-extensions'
 import { matchPaletteTools } from '@/lib/palette-actions'
+import {
+  buildSpotlightQuickJumps,
+  parseSpotlightScenesResponse,
+  type SpotlightQuickJumpItem,
+  type SpotlightSceneSummary,
+} from '@/lib/search/spotlight-quick-jumps'
 
 export interface SpotlightModalProps {
   initialOpen?: boolean
@@ -99,9 +105,29 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
   const searchEngine = useUserPreference('defaultSearchEngine')
   const preferences = useUserPreferences()
   const matchedTools = useMemo(() => matchPaletteTools(query), [query])
+  const [sceneSummaries, setSceneSummaries] = useState<SpotlightSceneSummary[]>([])
+  const scenesLoadedRef = useRef(false)
   useEffect(() => {
     setModKey(getModifierKey())
   }, [])
+  useEffect(() => {
+    if (!open || scenesLoadedRef.current) return
+    const controller = new AbortController()
+    void fetch('/api/hub/scenes', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (controller.signal.aborted) return
+        const parsed = parseSpotlightScenesResponse(data)
+        if (parsed.length > 0) {
+          scenesLoadedRef.current = true
+          setSceneSummaries(parsed)
+        }
+      })
+      .catch(() => {
+        // 无源或失败时不造假场景包，保持空数组
+      })
+    return () => controller.abort()
+  }, [open])
 
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -306,6 +332,30 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
    */
   const displayHits = rankedHits.ordered
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
+  const quickJumpOffset = quicklinkOffset + displayHits.length + videoHits.length + (pluginHits?.items.length ?? 0)
+  const quickJumpItems = useMemo(
+    () =>
+      !isCommandMode && !isAiMode
+        ? buildSpotlightQuickJumps({ query, scenes: sceneSummaries, displayHits })
+        : [],
+    [isCommandMode, isAiMode, query, sceneSummaries, displayHits],
+  )
+  const openQuickJump = useCallback(
+    (item: SpotlightQuickJumpItem) => {
+      if (item.kind === 'subsite') {
+        const url = safeHref(item.url, '')
+        if (!url || !isSafeHttpUrl(url)) return
+        recordOfflineVisit({ id: item.parentSiteId, title: item.title, href: url, icon: null })
+        if (linkTarget === '_self') window.location.href = url
+        else window.open(url, '_blank', 'noopener,noreferrer')
+        setOpen(false)
+        return
+      }
+      setOpen(false)
+      router.push(item.href)
+    },
+    [linkTarget, router],
+  )
 
   // 搜索曝光补数（P1-1 1e，与顶栏下拉同口径）：展示列表落定后报前 10 条
   // 曝光（带名次与通道），给 query→site CTR 提供真实分母；去重与限量在
@@ -375,22 +425,26 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
         setOpen(false)
         safeWindowOpen(video.href)
       }
-    } else {
+    } else if (index < totalSiteHits + totalVideoHits + (pluginHits?.items.length ?? 0)) {
       const pluginIndex = index - totalSiteHits - totalVideoHits
       const plugin = pluginHits?.items[pluginIndex]
       if (plugin?.slug) {
         setOpen(false)
         router.push(`/marketplace/${encodeURIComponent(plugin.slug)}`)
       }
+    } else {
+      const jumpIndex = index - totalSiteHits - totalVideoHits - (pluginHits?.items.length ?? 0)
+      const jump = quickJumpItems[jumpIndex]
+      if (jump) openQuickJump(jump)
     }
-  }, [isCommandMode, isAiMode, query, filteredCommands, selectedIndex, cleanAiPrompt, displayHits, videoHits, pluginHits, router, openSite, quicklinkActive, quicklinkMatch, quicklinkOffset, openQuicklink])
+  }, [isCommandMode, isAiMode, query, filteredCommands, selectedIndex, cleanAiPrompt, displayHits, videoHits, pluginHits, quickJumpItems, router, openSite, openQuickJump, quicklinkActive, quicklinkMatch, quicklinkOffset, openQuicklink])
 
   // 9. 键盘导航 (上下箭头 / 回车)
   const totalItemCount = useMemo(() => {
     if (isCommandMode) return filteredCommands.length
     if (isAiMode) return 1
-    return quicklinkOffset + displayHits.length + videoHits.length + (pluginHits?.items.length ?? 0)
-  }, [isCommandMode, isAiMode, filteredCommands.length, displayHits.length, videoHits.length, pluginHits?.items.length, quicklinkOffset])
+    return quickJumpOffset + quickJumpItems.length
+  }, [isCommandMode, isAiMode, filteredCommands.length, quickJumpOffset, quickJumpItems.length])
 
   // 弹窗内键盘导航：上下切换选中项，回车执行选中项
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -424,7 +478,9 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
         ? 'spotlight-site-listbox'
         : selectedIndex < quicklinkOffset + displayHits.length + videoHits.length
           ? 'spotlight-video-listbox'
-          : 'spotlight-plugin-listbox'
+          : selectedIndex < quickJumpOffset
+            ? 'spotlight-plugin-listbox'
+            : 'spotlight-quickjump-listbox'
 
 
   return {
@@ -497,6 +553,9 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
     handleApplySuggestion,
     handleCopy,
     openQuicklink,
+    quickJumpItems,
+    quickJumpOffset,
+    openQuickJump,
     displayHits,
     relatedStartIndex,
     handleSelectCurrent,

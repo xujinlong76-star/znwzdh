@@ -211,8 +211,16 @@ async function expandLegacyCategories(page: Page) {
       { timeout: 25_000 },
     )
     .catch(() => {});
-  if (await toggle.isVisible().catch(() => false)) {
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  // 水合前点击无响应：重试点击直到 layout-block 出现（最多约 25 秒）
+  for (let attempt = 0; attempt < 25; attempt++) {
+    if ((await page.getByTestId('layout-block').count()) > 0) break;
+    if (await toggle.isVisible().catch(() => false)) {
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+        await toggle.scrollIntoViewIfNeeded().catch(() => {});
+        await toggle.click().catch(() => {});
+      }
+    }
+    await page.waitForTimeout(1_000);
   }
 }
 

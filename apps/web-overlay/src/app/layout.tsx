@@ -52,7 +52,7 @@ import { HtmlLangSync } from '@/components/html-lang-sync'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { DEFAULT_OG_IMAGE, loadCurrentYear, normalizeBrandName } from '@/lib/seo/metadata'
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
@@ -106,7 +106,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const { siteName, shareImage, favicon, appleTouchIcon } = await loadRootMetadataInputs();
   // canonical / OG 相对地址的解析基准。
   //
-  // 这里刻意用 configuredSiteOrigin()（只读 NAVHUB_SITE_URL，绝不碰 headers()）
+  // 这里刻意用 tryConfiguredSiteOrigin()（只读 NAVHUB_SITE_URL，绝不碰 headers()；
+  // 生产配置非公网时降级无 origin，不让根布局抛错拖垮全站页面）
   // 而不是 siteOrigin()：根布局的 generateMetadata 参与每一条路由的解析，
   // 它一旦读 headers()，`/sites` 这类**没有动态段**的收录页就在构建期被判成
   // ƒ（每次请求现渲），`revalidate` 全废 —— 而 Docker 的 `pnpm build` 阶段拿不到
@@ -119,7 +120,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // 且 `revalidate=false` 的静态路由永远不会重生成（实测 /algorithms）。
   // 所以下面缺 origin 时直接不输出图。
   // 生产部署仍必须注入 NAVHUB_SITE_URL（否则永远是相对地址，分享卡质量下降）。
-  const origin = configuredSiteOrigin();
+  const origin = tryConfiguredSiteOrigin();
   // 后台配了「默认分享大图」就用它，没配回退构建期内置图；两者都只在有 origin 时输出
   const shareImageCard = shareImage
     ? { url: shareImage, alt: siteName }

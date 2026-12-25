@@ -281,3 +281,23 @@ export function configuredSiteOrigin(): string | null {
   const configured = normalizeConfiguredOrigin(process.env.NAVHUB_SITE_URL)
   return configured ? assertPublicConfiguredOrigin(configured) : null
 }
+
+/**
+ * 页面/metadata 链专用安全版：configuredSiteOrigin() 在生产
+ * NAVHUB_SITE_URL 非公网时抛错（fail-loud，sitemap/feed 靠它收敛
+ * 503）。但根布局 generateMetadata 参与每条路由、详情页与分享图
+ * 也走这条链，裸调抛错 = 全站页面 500，与各处「缺 origin 降级
+ * 不输出 canonical/OG/JSON-LD」的既有承诺矛盾。这里捕获后回
+ * null 走既有降级；日志只记类别，不打印 env 原值（抛错信息含
+ * 配置的 origin 值）。sitemap/feed/robots 等需要 503 纪律的
+ * 路由不要用这个版本，继续用 configuredSiteOrigin()/siteOrigin()
+ * 并自行收敛（见 #1672）。
+ */
+export function tryConfiguredSiteOrigin(): string | null {
+  try {
+    return configuredSiteOrigin()
+  } catch {
+    console.error('NAVHUB_SITE_URL 非公网：页面 metadata 链降级为无 origin（不输出 canonical/OG/JSON-LD）')
+    return null
+  }
+}

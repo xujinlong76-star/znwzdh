@@ -154,7 +154,7 @@ describe("og:image 与 canonical 同源", () => {
       /const image = input\.imageUrl\s*\?[\s\S]*?: configuredImage\s*\?[\s\S]*?: \{[\s\S]*?url: DEFAULT_OG_IMAGE\.url/,
     );
     // 未配置 origin 时宁可不出图，也不把 localhost 烤进分享卡
-    expect(src).toContain("const shareImage = configuredSiteOrigin() ? image : null");
+    expect(src).toContain("const shareImage = tryConfiguredSiteOrigin() ? image : null");
     // og 与 twitter 必须同一张图：twitter 只写默认图会让两平台预览不一致
     expect(src).toContain("...(shareImage ? { images: [shareImage] } : {})");
     expect(src).toContain("...(shareImage ? { images: [{ url: shareImage.url, alt: shareImage.alt }] } : {})");

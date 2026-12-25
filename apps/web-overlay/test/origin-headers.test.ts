@@ -5,6 +5,7 @@ import {
   normalizeConfiguredOrigin,
   originFromHeaders,
   siteOrigin,
+  tryConfiguredSiteOrigin,
 } from '../src/lib/seo/origin'
 
 /**
@@ -290,6 +291,15 @@ describe('configuredSiteOrigin / siteOrigin 生产非公网守卫', () => {
   it('生产未配置时返回 null（不抛错，请求头兜底路径不变）', () => {
     stubProd('')
     expect(configuredSiteOrigin()).toBeNull()
+  })
+
+  it('tryConfiguredSiteOrigin 生产非公网降级 null 不抛错（页面链专用）', () => {
+    stubProd('http://localhost:3000')
+    expect(tryConfiguredSiteOrigin()).toBeNull()
+    stubProd('https://58q8.com')
+    expect(tryConfiguredSiteOrigin()).toBe('https://58q8.com')
+    stubProd('')
+    expect(tryConfiguredSiteOrigin()).toBeNull()
   })
 
   it('normalizeConfiguredOrigin 纯格式语义不变（守卫在调用层）', () => {

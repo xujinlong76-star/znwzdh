@@ -121,7 +121,7 @@ describe("缺 NAVHUB_SITE_URL 时不输出分享图", () => {
 describe("源码钉子", () => {
 
   it("根布局与工厂都按 origin 门控图片，不无条件输出", () => {
-    expect(overlayFile("src/lib/seo/metadata.ts")).toContain("configuredSiteOrigin() ? image : null");
+    expect(overlayFile("src/lib/seo/metadata.ts")).toContain("tryConfiguredSiteOrigin() ? image : null");
     expect(overlayFile("src/app/layout.tsx")).toMatch(/\.\.\.\(origin \? \{ images:/);
   });
 });

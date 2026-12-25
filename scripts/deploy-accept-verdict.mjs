@@ -30,14 +30,21 @@ export const VERDICT = {
   INCONCLUSIVE: 'INCONCLUSIVE',
 };
 
-// 完整页体积下限（与 deploy.yml 现行判据一致）；只在传输完整时作内容判据，
-// 截断时绝不拿它判坏。
+// 完整页体积下限：FULL_PAGE_MIN_BYTES 保留向后兼容（瘦身前口径）；
+// SLIM_COMPLETE_MIN_BYTES 用于单A/单7/单31 瘦身后的完整页判据（只要收完且含 </html>，
+// ≥50KB 即不误报截断警告，也不误回滚好版本）。
 export const FULL_PAGE_MIN_BYTES = 500000;
+export const SLIM_COMPLETE_MIN_BYTES = 50000;
 
 // 过载/网关类瞬时状态：不能证明版本坏。
 const TRANSIENT_HTTP = new Set([0, 408, 425, 429, 502, 503, 504]);
 
 const DEGRADED_BANNER_RE = /下方内容可能不完整|未取回最新数据|服务未启动或网络不可达/;
+
+/** 判断 HTML 是否真正以 </html> 结尾（区分 curl 静默截断）。 */
+export function hasCompleteHtmlClose(html) {
+  return typeof html === 'string' && /<\/html>\s*$/i.test(html);
+}
 
 /** 从已收到的首页正文（可能截断）提取完整页标记。 */
 export function extractHomeMarkers(html) {
@@ -46,8 +53,12 @@ export function extractHomeMarkers(html) {
     title: /<title>[^<]*58q8/i.test(s),
     // 180 是完整页分类徽标（非降级判据）；容忍标签包裹与千分位写法。
     categoryBadge: /(?:^|[>\s"'])180(?:[<·\s"']|$)/.test(s),
-    // 站点计数徽标 1293/1294 随收录数变化，两者都算完整页标记。
-    siteCount: /(?:^|[>\s"'])1,?29[34](?:[<·\s"']|$)/.test(s),
+    // 站点计数徽标：兼容历史 1293/1294 与动态收录数（如 1,649 / 1,792 站 / 收录：6,779）。
+    siteCount:
+      /(?:^|[>\s"'])1,?29[34](?:[<·\s"']|$)/.test(s) ||
+      /收录[：:\s]*[1-9],?\d{3}\b/.test(s) ||
+      /(?:^|[>\s"'])[1-9],?\d{3}\s*(?:站|个|条)/.test(s) ||
+      /data-site-count=["']?[1-9]\d{2,}/i.test(s),
     beian: /ICP备\d+号/.test(s),
     degradedBanner: DEGRADED_BANNER_RE.test(s),
   };
@@ -83,12 +94,15 @@ export function judgeDeployAccept(input) {
     elapsedMs,
     timeoutMs,
     transferComplete,
+    htmlClose,
     markers,
   } = input ?? {};
   const m = markers ?? {};
-  const complete =
+  const rawComplete =
     transferComplete ??
     (elapsedMs != null && timeoutMs != null ? elapsedMs < timeoutMs : false);
+  // 若调用方显式给出 htmlClose=false，即便 curl rc=0 也视为静默截断，防误放行/误回滚。
+  const complete = rawComplete && htmlClose !== false;
   const truncated = !complete;
 
   // 1) 确凿坏：降级横幅已在已收正文里出现，与传输是否收完无关。
@@ -128,11 +142,13 @@ export function judgeDeployAccept(input) {
   const contentProven = Boolean(m.title && (m.categoryBadge || m.siteCount));
   if (contentProven) {
     const warnings = [];
-    if (truncated || bytesReceived <= FULL_PAGE_MIN_BYTES) {
+    if (truncated) {
       warnings.push(
         `首页传输涓流/截断（已收 ${bytesReceived}B，耗时 ${elapsedMs ?? '?'}ms），` +
           '但版本 sha 与内容标记已验证，只警告不回滚',
       );
+    } else if (bytesReceived < SLIM_COMPLETE_MIN_BYTES) {
+      warnings.push(`首页传输完整但体积偏小（已收 ${bytesReceived}B < ${SLIM_COMPLETE_MIN_BYTES}B），建议复核内容`);
     } else if (timeoutMs != null && elapsedMs != null && elapsedMs > timeoutMs / 2) {
       warnings.push(`首页传输慢（耗时 ${elapsedMs}ms），只警告不回滚`);
     }
@@ -157,6 +173,105 @@ export function judgeDeployAccept(input) {
   return result(VERDICT.INCONCLUSIVE, [
     `首页截断（已收 ${bytesReceived}B）且内容标记未收齐，证据不足，重试且不回滚`,
   ]);
+}
+
+/**
+ * 六项功能探针分层判定（slug301 / sitemapIndex / robots / beian / subLinks / enJsonLd）。
+ * 瞬时状态（0/408/425/429/502/503/504）记 INCONCLUSIVE（不误回滚）；
+ * 确凿契约破坏（sitemap 500、slug 不 301、robots 缺 Sitemap、/en 缺 JSON-LD）记 VERSION_BAD。
+ */
+export function judgeFunctionalProbes(probes = {}) {
+  const passed = [];
+  const failed = [];
+  const inconclusive = [];
+  const warnings = [];
+  const record = (name, status, checkOk, badMsg) => {
+    if (status == null) return;
+    if (TRANSIENT_HTTP.has(status)) {
+      inconclusive.push(`${name}: HTTP ${status}（瞬时/超时）`);
+      return;
+    }
+    if (status !== 200 && name !== 'slug301') {
+      failed.push(`${name}: HTTP ${status}`);
+      return;
+    }
+    if (checkOk) passed.push(name);
+    else failed.push(`${name}: ${badMsg}`);
+  };
+
+  if (probes.slug301) {
+    const p = probes.slug301;
+    if (TRANSIENT_HTTP.has(p.status)) {
+      inconclusive.push(`slug301: HTTP ${p.status}`);
+    } else if (p.status !== 301) {
+      failed.push(`slug301: 期望 301，实得 HTTP ${p.status}`);
+    } else if (!/\/site\/[^/]+/.test(p.location ?? '') || p.location === p.selfUrl) {
+      failed.push(`slug301: Location 非规范 slug (${p.location ?? '<none>'})`);
+    } else if (p.targetStatus != null && TRANSIENT_HTTP.has(p.targetStatus)) {
+      inconclusive.push(`slug301 target: HTTP ${p.targetStatus}`);
+    } else if (p.targetStatus != null && p.targetStatus !== 200) {
+      failed.push(`slug301 target: HTTP ${p.targetStatus}`);
+    } else {
+      passed.push('slug301');
+    }
+  }
+  if (probes.sitemapIndex) {
+    const body = String(probes.sitemapIndex.body ?? '');
+    record(
+      'sitemapIndex',
+      probes.sitemapIndex.status,
+      /<(?:sitemapindex|urlset)\b/i.test(body),
+      '响应缺 <sitemapindex>/<urlset>',
+    );
+  }
+  if (probes.robots) {
+    const body = String(probes.robots.body ?? '');
+    record(
+      'robots',
+      probes.robots.status,
+      /user-agent:/i.test(body) && /sitemap:/i.test(body),
+      '缺少 User-agent 或 Sitemap 指令',
+    );
+  }
+  if (probes.beian) {
+    if (probes.beian.present) passed.push('beian');
+    else if (probes.beian.complete) warnings.push('完整首页未检出 ICP 备案号（如环境未配可忽略）');
+    else warnings.push('截断前缀未检出 ICP 备案号（不判坏）');
+  }
+  if (probes.subLinks) {
+    const body = String(probes.subLinks.body ?? '');
+    record(
+      'subLinks',
+      probes.subLinks.status,
+      /data-sub-links|旗下产品与服务|官网子站与快捷入口/.test(body),
+      '详情页未检出子站快捷入口区块',
+    );
+  }
+  if (probes.enJsonLd) {
+    const body = String(probes.enJsonLd.body ?? '');
+    record(
+      'enJsonLd',
+      probes.enJsonLd.status,
+      /application\/ld\+json/i.test(body),
+      '/en 响应缺 JSON-LD',
+    );
+  }
+
+  const verdict =
+    failed.length > 0
+      ? VERDICT.VERSION_BAD
+      : inconclusive.length > 0
+        ? VERDICT.INCONCLUSIVE
+        : VERDICT.VERIFIED_VERSION;
+  return {
+    verdict,
+    rollback: verdict === VERDICT.VERSION_BAD,
+    retry: verdict === VERDICT.INCONCLUSIVE,
+    passed,
+    failed,
+    inconclusive,
+    warnings,
+  };
 }
 
 // ---- CLI（deploy.yml 接线用）----
@@ -190,6 +305,7 @@ function main(argv) {
     elapsedMs: num(args['elapsed-ms']),
     timeoutMs: num(args['timeout-ms']),
     transferComplete: args.transferComplete,
+    htmlClose: args['body-file'] ? hasCompleteHtmlClose(body) : undefined,
     markers: extractHomeMarkers(body),
   });
   console.log(JSON.stringify(verdict));

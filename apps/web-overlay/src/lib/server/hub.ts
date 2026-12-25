@@ -255,6 +255,38 @@ export async function hubGetProbe<T>(
 }
 
 /**
+ * hubGetProbe + failed 自动重试一次（详情 SSR 壳化修复，2026-12-26）。
+ *
+ * 病灶：详情页探针单次尝试、无超时界定——中枢瞬时 429/5xx/慢即判 failed，
+ * 页面降级成骨架壳 + noindex，且失败结果被上层 'use cache' 缓存放大
+ * （见 site/[id]/page.tsx 的 loadSiteProbe 分档）。重试一次把瞬时抖动
+ * 吸收在服务端；两次都 failed 才降级（有界，不放大中枢压力：失败时
+ * 多打一枪、间隔 retryDelayMs，与 hubGetWithRetry 同口径）。
+ *
+ * 只重试 failed：miss 是 API 确认 404，重试只会多打一枪且可能把真 404
+ * 拖成 failed 壳，绝不重试；ok 直接回。
+ *
+ * 超时口径透传 hubGetProbe：revalidate>0 时 race 界定等待、不给 fetch
+ * 加信号（Cache Components 可缓存性不受损）。首败若是 race 超时且底层
+ * 孤儿未结算，重试按单飞口径复用同一在途请求、不新发 fetch，总等待
+ * 有界（≤2×timeoutMs+retryDelayMs）；首败已结算（429/5xx）时登记已清，
+ * 重试真新发。失败响应是否进 Data Cache 未实测（与 hubGetWithRetry
+ * 同一疑点，隔离栈/CI 复核项），不因此改实时读——'use cache' 内
+ * revalidate=0 会被 Cache Components 判运行时数据。
+ */
+export async function hubGetProbeWithRetry<T>(
+  path: string,
+  revalidate = 0,
+  timeoutMs = 0,
+  retryDelayMs = 250,
+): Promise<HubProbe<T>> {
+  const first = await hubGetProbe<T>(path, revalidate, timeoutMs)
+  if (first.status !== 'failed') return first
+  if (retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
+  return hubGetProbe<T>(path, revalidate, timeoutMs)
+}
+
+/**
  * 会话吊销核对已拆到 `./hub-session-check`（edge 安全版）。
  *
  * 原因：本模块经 `@/lib/ssrf-guard` 静态 import 了 node:dns/promises、node:http、

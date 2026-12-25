@@ -148,12 +148,12 @@ describe('短描述治理入口', () => {
     expect(page).toContain('categoryNameOf(categories, site.categoryId)')
     // 2026-10-24：分类表与站点详情并发取（分类表只用于后缀，串行等于在缓存刚过期
     // 的那一刻给每个详情页快照多压一个往返）。
-    // 2026-12-06 #466：元数据取数包进 'use cache' 的 loadSiteMetadataData，
-    // 站点详情改走 hubGet Data Cache 读（300s），不再用 loadSite 探针；并发口径不变。
+    // 2026-12-06 #466：元数据取数包进 'use cache' 的 loadSiteMetadataData；并发口径不变。
+    // 2026-12-26 详情 SSR 壳化修复：元数据站点读改与正文共享 loadSiteProbe
+    // （同源同键，failed 5s 短档），不再独立 hubGetWithRetry 300s 取数，
+    // 断言随新行为更新；分类表/decision 并发口径不变。
     expect(page).toContain("await loadSiteMetadataData(safeId)")
-    // 2026-12-24 存量漂移修正：元数据取数已改 hubGetWithRetry（重试一次再
-    // 降级），守卫正则同步放宽函数名，并发口径不变。
-    expect(page).toMatch(/Promise\.all\(\[(?:\s|\/\/[^\n]*\n)*hubGet(?:WithRetry)?<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
+    expect(page).toMatch(/Promise\.all\(\[(?:\s|\/\/[^\n]*\n)*loadSiteProbe\(safeId\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
     expect(page).not.toMatch(/loadSiteCategoryName/)
     expect(page).toContain('const title = clampMetaTitle(')
     expect(page).toContain("`${site.title} · ${categoryName ?? '站点详情'}`")

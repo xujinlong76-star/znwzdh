@@ -34,13 +34,15 @@ function overlayFile(rel: string): string {
 }
 
 describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", () => {
-  it("page 是服务端组件：含 hubGetProbe 存在性探针（/api/sites/:id，带 60s 缓存）", () => {
+  it("page 是服务端组件：含 hubGetProbeWithRetry 存在性探针（/api/sites/:id，带 60s 缓存 + 4s 界定）", () => {
     const src = overlayFile("src/app/site/[id]/page.tsx");
     expect(src).not.toMatch(/^\s*['"]use client['"]/m);
-    expect(src).toContain("import { hubGetProbe } from '@/lib/server/hub'");
+    expect(src).toContain("import { hubGetProbeWithRetry } from '@/lib/server/hub'");
     // #496：探针 revalidate 0→60（'use cache' 内探针 fetch 必须进 Data Cache，
-    // 否则整页永不进 ISR 缓存）；60s 与 loadSite 外层 cacheLife 一致。
-    expect(src).toMatch(/hubGetProbe(?:<[^>]+>)?\(\s*['"]\/api\/sites\/['"]\s*\+\s*encodeURIComponent\(safeId\)\s*,\s*60\s*\)/);
+    // 否则整页永不进 ISR 缓存）；60s 与 ok/miss 档 cacheLife 一致。
+    // 2026-12-26 详情 SSR 壳化修复：改 hubGetProbeWithRetry（failed 重试
+    // 一次、miss 不重试）+ timeoutMs=4000，断言随新行为更新。
+    expect(src).toMatch(/hubGetProbeWithRetry(?:<[^>]+>)?\(\s*['"]\/api\/sites\/['"]\s*\+\s*encodeURIComponent\(safeId\)\s*,\s*60\s*,\s*4000\s*\)/);
   });
 
   it("只有 'miss'（中枢确认 404）才 notFound()，'failed' 降级渲染不误伤", () => {

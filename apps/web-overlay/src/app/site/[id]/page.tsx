@@ -7,9 +7,9 @@ import { notFound, permanentRedirect } from 'next/navigation'
 // 打回 PPR resume 流式壳，静态壳先刷 200）。
 export const instant = false
 import { cacheLife, cacheTag } from 'next/cache'
-import { hubGetProbe } from '@/lib/server/hub'
+import { hubGetProbeWithRetry } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { hubGet, hubGetWithRetry } from '@/lib/server/hub'
+import { hubGet } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
@@ -91,26 +91,48 @@ export async function generateStaticParams() {
 const RELATED_LIMIT = 6
 
 /**
- * 取单个站点详情（60s 缓存），附带安全解码后的 id。
+ * 正文与元数据共享的站点探针（'use cache' 一档，同源同键同结果）。
  *
- * @param id 路由 id
- * @returns 安全 id 与中枢探测结果（ok/miss/failed）
+ * 详情 SSR 壳化修复（2026-12-26）：此前正文探针无超时、无重试，failed
+ * 结果与成功同等缓存 60s，元数据另走 300s 独立取数——一次中枢抖动
+ * （429/慢/5xx）即把详情页刷成骨架壳 + noindex 并滞留分钟级，标题与
+ * 正文还可能一成一败。现在：探针 4s race 界定（与 detail-gate 闸探针
+ * 同口径）+ failed 重试一次；cacheLife 按结果分档（条件调用为 Next
+ * 官方支持形态，首页 homeCacheLife 先例）——ok/miss 维持 30/60/600，
+ * failed 短命 5/5/30，API 恢复后至多约 5s 触发再生，不把一次抖动
+ * 放大成一片壳。元数据改读同一探针（见 loadSiteMetadataData），
+ * 标题与正文同成同败。
  */
-async function loadSite(id: string) {
+async function loadSiteProbe(safeId: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const safeId = safeDecodeParam(id)
-  if (!safeId) return { safeId, probe: { status: 'failed' as const } }
   // revalidate 必须 >0：与 loadPluginDetailCached 同款——'use cache' 内探针 fetch
   // 不进 Data Cache 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存
-  // （线上抽查 no-store）。60s 与外层 cacheLife 一致。
-  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
+  // （线上抽查 no-store）。60s 与 ok/miss 档 cacheLife 一致；timeoutMs=4000
+  // 只界定 race 等待、不给 fetch 加信号，可缓存性不受损。
+  const probe = await hubGetProbeWithRetry<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60, 4000)
+  if (probe.status === 'failed') cacheLife({ stale: 5, revalidate: 5, expire: 30 })
+  else cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
   // 和「缺 NAVHUB_SITE_URL 时读 headers()」是同一个失败形态，比坏快照更糟
   // （降级壳至少是 200，且带 noindex，见 generateMetadata 的 failed 分支）。
+  return probe
+}
+
+/**
+ * 取单个站点详情（共享探针缓存，ok/miss 60s、failed 5s），附带安全解码后的 id。
+ *
+ * @param id 路由 id
+ * @returns 安全 id 与中枢探测结果（ok/miss/failed）
+ */
+async function loadSite(id: string) {
+  const safeId = safeDecodeParam(id)
+  if (!safeId) return { safeId, probe: { status: 'failed' as const } }
+  // 自身不套 'use cache'：外层无条件 60s 会盖掉 loadSiteProbe 的
+  // failed 5s 短档，壳化滞留原样回来。缓存只留共享探针一层。
+  const probe = await loadSiteProbe(safeId)
   return { safeId, probe }
 }
 
@@ -279,20 +301,28 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
  * __cc-prerender__ 校验里不能直接碰未缓存取数——哪怕底层是 Data Cache
  * fetch，隔着普通 async 函数也会被判运行时数据（构建实测退出）。
  * 与 loadCurrentYear/readSiteSettings 同口径：把整段取数包进 'use cache'，
- * 元数据链只 await 缓存函数。300s 与正文 similar 读同档，分类表 3600s
- * 在缓存键内由各自的 Data Cache 条目承担。
+ * 元数据链只 await 缓存函数。站点读与正文共享 loadSiteProbe（同源
+ * 同档，failed 5s 短命），分类表 3600s 在缓存键内由各自的 Data
+ * Cache 条目承担。
  */
 async function loadSiteMetadataData(safeId: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
-  const [site, categories, decision] = await Promise.all([
-    // 全测实证：元数据取数单次失败即泛化标题「站点详情」而正文正常；重试一次再降级。
-    hubGetWithRetry<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
+  const [probe, categories, decision] = await Promise.all([
+    // 与正文同源同键：同一共享探针（4s 界定 + failed 重试一次），
+    // 标题与正文同成同败，不再两路独立取数一成一败。
+    loadSiteProbe(safeId),
     loadCategories(3600),
     // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
     loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
   ])
+  const site = probe.status === 'ok' ? probe.data : null
+  // 外层档位随探针成败走：failed 必须 ≤5s（红线），否则外层长档盖掉
+  // 内层 5s、noindex 壳滞留分钟级；ok/miss 与正文一致 60s（此前 300s，
+  // categories/decision 各有 Data Cache 长档，外层 60s 只决定组合快照
+  // 刷新，不增加中枢压力）。
+  if (probe.status === 'failed') cacheLife({ stale: 5, revalidate: 5, expire: 30 })
+  else cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   return { site, categories, decision }
 }
 
@@ -306,12 +336,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params
   const safeId = safeDecodeParam(id)
   if (!safeId) notFound()
-  // 元数据专用读（与页面体的 loadSite 分工）：
-  // loadSite 的 'use cache' + 探针（revalidate=0）组合在 Cache Components 的
-  // __cc-prerender__ 校验里被判为「generateMetadata 里有未缓存/运行时数据」，
-  // 整条构建退出（docker/E2E/分片 build 步实测）。元数据只需要标题级字段，
-  // 改走 hubGet 的 Data Cache 读（300s，与同页 similar 读同档）；miss 与
-  // failed 在元数据层同形（都拿不到站点名），统一走下面的降级分支——
+  // 元数据取数只 await 'use cache' 函数（loadSiteMetadataData，内含与
+  // 正文共享的 loadSiteProbe）：generateMetadata 在 Cache Components 的
+  // __cc-prerender__ 校验里不能直接碰未缓存取数（构建实测退出）。
+  // miss 与 failed 在元数据层同形（都拿不到站点名），统一走下面的降级分支——
   // 真 404 的状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面体
   // 探针判定 notFound() 只作闸放行后的兜底。
   // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，

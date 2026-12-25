@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { hubGetProbe } from '@/lib/server/hub'
+import { hubGetProbeWithRetry } from '@/lib/server/hub'
 import { categoryUrlKey } from '@/lib/seo/category-url'
 import { OG_IMAGE_CONTENT_TYPE, OG_IMAGE_SIZE, ogAscii, ogBestLabel, ogHost, ogSlugLabel } from '@/lib/seo/og-text'
 import { ogBrandLabel, ogShareCard } from '@/lib/seo/og-card'
@@ -23,7 +23,8 @@ export const alt = '58q8站点分享卡片'
 
 // 取站点详情拼 OG 卡片数据：站点 + 所属分类标签。
 async function loadCardData(id: string) {
-  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(id), 60)
+  // 与详情页正文同口径：4s race 界定 + failed 重试一次，瞬时抖动不直接出通用卡。
+  const probe = await hubGetProbeWithRetry<HubSite>('/api/sites/' + encodeURIComponent(id), 60, 4000)
   if (probe.status !== 'ok') return null
   const site = probe.data
   const categoryId = (site.categoryId ?? '').trim()

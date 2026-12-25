@@ -35,11 +35,13 @@ describe("站点详情性能", () => {
     // fetch 级 TTL 承担；未缓存段在请求时流式补齐。
     const page = overlayFile("src/app/site/[id]/page.tsx");
     expect(page).not.toContain("export const revalidate");
-    expect(page).toContain("hubGetProbe<HubSite>('/api/sites/'");
+    expect(page).toContain("hubGetProbeWithRetry<HubSite>('/api/sites/'");
     // #496：探针 revalidate 0→60——'use cache' 内探针 fetch 不进 Data Cache
     // 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存（线上抽查 no-store）。
-    // 60s 与外层 cacheLife 一致。
-    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*60\)/);
+    // 60s 与 ok/miss 档 cacheLife 一致。
+    // 2026-12-26 详情 SSR 壳化修复：探针改 hubGetProbeWithRetry 并加
+    // timeoutMs=4000 race 界定，断言随新行为更新（60s 档不变、界定新增）。
+    expect(page).toMatch(/encodeURIComponent\(safeId\),\s*60,\s*4000\)/);
   });
 
   it("动态段提供非空 generateStaticParams（Cache Components 下空数组报错）", () => {

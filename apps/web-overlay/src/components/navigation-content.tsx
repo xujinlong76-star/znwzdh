@@ -48,7 +48,7 @@ import {
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
-  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
+  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, TaskIntelBar,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
@@ -2114,6 +2114,9 @@ export function NavigationContent({
               tagline={homeControl.basic.tagline || siteData.basic.description || 'AI 原生智能网址导航与研发效率中枢'}
             />
           )}
+
+          {/* A1 任务智能 2.0：最小懒加载接入点（与 feat/home-capsule-1225@d206e479 仅此处相邻） */}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? <TaskIntelBar /> : null}
 
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
               点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}

@@ -96,6 +96,8 @@ export const SiteDecisionResponse = z.looseObject({
     checks: z.number().int(),
     okRate: z.number().nullable(),
     trend: z.enum(["stable", "flaky", "down"]).nullable(),
+    freshness: z.enum(["fresh", "stale", "unchecked"]).optional(),
+    checkedAgeMs: z.number().nullable().optional(),
   }),
   screenshotKey: z.string().nullable(),
   visitCount: z.number().int(),
@@ -123,6 +125,8 @@ export const SiteCardSignal = z.looseObject({
     checks: z.number().int(),
     okRate: z.number().nullable(),
     trend: z.enum(["stable", "flaky", "down"]).nullable(),
+    freshness: z.enum(["fresh", "stale", "unchecked"]).optional(),
+    checkedAgeMs: z.number().nullable().optional(),
   }),
 });
 

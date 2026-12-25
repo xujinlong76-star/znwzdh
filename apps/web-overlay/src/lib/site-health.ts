@@ -33,6 +33,42 @@ interface SiteHealthLike {
   httpStatus?: number | null
   latencyMs?: number | null
   lastCheckedAt?: number | null
+  /** 服务端新鲜度分级（7 天 SLA）；旧响应/seed 可能缺失，缺失按 lastCheckedAt+now 自算 */
+  freshness?: HealthFreshness
+  checkedAgeMs?: number | null
+}
+
+export type HealthFreshness = 'fresh' | 'stale' | 'unchecked'
+
+/**
+ * 可用性巡检新鲜度 SLA：超过 7 天未巡检降级 stale。与 api
+ * HEALTH_FRESHNESS_SLA_MS（apps/api/src/site-decision.ts）及 dead-link
+ * CARRYOVER_FRESH_MS 三方同值，源读守卫见 site-health-state.test.ts；
+ * web 不能 import @navhub/core，故在此内联常量。
+ */
+export const HEALTH_FRESHNESS_SLA_MS = 7 * 24 * 60 * 60 * 1000
+
+/** 新鲜度分级（纯函数，与 api healthFreshnessOf 同边界）：未巡检=unchecked，
+ * 恰 7 天=fresh、7 天+1ms=stale，未来时刻 age 钳 0=fresh。 */
+export function healthFreshnessOf(
+  lastCheckedAt: number | null | undefined,
+  now: number = Date.now(),
+): { freshness: HealthFreshness; checkedAgeMs: number | null } {
+  if (lastCheckedAt == null) return { freshness: 'unchecked', checkedAgeMs: null }
+  const checkedAgeMs = Math.max(0, now - lastCheckedAt)
+  return {
+    freshness: checkedAgeMs <= HEALTH_FRESHNESS_SLA_MS ? 'fresh' : 'stale',
+    checkedAgeMs,
+  }
+}
+
+/** 新鲜度解析单一口径：契约 freshness 字段优先，缺失按 lastCheckedAt+now 自算。 */
+export function resolveHealthFreshness(
+  health: { freshness?: HealthFreshness; lastCheckedAt?: number | null } | null | undefined,
+  now: number = Date.now(),
+): HealthFreshness {
+  if (health?.freshness) return health.freshness
+  return healthFreshnessOf(health?.lastCheckedAt, now).freshness
 }
 
 /**
@@ -73,6 +109,9 @@ export interface SiteHealthState {
   tone: 'ok' | 'warn' | 'error'
   label: string
   latencyMs: number | null
+  /** 巡检已过期（超 7 天 SLA）且曾可访问：state 保持 accessible、tone warn，
+   * 不进「只看失效」、不上主卡片（方案A，线226 定版）。 */
+  stale?: boolean
 }
 
 interface SiteHealthBadge {
@@ -125,7 +164,10 @@ function accessibleLabel(latencyMs: number | null): string {
  * @param health 巡检数据（状态码、连续失败数、内容审计状态与延迟）；无数据返回 null
  * @returns 健康档位（状态、语气、展示文案与延迟）；无巡检记录返回 null
  */
-export function siteHealthState(health: SiteHealthInput | null | undefined): SiteHealthState | null {
+export function siteHealthState(
+  health: SiteHealthInput | null | undefined,
+  now: number = Date.now(),
+): SiteHealthState | null {
   if (!health || !health.lastCheckedAt) return null
   const latencyMs = health.latencyMs ?? null
   // 无计数时按单次失败计：拿不出“连续两次”的证据，就永不直升已失效。
@@ -186,6 +228,12 @@ export function siteHealthState(health: SiteHealthInput | null | undefined): Sit
   // HEALTHY 与 ok === false 同时出现时以连通性为准，上面分支已处理，
   // 所以这里只认 ok === true——没有肯定事实就不报可访问。
   if (health.ok === true) {
+    // 新鲜度降级只作用于可访问档：巡检超 7 天 SLA 的「曾可访问」不再报绿，
+    // state 保持 accessible（不冒充失效），tone warn + stale 标记。
+    // dead/suspect/anomaly 等失效侧分支在上方已返回，超 SLA 零翻转（红线）。
+    if (resolveHealthFreshness(health, now) === 'stale') {
+      return { state: 'accessible', tone: 'warn', label: '巡检已过期 · 曾可访问', latencyMs, stale: true }
+    }
     return { state: 'accessible', tone: 'ok', label: accessibleLabel(latencyMs), latencyMs }
   }
 
@@ -198,8 +246,11 @@ export function siteHealthState(health: SiteHealthInput | null | undefined): Sit
  * `siteHealthBadge()` 保持不动的兼容薄壳：内部改调 `siteHealthState()`，
  * 再取 tone/label/latencyMs。现有调用方（详情页、速览弹窗）不受影响。
  */
-export function siteHealthBadge(health: SiteHealthInput | null | undefined): SiteHealthBadge | null {
-  const state = siteHealthState(health)
+export function siteHealthBadge(
+  health: SiteHealthInput | null | undefined,
+  now: number = Date.now(),
+): SiteHealthBadge | null {
+  const state = siteHealthState(health, now)
   if (!state) return null
   return { tone: state.tone, label: state.label, latencyMs: state.latencyMs }
 }
@@ -218,7 +269,8 @@ export function isBotBlockStatus(httpStatus: number | null | undefined): boolean
  * 包括疑似档与检测异常；未巡检（null）无事实可筛，不进筛选结果。
  */
 export function isFailingHealthState(state: SiteHealthState | null | undefined): boolean {
-  return state != null && state.tone !== 'ok'
+  // stale「曾可访问」tone 为 warn 但不是失效，不进「只看失效」筛选。
+  return state != null && !state.stale && state.tone !== 'ok'
 }
 
 /**
@@ -237,6 +289,7 @@ export function isFailingHealthState(state: SiteHealthState | null | undefined):
  */
 export function showHealthBadgeOnCard(state: SiteHealthState | null | undefined): boolean {
   if (!state) return false
+  if (state.stale) return false
   if (state.state === 'anomaly') return false
   if (state.state === 'accessible' && state.latencyMs != null && state.latencyMs > LATENCY_SLOW_MS) return false
   return true

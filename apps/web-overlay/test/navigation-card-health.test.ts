@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,6 +73,10 @@ afterAll(() => {
 });
 
 const CHECKED = Date.UTC(2026, 10, 19, 8, 0, 0);
+// fixture 口径变更（线248 提交2，非放宽）：固定系统时刻为巡检后 1 分钟（fresh），
+// 保原卡面徽标断言；stale 卡面无绿见 site-health-state/site-signals 新用例。
+beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(CHECKED + 60_000); });
+afterAll(() => { vi.useRealTimers(); });
 
 /**
  * 测试用 health：NavigationSubItem['health'] 声明里还没有 audit 字段

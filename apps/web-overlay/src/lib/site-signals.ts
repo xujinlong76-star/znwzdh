@@ -15,6 +15,7 @@ import { anonHeaders, hubUrl } from './navhub-api/core';
 import { getAnonId } from './identity'
 import type { SiteDecisionBatchResponse } from './rest-contracts.generated'
 import { clampRank, rankPercentile } from './site-counts'
+import { resolveHealthFreshness } from './site-health'
 
 export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string]
 
@@ -167,8 +168,16 @@ export function healthLayerDisplay(
  */
 export function signalHealthDisplay(
   health: SiteCardSignal['health'],
+  now: number = Date.now(),
 ): SignalHealthDisplay | null {
   if (health.ok === null) return null
+  // 新鲜度降级（线226 D4）：stale 必须在 trend 判断之前——含 seed 形
+  // （checks:0/trend:null）与 stale+down/flaky，统一「巡检已过期」warn，
+  // 不报绿「稳定可达/可访问」；unchecked+ok 无巡检事实，不渲染。
+  // freshness 取契约字段，缺失按 lastCheckedAt+now 自算（与详情同口径）。
+  const freshness = resolveHealthFreshness(health, now)
+  if (freshness === 'unchecked') return null
+  if (freshness === 'stale') return { label: '巡检已过期', tone: 'warn' }
   // 并集口径（A-11 × 健康口径统一）：最新一次结果为准——最新成功+历史差
   // 报「历史可达率低 · 最近已恢复」（不是持续不可达）；最新失败+历史稳
   // 报「最近一次异常」（不是稳定可达）。

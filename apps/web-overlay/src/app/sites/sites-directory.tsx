@@ -17,6 +17,7 @@ import type { SearchableSite } from '@/components/sites-directory-filterable-gri
 import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
 import { rankPercentile } from '@/lib/site-counts'
 import type { SiteCardSignal } from '@/lib/site-signals'
+import { healthFreshnessOf } from '@/lib/site-health'
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
@@ -70,6 +71,9 @@ function projectSearchableSites(all: HubSite[]): SearchableSite[] {
  */
 function directorySignals(items: HubSite[], all: HubSite[]): Record<string, SiteCardSignal> {
   const ranks = computeCategoryRanks(all)
+  // seed 首帧新鲜度与批量端点同口径（SSR 时刻算）：stale seed 首帧不显绿，
+  // 客户端批量取数回来后以服务端 freshness 为准。
+  const now = Date.now()
   const out: Record<string, SiteCardSignal> = {}
   for (const site of items) {
     const pricingValue = (site.facets?.pricing?.[0] ?? '').trim().toLowerCase()
@@ -92,6 +96,7 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
         checks: 0,
         okRate: null,
         trend: null,
+        ...healthFreshnessOf(lastCheckedAt, now),
       },
     })
   }

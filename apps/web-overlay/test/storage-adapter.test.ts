@@ -549,3 +549,94 @@ describe("Data Cache 读有界等待（中枢黑洞不绑架首页 TTFB）", () 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("响应体读取有界等待（头回了、体流停滞不无限挂）", () => {
+  /** 响应头立即到达、体流按给定实现走的假 Response */
+  function stalledBodyResponse(text: () => Promise<string>) {
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    const res = {
+      ok: true,
+      status: 200,
+      text,
+      body: { cancel },
+    } as unknown as Response;
+    return { res, cancel };
+  }
+
+  it("text() 永不结算时按 timeoutMs 抛连接级错误、跳闸并取消体流", async () => {
+    const { warn } = spyConsole();
+    const { res, cancel } = stalledBodyResponse(() => new Promise<string>(() => {}));
+    const fetchImpl = vi.fn().mockResolvedValue(res);
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      timeoutMs: 20,
+    });
+
+    await expect(adapter.read("site.json")).rejects.toMatchObject({
+      name: "StorageError",
+      unreachable: true,
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // 已跳闸：冷静期内第二次读快速失败、不再发连接（停滞不复位熔断）。
+    await expect(adapter.read("site.json")).rejects.toMatchObject({ unreachable: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("超时是头+体的总预算：头耗掉大半后，体再慢即超时（不叠加第二份预算）", async () => {
+    spyConsole();
+    const { res } = stalledBodyResponse(
+      () => new Promise<string>((resolve) => setTimeout(() => resolve('{"ok":true}'), 30)),
+    );
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(
+        () => new Promise<Response>((resolve) => setTimeout(() => resolve(res), 30)),
+      );
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      timeoutMs: 40,
+    });
+
+    // 头 30ms + 体 30ms：各自都小于 40ms，合计 60ms 超总预算。
+    await expect(adapter.read("site.json")).rejects.toMatchObject({ unreachable: true });
+  });
+
+  it("体慢但未超总预算时照常成功", async () => {
+    const { warn } = spyConsole();
+    const { res } = stalledBodyResponse(
+      () => new Promise<string>((resolve) => setTimeout(() => resolve('{"ok":true}'), 5)),
+    );
+    const fetchImpl = vi.fn().mockResolvedValue(res);
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      timeoutMs: 100,
+    });
+
+    await expect(adapter.read("site.json")).resolves.toEqual({ ok: true });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("读体抛错（非超时）仍是中枢活着但出错：unreachable=false、不跳闸", async () => {
+    const { warn } = spyConsole();
+    const { res } = stalledBodyResponse(() => Promise.reject(new Error("stream reset")));
+    const fetchImpl = vi.fn().mockResolvedValue(res);
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      timeoutMs: 100,
+    });
+
+    await expect(adapter.read("site.json")).rejects.toMatchObject({
+      name: "StorageError",
+      unreachable: false,
+    });
+    await expect(adapter.read("site.json")).rejects.toThrow(/读取中枢响应体失败/);
+    // 两次都真发了请求：非超时读体错误不触发熔断。
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

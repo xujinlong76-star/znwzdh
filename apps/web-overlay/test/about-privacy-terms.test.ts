@@ -39,10 +39,19 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain("不展示中位价等类目统计");
   });
 
-  it("隐私页：账号/收藏加密/本机数据/遥测口径", () => {
+  it("隐私页：普通收藏明文同步按账号隔离、E2EE 仅金库域（防假加密句回归）", () => {
     const html = renderToString(createElement(PrivacyPage));
     expect(html).toContain("隐私政策");
-    expect(html).toContain("端到端加密");
+    // 正向：与实现一致的事实句（adapter 明文组 ops、store 明文落表、按 user_id 隔离）
+    expect(html).toContain("明文字段");
+    expect(html).toContain("按账号隔离");
+    expect(html).toContain("普通收藏同步不采用端到端加密");
+    expect(html).toContain("云端回收站");
+    expect(html).toContain("90 天");
+    // 负向：历史假承诺不得回归（订正前页面必红）。钉普通收藏假句原句而非
+    // 「服务端只保存密文」——后者是金库域合法表述（client 支隐私页已用），钉它会假红。
+    expect(html).not.toContain("收藏采用端到端加密");
+    expect(html).not.toContain("收藏内容在你的设备上加密后才上传");
     expect(html).toContain("localStorage");
     expect(html).toContain("遥测开关");
   });

@@ -7,7 +7,7 @@ import { GlobalTopBar } from '@/components/global-top-bar'
 // 隐私政策页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
 export async function generateMetadata(): Promise<Metadata> {
   const title = '隐私政策'
-  const description = '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。'
+  const description = '账号、收藏同步与清除、本机数据、搜索与遥测、Cookie 与第三方链接说明。'
   return {
     title,
     description,
@@ -21,8 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * 隐私政策页：只写能从代码核实的数据处理事实（账号字段、收藏 E2EE、
- * 成长档案仅本机、设置页遥测开关），不编造法律承诺。
+ * 隐私政策页：只写能从代码核实的数据处理事实（账号字段、普通收藏明文同步
+ * 按账号隔离、E2EE 仅金库域、云端回收站 90 天、成长档案仅本机、
+ * 设置页遥测开关），不编造法律承诺。
  * 法律口径定稿前须站长过目（2026-12-12 手机端实测发现本站无此页后补建）。
  */
 export default function PrivacyPage() {
@@ -42,8 +43,17 @@ export default function PrivacyPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-foreground">收藏与同步</h2>
             <p>
-              登录后云端同步的收藏采用端到端加密（E2EE）：收藏内容在你的设备上加密后才上传，
-              服务端只保存密文。
+              未登录时，收藏只保存在你本机浏览器中。登录后，普通收藏（站点、文件夹、
+              备注与标签等）会以明文字段同步并保存在服务端，以便在你的不同设备间显示；
+              收藏数据按账号隔离。普通收藏同步不采用端到端加密；端到端加密仅适用于
+              加密金库中的数据，不适用于普通收藏。
+            </p>
+          </section>
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-foreground">删除收藏</h2>
+            <p>
+              删除或清空登录账号的收藏后，条目进入云端回收站，90 天内可逐条恢复，
+              期满后删除。注销账号会删除该账号的数据。
             </p>
           </section>
           <section className="space-y-2">

@@ -106,4 +106,11 @@ describe("about / privacy / terms 三页 SEO 元数据", () => {
     expect(loose.twitter?.description).toBeTruthy();
     expect(asArray(loose.twitter?.images).length).toBeGreaterThan(0);
   });
+
+  it("/privacy description 不宣称收藏加密（分享卡与正文同口径）", async () => {
+    const mod = await import("../src/app/privacy/page");
+    const md = await mod.generateMetadata();
+    expect(md.description).toContain("收藏同步");
+    expect(md.description).not.toContain("收藏加密");
+  });
 });

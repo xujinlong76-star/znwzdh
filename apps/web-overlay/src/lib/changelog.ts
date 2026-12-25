@@ -195,11 +195,31 @@ export function classifyCommitLang(title: string): 'zh' | 'en' {
  * @param lang 语言筛选：'all' 全部 | 'zh' 只看中文 | 'en' 只看英文
  * @returns 同结构的新 day（commits 已过滤，count 同步改写）
  */
+function addGroupCount(counts: Record<ChangelogGroup, number>, g: ChangelogGroup, delta: number): void {
+  switch (g) {
+    case 'feat':
+      counts.feat += delta
+      break
+    case 'fix':
+      counts.fix += delta
+      break
+    case 'perf':
+      counts.perf += delta
+      break
+    case 'security':
+      counts.security += delta
+      break
+    case 'other':
+      counts.other += delta
+      break
+  }
+}
+
 export function filterDayByLang(day: ChangelogDay, lang: ChangelogLang): ChangelogDay {
   if (lang === 'all') return day
   const commits = day.commits.filter((c) => classifyCommitLang(c.t) === lang)
-  const counts = { ...day.counts }
-  for (const g of GROUP_ORDER) counts[g] = commits.filter((c) => c.g === g).length
+  const counts: Record<ChangelogGroup, number> = { feat: 0, fix: 0, perf: 0, security: 0, other: 0 }
+  for (const c of commits) addGroupCount(counts, c.g, 1)
   return { ...day, commits, count: commits.length, counts }
 }
 
@@ -237,7 +257,7 @@ export function summarizeReleases(file: ChangelogFile): ChangelogReleaseSummary[
       let summary: string | null = null
       for (const day of matchedDays) {
         totalCommits += day.count
-        for (const g of GROUP_ORDER) counts[g] += day.counts[g] ?? 0
+        for (const g of GROUP_ORDER) addGroupCount(counts, g, day.counts[g] ?? 0)
         if (!summary && day.summary) summary = day.summary
       }
       return {
@@ -289,7 +309,7 @@ export function filterDayByGroupAndQuery(
     return daySummaryHit || c.t.toLowerCase().includes(qLower) || c.s.toLowerCase().includes(qLower)
   })
   const counts: Record<ChangelogGroup, number> = { feat: 0, fix: 0, perf: 0, security: 0, other: 0 }
-  for (const c of commits) counts[c.g] += 1
+  for (const c of commits) addGroupCount(counts, c.g, 1)
   return { ...day, commits, count: commits.length, counts }
 }
 
@@ -370,7 +390,7 @@ export function paginateChangelogDays(
     const from = Math.max(0, start - dayStart)
     const commits = day.commits.slice(from, from + (end - Math.max(start, dayStart)))
     const counts: Record<ChangelogGroup, number> = { feat: 0, fix: 0, perf: 0, security: 0, other: 0 }
-    for (const c of commits) counts[c.g] += 1
+    for (const c of commits) addGroupCount(counts, c.g, 1)
     out.push({
       ...day,
       summary: from === 0 ? day.summary : null,

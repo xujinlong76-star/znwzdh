@@ -1988,6 +1988,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         ref={sectionRef}
         key={category.id}
         id={category.id}
+        data-preview-trimmed={category.previewTrimmed ? 'true' : undefined}
         className={sectionClassName}
         style={sectionPerfStyle}
       >
@@ -2006,6 +2007,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       ref={sectionRef}
       key={category.id}
       id={category.id}
+      data-preview-trimmed={category.previewTrimmed ? 'true' : undefined}
       className={sectionClassName}
       style={sectionPerfStyle}
     >

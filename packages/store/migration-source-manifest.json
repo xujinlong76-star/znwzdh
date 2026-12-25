@@ -78,7 +78,7 @@
     "packages/store/src/site-dedupe.ts": "3d3886d3b4bf5fbae4fff329071930042497a60652c156f2ac579b07a6e7cc5b"
   },
   "guardFiles": {
-    ".github/workflows/ci.yml": "4918149f1abae732b1f1ff660aeb2ebc22941c9ff590e76d722c72c808ea9152",
+    ".github/workflows/ci.yml": "01beff37f416d363948e463bbc94de5bc8a45424c24f3e5c6c7860187df7f5e7",
     "package.json": "6eaf197ae83b46f02035ab39fb14359ce6c7da3bb1a622e3460a58fcb13e915c",
     "packages/store/test/schema-migrations.test.ts": "a35991c4429a424222f4e72a34d8e26d533eea8f33704b6e7cddc958e752e2c5",
     "pnpm-lock.yaml": "3332be8cc06b58431be7e65e99dd27ae50f5f340ef2dea47a8ff6f0cd4b8d107",

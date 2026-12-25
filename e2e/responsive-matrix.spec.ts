@@ -169,16 +169,7 @@ interface HomeGridMetrics {
 
 /** 采集首页站点网格度量（列数 / 首屏完整卡片数 / 卡片区面积占比） */
 async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
-  return page.evaluate(() => {
-    // 2026-11-21：优先用 data-nav-grid 定位——data-grid-cols 也可能挂在
-    // 12 列的 DIY 模块网格上，按属性盲选会读到 12 列（实测踩过）。
-    /*
-     * 必须选「含站点链接」的导航网格：首页有 30 个 [data-nav-grid]，
-     * 第一个可能是折叠/空分组，盲选会在 390px 下取到空网格（实测踩过）。
-     */
-    // 选站点卡最多的导航网格：CI 播种数据下首个含 /site/ 链接的网格
-    // 只有 1 张卡（实测 cardsPerGroup=1），盲选首个会让「首屏整行」
-    // 断言恒假；主分类网格才是本量测的对象
+  return page.evaluate(async () => {
     const navGrids = Array.from(document.querySelectorAll('[data-nav-grid]'))
       .map((el) => ({ el, n: el.querySelectorAll('a[href^="/site/"]').length }))
       .filter((g) => g.n > 0)
@@ -189,10 +180,13 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
         (el) => el.querySelector('a[href^="/site/"]') && getComputedStyle(el).display === 'grid',
       )
     if (!grid) return null
-    // 先把主网格滚到视口顶部再量：首屏整行断言量的是「网格首行完整可见」，
-    // 网格被 hero 推到折叠线下时按页面顶部量会恒假（CI 1366 实证 full=1）
-    const preRect = grid.getBoundingClientRect()
-    window.scrollTo(0, Math.max(0, preRect.top + window.scrollY - 80))
+    // 先即时滚入视口并等两帧：section 可能启用了 content-visibility: auto，
+    // 同步 scrollTo 后立刻量测会读到未解冻的旧矩形（shard 5/8 曾因此 0 张）。
+    grid.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior })
+    window.scrollBy({ top: -80, behavior: 'instant' as ScrollBehavior })
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    )
     const cs = getComputedStyle(grid)
     const columns = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1
     const gridRect = grid.getBoundingClientRect()

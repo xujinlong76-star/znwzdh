@@ -51,7 +51,7 @@ export function CategoryMenuDropdown({
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
-  const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const itemRefs = useRef<Map<number, HTMLButtonElement | null>>(new Map())
   const panelId = useId()
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export function CategoryMenuDropdown({
     if (!open) return
     const activeIdx = Math.max(0, items.findIndex((it) => it.id === activeId))
     const timer = window.requestAnimationFrame(() => {
-      itemRefs.current[activeIdx]?.focus()
+      itemRefs.current.get(activeIdx)?.focus()
     })
     return () => window.cancelAnimationFrame(timer)
   }, [open, activeId, items])
@@ -142,7 +142,13 @@ export function CategoryMenuDropdown({
   const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const total = items.length
     if (total === 0) return
-    const current = itemRefs.current.findIndex((el) => el === document.activeElement)
+    let current = -1
+    for (let i = 0; i < total; i += 1) {
+      if (itemRefs.current.get(i) === document.activeElement) {
+        current = i
+        break
+      }
+    }
     let next = -1
     if (e.key === 'ArrowDown') next = (current + 1) % total
     else if (e.key === 'ArrowUp') next = (current - 1 + total) % total
@@ -150,7 +156,7 @@ export function CategoryMenuDropdown({
     else if (e.key === 'End') next = total - 1
     if (next >= 0) {
       e.preventDefault()
-      itemRefs.current[next]?.focus()
+      itemRefs.current.get(next)?.focus()
     }
   }
 
@@ -210,7 +216,8 @@ export function CategoryMenuDropdown({
                       <button
                         key={item.id}
                         ref={(el) => {
-                          itemRefs.current[flatIndex] = el
+                          if (el) itemRefs.current.set(flatIndex, el)
+                          else itemRefs.current.delete(flatIndex)
                         }}
                         type="button"
                         role="menuitem"

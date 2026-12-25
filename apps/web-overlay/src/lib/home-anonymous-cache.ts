@@ -98,13 +98,19 @@ function randomHexToken(bytes = 16): string {
 function getSingleton(): HomeCacheSingleton {
   const g = globalThis as unknown as Record<symbol, HomeCacheSingleton | undefined>
   if (!g[SINGLETON_KEY]) {
-    g[SINGLETON_KEY] = {
+    const initial: HomeCacheSingleton = {
       entry: null,
       inflight: null,
       generation: 1,
       failCooldownUntil: 0,
       fillToken: randomHexToken(16),
     }
+    Object.defineProperty(g, SINGLETON_KEY, {
+      value: initial,
+      writable: false,
+      configurable: true,
+      enumerable: false,
+    })
   }
   return g[SINGLETON_KEY]!
 }

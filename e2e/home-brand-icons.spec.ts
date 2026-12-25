@@ -62,12 +62,24 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
   // img 入 DOM + 图片真解码（complete && naturalWidth > 0），
   // 不用固定 3s。只等入 DOM 会在图标未加载完时抢跑下方断言；
   // 404/abort 时 naturalWidth 恒 0，poll 超时真红，不放行。
+  let clickedSubTab = false
   await expect
     .poll(
-      async () =>
-        page.evaluate(() => {
-          // 移动布局下卡片在折叠分类内：先把含「豆包大模型」的卡滚入视口触发揭示，
-          // 再退回整页步进滚动（桌面端行为不变）
+      async () => {
+        if (!clickedSubTab) {
+          // 豆包大模型位于「AI 工具 / 模型与数据集」第 26 位（共 66 站），
+          // 默认预览裁剪态只渲染前 N 张；先切到对应子分类标签触发全量展开。
+          const subTab = page.getByRole('tab', { name: /模型与数据集/ }).first()
+          if ((await subTab.count()) > 0) {
+            await subTab.scrollIntoViewIfNeeded().catch(() => undefined)
+            const selected = await subTab.getAttribute('aria-selected')
+            if (selected !== 'true') {
+              await subTab.click({ timeout: 5_000 }).catch(() => undefined)
+            }
+            clickedSubTab = true
+          }
+        }
+        return page.evaluate(() => {
           const card = [...document.querySelectorAll('a,article,div')].find(
             (el) => el.children.length < 30 && (el.textContent ?? '').includes('豆包大模型'),
           )
@@ -75,7 +87,8 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
           else window.scrollBy(0, Math.floor(window.innerHeight * 0.8))
           const img = document.querySelector('img[alt="豆包大模型 图标"]') as HTMLImageElement | null
           return !!img && img.complete && img.naturalWidth > 0
-        }),
+        })
+      },
       { timeout: 90_000, intervals: [1_000] },
     )
     .toBe(true)

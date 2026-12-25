@@ -290,25 +290,40 @@ async function getCardIdsInBlock(block: Locator): Promise<string[]> {
  * 列表；不改断言本身。（与 e2e/diy-layout.spec.ts 同款 helper）
  */
 async function expandAllSubgroups(page: Page, block: Locator) {
-  for (let i = 0; i < 24; i++) {
-    const btn = block.getByRole('button', { name: /展开全部/ }).first();
-    if ((await btn.count()) === 0) break;
-    const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
-    await btn.scrollIntoViewIfNeeded().catch(() => undefined);
-    await btn.click({ timeout: 5_000 }).catch(() => undefined);
-    // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
-    // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
+  for (let round = 0; round < 3; round++) {
+    let clickedAny = false;
+    for (let i = 0; i < 24; i++) {
+      const btn = block.getByRole('button', { name: /展开全部/ }).first();
+      if ((await btn.count()) === 0) break;
+      clickedAny = true;
+      const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
+      await btn.scrollIntoViewIfNeeded().catch(() => undefined);
+      await btn.click({ timeout: 5_000 }).catch(() => undefined);
+      // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
+      // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
+      await expect
+        .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
+        .toBeLessThan(beforeCount)
+        .catch(() => undefined);
+    }
+    if (clickedAny && (await block.locator('[data-preview-trimmed="true"]').count()) > 0) {
+      await expect
+        .poll(() => block.locator('[data-preview-trimmed="true"]').count(), { timeout: 20_000 })
+        .toBe(0)
+        .catch(() => undefined);
+    }
+    // 渐进渲染期间按钮文字为「收起（已显示 X/Y）」且网格带 data-grid-folded；
+    // 等两者归零后再读卡片数量，避免 1.2 在中途读到 16/174 的半截快照。
     await expect
-      .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
-      .toBeLessThan(beforeCount)
+      .poll(() => block.getByRole('button', { name: /已显示 \d+\/\d+/ }).count(), { timeout: 30_000 })
+      .toBe(0)
       .catch(() => undefined);
+    await expect
+      .poll(() => block.locator('[data-grid-folded]').count(), { timeout: 15_000 })
+      .toBe(0)
+      .catch(() => undefined);
+    if ((await block.getByRole('button', { name: /展开全部/ }).count()) === 0) break;
   }
-  // 渐进渲染期间按钮文字为「收起（已显示 X/Y）」；等其全部消失后再读卡片数量，
-  // 避免 1.2 在中途读到半截快照（与 e2e/diy-layout.spec.ts 同款）。
-  await expect
-    .poll(() => block.getByRole('button', { name: /已显示 \d+\/\d+/ }).count(), { timeout: 30_000 })
-    .toBe(0)
-    .catch(() => undefined);
 }
 
 /**

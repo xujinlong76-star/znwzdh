@@ -177,7 +177,12 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'www-google-com-travel': '/brand-icons/sl-www-google-com-travel.png',
   'www-waze-com': '/brand-icons/sl-www-waze-com.ico',
   'www-youtubekids-com': '/brand-icons/sl-www-youtubekids-com.png',
-  // 百度（10/13 个唯一真实品牌图标；单22 新增百科 114px / 学术 48px，剔除通用熊掌）
+  // 阶段2 补齐（2026-12-25）：严格TLS新抓且双底目检零碰撞（剔除通用G标）
+  'cloud-google-com-vertex-ai': '/brand-icons/sl-cloud-google-com-vertex-ai.png',
+  'merchants-google-com': '/brand-icons/sl-merchants-google-com.ico',
+  'wallet-google-com': '/brand-icons/sl-wallet-google-com.ico',
+  // 百度（11/13 个唯一真实品牌图标；阶段2 新增百度图片）
+  'image-baidu-com': '/brand-icons/sl-image-baidu-com.ico',
   'zhidao-baidu-com': '/brand-icons/zhidao-baidu-com.svg',
   'pan-baidu-com': '/brand-icons/pan-baidu-com.png',
   'map-baidu-com': '/brand-icons/baidumap.png',
@@ -188,8 +193,18 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'cloud-baidu-com': '/brand-icons/cloud-baidu-com.png',
   'baike-baidu-com': '/brand-icons/sl-baike-baidu-com.png',
   'xueshu-baidu-com': '/brand-icons/sl-xueshu-baidu-com.ico',
-  // 淘宝直播（唯一官方图标）
+  // 淘宝 / 天猫（阶段2 补齐千牛卖家中心 288px + 阿里子站天猫真猫标 chaoshi-tmall-com.png，停用误配的 tmall.png；天猫 3 子站不重复绑同一本地文件）
   'live-taobao-com': '/brand-icons/live-taobao-com.png',
+  'myseller-taobao-com': '/brand-icons/sl-myseller-taobao-com.png',
+  'www-tmall-com': '/brand-icons/chaoshi-tmall-com.png',
+  // 阶段2 补齐大公司（微软 18/19、360 11/13、腾讯 18/19、字节 15/15；剔除 ai.tencent.com 回源元宝的重复标）
+  'learn-microsoft-com': '/brand-icons/sl-learn-microsoft-com.png',
+  'www-microsoft-com-microsoft-365': '/brand-icons/sl-www-microsoft-com-microsoft-365.ico',
+  'hao-360-com': '/brand-icons/sl-hao-360-com.png',
+  'gu-qq-com': '/brand-icons/sl-gu-qq-com.ico',
+  'live-douyin-com': '/brand-icons/out-w2-live-douyin-com.png',
+  'creator-douyin-com': '/brand-icons/out-w1-creator-douyin-com.png',
+  'open-douyin-com': '/brand-icons/developer-open-douyin-com.png',
   // 单24 大公司子站（微软/阿里巴巴/360/腾讯/字节：72 条零 SHA 碰撞真实本地品牌标）
   'ai-360-cn': '/brand-icons/ai-360-cn.png',
   'ardot-tencent-com': '/brand-icons/ardot-tencent-com.png',
@@ -410,13 +425,17 @@ const TEMPLATE_KEYWORDS: Array<[SiteSubLinkTemplate, RegExp]> = [
  */
 export const SUB_LINK_SITE_TEMPLATES: Record<string, SiteSubLinkTemplate> = {
   'google.com': 'ecosystem',
+  'google.cn': 'ecosystem',
   'baidu.com': 'ecosystem',
   'taobao.com': 'ecommerce',
   'tmall.com': 'ecommerce',
   'microsoft.com': 'ecosystem',
   'alibaba.com': 'ecosystem',
+  'alibabagroup.com': 'ecosystem',
   '360.cn': 'ecosystem',
+  '360.com': 'ecosystem',
   'tencent.com': 'ecosystem',
+  'qq.com': 'ecosystem',
   'bytedance.com': 'ecosystem',
 }
 

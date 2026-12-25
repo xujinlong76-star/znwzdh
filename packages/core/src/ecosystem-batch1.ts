@@ -33,16 +33,16 @@ export const BAIDU_SUB_LINKS: SiteAction[] = [
 ];
 
 export const TAOBAO_SUB_LINKS: SiteAction[] = [
-  { id: "cart-taobao-com", label: "淘宝购物车", urlTemplate: "https://cart.taobao.com/", group: "交易与售后", description: "购物车管理" },
-  { id: "i-taobao-com", label: "我的淘宝", urlTemplate: "https://i.taobao.com/", group: "会员与权益", description: "订单与账号中心" },
-  { id: "s-taobao-com", label: "淘宝搜索", urlTemplate: "https://s.taobao.com/", group: "频道", description: "商品搜索" },
-  { id: "world-taobao-com", label: "淘宝全球", urlTemplate: "https://world.taobao.com/", group: "频道", description: "海外购物入口" },
-  { id: "myseller-taobao-com", label: "千牛卖家中心", urlTemplate: "https://myseller.taobao.com/", group: "商家", description: "淘宝卖家经营后台" },
-  { id: "live-taobao-com", label: "淘宝直播", urlTemplate: "https://live.taobao.com/", group: "频道", description: "电商直播" },
+  { id: "cart-taobao-com", label: "淘宝购物车", urlTemplate: "https://cart.taobao.com/", group: "交易与售后", description: "购物车管理", usage: "查看已加购商品的价格变动、跨店满减合并与一键结算入口（需登录）。" },
+  { id: "i-taobao-com", label: "我的淘宝", urlTemplate: "https://i.taobao.com/", group: "会员与权益", description: "订单与账号中心", usage: "集中管理待付款、待收货、退款售后、收货地址与会员权益记录（需登录）。" },
+  { id: "s-taobao-com", label: "淘宝搜索", urlTemplate: "https://s.taobao.com/", group: "频道", description: "商品搜索", usage: "按关键词、价格区间、发货地与店铺属性检索筛选全站商品。" },
+  { id: "world-taobao-com", label: "淘宝全球", urlTemplate: "https://world.taobao.com/", group: "频道", description: "海外购物入口", usage: "面向海外与跨境消费者的淘宝频道，提供地区切换与集运购物指引。" },
+  { id: "myseller-taobao-com", label: "千牛卖家中心", urlTemplate: "https://myseller.taobao.com/", group: "商家", description: "淘宝卖家经营后台", usage: "供淘宝商家处理商品上架、订单发货、客服接待、营销与店铺数据报表（需登录）。" },
+  { id: "live-taobao-com", label: "淘宝直播", urlTemplate: "https://live.taobao.com/", group: "频道", description: "电商直播", usage: "浏览达人与品牌直播间，观看商品讲解、参与互动并直达下单。" },
 ];
 
 export const TMALL_SUB_LINKS: SiteAction[] = [
-  { id: "list-tmall-com", label: "天猫搜索", urlTemplate: "https://list.tmall.com/", group: "频道", description: "商品类目搜索" },
-  { id: "myseller-tmall-com", label: "天猫商家中心", urlTemplate: "https://myseller.tmall.com/", group: "商家", description: "商家经营后台" },
-  { id: "xinpin-tmall-com", label: "天猫新品", urlTemplate: "https://xinpin.tmall.com/", group: "频道", description: "新品首发频道" },
+  { id: "list-tmall-com", label: "天猫搜索", urlTemplate: "https://list.tmall.com/", group: "频道", description: "商品类目搜索", usage: "按品牌旗舰店、品类与价格筛选天猫官方正品商品列表。" },
+  { id: "myseller-tmall-com", label: "天猫商家中心", urlTemplate: "https://myseller.tmall.com/", group: "商家", description: "商家经营后台", usage: "面向天猫品牌与旗舰店商家管理经营指标、售后工单与营销活动（需登录）。" },
+  { id: "xinpin-tmall-com", label: "天猫新品", urlTemplate: "https://xinpin.tmall.com/", group: "频道", description: "新品首发频道", usage: "聚焦品牌官方新品首发、小黑盒抽签与限时试用活动。" },
 ];

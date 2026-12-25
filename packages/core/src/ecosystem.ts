@@ -202,6 +202,9 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
   "google.com": {
     actions: GOOGLE_SUB_LINKS,
   },
+  "google.cn": {
+    actions: GOOGLE_SUB_LINKS,
+  },
   // --- 子站推广第一批（2026-12-24，验活种子见 ecosystem-batch1.ts）---
   "baidu.com": {
     actions: BAIDU_SUB_LINKS,
@@ -219,10 +222,19 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
   "alibaba.com": {
     actions: ALIBABA_SUB_LINKS,
   },
+  "alibabagroup.com": {
+    actions: ALIBABA_SUB_LINKS,
+  },
   "360.cn": {
     actions: QIHOO360_SUB_LINKS,
   },
+  "360.com": {
+    actions: QIHOO360_SUB_LINKS,
+  },
   "tencent.com": {
+    actions: TENCENT_SUB_LINKS,
+  },
+  "qq.com": {
     actions: TENCENT_SUB_LINKS,
   },
   "bytedance.com": {

@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ChevronDown, ExternalLink, LayoutGrid, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, Globe, LayoutGrid, X } from 'lucide-react'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
@@ -115,6 +115,7 @@ export function SiteSubLinks({
   const [activeGroup, setActiveGroup] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [brokenIcons, setBrokenIcons] = useState<ReadonlySet<string>>(new Set())
+  const [failedIcons, setFailedIcons] = useState<ReadonlySet<string>>(new Set())
   const [popup, setPopup] = useState<ActivePopup | null>(null)
 
   const sectionRef = useRef<HTMLElement | null>(null)
@@ -268,7 +269,44 @@ export function SiteSubLinks({
     const resolved = resolveSubLinkIcon(link)
     if (resolved.startsWith('/brand-icons/') && !brokenIcons.has(link.id)) {
       setBrokenIcons((prev) => new Set(prev).add(link.id))
+      return
     }
+    setFailedIcons((prev) => (prev.has(link.id) ? prev : new Set(prev).add(link.id)))
+  }
+
+  const renderSubLinkIcon = (link: SiteSubLink, variant: 'card' | 'popover') => {
+    if (failedIcons.has(link.id)) {
+      return (
+        <span
+          aria-hidden="true"
+          data-sub-link-icon-fallback=""
+          className={variant === 'card' ? 'sl-icon-fb' : 'sl-popover-icon sl-popover-icon-fb'}
+        >
+          <Globe className="h-4 w-4 text-muted-foreground" />
+        </span>
+      )
+    }
+    if (variant === 'card') {
+      return (
+        <img
+          src={iconSrcFor(link)}
+          alt=""
+          loading="lazy"
+          onError={() => handleIconError(link)}
+        />
+      )
+    }
+    return (
+      <img
+        src={iconSrcFor(link)}
+        alt=""
+        width={40}
+        height={40}
+        decoding="async"
+        className="sl-popover-icon"
+        onError={() => handleIconError(link)}
+      />
+    )
   }
 
   let sequence = 0
@@ -418,12 +456,7 @@ export function SiteSubLinks({
                     if (popup?.mode === 'popover') scheduleClosePopover()
                   }}
                 >
-                  <img
-                    src={iconSrcFor(link)}
-                    alt=""
-                    loading="lazy"
-                    onError={() => handleIconError(link)}
-                  />
+                  {renderSubLinkIcon(link, 'card')}
                   <b>{link.label}</b>
                   <small>{link.description}</small>
                 </SiteOutboundLink>
@@ -462,15 +495,7 @@ export function SiteSubLinks({
           onPointerLeave={scheduleClosePopover}
         >
           <div className="flex items-start gap-2.5">
-            <img
-              src={iconSrcFor(popup.link)}
-              alt=""
-              width={40}
-              height={40}
-              decoding="async"
-              className="sl-popover-icon"
-              onError={() => handleIconError(popup.link)}
-            />
+            {renderSubLinkIcon(popup.link, 'popover')}
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <strong className="text-sm font-bold leading-snug text-popover-foreground">
@@ -518,15 +543,7 @@ export function SiteSubLinks({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
-              <img
-                src={iconSrcFor(popup.link)}
-                alt=""
-                width={40}
-                height={40}
-                decoding="async"
-                className="sl-popover-icon"
-                onError={() => handleIconError(popup.link)}
-              />
+              {renderSubLinkIcon(popup.link, 'popover')}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <strong className="text-base font-bold leading-snug text-popover-foreground">

@@ -577,3 +577,85 @@ describe('单24 大公司子站扩充（微软/阿里巴巴/360/腾讯/字节）
     }
   })
 })
+
+describe('阶段2 六大公司子站域名别名/真标覆盖/悬停usage/Globe兜底', () => {
+  it('alibabagroup.com / qq.com / 360.com / google.cn 首页命中同源子站与 ecosystem 模板，仿冒域与子页不命中', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const aliases = [
+      ['https://www.alibabagroup.com/', 17],
+      ['https://www.qq.com/', 19],
+      ['https://www.360.com/', 13],
+      ['https://www.google.cn/', 89],
+    ] as const
+    for (const [url, expectedCount] of aliases) {
+      const actions = getEnhancedSiteData(url).actions ?? []
+      expect(actions, url).toHaveLength(expectedCount)
+      expect(resolveSubLinkTemplate({ siteUrl: url, links: actions }), url).toBe('ecosystem')
+    }
+    expect(getEnhancedSiteData('https://www.alibabagroup.com/about').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://qq.com.evil.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://v.qq.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://360.com.evil.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://google.cn.evil.com/').actions).toBeUndefined()
+  })
+
+  it('六大公司及字节/淘宝/天猫本地真标覆盖达标、天猫停用误配 tmall.png、淘宝天猫补齐 usage', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const counts = [
+      ['https://www.google.com/', 68],
+      ['https://www.baidu.com/', 11],
+      ['https://www.360.cn/', 11],
+      ['https://www.alibaba.com/', 17],
+      ['https://www.microsoft.com/', 18],
+      ['https://www.tencent.com/', 18],
+      ['https://www.bytedance.com/', 15],
+      ['https://www.taobao.com/', 2],
+      ['https://www.tmall.com/', 0],
+    ] as const
+    for (const [url, minLocal] of counts) {
+      const actions = getEnhancedSiteData(url).actions ?? []
+      const localCount = actions.filter((a) => resolveSubLinkIcon(a).startsWith('/brand-icons/')).length
+      expect(localCount, `${url} 本地真标数`).toBeGreaterThanOrEqual(minLocal)
+      for (const a of actions) {
+        expect(a.usage?.trim(), `${url}:${a.id} usage`).toBeTruthy()
+        expect(resolveSubLinkIcon(a), `${url}:${a.id} 不再用误配 tmall.png`).not.toBe('/brand-icons/tmall.png')
+      }
+    }
+  })
+
+  it('六大公司默认均为 Top12 折叠态（甲态）并展示展开全部与按使用排序文案，失败图标回落 Globe 而非字母', async () => {
+    const React = await import('react')
+    const { renderToString } = await import('react-dom/server')
+    const { SiteSubLinks } = await import('../src/components/site-sub-links')
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const comp = readFileSync(
+      fileURLToPath(new URL('../src/components/site-sub-links.tsx', import.meta.url)),
+      'utf8',
+    )
+    expect(comp).toContain('data-sub-link-icon-fallback')
+    expect(comp).toContain('failedIcons')
+
+    for (const [title, url, total] of [
+      ['Google', 'https://www.google.com/', 89],
+      ['百度', 'https://www.baidu.com/', 13],
+      ['360', 'https://www.360.cn/', 13],
+      ['阿里巴巴集团', 'https://www.alibabagroup.com/', 17],
+      ['Microsoft', 'https://www.microsoft.com/', 19],
+      ['腾讯网', 'https://www.qq.com/', 19],
+    ] as const) {
+      const actions = getEnhancedSiteData(url).actions ?? []
+      const html = renderToString(
+        React.createElement(SiteSubLinks, {
+          siteTitle: title,
+          siteUrl: url,
+          actions,
+          externalRel: 'noopener noreferrer',
+        }),
+      )
+      const textOnly = html.replace(/<!--\s*-->/g, '')
+      expect(html, title).toContain('data-sub-links-state="top"')
+      expect(textOnly, title).toContain(`共 ${total} 个 · 按使用排序`)
+      expect(textOnly, title).toContain(`展开全部 ${total} 个`)
+    }
+  })
+})

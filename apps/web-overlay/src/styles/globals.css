@@ -1237,13 +1237,17 @@ img {
 [data-sub-links-wall] > a:focus-visible {
   @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-background;
 }
-[data-sub-links-wall] > a img {
+[data-sub-links-wall] > a img,
+[data-sub-links-wall] > a .sl-icon-fb {
   grid-row: span 3;
   justify-self: center;
   align-self: start;
   width: 36px;
   height: 36px;
   @apply shrink-0 border border-border/60 bg-muted/50 object-contain p-1;
+}
+[data-sub-links-wall] > a .sl-icon-fb {
+  @apply flex items-center justify-center;
 }
 [data-sub-links-wall] > a b {
   @apply block text-sm font-semibold leading-snug text-foreground;
@@ -1303,7 +1307,8 @@ img {
     align-items: center;
     gap: 0.125rem 0.75rem;
   }
-  [data-sub-links-state="wall"] .sl-g1 img {
+  [data-sub-links-state="wall"] .sl-g1 img,
+  [data-sub-links-state="wall"] .sl-g1 .sl-icon-fb {
     grid-row: span 2;
     align-self: center;
   }
@@ -1350,6 +1355,9 @@ img {
   width: 40px;
   height: 40px;
   @apply shrink-0 border border-border/70 bg-muted/50 object-contain p-1;
+}
+.sl-popover-icon-fb {
+  @apply flex items-center justify-center;
 }
 .sl-backdrop {
   position: fixed;

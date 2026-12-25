@@ -17,6 +17,9 @@ export const INGEST_STATUSES = [
   'ingested', // 已入库（须有入库文件证据）
 ]
 
+/** 非空文本：纯空格不算明示（5340 小洞：exempt/missing 只查 length 可被空格绕过）。 */
+const hasText = (v) => typeof v === 'string' && v.trim().length > 0
+
 const FORBIDDEN_TERMS = ['aggregateRating', '假评分', '[invalid URL]']
 
 /** URL/host 归一：去协议、www、端口、路径、大小写；非法输入返回 ''。 */
@@ -68,7 +71,7 @@ export function evaluateIngestGate({ pack, rows, sample, existingHosts = [] }) {
     } else if (rows.length !== pack.expectedRows) {
       failures.push(`行数不闭合：登记 ${pack.expectedRows}，原文 ${rows.length}`)
     }
-  } else if (!(typeof pack?.expectedRowsExempt === 'string' && pack.expectedRowsExempt.length > 0)) {
+  } else if (!hasText(pack?.expectedRowsExempt)) {
     failures.push('行数闭合判据缺失：登记无 expectedRows 且未明示豁免理由，不得入库')
   }
   const rowHosts = rows.map(rowHost)
@@ -132,7 +135,7 @@ export function validateRegistry(registry) {
     ids.add(p.id)
     if (!INGEST_STATUSES.includes(p.status)) problems.push(`${p.id}: 状态非法 ${p.status}`)
     if (!p.source || !p.title) problems.push(`${p.id}: 缺 source/title`)
-    if (p.status !== 'ingested' && !(typeof p.missing === 'string' && p.missing.length > 0)) {
+    if (p.status !== 'ingested' && !hasText(p.missing)) {
       problems.push(`${p.id}: 未入库但未写明差什么`)
     }
     if (p.status === 'ingested' && !p.ingestedFile) {
@@ -142,7 +145,7 @@ export function validateRegistry(registry) {
       if (!Number.isInteger(p.expectedRows) || p.expectedRows <= 0) {
         problems.push(`${p.id}: expectedRows 非法 ${p.expectedRows}`)
       }
-    } else if (!(typeof p.expectedRowsExempt === 'string' && p.expectedRowsExempt.length > 0)) {
+    } else if (!hasText(p.expectedRowsExempt)) {
       problems.push(`${p.id}: 无 expectedRows 且未明示行数闭合豁免理由`)
     }
   }

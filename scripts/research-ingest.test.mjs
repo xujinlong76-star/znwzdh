@@ -174,6 +174,35 @@ describe('evaluateIngestGate', () => {
     })
     expect(variant.ok).toBe(true)
   })
+  it('5340小洞：纯空格 exempt/missing 不算明示（trim 校验）', () => {
+    const ws = evaluateIngestGate({
+      pack: { id: 'x', expectedRowsExempt: '   ' },
+      rows: rowsOf(40),
+      sample: aliveSample(30),
+    })
+    expect(ws.ok).toBe(false)
+    expect(ws.failures.join()).toContain('闭合判据缺失')
+    const real = evaluateIngestGate({
+      pack: { id: 'x', expectedRowsExempt: ' 原文行数未对账，豁免闭合 ' },
+      rows: rowsOf(40),
+      sample: aliveSample(30),
+    })
+    expect(real.ok).toBe(true)
+    const probs = validateRegistry({
+      packs: [
+        {
+          id: 'a',
+          status: 'pending-audit',
+          source: 'gemini',
+          title: 't',
+          missing: '  ',
+          expectedRowsExempt: '\t\n',
+        },
+      ],
+    })
+    expect(probs.join()).toContain('未写明差什么')
+    expect(probs.join()).toContain('豁免理由')
+  })
 })
 
 describe('登记表 scripts/research-ingest-registry.json', () => {

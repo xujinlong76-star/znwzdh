@@ -222,7 +222,10 @@ describe('A1 任务智能 2.0：AI 护栏降级、追问胶囊与零结果复用
     }
     const src = overlayFile('src/lib/task-intel/engine.ts')
     expect(src).toContain('buildZeroResultEngines')
-    expect(src).not.toMatch(/https:\/\/(www\.)?(baidu|google|bing)\.com\/(s|search)/i)
+    for (const host of ['baidu.com', 'google.com', 'bing.com']) {
+      expect(src).not.toContain(`https://${host}/`)
+      expect(src).not.toContain(`https://www.${host}/`)
+    }
 
     const uiSrc = overlayFile('src/components/task-intel-bar.tsx')
     expect(uiSrc).toContain('ZeroResultActions')

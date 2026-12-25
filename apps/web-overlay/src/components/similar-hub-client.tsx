@@ -737,6 +737,7 @@ export function SimilarHubClient({
           <Button asChild size="sm" variant="outline" className="h-8 text-xs gap-1.5 shrink-0">
             <Link
               href={`/submit?url=${encodeURIComponent(report.externalPreview.url)}&title=${encodeURIComponent(report.externalPreview.title ?? report.externalPreview.host)}`}
+              rel="nofollow"
             >
               <PlusCircle className="h-3.5 w-3.5 text-primary" />
               <span>一键投稿收录该站</span>

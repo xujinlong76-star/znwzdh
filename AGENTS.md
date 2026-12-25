@@ -20,3 +20,25 @@
 - `git worktree` 副本没有 `node_modules`，pre-push 门禁会因依赖解析不到而拒推；装好依赖重推，绝不跳钩子绕过。原因：W224 起同一坑反复出现，跳钩子等于交付未过门禁的代码。
 - 临时起的服务/实验进程只终止自己 spawn 的 PID，禁按端口或进程名匹配去杀（有过自匹配误杀宿主的教训）；被 Windows 文件锁顶住的临时目录不强制清理，`git worktree prune` 摘掉注册即可。
 - 访问远端仓库要强制 TLSv1.2（`git -c http.version=TLSv1.2 fetch/push`），否则卡在 TLS handshake；根因是握手协议协商，不是凭据。
+
+## 生产上传与部署规范（58q8.com，CD 安全改造版）
+
+生产部署以 `.github/workflows/deploy.yml`（CD 安全改造版 2026-12-18）为唯一入口；生产实测与验收回读 `www.58q8.com`（apex 58q8.com 永久 301→www）与 `www.shanyanghu.com`。`push main` 只跑 plan job 出增量 manifest，不部署、不碰 secrets。
+
+1. **触发与基底门禁**：
+   - 真部署仅 `workflow_dispatch` 且显式 `dry_run=false`，job 挂 `environment: production` 并硬校验 ref 必须为 main。
+   - 仓库变量 `BASELINE_CONFIRMED=true` 且 `DEPLOY_BASE_SHA` 与入参 `base_sha` 一致，否则只允许 dry-run。
+   - 禁止复活 `push live-sync-1204` 自动部署，禁止以 `root@8.140.52.52` 直连部署。
+2. **身份与增量门禁**：
+   - 部署身份为低权用户 `navhub-deploy`（拒绝 root），forced-command 入口限定 deploy/rollback/scp 上传三形态，host key 由 `DEPLOY_HOST_KEY` 预置 pin（禁 ssh-keyscan TOFU）。
+   - 部署前跑 `node scripts/deploy-plan.mjs` 生成 manifest；deletions 非空须显式 `confirm_deletions`，须显式 `confirm_live_compare` 与现网逐文件比对并保留他人生产改动，破坏性迁移须 `allow_destructive_migration` 且先在线备份。
+3. **隔离构建与产物校验**：
+   - 构建在 GitHub-hosted runner 隔离完成，生产机不跑构建或重跑测试。
+   - 前端使用独立临时 `NEXT_DIST_DIR`，构建成功（`BUILD_EXIT:0`、TS 0 错误）后清 `apps/web/tsconfig.json` 临时行、产物文本替换 `.next`、打包排除 cache/types/dev/lock；上传前校验 `static/chunks/` 指纹标志（`_nhp=`、`marketplace-manager-trigger`、`site-hero-decision-card`、`similar-algo-lab-toggle`）。
+   - 后端 `apps/api` 打包 `main.mjs` 时 `--external` 仅保留服务器实存原生模块（`better-sqlite3`、`sqlite-vec`、`onnxruntime-node`、`@huggingface/transformers`），其余内联并带 `--banner:js="import { createRequire as __navhubCreateRequire } from 'node:module'; const require = __navhubCreateRequire(import.meta.url);"`，上传前必过 `node --check`。
+4. **原子切换与零垃圾**：
+   - `scripts/ops/deploy-atomic.sh` 采用 `/tmp/*.tar.gz` → `.next-stage` → 原子 `mv` 替换，验证通过后当场删除 `.next-bak*` 与 `/tmp/*.tar.gz`。
+   - 严禁服务器保留多份备份、`next-*.tgz`、调试垃圾或删除 `docker-compose.yml` 中 `api`/`web` 的 `ulimits: core: 0`；`data/backups/` 仅保留最新 1–2 份每日全量自动备份。
+5. **清缓存与强制验收**：
+   - 容器更新后立刻清 Nginx 代理缓存 `/www/server/nginx/proxy_cache/navhub/*`。
+   - 按 `scripts/deploy-accept-verdict.mjs` 三档判据（`VERIFIED_VERSION` / `VERSION_BAD` / `INCONCLUSIVE`）验收 `/api/health` 版本、核心路由（`/`、`/marketplace`、`/site/nav-13c7322f7903`、`/api/health`、`/api/similar?q=cp.baidu.com`）、首页完整页（>500KB 且无降级横幅；180/1293 徽标不作降级判据）与所有 `/_next/static/chunks/*.css` 200，真浏览器验证本次特性与关键功能 0 控制台/水合报错，复核 `df -h /` 与部署目录无遗留临时包；失败自动回滚并建 Issue。

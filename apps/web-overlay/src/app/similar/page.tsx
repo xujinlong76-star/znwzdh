@@ -18,14 +18,24 @@ import { clampMetaTitle } from '@/lib/seo/meta-title'
  * - 进 sitemap STATIC_PATHS 待 sitemap-entries.ts 在途 PR 合入后跟进，
  *   本文件不碰该清单，避免与在途改动冲突。
  */
+type SimilarSearchParams = Promise<{ q?: string | string[] }>
+
+/**
+ * q 归一化唯一判定：generateMetadata 的 noindex 与正文 BreadcrumbList
+ * 门控共用，避免两处口径漂移（noindex 页仍输出结构化数据）。
+ */
+async function parseSimilarQuery(searchParams?: SimilarSearchParams): Promise<string> {
+  const sp = searchParams ? await searchParams : {}
+  const rawQ = Array.isArray(sp.q) ? sp.q[0] : sp.q
+  return typeof rawQ === 'string' ? rawQ.trim().slice(0, 60) : ''
+}
+
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams?: Promise<{ q?: string | string[] }>
+  searchParams?: SimilarSearchParams
 }): Promise<Metadata> {
-  const sp = searchParams ? await searchParams : {}
-  const rawQ = Array.isArray(sp.q) ? sp.q[0] : sp.q
-  const q = typeof rawQ === 'string' ? rawQ.trim().slice(0, 60) : ''
+  const q = await parseSimilarQuery(searchParams)
 
   // 注意：根 layout 已配 title.template = '%s - 58q8网址导航大全'，此处不再重复拼接站名后缀
   const title = clampMetaTitle(q ? `与 ${q} 最相似的网站与平替` : '相似网站发现与竞品平替分析')
@@ -57,17 +67,38 @@ const HUB_LINKS = [
   { href: '/hot', label: '近期热门网站与工具' },
 ] as const
 
+const SIMILAR_CRUMBS = [
+  { label: '首页', path: '/' },
+  { label: '相似网站发现', path: '/similar' },
+]
+
+/**
+ * 面包屑结构化数据与 metadata 同口径：?q= 变体 noindex，BreadcrumbList
+ * 同步关闭（breadcrumbs.tsx 既定口径）；可见面包屑照常渲染。
+ * searchParams 读取隔离在 Suspense 内（同 /search 的 Cache Components
+ * 惯例），静态壳（H1/内链）不被查询参数拖成动态渲染。
+ */
+async function SimilarBreadcrumbs({
+  searchParams,
+}: {
+  searchParams?: SimilarSearchParams
+}) {
+  const q = await parseSimilarQuery(searchParams)
+  return <Breadcrumbs jsonLd={!q} items={SIMILAR_CRUMBS} />
+}
+
 // 相似网站发现页：输入网址/域名/站名，实时挖掘相似站点。
-export default function SimilarSitesPage() {
+export default function SimilarSitesPage({
+  searchParams,
+}: {
+  searchParams?: SimilarSearchParams
+}) {
   return (
     <Container as="main" id="main-content" className="min-h-[100dvh]">
       <div className="min-h-[85vh] py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
-        <Breadcrumbs
-          items={[
-            { label: '首页', path: '/' },
-            { label: '相似网站发现', path: '/similar' },
-          ]}
-        />
+        <Suspense fallback={<Breadcrumbs jsonLd={false} items={SIMILAR_CRUMBS} />}>
+          <SimilarBreadcrumbs searchParams={searchParams} />
+        </Suspense>
         {/* SSR 正文：H1 与说明不依赖客户端岛，爬虫落地即可抓到主题与内链 */}
         <header className="space-y-2">
           <h1 className="text-xl sm:text-2xl font-bold text-foreground">

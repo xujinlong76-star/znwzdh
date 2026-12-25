@@ -54,4 +54,21 @@ describe('/similar 平替枢纽页收录口径', () => {
     // 锚文本用任务词，不用泛词
     expect(page).not.toMatch(/label: '(点击|更多|查看|详情)'/)
   })
+
+  it('?q= noindex 态关闭 BreadcrumbList，判定与 metadata 同源', () => {
+    // 此前正文 Breadcrumbs 无条件输出 BreadcrumbList，?q= 薄页
+    // noindex 仍带结构化数据，与 brief/hot、tags 等已修面口径不一致。
+    // q 归一化抽为 parseSimilarQuery，metadata 与面包屑共用同一判定。
+    expect(page).toContain('async function parseSimilarQuery')
+    expect(page).toContain('const q = await parseSimilarQuery(searchParams)')
+    expect(page).toContain('<Breadcrumbs jsonLd={!q} items={SIMILAR_CRUMBS} />')
+    // searchParams 读取隔离在 Suspense 内，静态壳不被拖成动态渲染；
+    // fallback 只渲染可见面包屑，不输出 JSON-LD。
+    expect(page).toContain(
+      '<Suspense fallback={<Breadcrumbs jsonLd={false} items={SIMILAR_CRUMBS} />}>',
+    )
+    expect(page).toContain('<SimilarBreadcrumbs searchParams={searchParams} />')
+    // 可见面包屑保留
+    expect(page).toContain("{ label: '相似网站发现', path: '/similar' }")
+  })
 })

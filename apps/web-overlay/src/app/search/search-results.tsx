@@ -247,9 +247,11 @@ export function ResultRow({
               // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），
               // 读屏与自动化按完整标题定位都会落空；aria-label 钉死完整标题。
               aria-label={site.title}
-              className="inline-flex min-h-11 max-w-full items-center truncate rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
+              className="inline-flex min-h-11 max-w-full items-center rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
             >
-              <Highlight text={site.title} query={q} />
+              <span className="truncate">
+                <Highlight text={site.title} query={q} />
+              </span>
             </Link>
             {host ? <span className="text-[11px] text-muted-foreground">{host}</span> : null}
             {site.status === 'broken' ? (
@@ -704,9 +706,11 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
               <Link
                 href={pluginDetailHref(plugin.slug, plugin.status)}
                 title={plugin.name}
-                className="inline-flex min-h-11 max-w-full items-center truncate rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
+                className="inline-flex min-h-11 max-w-full items-center rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
               >
-                <Highlight text={plugin.name} query={q} />
+                <span className="truncate">
+                  <Highlight text={plugin.name} query={q} />
+                </span>
               </Link>
               <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary">
                 {(Object.hasOwn(PLUGIN_KIND_LABELS, plugin.kind) ? PLUGIN_KIND_LABELS[plugin.kind] : undefined) ?? plugin.kind}

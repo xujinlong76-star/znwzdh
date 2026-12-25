@@ -110,6 +110,7 @@ function boundedLevenshtein(
   a: string,
   b: string,
   max: number,
+  prev2: Int32Array,
   prev: Int32Array,
   curr: Int32Array,
 ): number {
@@ -122,23 +123,51 @@ function boundedLevenshtein(
   for (let i = 1; i <= m; i++) {
     curr[0] = i;
     const ac = a.charCodeAt(i - 1);
+    const acPrev = i > 1 ? a.charCodeAt(i - 2) : -1;
     let rowMin = i;
     for (let j = 1; j <= n; j++) {
-      const cost = ac === b.charCodeAt(j - 1) ? 0 : 1;
+      const bc = b.charCodeAt(j - 1);
+      const cost = ac === bc ? 0 : 1;
       const del = (prev[j] ?? 0) + 1;
       const ins = (curr[j - 1] ?? 0) + 1;
       const sub = (prev[j - 1] ?? 0) + cost;
-      const v = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+      let v = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+      // OSA 相邻换位代价计 1（如 figam↔figma、chatgtp↔chatgpt、noiton↔notion）
+      if (i > 1 && j > 1 && ac === b.charCodeAt(j - 2) && acPrev === bc) {
+        const trans = (prev2[j - 2] ?? 0) + 1;
+        if (trans < v) v = trans;
+      }
       curr[j] = v;
       if (v < rowMin) rowMin = v;
     }
     if (rowMin > max) return max + 1;
-    const tmp = prev;
+    const tmp = prev2;
+    prev2 = prev;
     prev = curr;
     curr = tmp;
   }
   const dist = prev[n] ?? 0;
   return dist <= max ? dist : max + 1;
+}
+
+/** 严格单次相邻换位判定（等长、仅一对相邻字符互换），用于在 dist=1 同距决胜时优先于增删候选。 */
+function isSingleAdjacentTransposition(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length < 2) return false;
+  let diffAt = -1;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a.charCodeAt(i) === b.charCodeAt(i)) continue;
+    if (diffAt !== -1) return false;
+    if (
+      i + 1 >= a.length ||
+      a.charCodeAt(i) !== b.charCodeAt(i + 1) ||
+      a.charCodeAt(i + 1) !== b.charCodeAt(i)
+    ) {
+      return false;
+    }
+    diffAt = i;
+    i += 1;
+  }
+  return diffAt !== -1;
 }
 
 /**
@@ -234,13 +263,31 @@ export function resolveQueryCorrection(
   if (normCore.length < minLen) return null;
 
   const cap = opts.maxDistance ?? 2;
-  // 候选 → 最优距离（同一纠正串去重：多键指向同一标题只算一次）。
-  const bestByCorrected = new Map<string, { dist: number; reason: CorrectionReason; title: string }>();
-  // 登记一个候选纠正串：超阈丢弃，同串只留最优距离
-  const consider = (corrected: string, dist: number, reason: CorrectionReason, title: string) => {
+  // 候选 → 最优距离与命中键（同距多站共享同一 matchedKey 时不误判歧义）。
+  const bestByCorrected = new Map<string, { dist: number; reason: CorrectionReason; title: string; matchedKey: string }>();
+  // 登记一个候选纠正串：超阈丢弃，同串只留最优距离（同距优先纯换位键或与标题完全一致的键）
+  const consider = (
+    corrected: string,
+    dist: number,
+    reason: CorrectionReason,
+    title: string,
+    matchedKey: string,
+  ) => {
     if (dist > cap) return;
     const prev = bestByCorrected.get(corrected);
-    if (!prev || dist < prev.dist) bestByCorrected.set(corrected, { dist, reason, title });
+    if (!prev || dist < prev.dist) {
+      bestByCorrected.set(corrected, { dist, reason, title, matchedKey });
+      return;
+    }
+    if (dist === prev.dist && matchedKey) {
+      const prevTrans = isSingleAdjacentTransposition(normCore, prev.matchedKey);
+      const nextTrans = isSingleAdjacentTransposition(normCore, matchedKey);
+      if (nextTrans && !prevTrans) {
+        bestByCorrected.set(corrected, { dist, reason, title, matchedKey });
+      } else if (nextTrans === prevTrans && matchedKey === title.toLowerCase() && prev.matchedKey !== title.toLowerCase()) {
+        bestByCorrected.set(corrected, { dist, reason, title, matchedKey });
+      }
+    }
   };
 
   // 性能（B1）：候选键按长度分桶，整串比对只进长度差在阈值内的桶。
@@ -261,8 +308,9 @@ export function resolveQueryCorrection(
       else byLength.set(lower.length, [lower, site.title]);
     }
   }
-  // 两行 DP 的 scratch：整轮复用，不再每次 DP 都分配。
+  // 三行 OSA DP 的 scratch：整轮复用，不再每次 DP 都分配。
   const scratchSize = Math.max(normCore.length, maxKeyLen) + 1;
+  const scratchPrev2 = new Int32Array(scratchSize);
   const scratchPrev = new Int32Array(scratchSize);
   const scratchCurr = new Int32Array(scratchSize);
   // DP 调用计数（确定性预算）：全部 boundedLevenshtein 调用都走这里。
@@ -272,7 +320,7 @@ export function resolveQueryCorrection(
   // 有界 DP 的计数包装入口：每次调用 dpCalls + 1
   const dp = (a: string, b: string, max: number): number => {
     dpCalls += 1;
-    return boundedLevenshtein(a, b, max, scratchPrev, scratchCurr);
+    return boundedLevenshtein(a, b, max, scratchPrev2, scratchPrev, scratchCurr);
   };
 
   const tokens = normCore.split(/\s+/).filter(Boolean);
@@ -292,7 +340,7 @@ export function resolveQueryCorrection(
           : /^[a-z0-9]+$/.test(key) && CJK.test(title)
             ? "pinyin-typo"
             : "spelling";
-        consider(title, dist, reason, title);
+        consider(title, dist, reason, title, key);
       }
     }
   }
@@ -306,7 +354,7 @@ export function resolveQueryCorrection(
         if (!CJK.test(key)) continue;
         const sub = correctChineseSubstring(core, key, dp);
         if (sub && sub.fixed !== core) {
-          consider(sub.fixed, sub.dist, "chinese-typo", title);
+          consider(sub.fixed, sub.dist, "chinese-typo", title, key);
         }
       }
     }
@@ -357,7 +405,7 @@ export function resolveQueryCorrection(
         if (joined !== normCore) {
           // token 级纠正的显示串：把拉丁键还原成该站标题只在单 token 情形有意义；
           // 多词时保留纠正后的查询串本身（如 "github copilot"）。
-          consider(joined, worst, "spelling", site.title);
+          consider(joined, worst, "spelling", site.title, joined);
         }
       }
     }
@@ -369,11 +417,29 @@ export function resolveQueryCorrection(
   const ranked = [...bestByCorrected.entries()]
     .map(([corrected, v]) => ({ corrected, ...v }))
     .sort((a, b) => a.dist - b.dist);
-  const best = ranked[0];
-  const second = ranked[1];
+  const bestDist = ranked[0]!.dist;
+  let tied = ranked.filter((c) => c.dist === bestDist);
+  // 距离 1 的单词同距决胜：单次相邻换位（figam↔figma）优先于增删改（figam↔figjam）；
+  // 若两边皆非换位（githxb vs github/githab），不收敛、交由下方歧义判定返回 null。
+  if (tied.length > 1 && bestDist === 1 && tokens.length === 1) {
+    const transposed = tied.filter((c) => isSingleAdjacentTransposition(normCore, c.matchedKey));
+    if (transposed.length > 0) tied = transposed;
+  }
+  if (tied.length > 1) {
+    const keys = new Set(tied.map((c) => c.matchedKey));
+    // 同键多站（如多仓库共享 host 键 "github"、多子页共享 "zhihu"）不算歧义：
+    // 精确标题匹配 > 最短标题 > 字典序；不同键同距仍一律判歧义返回 null。
+    if (keys.size !== 1 || tied[0]!.matchedKey === "") return null;
+    tied.sort((a, b) => {
+      const aExact = a.title.toLowerCase() === a.matchedKey ? 0 : 1;
+      const bExact = b.title.toLowerCase() === b.matchedKey ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      if (a.title.length !== b.title.length) return a.title.length - b.title.length;
+      return a.title.localeCompare(b.title);
+    });
+  }
+  const best = tied[0];
   if (!best) return null;
-  // 决胜：唯一最优，或与次优差距 ≥1；否则歧义 → null（只建议，不自动跑）。
-  if (second && second.dist - best.dist < 1 && second.corrected !== best.corrected) return null;
   // 多词 token 级纠正的 corrected 是查询串本身（如 "github copilot"）；
   // 整串纠正的 corrected 是标题。两者都直接可用。
   return finish(best.corrected, best.reason);

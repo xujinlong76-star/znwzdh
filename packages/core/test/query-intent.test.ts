@@ -11,6 +11,16 @@ describe("Query Intent: parseFacetedQuery 分面修饰符提取", () => {
     const res2 = parseFacetedQuery("免费 协同文档");
     expect(res2.cleanedQuery).toBe("协同文档");
     expect(res2.inferredFacets).toEqual({ pricing: ["free"] });
+
+    // 「免费开源」语义收敛为 open_source（避免 OR 语义拉入纯免费非开源的政务站）
+    const res3 = parseFacetedQuery("免费开源");
+    expect(res3.cleanedQuery).toBe("");
+    expect(res3.inferredFacets).toEqual({ pricing: ["open_source"] });
+
+    // 显式 pricing:free pricing:open_source 算子仍保留双值 OR 语义
+    const res4 = parseFacetedQuery("pricing:free pricing:open_source");
+    expect(res4.inferredFacets.pricing).toEqual(expect.arrayContaining(["free", "open_source"]));
+    expect(res4.inferredFacets.pricing).toHaveLength(2);
   });
 
   it("提取平台分面修饰符（mac / windows / web）", () => {

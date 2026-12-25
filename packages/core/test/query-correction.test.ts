@@ -111,6 +111,51 @@ describe("resolveQueryCorrection：编辑距离层", () => {
     expect(resolveQueryCorrection("githxb", ambiguous)).toBeNull();
   });
 
+  it("同键多站不误判歧义：githb / gihub → GitHub，zhihhu → 知乎", () => {
+    const shared: CorrectionSiteKeys[] = [
+      { title: "GitHub Actions", keys: ["github", "actions"] },
+      { title: "gh-ost (GitHub)", keys: ["github", "ghost"] },
+      { title: "GitHub Trending", keys: ["github", "trending"] },
+      { title: "GitHub", keys: ["github"] },
+      { title: "知乎热榜", keys: ["zhihu", "知乎热榜"] },
+      { title: "知乎创作中心 (致知计划)", keys: ["zhihu", "知乎创作中心"] },
+      { title: "知乎", keys: ["zhihu", "知乎"] },
+    ];
+    expect(resolveQueryCorrection("githb", shared)?.corrected).toBe("GitHub");
+    expect(resolveQueryCorrection("gihub", shared)?.corrected).toBe("GitHub");
+    expect(resolveQueryCorrection("zhihhu", shared)).toMatchObject({
+      corrected: "知乎",
+      reason: "pinyin-typo",
+    });
+  });
+
+  it("相邻换位距离 1 且优先于增删候选：figam → Figma、chatgtp → ChatGPT、noiton → Notion", () => {
+    const transposeSites: CorrectionSiteKeys[] = [
+      { title: "Figma Blog", keys: ["figma", "blog"] },
+      { title: "FigJam", keys: ["figjam"] },
+      { title: "Figma", keys: ["figma"] },
+      { title: "ChatGPT GPTs 生态", keys: ["chatgpt"] },
+      { title: "ChatGPT", keys: ["chatgpt"] },
+      { title: "Notion AI", keys: ["notion"] },
+      { title: "Pet Poison Helpline", keys: ["poison"] },
+      { title: "Notion", keys: ["notion"] },
+      { title: "DeepSeek Harness", keys: ["deepseek"] },
+      { title: "DeepSeek", keys: ["deepseek"] },
+      { title: "Kratos (Bilibili)", keys: ["bilibili"] },
+      { title: "哔哩哔哩纪录片", keys: ["bilibili"] },
+      { title: "哔哩哔哩", keys: ["bilibili", "哔哩哔哩"] },
+    ];
+    expect(resolveQueryCorrection("figam", transposeSites)?.corrected).toBe("Figma");
+    expect(resolveQueryCorrection("chatgtp", transposeSites)?.corrected).toBe("ChatGPT");
+    expect(resolveQueryCorrection("chagpt", transposeSites)?.corrected).toBe("ChatGPT");
+    expect(resolveQueryCorrection("noiton", transposeSites)?.corrected).toBe("Notion");
+    expect(resolveQueryCorrection("deeseek", transposeSites)?.corrected).toBe("DeepSeek");
+    expect(resolveQueryCorrection("bilibli", transposeSites)).toMatchObject({
+      corrected: "哔哩哔哩",
+      reason: "pinyin-typo",
+    });
+  });
+
   it("短词 ai / qt → null", () => {
     expect(resolveQueryCorrection("ai", SITES)).toBeNull();
     expect(resolveQueryCorrection("qt", SITES)).toBeNull();

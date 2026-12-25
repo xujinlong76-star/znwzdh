@@ -68,6 +68,17 @@ export function sitesQueryRedirectTarget(pathname: string, rawQ: string | string
   return q ? `/search?q=${encodeURIComponent(q)}` : null
 }
 
+/**
+ * /?q= 首页带词深链跳转目标（单28）：旧分享链接/历史记录指向 `/?q=`，
+ * 首页是静态/匿名缓存页不消费查询词。在 proxy 层跳转 /search?q=，
+ * 无词或非首页路径返回 null，不影响首页 ISR 与匿名缓存命中。
+ */
+export function homeQueryRedirectTarget(pathname: string, rawQ: string | string[] | undefined): string | null {
+  if (pathname !== '/') return null
+  const q = normalizeSearchQuery(rawQ)
+  return q ? `/search?q=${encodeURIComponent(q)}` : null
+}
+
 /** 标签归一：同查询词的去控制字符/折叠空白；空串表示「没有标签筛选」 */
 export function normalizeSearchTag(raw: string | string[] | undefined): string | null {
   const tag = first(raw)

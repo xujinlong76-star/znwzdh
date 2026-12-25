@@ -30,6 +30,16 @@ import { isPubliclyVisibleSite } from "../storage.ts";
 import { resolveSiteCardSignalsBatch, resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
 
+/**
+ * `/api/sites` 响应随调用方身份变化（`canSeeUnpublishedSites` 按 `req.auth`
+ * 决定可见的 pending/archived 站点），但路由声明了 `maxAge: 60 + etag`。
+ * 浏览器私有缓存按 URL 复用：不声明 `Vary` 时，同机「登录编辑 / 匿名」
+ * 在 60s 窗口内会互换未发布站点列表（server.ts:646-657 明示的串身份风险）。
+ * 与 `apps/api/src/routes/search.ts:26` 的 `SEARCH_VARY` 同口径，
+ * 由 server.ts 的 onSend hook 累加到 CORS/压缩层已有的 Vary 上。
+ */
+const SITES_VARY = ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"];
+
 // 注册站点路由：站点 CRUD、详情、搜索与可见性（读公开，写需 write）
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -54,7 +64,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   // 前端按数组消费的契约不动），无下一页时不发该头。offset 与 cursor 二选一，
   // 传了 cursor 就忽略 offset。无效游标由全局错误处理器映射成 400 INVALID_CURSOR。
   // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
-  app.get("/api/sites", { config: { scope: "read", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
+  app.get("/api/sites", { config: { scope: "read", cache: { maxAge: 60, etag: true, vary: SITES_VARY } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
     // page/pageSize 不静默忽略（2026-12-23 深测 N1）：本端点分页只认
     // limit/offset（cursor 已废弃）。此前 page=99999 与 page=1 返回相同

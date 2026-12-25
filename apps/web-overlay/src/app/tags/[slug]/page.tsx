@@ -149,6 +149,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description,
+    keywords: [name, `${name}网站`, ...sites.slice(0, 3).map((s) => s.title)].join(','),
     alternates: { canonical },
     // og/twitter 走工厂：裸 openGraph 会整体替换根层默认值（丢 image/type/site_name/locale）
     ...(await pageShareMetadata({

@@ -138,6 +138,8 @@ export async function generateMetadata(): Promise<Metadata> {
       card: 'summary_large_image',
       ...(origin ? { images: [{ url: shareImage ?? DEFAULT_OG_IMAGE.url, alt: siteName }] } : {}),
     },
+    // 百度移动适配声明：本站响应式同 URL 服务 pc/mobile（闪电算法口径）。
+    other: { 'applicable-device': 'pc,mobile' },
     // PWA：manifest 由 app/manifest.ts 自动注入
     manifest: '/manifest.webmanifest',
     appleWebApp: {
@@ -229,6 +231,14 @@ async function CspNonceScripts({ gaId }: { gaId: string | null }) {
               })();
             `,
         }}
+      />
+      {/* 百度自动推送（普通收录 JS 推送，不占 API 配额）：lazyOnload 异步
+          加载不阻塞首屏；CSP script-src 已放行 zz.bdstatic.com 精确域名。 */}
+      <Script
+        id="baidu-auto-push"
+        nonce={nonce}
+        strategy="lazyOnload"
+        src="https://zz.bdstatic.com/linksubmit/push.js"
       />
       {gaId ? (
         <>

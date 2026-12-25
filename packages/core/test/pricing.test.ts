@@ -137,7 +137,11 @@ describe("导航 1649 站全量推导（数据完整性基线）", () => {
     expect(sites.length).toBe(1649);
   });
 
-  it("确定值 1649 站、未标注为 0（30 站已于 2026-11-15 逐站核实入表）", () => {
+  // 2026-12-26 pricing46 校准（5486）：45 站订正（freemium 42 / free 3），
+  // 人工隔离 1 站淘宝闪购删 override 落 unknown（交易平台口径待人工定案，
+  // 不维持错误 paid、不预判 free），确定值 1649→1648、未标注恰该 1 站。
+  // 断言按新行为改写（非删除），定案入表时同步改回。
+  it("确定值 1648 站、未标注恰淘宝闪购 1 站（人工隔离，待口径定案）", () => {
     const unknownTitles: string[] = [];
     let determinate = 0;
     for (const s of sites) {
@@ -145,7 +149,7 @@ describe("导航 1649 站全量推导（数据完整性基线）", () => {
       if (r.value === "unknown") unknownTitles.push(s.title);
       else determinate++;
     }
-    expect(determinate).toBe(1649);
-    expect(unknownTitles).toEqual([]);
+    expect(determinate).toBe(1648);
+    expect(unknownTitles).toEqual(["淘宝闪购"]);
   });
 });

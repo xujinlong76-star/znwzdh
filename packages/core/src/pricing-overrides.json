@@ -2065,8 +2065,8 @@
   "title": "快手创作者服务平台"
  },
  "yuanbao.tencent.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://yuanbao.tencent.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "free",
+  "evidence": "标签「免费」；2026-12-26 一致性校准（中置信，是否有会员/付费档待官网复核，5397/5474）",
   "title": "腾讯元宝"
  },
  "baidu.com": {
@@ -2080,13 +2080,13 @@
   "title": "必应 Bing"
  },
  "azure.microsoft.com/zh-cn": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Microsoft Azure"
  },
  "sentry.io/welcome": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Sentry"
  },
  "adobe.com/products/photoshop.html": {
@@ -2095,23 +2095,23 @@
   "title": "Adobe Photoshop"
  },
  "dida365.com": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「Pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "滴答清单"
  },
  "pan.baidu.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "百度网盘"
  },
  "aliyundrive.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.aliyundrive.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "阿里云盘"
  },
  "weread.qq.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "微信读书"
  },
  "scholar.google.com": {
@@ -2130,19 +2130,14 @@
   "title": "澎湃新闻"
  },
  "y.qq.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "QQ音乐"
  },
  "meituan.com": {
   "pricing": "free",
   "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
   "title": "美团"
- },
- "taobaoshangou.ele.me": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://taobaoshangou.ele.me/pricing 存在且首页无免费信号（2026-12-02 实测）",
-  "title": "淘宝闪购"
  },
  "goofish.com": {
   "pricing": "free",
@@ -2155,8 +2150,8 @@
   "title": "Steam"
  },
  "taptap.cn": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.taptap.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "free",
+  "evidence": "免费社区/下载平台（标签「免费」），游戏内购不归平台定价；2026-12-26 一致性校准，未直连官网待复核（5397/5474）",
   "title": "TapTap"
  },
  "gjzwfw.www.gov.cn": {
@@ -2165,13 +2160,13 @@
   "title": "国家政务服务平台"
  },
  "grok.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Grok"
  },
  "poe.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://poe.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Poe"
  },
  "quark.cn": {
@@ -2180,63 +2175,63 @@
   "title": "夸克AI"
  },
  "aistudio.google.com/welcome": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准（中置信，未直连官网、定价页口径待复核，5397/5474）",
   "title": "Google AI Studio"
  },
  "lovable.dev": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://lovable.dev/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Lovable"
  },
  "qoder.com": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Qoder"
  },
  "v0.app": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "v0"
  },
  "replit.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Replit"
  },
  "recraft.ai": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Recraft"
  },
  "meshy.ai": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Meshy"
  },
  "modao.cc": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "墨刀"
  },
  "gaoding.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.gaoding.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "稿定"
  },
  "framer.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.framer.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Framer"
  },
  "webflow.com": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Webflow"
  },
  "zcool.com.cn": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.zcool.com.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "社区免费+付费服务/会员；2026-12-26 一致性校准（中置信，入口/服务口径待人工确认，未直连官网，5397/5474）",
   "title": "站酷"
  },
  "huaban.com": {
@@ -2250,43 +2245,43 @@
   "title": "Shutterstock"
  },
  "higgsfield.ai": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Higgsfield"
  },
  "synthesia.io": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Synthesia"
  },
  "gamma.app": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Gamma"
  },
  "monica.im": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Monica"
  },
  "quillbot.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "QuillBot"
  },
  "immersivetranslate.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://immersivetranslate.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "沉浸式翻译"
  },
  "manus.im": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Manus"
  },
  "genspark.ai": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Genspark"
  },
  "arena.ai": {
@@ -2295,38 +2290,38 @@
   "title": "Arena（原 LMArena）"
  },
  "tingwu.aliyun.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "通义听悟"
  },
  "linear.app": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://linear.app/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Linear"
  },
  "dingtalk.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "钉钉"
  },
  "zoom.com/zh-cn": {
-  "pricing": "paid",
-  "evidence": "官网首页付费信号「pricing」（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Zoom"
  },
  "codepen.io": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "CodePen"
  },
  "kaggle.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.kaggle.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "free",
+  "evidence": "免费平台（标签「免费」），原 paid 仅凭 /pricing 页存在；2026-12-26 一致性校准，未直连官网待复核（5397/5474）",
   "title": "Kaggle"
  },
  "xuetangx.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.xuetangx.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准（中置信，未直连官网、定价页口径待复核，5397/5474）",
   "title": "学堂在线"
  },
  "wikipedia.org": {
@@ -2340,8 +2335,8 @@
   "title": "ResearchGate"
  },
  "cqvip.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准（中置信，未直连官网、定价页口径待复核，5397/5474）",
   "title": "维普"
  },
  "dxy.cn": {
@@ -2350,13 +2345,13 @@
   "title": "丁香园"
  },
  "maimai.cn": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://maimai.cn/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准（中置信，未直连官网、定价页口径待复核，5397/5474）",
   "title": "脉脉"
  },
  "linkedin.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "LinkedIn"
  },
  "discord.com": {
@@ -2365,23 +2360,23 @@
   "title": "Discord"
  },
  "x.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://x.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "免费使用+Premium 付费订阅（标签「免费」为入口口径）；2026-12-26 一致性校准，未直连官网、定价页口径待复核（5397/5474）",
   "title": "X"
  },
  "youtube.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.youtube.com/price 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "免费观看+Premium 付费订阅（标签「免费」为入口口径）；2026-12-26 一致性校准，未直连官网、定价页口径待复核（5397/5474）",
   "title": "YouTube"
  },
  "open.spotify.com": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "Spotify"
  },
  "ximalaya.com": {
-  "pricing": "paid",
-  "evidence": "官网定价页 https://www.ximalaya.com/pricing 存在且首页无免费信号（2026-12-02 实测）",
+  "pricing": "freemium",
+  "evidence": "标签「免费额度」即免费层+付费档（pricing.ts freemium 强信号定义）；2026-12-26 一致性校准订正 2026-12-02 启发式值，未直连官网、定价页口径待复核（5397/5474）",
   "title": "喜马拉雅"
  },
  "hupu.com": {

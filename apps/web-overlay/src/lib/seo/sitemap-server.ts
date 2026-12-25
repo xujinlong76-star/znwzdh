@@ -23,12 +23,14 @@ import {
   similarEntries,
   staticEntries,
   tagEntries,
+  topicEntries,
   type CategoryRef,
   type CollectionRef,
   type SceneRef,
   type SiteRef,
   type TagRef,
 } from '@/lib/seo/sitemap-entries'
+import { LONGTAIL_TOPICS } from '@/lib/longtail-topics'
 import {
   assembleShards,
   groupSiteEntries,
@@ -236,6 +238,13 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
     {
       name: 'plugins',
       entries: [...pluginSitemapEntries(origin, plugins), ...authorSitemapEntries(origin, plugins)],
+    },
+    {
+      name: 'topics',
+      entries: topicEntries(
+        origin,
+        LONGTAIL_TOPICS.map((t) => t.slug),
+      ),
     },
   ])
 }

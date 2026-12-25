@@ -2659,7 +2659,7 @@
 | `apps/web-overlay/src/lib/client-error-report.ts` | 107 |
 | `apps/web-overlay/src/lib/client-session.ts` | 84 |
 | `apps/web-overlay/src/lib/client-vector-search.ts` | 224 |
-| `apps/web-overlay/src/lib/clipboard.ts` | 113 |
+| `apps/web-overlay/src/lib/clipboard.ts` | 118 |
 | `apps/web-overlay/src/lib/cn-direct-snapshot.ts` | 824 |
 | `apps/web-overlay/src/lib/cn-direct.ts` | 194 |
 | `apps/web-overlay/src/lib/collection-site-card.ts` | 41 |
@@ -2731,7 +2731,7 @@
 | `apps/web-overlay/src/lib/fetch-timeout.ts` | 28 |
 | `apps/web-overlay/src/lib/font-size.ts` | 63 |
 | `apps/web-overlay/src/lib/format-hot-value.ts` | 63 |
-| `apps/web-overlay/src/lib/format-relative-time.ts` | 51 |
+| `apps/web-overlay/src/lib/format-relative-time.ts` | 55 |
 | `apps/web-overlay/src/lib/github.ts` | 618 |
 | `apps/web-overlay/src/lib/graph-category.ts` | 97 |
 | `apps/web-overlay/src/lib/graph-cluster.ts` | 669 |
@@ -3297,7 +3297,7 @@
 | `apps/web-overlay/test/click-evidence.test.ts` | 474 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
 | `apps/web-overlay/test/client-hardcoded-credentials.test.ts` | 99 |
-| `apps/web-overlay/test/clipboard-honesty.test.ts` | 457 |
+| `apps/web-overlay/test/clipboard-honesty.test.ts` | 505 |
 | `apps/web-overlay/test/cn-direct.test.ts` | 243 |
 | `apps/web-overlay/test/collection-detail.test.ts` | 105 |
 | `apps/web-overlay/test/collection-site-card-projection.test.ts` | 90 |
@@ -3447,7 +3447,7 @@
 | `apps/web-overlay/test/floating-quick-nav-diy-decouple.test.ts` | 93 |
 | `apps/web-overlay/test/font-size-mobile-entry.test.ts` | 69 |
 | `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
-| `apps/web-overlay/test/format-relative-time.test.ts` | 41 |
+| `apps/web-overlay/test/format-relative-time.test.ts` | 47 |
 | `apps/web-overlay/test/fullscan-a8-visit-reporting.test.ts` | 399 |
 | `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2299 |
 | `apps/web-overlay/test/fullscan-round36-collection.test.ts` | 98 |

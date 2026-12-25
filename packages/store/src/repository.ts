@@ -19,6 +19,7 @@ export type { BetterAuthDrizzleOrm, BetterAuthOrmHandle } from "./repository-orm
 import { collectionInPredicate } from "./sql-in.ts";
 import type { SyncPageRequest } from "./sync-protocol.ts";
 import { isWriteStatement } from "./sql-statement.ts";
+import { extractChangedSearchTable } from "./repository-search-events.ts";
 import type {
     ApiTokenRecord,
     AuditLogRecord,
@@ -2739,16 +2740,7 @@ async revokeAllSessions(userId: string): Promise<number> {
     this.notifySearchDataChanged(sqlText);
   }
 
-  /**
-   * 搜索数据写失效通知（P1-1 线B）。
-   *
-   * SearchEngine 的别名图与纠错词典是进程内整包缓存，失效靠这里的写漏斗：
-   * run/runCount/raw 是仓储层全部写语句的唯一出口，写成功后按 SQL 命中的
-   * 表名通知订阅者标脏（重建是懒触发+单飞，通知本身只翻脏标志，零查询成本）。
-   * 事务内写入在提交前就通知——订阅者的重建带代次校验，事务中途的重建
-   * 读到旧快照也不会把脏标志误清（见 search.ts 代次逻辑）。
-   * 直写 db 的路径（迁移/维护脚本）不走漏斗，由订阅者的 TTL 兜底。
-   */
+  /** 搜索数据写失效通知（P1-1 线B）：run/runCount/raw 写成功后标脏订阅者。 */
   private readonly searchDataListeners = new Set<(table: string) => void>();
 
   /** 订阅搜索相关表（sites/tags/tag_aliases/categories/site_tags）的写通知；返回退订函数。 */
@@ -2761,14 +2753,9 @@ async revokeAllSessions(userId: string): Promise<number> {
 
   private notifySearchDataChanged(sqlText: string): void {
     if (this.searchDataListeners.size === 0) return;
-    const m = /\b(?:insert\s+into|update|delete\s+from|replace\s+into)\s+"?(sites|tags|tag_aliases|categories|site_tags)\b/i.exec(sqlText);
-    if (!m) return;
-    const table = m[1]!.toLowerCase();
+    const table = extractChangedSearchTable(sqlText);
+    if (!table) return;
     for (const listener of this.searchDataListeners) {
-      try {
-        listener(table);
-      } catch {
-        // 订阅者异常不得影响写路径本身
-      }
+      try { listener(table); } catch { /* 订阅者异常不得影响写路径本身 */ }
     }
   }}

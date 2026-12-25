@@ -405,9 +405,8 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
     expect(studioJson).not.toContain('text-rose-600')
   })
 
-  it('搜索弹窗徽章与百度外链：R30/R31/R32；第二档 R29 纯图标亦已 -700（残留 rose-600 为 0）', () => {
+  it('搜索弹窗徽章（R30/R32）与 R29 纯图标亦已 -700（残留 rose-600 为 0；旧内联百度外链已于 #1372/#1546 收口至八引擎统一组件）', () => {
     expect(spotlight).toContain('text-[10px] bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20')
-    expect(spotlight).toContain('text-xs px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400')
     expect(spotlight).toContain('px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 text-rose-700 dark:text-rose-400')
     // 第二档轮次改写：R29 Store 图标 tile（w-8 h-8）亦 -700（4.12→5.52，图标 3:1 档），残留 rose-600 为 0
     expect(spotlight).toContain('bg-rose-500/10 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0')

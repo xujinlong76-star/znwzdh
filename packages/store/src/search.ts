@@ -46,135 +46,17 @@ import { readWithDbGate } from "./db-access.ts";
 import type { VectorStore } from "./vector/types.ts";
 import { buildSpellingDictionary, enabledValue, ftsPhrase, pinyinMatchable, stripSearchOperators, trigramEligible } from "./search-terms.ts";
 export { ftsPhrase, pinyinMatchable, trigramEligible } from "./search-terms.ts";
-const EXCLUDED_TERM_SQL = "NOT (lower(title) LIKE ? ESCAPE '!' OR lower(coalesce(description,'')) LIKE ? ESCAPE '!' OR lower(url) LIKE ? ESCAPE '!')";
-const hasSearchFilter = (opt: SearchQuery) => Boolean(opt.categoryId || opt.tag || opt.tags?.length || (opt.facets && Object.keys(opt.facets).length > 0) || opt.excludedTerms?.length || opt.statuses?.length);
-
-/** 混合检索引擎：exact/fts/pinyin/semantic 四路召回 + RRF 融合 + 个性化 rerank；coverage 乘子奖励多路共识。 */
-
-export interface SearchEngineDeps {
-  db: Db;
-  fts: FullTextStore | null;
-  vectors: VectorStore | null;
-  embed?: ((text: string) => Promise<Float32Array>) | null;
-  weights?: FusionWeights;
-  repo?: {
-    getSystemState<T = unknown>(key: string): Promise<T | null>;
-    setSystemState(key: string, value: unknown): Promise<void>;
-    /** W106：逐事件落库反馈。完整 Repository 已实现；可选以保持旧调用方兼容。 */
-    recordEvent?(kind: string, payload: {
-      siteId?: string | undefined;
-      query?: string;
-      categoryId?: string;
-      identity?: string | undefined;
-      meta?: unknown;
-    }): Promise<boolean>;
-    /** P1-1 线B：搜索相关表写通知订阅（Repository 写漏斗）；缺省时缓存只靠 TTL 兜底。 */
-    onSearchDataChanged?(listener: (table: string) => void): () => void;
-    /** P1-1 线C2：CTR 先验读面（Repository 已实现）；缺省时 ctr 通道无先验、排序不变。 */
-    listQuerySiteCtr?(query: string): Promise<Array<{ siteId: string; score: number | null }>>;
-  };
-}
-
-export interface SearchEngineOptions {
-  /** 每路召回条数（越大越准但越慢）。RRF 需要足够的候选池 */
-  perChannel?: number;
-  /**
-   * Query Planner 强精确命中 early-exit 阈值。
-   * exact 通道命中数 >= 该值时直接跳过 semantic（省一次 embedding 推理），默认 5。
-   * 设为 0 关闭 early-exit（全通道恒跑，便于离线评估与回归对比）。
-   */
-  earlyExitExactHits?: number;
-  /**
-   * 语义通道的余弦相似度闸门：低于该值的向量命中不进入候选池。
-   * 0（默认）= 关闭闸门，保持旧行为；API 层按 NAVHUB_SEMANTIC_MIN_SIMILARITY 注入。
-   * 只认 VectorMatch.similarity —— 各存储实现的 distance 度量不同（L2 / 余弦），
-   * 拿 distance 当阈值会在换存储后端时静默改变语义。
-   */
-  semanticMinSimilarity?: number;
-  /**
-   * 语义独占时的严格闸门：词法通道（exact/fts/pinyin）全线无命中、结果只剩
-   * 语义近邻时，低于该值的候选在融合前剔除。
-   *
-   * 为什么需要第二档：KNN 对任何输入都返回 top-N，bge 这类模型对无关文本的
-   * 余弦相似度本来就集中在 0.5 上下（各向异性），基础闸门 0.4 挡不住——
-   * 乱码查询会拿到一批「最像的噪声」并伪装成结果。宁可给出诚实的零结果，
-   * 让 didYouMean 接手纠错，也不假装配对。
-   *
-   * 默认 0.55；0 表示关闭；基础闸门为 0（显式关闭相似度过滤）时不生效，
-   * 严格闸门比基础闸门更松时也不生效（基础闸门已经更严）。
-   */
-  semanticOnlyMinSimilarity?: number;
-  /**
-   * W106 修正：刻意不提供实例级身份字段。
-   *
-   * SearchEngine 在 apps/api 是进程级单例，实例级身份会让 A 的反馈被落库成 B 的身份，
-   * 也会把某个人的历史灌进所有人共享的全局模型。身份必须是 per-request 的：
-   *  - 落库：由调用方在 recordFeedback(..., { identity }) 显式传入；
-   *  - 回放：由调用方显式 await search.replayFeedbackEvents(identity) 决定何时、为谁。
-   * 本机制当前未在 apps/api 接线（后端侧需显式传 identity 并在合适时机调用回放），未接线时行为与旧版一致。
-   */
-}
-
-/**
- * 单次检索各通道耗时明细（供 Query Planner 调参与 OTel/Prometheus 透出）。
- *
- * 计量口径：各通道**自身**从发起到 resolve 的墙钟毫秒。fts/pinyin/semantic 是并行执行的，
- * 区间可以相互重叠 —— 三者之和允许大于请求总耗时，端到端时间看 SearchResult.tookMs。
- */
-export interface ChannelTimings {
-  exactMs: number;
-  ftsMs: number;
-  pinyinMs: number;
-  semanticMs: number;
-  skippedSemantic: boolean;
-  /**
-   * 被相似度闸门剔除的向量命中数。
-   * 基础闸门在通道内回表前统计；语义独占的严格闸门在融合前追加统计。
-   * 两档都关闭时恒为 0。
-   */
-  semanticFiltered: number;
-}
-
-/**
- * 单次检索内共享的过滤集合缓存。
- *
- * 为什么需要：category/tag/facets 三组过滤是**通道无关**的，但四个通道各自
- * 调一次 postFilter —— 一个带类目+标签+2 个分面的查询，同一份过滤集合会被
- * 重复算 4 次（每次 3~5 条 SQL），纯属浪费。这里让同一次 search 内只算一次。
- *
- * 只挂在单次 search 的局部变量上，不放到实例上 —— 放实例就成了跨请求共享，
- * 并发下会把 A 用户的过滤集合套到 B 用户的查询上。
- */
-interface FilterCache {
-  category?: Promise<Set<string>>;
-  tag?: Promise<Set<string>>;
-  /**
-   * 多标签**交集**集合。
-   *
-   * 只挂在单次 search 的局部变量上，不放到实例上 —— 放实例就成了跨请求共享，
-   * 并发下会把 A 用户的过滤集合套到 B 用户的查询上。
-   */
-  tags?: Promise<Set<string>>;
-  facets?: Promise<Set<string>>;
-}
-
-/**
- * 原始行形态。
- *
- * 属性名一律**小写**：PostgreSQL 会把未加引号的别名折叠为小写，
- * 因此统一用小写键可以同时适配两种方言（SQLite 保留原样，但我们的别名也是小写）。
- */
-interface SiteRow {
-  id: string;
-  url: string;
-  title: string;
-  description: string | null;
-  categoryid: string;
-  pinyinfull: string;
-  pinyininitials: string;
-  status: string;
-  tags: string | null;
-}
+import { loadLanguageFacetsBySiteIdsHelper, loadTagsBySiteIdsHelper } from "./search-region-tags.ts";
+import {
+  EXCLUDED_TERM_SQL,
+  hasSearchFilter,
+  type ChannelTimings,
+  type FilterCache,
+  type SearchEngineDeps,
+  type SearchEngineOptions,
+  type SiteRow,
+} from "./search-types.ts";
+export type { ChannelTimings, SearchEngineDeps, SearchEngineOptions } from "./search-types.ts";
 
 export class SearchEngine {
   private deps: SearchEngineDeps;
@@ -1753,46 +1635,12 @@ export class SearchEngine {
 
   /** 批量加载站点语言分面（供 INT-09 地区优先重排使用；空集直接返回）。 */
   private async loadLanguageFacetsBySiteIds(ids: string[]): Promise<Map<string, string[]>> {
-    const out = new Map<string, string[]>();
-    if (ids.length === 0) return out;
-    for (const chunk of chunkList(ids)) {
-      const rows = (await this.rawRows(
-        `SELECT site_id AS siteid, facet_value AS val FROM site_facets WHERE LOWER(facet_key) = 'language' AND site_id IN (${chunk.map(() => "?").join(",")})`,
-        chunk,
-      )) as unknown as Array<{ siteid?: unknown; val?: unknown }>;
-      for (const r of rows) {
-        const sid = String(r.siteid ?? "");
-        const val = String(r.val ?? "").trim().toLowerCase();
-        if (!sid || !val) continue;
-        let list = out.get(sid);
-        if (!list) { list = []; out.set(sid, list); }
-        if (!list.includes(val)) list.push(val);
-      }
-    }
-    return out;
+    return loadLanguageFacetsBySiteIdsHelper((sql, params) => this.rawRows(sql, params), ids);
   }
 
   /** 批量加载站点标签名/slug（供 INT-09 地区优先读取显式语言标签）。 */
   private async loadTagsBySiteIds(ids: string[]): Promise<Map<string, string[]>> {
-    const out = new Map<string, string[]>();
-    if (ids.length === 0) return out;
-    for (const chunk of chunkList(ids)) {
-      const rows = (await this.rawRows(
-        `SELECT st.site_id AS siteid, t.name AS name, t.slug AS slug FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE st.site_id IN (${chunk.map(() => "?").join(",")})`,
-        chunk,
-      )) as unknown as Array<{ siteid?: unknown; name?: unknown; slug?: unknown }>;
-      for (const r of rows) {
-        const sid = String(r.siteid ?? "");
-        if (!sid) continue;
-        const arr = out.get(sid) ?? [];
-        const name = String(r.name ?? "").trim();
-        const slug = String(r.slug ?? "").trim();
-        if (name && !arr.includes(name)) arr.push(name);
-        if (slug && !arr.includes(slug)) arr.push(slug);
-        if (arr.length > 0) out.set(sid, arr);
-      }
-    }
-    return out;
+    return loadTagsBySiteIdsHelper((sql, params) => this.rawRows(sql, params), ids);
   }
 
   /** 批量加载关键词命中站点的地区信号（url + site_facets.language + site_tags）。 */
@@ -1805,7 +1653,7 @@ export class SearchEngine {
     ]);
     for (const chunk of chunkList(ids)) {
       const rows = await this.rawRows(
-        `SELECT id, url FROM sites WHERE id IN (${chunk.map(() => "?").join(",")}) AND deleted_at IS NULL`,
+        `SELECT id, url FROM sites WHERE id IN (${chunk.map(() => "?").join(",")}) AND deleted_at IS NULL AND enabled = ${this.enabled}`,
         chunk,
       );
       for (const r of rows) {

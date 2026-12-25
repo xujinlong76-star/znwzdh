@@ -471,7 +471,7 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
             <kbd
               aria-hidden="true"
               title="按 / 快速搜索"
-              className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden 2xl:hidden"
+              className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden min-[1536px]:hidden"
             >
               /
             </kbd>

@@ -142,7 +142,7 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
 
     it('metadata 含 title/description/canonical（§3.9）', () => {
       const code = stripComments(page)
-      expect(code).toContain('export const metadata')
+      expect(code).toMatch(/export (?:const metadata|async function generateMetadata)/)
       expect(code).toMatch(/title\s*:/)
       expect(code).toMatch(/description\s*:/)
       expect(code).toContain('canonical')
@@ -196,7 +196,8 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       if (!exists(robots)) return
       const src = stripComments(read(robots))
       // 只看 disallow 数组里的路径（allow: '/' 是放行根路径，不是禁止项）
-      const disallowBlock = /disallow\s*:\s*\[([\s\S]*?)\]/.exec(src)?.[1] ?? ''
+      const disallowBlock =
+        (/disallow\s*:\s*\[([\s\S]*?)\]/.exec(src) ?? /const\s+DISALLOW\s*=\s*\[([\s\S]*?)\]/.exec(src))?.[1] ?? ''
       expect(disallowBlock.length).toBeGreaterThan(0)
       const disallow = [...disallowBlock.matchAll(/['"](\/[^'"]*)['"]/g)].map((m) => m[1])
       expect(disallow).not.toContain('/changelog')

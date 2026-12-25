@@ -82,56 +82,13 @@ const SimilarCompareDialog = dynamic(
   { ssr: false },
 )
 
-const FEEDBACK_STORAGE_KEY = 'navhub.similar.feedback.v1'
-const CUSTOM_QUICKPINS_KEY = 'navhub.custom.quickpins.v1'
-
-// 读相似结果反馈（顶 / 踩）：解析失败或服务端渲染返回空对象
-
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
-
-function readFeedbackMap(): Record<string, 'up' | 'down'> {
-  if (typeof window === 'undefined') return {}
-  try {
-    const raw = readRaw(FEEDBACK_STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, 'up' | 'down'>) : {}
-  } catch {
-    return {}
-  }
-}
-
-// 写相似结果反馈：隐私模式静默忽略
-function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
-  if (typeof window === 'undefined') return
-  try {
-    writeRaw(FEEDBACK_STORAGE_KEY, JSON.stringify(map))
-  } catch {
-    // 隐私模式静默忽略
-  }
-}
-
-// 读自定义置顶映射：解析失败或非数组返回空对象
-function readPinnedMap(): Record<string, boolean> {
-  if (typeof window === 'undefined') return {}
-  try {
-    const raw = readRaw(CUSTOM_QUICKPINS_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return {}
-    const out: Record<string, boolean> = {}
-    for (const item of parsed) {
-      if (item && typeof item.id === 'string') setOwnRecordValue(out, item.id, true)
-    }
-    return out
-  } catch {
-    return {}
-  }
-}
+import {
+  CUSTOM_QUICKPINS_KEY,
+  readFeedbackMap,
+  readPinnedMap,
+  setOwnRecordValue,
+  writeFeedbackMap,
+} from './similar-explorer-storage'
 
 // 切换自定义置顶：已置顶则移除，未置顶则追加并记置顶时间
 function toggleCustomQuickPin(site: { id: string; title: string; url: string; iconKey?: string | null }): boolean {

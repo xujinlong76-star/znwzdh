@@ -86,8 +86,6 @@ export function CategoryMenuDropdown({
     return () => window.cancelAnimationFrame(timer)
   }, [open, activeId, items])
 
-  if (hidden || items.length === 0) return null
-
   const groups: Array<{ title: string | null; entries: Array<{ item: CategoryMenuItem; flatIndex: number }> }> = []
   const groupIndex = new Map<string, number>()
   items.forEach((item, flatIndex) => {
@@ -98,13 +96,14 @@ export function CategoryMenuDropdown({
     }
     groups[groupIndex.get(key)!].entries.push({ item, flatIndex })
   })
+  const groupCount = groups.length
   // 单组 6 整行 = 8(pt) + 24(组标) + 6*44 + 5*4 = 316px；
   // 多组（快速直达 1 行 + 全部分类 4 整行）= 8 + 24 + 44 + 8 + 24 + 4*44 + 3*4 = 296px，避免第 5 行在 316px 处被腰斩。
-  const preferredMaxScrollH = groups.length > 1 ? 296 : 316
+  const preferredMaxScrollH = groupCount > 1 ? 296 : 316
 
   // 打开时按视口上下余量动态限高与自动上翻，杜绝面板越出视口底边；并实时探测真实可滚态。
   useEffect(() => {
-    if (!open) return
+    if (hidden || items.length === 0 || !open) return
     const updateLayout = () => {
       const triggerRect = triggerRef.current?.getBoundingClientRect()
       if (triggerRect) {
@@ -114,7 +113,7 @@ export function CategoryMenuDropdown({
         setOpenUpward(flipUp)
         const rawAvail = Math.min(preferredMaxScrollH, Math.floor((flipUp ? spaceAbove : spaceBelow) - 72))
         // 按整行（44px 项 + 4px 间距）向下取整，防止任意视口高度把最后一行腰斩
-        const rowOffset = groups.length > 1 ? 108 : 32
+        const rowOffset = groupCount > 1 ? 108 : 32
         const snapped =
           rawAvail >= preferredMaxScrollH
             ? preferredMaxScrollH
@@ -136,7 +135,9 @@ export function CategoryMenuDropdown({
       window.cancelAnimationFrame(raf)
       window.removeEventListener('resize', updateLayout)
     }
-  }, [open, preferredMaxScrollH, items.length])
+  }, [hidden, items.length, open, preferredMaxScrollH, groupCount])
+
+  if (hidden || items.length === 0) return null
 
   const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const total = items.length

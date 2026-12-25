@@ -7,7 +7,8 @@ import { recordOfflineVisit } from '@/lib/offline-recent'
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
-import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
+import { SiteFavicon } from '@/components/site-favicon'
+import { CardThumbnailVisual } from './navigation-card-thumbnail'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
 import { FavoriteButton } from '@/components/favorite-button'
 import type { SiteConfig } from '@/types/site'
@@ -48,87 +49,7 @@ import {
 import { useMediaQueryMatch } from '@/components/initial-view-mode-context'
 import { siteDetailPath } from '@/lib/seo/site-url'
 
-/**
- * 视觉缩略图（P1 #9：视觉卡片——缩略图一半）。
- *
- * 只渲染解析器已经确认的真实图片（品牌图标 / 自定义 icon / favicon 代理，
- * 见 lib/site-thumbnails.ts），不编造、不接截图服务。盒子尺寸由调用方
- * 固定（横幅 h-28 / 标准卡大图标 w-12 h-12），图片懒加载、加载失败时
- * 回落为与图标管线同款的确定性渐变首字母徽标——盒子尺寸不变，所以
- * 图片无论成功、失败还是还在加载，卡片都不会发生布局偏移。
- * 图片对读屏是装饰性的（标题已是链接文本），外层 aria-hidden 不进读屏；
- * alt 仍写真实站点名（与 SiteFavicon 同口径），服务图片搜索——此前
- * alt="" 致首页 32/40 张品牌图标图无文本信号（SEO 审计 2026-12-24）。
- */
-function CardThumbnailVisual({
-  thumbnail,
-  title,
-  boxClassName,
-  imgClassName,
-  monogramClassName,
-  // P2-11：与 imgClassName 的 CSS 显示尺寸一致（rich 56 / 默认 36），让 <img>
-  // 自带宽高、盒子尺寸不依赖父级 class；object-contain 下图片按原比例缩放，
-  // 宽高属性只定纵横比预留、不拉伸图片。
-  imgWidth,
-  imgHeight,
-  noBackdrop = false,
-}: {
-  thumbnail: SiteThumbnail
-  title: string
-  boxClassName: string
-  imgClassName: string
-  monogramClassName: string
-  imgWidth: number
-  imgHeight: number
-  noBackdrop?: boolean
-}) {
-  "use memo"
-  const [imgFailed, setImgFailed] = useState(false)
-  const [prevSrc, setPrevSrc] = useState(thumbnail.src)
-  // 与 SiteFavicon 同款的换源复位：同一位置复用给另一站点时，
-  // 旧图的失败态不能把新图也钉死成首字母徽标。
-  // 用 state 存上一次 src（React 官方「渲染期调整 state」模式）而非 ref：
-  // 渲染期写 ref 会让 React Compiler 对本组件 bailout（2026-12-04 试点改写，
-  // 行为等价：setImgFailed(false) 在已为 false 时为无操作）。
-  if (prevSrc !== thumbnail.src) {
-    setPrevSrc(thumbnail.src)
-    setImgFailed(false)
-  }
-  const gradient = getDeterministicGradient(title || 'navhub')
-  const monogram = extractFaviconMonogram(title || '')
-  const showBackdrop = !noBackdrop || imgFailed
-  return (
-    <div
-      aria-hidden="true"
-      className={cn('relative flex items-center justify-center overflow-hidden select-none', boxClassName)}
-      style={showBackdrop ? { background: gradient.cssGradient } : undefined}
-    >
-      {!imgFailed ? (
-        <img
-          src={thumbnail.src}
-          alt={title ? `${title} 图标` : '站点图标'}
-          width={imgWidth}
-          height={imgHeight}
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className={cn('relative z-10', imgClassName)}
-          onError={() => setImgFailed(true)}
-        />
-      ) : (
-        <span
-          className={cn('font-bold leading-none drop-shadow-xs', monogramClassName)}
-          style={{ color: gradient.textColor }}
-        >
-          {monogram}
-        </span>
-      )}
-    </div>
-  )
-}
-
-/**
- * 健康徽标（03 §4.2：与速览弹窗同款式——圆点 + 文案）。
+/** 健康徽标（03 §4.2：与速览弹窗同款式——圆点 + 文案）。
  *
  * 渲染用 `siteHealthState()` 的分级（不用旧二元口径）；`state` 为 null
  * （未巡检）时调用方不渲染本组件——徽标只在有巡检事实时出现，不占位、

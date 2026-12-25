@@ -563,9 +563,9 @@ export async function CategoryBoard({
                   平替与相似工具
                 </Link>
               </nav>
-              {/* 全站搜索收进页头右下角，宽屏用标准 2xl 断点（避免任意断点被 lg:w-96 覆盖） */}
-              <div className="w-full sm:w-80 lg:w-96 2xl:w-[36rem] shrink-0">
-                <SearchPalette placeholder="搜索全部站点（中文/拼音）" />
+              {/* 全站搜索收进页头右下角，宽屏用 min-[1536px]（Tailwind 4.1.12 下 2xl: 变体失效，见 tw-variant-guard） */}
+              <div className="w-full sm:w-80 lg:w-96 min-[1536px]:w-[36rem] shrink-0">
+                <SearchPalette placeholder="搜索全部站点（中文/拼音）（按 / 快速搜索）" />
               </div>
             </div>
           </header>

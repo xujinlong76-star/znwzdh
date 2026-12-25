@@ -160,6 +160,7 @@ let dir: string;
 let ctx: AppContext;
 let app: Awaited<ReturnType<typeof buildServer>>;
 let targetSiteId = "";
+let targetSiteSlug: string | null = null;
 let lastReply: FastifyReply | null = null;
 
 beforeAll(async () => {
@@ -183,6 +184,7 @@ beforeAll(async () => {
     tags: ["markdown", "离线", "编辑器"],
   });
   targetSiteId = site.id;
+  targetSiteSlug = site.slug ?? null;
 });
 
 afterAll(async () => {
@@ -326,7 +328,7 @@ describe("SSE 出口：逐段增量 + 权威终稿", () => {
     expect(String(done?.reply)).toContain("https://obsidian.md/");
     expect(String(done?.reply)).not.toContain(HALLUCINATED_HOST);
     expect(String(done?.reply)).toContain("某个不存在的神器");
-    expect(done?.citations).toEqual([{ siteId: targetSiteId, title: "Obsidian 离线 Markdown 编辑器", url: TARGET_URL, description: "本地优先的知识库与 Markdown 写作工具" }]);
+    expect(done?.citations).toEqual([{ siteId: targetSiteId, slug: targetSiteSlug, title: "Obsidian 离线 Markdown 编辑器", url: TARGET_URL, description: "本地优先的知识库与 Markdown 写作工具" }]);
     expect((done?.retrieval as { unverifiedLinks: number }).unverifiedLinks).toBe(1);
     expect(done?.suggestions).toEqual(["试试离线笔记", "看看 Markdown 工具"]);
     // 降级字段在成功流里绝不出现，否则前端会把模型回答染成兜底色

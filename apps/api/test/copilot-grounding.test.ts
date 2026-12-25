@@ -95,6 +95,7 @@ describe("citationOfSite：只暴露引用所需字段", () => {
     } as never);
     expect(citation).toEqual({
       siteId: "s1",
+      slug: null,
       title: "示例",
       url: "https://example.com",
       description: null,

@@ -495,10 +495,11 @@ async function enterDiyMode(page: Page) {
  * 计数断言前先全部展开，让 DOM 反映真实列表；不改断言本身。
  */
 async function expandAllSubgroups(page: Page, block: Locator) {
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 24; i++) {
     const btn = block.getByRole('button', { name: /展开全部/ }).first();
     if ((await btn.count()) === 0) return;
     const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
+    await btn.scrollIntoViewIfNeeded().catch(() => undefined);
     await btn.click({ timeout: 5_000 }).catch(() => undefined);
     // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
     // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
@@ -817,8 +818,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expandAllSubgroups(page, targetBlock);
     await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
-    const srcBefore = await getCardIdsInBlock(sourceBlock);
-    const dstBefore = await getCardIdsInBlock(targetBlock);
+    const srcBefore = await stableCardIds(page, sourceBlock);
+    const dstBefore = await stableCardIds(page, targetBlock);
     const draggedSiteId = srcBefore[0];
 
     await smoothDragTo(
@@ -832,8 +833,8 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await expandAllSubgroups(page, targetBlock);
     await waitForBlocksSettled(page, sourceBlock, targetBlock);
 
-    const srcAfter = await getCardIdsInBlock(sourceBlock);
-    const dstAfter = await getCardIdsInBlock(targetBlock);
+    const srcAfter = await stableCardIds(page, sourceBlock);
+    const dstAfter = await stableCardIds(page, targetBlock);
 
     expect(srcAfter.length).toBe(srcBefore.length - 1);
     expect(srcAfter).not.toContain(draggedSiteId);
@@ -1292,8 +1293,8 @@ test.describe('DIY 排版工坊 - Phase 3', () => {
     await expandAllSubgroups(page, srcBlock);
     await expandAllSubgroups(page, dstBlock);
     await waitForBlocksSettled(page, srcBlock, dstBlock);
-    const srcBefore = await getCardIdsInBlock(srcBlock);
-    const dstBefore = await getCardIdsInBlock(dstBlock);
+    const srcBefore = await stableCardIds(page, srcBlock);
+    const dstBefore = await stableCardIds(page, dstBlock);
     expect(srcBefore.length).toBeGreaterThanOrEqual(4);
 
     // 1) Alt+拉框覆盖前 2+ 张卡片。

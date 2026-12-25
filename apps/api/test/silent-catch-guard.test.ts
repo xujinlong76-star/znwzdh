@@ -222,7 +222,7 @@ export const ALLOW_LIST: AllowListEntry[] = [
   { file: "routes/account.ts", reason: AUDIT_REASON },
   { file: "routes/ai-config.ts", reason: AUDIT_REASON },
   { file: "routes/assets.ts", reason: "显式降级（非静默）：目录创建失败只影响磁盘缓存，可忽略：内存缓存与远端抓取仍可用" },
-  { file: "routes/assets.ts", reason: "显式降级（非静默）：缓存落盘失败可忽略：图标可重新抓取，不该因此让请求失败" },
+  { file: "routes/assets.ts", reason: "显式降级：缓存落盘失败不影响本次响应" },
   { file: "routes/backup.ts", reason: BEST_EFFORT_REASON },
   { file: "routes/backup.ts", reason: AUDIT_REASON },
   { file: "routes/copilot.ts", reason: LOOKUP_REASON },

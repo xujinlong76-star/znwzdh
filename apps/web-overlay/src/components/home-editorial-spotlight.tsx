@@ -15,6 +15,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { useFavoriteCount } from '@/hooks/useFavorites'
 import { extractDisplayDomain, stripTemplateDescriptionTail } from '@/lib/site-card-text'
 import { safeHref } from '@/lib/safe-url'
+import { siteDetailPath } from '@/lib/seo/site-url'
 import type { RecentVisit } from '@/lib/offline-recent'
 import type { NavigationSubItem } from '@/types/navigation'
 
@@ -138,7 +139,7 @@ export function HomeEditorialSpotlight({
           {recents.map((r) => (
             <Link
               key={r.id}
-              href={`/site/${encodeURIComponent(r.id)}`}
+              href={siteDetailPath(r)}
               title={`最近访问：${r.title}`}
               className="inline-flex h-11 sm:h-7 max-w-[160px] shrink-0 items-center truncate rounded-none border border-border bg-background px-2 text-xs text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -157,11 +158,10 @@ export function HomeEditorialSpotlight({
           {picks.map((site, idx) => {
             const domain = extractDisplayDomain(site.href)
             const desc = stripTemplateDescriptionTail(site.description) || domain || sourceLabel
-            const href = safeHref(`/site/${encodeURIComponent(site.id)}`)
             return (
               <Link
                 key={site.id}
-                href={href}
+                href={safeHref(siteDetailPath(site))}
                 data-visual-role="spotlight-card"
                 className={
                   idx === 3

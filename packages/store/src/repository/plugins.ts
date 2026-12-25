@@ -1,6 +1,6 @@
 import type { Repository } from "../repository.ts";
 import type { DbRow } from "../driver.ts";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   canonicalizeUrl,
   checkPluginCompat,
@@ -74,65 +74,21 @@ export type { PluginManifest, PluginStatus } from "@navhub/core";
  *    重复安装不会重复计数（幂等）。
  */
 
-const SLUG_MAX = 80;
-
-export interface PluginCreateInput {
-  manifest: PluginManifest;
-  author?: string | null;
-  authorKind?: string | null;
-  /** 作者归属（发布者身份；seed/import 可空） */
-  ownerIdentity?: string | null;
-  /** user（社区发布，默认待审）| import（本机导入，可直接上架）| seed */
-  source?: string;
-  status?: PluginStatus | undefined;
-  /** 显式指定 slug（导入迁移用）；缺省由名称生成并对冲突去重 */
-  slug?: string | undefined;
-  /** 认证作者标记 */
-  authorVerified?: boolean;
-  /** 衍生自哪个插件（Remix 来源） */
-  forkedFromSlug?: string | null;
-}
-
-export interface PluginListFilter {
-  status?: string | undefined;
-  kind?: string | undefined;
-  q?: string | undefined;
-  /** 编辑精选（仅 published 有意义） */
-  featured?: boolean | undefined;
-  /** 公开作者页 key */
-  ownerKey?: string | undefined;
-  /** 我的插件：内部归属身份 */
-  ownerIdentity?: string;
-  /** new（默认）| popular | stars | updated | rating | trending */
-  sort?: string | undefined;
-  limit?: number | undefined;
-  offset?: number | undefined;
-  /** 是否只查含有待审新版本的已发布插件 */
-  hasPendingVersion?: boolean | undefined;
-  /** 标签过滤 */
-  tag?: string | undefined;
-  /** 多标签过滤（R2A-1）：全部命中才算（AND），与 q 里的 #tag 同口径 */
-  tags?: string[] | undefined;
-  /** 只查这些 id（星标筛选：调用方星标 id 集合；空数组 = 不查） */
-  ids?: string[] | undefined;
-}
-
-/** 作者公开页 key：身份不可逆哈希，避免把匿名 id / userId 暴露在 URL 里 */
-export function pluginOwnerKey(identity: string): string {
-  return createHash("sha256").update("navhub:plugin-owner:" + identity).digest("hex").slice(0, 24);
-}
-
-export type PluginReviewAction = "approve" | "reject" | "delist";
-
-export interface PluginBundleInstallItem {
-  slug: string
-  kind: PluginKind
-  name: string
-  alreadyInstalled: boolean
-  sitesAdded: number
-  sitesSkipped: number
-  enginesAdded: number
-}
+import {
+  pluginOwnerKey,
+  SLUG_MAX,
+  type PluginBundleInstallItem,
+  type PluginCreateInput,
+  type PluginListFilter,
+  type PluginReviewAction,
+} from "./plugin-types.ts";
+export {
+  pluginOwnerKey,
+  type PluginBundleInstallItem,
+  type PluginCreateInput,
+  type PluginListFilter,
+  type PluginReviewAction,
+};
 
 export interface PluginInstallApplied {
   sitesAdded: number;

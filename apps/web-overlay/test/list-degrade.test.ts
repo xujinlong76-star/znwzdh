@@ -52,8 +52,8 @@ const tagDetailPage = overlayFile("src/app/tags/[slug]/page.tsx");
 describe("/hot：榜单取不回来时要说出来", () => {
   it("页面壳把 HotView 挂上 SSR（壳不能空挂）", () => {
     expect(hotPage).toContain("<HotView");
-    expect(hotPage).toContain("initialTrending={trending}");
-    expect(hotPage).toContain("initialFresh={fresh}");
+    expect(hotPage).toMatch(/initialTrending=\{(?:projectHotSites\()?trending\)?\}/);
+    expect(hotPage).toMatch(/initialFresh=\{(?:projectHotSites\()?fresh\)?\}/);
   });
 
   it("把降级原因接回页面（两个榜单都要挂回调）", () => {

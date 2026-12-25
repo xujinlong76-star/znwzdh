@@ -10,7 +10,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const src = readFileSync(join(__dirname, '../src/app/search/search-results.tsx'), 'utf8')
+const src =
+  readFileSync(join(__dirname, '../src/app/search/search-results.tsx'), 'utf8') +
+  '\n' +
+  readFileSync(join(__dirname, '../src/app/search/search-results-extras.tsx'), 'utf8')
 
 describe('/search 多引擎出口三态', () => {
   it('共享 EngineLinks 组件渲染八引擎表（单一来源）', () => {

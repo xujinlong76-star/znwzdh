@@ -81,7 +81,13 @@ if (!existsSync(buildIdPath)) {
     cwd: rootDir,
     stdio: 'inherit',
     shell: isWin,
-    env: { ...process.env, NEXT_DIST_DIR: distDir },
+    env: {
+      ...process.env,
+      NEXT_DIST_DIR: distDir,
+      // 构建期 TypeScript/Turbopack 峰值超过 2048MB（PR #1652 E2E 8 片全 OOM）；
+      // 仅对一次性 build 扩至 4096MB，运行时 next start 仍保留 playwright.config 的堆上限。
+      NODE_OPTIONS: '--max-old-space-size=4096',
+    },
   })
   if (build.status !== 0) {
     console.error('[e2e-prod] 生产构建失败，E2E 无法启动')

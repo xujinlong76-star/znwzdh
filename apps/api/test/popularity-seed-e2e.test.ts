@@ -44,13 +44,12 @@ afterAll(async () => {
 describe("知名度冷启动端到端", () => {
   it("seed 回填：id/url 命中校验、回滚快照落盘", () => {
     expect(seedPopularity.version).toBe(popData.version);
-    expect(seedPopularity.matchedById).toBe(1173); // 2026-12-16 删除污染条目 Magician 1161→1160；2026-12-24 国内榜单补录 13 主站配分 1160→1173
-    expect(seedPopularity.matchedByUrl).toBe(426);
+    expect(seedPopularity.matchedById).toBe(1171); // 2026-12-25 死链迁移后 1173→1171（id 命中减少 2、url 命中 426→427、unmatched 5097→5098）
+    expect(seedPopularity.matchedByUrl).toBe(427);
     // 2026-12-16 宽松键兜底新行为：微博/Midjourney/PromptBase/36氪/XMind
-    // 5 站仅 www/scheme 形态差被救回，unmatched 5102→5097（断言按新行为改写）
+    // 5 站仅 www/scheme 形态差被救回
     expect(seedPopularity.matchedByLoose).toBe(5);
-    // 全集版数据文件含 5097 条实况站条目，空库无此站 → unmatched 报告（非错误）
-    expect(seedPopularity.unmatched).toBe(5097);
+    expect(seedPopularity.unmatched).toBe(5098);
     expect(seedPopularity.changed).toBeGreaterThan(0);
     const rollbackPath = join(dir, `popularity-rollback-${popData.version}.json`);
     expect(existsSync(rollbackPath)).toBe(true);
@@ -64,10 +63,10 @@ describe("知名度冷启动端到端", () => {
         entries: Array<{ id: string; url: string; score: number; source: string; pin?: boolean }>;
       }).entries,
     );
-    expect(exact.matchedById).toBe(1173);
-    expect(exact.matchedByUrl).toBe(426);
+    expect(exact.matchedById).toBe(1171);
+    expect(exact.matchedByUrl).toBe(427);
     expect(exact.matchedByLoose).toBe(5);
-    expect(exact.unmatchedEntryIds).toHaveLength(5097);
+    expect(exact.unmatchedEntryIds).toHaveLength(5098);
     expect(exact.changed).toBe(0);
     expect(exact.rollback).toEqual([]);
   });

@@ -11,6 +11,7 @@ describe('marketplace filters URL contract', () => {
   it('parses search, kind and sort for unified-search deep links', () => {
     expect(parseMarketplaceFilters('?q=%E5%BC%80%E5%8F%91%E8%80%85&kind=theme&sort=rating')).toEqual({
       kind: 'theme',
+      invalidKind: '',
       q: '开发者',
       sort: 'rating',
       starred: false,
@@ -20,12 +21,14 @@ describe('marketplace filters URL contract', () => {
   it('accepts bundle kind deep links and falls back for unknown values', () => {
     expect(parseMarketplaceFilters('?kind=bundle')).toEqual({
       kind: 'bundle',
+      invalidKind: '',
       q: '',
       sort: DEFAULT_MARKETPLACE_SORT,
       starred: false,
     })
     expect(parseMarketplaceFilters('?kind=script-pack&sort=hot&q=%20%20')).toEqual({
       kind: '',
+      invalidKind: 'script-pack',
       q: '',
       sort: DEFAULT_MARKETPLACE_SORT,
       starred: false,
@@ -39,7 +42,7 @@ describe('marketplace filters URL contract', () => {
   })
 
   it('round-trips Chinese search terms and non-default filters', () => {
-    const state = { kind: 'search-pack', q: '快捷 搜索', sort: 'popular' as const, starred: false }
+    const state = { kind: 'search-pack', invalidKind: '', q: '快捷 搜索', sort: 'popular' as const, starred: false }
     const query = buildMarketplaceQuery(state)
     expect(query).toBe('?kind=search-pack&q=%E5%BF%AB%E6%8D%B7+%E6%90%9C%E7%B4%A2&sort=popular')
     expect(parseMarketplaceFilters(query)).toEqual(state)

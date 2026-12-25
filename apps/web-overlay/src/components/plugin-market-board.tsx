@@ -79,37 +79,12 @@ import {
   X,
 } from 'lucide-react'
 
-const PAGE_SIZE = 24
-
-// P2-8：hero 6 按钮是 shadcn Button，基底自带 focus-visible:outline-none，
-// 会盖掉 globals.css 里 :focus-visible 的 2px solid 焦点框（WCAG 2.4.7，
-// Tab 到这 6 个最显眼的入口时键盘用户看不见焦点）。这里显式补回与跳链 /
-// 胶囊一致的 solid 2px 焦点框；经 twMerge（cn）实测，outline-solid 会把
-// 基底的 outline-none 从最终 class 里合并掉，不是简单叠加。
-const HERO_BUTTON_FOCUS_VISIBLE =
-  'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
-
-// 排序退化注明文案：按退化键分四档，只说当前列表里该排序自己的键。
-// install/star/review 各只提一键；trending 的键是四项全 0 才注明，故四项并提。
-const SORT_DEGENERATE_NOTE: Record<CountSortDegenerateKind, string> = {
-  install: '当前列表中安装量均为 0，安装最多排序结果与最新发布一致',
-  star: '当前列表中星标均为 0，星标最多排序结果与最新发布一致',
-  review: '当前列表中评价均为 0，评分排序结果与最新发布一致',
-  trending: '当前列表中安装量、星标、评价与举报均为 0，飙升排序结果与最新发布一致',
-}
-
-// 专题胶囊的 q 必须在种子数据上命中 > 0（listPlugins 按名称 / 简介 / slug / 清单
-// 内容子串匹配；命中数为 0 的胶囊点开即空列表，是死入口）。守卫见 apps/api/test/seed-plugins.test.ts
-// 「专题胶囊」describe；改 q 前先实测命中数。2026-11-17 B 批复核：q '武器库' 实测 0 命中
-// （只剩 2026-11-15 已卸载网址包「前端武器库」的名字残留），改为 '极客'（实测 13 命中）。
-const TOPIC_COLLECTIONS = [
-  { id: 'all', title: '全部插件', icon: '🌐' },
-  { id: 'trending', title: '🔥 飙升榜', sort: 'trending' },
-  { id: 'geek', title: '🚀 极客全栈装备', q: '极客' },
-  { id: 'search', title: '🔍 快捷直达引擎', kind: 'search-pack' },
-  { id: 'devops', title: '📊 生产力工作台', kind: 'workspace-preset' },
-  { id: 'theme', title: '🎨 赛博与暗黑美学', kind: 'theme' },
-] as const
+import {
+  HERO_BUTTON_FOCUS_VISIBLE,
+  PAGE_SIZE,
+  SORT_DEGENERATE_NOTE,
+  TOPIC_COLLECTIONS,
+} from './plugin-market-constants'
 
 /**
  * 按当前筛选条件反推应高亮的专题 id：搜索词优先，其次是类型，再次是排序。

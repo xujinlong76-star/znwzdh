@@ -64,6 +64,7 @@ describe('projectHotSite', () => {
         'iconKey',
         'id',
         'liveMetrics',
+        'slug',
         'tags',
         'title',
         'trendScore',

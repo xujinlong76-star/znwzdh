@@ -159,7 +159,9 @@ describe("pre-commit 选测：改动 → 测试文件", { timeout: 120_000 }, ()
     expect(files).toContain("scripts/check-no-raw-palette.test.ts");
     expect(files).toContain("apps/web/test/ci-gate.test.ts");
     expect(files).toContain("apps/web/test/overlay-drift-gate.test.ts");
-    expect(files.length).toBeLessThanOrEqual(12);
+    // 单37 B2 新增 precommit-b2-unlock.test.ts（13 个真实消费者，仍远小于整棵 scripts 65+）
+    expect(files).toContain("scripts/precommit-b2-unlock.test.ts");
+    expect(files.length).toBeLessThanOrEqual(14);
   });
 
   it("目录名当词根时的噪声（词根臂）：不回整棵，内容相关测试仍在", () => {

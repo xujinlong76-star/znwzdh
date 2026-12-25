@@ -671,13 +671,23 @@ jobs:
         run: |
           ready=0
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then ready=1; break; fi
+            smxml=$(curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
+            if echo "$smxml" | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then
+              ready=1; break
+            fi
+            if echo "$smxml" | grep -q "<sitemapindex"; then
+              for shard in $(echo "$smxml" | grep -oE "http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap/sites-[^<]+\.xml"); do
+                if curl -sf "$shard" | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then
+                  ready=1; break 2
+                fi
+              done
+            fi
             sleep 2
           done
           smcount=$(curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -c '<loc>' || true)
           if [ "$ready" != "1" ]; then
-            echo "::error::sitemap 120s 内没有 /site/* 条目（中枢失联或 seed 空），当前条目数 ${smcount}"
-            tail -20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
+            echo "::error::sitemap 120s 内没有 /site/* 条目（中枢失联或 seed 空），当前索引/条目数 ${smcount}"
+            tail -n 20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           set +e

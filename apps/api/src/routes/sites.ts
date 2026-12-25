@@ -29,21 +29,11 @@ import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
 import { resolveSiteCardSignalsBatch, resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
+import { parseSitesListIds, parseSitesListPagination, parseStatusFilter } from "./sites-query.ts";
 
 // 注册站点路由：站点 CRUD、详情、搜索与可见性（读公开，写需 write）
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
-
-  /**
-   * status 查询白名单：与 core 的 SiteStatus 取值保持一致。
-   * 此前 `status: q.status as never` 把任意字符串直接透进仓储过滤条件——既无意义
-   * 也绕过了类型约束，这里收敛为「命中白名单才生效，否则视为不过滤」。
-   */
-  const SITE_STATUS_FILTERS = ["active", "pending", "broken", "archived"] as const;
-  const parseStatusFilter = (v: unknown): (typeof SITE_STATUS_FILTERS)[number] | undefined =>
-    typeof v === "string" && (SITE_STATUS_FILTERS as readonly string[]).includes(v)
-      ? (v as (typeof SITE_STATUS_FILTERS)[number])
-      : undefined;
 
   /* ------------------------------ 站点 ------------------------------ */
 
@@ -65,8 +55,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       }
     }
     if (q.ids !== undefined) {
-      const rawIds = Array.isArray(q.ids) ? q.ids : [q.ids];
-      const ids = [...new Set(rawIds.filter((id): id is string => typeof id === "string").map((id) => id.trim()).filter(Boolean))].slice(0, 100);
+      const ids = parseSitesListIds(q.ids);
       if (ids.length === 0) return [];
       const byId = await ctx.repo.getSitesByIds(ids);
       const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
@@ -75,12 +64,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         return site && (maySeeUnpublished || isPubliclyVisibleSite(site)) ? [site] : [];
       });
     }
-    // 有限/整数收敛（D1#10）：Infinity/小数不得直达 SQL；limit=0 不再被 || 吞成默认。
-    const rawLimit = Number(q.limit);
-    const limit = Math.min(Math.max(Number.isFinite(rawLimit) && q.limit !== undefined ? Math.trunc(rawLimit) : 100, 1), 1000);
-    const rawOffset = Number(q.offset);
-    const offset = Math.min(Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0), 10000);
-    const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
+    const { limit, offset, cursor } = parseSitesListPagination(q);
     if (cursor) markCursorPaginationDeprecated(reply);
     /**
      * 数据面最小化：只读集成方看不到 pending / archived。

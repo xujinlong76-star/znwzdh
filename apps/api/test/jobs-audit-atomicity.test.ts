@@ -117,6 +117,8 @@ describe("Jobs auditStrict 失败回滚", () => {
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("runner did not enter rank handler")), 4000)),
       ]);
       expect(inFlightRunsSnapshot().some((run) => run.jobId === id && !run.abortRequested)).toBe(true);
+      // 归零 Runner 进入 running 态时自身发出的事件，下面只断言 cancel 回滚不触发新事件
+      eventCount = 0;
 
       const failed = await withAuditFailure(() => app.inject({
         method: "POST",

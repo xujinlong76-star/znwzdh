@@ -519,11 +519,34 @@ function localOriginAssetFindings(html, pageUrl) {
   return [...found];
 }
 
-// 抓 sitemap.xml 文本；非 2xx 抛错
+// 抓 sitemap.xml 文本（若为 <sitemapindex> 则展开全部子分片并拼成 <urlset>）；非 2xx 抛错
 async function fetchSitemapXml(base) {
-  const res = await fetch(`${base}/sitemap.xml`, { headers: { 'user-agent': 'NavHub-ISR-Check/1.0' } });
+  const headers = { 'user-agent': 'NavHub-ISR-Check/1.0' };
+  const res = await fetch(`${base}/sitemap.xml`, { headers });
   if (!res.ok) throw new Error(`sitemap.xml HTTP ${res.status}`);
-  return res.text();
+  const xml = await res.text();
+  if (!xml.includes('<sitemapindex')) return xml;
+  const shardUrls = [...xml.matchAll(/<sitemap>[\s\S]*?<loc>\s*([^<\s]+)\s*<\/loc>[\s\S]*?<\/sitemap>/g)]
+    .map((m) => m[1])
+    .filter(Boolean);
+  if (shardUrls.length === 0) throw new Error('sitemap index 为空（无 <sitemap><loc> 子片）');
+  const urlBlocks = [];
+  for (const rawUrl of shardUrls) {
+    let target = rawUrl;
+    try {
+      const parsed = new URL(rawUrl);
+      target = `${base}${parsed.pathname}${parsed.search}`;
+    } catch {
+      target = rawUrl.startsWith('/') ? `${base}${rawUrl}` : rawUrl;
+    }
+    const sr = await fetch(target, { headers });
+    if (!sr.ok) throw new Error(`sitemap 分片 ${target} HTTP ${sr.status}`);
+    const shardXml = await sr.text();
+    for (const u of shardXml.matchAll(/<url>[\s\S]*?<\/url>/g)) {
+      urlBlocks.push(u[0]);
+    }
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlBlocks.join('\n')}\n</urlset>\n`;
 }
 
 /** sitemap 里的一条 URL：路径（同源比较用）+ 有没有 lastmod。 */

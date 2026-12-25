@@ -214,7 +214,7 @@ async function handleStreamProxy(request: NextRequest, method: 'GET' | 'HEAD') {
     }
 
     if (!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) {
-      void upstreamRes?.body?.cancel().catch(() => {})
+      void upstreamRes?.body?.cancel().catch(() => { /* 释放上游流连接失败不影响错误状态返回 */ })
       return NextResponse.json(
         { error: `上游视频流节点返回 HTTP ${upstreamRes?.status || 502}` },
         { status: upstreamRes?.status || 502 }

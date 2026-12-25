@@ -31,19 +31,8 @@ describe('/hot 热度重算时间戳接线', () => {
     // P2-10 起 HotView 多了插件排行两个 prop，JSX 随之换行；U-239+U-240
     // 又加 initialTab / initialFilterQuery 两个首帧初值 prop；透传本身不变。
     // 后加 JsonLd 后 HotView 进了 fragment 包裹，缩进 6→8 空格，props 不变
-    expect(page).toContain(
-      `<HotView
-        initialTrending={trending}
-        initialFresh={fresh}
-        recomputedAt={recomputedAt}
-        degraded={degraded}
-        initialPluginRankings={pluginRankings}
-        pluginDegraded={pluginDegraded}
-        initialTab={initialTab}
-        initialFilterQuery={initialFilterQuery}
-        initialDomain={initialDomain}
-        categoryNames={categoryNames}
-      />`,
+    expect(page).toMatch(
+      /<HotView\s+initialTrending=\{(?:projectHotSites\()?trending\)?\}\s+initialFresh=\{(?:projectHotSites\()?fresh\)?\}\s+recomputedAt=\{recomputedAt\}\s+degraded=\{degraded\}\s+initialPluginRankings=\{pluginRankings\}\s+pluginDegraded=\{pluginDegraded\}\s+initialTab=\{initialTab\}\s+initialFilterQuery=\{initialFilterQuery\}\s+initialDomain=\{initialDomain\}\s+categoryNames=\{categoryNames\}\s+\/>/,
     )
   })
 
@@ -69,6 +58,6 @@ describe('/hot 热度重算时间戳接线', () => {
     // U-197 起重试走逐路失败标记回调（markFailed），不再共用 onDegraded
     expect(view).toContain("fetchTrendingMeta(30, markFailed('trending'))")
     expect(view).toContain('setRecomputedAt(t.recomputedAt)')
-    expect(view).toContain('setTrending(t.sites)')
+    expect(view).toMatch(/setTrending\((?:projectHotSites\()?t\.sites\)?\)/)
   })
 })

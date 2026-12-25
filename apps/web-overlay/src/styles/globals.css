@@ -28,7 +28,7 @@
 @source '../components/plugins/**/*.{js,ts,jsx,tsx,mdx}';
 
 /* app 路由树：一级目录（被 .gitignore 的 apps/web/src/app/* 忽略）+ 二级特殊子树。 */
-@source '../app/{about,actions,admin,ask,auth,brief,category,changelog,cn-direct,collections,compare,components,custom,drama,en,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,privacy,pub,s,scenes,search,similar,site,sites,styles,submit,tags,terms,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../app/{about,actions,admin,ask,auth,brief,category,changelog,cn-direct,collections,compare,components,custom,drama,en,favorites,feed.xml,fonts,graph,hot,import,me,offline,pack,privacy,pub,s,scenes,search,similar,site,sitemap,sitemap.xml,sites,styles,submit,tags,terms,types,vm,weather}/**/*.{js,ts,jsx,tsx,mdx}';
 @source '../app/api/{admin,auth,brief,categories,cron,csp-report,csrf-token,favicon,favicon-im,health,hotlist,hub,me,media,navigation,og,resource,revalidate,rss,site,similar,sites,submissions,tags,videos,weather,website-metadata}/**/*.{js,ts,jsx,tsx,mdx}';
 /* api catch-all 路由目录 [[...path]] 同为被忽略子树，单独指到目录内部 */
 @source '../app/api/[[...path]]/**/*.{js,ts,jsx,tsx,mdx}';
@@ -52,7 +52,7 @@
 /* lib 下其余被 .gitignore 忽略的子树：p2p（NavDrop 近场传输台账）、seo（SEO 规则与阈值）、
    server（服务端桥接）、display-mode（#478 走 core 镜像的新增目录，main CI tw-source-coverage 守卫报缺）、
    search（OmniBar 拆分新增的 omni-command-router，#608 tw-source-coverage 守卫报缺）。父级通配会被剪枝，必须逐个指到被忽略目录内部。 */
-@source '../lib/{admin,display-mode,navhub-api,p2p,search,seo,server}/**/*.{js,ts,jsx,tsx,mdx}';
+@source '../lib/{admin,display-mode,navhub-api,p2p,search,seo,server,site-locale}/**/*.{js,ts,jsx,tsx,mdx}';
 
 @custom-variant dark (&:is(.dark *));
 

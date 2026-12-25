@@ -19,7 +19,7 @@ import { randomUUID } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, planPatrol } from "@navhub/core";
 import type { DnsResolverLike } from "@navhub/ai";
-import { chunkList, expireStaleDiscoveryCandidates } from "@navhub/store";
+import { chunkList } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath, readRestoreStagingPlan } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
@@ -32,6 +32,7 @@ import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.tas
 import { scrubAuditDiffsOnce } from "./jobs/tasks/audit-scrub.task.ts";
 import { runCrawlModerateTask } from "./jobs/tasks/crawl-moderate.task.ts";
 import { runTokenAuditTask } from "./jobs/tasks/token-audit.task.ts";
+import { runTaxonomyAuditTask } from "./jobs/tasks/taxonomy-audit.task.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -2742,38 +2743,7 @@ export class JobRunner {
     payload: { dryRun?: boolean; siteLimit?: number } = {},
     run: JobRunHandle,
   ): Promise<void> {
-    if (run.shouldStop()) {
-      console.info("[navhub-job] taxonomy_audit 执行前已被要求停手，未扫描", { jobId: run.jobId });
-      return;
-    }
-    // DS-14：先归档过期未审的采集候选（默认 90 天），再扫描；归档只是
-    // pending→rejected 的可审计转移，不影响本次审计的提案计数。
-    const expired = await expireStaleDiscoveryCandidates(this.ctx.repo);
-    if (expired > 0) {
-      console.info(`[navhub-taxonomy-audit] 归档过期未审采集候选 ${expired} 条`);
-    }
-    const res = await this.ctx.repo.runTaxonomyAudit({
-      dryRun: payload.dryRun ?? false,
-      siteLimit: payload.siteLimit ?? 500,
-    });
-    const byKind = Object.entries(res.byKind)
-      .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
-      .map(([kind, count]) => `${kind}:${count}`)
-      .join(" / ");
-    // 日报口径：一行里同时出现总数与分类型分布，运营不必再点进队列才知道「今天多了什么」
-    console.info(
-      `[navhub-taxonomy-audit] 审计完成：${res.proposalsCount} 条提案（${byKind || "无"}）`,
-    );
-    // dryRun 是演练，不落审计日志，避免污染运营时间线
-    if (!payload.dryRun) {
-      await this.ctx.repo.audit({
-        actor: "system:job-runner",
-        actorKind: "job",
-        action: "taxonomy.audit.daily",
-        target: "taxonomy",
-        diff: { proposalsCount: res.proposalsCount, byKind: res.byKind },
-      });
-    }
+    await runTaxonomyAuditTask(this.ctx, payload, run);
   }
 
   /* --------------------------- 底层执行 --------------------------- */

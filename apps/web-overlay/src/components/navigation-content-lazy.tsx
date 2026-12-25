@@ -169,3 +169,9 @@ export const TaskIntelBar = dynamic(
   () => import('@/components/task-intel-bar').then((m) => m.TaskIntelBar),
   { ssr: false, loading: () => null },
 )
+
+// A5 今日简报活信息岛：懒加载动态岛，首屏 SSR HTML 增量为 0
+export const BriefIsland = dynamic(
+  () => import('@/components/brief-island').then((m) => m.BriefIsland),
+  { ssr: false, loading: () => null },
+)

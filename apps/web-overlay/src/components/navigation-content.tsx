@@ -49,7 +49,7 @@ import {
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
-  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, TaskIntelBar,
+  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, TaskIntelBar, BriefIsland,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
@@ -2136,6 +2136,9 @@ export function NavigationContent({
           ) : null}
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
+          ) : null}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
+            <BriefIsland />
           ) : null}
           {/* 方案 C 黄金三角：搜索 → 最近访问/快拨坞 → 精选分类卡片。William 22:26 令快讯不在首页出现：正文不挂胶囊，完整版在 /brief（顶栏更多/页脚入口），胶囊仅在今日中心小窗简报页签。 */}
 

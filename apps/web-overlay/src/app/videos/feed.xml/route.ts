@@ -4,6 +4,7 @@ import { VIDEOS_INDEX_PATH } from '@/lib/video-catalog-paths'
 import { storageTag } from '@/lib/storage-adapter'
 import { enrichVideoItemSeo, generateVideoRssFeed } from '@/lib/video-seo'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { feedLastGood } from '@/lib/seo/feed-last-good'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -29,10 +30,25 @@ export async function GET() {
   }
 
   let feed: string
+  const cacheKey = `videos:${siteUrl}`
   try {
     feed = await buildVideoFeedXml(siteUrl)
+    feedLastGood.set(cacheKey, feed)
   } catch {
-    // 取数失败/空目录：503 可重试，不把「全站无视频」版 feed
+    // 取数失败/空目录：先回 last-good 旧版 200 并透传缓存时间，无快照才 503 可重试。
+    const stale = feedLastGood.get(cacheKey)
+    if (stale) {
+      return new Response(stale.xml, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=86400',
+          'x-feed-cache': 'stale-if-error',
+          'x-feed-cached-at': new Date(stale.storedAt).toISOString(),
+        },
+      })
+    }
+    // 无旧快照：503 可重试，不把「全站无视频」版 feed
     // 以 s-maxage=3600 缓存给爬虫/聚合器（与 sitemap.xml 同纪律）。
     return new Response('video catalog temporarily unavailable', {
       status: 503,

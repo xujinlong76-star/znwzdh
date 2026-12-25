@@ -1,0 +1,417 @@
+diff --git a/apps/web-overlay/src/app/exam/exam-countdown.tsx b/apps/web-overlay/src/app/exam/exam-countdown.tsx
+index 5fc60e715c..33aa3d129f 100644
+--- a/apps/web-overlay/src/app/exam/exam-countdown.tsx
++++ b/apps/web-overlay/src/app/exam/exam-countdown.tsx
+@@ -5,6 +5,7 @@ import {
+   countdownParts,
+   daysUntil,
+   examStatus,
++  firstExamDay,
+   shanghaiMidnightMs,
+   urgencyTier,
+   type ExamInfo,
+@@ -58,7 +59,7 @@ export function ExamCountdown({ exam }: { exam: ExamInfo }) {
+   // 未结束时紧迫度恒有档位（today/ongoing → today）；?? 只是类型兜底。
+   const tier = urgencyTier(exam, now) ?? 'relaxed'
+   if (status === 'today' || status === 'ongoing') {
+-    const dayIndex = 1 - daysUntil(exam.startISO, now)
++    const dayIndex = 1 - daysUntil(firstExamDay(exam), now)
+     return (
+       <p className={`text-lg font-semibold ${URGENCY_DAY_CLASS[tier]}`}>
+         {status === 'today' ? '今天考试' : `进行中 · 第 ${dayIndex} 天`}
+@@ -66,7 +67,8 @@ export function ExamCountdown({ exam }: { exam: ExamInfo }) {
+     )
+   }
+ 
+-  const parts = countdownParts(shanghaiMidnightMs(exam.startISO), now)
++  // 倒计时锚首考日（国考 11-28 专业科目先考），与时钟卡同口径。
++  const parts = countdownParts(shanghaiMidnightMs(firstExamDay(exam)), now)
+   return (
+     <div
+       className="flex items-end gap-3"
+diff --git a/apps/web-overlay/src/lib/exam-calendar.ts b/apps/web-overlay/src/lib/exam-calendar.ts
+index c026bd2ec3..d7af1d4ec2 100644
+--- a/apps/web-overlay/src/lib/exam-calendar.ts
++++ b/apps/web-overlay/src/lib/exam-calendar.ts
+@@ -26,10 +26,20 @@ export interface ExamInfo {
+   shortName: string
+   tagline: string
+   examDateLabel: string
+-  /** 考试首日（YYYY-MM-DD） */
++  /** 考试首日（YYYY-MM-DD）：公共科目首日 */
+   startISO: string
+   /** 考试末日（YYYY-MM-DD） */
+   endISO: string
++  /**
++   * 考生视角的首考日（YYYY-MM-DD）：有专业科目加试的考试早于公共科目
++   * 首日（国考 11-28 专业科目先考，公共科目 11-29）；缺省等于 startISO。
++   * 倒计时、紧迫度与提醒档位都按首考日算，避免加试考生被「明天考试」误导。
++   */
++  firstExamDayISO?: string
++  /** 首考日当天的时钟卡文案（缺省为「今天${shortName}」） */
++  firstDayLabel?: string
++  /** 首考日前一天的时钟卡文案（缺省为「明天${shortName}」） */
++  eveLabel?: string
+   nodes: ExamNode[]
+   note?: string
+ }
+@@ -39,10 +49,15 @@ export const EXAMS: ExamInfo[] = [
+     id: 'guokao',
+     name: '2027 年国家公务员考试',
+     shortName: '国考',
+-    tagline: '公共科目笔试',
+-    examDateLabel: '11 月 29 日',
++    tagline: '专业科目 11 月 28 日 · 公共科目 11 月 29 日',
++    examDateLabel: '11 月 28–29 日',
+     startISO: '2026-11-29',
+     endISO: '2026-11-29',
++    // 首考日 11-28：部分岗位专业科目 14:00–16:00 先考（国家公务员局
++    // 2027 年度招考公告；2026-11-16 多源复核一致）。倒计时按首考日说事。
++    firstExamDayISO: '2026-11-28',
++    firstDayLabel: '今天国考 · 专业科目 14:00 开考',
++    eveLabel: '明天国考（专业科目先考 11 月 28 日）',
+     nodes: [
+       {
+         label: '准考证打印',
+@@ -196,11 +211,21 @@ export function daysUntil(targetISO: string, nowMs: number = Date.now()): number
+ 
+ export type ExamStatus = 'upcoming' | 'today' | 'ongoing' | 'ended'
+ 
++/**
++ * 考生视角的首考日：有加试的考试早于公共科目首日（国考 11-28），
++ * 缺省等于 startISO。倒计时、紧迫度、提醒档位与倒计时岛都以它为锚。
++ */
++export function firstExamDay(
++  exam: Pick<ExamInfo, 'startISO' | 'firstExamDayISO'>,
++): string {
++  return exam.firstExamDayISO ?? exam.startISO
++}
++
+ export function examStatus(
+-  exam: Pick<ExamInfo, 'startISO' | 'endISO'>,
++  exam: Pick<ExamInfo, 'startISO' | 'endISO' | 'firstExamDayISO'>,
+   nowMs: number = Date.now(),
+ ): ExamStatus {
+-  const toStart = daysUntil(exam.startISO, nowMs)
++  const toStart = daysUntil(firstExamDay(exam), nowMs)
+   const toEnd = daysUntil(exam.endISO, nowMs)
+   if (toEnd < 0) return 'ended'
+   if (toStart > 0) return 'upcoming'
+@@ -279,19 +304,19 @@ export const EXAM_NODE_STATUS_LABEL: Record<ExamNodeStatus, string> = {
+ /**
+  * 倒计时紧迫度分档（纯派生：考试 + 时刻，不存状态、不写存储）。
+  * 档位互斥：ended → null（不参与任何档位）；today/ongoing → today；
+- * 距首日 1 天 → tomorrow；≤3 天 → urgent；≤7 天 → soon；其余 → relaxed。
+- * 多日考试以首日计紧迫度，进行中只显示「第 N 天」。
++ * 距首考日 1 天 → tomorrow；≤3 天 → urgent；≤7 天 → soon；其余 → relaxed。
++ * 多日考试以首考日计紧迫度，进行中只显示「第 N 天」。
+  */
+ export type ExamUrgencyTier = 'today' | 'tomorrow' | 'urgent' | 'soon' | 'relaxed'
+ 
+ export function urgencyTier(
+-  exam: Pick<ExamInfo, 'startISO' | 'endISO'>,
++  exam: Pick<ExamInfo, 'startISO' | 'endISO' | 'firstExamDayISO'>,
+   nowMs: number = Date.now(),
+ ): ExamUrgencyTier | null {
+   const status = examStatus(exam, nowMs)
+   if (status === 'ended') return null
+   if (status === 'today' || status === 'ongoing') return 'today'
+-  const d = daysUntil(exam.startISO, nowMs)
++  const d = daysUntil(firstExamDay(exam), nowMs)
+   if (d <= 1) return 'tomorrow'
+   if (d <= 3) return 'urgent'
+   if (d <= 7) return 'soon'
+@@ -301,13 +326,15 @@ export function urgencyTier(
+ /**
+  * 时钟卡倒计时行（纯派生）：最近一场未结束考试的一行文案 + 紧迫档位。
+  * 四场全结束返回 undefined（调用方隐藏该行，不写未公布日期）。
+- * 文案与 /exam 倒计时岛同口径：今天「今天国考」、进行中「考研进行中 ·
+- * 第 2 天」、明天「明天国考」、其余「距国考 N 天」；天数按北京时间
+- * 自然日（daysUntil），与考试条带数字一致。
++ * 文案与 /exam 倒计时岛同口径：首考日当天「今天国考 · 专业科目 14:00
++ * 开考」（国考首考日 11-28 设了 firstDayLabel）、进行中「考研进行中 ·
++ * 第 2 天」、首考日前一天「明天国考（专业科目先考 11 月 28 日）」
++ *（设了 eveLabel）、其余「距国考 N 天」；天数按北京时间自然日
++ *（daysUntil 首考日），与考试条带数字一致。
+  */
+ export interface ExamCountdownLine {
+   exam: ExamInfo
+-  /** 距首日的北京时间自然日数：今天 0，明天 1，进行中为负 */
++  /** 距首考日的北京时间自然日数：今天 0，明天 1，进行中为负 */
+   days: number
+   tier: ExamUrgencyTier
+   label: string
+@@ -319,11 +346,12 @@ export function nearestExamCountdown(nowMs: number = Date.now()): ExamCountdownL
+   const tier = urgencyTier(exam, nowMs)
+   if (!tier) return undefined
+   const status = examStatus(exam, nowMs)
+-  const d = daysUntil(exam.startISO, nowMs)
++  const d = daysUntil(firstExamDay(exam), nowMs)
+   let label: string
+-  if (status === 'today') label = `今天${exam.shortName}`
+-  else if (status === 'ongoing') label = `${exam.shortName}进行中 · 第 ${1 - d} 天`
+-  else if (d === 1) label = `明天${exam.shortName}`
++  if (status === 'today') {
++    label = d === 0 && exam.firstDayLabel ? exam.firstDayLabel : `今天${exam.shortName}`
++  } else if (status === 'ongoing') label = `${exam.shortName}进行中 · 第 ${1 - d} 天`
++  else if (d === 1) label = exam.eveLabel ?? `明天${exam.shortName}`
+   else label = `距${exam.shortName} ${d} 天`
+   return { exam, days: d, tier, label }
+ }
+@@ -335,13 +363,13 @@ export function nearestExamCountdown(nowMs: number = Date.now()): ExamCountdownL
+ export type ExamReminderTier = '7d' | '3d' | '1d' | 'today'
+ 
+ export function reminderTier(
+-  exam: Pick<ExamInfo, 'startISO' | 'endISO'>,
++  exam: Pick<ExamInfo, 'startISO' | 'endISO' | 'firstExamDayISO'>,
+   nowMs: number = Date.now(),
+ ): ExamReminderTier | null {
+   const status = examStatus(exam, nowMs)
+   if (status === 'ended') return null
+   if (status === 'today' || status === 'ongoing') return 'today'
+-  const d = daysUntil(exam.startISO, nowMs)
++  const d = daysUntil(firstExamDay(exam), nowMs)
+   if (d === 7) return '7d'
+   if (d === 3) return '3d'
+   if (d === 1) return '1d'
+@@ -405,15 +433,15 @@ const GUOKAO_ADMISSION_COPY: Record<
+ > = {
+   warmup: {
+     strip: '国考准考证明天 0:00 开放打印，11 月 29 日 15:00 截止',
+-    card: '2027 国考准考证明天（11 月 23 日）0:00 开放打印，11 月 29 日 15:00 截止——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。',
++    card: '2027 国考准考证明天（11 月 23 日）0:00 开放打印，11 月 29 日 15:00 截止——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 28–29 日：专业科目 11 月 28 日 14:00–16:00（部分职位），公共科目 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。',
+   },
+   open: {
+     strip: '国考准考证打印已开放，11 月 29 日 15:00 截止，逾期无法补打',
+-    card: '2027 国考准考证打印已开放，11 月 29 日 15:00 截止，逾期系统关闭、无法补打——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。',
++    card: '2027 国考准考证打印已开放，11 月 29 日 15:00 截止，逾期系统关闭、无法补打——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 28–29 日：专业科目 11 月 28 日 14:00–16:00（部分职位），公共科目 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。',
+   },
+   'last-call': {
+     strip: '末班提醒：国考准考证 11 月 29 日 15:00 截止，逾期无法补打；今年新规：开考 15 分钟后不得入场，行测最晚 8:45、申论 13:45',
+-    card: '末班提醒：2027 国考准考证 11 月 29 日 15:00 截止，逾期系统关闭、无法补打——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。',
++    card: '末班提醒：2027 国考准考证 11 月 29 日 15:00 截止，逾期系统关闭、无法补打——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 28–29 日：专业科目 11 月 28 日 14:00–16:00（部分职位），公共科目 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。',
+   },
+ }
+ 
+@@ -431,7 +459,7 @@ export function admissionReminderFor(
+   if (phase === 'countdown') {
+     const days = daysUntil('2026-11-23', nowMs)
+     const strip = `国考准考证距打印开启 ${days} 天，11 月 23 日 0:00 开放打印，11 月 29 日 15:00 截止`
+-    const card = `2027 国考准考证距打印开启 ${days} 天，11 月 23 日 0:00 开放打印，11 月 29 日 15:00 截止——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。`
++    const card = `2027 国考准考证距打印开启 ${days} 天，11 月 23 日 0:00 开放打印，11 月 29 日 15:00 截止——报名确认成功的考生，带报名序号登录专题网站打印，多打两份备用。笔试 11 月 28–29 日：专业科目 11 月 28 日 14:00–16:00（部分职位），公共科目 11 月 29 日（行测 9:00–11:00、申论 14:00–17:00）。今年新规：开考 15 分钟后不得入场（去年为 30 分钟，据国家公务员局 2027 年度招考公告）——行测最晚 8:45 入场，申论、专业科目最晚 13:45 入场；考试期间不得提前退场（考场规则）。`
+     return { phase, stripLine: strip, cardLine: card, url: GUOKAO_ADMISSION_URL }
+   }
+   const copy = GUOKAO_ADMISSION_COPY[phase]
+diff --git a/apps/web-overlay/test/exam-admission-reminder.test.ts b/apps/web-overlay/test/exam-admission-reminder.test.ts
+index cfef807258..9d55302a64 100644
+--- a/apps/web-overlay/test/exam-admission-reminder.test.ts
++++ b/apps/web-overlay/test/exam-admission-reminder.test.ts
+@@ -114,6 +114,9 @@ describe('admissionReminderFor（只对国考）', () => {
+       expect(r.cardLine).toContain('多打两份备用')
+       expect(r.cardLine).toContain('行测 9:00–11:00')
+       expect(r.cardLine).toContain('申论 14:00–17:00')
++      // 口径：卡片主句按最早首考日说事，不只讲公共科目 11-29
++      expect(r.cardLine).toContain('笔试 11 月 28–29 日')
++      expect(r.cardLine).toContain('专业科目 11 月 28 日 14:00–16:00')
+     }
+   })
+ 
+diff --git a/apps/web-overlay/test/exam-page.test.ts b/apps/web-overlay/test/exam-page.test.ts
+index af5e926d81..cdfff7ae2c 100644
+--- a/apps/web-overlay/test/exam-page.test.ts
++++ b/apps/web-overlay/test/exam-page.test.ts
+@@ -23,6 +23,7 @@ import {
+   daysUntil,
+   examNodeStatus,
+   examStatus,
++  firstExamDay,
+ } from '../src/lib/exam-calendar'
+ 
+ const here = dirname(fileURLToPath(import.meta.url))
+@@ -57,6 +58,13 @@ describe('examStatus', () => {
+     expect(examStatus(guokao, Date.UTC(2026, 10, 30, 0, 0))).toBe('ended')
+   })
+ 
++  it('国考首考日 11-28 已是 today（专业科目先考），不是 upcoming', () => {
++    const guokao = EXAMS.find((e) => e.id === 'guokao')!
++    expect(firstExamDay(guokao)).toBe('2026-11-28')
++    expect(examStatus(guokao, Date.UTC(2026, 10, 28, 0, 0))).toBe('today')
++    expect(examStatus(guokao, Date.UTC(2026, 10, 27, 0, 0))).toBe('upcoming')
++  })
++
+   it('多日考试中间天为 ongoing', () => {
+     const kaoyan = EXAMS.find((e) => e.id === 'kaoyan')!
+     expect(examStatus(kaoyan, Date.UTC(2026, 11, 19, 2, 0))).toBe('ongoing')
+diff --git a/apps/web-overlay/test/exam-urgency.test.ts b/apps/web-overlay/test/exam-urgency.test.ts
+index 56c85c1a72..d1e71696b0 100644
+--- a/apps/web-overlay/test/exam-urgency.test.ts
++++ b/apps/web-overlay/test/exam-urgency.test.ts
+@@ -25,23 +25,27 @@ const read = (rel: string) => readFileSync(join(here, '..', rel), 'utf8')
+ const guokao = EXAMS.find((e) => e.id === 'guokao')!
+ const kaoyan = EXAMS.find((e) => e.id === 'kaoyan')!
+ 
+-/** 2026-11-13 08:00 北京时间（UTC 午夜）：距国考 16 天 */
++/** 2026-11-13 08:00 北京时间（UTC 午夜）：距国考首考日 15 天 */
+ const NOV_13_0800_CST = Date.UTC(2026, 10, 13, 0, 0, 0)
+-/** 2026-11-14 08:00 北京时间：距国考 15 天（本轮验收日） */
++/** 2026-11-14 08:00 北京时间：距国考首考日 14 天（本轮验收日） */
+ const NOV_14_0800_CST = Date.UTC(2026, 10, 14, 0, 0, 0)
+-/** 2026-11-21 08:00 北京时间：距国考 8 天 */
++/** 2026-11-20 08:00 北京时间：距国考首考日 8 天 */
++const NOV_20_0800_CST = Date.UTC(2026, 10, 20, 0, 0, 0)
++/** 2026-11-21 08:00 北京时间：距国考首考日 7 天 */
+ const NOV_21_0800_CST = Date.UTC(2026, 10, 21, 0, 0, 0)
+-/** 2026-11-22 08:00 北京时间：距国考 7 天 */
++/** 2026-11-22 08:00 北京时间：距国考首考日 6 天 */
+ const NOV_22_0800_CST = Date.UTC(2026, 10, 22, 0, 0, 0)
+-/** 2026-11-25 08:00 北京时间：距国考 4 天 */
++/** 2026-11-24 08:00 北京时间：距国考首考日 4 天 */
++const NOV_24_0800_CST = Date.UTC(2026, 10, 24, 0, 0, 0)
++/** 2026-11-25 08:00 北京时间：距国考首考日 3 天 */
+ const NOV_25_0800_CST = Date.UTC(2026, 10, 25, 0, 0, 0)
+-/** 2026-11-26 08:00 北京时间：距国考 3 天 */
++/** 2026-11-26 08:00 北京时间：距国考首考日 2 天 */
+ const NOV_26_0800_CST = Date.UTC(2026, 10, 26, 0, 0, 0)
+-/** 2026-11-27 08:00 北京时间：距国考 2 天 */
++/** 2026-11-27 08:00 北京时间：距国考首考日 1 天 */
+ const NOV_27_0800_CST = Date.UTC(2026, 10, 27, 0, 0, 0)
+-/** 2026-11-28 08:00 北京时间：距国考 1 天 */
++/** 2026-11-28 08:00 北京时间：国考首考日（专业科目 14:00 开考） */
+ const NOV_28_0800_CST = Date.UTC(2026, 10, 28, 0, 0, 0)
+-/** 2026-11-29 08:00 北京时间：国考当天 */
++/** 2026-11-29 08:00 北京时间：国考公共科目日 */
+ const NOV_29_0800_CST = Date.UTC(2026, 10, 29, 0, 0, 0)
+ /** 2026-11-30 08:00 北京时间：国考已过 */
+ const NOV_30_0800_CST = Date.UTC(2026, 10, 30, 0, 0, 0)
+@@ -53,23 +57,24 @@ const DEC_20_0800_CST = Date.UTC(2026, 11, 20, 0, 0, 0)
+ const DEC_21_0800_CST = Date.UTC(2026, 11, 21, 0, 0, 0)
+ 
+ describe('urgencyTier（倒计时紧迫度分档）', () => {
+-  it('8 天以上 relaxed：16 天与 8 天无差别', () => {
++  it('8 天以上 relaxed：15 天与 8 天无差别', () => {
+     expect(urgencyTier(guokao, NOV_13_0800_CST)).toBe('relaxed')
+-    expect(urgencyTier(guokao, NOV_21_0800_CST)).toBe('relaxed')
++    expect(urgencyTier(guokao, NOV_20_0800_CST)).toBe('relaxed')
+   })
+ 
+   it('7 天与 4 天 soon（琥珀档）', () => {
+-    expect(urgencyTier(guokao, NOV_22_0800_CST)).toBe('soon')
+-    expect(urgencyTier(guokao, NOV_25_0800_CST)).toBe('soon')
++    expect(urgencyTier(guokao, NOV_21_0800_CST)).toBe('soon')
++    expect(urgencyTier(guokao, NOV_24_0800_CST)).toBe('soon')
+   })
+ 
+   it('3 天与 2 天 urgent（红档）', () => {
++    expect(urgencyTier(guokao, NOV_25_0800_CST)).toBe('urgent')
+     expect(urgencyTier(guokao, NOV_26_0800_CST)).toBe('urgent')
+-    expect(urgencyTier(guokao, NOV_27_0800_CST)).toBe('urgent')
+   })
+ 
+-  it('1 天 tomorrow、考试当天 today', () => {
+-    expect(urgencyTier(guokao, NOV_28_0800_CST)).toBe('tomorrow')
++  it('首考日前 1 天 tomorrow、首考日与公共科目日都是 today', () => {
++    expect(urgencyTier(guokao, NOV_27_0800_CST)).toBe('tomorrow')
++    expect(urgencyTier(guokao, NOV_28_0800_CST)).toBe('today')
+     expect(urgencyTier(guokao, NOV_29_0800_CST)).toBe('today')
+   })
+ 
+@@ -83,11 +88,11 @@ describe('urgencyTier（倒计时紧迫度分档）', () => {
+     expect(urgencyTier(kaoyan, DEC_21_0800_CST)).toBeNull()
+   })
+ 
+-  it('午夜边界：23:59 还是明天、00:00 已是今天', () => {
+-    // 2026-11-28 23:30 北京时间（UTC 15:30）→ 距国考 1 天
+-    expect(urgencyTier(guokao, Date.UTC(2026, 10, 28, 15, 30))).toBe('tomorrow')
+-    // 2026-11-29 00:00 北京时间（UTC 16:00）→ 国考当天
+-    expect(urgencyTier(guokao, Date.UTC(2026, 10, 28, 16, 0))).toBe('today')
++  it('午夜边界：首考日前一天 23:59 还是明天、00:00 已是首考日', () => {
++    // 2026-11-27 23:30 北京时间（UTC 15:30）→ 距国考首考日 1 天
++    expect(urgencyTier(guokao, Date.UTC(2026, 10, 27, 15, 30))).toBe('tomorrow')
++    // 2026-11-28 00:00 北京时间（UTC 16:00）→ 国考首考日当天
++    expect(urgencyTier(guokao, Date.UTC(2026, 10, 27, 16, 0))).toBe('today')
+   })
+ 
+   it('跨年与闰年：只按首日计天，不做特殊处理', () => {
+@@ -104,17 +109,18 @@ describe('urgencyTier（倒计时紧迫度分档）', () => {
+ })
+ 
+ describe('reminderTier（7/3/1 天提醒档位）', () => {
+-  it('只在考前 7 / 3 / 1 天与当天命中', () => {
+-    expect(reminderTier(guokao, NOV_22_0800_CST)).toBe('7d')
+-    expect(reminderTier(guokao, NOV_26_0800_CST)).toBe('3d')
+-    expect(reminderTier(guokao, NOV_28_0800_CST)).toBe('1d')
++  it('只在考前 7 / 3 / 1 天与考试当天命中（天数按首考日 11-28 算）', () => {
++    expect(reminderTier(guokao, NOV_21_0800_CST)).toBe('7d')
++    expect(reminderTier(guokao, NOV_25_0800_CST)).toBe('3d')
++    expect(reminderTier(guokao, NOV_27_0800_CST)).toBe('1d')
++    expect(reminderTier(guokao, NOV_28_0800_CST)).toBe('today')
+     expect(reminderTier(guokao, NOV_29_0800_CST)).toBe('today')
+   })
+ 
+   it('非档位日不命中：8 天、4 天、2 天均为 null', () => {
+-    expect(reminderTier(guokao, NOV_21_0800_CST)).toBeNull()
+-    expect(reminderTier(guokao, NOV_25_0800_CST)).toBeNull()
+-    expect(reminderTier(guokao, NOV_27_0800_CST)).toBeNull()
++    expect(reminderTier(guokao, NOV_20_0800_CST)).toBeNull()
++    expect(reminderTier(guokao, NOV_24_0800_CST)).toBeNull()
++    expect(reminderTier(guokao, NOV_26_0800_CST)).toBeNull()
+   })
+ 
+   it('多日考试进行中命中 today，已结束不命中', () => {
+@@ -133,33 +139,45 @@ describe('reminderTier（7/3/1 天提醒档位）', () => {
+ })
+ 
+ describe('nearestExamCountdown（时钟卡倒计时行）', () => {
+-  it('11-13 距国考 16 天、11-14 距国考 15 天：relaxed 档，文案与天数与考试条带一致', () => {
++  it('国考数据按首考日说事：examDateLabel 两日、tagline 提专业科目、首考日 11-28', () => {
++    expect(guokao.examDateLabel).toBe('11 月 28–29 日')
++    expect(guokao.tagline).toContain('专业科目 11 月 28 日')
++    expect(guokao.tagline).toContain('公共科目 11 月 29 日')
++    expect(guokao.firstExamDayISO).toBe('2026-11-28')
++  })
++
++  it('11-13 距国考首考日 15 天、11-14 距 14 天：relaxed 档，文案与天数与考试条带一致', () => {
+     const a = nearestExamCountdown(NOV_13_0800_CST)!
+     expect(a.exam.id).toBe('guokao')
+-    expect(a.days).toBe(16)
++    expect(a.days).toBe(15)
+     expect(a.tier).toBe('relaxed')
+-    expect(a.label).toBe('距国考 16 天')
++    expect(a.label).toBe('距国考 15 天')
+     const b = nearestExamCountdown(NOV_14_0800_CST)!
+     expect(b.exam.id).toBe('guokao')
+-    expect(b.days).toBe(15)
++    expect(b.days).toBe(14)
+     expect(b.tier).toBe('relaxed')
+-    expect(b.label).toBe('距国考 15 天')
++    expect(b.label).toBe('距国考 14 天')
+   })
+ 
+-  it('档位与文案随临近变化：7 天 soon、明天 tomorrow、国考当天 today', () => {
++  it('档位与文案随临近变化：6 天 soon、首考日前一天 tomorrow、首考日与公共科目日 today', () => {
+     expect(nearestExamCountdown(NOV_22_0800_CST)).toMatchObject({
+-      days: 7,
++      days: 6,
+       tier: 'soon',
+-      label: '距国考 7 天',
++      label: '距国考 6 天',
+     })
+-    expect(nearestExamCountdown(NOV_28_0800_CST)).toMatchObject({
++    expect(nearestExamCountdown(NOV_27_0800_CST)).toMatchObject({
+       days: 1,
+       tier: 'tomorrow',
+-      label: '明天国考',
++      label: '明天国考（专业科目先考 11 月 28 日）',
+     })
+-    expect(nearestExamCountdown(NOV_29_0800_CST)).toMatchObject({
++    expect(nearestExamCountdown(NOV_28_0800_CST)).toMatchObject({
+       days: 0,
+       tier: 'today',
++      label: '今天国考 · 专业科目 14:00 开考',
++    })
++    expect(nearestExamCountdown(NOV_29_0800_CST)).toMatchObject({
++      days: -1,
++      tier: 'today',
+       label: '今天国考',
+     })
+   })

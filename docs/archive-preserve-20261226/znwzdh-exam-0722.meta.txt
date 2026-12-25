@@ -1,0 +1,15 @@
+Archive preserve 2026-12-26: znwzdh-exam-0722
+Original worktree: znwzdh-exam-0722
+Original branch: evo/exam-0722
+Original HEAD: c37d14ed34b8ed59f4d19d05446ca41cb5329204
+Original parent: aa99d622e9a9efb1a1dd9f5ef9f90ce7907d6da8
+Original subject: 进化第 82 轮 A 线：国考倒计时按首考日 11-28 说事
+Original author date: 2026-11-15 23:42:05 +0000
+Patch file: docs/archive-preserve-20261226/znwzdh-exam-0722.patch
+Patch form: git diff HEAD^ HEAD (plain diff, 5 files, +123/-64, 417 lines, 24586 bytes)
+Patch sha256: ede40590f0fde0a646b7d57d549abf249b384b246d19da479dddea61e2355462
+Source evidence: verify-logs/cloud10-1225/5289-exam-coverage-check/ (exam.patch, KEEP orphan: exam feature 5 files absent from main, firstExamDay mechanism zero hits)
+Dirty at preserve time: ?? apps/web-overlay/pnpm-lock.yaml (generated lockfile, no preserve value per 5289, not included)
+Secret scan: filename hits 0; added-line patterns (private key/AKIA/GitHub token/sk-/Slack/Bearer/generic assignment) all 0
+Restore: git checkout aa99d622e9a9efb1a1dd9f5ef9f90ce7907d6da8 then git apply docs/archive-preserve-20261226/znwzdh-exam-0722.patch
+Note: archive branch only; no PR, no merge, original tree untouched.

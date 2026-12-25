@@ -241,7 +241,8 @@ purge_nginx_cache() {
 # 不依赖 node/jq，纯 bash+curl+grep+sed。服务器须 root install -m 0755 同步后生效。
 verify_local() {
   local timeout_sec="${DEPLOY_LOCAL_VERIFY_TIMEOUT_SEC:-60}"
-  local min_bytes="${DEPLOY_LOCAL_MIN_BYTES:-500000}"
+  # 单35：瘦身防误杀——默认下限 50KB 并强制 </html> 收尾，防把 280KB 完整瘦身页误回滚。
+  local min_bytes="${DEPLOY_LOCAL_MIN_BYTES:-50000}"
   local attempt svc ok=0
   local web_status="skipped" api_status="skipped"
   local failed_services=()
@@ -276,15 +277,19 @@ verify_local() {
     body=$(mktemp)
     code=$(curl -sS -o "$body" -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:3000/" 2>/dev/null || echo "000")
     size=$(wc -c < "$body" | tr -d ' ')
-    if [[ "$code" != "200" || "$size" -le "$min_bytes" ]]; then
+    if [[ "$code" != "200" || "$size" -lt "$min_bytes" ]]; then
       echo "[deploy-atomic] ERROR: local home incomplete (code=$code size=$size min=$min_bytes)" >&2
+      rm -f "$body"; return 1
+    fi
+    if ! tail -c 4096 "$body" | grep -qi '</html>'; then
+      echo "[deploy-atomic] ERROR: local home truncated (missing </html>, size=$size)" >&2
       rm -f "$body"; return 1
     fi
     if grep -qE '下方内容可能不完整|未取回最新数据|服务未启动或网络不可达' "$body"; then
       echo "[deploy-atomic] ERROR: local home contains degraded banner" >&2
       rm -f "$body"; return 1
     fi
-    if ! grep -qiE '<title[^>]*>[^<]*58q8' "$body" || ! grep -qE '(^|[>"'\''[:space:]])(180|1,?29[34])([<"'\''[:space:]]|·|$)' "$body"; then
+    if ! grep -qiE '<title[^>]*>[^<]*58q8' "$body" || ! grep -qE '(^|[>"'\''[:space:]])(180|1,?29[34])([<"'\''[:space:]]|·|$)|收录[：:[:space:]]*[1-9],?[0-9]{3}|[1-9],?[0-9]{3}[[:space:]]*(站|个|条)' "$body"; then
       echo "[deploy-atomic] ERROR: local home missing title or badge markers" >&2
       rm -f "$body"; return 1
     fi
@@ -296,6 +301,24 @@ verify_local() {
         return 1
       fi
     done
+    local pbody
+    pbody=$(mktemp)
+    code=$(curl -sS -o "$pbody" -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:3000/sitemap.xml" 2>/dev/null || echo "000")
+    if [[ "$code" != "200" ]] || ! grep -qiE '<(sitemapindex|urlset)\b' "$pbody"; then
+      echo "[deploy-atomic] ERROR: local /sitemap.xml invalid (code=$code)" >&2
+      rm -f "$pbody"; return 1
+    fi
+    code=$(curl -sS -o "$pbody" -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:3000/robots.txt" 2>/dev/null || echo "000")
+    if [[ "$code" != "200" ]] || ! grep -qi 'user-agent:' "$pbody"; then
+      echo "[deploy-atomic] ERROR: local /robots.txt invalid (code=$code)" >&2
+      rm -f "$pbody"; return 1
+    fi
+    code=$(curl -sS -o "$pbody" -w "%{http_code}" --max-time "$timeout_sec" "http://127.0.0.1:3000/en" 2>/dev/null || echo "000")
+    if [[ "$code" != "200" ]] || ! grep -qi 'application/ld+json' "$pbody"; then
+      echo "[deploy-atomic] ERROR: local /en JSON-LD invalid (code=$code)" >&2
+      rm -f "$pbody"; return 1
+    fi
+    rm -f "$pbody"
     legacy="http://127.0.0.1:3000/site/nav-13c7322f7903"
     raw=$(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" --max-time "$timeout_sec" "$legacy" 2>/dev/null || echo "000 ")
     code=""

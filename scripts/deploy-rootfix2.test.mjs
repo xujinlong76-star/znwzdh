@@ -135,6 +135,9 @@ const ver = verMatch ? verMatch[1].trim() : '${OLD_VER}';
 if (u.endsWith('/api/health')) body = JSON.stringify({ ok: true, status: 'ok', build: { sha, version: ver } });
 else if (u === 'http://127.0.0.1:3000/') body = '<title>58q8导航</title><span>180</span><span>1294</span>' + 'x'.repeat(520000) + '</html>';
 else if (u.includes('nav-13c7322f7903')) { code = 301; redirect = 'http://127.0.0.1:3000/site/baidu'; body = ''; }
+else if (u.endsWith('/sitemap.xml')) body = '<sitemapindex></sitemapindex>';
+else if (u.endsWith('/robots.txt')) body = 'User-agent: *\\nSitemap: https://www.58q8.com/sitemap.xml';
+else if (u.endsWith('/en')) body = '<script type="application/ld+json">{}</script>';
 if (o && o !== '/dev/null' && o.toLowerCase() !== 'nul') fs.writeFileSync(o, body, 'utf8');
 else if (!w && !args.includes('-o')) process.stdout.write(body);
 if (w) process.stdout.write(w.replace('%{http_code}', String(code).padStart(3, '0')).replace('%{redirect_url}', redirect));

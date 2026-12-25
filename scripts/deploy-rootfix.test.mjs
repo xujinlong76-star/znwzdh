@@ -221,11 +221,19 @@ if (u === 'https://www.58q8.com/api/health') {
   const n = Number(fs.readFileSync(process.env.COUNT_FILE, 'utf8')) + 1;
   fs.writeFileSync(process.env.COUNT_FILE, String(n));
   if (n === 1) r = { code: 200, rc: 28, body: '<title>58q8</title>' + 'x'.repeat(63700) };
-  else r = { code: 200, rc: 0, body: '<title>58q8导航</title><span>180</span><span>1294</span>' + 'x'.repeat(520000) + '<footer>京ICP备13037175号</footer>' };
+  else r = { code: 200, rc: 0, body: '<title>58q8导航</title><span>180</span><span>1294</span>' + 'x'.repeat(520000) + '<footer>京ICP备13037175号</footer></html>' };
 } else if (u === 'https://58q8.com/') {
   r = { code: 301, rc: 0, body: '' };
 } else if (u.includes('nav-13c7322f7903')) {
   r = { code: 301, rc: 0, redirect: 'https://www.58q8.com/site/baidu', body: '' };
+} else if (u.endsWith('/sitemap.xml')) {
+  r = { code: 200, rc: 0, body: '<sitemapindex></sitemapindex>' };
+} else if (u.endsWith('/robots.txt')) {
+  r = { code: 200, rc: 0, body: 'User-agent: *\\nSitemap: https://www.58q8.com/sitemap.xml' };
+} else if (u === 'https://www.58q8.com/en') {
+  r = { code: 200, rc: 0, body: '<script type="application/ld+json">{}</script>' };
+} else if (u === 'https://www.58q8.com/site/baidu') {
+  r = { code: 200, rc: 0, body: '<section data-sub-links>旗下产品与服务</section>' };
 }
 if (o && o !== '/dev/null' && o.toLowerCase() !== 'nul') fs.writeFileSync(o, r.body, 'utf8');
 if (w) process.stdout.write(w.replace('%{http_code}', String(r.code).padStart(3, '0')).replace('%{redirect_url}', r.redirect || ''));

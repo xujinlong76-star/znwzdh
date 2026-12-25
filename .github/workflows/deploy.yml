@@ -278,6 +278,11 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/deploy-plan.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --out deploy-manifest.json
+          # 单35：DEPLOY_BASE_SHA 滚动祖先校验（防误指非祖先/分叉基底导致倒退 diff）。
+          if ! git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"; then
+            echo "::error::DEPLOY_BASE_SHA ($BASE_SHA) 不是 HEAD ($HEAD_SHA) 的祖先提交，阻断部署。"
+            exit 1
+          fi
           deletions=$(node -p "require('./deploy-manifest.json').summary.deletions")
           if [ "$deletions" != "0" ] && [ "$CONFIRM_DELETIONS" != "true" ]; then
             echo "::error::manifest 含 $deletions 条 deletions 未确认（confirm_deletions），阻断。"; exit 1
@@ -546,7 +551,7 @@ jobs:
             echo "GET $url -> HTTP $code, curl_rc=$curl_rc, ${size}B, ${elapsed_ms}ms, verdict_rc=$vrc $vjson"
             if [ "$vrc" -eq 0 ]; then
               HOME_WARNINGS=$(printf '%s' "$vjson" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log((JSON.parse(s).warnings||[]).join('；'))}catch{}})")
-              if [ "$curl_rc" -eq 0 ] && [ "$size" -gt 500000 ]; then
+              if [ "$curl_rc" -eq 0 ] && [ "$size" -ge 50000 ] && tail -c 4096 "$HOME_BODY" | grep -qi '</html>'; then
                 public_home_complete=1
               fi
               return 0
@@ -609,12 +614,13 @@ jobs:
 
           # #1476 详情页 slug 化后旧 ID 路径按设计单跳 301 到 slug 规范 URL，
           # 不再返 200（run 51489486730/51506693992 验收仍按 200 判，连续两次
-          # 误杀真部署并自动回滚）。此处守 301 契约本身：状态码须 301、
-          # Location 须指向 /site/{slug}（非旧 ID 自身），跟随跳转须 200；
-          # 瞬时/超时按 INCONCLUSIVE 处理，契约破坏按 VERSION_BAD 回滚。
+          # 误杀真部署并自动回滚）。此处守 301 契约本身并兼检目标页子站区块。
+          LEGACY_TARGET=""
           check_legacy_site_redirect() {
             local legacy="https://www.58q8.com/site/nav-13c7322f7903"
-            local raw curl_rc code target tcode tcurl_rc
+            local raw curl_rc code target tcode tcurl_rc tbody
+            tbody="$VERIFY_TMP/legacy-target.html"
+            : > "$tbody"
             curl_rc=0
             raw=$(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 60 "$legacy") || curl_rc=$?
             code=""
@@ -635,11 +641,17 @@ jobs:
             if [ "$target" = "$legacy" ]; then
               echo "❌ 旧详情路径 Location 指回自身，未 slug 化"; return 2
             fi
+            LEGACY_TARGET="$target"
             tcurl_rc=0
-            tcode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "$target") || tcurl_rc=$?
+            tcode=$(curl -sS -o "$tbody" -w "%{http_code}" --max-time 60 "$target") || tcurl_rc=$?
             tcode=$(norm_http_code "$tcode")
             echo "GET $target -> HTTP $tcode (curl_rc=$tcurl_rc)"
             if [ "$tcurl_rc" -eq 0 ] && [ "$tcode" -eq 200 ]; then
+              if grep -qE 'data-sub-links|旗下产品与服务|官网子站与快捷入口' "$tbody"; then
+                echo "✅ 子站快捷入口探针 OK ($target)"
+              else
+                echo "⚠ 子站快捷入口未在 $target 正文检出（不误回滚）"
+              fi
               return 0
             fi
             if is_transient_http "$tcode" || ([ "$tcurl_rc" -ne 0 ] && is_transient_curl_rc "$tcurl_rc"); then
@@ -658,6 +670,44 @@ jobs:
             overall_verdict="INCONCLUSIVE"
             inconclusive_reasons+=("旧详情路径 301→slug 抽样超时或瞬时异常")
           fi
+
+          # 单35 新增公网功能探针：sitemap index / robots.txt / /en JSON-LD
+          check_content_probe() {
+            local label="$1" url="$2" pattern="$3" out="$VERIFY_TMP/probe.tmp" code curl_rc
+            : > "$out"
+            curl_rc=0
+            code=$(curl -sS -o "$out" -w "%{http_code}" --max-time 60 "$url") || curl_rc=$?
+            code=$(norm_http_code "$code")
+            echo "GET $url -> HTTP $code (curl_rc=$curl_rc)"
+            if is_transient_http "$code" || ([ "$curl_rc" -ne 0 ] && is_transient_curl_rc "$curl_rc"); then
+              return 3
+            fi
+            if [ "$code" -ne 200 ]; then
+              echo "❌ 功能探针 $label 返回 HTTP $code"; return 2
+            fi
+            if ! grep -qiE "$pattern" "$out"; then
+              echo "❌ 功能探针 $label 缺关键标记 ($pattern)"; return 2
+            fi
+            return 0
+          }
+          for spec in \
+            "sitemap index|https://www.58q8.com/sitemap.xml|<(sitemapindex|urlset)\\b" \
+            "robots.txt|https://www.58q8.com/robots.txt|user-agent:" \
+            "en JSON-LD|https://www.58q8.com/en|application/ld\\+json"; do
+            IFS='|' read -r plabel purl ppat <<< "$spec"
+            if retry_check "功能探针 $plabel" check_content_probe "$plabel" "$purl" "$ppat"; then
+              prc=0
+            else
+              prc=$?
+            fi
+            if [ "$prc" -eq 2 ]; then
+              fail_bad "功能探针 $plabel 契约破坏"
+            elif [ "$prc" -eq 3 ]; then
+              overall_verdict="INCONCLUSIVE"
+              inconclusive_reasons+=("功能探针 $plabel 抽样超时或瞬时异常")
+              needs_prime=1
+            fi
+          done
 
           check_apex() {
             local apex_code curl_rc
@@ -718,10 +768,9 @@ jobs:
             done
           done
 
-          # 预热/prime 对齐既有步骤：完整验收已覆盖三路由时不重复打请求，
-          # 仅在截断/存疑时补发一次预热。
+          # 预热/prime：截断/存疑时补发全套关键路由预热（含 /en、sitemap、robots 与详情页）。
           if [ "$needs_prime" = "1" ]; then
-            for p in "/" "/marketplace" "/changelog"; do
+            for p in "/" "/marketplace" "/changelog" "/en" "/sitemap.xml" "/robots.txt" "/site/baidu"; do
               curl -sS -o /dev/null --max-time 60 "https://www.58q8.com${p}" || true
             done
           fi
@@ -743,10 +792,11 @@ jobs:
             summary_extra="
           - 警告：${HOME_WARNINGS}"
           fi
+          echo "next_base_sha=$BUILD_SHA" >> "$GITHUB_OUTPUT"
           emit_result "VERIFIED_VERSION" "false" "$public_complete_flag" "## 部署验收通过（VERIFIED_VERSION）
           - version $APP_VERSION / sha $BUILD_SHA
-          - public_complete=$public_complete_flag（核心路由 + 旧详情 301→slug + Apex + CSS chunk 全过）${summary_extra}
-          - 部署后请把变量 DEPLOY_BASE_SHA 更新为本次 sha，作为下次基底"
+          - public_complete=$public_complete_flag（核心路由 + 旧详情 301→slug/子站 + sitemap/robots/en JSON-LD + Apex + CSS chunk 全过）${summary_extra}
+          - 部署后请把变量 DEPLOY_BASE_SHA 更新为 next_base_sha=$BUILD_SHA，作为下次滚动基底"
 
       - name: 验收存疑告警（INCONCLUSIVE，不自动回滚）
         if: failure() && steps.verify.outputs.verdict == 'INCONCLUSIVE'

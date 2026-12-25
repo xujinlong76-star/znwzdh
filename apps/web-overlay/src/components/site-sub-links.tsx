@@ -438,7 +438,7 @@ export function SiteSubLinks({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-2xs transition-all hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-2xs transition-[border-color,background-color,box-shadow] hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {expanded ? `收起，只看常用 Top ${topCount}` : `展开全部 ${links.length} 个`}
           <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
@@ -465,6 +465,9 @@ export function SiteSubLinks({
             <img
               src={iconSrcFor(popup.link)}
               alt=""
+              width={40}
+              height={40}
+              decoding="async"
               className="sl-popover-icon"
               onError={() => handleIconError(popup.link)}
             />
@@ -518,6 +521,9 @@ export function SiteSubLinks({
               <img
                 src={iconSrcFor(popup.link)}
                 alt=""
+                width={40}
+                height={40}
+                decoding="async"
                 className="sl-popover-icon"
                 onError={() => handleIconError(popup.link)}
               />
@@ -538,7 +544,7 @@ export function SiteSubLinks({
                 type="button"
                 aria-label="关闭说明"
                 onClick={() => setPopup(null)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center border border-border/70 text-muted-foreground hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center border border-border/70 text-muted-foreground hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <X className="h-4 w-4" />
               </button>

@@ -53,7 +53,10 @@ import {
  *   后代聚合（站点只挂叶子，原始计数根恒为 0）；
  * - 活跃站点是主清单：任一必需站点页取数失败抛错，不缓存不完整快照，
  *   路由回 503 让旧片靠 SWR 继续服务；构建期无中枢保留静态占位；
- * - 附属族容错，真实空库是合法状态。
+ * - 附属族单族失败容错、真实空库是合法状态；但 tags+categories
+ *   双核心同时失败且站点非空是中枢降级形态（2026-12-24 线上实测
+ *   sitemap 只剩 2,670 loc、附属族全缺），同样抛错保旧快照，
+ *   不缓存残缺清单（#1499 守卫，分片改造后移植至此）。
  */
 
 const PAGE_SIZE = 100
@@ -183,6 +186,21 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
       return assembleShards([{ name: 'core', entries: staticEntries(origin) }])
     }
     throw new Error('sitemap: 活跃站点清单不完整，不提交本次快照')
+  }
+
+  // 双核心附属族同时失败（null=取数失败、非数组=畸形响应）且站点非空：
+  // 站点挂在分类树上、标签与站点同源，两族不可能合法地同时不存在——
+  // 这是中枢降级，不是空库。抛错让 'use cache' 不缓存残缺清单，
+  // wrapper 回 last-good 旧快照继续服务（无旧快照则路由 503），
+  // 不把缺了分类/标签整族的残缺清单当「完整版」喂爬虫。
+  // 单族失败仍走下方容错；站点为空（真实空库/构建占位）不触发。
+  if (
+    sites.length > 0 &&
+    !Array.isArray(tagsRaw) &&
+    !Array.isArray(categoriesRaw) &&
+    process.env.NEXT_PHASE !== 'phase-production-build'
+  ) {
+    throw new Error('sitemap: tags/categories 双核心取数失败，不提交残缺快照')
   }
 
   const tags = Array.isArray(tagsRaw) ? tagsRaw : []

@@ -163,3 +163,9 @@ export const PluginSpotlightContent = dynamic(
   () => import('@/components/home-plugin-spotlight').then((m) => m.HomePluginSpotlight),
   { ssr: false, loading: () => null },
 )
+
+// A2 个人起始页·多空间：懒加载，不进首页匿名 SSR HTML / 公共缓存
+export const PersonalSpaceBar = dynamic(
+  () => import('@/components/personal-space-bar').then((m) => m.PersonalSpaceBar),
+  { ssr: false, loading: () => null },
+)

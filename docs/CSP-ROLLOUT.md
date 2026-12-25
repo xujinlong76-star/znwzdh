@@ -241,10 +241,12 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
 
 ## 8. 首页 15 秒微缓存 + 填充期精确 hash 档（2026-12-26）
 
-针对 2 核 2G 小机在分面机器人洪峰下每请求重渲染首页导致降级与 TTFB 飙升的根因，匿名零 Cookie/身份头的 GET/HEAD `/` 开启应用内单条目 15s 微缓存（`src/lib/home-micro-cache.ts`）：
+针对 2 核 2G 小机在分面机器人洪峰下每请求重渲染首页导致降级与 TTFB 飙升的根因，匿名零 Cookie/身份头的 GET/HEAD `/` 在 **`NODE_ENV=production`** 下开启应用内单条目 15s 微缓存（`src/lib/home-micro-cache.ts`）：
 
 - **脚本信任（无 `'unsafe-inline'`、无 `'strict-dynamic'`）**：填充请求由 `proxy.ts` 携带进程内随机令牌 `x-home-fill-token` 经 `127.0.0.1` loopback 发起并置 `x-csp-mode: hash`（外部请求伪造的 `x-csp-mode` / `x-home-fill-token` / `x-nonce` / `x-navhub-html-lang` 一律无条件剥离）。`getCspNonce()` 返回 `undefined`，填充期逐段提取可执行内联脚本并实算 `sha256`（`application/ld+json` 仅校验 `JSON.parse()`，不占 `script-src` 体积），与 HTML 字节配对缓存并原样下发。
+- **共享缓存禁串话 + 逃生门零侵入**：命中/未命中/暖态响应头一律为 `Cache-Control: private, no-store, max-age=0, must-revalidate` + `Vary: Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language`（严禁 `public`/`s-maxage`，防共享反代误缓存串话）。逃生门 `NAVHUB_HOME_MICRO_CACHE=0` 与非 `production` 关闭态不修改 `Cache-Control` 与 `Vary`。
+- **未知脚本负缓存熔断（防双渲染）**：填充期命中 `unknown-inline-script`、`nonce-present` 或 `too-many-hashes` 时开启 **60s 负缓存熔断**（冷却期内短路回 `BYPASS-circuit-open` 或 `STALE-GOOD`，零额外回源双渲染）；`invalidateHomeMicroCache()` 或冷却期满自动复位重探。
 - **零串话与分面机器人隔离**：任何 Cookie、`Authorization`、反代身份头（`x-forwarded-user` / `x-auth-request-*` / `cf-access-*` / `x-navhub-session` 等）、RSC 头或敏感 query（`code`/`state`/`token`/`preview`/`nocache`/`callbackUrl` 等）均 bypass 回现行 nonce 路线并带 `Cache-Control: private, no-store, max-age=0, must-revalidate`；非敏感跟踪/分面/随机爬虫 query 全部合并到单一规范 `/` 槽位（`X-Home-Cache-Query: coalesced`），`/` 固定 `zh-CN` 不按 `Accept-Language` 旁路。
-- **降级页绝不入缓存 + 健康恢复自动失效**：多信号守卫（`degradedCatalog:true`、`HOME_DEGRADED_CATALOG_MESSAGE` 同源文案、体积下限 `NAVHUB_HOME_MIN_BYTES` 缺省 550KB、截断、超限、`Set-Cookie`、非 200、未知内联脚本、残留 nonce）任一命中即拒缓存；暖态保留未过期好模板至 TTL 到期（不续命），冷态透传降级页且 `private, no-store`，健康恢复后下一请求立即入缓存；`invalidateContentCache` 与 `/api/hub` 写成功后同步标 dirty 并递增 `generation` 防在途旧填充回写。
-- **逃生门**：运行时设 `NAVHUB_HOME_MICRO_CACHE=0` 即刻关闭微缓存并全量回落 per-request nonce 路线。
+- **降级页绝不入缓存 + 健康恢复自动失效**：多信号守卫（`degradedCatalog:true`、`HOME_DEGRADED_CATALOG_MESSAGE` 同源常量与 `navigation-content.tsx` 共用、体积下限 `NAVHUB_HOME_MIN_BYTES` 缺省 550KB、截断、超限、`Set-Cookie`、非 200、未知内联脚本、残留 nonce）任一命中即拒缓存；暖态保留未过期好模板至 TTL 到期（不续命），冷态透传降级页且 `private, no-store`，健康恢复后下一请求立即入缓存；`invalidateContentCache` 与 `/api/hub` 写成功后同步标 dirty 并递增 `generation` 防在途旧填充回写。
+- **逃生门**：运行时设 `NAVHUB_HOME_MICRO_CACHE=0` 即刻关闭微缓存并全量回落 per-request nonce 路线（不改 `Cache-Control`/`Vary`）。
 - **残余风险（如实声明）**：DOM 型注入（不在源 HTML 内）仍被完全拦截；服务端渲染期若被注入一段伪装 `self.__next_f.push([` 前缀且不含 `<script` 的脚本，填充期 hash 会一并放行（弱于 per-request nonce）。若复核不接受该残余风险，可改用 `feat/home-cache-arch-1225` 的模板 nonce 重签方案。

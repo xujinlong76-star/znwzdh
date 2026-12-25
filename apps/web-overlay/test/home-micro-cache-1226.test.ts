@@ -142,12 +142,13 @@ describe('CSP hash 档策略与防降级（先红后绿）', () => {
 })
 
 describe('串用户与个性化零串 + 分面机器人参数隔离（先红后绿）', () => {
-  it('Cookie / Authorization / 反代身份头 / RSC / 敏感 query 一律 BYPASS', async () => {
+  it('Cookie / Authorization / 反代身份头 / RSC / 敏感 query / 非 production 一律 BYPASS', async () => {
     const mc = await import('../src/lib/home-micro-cache')
+    const prodEnv = { NODE_ENV: 'production' }
     const base = { method: 'GET', pathname: '/', search: '' }
-    expect(mc.classifyHomeCacheRequest({ ...base, cookie: 'better-auth.session_token=abc' }, {})).toMatchObject({ eligible: false, reason: 'cookie' })
-    expect(mc.classifyHomeCacheRequest({ ...base, cookie: 'nav_view_mode=compact' }, {})).toMatchObject({ eligible: false, reason: 'cookie' })
-    expect(mc.classifyHomeCacheRequest({ ...base, authorization: 'Bearer secret' }, {})).toMatchObject({ eligible: false, reason: 'auth' })
+    expect(mc.classifyHomeCacheRequest({ ...base, cookie: 'better-auth.session_token=abc' }, prodEnv)).toMatchObject({ eligible: false, reason: 'cookie' })
+    expect(mc.classifyHomeCacheRequest({ ...base, cookie: 'nav_view_mode=compact' }, prodEnv)).toMatchObject({ eligible: false, reason: 'cookie' })
+    expect(mc.classifyHomeCacheRequest({ ...base, authorization: 'Bearer secret' }, prodEnv)).toMatchObject({ eligible: false, reason: 'auth' })
     for (const h of [
       'x-forwarded-user',
       'x-auth-request-user',
@@ -157,29 +158,50 @@ describe('串用户与个性化零串 + 分面机器人参数隔离（先红后�
       'x-user-id',
       'x-auth-token',
     ]) {
-      expect(mc.classifyHomeCacheRequest({ ...base, headers: { [h]: 'alice' } }, {}), h).toMatchObject({
+      expect(mc.classifyHomeCacheRequest({ ...base, headers: { [h]: 'alice' } }, prodEnv), h).toMatchObject({
         eligible: false,
         reason: 'proxy-identity',
       })
     }
     for (const h of ['rsc', 'next-router-state-tree', 'next-router-prefetch', 'next-url', 'x-middleware-invoke', 'next-action', 'x-nextjs-data']) {
-      expect(mc.classifyHomeCacheRequest({ ...base, headers: { [h]: '1' } }, {}), h).toMatchObject({
+      expect(mc.classifyHomeCacheRequest({ ...base, headers: { [h]: '1' } }, prodEnv), h).toMatchObject({
         eligible: false,
         reason: 'rsc',
       })
     }
     for (const q of ['?code=123', '?state=xyz', '?token=t', '?callbackUrl=/me', '?preview=1', '?nocache=1', '?error=AccessDenied', '?draft=1']) {
-      expect(mc.classifyHomeCacheRequest({ ...base, search: q }, {}), q).toMatchObject({
+      expect(mc.classifyHomeCacheRequest({ ...base, search: q }, prodEnv), q).toMatchObject({
         eligible: false,
         reason: 'sensitive-query',
       })
     }
-    expect(mc.classifyHomeCacheRequest({ ...base, method: 'POST' }, {})).toMatchObject({ eligible: false, reason: 'method' })
-    expect(mc.classifyHomeCacheRequest({ ...base, pathname: '/en' }, {})).toMatchObject({ eligible: false, reason: 'path' })
-    expect(mc.classifyHomeCacheRequest(base, { NAVHUB_HOME_MICRO_CACHE: '0' })).toMatchObject({ eligible: false, reason: 'disabled' })
+    expect(mc.classifyHomeCacheRequest({ ...base, method: 'POST' }, prodEnv)).toMatchObject({ eligible: false, reason: 'method' })
+    expect(mc.classifyHomeCacheRequest({ ...base, pathname: '/en' }, prodEnv)).toMatchObject({ eligible: false, reason: 'path' })
+    expect(mc.classifyHomeCacheRequest(base, { NODE_ENV: 'production', NAVHUB_HOME_MICRO_CACHE: '0' })).toMatchObject({ eligible: false, reason: 'disabled' })
+    expect(mc.classifyHomeCacheRequest(base, { NODE_ENV: 'development' })).toMatchObject({ eligible: false, reason: 'non-production' })
+    expect(mc.classifyHomeCacheRequest(base, { NODE_ENV: 'test' })).toMatchObject({ eligible: false, reason: 'non-production' })
+    expect(mc.classifyHomeCacheRequest(base, {})).toMatchObject({ eligible: false, reason: 'non-production' })
   })
 
-  it('分面机器人与跟踪 query（含 en-US / 空 Accept-Language）全部归一到单一匿名 `/` 槽位', async () => {
+  it('逃生门 NAVHUB_HOME_MICRO_CACHE=0 与非 production 关闭态不改 Cache-Control 与 Vary', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NAVHUB_HOME_MICRO_CACHE', '0')
+    const disabledRes = await proxy(makeReq('/'))
+    expect(disabledRes.headers.get('x-home-cache')).toBeNull()
+    expect(disabledRes.headers.get('cache-control')).toBeNull()
+    expect(disabledRes.headers.get('vary')).toBeNull()
+    expect(disabledRes.headers.get('content-security-policy')).toMatch(/'nonce-[^']+'/)
+
+    vi.stubEnv('NAVHUB_HOME_MICRO_CACHE', '1')
+    vi.stubEnv('NODE_ENV', 'development')
+    const devRes = await proxy(makeReq('/'))
+    expect(devRes.headers.get('x-home-cache')).toBeNull()
+    expect(devRes.headers.get('cache-control')).toBeNull()
+    expect(devRes.headers.get('vary')).toBeNull()
+  })
+
+  it('分面机器人与跟踪 query（含 en-US / 空 Accept-Language）全部归一到单一匿名 `/` 槽位且响应头必为 private 禁 public s-maxage', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
     const mc = await import('../src/lib/home-micro-cache')
     mc.resetHomeMicroCacheForTest()
     let fillCount = 0
@@ -218,13 +240,20 @@ describe('串用户与个性化零串 + 分面机器人参数隔离（先红后�
       expect(scriptSrc).not.toContain("'unsafe-inline'")
       expect(scriptSrc).not.toContain("'strict-dynamic'")
       expect(scriptSrc).toContain('sha256-')
-      expect(r.headers.get('cache-control')).toContain('s-maxage=15')
+      const cc = (r.headers.get('cache-control') ?? '').toLowerCase()
+      expect(cc).toContain('private')
+      expect(cc).not.toContain('public')
+      expect(cc).not.toContain('s-maxage')
       expect(r.headers.get('vary')).toContain('Cookie')
       expect(r.headers.get('vary')).toContain('RSC')
     }
     const coalesced = await proxy(makeReq('/?pricing=paid&facet=noise&p=777'))
     expect(coalesced.headers.get('x-home-cache')).toBe('HIT')
     expect(coalesced.headers.get('x-home-cache-query')).toBe('coalesced')
+    const coalescedCc = (coalesced.headers.get('cache-control') ?? '').toLowerCase()
+    expect(coalescedCc).toContain('private')
+    expect(coalescedCc).not.toContain('public')
+    expect(coalescedCc).not.toContain('s-maxage')
     expect(fillCount).toBe(1)
 
     // 登录用户并发同一刻访问必须 BYPASS，拿独立 nonce 且 private no-store
@@ -257,10 +286,81 @@ describe('串用户与个性化零串 + 分面机器人参数隔离（先红后�
 })
 
 describe('降级页拒缓存、健康恢复自动失效与 15s TTL（先红后绿）', () => {
-  it('HOME_DEGRADED_CATALOG_MESSAGE 与 navigation-content.tsx 逐字一致且不改后者', async () => {
+  it('navigation-content.tsx 直接导入并引用 HOME_DEGRADED_CATALOG_MESSAGE（单一事实源）', async () => {
     const degrade = await import('../src/lib/degrade')
     const navSrc = readFileSync(resolve(OVERLAY_ROOT, 'src/components/navigation-content.tsx'), 'utf8')
-    expect(navSrc).toContain(degrade.HOME_DEGRADED_CATALOG_MESSAGE)
+    expect(degrade.HOME_DEGRADED_CATALOG_MESSAGE).toBe('导航数据暂时取不到，下面是兜底内容。')
+    expect(navSrc).toContain("import { HOME_DEGRADED_CATALOG_MESSAGE } from '@/lib/degrade'")
+    expect(navSrc).toContain('notice={{ message: HOME_DEGRADED_CATALOG_MESSAGE, retryable: true }}')
+  })
+
+  it('未知内联脚本触发 60s 负缓存熔断（冷却期零双渲染）；失效或冷却到期后自动恢复', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    mc.resetHomeMicroCacheForTest()
+    let clock = 2_000_000
+    let fillCount = 0
+
+    const first = await mc.getOrFillHomeMicroCache(
+      async () => {
+        fillCount += 1
+        return {
+          status: 200,
+          html: makeValidHtml({ extraScripts: '<script>window.__evil=1</script>' }),
+          contentType: 'text/html',
+          setCookie: false,
+        }
+      },
+      { NODE_ENV: 'production' },
+      () => clock,
+    )
+    expect(first.kind).toBe('unavailable')
+    expect(fillCount).toBe(1)
+    expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(true)
+
+    // 冷却期 59.999s 内连续 10 次请求全部短路返回 circuit-open，零额外回源双渲染
+    clock += 59_999
+    for (let i = 0; i < 10; i++) {
+      const r = await mc.getOrFillHomeMicroCache(
+        async () => {
+          fillCount += 1
+          return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+        },
+        { NODE_ENV: 'production' },
+        () => clock,
+      )
+      expect(r).toMatchObject({ kind: 'unavailable', reason: 'circuit-open' })
+    }
+    expect(fillCount).toBe(1)
+
+    // 冷却期满（60s）后自动重新探测并缓存健康页
+    clock += 1
+    const recovered = await mc.getOrFillHomeMicroCache(
+      async () => {
+        fillCount += 1
+        return { status: 200, html: makeValidHtml(), contentType: 'text/html', setCookie: false }
+      },
+      { NODE_ENV: 'production' },
+      () => clock,
+    )
+    expect(recovered.kind).toBe('miss')
+    expect(fillCount).toBe(2)
+    expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(false)
+
+    // 失效也可立即复位熔断以便写后/修复后即刻探测
+    clock += 16_000
+    await mc.getOrFillHomeMicroCache(
+      async () => ({
+        status: 200,
+        html: makeValidHtml({ extraScripts: '<script>window.__evil2=1</script>' }),
+        contentType: 'text/html',
+        setCookie: false,
+      }),
+      { NODE_ENV: 'production' },
+      () => clock,
+    )
+    expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(true)
+    mc.invalidateHomeMicroCache()
+    expect(mc.peekHomeMicroCache(() => clock).circuitOpen).toBe(false)
   })
 
   it('冷态降级页拒缓存透传 no-store；健康恢复后下一请求立即入缓存；暖态不被降级覆写且 15s 到期不续命', async () => {

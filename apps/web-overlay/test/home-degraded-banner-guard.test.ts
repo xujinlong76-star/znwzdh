@@ -30,10 +30,12 @@ describe('首页降级横幅位置守卫（AC-3.1b）', () => {
     expect(src).toContain('F3（SPEC §3.1 裁决 A）：降级条挂在内容区顶层');
   });
 
-  test('降级条文案与重试入口与 E2E 断言一致', () => {
+  test('降级条文案与重试入口与 E2E 断言一致（单一事实源常量）', () => {
     const src = readSource('../src/components/navigation-content.tsx');
-    expect(src).toContain('导航数据暂时取不到，下面是兜底内容。');
-    expect(src).toContain('retryable: true');
+    const degradeSrc = readSource('../src/lib/degrade.ts');
+    expect(degradeSrc).toContain("HOME_DEGRADED_CATALOG_MESSAGE = '导航数据暂时取不到，下面是兜底内容。'");
+    expect(src).toContain("import { HOME_DEGRADED_CATALOG_MESSAGE } from '@/lib/degrade'");
+    expect(src).toContain('notice={{ message: HOME_DEGRADED_CATALOG_MESSAGE, retryable: true }}');
   });
 
   test('page.tsx 把 degraded 传给 NavigationContent', () => {

@@ -39,14 +39,17 @@ export const HOME_MICRO_CACHE_MAX_CSP_BYTES = 8_192
 /** 填充等待上限：慢填充时本次回落 nonce 直连，填充在后台继续 single-flight。 */
 export const HOME_MICRO_CACHE_FILL_WAIT_MS = 4_000
 export const HOME_MICRO_CACHE_FILL_TIMEOUT_MS = 12_000
+/** 未知内联脚本/残留 nonce/hash 超限触发负缓存熔断冷却期，杜绝双渲染放大。 */
+export const HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS = 60_000
 
-/** 公共可缓存匿名响应的 Vary 与 Cache-Control 口径（防反代误串）。 */
+/** 命中响应与绕过响应均严守 private（禁 public/s-maxage 共享反代串话）。 */
 export const HOME_CACHE_VARY = 'Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language'
-export const HOME_CACHE_PUBLIC_CC = 'public, max-age=0, s-maxage=15'
+export const HOME_CACHE_HIT_CC = 'private, no-store, max-age=0, must-revalidate'
 export const HOME_CACHE_PRIVATE_NO_STORE_CC = 'private, no-store, max-age=0, must-revalidate'
 
 export type HomeCacheBypassReason =
   | 'disabled'
+  | 'non-production'
   | 'method'
   | 'path'
   | 'cookie'
@@ -139,6 +142,7 @@ export function classifyHomeCacheRequest(
   env: Record<string, string | undefined>,
 ): HomeCacheClassification {
   if (env.NAVHUB_HOME_MICRO_CACHE === '0') return { eligible: false, reason: 'disabled' }
+  if (env.NODE_ENV !== 'production') return { eligible: false, reason: 'non-production' }
   const m = req.method.toUpperCase()
   if (m !== 'GET' && m !== 'HEAD') return { eligible: false, reason: 'method' }
   if (req.pathname !== '/') return { eligible: false, reason: 'path' }
@@ -359,6 +363,8 @@ export interface HomeMicroCacheStats {
   rejected: number
   unavailable: number
   coalescedQueries: number
+  circuitOpens: number
+  circuitShortCircuits: number
 }
 
 interface HomeMicroCacheStore {
@@ -367,6 +373,8 @@ interface HomeMicroCacheStore {
   generation: number
   inflight: Promise<HomeFillOutcome> | null
   fillToken: string | null
+  circuitOpenUntil: number
+  circuitReason: string | null
   stats: HomeMicroCacheStats
 }
 
@@ -382,7 +390,18 @@ function store(): HomeMicroCacheStore {
       generation: 0,
       inflight: null,
       fillToken: null,
-      stats: { hits: 0, misses: 0, staleGood: 0, rejected: 0, unavailable: 0, coalescedQueries: 0 },
+      circuitOpenUntil: 0,
+      circuitReason: null,
+      stats: {
+        hits: 0,
+        misses: 0,
+        staleGood: 0,
+        rejected: 0,
+        unavailable: 0,
+        coalescedQueries: 0,
+        circuitOpens: 0,
+        circuitShortCircuits: 0,
+      },
     }
     g[STORE_KEY] = s
   }
@@ -390,7 +409,7 @@ function store(): HomeMicroCacheStore {
 }
 
 /**
- * 失效：标 dirty + generation++（防在途填充把旧模板回写覆盖）。
+ * 失效：标 dirty + generation++（防在途填充把旧模板回写覆盖），并复位熔断。
  * 不立即删除未过期好模板：若紧接的回源撞降级，好模板继续服务至 TTL 到期
  * （绝不续命）；若回源健康则立刻覆盖并清除 dirty（健康恢复自动生效）。
  */
@@ -398,23 +417,32 @@ export function invalidateHomeMicroCache(): void {
   const s = store()
   s.dirty = true
   s.generation += 1
+  s.circuitOpenUntil = 0
+  s.circuitReason = null
 }
 
 export function recordCoalescedHomeQuery(): void {
   store().stats.coalescedQueries += 1
 }
 
-export function peekHomeMicroCache(): {
+export function peekHomeMicroCache(now: () => number = Date.now): {
   hasEntry: boolean
   dirty: boolean
   generation: number
+  circuitOpen: boolean
+  circuitOpenUntil: number
+  circuitReason: string | null
   stats: HomeMicroCacheStats
 } {
   const s = store()
+  const t = now()
   return {
     hasEntry: s.entry !== null,
     dirty: s.dirty,
     generation: s.generation,
+    circuitOpen: s.circuitOpenUntil > 0 && t < s.circuitOpenUntil,
+    circuitOpenUntil: s.circuitOpenUntil,
+    circuitReason: s.circuitReason,
     stats: { ...s.stats },
   }
 }
@@ -425,7 +453,18 @@ export function resetHomeMicroCacheForTest(): void {
   s.dirty = false
   s.generation = 0
   s.inflight = null
-  s.stats = { hits: 0, misses: 0, staleGood: 0, rejected: 0, unavailable: 0, coalescedQueries: 0 }
+  s.circuitOpenUntil = 0
+  s.circuitReason = null
+  s.stats = {
+    hits: 0,
+    misses: 0,
+    staleGood: 0,
+    rejected: 0,
+    unavailable: 0,
+    coalescedQueries: 0,
+    circuitOpens: 0,
+    circuitShortCircuits: 0,
+  }
 }
 
 /** 进程内随机填充令牌（永不下发给客户端响应）。 */
@@ -486,6 +525,20 @@ export async function getOrFillHomeMicroCache(
     s.stats.hits += 1
     return { kind: 'hit', entry: s.entry }
   }
+  // 熔断冷却期内短路返回，绝不重复发起双渲染填充
+  if (s.circuitOpenUntil > 0 && t < s.circuitOpenUntil) {
+    s.stats.circuitShortCircuits += 1
+    if (s.entry && t < s.entry.expiresAt) {
+      s.stats.staleGood += 1
+      return { kind: 'stale-good', entry: s.entry, signals: ['unknown-inline-script'] }
+    }
+    s.stats.unavailable += 1
+    return {
+      kind: 'unavailable',
+      reason: 'circuit-open',
+      signals: s.circuitReason ? [s.circuitReason as HomeGuardSignal] : undefined,
+    }
+  }
   if (s.inflight) return s.inflight
   const generationAtStart = s.generation
   const promise = (async (): Promise<HomeFillOutcome> => {
@@ -515,13 +568,30 @@ export async function getOrFillHomeMicroCache(
     const minSiteCount = Number(env.NAVHUB_HOME_MIN_SITE_COUNT) || undefined
     const inspection = await inspectHomeHtml(result.html, { minBytes, minSiteCount })
     const goodEntry = s.entry && now() < s.entry.expiresAt ? s.entry : null
-    if (inspection.signals.includes('unknown-inline-script') || inspection.signals.includes('nonce-present')) {
+    if (
+      inspection.signals.includes('unknown-inline-script') ||
+      inspection.signals.includes('nonce-present') ||
+      inspection.signals.includes('too-many-hashes')
+    ) {
+      const reasonSignal = inspection.signals.includes('unknown-inline-script')
+        ? 'unknown-inline-script'
+        : inspection.signals.includes('nonce-present')
+          ? 'nonce-present'
+          : 'too-many-hashes'
+      if (s.generation === generationAtStart) {
+        s.circuitOpenUntil = now() + HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS
+        s.circuitReason = reasonSignal
+        s.stats.circuitOpens += 1
+        console.warn(
+          `[home-micro-cache] circuit opened reason=${reasonSignal} cooldownMs=${HOME_MICRO_CACHE_UNKNOWN_SCRIPT_COOLDOWN_MS} unknown=${inspection.unknownScriptCount}`,
+        )
+      }
       if (goodEntry) {
         s.stats.staleGood += 1
         return { kind: 'stale-good', entry: goodEntry, signals: inspection.signals }
       }
       s.stats.unavailable += 1
-      return { kind: 'unavailable', reason: 'unknown-inline-script', signals: inspection.signals }
+      return { kind: 'unavailable', reason: reasonSignal, signals: inspection.signals }
     }
     if (!inspection.cacheable) {
       console.warn(
@@ -550,6 +620,8 @@ export async function getOrFillHomeMicroCache(
     }
     s.entry = entry
     s.dirty = false
+    s.circuitOpenUntil = 0
+    s.circuitReason = null
     return { kind: 'miss', entry }
   })()
   s.inflight = promise

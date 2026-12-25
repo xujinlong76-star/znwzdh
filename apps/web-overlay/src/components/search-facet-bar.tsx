@@ -95,12 +95,12 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
       ),
     }))
     .filter((g) => g.options.length > 0)
-  // /api/facets 给的是全站（或分类内）分布，不随查询词收窄；带 q/tag 时
-  // 计数不是「结果内计数」，必须标注口径，不能让用户误读（桌面深测）。
-  const countsAreSiteWide = Boolean(q || tag)
   if (visible.length === 0) return null
 
   const selectedCount = Object.values(selected).reduce((n, v) => n + v.length, 0)
+  // /api/facets 给的是全站（或分类内）启用站点分布（含巡检异常站），
+  // 不随查询词或已选分面收窄；带 q/tag/已选分面时标注口径，避免误读为结果内计数。
+  const countsAreSiteWide = Boolean(q || tag || selectedCount > 0)
   const base = { q, tag, category, selected }
   // 高频决策快选只从真实可见（count>0 或已选）的受控词派生，零假标签/零凑数。
   const QUICK_DECISION_TARGETS: Array<{ key: string; value: string }> = [

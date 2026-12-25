@@ -177,6 +177,18 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
     working = working.replace(rule.pattern, " ");
   }
 
+  // 自然语言复合词（如「免费开源」）同时命中 open_source（标签「开源免费」）与 free 时，
+  // 若 free 非显式 pricing:/计费: 算子，收敛到 open_source——同轴多值在 store 层按 OR 匹配，
+  // 保留 free 会把纯免费非开源的政务门户顶到前面。
+  if (inferredFacets.pricing?.includes("open_source") && inferredFacets.pricing.includes("free")) {
+    const explicitFree = matchedModifiers.some(
+      (m) => m.facetKey === "pricing" && m.facetValue === "free" && /^(?:pricing|计费):/i.test(m.word),
+    );
+    if (!explicitFree) {
+      inferredFacets.pricing = inferredFacets.pricing.filter((v) => v !== "free");
+    }
+  }
+
   // 7. 任务约束槽位：预算/地区/商用。只解析回显（conditions），不进 inferredFacets
   // 硬过滤——价格/地区/商用事实层未核验前硬过滤会把未填字段误杀（知识门结论）。
   const conditions: TaskConditions = { labels: [] };

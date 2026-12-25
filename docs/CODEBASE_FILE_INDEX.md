@@ -3018,7 +3018,7 @@
 | `apps/web-overlay/src/lib/speculative.ts` | 1601 |
 | `apps/web-overlay/src/lib/speed-dial-order.ts` | 123 |
 | `apps/web-overlay/src/lib/ssrf-guard.ts` | 1315 |
-| `apps/web-overlay/src/lib/storage-adapter.ts` | 684 |
+| `apps/web-overlay/src/lib/storage-adapter.ts` | 731 |
 | `apps/web-overlay/src/lib/stream-budget.ts` | 166 |
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
 | `apps/web-overlay/src/lib/submit-prefill.ts` | 109 |
@@ -3961,7 +3961,7 @@
 | `apps/web-overlay/test/ssrf-safefetch-guard.test.ts` | 128 |
 | `apps/web-overlay/test/starter-preset-packs.test.ts` | 489 |
 | `apps/web-overlay/test/stats-honesty.test.ts` | 115 |
-| `apps/web-overlay/test/storage-adapter.test.ts` | 551 |
+| `apps/web-overlay/test/storage-adapter.test.ts` | 642 |
 | `apps/web-overlay/test/storage-diagnostics.test.ts` | 387 |
 | `apps/web-overlay/test/storage-revalidate-env.test.ts` | 49 |
 | `apps/web-overlay/test/submission-feedback-view.test.ts` | 89 |

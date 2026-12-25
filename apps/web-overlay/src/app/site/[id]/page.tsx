@@ -377,6 +377,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return {
     title,
     description,
+    // 百度仍读 keywords meta（Google 忽略）：只放真实字段（站名/分类/标签），
+    // 不堆砌、不写「免费/下载」等未核验词。
+    keywords: [site.title, categoryName, ...(site.tags ?? []).slice(0, 5)]
+      .map((k) => (k ?? '').trim())
+      .filter(Boolean)
+      .join(','),
     ...(isNonIndexableStatus ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical },
     ...(await pageShareMetadata({

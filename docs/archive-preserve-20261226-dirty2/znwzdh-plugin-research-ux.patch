@@ -1,0 +1,44 @@
+diff --git a/apps/web/UPSTREAM.md b/apps/web/UPSTREAM.md
+index bcf45724deddd37d81734027b11471a883264691..70f30737413a5166775076a04e2d73908ead818b 100644
+--- a/apps/web/UPSTREAM.md
++++ b/apps/web/UPSTREAM.md
+@@ -4,7 +4,7 @@ This directory is derived from [NavSphere](https://github.com/tianyaxiang/NavSph
+ 
+ - Upstream ref: 6ba74fab9f86aa6ba4e276c002128a8f5a0acc0a
+ - Upstream commit: 6ba74fab9f86aa6ba4e276c002128a8f5a0acc0a
+-- Vendored at: 2026-11-12T21:25:18.284Z
++- Vendored at: 2026-11-17T12:29:51.339Z
+ - Re-vendor: node scripts/vendor-web.mjs
+ 
+ NavHub-owned files live in apps/web-overlay/ (applied on top of upstream):
+diff --git a/apps/web/src/app/page.tsx b/apps/web/src/app/page.tsx
+index eba3946efe2c7f06cb0644adca0b9f60eb7401df..ea945e643ab8af63c558976a13fa49cd9546e4a8 100644
+--- a/apps/web/src/app/page.tsx
++++ b/apps/web/src/app/page.tsx
+@@ -2,6 +2,8 @@ import { cache } from "react";
+ import { NavigationContent } from "@/components/navigation-content";
+ import { HomeBriefStrip } from "@/components/home-brief-strip";
+ import { HomeExamStrip } from "@/components/home-exam-strip";
++import { HomeTodayZone } from "@/components/home-today-zone";
++import { HomeTodayMore } from "@/components/home-today-more";
+ import { HandoffCardWithCloud } from "@/components/handoff-card-with-cloud";
+ import { StreakBar } from "@/components/growth/streak-bar";
+ import { Metadata } from "next/types";
+@@ -318,10 +320,13 @@ export default async function HomePage() {
+ 
+   return (
+     <>
+-      <HomeBriefStrip />
+-      <HomeExamStrip />
+-      <HandoffCardWithCloud />
+-      <StreakBar />
++      <HomeTodayZone />
++      <HomeTodayMore>
++        <HomeBriefStrip />
++        <HomeExamStrip />
++        <HandoffCardWithCloud />
++        <StreakBar />
++      </HomeTodayMore>
+       <NavigationContent
+         navigationData={navigationData}
+         siteData={siteData}

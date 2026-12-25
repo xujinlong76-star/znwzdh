@@ -588,10 +588,10 @@ export function SiteDetailView({
 
   // 分面胶囊：只渲染受控词表内的键与值，未知一律隐藏（原始枚举不直出）
   const facetChips = buildFacetChips(site.facets)
-  const healthState = siteHealthState(site.health)
-  // 反爬状态（401/403/429）不等于站点下线：详情页只报 HTTP 码会被读成「打不开」，
-  // 这一句把「我们被拒绝」和「站点不可用」分开（口径与 /search 的 broken 分区一致）。
-  const botBlocked = isBotBlockStatus(site.health?.httpStatus)
+  const isDecisionHealthStale = initialDecision?.health.freshness === 'stale'
+  const effectiveHealth = initialDecision ? { ...site.health, ok: initialDecision.health.ok ?? undefined, httpStatus: initialDecision.health.httpStatus, latencyMs: initialDecision.health.latencyMs, lastCheckedAt: initialDecision.health.lastCheckedAt } : site.health
+  const healthState = siteHealthState(effectiveHealth)
+  const botBlocked = isBotBlockStatus(effectiveHealth?.httpStatus) // 401/403/429 反爬≠下线
 
   // 收录档案用的事实值：只在有真实时间戳时渲染，缺失就整行不出现，
   // 不用「未知 / --」占位（占位符会把缺失数据伪装成已核实）。
@@ -703,11 +703,11 @@ export function SiteDetailView({
                 <div className="flex flex-wrap items-center gap-2">
                   {healthState && !(site.status === 'broken' && healthState.tone === 'ok') && (
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${healthPillClass(healthState)}`}
-                      title={siteHealthTitle(site.health) ?? '服务端最新巡检结果'}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${isDecisionHealthStale ? 'border-border bg-muted text-muted-foreground' : healthPillClass(healthState)}`}
+                      title={siteHealthTitle(effectiveHealth) ?? '服务端最新巡检结果'}
                     >
-                      <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />
-                      <span>{healthState.label}</span>
+                      {!isDecisionHealthStale && <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />}
+                      <span>{isDecisionHealthStale ? `${healthState.label} · 已过期` : healthState.label}</span>
                     </span>
                   )}
                   {healthHistory.length >= 2 && (

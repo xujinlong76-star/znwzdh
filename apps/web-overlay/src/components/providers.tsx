@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react'
 import dynamic from 'next/dynamic'
-import { SWRConfig } from 'swr'
 import { DensityProvider } from '@/components/density-provider'
 import { SiteContext, type SiteViewModel } from '@/components/site-view-context'
 import { GlobalAiGateway } from '@/components/ai/global-ai-gateway'
@@ -35,7 +34,9 @@ const ThemeTryoutRibbon = dynamic(
 )
 
 /**
- * 全站提供者总装：SWR、提示、密度、主题等上下文只挂一次。
+ * 全站提供者总装：提示、密度、主题等上下文只挂一次。
+ * 数据缓存配置已下沉 AdminLayoutClient（其消费者全在 admin 子树，
+ * 公开路由根 chunk 不再背该库；守卫 test/swr-toast-unification.test.ts）。
  * @param children 子树
  * @param site 当前站点视图模型
  * @returns 包裹 children 的提供者树
@@ -62,13 +63,6 @@ export function Providers({
 
   return (
     <SiteContext.Provider value={site}>
-      <SWRConfig
-        value={{
-          provider: () => new Map(),
-          revalidateOnFocus: false,
-          revalidateOnReconnect: false
-        }}
-      >
         {/* TooltipProvider 已下沉：Tooltip 自带 Provider 兜底、需延迟分组的
             子树（侧栏/工具栏）自挂作用域 Provider，无 tooltip 路由零字节 */}
         <DensityProvider>
@@ -93,7 +87,6 @@ export function Providers({
             {/* 插件市场（components/plugins/** 与市场/后台页）使用 sonner 通知通道 */}
             <SonnerToaster richColors position="top-center" />
         </DensityProvider>
-      </SWRConfig>
     </SiteContext.Provider>
   )
 }

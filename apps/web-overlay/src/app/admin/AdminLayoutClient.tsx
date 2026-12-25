@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { SWRConfig } from 'swr'
 import { signOutCurrent } from '@/lib/auth-client'
 import { useToast } from "@/registry/new-york/hooks/use-toast"
 import { Button } from "@/registry/new-york/ui/button"
@@ -439,7 +440,16 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
     </DropdownMenu>
   )
 
+  // SWRConfig 自根 providers 下沉至此（useSWR 消费者全在 admin 子树）：
+  // 三口径与原根配置逐字一致，缓存隔离语义不变，公开路由不背 swr。
   return (
+    <SWRConfig
+      value={{
+        provider: () => new Map(),
+        revalidateOnFocus: false,
+        revalidateOnReconnect: false
+      }}
+    >
     <div className="flex flex-col min-h-screen bg-background">
       {/* 移动端与平板顶部栏 (<lg) */}
       <header className="lg:hidden flex items-center justify-between px-3.5 pt-[max(env(safe-area-inset-top,0px),0.625rem)] pb-2.5 border-b border-border/60 bg-background/95 backdrop-blur-md sticky top-0 z-30 shadow-2xs">
@@ -580,5 +590,6 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
         </main>
       </div>
     </div>
+    </SWRConfig>
   )
 } 

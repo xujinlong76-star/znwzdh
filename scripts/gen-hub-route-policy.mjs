@@ -11,10 +11,12 @@
  *   node scripts/gen-hub-route-policy.mjs           # 写入 apps/web-overlay/src/lib/hub-route-policy.generated.ts
  *   node scripts/gen-hub-route-policy.mjs --check   # 只校验，过期则退出 1
  */
-import { readFileSync, readdirSync, writeFileSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readFileSync, readdirSync, writeFileSync, existsSync, realpathSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(".");
+// W946：由脚本自身位置定位仓库根，禁止 resolve(".") 依赖 cwd（scripts/ 下跑 --check 曾 ENOENT）
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ROUTES_DIR = join(ROOT, "apps", "api", "src", "routes");
 const OUT = join(ROOT, "apps", "web-overlay", "src", "lib", "hub-route-policy.generated.ts");
 const CHECK = process.argv.includes("--check");
@@ -101,7 +103,7 @@ export function extractRoutes() {
 const KNOWN = new Set(["public", "read", "write", "admin"]);
 
 // 把路由策略渲染成生成的 .ts 文件文本（按 path/method 排序，含「自动生成请勿手改」头）
-function render(routes) {
+export function render(routes) {
   const sorted = [...routes].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
   const lines = sorted.map(
     (r) => `  { method: ${JSON.stringify(r.method)}, path: ${JSON.stringify(r.path)}, scope: ${JSON.stringify(r.scope)} },`,
@@ -124,27 +126,36 @@ ${lines.join("\n")}
 `;
 }
 
-const routes = extractRoutes();
-const unknown = routes.filter((r) => !KNOWN.has(r.scope));
-if (unknown.length) {
-  console.error("[gen-hub-route-policy] 发现未知 scope：");
-  for (const r of unknown) console.error(`  ${r.method} ${r.path} -> ${r.scope} (${r.file})`);
-  process.exit(1);
-}
-if (routes.length < 150) {
-  console.error(`[gen-hub-route-policy] 只解析到 ${routes.length} 条路由，低于预期（>150），解析规则可能失效`);
-  process.exit(1);
-}
-
-const next = render(routes);
-if (CHECK) {
-  const prev = existsSync(OUT) ? readFileSync(OUT, "utf8") : "";
-  if (prev !== next) {
-    console.error("[gen-hub-route-policy] 生成物已过期：请运行 node scripts/gen-hub-route-policy.mjs");
+// 仅在作为 CLI 直接执行时读写生成物；被测试 import 时保持纯函数，避免副作用掩盖漂移
+const isMain = (() => {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+if (isMain) {
+  const routes = extractRoutes();
+  const unknown = routes.filter((r) => !KNOWN.has(r.scope));
+  if (unknown.length) {
+    console.error("[gen-hub-route-policy] 发现未知 scope：");
+    for (const r of unknown) console.error(`  ${r.method} ${r.path} -> ${r.scope} (${r.file})`);
     process.exit(1);
   }
-  console.log(`[gen-hub-route-policy] OK（${routes.length} 条路由）`);
-} else {
-  writeFileSync(OUT, next, "utf8");
-  console.log(`[gen-hub-route-policy] 写入 ${routes.length} 条路由 -> ${OUT}`);
+  if (routes.length < 150) {
+    console.error(`[gen-hub-route-policy] 只解析到 ${routes.length} 条路由，低于预期（>150），解析规则可能失效`);
+    process.exit(1);
+  }
+  const next = render(routes);
+  if (CHECK) {
+    const prev = existsSync(OUT) ? readFileSync(OUT, "utf8") : "";
+    if (prev !== next) {
+      console.error("[gen-hub-route-policy] 生成物已过期：请运行 node scripts/gen-hub-route-policy.mjs");
+      process.exit(1);
+    }
+    console.log(`[gen-hub-route-policy] OK（${routes.length} 条路由）`);
+  } else {
+    writeFileSync(OUT, next, "utf8");
+    console.log(`[gen-hub-route-policy] 写入 ${routes.length} 条路由 -> ${OUT}`);
+  }
 }

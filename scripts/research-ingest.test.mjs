@@ -233,4 +233,18 @@ describe('登记表 scripts/research-ingest-registry.json', () => {
       if (p.status !== 'ingested') expect(p.missing?.length).toBeGreaterThan(0)
     }
   })
+  it('接线守卫：source 枚举外与 ingestedFile 不存在均报（5297 残余）', () => {
+    const base = {
+      id: 'x', source: 'gemini', title: 't', expectedRows: 1,
+      status: 'pending-retrieval', missing: 'm',
+    }
+    expect(validateRegistry({ packs: [{ ...base, source: 'unknown-agent' }] }).length).toBeGreaterThan(0)
+    expect(
+      validateRegistry(
+        { packs: [{ ...base, status: 'ingested', ingestedFile: 'nope/missing.json' }] },
+        { exists: () => false },
+      ).length,
+    ).toBeGreaterThan(0)
+    expect(validateRegistry({ packs: [base] }, { exists: () => false })).toEqual([])
+  })
 })

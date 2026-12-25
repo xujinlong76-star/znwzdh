@@ -18,6 +18,8 @@ export const INGEST_STATUSES = [
 ]
 
 /** 非空文本：纯空格不算明示（5340 小洞：exempt/missing 只查 length 可被空格绕过）。 */
+export const INGEST_SOURCES = ['gemini', 'qianwen']
+
 const hasText = (v) => typeof v === 'string' && v.trim().length > 0
 
 const FORBIDDEN_TERMS = ['aggregateRating', '假评分', '[invalid URL]']
@@ -126,7 +128,7 @@ export function evaluateIngestGate({ pack, rows, sample, existingHosts = [] }) {
 }
 
 /** 登记表结构校验：id 唯一、状态枚举、未入库逐包写明差什么。返回问题列表。 */
-export function validateRegistry(registry) {
+export function validateRegistry(registry, { exists } = {}) {
   const problems = []
   if (!Array.isArray(registry?.packs)) return ['registry.packs 不是数组']
   const ids = new Set()
@@ -135,11 +137,17 @@ export function validateRegistry(registry) {
     ids.add(p.id)
     if (!INGEST_STATUSES.includes(p.status)) problems.push(`${p.id}: 状态非法 ${p.status}`)
     if (!p.source || !p.title) problems.push(`${p.id}: 缺 source/title`)
+    else if (!INGEST_SOURCES.includes(p.source)) {
+      problems.push(`${p.id}: source 非法 ${p.source}（须 ${INGEST_SOURCES.join('/')}）`)
+    }
     if (p.status !== 'ingested' && !hasText(p.missing)) {
       problems.push(`${p.id}: 未入库但未写明差什么`)
     }
     if (p.status === 'ingested' && !p.ingestedFile) {
       problems.push(`${p.id}: 标已入库但无入库文件证据`)
+    }
+    if (p.status === 'ingested' && p.ingestedFile && exists && !exists(p.ingestedFile)) {
+      problems.push(`${p.id}: ingestedFile 不存在 ${p.ingestedFile}，不得冒充已入库`)
     }
     if (p.expectedRows != null) {
       if (!Number.isInteger(p.expectedRows) || p.expectedRows <= 0) {

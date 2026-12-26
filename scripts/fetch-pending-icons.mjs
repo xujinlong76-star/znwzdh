@@ -26,9 +26,14 @@
  *   too-small / no-icon-declared（首页与直探、manifest 均无可用声明）。
  *
  * 安全边界：只抓 http(s) 公开地址；默认拒绝 localhost/私网/链路本地
- * 主机（含 DNS 解析落私网、重定向逐跳复检；解析与连接之间的 TOCTOU
- * 只能做到尽力而为，实抓环境仍应在电脑侧隔离网络里跑）。
- * --allow-private 只给本地 fixture 自测用，实抓禁止加。
+ * 主机（含 IPv6 字面量剥方括号后按 hextet 查 ::1/::/fe80::/10/
+ * fc00::/7/ff00::/8/IPv4-mapped 复检、DNS 解析落私网、重定向逐跳
+ * 复检；解析与连接之间的 TOCTOU 只能做到尽力而为，实抓环境仍应
+ * 在电脑侧隔离网络里跑）。
+ * --allow-private 只给本地 fixture 自测用、必须与 --root 同传（无
+ * --root 直接 exit 2，防误加到真实队列实抓）；--allow-private=
+ * host:port[,host:port] 只放行点名的 fixture 权威（重定向到其它
+ * 私网仍拦）。--dry-run 与 --apply 同传是参数冲突，exit 2。
  *
  * 用法（默认 --dry-run：只出计划，不发请求、不写任何文件）：
  *   node scripts/fetch-pending-icons.mjs                 # 计划：去重后清单
@@ -46,6 +51,7 @@
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -77,7 +83,28 @@ const flag = (name) => {
 };
 const APPLY = argv.includes("--apply");
 const JSON_OUT = argv.includes("--json");
-const ALLOW_PRIVATE = argv.includes("--allow-private");
+if (APPLY && argv.includes("--dry-run")) {
+  console.error(`${P}--dry-run 与 --apply 不能同时传（二选一：默认即 dry-run，实抓只传 --apply）`);
+  process.exit(2);
+}
+// --allow-private 裸传=全放行（仅 fixture）；=host:port 形只放行点名权威。
+// 两形都必须与 --root 同传：真实队列（无 --root）误加直接报错，不靠文档警告。
+const allowPrivateArgs = argv.filter((a) => a === "--allow-private" || a.startsWith("--allow-private="));
+const ALLOW_PRIVATE_ALL = allowPrivateArgs.includes("--allow-private");
+const ALLOW_PRIVATE_HOSTS = new Set(
+  allowPrivateArgs
+    .filter((a) => a.startsWith("--allow-private="))
+    .flatMap((a) => a.slice("--allow-private=".length).split(","))
+    .map((s) => s.trim().toLowerCase().replace(/^\[(.*)\](:\d+)?$/, "$1$2"))
+    .filter(Boolean),
+);
+if (allowPrivateArgs.length > 0 && flag("--root") === undefined) {
+  console.error(`${P}--allow-private 只许与 --root <fixture目录> 同传自测，禁止对真实队列放行私网`);
+  process.exit(2);
+}
+if (allowPrivateArgs.length > 0 && !JSON_OUT) {
+  console.error(`${P}⚠️ --allow-private 已启用（${ALLOW_PRIVATE_ALL ? "全放行" : [...ALLOW_PRIVATE_HOSTS].join(",")}），仅限 fixture 自测`);
+}
 const CONCURRENCY = Math.max(1, Math.min(16, Number(flag("--concurrency") ?? 4) || 4));
 const TIMEOUT_MS = Math.max(1000, Number(flag("--timeout-ms") ?? 10_000) || 10_000);
 const DATE = flag("--date") ?? new Date().toISOString().slice(0, 10);
@@ -111,6 +138,11 @@ if (!Array.isArray(baseline.pendingQueue)) {
   console.error(`${P}基线形状非法：pendingQueue 不是数组`);
   process.exit(2);
 }
+if (!Array.isArray(baseline.duplicateIcons?.groups)) {
+  // 缺占位组数据时静默放行 = 抓到占位图也落盘，fail-closed 直接报错
+  console.error(`${P}基线形状非法：duplicateIcons.groups 缺失，占位组拒绝无法执行`);
+  process.exit(2);
+}
 const sourceFilter = flag("--source");
 const onlyFilter = flag("--only");
 const byUrl = new Map();
@@ -137,7 +169,7 @@ const limit = Number(flag("--limit") ?? 0);
 if (limit > 0) plan = plan.slice(0, limit);
 
 // ---------- 占位组与既有文件哈希（撞组拒绝） ----------
-const placeholderShas = new Set((baseline.duplicateIcons?.groups ?? []).map((g) => g.sha256));
+const placeholderShas = new Set(baseline.duplicateIcons.groups.map((g) => g.sha256));
 // 既有 brand-icons 按大小建索引，只对同大小候选算哈希（与门禁同法，避免全量哈希）
 const existingBySize = new Map();
 if (existsSync(BRAND_DIR)) {
@@ -161,6 +193,52 @@ function existingFileWithSha(buf, sha) {
 const acceptedShas = new Map(); // sha -> 首个接受的站标题（同批撞图拒绝）
 
 // ---------- 图片魔数与尺寸 ----------
+/**
+ * SVG 安全判定（落盘同源 /brand-icons/*.svg，直访即同源文档，须防 XSS）：
+ * 先把数字/命名实体解码（可多层，如 &#106;avascript:、&Tab;javascript:），
+ * 再查脚本类标签、事件处理器、危险 scheme 与外链引用。图标只需静态矢量：
+ * foreignObject/iframe/object/embed/form/base/meta/link/animate/set 等一律拒；
+ * use/image/a 的 href 只许 #片段（image 另许 data:image/），外链拒。
+ */
+function decodeSvgEntities(text) {
+  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", colon: ":", tab: "\t", newline: "\n", sol: "/" };
+  let out = text;
+  for (let round = 0; round < 3; round++) {
+    const next = out
+      .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff)))
+      .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Math.min(Number(d), 0x10ffff)))
+      .replace(/&([a-z]+);/gi, (m, name) => named[name.toLowerCase()] ?? m);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+function isUnsafeSvg(text) {
+  const decoded = decodeSvgEntities(text);
+  if (/<!ENTITY/i.test(decoded)) return true; // XXE/实体扩张
+  if (
+    /<\s*(script|foreignObject|iframe|frame|frameset|object|embed|form|base|meta|link|audio|video|source|track|input|button|textarea|select|animate|set)\b/i.test(decoded)
+  ) {
+    return true;
+  }
+  if (/\son\w+\s*=/i.test(decoded)) return true;
+  // 去掉空白/控制字符后查危险 scheme（java\tscript: 之类浏览器会拼回）
+  const compact = decoded.replace(/[\s\u0000-\u001f\u007f]/g, "");
+  if (/javascript:|vbscript:|data:text\/html/i.test(compact)) return true;
+  if (/@import|expression\s*\(/i.test(decoded)) return true;
+  for (const m of decoded.matchAll(/url\(\s*['"]?([^)'"]*)/gi)) {
+    const ref = m[1].trim();
+    if (ref && !ref.startsWith("#") && !/^data:image\//i.test(ref)) return true;
+  }
+  for (const m of decoded.matchAll(/<([a-z][\w:-]*)\b[^>]*?\b(?:xlink:href|href|src|action|formaction|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const tag = m[1].toLowerCase();
+    const ref = (m[2] ?? m[3] ?? m[4] ?? "").trim();
+    if (!ref || ref.startsWith("#")) continue;
+    if (tag === "image" && /^data:image\//i.test(ref)) continue;
+    return true; // use/image/a 等任何外链引用（http/data:text/相对路径）都拒
+  }
+  return false;
+}
 function inspectImage(buf) {
   if (!buf || buf.length === 0) return null;
   const u16le = (o) => buf.readUInt16LE(o);
@@ -223,7 +301,7 @@ function inspectImage(buf) {
   const head = buf.subarray(0, Math.min(buf.length, 4096)).toString("utf8").replace(/^﻿/, "").trimStart();
   if (/^(<\?xml|<!--|<!DOCTYPE|<svg[\s>])/i.test(head) && /<svg[\s>]/i.test(buf.toString("utf8"))) {
     const text = buf.toString("utf8");
-    if (/<script[\s>]/i.test(text) || /\son\w+\s*=/i.test(text) || /javascript:/i.test(text)) {
+    if (isUnsafeSvg(text)) {
       return { format: "svg-unsafe", ext: "svg", width: null, height: null };
     }
     const tag = /<svg[^>]*>/i.exec(text)?.[0] ?? "";
@@ -243,21 +321,79 @@ function inspectImage(buf) {
 }
 
 // ---------- 网络：私网拦截 + 手动重定向逐跳复检 + 有界读 ----------
-function isPrivateIp(ip) {
-  if (ip.includes(":")) {
-    const v = ip.toLowerCase();
-    return v === "::1" || v.startsWith("fe80:") || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("::ffff:127.") || v.startsWith("::ffff:10.") || v.startsWith("::ffff:192.168.");
+function isPrivateIpv4(a, b, c) {
+  return (
+    a === 0 || // 0.0.0.0/8 本网
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254) || // 链路本地
+    (a === 100 && b >= 64 && b <= 127) || // CGNAT 100.64/10
+    (a === 192 && b === 0 && (c === 0 || c === 2)) || // 192.0.0/24 特殊 + TEST-NET-1
+    (a === 192 && b === 88 && c === 99) || // 6to4 中继（已弃用）
+    (a === 198 && (b === 18 || b === 19)) || // 基准测试 198.18/15
+    (a === 198 && b === 51 && c === 100) || // TEST-NET-2
+    (a === 203 && b === 0 && c === 113) || // TEST-NET-3
+    a >= 224 // 组播 224/4 + 保留 240/4（含 255.255.255.255 广播）
+  );
+}
+/** IPv6 展开为 8 个 hextet（处理 :: 压缩与尾部内嵌 IPv4）；解析不了返回 null。 */
+function expandIpv6(ip) {
+  let v = ip.toLowerCase();
+  const v4Tail = /(\d+\.\d+\.\d+\.\d+)$/.exec(v);
+  if (v4Tail) {
+    const [a, b, c, d] = v4Tail[1].split(".").map(Number);
+    if ([a, b, c, d].some((n) => n > 255)) return null;
+    v = `${v.slice(0, v4Tail.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
-  const [a, b] = ip.split(".").map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  const halves = v.split("::");
+  if (halves.length > 2) return null;
+  const parse = (s) => (s === "" ? [] : s.split(":").map((h) => parseInt(h, 16)));
+  const head = parse(halves[0]);
+  const tail = halves.length === 2 ? parse(halves[1]) : [];
+  const parts =
+    halves.length === 2 ? [...head, ...Array(8 - head.length - tail.length).fill(0), ...tail] : head;
+  if (parts.length !== 8 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 0xffff)) return null;
+  return parts;
+}
+function isPrivateIp(ip) {
+  // WHATWG URL 的 hostname 对 IPv6 字面量保留方括号，DNS 结果则不带——两边都剥
+  const bare = String(ip).trim().toLowerCase().replace(/^\[(.*)\]$/, "$1").split("%")[0];
+  const kind = isIP(bare);
+  if (kind === 4) {
+    const [a, b, c] = bare.split(".").map(Number);
+    return isPrivateIpv4(a, b, c);
+  }
+  if (kind !== 6) return true; // IP 形态却解析不了：fail-closed
+  const h = expandIpv6(bare);
+  if (!h) return true;
+  const embeddedV4 = (hi, lo) => isPrivateIpv4(hi >> 8, hi & 0xff, lo >> 8);
+  if (h.every((n) => n === 0)) return true; // :: 未指定
+  if (h.slice(0, 7).every((n) => n === 0) && h[7] === 1) return true; // ::1 回环
+  if ((h[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 链路本地（fe80–febf）
+  if ((h[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+  if ((h[0] & 0xff00) === 0xff00) return true; // ff00::/8 组播
+  if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) return true; // 100::/64 丢弃段
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return true; // 2001:db8::/32 文档段
+  // IPv4-mapped ::ffff:0:0/96：内嵌 IPv4 按 IPv4 规则复检（::ffff:7f00:1 形亦然）
+  if (h.slice(0, 5).every((n) => n === 0) && h[5] === 0xffff) return embeddedV4(h[6], h[7]);
+  // NAT64 64:ff9b::/96 内嵌 IPv4 复检；本地用 NAT64 64:ff9b:1::/48 直接拦
+  if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0x0001) return true;
+  if (h[0] === 0x0064 && h[1] === 0xff9b && h.slice(2, 6).every((n) => n === 0)) return embeddedV4(h[6], h[7]);
+  // 6to4 2002::/16：hextet[1..2] 内嵌 IPv4 复检
+  if (h[0] === 0x2002) return embeddedV4(h[1], h[2]);
+  return false;
 }
 async function assertPublicHost(url) {
-  if (ALLOW_PRIVATE) return;
-  const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
+  // hostname：IPv6 带方括号（如 [::1]），先剥括号/尾点再判定
+  const host = url.hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1").replace(/\.$/, "");
+  if (ALLOW_PRIVATE_ALL) return;
+  if (ALLOW_PRIVATE_HOSTS.has(host) || ALLOW_PRIVATE_HOSTS.has(`${host}:${url.port}`)) return;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
     throw Object.assign(new Error(`私网主机 ${host}`), { failure: "blocked-private" });
   }
-  if (/^[\d.]+$/.test(host) || host.includes(":")) {
+  if (isIP(host.split("%")[0]) !== 0 || host.includes(":")) {
     if (isPrivateIp(host)) throw Object.assign(new Error(`私网 IP ${host}`), { failure: "blocked-private" });
     return;
   }
@@ -334,15 +470,28 @@ async function fetchBounded(urlStr, maxBytes, accept) {
 }
 
 // ---------- 候选收集 ----------
+// 按 hostname 判域（裸域名与子域名都算）：旧正则 (^|\.)domain\/ 对
+// https://google.com/s2/... 不匹配（域名前是 /），裸域名会漏过。
 const THIRD_PARTY_FAVICON = [
-  /(^|\.)google\.com\/s2\/favicons/i,
-  /(^|\.)gstatic\.com\/favicon/i,
-  /(^|\.)duckduckgo\.com\/ip3\//i,
-  /(^|\.)icon\.horse\//i,
-  /(^|\.)faviconkit\.com\//i,
-  /(^|\.)favicone\.com\//i,
+  { domain: "google.com", path: /^\/s2\/favicons/i },
+  { domain: "gstatic.com", path: /^\/favicon/i },
+  { domain: "duckduckgo.com", path: /^\/ip3\//i },
+  { domain: "icon.horse" },
+  { domain: "faviconkit.com" },
+  { domain: "favicone.com" },
 ];
-const isThirdPartyFavicon = (urlStr) => THIRD_PARTY_FAVICON.some((re) => re.test(urlStr));
+function isThirdPartyFavicon(urlStr) {
+  let u;
+  try {
+    u = new URL(urlStr);
+  } catch {
+    return false;
+  }
+  const host = u.hostname.toLowerCase().replace(/\.$/, "");
+  return THIRD_PARTY_FAVICON.some(
+    (r) => (host === r.domain || host.endsWith(`.${r.domain}`)) && (!r.path || r.path.test(u.pathname)),
+  );
+}
 
 function parseAttrs(tag) {
   const attrs = {};
@@ -441,7 +590,7 @@ async function fetchSite(site) {
     if (!info || info.format === "svg-unsafe") {
       failures.push({
         failure: "invalid-image",
-        detail: `${candidateUrl.slice(0, 80)} 魔数校验不过${info?.format === "svg-unsafe" ? "（SVG 带脚本/事件）" : ""}`,
+        detail: `${candidateUrl.slice(0, 80)} 魔数校验不过${info?.format === "svg-unsafe" ? "（SVG 带脚本/事件/外链引用）" : ""}`,
       });
       return null;
     }

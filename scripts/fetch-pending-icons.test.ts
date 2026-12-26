@@ -69,7 +69,7 @@ function makeIco(size: number, tag: string): Buffer {
 const sha256 = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 // ---- fixture 站点服务器 ----
-type Route = { status?: number; type?: string; body?: Buffer | string };
+type Route = { status?: number; type?: string; body?: Buffer | string; location?: string };
 const servers: Server[] = [];
 const hitCounts = new Map<string, number>();
 
@@ -82,7 +82,10 @@ async function startSite(name: string, routes: Record<string, Route>): Promise<s
       res.end("<html>not found</html>");
       return;
     }
-    res.writeHead(route.status ?? 200, { "content-type": route.type ?? "text/html; charset=utf-8" });
+    res.writeHead(route.status ?? 200, {
+      "content-type": route.type ?? "text/html; charset=utf-8",
+      ...(route.location ? { location: route.location } : {}),
+    });
     res.end(route.body ?? "");
   });
   servers.push(server);
@@ -315,5 +318,115 @@ describe("fetch-pending-icons", () => {
     const byId = new Map(report.results.map((r: { id: string }) => [r.id, r]));
     expect(byId.get("nav-a")).toMatchObject({ status: "ok" });
     expect(byId.get("nav-b")).toMatchObject({ status: "failed", failure: "placeholder-duplicate" });
+  });
+
+  // ---- 2026-12-26 独立复核 NOT VERIFIED@eeba243a 返修守卫（先在旧码证红）----
+  it("ISSUE-1 无 --allow-private 时 IPv6 私网字面量队列 URL 全判 blocked-private", async () => {
+    const urls = [
+      "http://[::1]:9/",
+      "http://[::]:9/",
+      "http://[fd00::1]:9/",
+      "http://[fe80::1]:9/",
+      "http://[fe81::1]:9/", // fe80::/10 不止 fe80: 前缀
+      "http://[febf::1]:9/", // fe80::/10 上界
+      "http://[ff02::1]:9/", // 组播 ff00::/8
+      "http://[::ffff:127.0.0.1]:9/", // IPv4-mapped 回环（URL 规范化为 ::ffff:7f00:1）
+      "http://[::ffff:10.0.0.1]:9/",
+    ];
+    const root = fixtureRoot(
+      "ipv6-private",
+      urls.map((url, i) => ({ id: `nav-v6-${i}`, title: `V6站${i}`, url })),
+    );
+    const { status, out } = await runScript([
+      "--root", root, "--apply", "--concurrency=8", "--timeout-ms=1000", "--json",
+    ]);
+    expect(status, out).toBe(0);
+    const report = JSON.parse(out.slice(out.indexOf("{")));
+    expect(report.summary).toMatchObject({ total: urls.length, ok: 0, failed: urls.length });
+    for (const r of report.results) {
+      expect(r, JSON.stringify(r)).toMatchObject({ status: "failed", failure: "blocked-private" });
+    }
+    expect(readdirSync(join(root, "apps/web-overlay/public/brand-icons"))).toEqual([]);
+  });
+
+  it("ISSUE-1 重定向逐跳复检：放行首跳 fixture、302 到 [::1] 仍拦", async () => {
+    const url = await startSite("redir-v6", {
+      "/": { status: 302, location: "http://[::1]:9/" },
+    });
+    const port = new URL(url).port;
+    const root = fixtureRoot("redir-v6", [{ id: "nav-redir", title: "重定向站", url }]);
+    const before = hitCounts.get("redir-v6") ?? 0;
+    const { status, out } = await runScript([
+      "--root", root, "--apply", `--allow-private=127.0.0.1:${port}`, "--timeout-ms=1000", "--json",
+    ]);
+    expect(status, out).toBe(0);
+    expect(hitCounts.get("redir-v6") ?? 0).toBeGreaterThan(before); // 首跳确实抓了
+    const report = JSON.parse(out.slice(out.indexOf("{")));
+    expect(report.results[0]).toMatchObject({ status: "failed", failure: "blocked-private" });
+    expect(report.results[0].detail).toContain("::1");
+  });
+
+  it("ISSUE-2 第三方 favicon 裸域名（无子域名）也在请求前跳过", async () => {
+    // ftp 形让旧码在协议检查处即失败、不发真实请求；新码按 hostname 判域先跳过。
+    const mk = (name: string, href: string) =>
+      startSite(name, { "/": { body: `<html><head><link rel="icon" href="${href}"></head></html>` } });
+    const root = fixtureRoot("third-bare", [
+      { id: "nav-g", title: "裸Google", url: await mk("bare-g", "ftp://google.com/s2/favicons?domain=example.com") },
+      { id: "nav-d", title: "裸DDG", url: await mk("bare-d", "ftp://duckduckgo.com/ip3/example.com.ico") },
+      { id: "nav-h", title: "裸Horse", url: await mk("bare-h", "ftp://icon.horse/icon/example.com") },
+      // https 裸域名形：修复后请求前跳过、不发真实请求（旧码会实抓，故只在修后加）
+      { id: "nav-g2", title: "裸GoogleHttps", url: await mk("bare-g2", "https://google.com/s2/favicons?domain=example.com&sz=128") },
+      { id: "nav-d2", title: "裸DDGHttps", url: await mk("bare-d2", "https://duckduckgo.com/ip3/example.com.ico") },
+    ]);
+    const { status, out } = await runScript(["--root", root, "--apply", "--allow-private", "--concurrency=1", "--json"]);
+    expect(status, out).toBe(0);
+    const report = JSON.parse(out.slice(out.indexOf("{")));
+    for (const r of report.results) {
+      expect(r, JSON.stringify(r)).toMatchObject({ status: "failed", failure: "no-icon-declared" });
+      expect(r.notes.join(" ")).toContain("跳过第三方");
+    }
+  });
+
+  it("ISSUE-3 SVG 清洗：foreignObject/iframe/实体编码 javascript:/use 外链全拒，干净 SVG 放行", async () => {
+    const svg = (inner: string) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">${inner}</svg>`;
+    const mk = (name: string, body: string) =>
+      startSite(name, {
+        "/": { body: `<html><head><link rel="icon" sizes="64x64" href="/i.svg"></head></html>` },
+        "/i.svg": { type: "image/svg+xml", body },
+      });
+    const root = fixtureRoot("svg-unsafe", [
+      { id: "nav-fo", title: "foreignObject站", url: await mk("svg-fo", svg(`<foreignObject width="64" height="64"><div xmlns="http://www.w3.org/1999/xhtml">x</div></foreignObject>`)) },
+      { id: "nav-iframe", title: "iframe站", url: await mk("svg-iframe", svg(`<iframe src="https://example.invalid/"></iframe>`)) },
+      { id: "nav-entity", title: "实体编码站", url: await mk("svg-entity", svg(`<a xlink:href="&#106;avascript:alert(1)"><circle cx="32" cy="32" r="30"/></a>`)) },
+      { id: "nav-use", title: "use外链站", url: await mk("svg-use", svg(`<use href="https://example.invalid/x.svg#y"/>`)) },
+      { id: "nav-clean", title: "干净SVG站", url: await mk("svg-clean", svg(`<circle cx="32" cy="32" r="30" fill="#123456"/>`)) },
+    ]);
+    const { status, out } = await runScript(["--root", root, "--apply", "--allow-private", "--concurrency=1", "--json"]);
+    expect(status, out).toBe(0);
+    const report = JSON.parse(out.slice(out.indexOf("{")));
+    const byId = new Map(report.results.map((r: { id: string }) => [r.id, r]));
+    for (const id of ["nav-fo", "nav-iframe", "nav-entity", "nav-use"]) {
+      expect(byId.get(id), id).toMatchObject({ status: "failed", failure: "invalid-image" });
+    }
+    expect(byId.get("nav-clean")).toMatchObject({ status: "ok", format: "svg" });
+  });
+
+  it("参数护栏：--dry-run 与 --apply 同传报错；--allow-private 无 --root 报错；基线缺 duplicateIcons 报错", async () => {
+    const url = await startSite("guard-flags", { "/": { body: "<html></html>" } });
+    const root = fixtureRoot("guard-flags", [{ id: "nav-guard", title: "护栏站", url }]);
+    const conflict = await runScript(["--root", root, "--dry-run", "--apply", "--allow-private"]);
+    expect(conflict.status, conflict.out).toBe(2);
+    expect(conflict.out).toMatch(/dry-run.*apply|不能同时/);
+    const noRoot = await runScript(["--allow-private", "--dry-run"]);
+    expect(noRoot.status, noRoot.out).toBe(2);
+    expect(noRoot.out).toContain("--allow-private");
+    const baselinePath = join(root, "scripts/icon-coverage-baseline.json");
+    const baseline = readJson(baselinePath);
+    delete baseline.duplicateIcons;
+    writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + "\n", "utf8");
+    const missing = await runScript(["--root", root, "--json"]);
+    expect(missing.status, missing.out).toBe(2);
+    expect(missing.out).toContain("duplicateIcons");
   });
 });

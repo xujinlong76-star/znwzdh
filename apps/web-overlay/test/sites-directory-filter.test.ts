@@ -166,6 +166,14 @@ describe('网格 SSR（无查询时仍是当前页）', () => {
     expect(html).not.toContain('page3-only.example.com')
   })
 
+  it('卡片详情链用 slug：投影带 slug 时 href 是 /site/{slug} 而非 id', () => {
+    const all = makeThreePages()
+    all[0] = makeSite(0, { slug: 'test-site-zero' })
+    const html = renderGrid({ initialSites: all.slice(0, 60), searchableSites: all })
+    expect(html).toContain('href="/site/test-site-zero"')
+    expect(html).not.toContain('href="/site/site-0"')
+  })
+
   it('取数不完整时计数行如实写「已取回」，不谎称全站', () => {
     const html = renderGrid({ truncated: true })
     expect(html).toContain('显示 60 / 已取回 180 个站点')
@@ -198,16 +206,19 @@ describe('源码守卫（接线与诚实文案）', () => {
 
   it('父级把全量 all 当 searchableSites 传下来，并传 truncated/failed', () => {
     expect(dirSrc).not.toBeNull()
-    // 契约变更：父级传的是六字段投影结果（具体新名字，不放宽成正则/not.toContain）。
+    // 契约变更：父级传的是七字段投影结果（具体新名字，不放宽成正则/not.toContain）。
     expect(dirSrc).toContain('searchableSites={projectSearchableSites(all)}')
-    // 当前页 60 条同样只下发六字段投影：整份 HubSite 进 flight 是载荷浪费，
+    // 当前页 60 条同样只下发七字段投影：整份 HubSite 进 flight 是载荷浪费，
     // 网格渲染只读 id/title/description/url/iconKey（2026-12-24 /sites 2.40MB 实测）。
     expect(dirSrc).toContain('initialSites={projectSearchableSites(items)}')
     expect(dirSrc).not.toContain('initialSites={items}')
     expect(gridSrc).toContain('initialSites: SearchableSite[]')
     expect(gridSrc).not.toContain('initialSites: HubSite[]')
-    // 投影函数体必须真的取六字段；改成 return all as never（全量透传）必须变红。
+    // 投影函数体必须真的取七字段；改成 return all as never（全量透传）必须变红。
     expect(dirSrc).toContain('id: site.id')
+    // SearchableSite 类型含 slug、卡片 siteDetailPath(site) slug 优先：
+    // 投影不带 slug 时目录卡片详情链只能回落 id（2026-12-26 审计附带发现）。
+    expect(dirSrc).toContain('slug: site.slug')
     expect(dirSrc).toContain('iconKey: site.iconKey')
     expect(dirSrc).toContain('tags: site.tags')
     // 词边界：多空格/换 as unknown as 都逃不掉（原 not.toContain 子串会静默失效）。

@@ -10,7 +10,7 @@ import { SiteCard } from '@/components/site-card'
 import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { HubSite } from '@/lib/navhub-api/types';
-/** 搜索载荷只需六字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/iconKey）。 */
+/** 搜索载荷只需七字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/slug/iconKey）。 */
 export type SearchableSite = Pick<HubSite, 'id' | 'slug' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
@@ -56,7 +56,7 @@ export function filterSitesByQuery(
 }
 
 interface SitesDirectoryFilterableGridProps {
-  /** 当前页 60 条（六字段投影，与 searchableSites 同形）：无查询时照常渲染分页 */
+  /** 当前页 60 条（七字段投影，与 searchableSites 同形）：无查询时照常渲染分页 */
   initialSites: SearchableSite[]
   /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
   searchableSites: SearchableSite[]

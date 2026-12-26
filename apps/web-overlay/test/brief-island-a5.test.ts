@@ -519,12 +519,18 @@ describe('A5 活信息岛：懒加载接入、复用与红线守卫', () => {
     expect(renderToString(createElement(BriefIsland))).toBe('')
   })
 
-  it('feed 503 旧缓存兜底：/feed.xml 与 /videos/feed.xml 均接入 feedLastGood 并带缓存标记', () => {
-    for (const route of ['src/app/feed.xml/route.ts', 'src/app/videos/feed.xml/route.ts']) {
+  it('feed 503 旧缓存兜底：/feed.xml 与 /videos/feed.xml 均接入 last-good 并带缓存标记', () => {
+    // main #1706 F1 把 videos 侧单例改名 videoFeedLastGood（与顶层 feedLastGood
+    // 分开防串 feed）；守卫按新行为改写：两路各自单例写/读快照，语义不变。
+    const cases = [
+      ['src/app/feed.xml/route.ts', 'feedLastGood'],
+      ['src/app/videos/feed.xml/route.ts', 'videoFeedLastGood'],
+    ] as const
+    for (const [route, store] of cases) {
       const src = overlayFile(route)
-      expect(src, `${route} 应使用 feedLastGood`).toContain('feedLastGood')
-      expect(src, `${route} 应写快照`).toContain('feedLastGood.set(')
-      expect(src, `${route} 失败应读快照`).toContain('feedLastGood.get(')
+      expect(src, `${route} 应使用 ${store}`).toContain(store)
+      expect(src, `${route} 应写快照`).toContain(`${store}.set(`)
+      expect(src, `${route} 失败应读快照`).toContain(`${store}.get(`)
       expect(src, `${route} 旧缓存应标 stale-if-error`).toContain('stale-if-error')
       expect(src, `${route} 旧缓存应透传缓存时间`).toContain('x-feed-cached-at')
       expect(src, `${route} 无快照才 503`).toContain('status: 503')

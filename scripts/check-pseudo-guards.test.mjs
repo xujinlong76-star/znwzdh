@@ -4,7 +4,8 @@
  * 证明三件事：
  *  1. 掩码器 stripCommentsOnly 只去注释、保留字符串与 JSX 文本——否则 C2 会大面积误报。
  *  2. C1_RE 能抓 indexOf 相对顺序，且不误伤普通 expect(...).toContain(...)。
- *  3. classifyC1 把源码文本顺序判为 sourceText（高危）、renderToString 产物判为 renderedHtml（合法）。
+ *  3. classifyC1 把源码文本顺序判为 sourceText（高危）、renderToString 产物判为 renderedHtml（合法）、
+ *     源自读 .sh 的执行顺序判为 scriptOrder（合法），且同文件另读 .sh 不给 .tsx 断言放行。
  *
  * 这些是判据本身的"改坏就红"自检：若有人放宽正则/掩码器，下方断言立即失败。
  * 注意：用 vitest 的 describe/it/expect（不是 node:test），否则 vitest 收集时报
@@ -65,6 +66,36 @@ describe("classifyC1：源码文本 vs 渲染 HTML", () => {
     const l = `expect(html.indexOf('a')).toBeLessThan(html.indexOf('b'))`;
     const src = `const html = renderToString(createElement(X, {}))\n${l}`;
     expect(classifyC1(l, src, 1).kind).toBe("renderedHtml");
+  });
+  it(".sh 执行顺序 -> scriptOrder（合法：命令式脚本的文本顺序即执行顺序）", () => {
+    const l = `expect(rollback.indexOf('restore_env_version')).toBeLessThan(rollback.indexOf('docker compose up'))`;
+    const src = [
+      `const sh = readFileSync(new URL('./ops/deploy-atomic.sh', import.meta.url), 'utf8')`,
+      `const rollback = sh.slice(sh.indexOf('rollback'), sh.indexOf('check_baseline'))`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, src, 2).kind).toBe("scriptOrder");
+  });
+  it(".sh 循环分段变量 -> scriptOrder（for-of 派生链回溯到 .sh）", () => {
+    const l = `expect(seg.indexOf('restore_env_version')).toBeLessThan(seg.indexOf('docker compose up'))`;
+    const src = [
+      `const sh = readFileSync(new URL('./ops/deploy-atomic.sh', import.meta.url), 'utf8')`,
+      `const rollback = sh.slice(0, 100)`,
+      `const branchSegs = [rollback.slice(0, 10), rollback.slice(10, 20)]`,
+      `for (const seg of branchSegs) {`,
+      l,
+      `}`,
+    ].join("\n");
+    expect(classifyC1(l, src, 4).kind).toBe("scriptOrder");
+  });
+  it("同文件另读 .sh、断言变量源自 .tsx -> 仍 sourceText（不误放行）", () => {
+    const l = `expect(page.indexOf('a')).toBeLessThan(page.indexOf('b'))`;
+    const src = [
+      `const sh = readFileSync(new URL('./ops/deploy-atomic.sh', import.meta.url), 'utf8')`,
+      `const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8')`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, src, 2).kind).toBe("sourceText");
   });
   it("无来源线索 -> ambiguous（需人工变异）", () => {
     const l = `expect(html.indexOf('a')).toBeLessThan(html.indexOf('b'))`;

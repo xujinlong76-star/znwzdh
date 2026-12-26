@@ -10,7 +10,11 @@
  *   C1 indexOf 相对顺序：断言两个字面量在文本里的先后。对源码文本做这种断言是
  *      伪守卫——CSS 层叠只认样式表内规则顺序，与 class 属性里的字面量先后无关；
  *      正确等价重写会误红，删掉真规则也能靠换位置假绿（W121 实证）。
- *      其中断言对象是 renderToString 产物的，是 DOM 兄弟顺序契约，属合法，不算高危。
+ *      其中断言对象是 renderToString 产物的，是 DOM 兄弟顺序契约，属合法，不算高危；
+ *      断言对象源自读命令式脚本（.sh）的，是执行顺序契约（文本顺序即执行顺序，
+ *      如回滚须先恢复 env 指纹再 docker compose up），同属合法（scriptOrder），不算高危。
+ *      scriptOrder 锚定断言变量的派生链上 readFileSync 的 .sh 目标，同文件另读 .sh
+ *      不能给源自 .tsx/CSS 的断言放行。
  *   C2 剥注释后标识符只在注释里：expect(stripComments(x)).toContain("lit")，但 lit
  *      在被测源码里只出现在注释中 → 恒红（或断言原文则恒绿）。掩码器必须保留字符串
  *      与 JSX 文本，只去注释，否则会把正常文案误报（W135 实证）。
@@ -112,11 +116,45 @@ function resolveSources(testFile, src) {
   return out;
 }
 
-/** 判定某条 C1 断言的断言对象性质：sourceText（高危）/ renderedHtml（合法）/ ambiguous */
+/** 取某变量的定义右侧（for-of 派生取迭代对象），无定义返回空串 */
+function defOf(fileSrc, name) {
+  if (!name) return "";
+  const forOf = fileSrc.match(new RegExp("(?:const|let|var)\\s+" + name + "\\s+of\\s+([^)]{0,180})"));
+  if (forOf) return forOf[1];
+  return fileSrc.match(new RegExp("(?:const|let|var)\\s+" + name + "\\b[^=]*=\\s*([^;\\n]{0,180})"))?.[1] ?? "";
+}
+
+/** 沿标识符引用回溯断言变量的派生链定义（有界，防环），供 scriptOrder 锚定来源文件 */
+function lineageDefs(fileSrc, varName) {
+  const seen = new Set();
+  const defs = [];
+  const queue = [varName];
+  while (queue.length && seen.size < 24) {
+    const name = queue.shift();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const def = defOf(fileSrc, name);
+    if (!def) continue;
+    defs.push(def);
+    for (const id of def.matchAll(/[A-Za-z_$][\w$]*/g)) {
+      // 只追有定义的标识符，方法名/字面量词不占派生链预算
+      if (!seen.has(id[0]) && !queue.includes(id[0]) && defOf(fileSrc, id[0])) queue.push(id[0]);
+    }
+  }
+  return defs;
+}
+
+/** 判定某条 C1 断言的断言对象性质：sourceText（高危）/ renderedHtml、scriptOrder（合法）/ ambiguous */
 export function classifyC1(lineText, fileSrc, lineIdx) {
   const varName = lineText.match(/([A-Za-z_$][\w$]*)\.indexOf/)?.[1] ?? "";
-  const def = fileSrc.match(new RegExp("(?:const|let|var)\\s+" + varName + "\\b[^=]*=\\s*([^;\\n]{0,180})"))?.[1] ?? "";
+  const def = defOf(fileSrc, varName);
   if (/renderToString|createElement|\.html\b|res\.body|response\.body/.test(def)) return { kind: "renderedHtml", def };
+  // 命令式脚本执行顺序合法类：派生链上 readFileSync 读的是 .sh（且未混入声明式源码），
+  // 文本顺序即执行顺序；只认派生链、不认同文件其他位置的 .sh，避免误放行 .tsx/CSS 断言。
+  const lineage = lineageDefs(fileSrc, varName).join("\n");
+  if (/readFileSync/.test(lineage) && /\.sh['"`]/.test(lineage) && !/\.(?:tsx|ts|css|mjs|js|json)['"`]/.test(lineage)) {
+    return { kind: "scriptOrder", def };
+  }
   if (/readFileSync|overlayFile|overlaySource|\bread\s*\(|\bsrc\s*\(|code\s*\(|\.tsx['"]|\.ts['"]/.test(def)) return { kind: "sourceText", def };
   const lines = fileSrc.split(/\r?\n/);
   const before = lines.slice(Math.max(0, lineIdx - 40), lineIdx).join("\n");
@@ -185,7 +223,7 @@ export function scan() {
 
   return {
     targetFiles: files.length,
-    c1: { total: c1.length, high: c1.filter((x) => x.kind === "sourceText"), html: c1.filter((x) => x.kind === "renderedHtml"), ambiguous: c1.filter((x) => x.kind === "ambiguous") },
+    c1: { total: c1.length, high: c1.filter((x) => x.kind === "sourceText"), html: c1.filter((x) => x.kind === "renderedHtml"), script: c1.filter((x) => x.kind === "scriptOrder"), ambiguous: c1.filter((x) => x.kind === "ambiguous") },
     c2,
     c3,
   };
@@ -241,6 +279,7 @@ function main() {
     c1Total: r.c1.total,
     c1High: r.c1.high.length,
     c1RenderedHtml: r.c1.html.length,
+    c1ScriptOrder: r.c1.script.length,
     c1Ambiguous: r.c1.ambiguous.length,
     c2: r.c2.length,
     c3: r.c3.length,
@@ -249,7 +288,7 @@ function main() {
   if (AS_JSON) {
     console.log(JSON.stringify({ ...summary, high: r.c1.high.map((x) => `${x.file}:${x.line}`) }, null, 2));
   } else {
-    console.log(`[pseudo-guard] 扫描 ${r.targetFiles} 个文件：C1 候选 ${r.c1.total}（高危 ${r.c1.high.length} / DOM顺序 ${r.c1.html.length} / 待判 ${r.c1.ambiguous.length}），C2 ${r.c2.length}，C3 ${r.c3.length}`);
+    console.log(`[pseudo-guard] 扫描 ${r.targetFiles} 个文件：C1 候选 ${r.c1.total}（高危 ${r.c1.high.length} / DOM顺序 ${r.c1.html.length} / 脚本顺序 ${r.c1.script.length} / 待判 ${r.c1.ambiguous.length}），C2 ${r.c2.length}，C3 ${r.c3.length}`);
     for (const p of problems) console.error("[pseudo-guard] FAIL: " + p);
     console.log(problems.length === 0 ? "[pseudo-guard] OK 伪守卫棘轮未恶化" : `[pseudo-guard] FAIL ${problems.length} 项`);
   }

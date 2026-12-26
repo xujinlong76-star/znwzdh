@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-26T06:29:01.953Z（--check 比对时忽略本行）
+> 生成时间：2026-12-26T06:31:19.489Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2647,7 +2647,7 @@
 | `apps/web-overlay/src/lib/batch-pin-toast.ts` | 35 |
 | `apps/web-overlay/src/lib/bili-engine-options.ts` | 87 |
 | `apps/web-overlay/src/lib/bilibili-wbi.ts` | 147 |
-| `apps/web-overlay/src/lib/bookmarks-import.ts` | 84 |
+| `apps/web-overlay/src/lib/bookmarks-import.ts` | 77 |
 | `apps/web-overlay/src/lib/brand.ts` | 42 |
 | `apps/web-overlay/src/lib/brief-copy.ts` | 14 |
 | `apps/web-overlay/src/lib/brief-history-projection.ts` | 69 |
@@ -2709,7 +2709,7 @@
 | `apps/web-overlay/src/lib/failure-guidance.ts` | 60 |
 | `apps/web-overlay/src/lib/favicon-host.ts` | 28 |
 | `apps/web-overlay/src/lib/favorites-archive.ts` | 151 |
-| `apps/web-overlay/src/lib/favorites-export-import.ts` | 664 |
+| `apps/web-overlay/src/lib/favorites-export-import.ts` | 687 |
 | `apps/web-overlay/src/lib/favorites-filter.ts` | 133 |
 | `apps/web-overlay/src/lib/favorites-folders.ts` | 180 |
 | `apps/web-overlay/src/lib/favorites-hibernation.ts` | 357 |
@@ -3409,7 +3409,7 @@
 | `apps/web-overlay/test/facets-honesty.test.ts` | 187 |
 | `apps/web-overlay/test/failure-surface.test.ts` | 138 |
 | `apps/web-overlay/test/favorites-batch-fingerprint-dedup.test.ts` | 239 |
-| `apps/web-overlay/test/favorites-export-import.test.ts` | 536 |
+| `apps/web-overlay/test/favorites-export-import.test.ts` | 574 |
 | `apps/web-overlay/test/favorites-filter.test.ts` | 216 |
 | `apps/web-overlay/test/favorites-folders.test.ts` | 134 |
 | `apps/web-overlay/test/favorites-hibernation.test.ts` | 279 |

@@ -9,19 +9,19 @@
     "routesManifest": true
   },
   "totals": {
-    "jsChunkCount": 676,
-    "totalJsBytes": 12350793,
-    "totalJsMb": 11.78,
+    "jsChunkCount": 678,
+    "totalJsBytes": 12363875,
+    "totalJsMb": 11.79,
     "cssChunkCount": 4,
     "totalCssKb": 412.59
   },
   "briefIslandAsyncChunks": [
     {
-      "file": "static/chunks/95515.f605b596fffab55d.js",
-      "bytes": 59961,
-      "gzipBytes": 15803,
-      "kb": 58.56,
-      "gzipKb": 15.43
+      "file": "static/chunks/95515.3383c25e59e93ae8.js",
+      "bytes": 62926,
+      "gzipBytes": 16130,
+      "kb": 61.45,
+      "gzipKb": 15.75
     }
   ],
   "briefIslandInHomeInitial": false,
@@ -29,17 +29,17 @@
     {
       "key": "components\\navigation-content-lazy.tsx -> @/components/brief-island",
       "files": [
-        "static/chunks/95515.f605b596fffab55d.js"
+        "static/chunks/95515.3383c25e59e93ae8.js"
       ]
     }
   ],
   "homeInitial": {
     "source": "page_client-reference-manifest.js",
     "chunkCount": 46,
-    "totalBytes": 1595504,
-    "totalKb": 1558.11,
-    "totalGzipBytes": 512259,
-    "totalGzipKb": 500.25,
+    "totalBytes": 1595548,
+    "totalKb": 1558.15,
+    "totalGzipBytes": 512269,
+    "totalGzipKb": 500.26,
     "briefIslandInInitial": false
   }
 }

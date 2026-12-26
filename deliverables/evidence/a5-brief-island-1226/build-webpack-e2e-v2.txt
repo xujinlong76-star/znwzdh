@@ -1,0 +1,324 @@
+▲ Next.js 16.5.3 (webpack)
+✓ Running next.config.js took 115ms
+- Cache Components enabled
+- Partial Prefetching enabled
+- Experiments (use with caution):
+  · cpus: 2
+  · optimizePackageImports
+  · serverActions
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 3.7min
+  Running TypeScript ...
+
+  We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+  The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+  	- include was updated to add '.next-a5-verify/types/**/*.ts'
+  	- include was updated to add '.next-a5-verify/dev/types/**/*.ts'
+
+  Finished TypeScript in 2.4min ...
+  Collecting page data using 2 workers ...
+  Generating static pages using 2 workers (0/291) ...
+[MediaProxy] Failed to proxy media: Error: Route /api/media/proxy needs to bail out of prerendering at this point because it used request.url.
+    at r (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\app\api\media\proxy\route.js:1:830) {
+  digest: 'NEXT_PRERENDER_INTERRUPTED'
+}
+Failed to check default file: Error: During prerendering, `headers()` rejects when the prerender is complete. Typically these errors are handled by React but if you move `headers()` to a different context by using `setTimeout`, `after`, or similar functions you may observe this error and you should handle it in that context. This occurred at route "/api/navigation/check-default".
+    at t (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\1168.js:9:304)
+    at n (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5044.js:1:8537)
+    at o (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5961.js:1:3222)
+    at async h (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\app\api\navigation\check-default\route.js:1:8119) {
+  route: '/api/navigation/check-default',
+  expression: '`headers()`',
+  digest: 'HANGING_PROMISE_REJECTION'
+}
+navigation/check-default/route.ts [b666907d-aaa2-4460-bd7c-a7a2f810c012]: Error: During prerendering, `headers()` rejects when the prerender is complete. Typically these errors are handled by React but if you move `headers()` to a different context by using `setTimeout`, `after`, or similar functions you may observe this error and you should handle it in that context. This occurred at route "/api/navigation/check-default".
+    at t (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\1168.js:9:304)
+    at n (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5044.js:1:8537)
+    at o (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5961.js:1:3222)
+    at async h (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\app\api\navigation\check-default\route.js:1:8119) {
+  route: '/api/navigation/check-default',
+  expression: '`headers()`',
+  digest: 'HANGING_PROMISE_REJECTION'
+}
+[MediaProxy] Failed to proxy media: Error: Route /api/media/proxy needs to bail out of prerendering at this point because it used request.url.
+    at r (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\app\api\media\proxy\route.js:1:830) {
+  digest: 'NEXT_PRERENDER_INTERRUPTED'
+}
+导出导航备份失败: Error: During prerendering, `headers()` rejects when the prerender is complete. Typically these errors are handled by React but if you move `headers()` to a different context by using `setTimeout`, `after`, or similar functions you may observe this error and you should handle it in that context. This occurred at route "/api/navigation/export".
+    at t (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\1168.js:9:304)
+    at n (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5044.js:1:8537)
+    at o (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5961.js:1:3222)
+    at async g (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\app\api\navigation\export\route.js:1:3075) {
+  route: '/api/navigation/export',
+  expression: '`headers()`',
+  digest: 'HANGING_PROMISE_REJECTION'
+}
+navigation/export/route.ts [2a75a4eb-80d2-4e64-b8aa-4c1136bcdbb9]: Error: During prerendering, `headers()` rejects when the prerender is complete. Typically these errors are handled by React but if you move `headers()` to a different context by using `setTimeout`, `after`, or similar functions you may observe this error and you should handle it in that context. This occurred at route "/api/navigation/export".
+    at t (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\1168.js:9:304)
+    at n (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5044.js:1:8537)
+    at o (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\chunks\5961.js:1:3222)
+    at async g (C:\Users\88\Desktop\web\wt-brief-island-a5-1226\apps\web\.next-a5-verify\server\app\api\navigation\export\route.js:1:3075) {
+  route: '/api/navigation/export',
+  expression: '`headers()`',
+  digest: 'HANGING_PROMISE_REJECTION'
+}
+  Generating static pages using 2 workers (72/291) 
+  Generating static pages using 2 workers (145/291) 
+  Generating static pages using 2 workers (218/291) 
+✓ Generating static pages using 2 workers (291/291) in 41s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)                                                 Revalidate  Expire
+┌ ƒ /                                                               1m     10m
+├ ƒ /_not-found                                                     1m     10m
+├ ƒ /about                                                          1m     10m
+├ ƒ /admin                                                          1m     10m
+├ ƒ /admin/ai                                                       1m     10m
+├ ƒ /admin/audit                                                    1m     10m
+├ ƒ /admin/categories                                               1m     10m
+├ ƒ /admin/collections                                              1m     10m
+├ ƒ /admin/crawl-ops                                                1m     10m
+├ ƒ /admin/data                                                     1m     10m
+├ ƒ /admin/data/link-health                                         1m     10m
+├ ƒ /admin/data/restore                                             1m     10m
+├ ƒ /admin/facets                                                   1m     10m
+├ ƒ /admin/jobs                                                     1m     10m
+├ ƒ /admin/navigation                                               1m     10m
+├   /admin/navigation/[id]                                          1m     10m
+│ └ ◐ /admin/navigation/[id]                                        1m     10m
+├   /admin/navigation/[id]/categories                               1m     10m
+│ └ ◐ /admin/navigation/[id]/categories                             1m     10m
+├   /admin/navigation/[id]/categories/[categoryId]/items            1m     10m
+│ └ ◐ /admin/navigation/[id]/categories/[categoryId]/items          1m     10m
+├   /admin/navigation/[id]/items                                    1m     10m
+│ └ ◐ /admin/navigation/[id]/items                                  1m     10m
+├   /admin/navigation/[id]/subcategory/[subId]                      1m     10m
+│ └ ◐ /admin/navigation/[id]/subcategory/[subId]                    1m     10m
+├ ƒ /admin/plugin-health                                            1m     10m
+├ ƒ /admin/plugin-health/jobs                                       1m     10m
+├   /admin/plugin-health/jobs/[id]                                  1m     10m
+│ └ ◐ /admin/plugin-health/jobs/[id]                                1m     10m
+├ ƒ /admin/plugins                                                  1m     10m
+├ ƒ /admin/resources                                                1m     10m
+├ ƒ /admin/resources/download                                       1m     10m
+├ ƒ /admin/site                                                     1m     10m
+├ ƒ /admin/site-reports                                             1m     10m
+├ ƒ /admin/sitelist                                                 1m     10m
+├ ƒ /admin/stats                                                    1m     10m
+├ ƒ /admin/submissions                                              1m     10m
+├ ƒ /admin/tags                                                     1m     10m
+├ ƒ /admin/taxonomy                                                 1m     10m
+├ ƒ /admin/tokens                                                   1m     10m
+├ ƒ /admin/trash                                                    1m     10m
+├ ƒ /admin/videos                                                   1m     10m
+├   /admin/videos/[id]/categories                                   1m     10m
+│ └ ◐ /admin/videos/[id]/categories                                 1m     10m
+├   /admin/videos/[id]/categories/[categoryId]/items                1m     10m
+│ └ ◐ /admin/videos/[id]/categories/[categoryId]/items              1m     10m
+├   /admin/videos/[id]/items                                        1m     10m
+│ └ ◐ /admin/videos/[id]/items                                      1m     10m
+├ ƒ /admin/visual/health                                            1m     10m
+├ ƒ /admin/visual/jobs                                              1m     10m
+├ ƒ /api/[[...path]]
+├ ƒ /api/admin/stats
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/brief/history
+├ ƒ /api/categories
+├ ƒ /api/categories/counts
+├ ƒ /api/cron/video-harvest
+├ ƒ /api/cron/video-health-sweep
+├ ƒ /api/csp-report
+├ ƒ /api/csrf-token
+├ ƒ /api/favicon
+├ ƒ /api/favicon-im
+├ ƒ /api/health
+├ ƒ /api/home/navigation
+├ ƒ /api/hotlist
+├ ƒ /api/hub/[...path]
+├ ƒ /api/me/[[...path]]
+├ ƒ /api/media/proxy
+├ ƒ /api/navigation
+├ ƒ /api/navigation/[id]
+├ ƒ /api/navigation/[id]/categories
+├ ƒ /api/navigation/[id]/items
+├ ƒ /api/navigation/[id]/move-to-bottom
+├ ƒ /api/navigation/[id]/move-to-top
+├ ƒ /api/navigation/category/[id]
+├ ƒ /api/navigation/check-default
+├ ƒ /api/navigation/export
+├ ƒ /api/navigation/reorder
+├ ƒ /api/navigation/restore
+├ ƒ /api/og/video
+├ ƒ /api/resource
+├ ƒ /api/resource/check-references
+├ ƒ /api/revalidate
+├ ƒ /api/rss
+├ ƒ /api/search
+├ ƒ /api/similar
+├ ƒ /api/site
+├ ƒ /api/site/asset
+├ ƒ /api/site/asset/[name]
+├ ƒ /api/sites
+├ ƒ /api/sites/[id]
+├ ƒ /api/sites/[id]/similar
+├ ƒ /api/submissions
+├ ƒ /api/submissions/[number]
+├ ƒ /api/submissions/receipt/[siteId]
+├ ƒ /api/tags
+├ ƒ /api/videos
+├ ƒ /api/videos/[id]
+├ ƒ /api/videos/[id]/items
+├ ƒ /api/videos/ai-autonomous-harvest
+├ ƒ /api/videos/bili-parse
+├ ƒ /api/videos/bili-stream
+├ ƒ /api/videos/harvest
+├ ƒ /api/videos/harvest/task
+├ ƒ /api/videos/health-sweep
+├ ƒ /api/videos/history
+├ ƒ /api/videos/resolve
+├ ƒ /api/videos/seo-index
+├ ƒ /api/videos/webhook-harvest
+├ ƒ /api/weather
+├ ƒ /api/weather/search
+├ ƒ /api/website-metadata
+├ ƒ /ask                                                            1m     10m
+├ ƒ /auth/forgot-password                                           1m     10m
+├ ƒ /auth/reset-password                                            1m     10m
+├ ƒ /auth/signin                                                    1m     10m
+├ ƒ /auth/signup                                                    1m     10m
+├ ƒ /auth/verify-email                                              1m     10m
+├ ƒ /brief                                                          1m     10m
+├   /brief/[date]                                                   1m     10m
+│ └ ◐ /brief/[date]                                                 1m     10m
+├ ƒ /category                                                       1m     10m
+├   /category/[slug]                                                1m     10m
+│ ├ ƒ /category/[slug]                                              1m     10m
+│ ├ ƒ /category/ai-tools                                            1m     10m
+│ ├ ƒ /category/agents-and-automation                               1m     10m
+│ └ ƒ [+76 more paths]
+├ ƒ /category/[slug]/opengraph-image
+├   /category/[slug]/p/[n]                                          1m     10m
+│ ├ ƒ /category/[slug]/p/[n]                                        1m     10m
+│ ├ ƒ /category/ai-tools/p/[n]                                      1m     10m
+│ └ ƒ /category/ai-tools/p/2                                        1m     10m
+├ ƒ /changelog                                                      1m     10m
+├ ƒ /cn-direct                                                      1m     10m
+├ ƒ /collections                                                    1m     10m
+├   /collections/[slug]                                             1m     10m
+│ ├ ƒ /collections/[slug]                                           1m     10m
+│ └ ƒ /collections/agentic-ai                                       1m     10m
+├ ƒ /collections/[slug]/opengraph-image
+├ ƒ /compare                                                        1m     10m
+├ ƒ /custom                                                         1m     10m
+├ ƒ /drama                                                          1m     10m
+├ ƒ /en                                                             1m     10m
+├ ƒ /favorites                                                      1m     10m
+├ ƒ /favorites/shelved                                              1m     10m
+├ ƒ /favorites/stale                                                1m     10m
+├ ƒ /favorites/trash                                                1m     10m
+├ ƒ /feed.xml
+├ ƒ /graph                                                          1m     10m
+├ ƒ /hot                                                            1m     10m
+├ ƒ /import                                                         1m     10m
+├ ○ /indexnow-key.txt
+├ ○ /llms.txt
+├ ○ /manifest.webmanifest                                           1m     10m
+├ ƒ /marketplace                                                    1m     10m
+├   /marketplace/[slug]                                             1m     10m
+│ ├ ƒ /marketplace/[slug]                                           1m     10m
+│ └ ƒ /marketplace/ai-workbench                                     1m     10m
+├ ƒ /marketplace/[slug]/opengraph-image
+├   /marketplace/[slug]/preview                                     1m     10m
+│ ├ ƒ /marketplace/[slug]/preview                                   1m     10m
+│ └ ƒ /marketplace/__cc-preview-prerender__/preview                 1m     10m
+├   /marketplace/author/[key]                                       1m     10m
+│ └ ◐ /marketplace/author/[key]                                     1m     10m
+├ ƒ /marketplace/author/[key]/opengraph-image
+├ ƒ /marketplace/categories                                         1m     10m
+├   /marketplace/categories/all/[page]                              1m     10m
+│ └ ◐ /marketplace/categories/all/[page]                            1m     10m
+├ ƒ /marketplace/import                                             1m     10m
+├ ƒ /marketplace/installed                                          1m     10m
+├ ƒ /marketplace/mine                                               1m     10m
+├ ƒ /marketplace/publish                                            1m     10m
+├ ƒ /me                                                             1m     10m
+├ ƒ /me/account                                                     1m     10m
+├ ƒ /me/annotations                                                 1m     10m
+├ ƒ /me/data                                                        1m     10m
+├ ƒ /me/feedback                                                    1m     10m
+├ ƒ /me/history                                                     1m     10m
+├ ƒ /me/notifications                                               1m     10m
+├ ƒ /me/plugins                                                     1m     10m
+├ ƒ /me/settings                                                    1m     10m
+├ ƒ /me/sites                                                       1m     10m
+├ ƒ /me/vault                                                       1m     10m
+├ ƒ /me/wanted                                                      1m     10m
+├ ƒ /me/watchlist                                                   1m     10m
+├ ƒ /me/workspaces                                                  1m     10m
+├ ƒ /offline                                                        1m     10m
+├ ƒ /pack                                                           1m     10m
+├ ƒ /privacy                                                        1m     10m
+├   /pub/[slug]                                                     1m     10m
+│ ├ ƒ /pub/[slug]                                                   1m     10m
+│ └ ƒ /pub/__cc-prerender__                                         1m     10m
+├ ƒ /pub/[slug]/opengraph-image
+├   /pub/compare/[slug]                                             1m     10m
+│ ├ ƒ /pub/compare/[slug]                                           1m     10m
+│ └ ƒ /pub/compare/__cc-prerender__                                 1m     10m
+├ ○ /robots.txt
+├ ƒ /s/[code]
+├ ƒ /scenes                                                         1m     10m
+├   /scenes/[id]                                                    1m     10m
+│ ├ ƒ /scenes/[id]                                                  1m     10m
+│ ├ ƒ /scenes/make-ppt                                              1m     10m
+│ ├ ƒ /scenes/edit-video                                            1m     10m
+│ └ ƒ [+22 more paths]
+├ ƒ /scenes/[id]/opengraph-image
+├ ƒ /search                                                         1m     10m
+├ ƒ /similar                                                        1m     10m
+├   /similar/[domain]                                               1m     10m
+│ ├ ƒ /similar/[domain]                                             1m     10m
+│ └ ƒ /similar/__cc-prerender__                                     1m     10m
+├ ƒ /similar/[domain]/opengraph-image
+├   /site/[id]                                                      1m     10m
+│ ├ ƒ /site/[id]                                                    1m     10m
+│ └ ƒ /site/youtube                                                 1m     10m
+├ ƒ /site/[id]/opengraph-image
+├ ○ /sitemap.xml                                                    5m      1h
+├ ƒ /sitemap/[shard]
+├ ƒ /sites                                                          1m     10m
+├   /sites/p/[n]                                                    1m     10m
+│ ├ ƒ /sites/p/[n]                                                  1m     10m
+│ └ ƒ /sites/p/2                                                    1m     10m
+├ ƒ /submit                                                         1m     10m
+├ ƒ /tags                                                           1m     10m
+├   /tags/[slug]                                                    1m     10m
+│ ├ ƒ /tags/[slug]                                                  1m     10m
+│ └ ƒ /tags/中文                                                      1m     10m
+├ ƒ /tags/[slug]/opengraph-image
+├ ƒ /terms                                                          1m     10m
+├ ƒ /videos                                                         1m     10m
+├ ƒ /videos/feed.xml
+├ ƒ /videos/player                                                  1m     10m
+├ ○ /videos/sitemap.xml                                             1h      1d
+├ ƒ /videos/sitemap/[shard]
+├   /videos/v/[id]                                                  1m     10m
+│ ├ ƒ /videos/v/[id]                                                1m     10m
+│ └ ƒ /videos/v/__cc-prerender__                                    1m     10m
+├   /vm/[mode]                                                      1m     10m
+│ ├ ƒ /vm/[mode]                                                    1m     10m
+│ ├ ƒ /vm/bento                                                     1m     10m
+│ ├ ƒ /vm/glass-dock                                                1m     10m
+│ └ ƒ [+8 more paths]
+└ ƒ /weather                                                        1m     10m
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+

@@ -1,0 +1,15 @@
+[bundle] 建议基线（只读，不写文件）：apps/web/.next-a5-verify，打包器 turbopack
+[bundle] 产物出处：提交 eae49041b · 首屏源码脏 3 个文件（全仓 6 个） · 构建时间 2026-12-26 15:29
+[bundle] 其中 2 个是 vendor-web 从已提交事实源重写的 apps/web 镜像（内容 == HEAD 的 overlay blob，产物可完全复现）：照报，但不挡定基线
+[bundle] 挡路的是这些：apps/web-overlay/src/components/brief-island.tsx、apps/web-overlay/src/lib/brief-island.ts、apps/web/next.config.js
+
+上调候选（实测超预算，需要显式 --raise）（0 条）
+  无
+
+漏配专属预算（正落 default，建议补一条更紧的阈值）（0 条）
+  无
+
+可下调（实测比预算低 5% 以上；棘轮只降不升，这条要人工决定）（0 条）
+  无
+
+下一步：没有需要上调的路由；补条目与收紧请按上面的数字手改 bundle-budget.json（一次一批，别和代码改动混在一个提交里）

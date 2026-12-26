@@ -1606,6 +1606,9 @@ export function NavigationContent({
           isBlockSelected={selectedBlockId === block.id}
           onSelectBlock={setSelectedBlockId}
           onNeedFullCategory={() => void loadCategory(category.id)}
+          isLoadingFullCategory={isLoading}
+          loadFullCategoryFailed={loadFailed}
+          onRetryFullCategory={() => void loadCategory(category.id)}
           onQuickToggleWidth={isEditingLayout ? handleQuickToggleBlockWidth : undefined}
           onTrashBlock={isEditingLayout ? handleTrashCategoryBlock : undefined}
           isCompactOutline={Boolean(meta.isCompactOutline)}
@@ -2239,6 +2242,10 @@ export function NavigationContent({
                         showCompleteContent
                         initialSelectedSubCatId={focusedSubCategoryId}
                         onSubCategoryChange={handleFocusedSubCategoryChange}
+                        onNeedFullCategory={() => void loadCategory(focusedCategory.id)}
+                        isLoadingFullCategory={loadingCategoryIds.has(focusedCategory.id)}
+                        loadFullCategoryFailed={failedCategoryIds.has(focusedCategory.id)}
+                        onRetryFullCategory={() => void loadCategory(focusedCategory.id)}
                         dialDigitById={mounted ? dialMap.digitById : undefined}
                         siteTitleById={siteTitleById}
                       />

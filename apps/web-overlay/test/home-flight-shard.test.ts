@@ -20,6 +20,7 @@ import {
   categoryIndexToStub,
   isCategoryIndexStub,
   isPartialCategory,
+  partialPreviewHasShortfall,
   trimInitialCategory,
 } from "../src/lib/modular/category-index";
 import { filterNavigationData, getProcessedData, processNavigationData } from "../src/lib/data-loader";
@@ -247,11 +248,65 @@ describe("trimInitialCategory：初始分类预览裁剪（2026-12-23 首页 2.0
   it("接线：page.tsx 裁剪初始分类，客户端 partial 不短路取数", () => {
     const page = overlayFile("src/app/page.tsx");
     expect(page).toContain("trimInitialCategory(cat, homeInitialItemsPerGroup())");
-    expect(page).toContain("const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;");
+    expect(page).toContain("const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 6;");
     const content = overlayFile("src/components/navigation-content.tsx");
     expect(content).toContain("isPartialCategory(loaded)");
     expect(content).toContain("onNeedFullCategory");
     const section = overlayFile("src/components/navigation-category-section.tsx");
-    expect(section).toContain("needsFullCategory");
+    expect(section).toContain("usePartialCategoryFullFetch");
+  });
+});
+
+describe("partialPreviewHasShortfall：预览张数超过已下发时触发 partial 取数（2026-12-26 RSC 瘦身返修）", () => {
+  // 真实旧错：默认每组只下发 6 条后，宽屏 standard 预览 8 / icon-wall 16
+  // 等模式 previewLimit > 6，旧 needsFullCategory 不含预览缺口，首屏卡片
+  // 静默停在 6 张且无加载/失败态（独立复核 NOT VERIFIED @81cc73f2）。
+  it("已下发 6、真实总数更多、previewLimit 8/16 → 有缺口须取全量", () => {
+    expect(partialPreviewHasShortfall([{ delivered: 6, total: 100 }], 8)).toBe(true);
+    expect(partialPreviewHasShortfall([{ delivered: 6, total: 100 }], 16)).toBe(true);
+    // 用户隐藏了已下发中的站，预览进一步缩水同样须补位取数
+    expect(partialPreviewHasShortfall([{ delivered: 4, total: 16 }], 8)).toBe(true);
+    // 多组任一组有缺口即触发（取数是分类级，一次补齐）
+    expect(
+      partialPreviewHasShortfall(
+        [
+          { delivered: 6, total: 6 },
+          { delivered: 6, total: 40 },
+        ],
+        8,
+      ),
+    ).toBe(true);
+  });
+
+  it("previewLimit 不超过已下发、或已下发即全量 → 不触发（保住 flight 瘦身）", () => {
+    expect(partialPreviewHasShortfall([{ delivered: 6, total: 100 }], 6)).toBe(false);
+    expect(partialPreviewHasShortfall([{ delivered: 6, total: 100 }], 4)).toBe(false);
+    expect(partialPreviewHasShortfall([{ delivered: 6, total: 6 }], 16)).toBe(false);
+    expect(partialPreviewHasShortfall([{ delivered: 8, total: 100 }], 8)).toBe(false);
+    expect(partialPreviewHasShortfall([], 16)).toBe(false);
+    // 列数未知/全量模式 previewLimit 非有限正数时不误触发
+    expect(partialPreviewHasShortfall([{ delivered: 6, total: 100 }], 0)).toBe(false);
+    expect(partialPreviewHasShortfall([{ delivered: 6, total: 100 }], Number.POSITIVE_INFINITY)).toBe(false);
+  });
+
+  it("接线：分区按预览缺口触发取数并渲染加载/失败重试态，父级传状态", () => {
+    const section = overlayFile("src/components/navigation-category-section.tsx");
+    expect(section).toContain("usePartialCategoryFullFetch");
+    expect(section).toContain("PartialCategoryStatusBar");
+    // 缺口组装与状态条已抽到 partial-category-status.tsx（棘轮返修），断言随抽取迁移、语义不变
+    const partial = overlayFile("src/components/partial-category-status.tsx");
+    expect(partial).toContain("partialPreviewHasShortfall");
+    expect(partial).toContain("previewShortfall");
+    expect(partial).toContain("needsFullCategory");
+    expect(partial).toContain('data-testid="partial-category-loading"');
+    expect(partial).toContain('data-testid="partial-category-retry"');
+    const content = overlayFile("src/components/navigation-content.tsx");
+    expect(content).toContain("isLoadingFullCategory");
+    expect(content).toContain("loadFullCategoryFailed");
+    expect(content).toContain("onRetryFullCategory");
+    // category-index 注释不得再宣称默认 16 盖住各模式预览上限
+    const catIndex = overlayFile("src/lib/modular/category-index.ts");
+    expect(catIndex).not.toContain("默认 16 = 各展示模式预览上限");
+    expect(catIndex).not.toContain("首屏渲染一张不少");
   });
 });

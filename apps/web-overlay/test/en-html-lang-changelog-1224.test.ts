@@ -73,9 +73,13 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     // health sha fc9b51f4）：24 条已合并未部署全部改实已上线，Product Hunt
     // 条目由进行中改实已上线，新增部署条目 1 条已上线，
     // 计数改 33/0/33（R7 改写不删）。
-    expect(pending).toHaveLength(33)
+    // 2026-12-27 同日补录进行中 7 条（icon 86e7cb03 / search ddf4402a /
+    // double-h1 18e0f594 / home-slug 0144edd0 / signin 3d7fe730 已验证
+    // 未合并，videos 4bfc7bcb 未过复核待修，凌晨内存尖峰内部），
+    // 均未合并未部署不得写已上线，计数改 40/0/40（R7 改写不删）。
+    expect(pending).toHaveLength(40)
     expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(0)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(33)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(40)
   })
 })
 

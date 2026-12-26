@@ -33,6 +33,13 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
     date: '2026-12-27',
     entries: [
       { title: '整批部署上线：58 个提交增量部署，首页任务胶囊、详情 slug、sitemap 分片、子站入口、备案号公网回读可见', status: '已上线', evidence: 'Deploy run 51972384524 · fc9b51f4ee · health sha fc9b51f4' },
+      { title: '站点图标本地化修复复核通过，待合并部署', status: '进行中', evidence: 'fix/icon-localize-1227@86e7cb03 · 已验证未合并未部署' },
+      { title: '搜索模糊匹配修复复核通过，待合并部署', status: '进行中', evidence: 'fix/search-fuzzy-1227@ddf4402a · 已验证未合并未部署' },
+      { title: '/favorites 与 /similar 双 h1 收敛为恰一个，待合并部署', status: '进行中', evidence: 'fix/double-h1-1227@18e0f594 · 已验证未合并未部署' },
+      { title: '首页任务胶囊与任务智能详情链改直写 slug，复核通过待合并部署', status: '进行中', evidence: 'fix/home-slug-href-1227@0144edd0 · 已验证未合并未部署' },
+      { title: '/signin 与 /sign-in 别名 308 跳登录页，复核通过待合并部署', status: '进行中', evidence: 'fix/signin-alias-1227@3d7fe730 · 已验证未合并未部署' },
+      { title: '/videos 首屏瘦身未过复核：直属分类展开入口待修', status: '进行中', evidence: 'fix/videos-slim-1227@4bfc7bcb · NOT VERIFIED 待修未合并未部署' },
+      { title: '生产凌晨内存压力尖峰致严重变慢后自愈，根治待内存预算合并', status: '进行中', evidence: '04:43-05:31 多轮超时后 health ok sha fc9b51f4 · 未重启未改生产', scope: '内部' },
     ],
   },
   {
@@ -51,7 +58,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
       { title: '迁移 manifest 解锁，解除部署生成物阻塞', status: '已上线', evidence: 'PR #1664 · 5e004a5158', scope: '内部' },
       { title: 'sitemap 来源收敛与 /en 语言标注修复', status: '已上线', evidence: 'PR #1665 · 389ae9ae0a' },
       { title: '守卫脚本顺序白名单锚定，封五类误放行', status: '已上线', evidence: 'PR #1693 · 6e1203f8aa30', scope: '内部' },
-      { title: '生产降级恢复：补齐缺失迁移文件，首页完整页与备案号公网回读可见（整批新功能仍未部署）', status: '已上线', evidence: '公网回读 1,133,251B · health sha 7ba899c0' },
+      { title: '生产降级恢复：补齐缺失迁移文件，首页完整页与备案号公网回读可见（整批新功能 12-27 已随 fc9b51f4 部署）', status: '已上线', evidence: '公网回读 1,133,251B · health sha 7ba899c0' },
       { title: '生产慢止血：AI 爬虫与伪装浏览器集群限速，负载回落中', status: '进行中', evidence: 'iptables 临时规则 · 未持久化', scope: '内部' },
       { title: '生产内存预算修复（api/web 堆与 SQLite 缓存档位）', status: '进行中', evidence: 'PR #1691 · d2d0733536 · 复核 INCONCLUSIVE 未合并' },
       { title: '登录页 SSR 静态壳修复，消除 auth 四页空壳', status: '已上线', evidence: 'PR #1696 · ec9da76ed7' },

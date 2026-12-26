@@ -83,10 +83,18 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const MONTH_RE = /^\d{4}-\d{2}$/
 
 /**
+ * 模块级缓存：changelog.json 是构建期静态 import、运行期不可变，
+ * 全量校验（6,910 条）只需首次做一次（2026-12-26 方案 A 瘦身）。
+ * fail loud 语义保留在首次调用：数据损坏仍在首请求/构建期抛错。
+ */
+let cachedChangelog: ChangelogFile | null = null
+
+/**
  * 校验并返回更新日志数据；任一不变量不成立即抛错（fail loud，§4 降级态）。
- * @returns 已校验的 ChangelogFile
+ * @returns 已校验的 ChangelogFile（模块级 memoize，同一引用）
  */
 export function loadChangelog(): ChangelogFile {
+  if (cachedChangelog) return cachedChangelog
   const file = changelogData as unknown as ChangelogFile
   if (!file || typeof file !== 'object') throw new Error('changelog.json 不是对象')
   if (file.schemaVersion !== 1) {
@@ -117,6 +125,7 @@ export function loadChangelog(): ChangelogFile {
   if (sum !== file.stats.totalCommits) {
     throw new Error('stats.totalCommits 与 days 之和不一致：' + String(file.stats.totalCommits) + ' vs ' + String(sum))
   }
+  cachedChangelog = file
   return file
 }
 /**
@@ -220,14 +229,19 @@ export interface ChangelogReleaseSummary {
   summary: string | null
 }
 
+/** summarizeReleases 按 file 身份 memoize（数据不可变，每请求不重算 13×72 天过滤） */
+const releaseSummaryCache = new WeakMap<ChangelogFile, ChangelogReleaseSummary[]>()
+
 /**
  * 汇总各 SemVer 版本的研发体量与里程碑摘要（新→旧倒序）。
  * 摘要取该版本区间内最新一条人工 summary（无则 null），完全从 changelog.json 计算，不硬编码。
  */
 export function summarizeReleases(file: ChangelogFile): ChangelogReleaseSummary[] {
+  const cached = releaseSummaryCache.get(file)
+  if (cached) return cached
   const releases = Array.isArray(file.releases) ? file.releases : []
   if (releases.length === 0) return []
-  return releases
+  const summaries = releases
     .slice()
     .reverse()
     .map((rel) => {
@@ -250,6 +264,8 @@ export function summarizeReleases(file: ChangelogFile): ChangelogReleaseSummary[
         summary,
       }
     })
+  releaseSummaryCache.set(file, summaries)
+  return summaries
 }
 
 export type ChangelogGroupFilter = ChangelogGroup | 'all'
@@ -320,13 +336,47 @@ export function filterChangelogScope(
 }
 
 /**
- * 每页渲染的提交行上限（2026-12-24 瘦身）。
+ * 每页渲染的提交行上限（2026-12-24 瘦身 250；2026-12-26 方案 A 再降到 60）。
  * 为什么按「行」而不是按「天」：默认视图取最近 7 个活跃日，但清仓期单日
  * 可达 563 条、7 日合计 1,833 条，全量行渲染 + RSC flight 重复把
- * /changelog 撑到 2.30MB。按行分页后每页恒定 ≤250 行，
+ * /changelog 撑到 2.30MB。250 行时生产实测仍 614KB，其中 RSC flight
+ * 占约 74%——行数是体积的线性乘数（HTML 与 flight 各一份），故降到 60 行，
  * 月归档 / 筛选 / 搜索同样受益，全部记录仍可经分页到达。
  */
-export const CHANGELOG_PAGE_SIZE = 250
+export const CHANGELOG_PAGE_SIZE = 60
+
+/** 更新日记默认 SSR 的天数（最近 1 天；更早走 ?diary=YYYY-MM，不渲染才减字节） */
+export const DIARY_DEFAULT_DAY_LIMIT = 1
+
+/**
+ * 更新日记切片（2026-12-26 方案 A）：日记手写源只增不减，全量渲染是下一个
+ * 2.3MB。默认只 SSR 最近 DIARY_DEFAULT_DAY_LIMIT 天；?diary=YYYY-MM 合法且
+ * 该月有日记时渲染该月全部天；非法/无数据回退默认（不 404，与 month 同口径）。
+ * earlierMonths 为未渲染日记所在月（新→旧），供「更早日记」链接全量可达。
+ * 注意：用 <details> 折叠不减字节（内容仍在 HTML+flight），必须不渲染。
+ */
+export function selectDiaryDays<T extends { date: string }>(
+  days: readonly T[],
+  rawDiary: string | undefined,
+): { days: T[]; diaryMonth: string | null; earlierMonths: string[]; totalDays: number } {
+  const requested = typeof rawDiary === 'string' ? rawDiary.trim() : ''
+  const picked =
+    requested && MONTH_RE.test(requested) ? days.filter((d) => d.date.slice(0, 7) === requested) : []
+  const shown = picked.length > 0 ? picked : days.slice(0, DIARY_DEFAULT_DAY_LIMIT)
+  const shownSet = new Set(shown)
+  const earlierMonths: string[] = []
+  for (const day of days) {
+    if (shownSet.has(day)) continue
+    const month = day.date.slice(0, 7)
+    if (!earlierMonths.includes(month)) earlierMonths.push(month)
+  }
+  return {
+    days: shown,
+    diaryMonth: picked.length > 0 ? requested : null,
+    earlierMonths,
+    totalDays: days.length,
+  }
+}
 
 /** 归一化 ?page= 参数（非法 / 小于 1 一律回退第 1 页） */
 export function normalizeChangelogPage(raw: string | undefined): number {
@@ -398,6 +448,7 @@ export function changelogFilterHref(opts: {
   group?: ChangelogGroupFilter
   q?: string
   page?: number
+  diary?: string | null
 }): string {
   const params: string[] = []
   if (opts.month) params.push('month=' + encodeURIComponent(opts.month))
@@ -406,6 +457,7 @@ export function changelogFilterHref(opts: {
   if (opts.group && opts.group !== 'all') params.push('group=' + opts.group)
   if (opts.q) params.push('q=' + encodeURIComponent(opts.q))
   if (opts.page && opts.page > 1) params.push('page=' + opts.page)
+  if (opts.diary) params.push('diary=' + encodeURIComponent(opts.diary))
   return params.length > 0 ? '/changelog?' + params.join('&') : '/changelog'
 }
 

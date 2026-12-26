@@ -22,6 +22,7 @@ import {
   paginateChangelogDays,
   normalizeChangelogVersion,
   selectChangelogView,
+  selectDiaryDays,
   summarizeReleases,
   type ChangelogDay,
   type ChangelogGroup,
@@ -40,7 +41,7 @@ import { CHANGELOG_DAYS } from './changelog-data'
  * 体积控制（§3.9 冻结 + 2026-12-24 瘦身）：默认视图只 SSR 最近 7 个活跃日，
  * 某月全量走服务端 ?month=YYYY-MM 整页导航；全量 days 永不一次进 HTML。
  * 单日提交量暴涨后（7 日 1,833 条 → 2.30MB），所有视图再叠加按行分页
- * （每页 ≤250 条，?page=N），归档与筛选结果经分页全量可达。
+ * （每页 ≤60 条，?page=N；2026-12-26 方案 A 由 250 降至 60），归档与筛选结果经分页全量可达。
  * 零客户端组件、零图表库、零日期库——other 组折叠用原生 <details>。
  */
 
@@ -210,9 +211,11 @@ async function ChangelogBody({
     : null
   const renderedDays = filteredScope ? filteredScope.days : baseDays
   const daysToRender = lang === 'all' ? renderedDays : renderedDays.map((day) => filterDayByLang(day, lang)).filter((day) => day.count > 0)
-  // 按行分页（2026-12-24 瘦身）：默认/月/筛选/语言视图统一每页 ≤250 条
+  // 按行分页（2026-12-24 瘦身）：默认/月/筛选/语言视图统一每页 ≤60 条
   const requestedPage = normalizeChangelogPage(typeof params.page === 'string' ? params.page : undefined)
   const paged = paginateChangelogDays(daysToRender, requestedPage)
+  // 更新日记瘦身（2026-12-26 方案 A）：默认只 SSR 最近 1 天，更早走 ?diary=YYYY-MM（不渲染才减字节）
+  const diary = selectDiaryDays(CHANGELOG_DAYS, typeof params.diary === 'string' ? params.diary : undefined)
   const filteredTotal = lang === 'all' ? stats.totalCommits : file.days.reduce((n, day) => n + filterDayByLang(day, lang).count, 0)
   const monthRows = stats.months.slice().sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0))
 
@@ -244,8 +247,8 @@ async function ChangelogBody({
 
         <section aria-labelledby="changelog-diary-heading" className="glass-surface rounded-2xl border border-border/80 p-5 shadow-xs sm:p-6">
           <h2 id="changelog-diary-heading" className="text-lg font-semibold text-foreground">更新日记（每次完成的工作）</h2>
-          <p className="mt-1 text-sm text-muted-foreground">每次更新的信息都在此记录：日期、做了什么、状态与可复核证据；下方为从第一天起的全量提交历史。</p>
-          {CHANGELOG_DAYS.map((day) => (
+          <p className="mt-1 text-sm text-muted-foreground">每次更新的信息都在此记录：日期、做了什么、状态与可复核证据；下方为从第一天起的全量提交历史。{diary.diaryMonth ? `当前显示 ${diary.diaryMonth} 的日记。` : '默认显示最近一天，更早日记按月查看。'}</p>
+          {diary.days.map((day) => (
             <div key={day.date} className="mt-4">
               <h3 className="text-sm font-bold text-foreground"><time dateTime={day.date}>{day.date}</time><span className="ml-2 text-xs font-normal text-muted-foreground">{day.entries.length} 条</span></h3>
               <ul className="mt-2 space-y-1.5">
@@ -260,6 +263,30 @@ async function ChangelogBody({
               </ul>
             </div>
           ))}
+          {diary.earlierMonths.length > 0 || diary.diaryMonth ? (
+            <nav aria-label="更早日记" className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
+              <span className="text-xs text-muted-foreground">更早日记：</span>
+              {diary.earlierMonths.map((m) => (
+                <Link
+                  key={m}
+                  href={`${changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page, diary: m })}#changelog-diary-heading`}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
+                >
+                  {m} 日记
+                </Link>
+              ))}
+              {diary.diaryMonth ? (
+                <Link
+                  href={`${changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page })}#changelog-diary-heading`}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
+                >
+                  返回最近日记
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
         </section>
 
         <section aria-labelledby="changelog-stats-heading">
@@ -536,7 +563,7 @@ async function ChangelogBody({
           <nav aria-label="更新日志分页" className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
             {paged.page > 1 ? (
               <Link
-                href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page - 1 })}
+                href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page - 1, diary: diary.diaryMonth })}
                 prefetch={false}
                 rel="prev"
                 className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
@@ -551,7 +578,7 @@ async function ChangelogBody({
             </span>
             {paged.page < paged.totalPages ? (
               <Link
-                href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page + 1 })}
+                href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page + 1, diary: diary.diaryMonth })}
                 prefetch={false}
                 rel="next"
                 className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"

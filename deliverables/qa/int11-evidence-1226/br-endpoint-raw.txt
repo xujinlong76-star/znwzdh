@@ -1,0 +1,317 @@
+# int11 API 运行时 Brotli / Gzip 实测原始日志（绑定新 head）
+# generatedAt: 2026-12-26T10:20:15.516Z
+# headCommit: 384d7dec07a8ad5ff871a500840bebcbdbfe297b
+# mergedMain: fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec
+# behindAheadVsMain: 0	9
+# node: v26.15.0
+# sourceDb: navhub-20261226-104158.db (via better-sqlite3 .backup() scratch copy)
+# dbCounts: {"sites":6760,"active":6520,"broken":239,"pending":1,"plugins":77,"favorites":66,"health_checks":17486}
+# method: buildServer(ctx) + registerCompression(app) via Fastify app.inject() (in-process; no TCP loopback/Nginx)
+# runsPerEncoding: 3 (median reported)
+
+=== GET /api/health | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=15
+wireBytes: 476 | decodedBytes: 476
+medianMs (3 runs): 2.91 | runs: 145.00, 2.91, 2.06
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/health | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=15
+wireBytes: 476 | decodedBytes: 476
+medianMs (3 runs): 14.59 | runs: 2.74, 18.94, 14.59
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/health | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=15
+wireBytes: 476 | decodedBytes: 476
+medianMs (3 runs): 2.24 | runs: 2.19, 15.34, 2.24
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/plugins | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+cache-control: private, no-cache
+wireBytes: 68281 | decodedBytes: 68281
+medianMs (3 runs): 10.09 | runs: 57.48, 7.73, 10.09
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/plugins | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+cache-control: private, no-cache
+wireBytes: 10383 | decodedBytes: 68281
+medianMs (3 runs): 120.35 | runs: 43.07, 219.09, 120.35
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/plugins | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+cache-control: private, no-cache
+wireBytes: 9035 | decodedBytes: 68281
+medianMs (3 runs): 39.02 | runs: 39.02, 15.48, 43.31
+integrity: exact-byte-match | brQ5EqualsWire: true
+
+=== GET /api/plugins?limit=100 | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+cache-control: private, no-cache
+wireBytes: 197523 | decodedBytes: 197523
+medianMs (3 runs): 134.24 | runs: 134.24, 158.27, 107.91
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/plugins?limit=100 | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+cache-control: private, no-cache
+wireBytes: 41385 | decodedBytes: 197523
+medianMs (3 runs): 171.38 | runs: 120.54, 325.81, 171.38
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/plugins?limit=100 | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+cache-control: private, no-cache
+wireBytes: 35778 | decodedBytes: 197523
+medianMs (3 runs): 142.14 | runs: 166.73, 128.78, 142.14
+integrity: exact-byte-match | brQ5EqualsWire: true
+
+=== GET /api/sites | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 135309 | decodedBytes: 135309
+medianMs (3 runs): 16.63 | runs: 66.75, 16.63, 14.76
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/sites | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 28633 | decodedBytes: 135309
+medianMs (3 runs): 63.47 | runs: 63.47, 68.12, 47.81
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/sites | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 23217 | decodedBytes: 135309
+medianMs (3 runs): 23.1 | runs: 19.46, 23.10, 35.53
+integrity: exact-byte-match | brQ5EqualsWire: true
+
+=== GET /api/sites?limit=200 | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 261924 | decodedBytes: 261924
+medianMs (3 runs): 35.79 | runs: 92.08, 21.60, 35.79
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/sites?limit=200 | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 53151 | decodedBytes: 261924
+medianMs (3 runs): 35.3 | runs: 31.89, 35.30, 65.33
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/sites?limit=200 | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 41302 | decodedBytes: 261924
+medianMs (3 runs): 43.73 | runs: 38.19, 77.61, 43.73
+integrity: exact-byte-match | brQ5EqualsWire: true
+
+=== GET /api/sites?status=active&limit=1000&offset=0&view=sitemap | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 189627 | decodedBytes: 189627
+medianMs (3 runs): 130.05 | runs: 134.73, 130.05, 95.27
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/sites?status=active&limit=1000&offset=0&view=sitemap | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 40873 | decodedBytes: 189627
+medianMs (3 runs): 132.8 | runs: 111.80, 132.80, 154.70
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/sites?status=active&limit=1000&offset=0&view=sitemap | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 38156 | decodedBytes: 189627
+medianMs (3 runs): 128.68 | runs: 128.68, 133.94, 112.47
+integrity: exact-byte-match | brQ5EqualsWire: true
+
+=== GET /api/categories | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+wireBytes: 104155 | decodedBytes: 104155
+medianMs (3 runs): 5.21 | runs: 11.72, 5.21, 4.49
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/categories | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, accept-encoding
+cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+wireBytes: 19245 | decodedBytes: 104155
+medianMs (3 runs): 26.11 | runs: 26.11, 19.00, 39.65
+integrity: exact-byte-match | brQ5EqualsWire: null
+
+=== GET /api/categories | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, accept-encoding
+cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+wireBytes: 17071 | decodedBytes: 104155
+medianMs (3 runs): 24.29 | runs: 24.29, 28.14, 23.81
+integrity: exact-byte-match | brQ5EqualsWire: true
+
+=== GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 2551 | decodedBytes: 2551
+medianMs (3 runs): 9.36 | runs: 79.91, 9.36, 7.05
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 1231 | decodedBytes: 2551
+medianMs (3 runs): 46.65 | runs: 50.23, 46.65, 16.74
+integrity: struct-match-ignoring-dynamic-ts | brQ5EqualsWire: null
+
+=== GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 1035 | decodedBytes: 2551
+medianMs (3 runs): 33.84 | runs: 33.84, 35.90, 33.76
+integrity: struct-match-ignoring-dynamic-ts | brQ5EqualsWire: true
+
+=== GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 2890 | decodedBytes: 2890
+medianMs (3 runs): 9.05 | runs: 30.87, 9.05, 7.10
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: gzip
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 1501 | decodedBytes: 2890
+medianMs (3 runs): 16.67 | runs: 16.67, 15.88, 21.31
+integrity: struct-match-ignoring-dynamic-ts | brQ5EqualsWire: null
+
+=== GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: br
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 1254 | decodedBytes: 2890
+medianMs (3 runs): 16.67 | runs: 14.02, 18.99, 16.67
+integrity: struct-match-ignoring-dynamic-ts | brQ5EqualsWire: true
+
+=== GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision | accept-encoding: identity ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 633 | decodedBytes: 633
+medianMs (3 runs): 4 | runs: 14.34, 1.84, 4.00
+integrity: baseline | brQ5EqualsWire: null
+
+=== GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision | accept-encoding: gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 633 | decodedBytes: 633
+medianMs (3 runs): 2.11 | runs: 2.25, 2.11, 1.89
+integrity: struct-match-ignoring-dynamic-ts | brQ5EqualsWire: null
+
+=== GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision | accept-encoding: br, gzip ===
+status: 200
+content-type: application/json; charset=utf-8
+content-encoding: identity
+vary: Origin, accept-encoding
+cache-control: private, max-age=60
+wireBytes: 633 | decodedBytes: 633
+medianMs (3 runs): 1.93 | runs: 1.76, 1.93, 11.78
+integrity: struct-match-ignoring-dynamic-ts | brQ5EqualsWire: null
+
+=== BOUNDARY PROBES ===
+{"probe":"HEAD /api/plugins","status":200,"contentEncoding":null,"vary":"Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding"}
+{"probe":"GET /api/plugins (request Cache-Control: no-transform)","status":200,"contentEncoding":null,"vary":"Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie","wireBytes":68281}
+{"probe":"GET /api/plugins (br;q=0, gzip;q=0.8)","status":200,"contentEncoding":"gzip","vary":"Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding","wireBytes":10383}
+{"probe":"GET /api/plugins (br;q=0, gzip;q=0)","status":200,"contentEncoding":null,"vary":"Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding","wireBytes":68281}
+{"probe":"GET /api/plugins (gzip;q=0, *)","status":200,"contentEncoding":"br","vary":"Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding","wireBytes":9035}

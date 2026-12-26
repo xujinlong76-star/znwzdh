@@ -182,6 +182,14 @@ const STATE_EXEMPT: Record<string, { loading?: string; error?: string }> = {
     loading:
       "ISR blocking 收录路由（#496 去 Suspense 洞）：父级 loading.tsx 会让本段落 compute=resuming（CI ISR 门禁实测），且标签不存在的 notFound 改不了状态码；缓存命中后首字节即到，不接 loading",
   },
+  topics: {
+    loading:
+      "长尾任务专题索引为静态/缓存收录路由（零服务端阻塞请求），不接 loading 以避免对子段 /topics/[slug] 注入 Suspense 边界导致 notFound 变流式 200",
+  },
+  "topics/[slug]": {
+    loading:
+      "长尾任务专题详情预渲染 20 个 slug 且对未知 slug 抛 notFound()；骨架屏边界会先流式刷 200 导致软 404，且数据经 'use cache' loader 缓存命中后首字节即到，不接 loading",
+  },
   // ── marketplace/*：P2-7 软 404 锁 + 静态客户端页（裁决 2026-11-18，route-state-coverage:252）─────────
   // 骨架优先的例外：marketplace 与 [slug] 两级 loading.tsx 被
   // plugin-detail-soft-404.test.ts 与 plugin-phase2e-feedback.test.ts 双锁禁止

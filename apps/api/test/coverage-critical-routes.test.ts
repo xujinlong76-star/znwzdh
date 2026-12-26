@@ -112,6 +112,18 @@ describe("collections：下架专题 by-id 门禁（C2-F2）", () => {
         headers: readAuth,
       });
       expect(missing.statusCode).toBe(404);
+
+      const tooManySites = await authApp.inject({
+        method: "POST",
+        url: "/api/collections",
+        headers: writeAuth2,
+        payload: {
+          slug: "cov-too-many",
+          title: "超限专题",
+          sites: Array.from({ length: 501 }, (_, i) => `s-${i}`),
+        },
+      });
+      expect(tooManySites.statusCode).toBe(400);
     } finally {
       await authApp.close();
       await authCtx.close();

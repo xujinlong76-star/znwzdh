@@ -1,0 +1,436 @@
+# int11 守卫、门禁、定向测试、typecheck 与 eslint 实跑日志（绑定新 head）
+# generatedAt: 2026-12-26T10:48:12.026Z
+# headCommit: 384d7dec07a8ad5ff871a500840bebcbdbfe297b
+# mergedMain: fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec
+# behindAheadVsMain: 0	9
+# node: v26.15.0
+
+# 说明：历史先红后绿（RED 1/2: ca479c871 + 10209fa38 守卫 11 failed; RED 2/2: .br 死产出 3 failed）见 git show e176804c6:deliverables/qa/int11-evidence-1226/guard-red-to-green.txt
+# 说明：2026-12-26 新 head 384d7dec0 补证复核——未修改源码，独立复跑以下全部检查（原始 stdout + EXIT）。
+
+=== [GREEN 1: 6 个 int11 定向 vitest 套件] ===
+RUN  v5.1.2 C:/Users/88/Desktop/web/wt-integration11-1225
+
+ ✓ apps/web/test/int11-trust-gate-1226.test.ts (6 tests) 434ms
+ ✓ apps/api/test/http-compression.test.ts (17 tests) 2149ms
+   ✓ http-compression (17)
+     ✓ 大 JSON：gzip 压缩且可无损解压 459ms
+ ✓ apps/web/test/longtail-topics-1225.test.ts (5 tests) 448ms
+ ✓ scripts/precompress-static.test.ts (3 tests) 84ms
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] open-db 632ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] sites-vector 72ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] open-db 753ms
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] plugins-vector 4ms
+[navhub-boot] fts 12ms
+
+stderr | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] linucb 2ms
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] refresh-llm 2ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] sites-vector 68ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] plugins-vector 12ms
+[navhub-boot] fts 90ms
+
+stderr | apps/api/test/coverage-critical-routes.test.ts
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] linucb 2ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] refresh-llm 1ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+ ✓ apps/api/test/archive-anon-guard.test.ts (3 tests) 4007ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] open-db 906ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] sites-vector 8ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] plugins-vector 6ms
+[navhub-boot] fts 14ms
+
+stderr | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] linucb 0ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] refresh-llm 0ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts > me：邮箱改绑下发验证邮件 > 改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403
+[navhub:mail] to=cov-mail-new@example.com subject=【58q8】请验证你的邮箱 text=cov-mail 你好：
+
+欢迎注册58q8。请点击下面的链接完成邮箱验证：
+[REDACTED]
+
+链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。
+[navhub:mail:html]
+<p>cov-mail 你好，</p><p>欢迎注册58q8。请点击下面的链接完成邮箱验证：</p><p><a href="[REDACTED]">[REDACTED]</a></p><p>链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。</p>
+
+ ✓ apps/api/test/coverage-critical-routes.test.ts (14 tests) 5954ms
+   ✓ collections：下架专题 by-id 门禁（C2-F2） (1)
+     ✓ 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin） 1575ms
+   ✓ me：邮箱改绑下发验证邮件 (1)
+     ✓ 改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403 455ms
+
+ Test Files  6 passed (6)
+      Tests  48 passed (48)
+   Start at  18:15:38
+   Duration  21.45s (import 50%, tests 30%, transform 19%)
+
+    Isolate  6 workers spawned · ~1.57s startup each (spawn + environment, per file)
+             at least ~1.57s faster with isolate: false — reuses workers across files instead of one per file
+EXIT=0
+
+=== [CHECK 2: 384d7dec0 涉及的 5 个附加 vitest 套件（3 过 / 2 败均属 main 存量）] ===
+RUN  v5.1.2 C:/Users/88/Desktop/web/wt-integration11-1225
+
+ ❯ apps/web/test/og-metadata.test.ts (8 tests | 3 failed) 4919ms
+   ❯ 分享元信息（G1） (6)
+     ✓ 默认分享图真实存在，PNG 头宽高为 1200×630 9ms
+     × helper 始终带 type/siteName/locale/images，并输出大图卡 twitter 24ms
+     × 已迁移页面全部走 pageShareMetadata，不再裸写 openGraph 对象 161ms
+     × MIGRATED 清单覆盖全部 pageShareMetadata 使用者，不许再漂移 1332ms
+     ✓ 根布局默认 OG 是 1200×630 大图卡，Twitter 升级为 summary_large_image 2ms
+     ✓ 所有 pageShareMetadata 调用都显式传 title/description，og:title 不落空 3382ms
+   ✓ favorites 四页分享卡 og:url 守卫（#844） (2)
+     ✓ 四页都经工厂补分享卡且 og:url 自指本页 3ms
+     ✓ 四页 robots 仍为 noindex,follow 且不新增 canonical 2ms
+ ❯ apps/web/test/route-state-coverage.test.ts (13 tests | 2 failed) 5087ms
+   ✓ 扫描非空性：门禁必须真的看见全站路由与状态文件 (2)
+     ✓ 扫出全部可导航路由目录（否则空清单会假装通过） 821ms
+     ✓ 确实存在一批 loading.tsx / error.tsx（断言防的是「扫描坏了全绿」） 1043ms
+   ✓ 豁免清单卫生：逐条理由、无通配、无幽灵、无残留 (4)
+     ✓ 禁止通配/前缀放行——豁免键必须是逐个写出的路由目录字面量 1ms
+     ✓ 豁免键必须是真实存在的路由目录（幽灵条目红灯） 999ms
+     ✓ 每条豁免都写了实质理由（不是占位符） 2ms
+     ✓ 残留豁免红灯：豁免的缺口必须真的存在（接上边界后要同步删清单） 63ms
+   ❯ 加载骨架覆盖：每条路由有 loading.tsx（自身或父级）或显式豁免 (1)
+     × 没有路由在慢网下白屏——逐目录检查，豁免必须在清单里 506ms
+   ❯ 局部错误边界覆盖：每条路由有 error.tsx（自身或父级）或显式豁免 (2)
+     × 没有路由的崩溃只剩全局兜底（踢出外壳）——逐目录检查 666ms
+     ✓ 覆盖确实来自局部边界（app/error.tsx 全局网对非根路由不算数） 461ms
+   ✓ 骨架体系唯一：loading.tsx 只许引用 RouteSkeleton (2)
+     ✓ 手写骨架白名单只含既有的 5 个，且文件真实存在 2ms
+     ✓ 所有 loading.tsx 引用 RouteSkeleton（白名单除外，逐文件有理由） 300ms
+   ✓ 错误文案口径统一：error.tsx 只许 RouteError 或 describeCrash (2)
+     ✓ 所有 error.tsx 引用 RouteError 或 describeCrash（不自创文案体系） 82ms
+     ✓ RouteError 的每一处调用都传 scope（错误卡标题按路由语义命名） 103ms
+ ✓ apps/web/test/mobile-touch-targets.test.ts (37 tests) 216ms
+ ✓ apps/web/test/homepage-slim-1212.test.ts (9 tests) 34ms
+stdout | apps/api/test/graph-archive-api.test.ts > Stage 3 & 4: Graph Mesh & Offline Archive API
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/graph-archive-api.test.ts > Stage 3 & 4: Graph Mesh & Offline Archive API
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/graph-archive-api.test.ts > Stage 3 & 4: Graph Mesh & Offline Archive API
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  apps/web/test/og-metadata.test.ts > 分享元信息（G1） > helper 始终带 type/siteName/locale/images，并输出大图卡 twitter
+AssertionError: expected 'import { cacheLife, cacheTag } from \…' to contain 'locale: \'zh_CN\''
+- Expected
++ Received
+- locale: 'zh_CN'
++ import { cacheLife, cacheTag } from 'next/cache'
++ import { getFileContent } from '@/lib/github'
++ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
++ import { readSiteSettings } from '@/lib/site-config-source'
++ import { configuredSiteOrigin } from '@/lib/seo/origin'
++ import { FALLBACK_BRAND, normalizeBrandName } from '@/lib/brand'
++
++ export { FALLBACK_BRAND, normalizeBrandName, sanitizeBrandText } from '@/lib/brand'
++
++ /**
++  * 页面级分享元信息的唯一工厂。
++  *
++  * Next 对 `openGraph` / `twitter` 是**整体替换**而非深合并：页面只要写
++  * `openGraph: { url }`，根布局的 type/siteName/locale/images 全部消失。
++  * 2026-10-21 实测 9 个主要模板只剩 og:title/description/url，0 个 og:image。
++  * 从本文件产出即可保证四个根字段永远在。
++  *
++  * 品牌名与根布局同源（site.json 的 basic.title）；根布局每次渲染都会读
++  * 同一份配置，contentCache 会命中，不会多打一次中枢。
++  */
++
++ export const DEFAULT_OG_IMAGE = {
++   url: '/og-default.png',
++   width: 1200,
++   height: 630,
++   alt: '58q8',
++ } as const
++
++ const SITE_PATH = 'src/navsphere/content/site.json'
++
++ /**
++  * 品牌名收敛实现已移至 lib/brand（纯函数，客户端组件共用）：
++  * 上游基线 NavSphere 与旧品牌配置值都在那里收敛为 58q8。
++  * 本文件只再导出，存量 import 路径不变。
++  */
++
++ /** 当前年份（'use cache' 1 小时一档）：元数据/页脚共用，避免渲染期读时钟。 */
++ export async function loadCurrentYear(): Promise<number> {
++   'use cache'
++   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
++   return new Date().getFullYear()
++ }
++
++ /** 当前时刻毫秒（'use cache' 1 小时一档）：给日期守卫注入 nowMs
++  * （lib/seo/site-dates）。预渲染绝不直读 Date.now()（Cache Components
++  * 判 unstable value，#901 ISR 红）；1 小时精度对 24h 容忍窗足够。 */
++ export async function loadNowMs(): Promise<number> {
++   'use cache'
++   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
++   return Date.now()
++ }
++
++ export async function loadBrandName(): Promise<string> {
++   // Cache Components：元数据链上的品牌读走 'use cache' 一档（60s + 标签），
++   // 使 generateMetadata 可预渲染；后台改品牌经 revalidateTag 立即失效。
++   'use cache'
++   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
++   cacheTag(HUB_CACHE_TAG)
++   try {
++     const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
++     return normalizeBrandName(site?.basic?.title)
++   } catch {
++     return FALLBACK_BRAND
++   }
++ }
++
++ interface PageShareMetadata {
++   openGraph: {
++     type: 'website'
++     siteName: string
++     locale: string
++     url: string
++     title?: string
++     description?: string
++     images?: Array<{ url: string; alt: string; width?: number; height?: number }>
++   }
++   twitter: {
++     card: 'summary_large_image'
++     title?: string
++     description?: string
++     images?: Array<{ url: string; alt: string }>
++   }
++ }
++   locale?: string
++       locale: input.locale ?? 'zh_CN',
+    134|     expect(src).toContain("locale: 'zh_CN'");
+ FAIL  apps/web/test/og-metadata.test.ts > 分享元信息（G1） > 已迁移页面全部走 pageShareMetadata，不再裸写 openGraph 对象
+AssertionError: changelog/page.tsx 未接入 pageShareMetadata: expected 'import type { Metadata } from \'next\…' to contain 'pageShareMetadata({'
+- pageShareMetadata({
+ FAIL  apps/web/test/og-metadata.test.ts > 分享元信息（G1） > MIGRATED 清单覆盖全部 pageShareMetadata 使用者，不许再漂移
+AssertionError: 这些文件已接入 pageShareMetadata 但未登记进 MIGRATED 守卫清单：en/page.tsx: expected [ 'en/page.tsx' ] to deeply equal []
+- []
++ [
++   "en/page.tsx",
+ FAIL  apps/web/test/route-state-coverage.test.ts > 加载骨架覆盖：每条路由有 loading.tsx（自身或父级）或显式豁免 > 没有路由在慢网下白屏——逐目录检查，豁免必须在清单里
+AssertionError: expected [ 'en' ] to deeply equal []
+- []
++ [
++   "en",
+    335|     expect(missing).toEqual([]);
+ FAIL  apps/web/test/route-state-coverage.test.ts > 局部错误边界覆盖：每条路由有 error.tsx（自身或父级）或显式豁免 > 没有路由的崩溃只剩全局兜底（踢出外壳）——逐目录检查
+AssertionError: expected [ 'en' ] to deeply equal []
+- []
++ [
++   "en",
+    342|     expect(missing).toEqual([]);
+ Test Files  2 failed | 3 passed (5)
+      Tests  5 failed | 70 passed (75)
+   Start at  18:16:29
+   Duration  22.92s (tests 45%, import 41%, transform 14%, worker 1%)
+EXIT=1 (3 passed: graph-archive-api, mobile-touch-targets, homepage-slim-1212; 2 failed main pre-existing: og-metadata 3项 [locale表达式/changelog未接入/en未登记], route-state-coverage 2项 [仅en])
+
+=== [CHECK 3: check-file-line-ratchet (main 存量红，20 文件零涉及 int11)] ===
+[file-line-ratchet] ↓ 已变短：apps/web-overlay/src/components/search/search-palette-presentation.tsx 基线 2091 → 实际 2045（建议跑 --update-baseline 收紧）
+[file-line-ratchet] ↓ 已变短：apps/web-overlay/src/components/search/spotlight-presentation.tsx 基线 1043 → 实际 1004（建议跑 --update-baseline 收紧）
+[file-line-ratchet] ❌ 20 项违规，合计超 1760 行：
+    apps/api/src/jobs.ts：基线 2779 行 → 实际 2781 行（+2，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/api/src/routes/backup.ts：基线 1182 行 → 实际 1184 行（+2，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/api/src/routes/recipes.ts：基线 1200 行 → 实际 1202 行（+2，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/api/src/routes/sites.ts：1011 行超过阈值 1000（+11）且未登记基线（请拆分；确属合理须在基线登记批次并在提交说明给理由）
+    apps/api/src/storage.ts：基线 1909 行 → 实际 1915 行（+6，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/app/search/search-results.tsx：基线 1179 行 → 实际 1183 行（+4，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/navigation-card.tsx：基线 1704 行 → 实际 1707 行（+3，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/navigation-category-section.tsx：基线 2017 行 → 实际 2039 行（+22，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/navigation-content.tsx：基线 2643 行 → 实际 2693 行（+50，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/plugin-market-board.tsx：基线 1153 行 → 实际 1162 行（+9，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/similar-hub-client.tsx：基线 1009 行 → 实际 1010 行（+1，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/similar-sites-explorer.tsx：基线 1997 行 → 实际 1998 行（+1，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/site-detail-view.tsx：基线 1769 行 → 实际 1784 行（+15，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/lib/ssrf-guard.ts：基线 1209 行 → 实际 1365 行（+156，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/lib/task-intel/catalog.ts：2381 行超过阈值 1000（+1381）且未登记基线（请拆分；确属合理须在基线登记批次并在提交说明给理由）
+    packages/store/src/driver.ts：基线 2077 行 → 实际 2091 行（+14，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/migrate.ts：基线 2265 行 → 实际 2296 行（+31，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/repository.ts：基线 2769 行 → 实际 2774 行（+5，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/repository/sites.ts：基线 1870 行 → 实际 1909 行（+39，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/schema.ts：基线 1152 行 → 实际 1158 行（+6，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+EXIT=1
+
+=== [CHECK 4: check-import-boundaries] ===
+✅ 依赖边界：扫描 4156 个源文件，5 条规则全部满足。
+   显式例外 3 条（评审可见）：
+     · scripts/seo-scale-bench.mts — 压测必须与线上用同一组 SEO 阈值，否则量出来的规模没有意义；阈值模块是纯常量，无运行时依赖（到期 2027-06-30，责任方：架构债线（阈值迁入 core 后删除本例外））
+     · scripts/check-hub-id.mjs — hubId 校验的 URL 归一化必须与前端同源（脚本头部明确「不另写一套」防两套归一化漂移）；wayback-resolver 是纯函数模块，无运行时依赖（到期 2027-06-30，责任方：架构债线（wayback-resolver 迁入 core 镜像后删除本例外））
+     · scripts/ssrf-consistency.test.mjs — SSRF 一致性回归测试必须直接 import 三处实现做比对；测试文件，不进生产运行时（到期 2027-06-30，责任方：安全线（SSRF 三处收敛为单一实现后删除本例外））
+EXIT=0
+
+=== [CHECK 5: check-client-node-imports] ===
+✅ 客户端模块图：扫描 1352 个文件，587 个 'use client' 入口，闭包内 991 个文件，node 内建引用 0 处。
+EXIT=0
+
+=== [CHECK 6: check-core-mirrors] ===
+✅ core 镜像：HEAD 上 14 个 verbatim 镜像与事实源逐字节一致（已入库的 core↔overlay 两条腿；apps/web 那条是 gitignore 生成物，由 CI 兜）；未登记副本反向扫描无发现。
+EXIT=0
+
+=== [CHECK 7: check-generated-consistency --source-only] ===
+[generated-consistency] ✓ migration source manifest：28 个依赖文件 / 41 条迁移
+[generated-consistency] ✓ check 脚本登记 == scripts/ 实物：69
+[generated-consistency] ✅ 源侧一致性通过（--source-only：manifest + check 脚本登记；三件套口径合并后由 regen 统一重出）。
+EXIT=0
+
+=== [CHECK 8: check-generated-not-in-pr] ===
+[pr-generated-artifacts] ✅ PR 未包含文档生成物（检查 52 个路径）
+EXIT=0
+
+=== [CHECK 9: check-quarantine --strict] ===
+[quarantine] 当前 0 条隔离用例（空台账）；隔离窗口（TTL）上限 14 天（§4.3）；spec 带 @quarantine 标记 0 条（双向交叉通过）
+[quarantine] ✅ 空台账，无需隔离用例
+EXIT=0
+
+=== [CHECK 10: check-no-explicit-any] ===
+[no-explicit-any] ↓ 已减少：apps/web-overlay/src/components/home-diy-toolbar.tsx  3 → 2（建议跑 --update-baseline 收紧基线）
+[no-explicit-any] ↓ 已清零：apps/api/src/routes/plugin-presentation.ts（基线 2，可跑 --update-baseline 移除）
+[no-explicit-any] ↓ 已清零：apps/web-overlay/src/app/videos/feed.xml/route.ts（基线 1，可跑 --update-baseline 移除）
+[no-explicit-any] ↓ 已清零：apps/web-overlay/src/app/videos/sitemap.xml/route.ts（基线 1，可跑 --update-baseline 移除）
+[no-explicit-any] ✓ 全量模式：7 个源码面 / 1877 个源文件，当前 91 个文件 / 269 处 any，均未超过基线；有 4 项可收紧。
+EXIT=0
+
+=== [CHECK 11: check-no-raw-palette (main 存量红，仅 search-palette-presentation.tsx 138→111)] ===
+[no-raw-palette] ✖ 基线可收紧（count<base）：apps/web-overlay/src/components/search/search-palette-presentation.tsx  138 → 111
+[no-raw-palette] 全量/CI 不允许靠人记得收紧基线：跑 node scripts/check-no-raw-palette.mjs --update-baseline 后提交。
+EXIT=1
+
+=== [CHECK 12: check-public-asset-size] ===
+✓ 公共静态资源体积门禁通过（已扫描 7546 个文件，0 项超限）
+⚠ 接近上限：brand-icons/accor-com.svg: 46.9 KB 接近 SVG 图标上限 50 KB（余量 3.1 KB）
+⚠ 接近上限：brand-icons/blizzcon-com.svg: 45.8 KB 接近 SVG 图标上限 50 KB（余量 4.2 KB）
+⚠ 接近上限：brand-icons/final2-rf-make-com.png: 112.7 KB 接近品牌图标上限 120 KB（余量 7.3 KB）
+⚠ 接近上限：brand-icons/meta-ai.svg: 46.1 KB 接近 SVG 图标上限 50 KB（余量 3.9 KB）
+⚠ 接近上限：apps/web-overlay/src/navsphere/content/videos.json: 2862 KB 接近内容 JSON 上限 3072 KB（余量 210.0 KB）
+EXIT=0
+
+=== [CHECK 13: check-pseudo-guards] ===
+[pseudo-guard] 已消除 5 条历史高危（基线可在下次 --baseline 收紧）
+[pseudo-guard] 扫描 732 个文件：C1 候选 30（高危 12 / DOM顺序 10 / 脚本顺序 1 / 待判 7），C2 0，C3 0
+[pseudo-guard] OK 伪守卫棘轮未恶化
+EXIT=0
+
+=== [CHECK 14: check-comment-only-assertions] ===
+[comment-only] 已消除 56 条历史命中
+[comment-only] 扫描 1836 个文件，命中 22 条注释常量断言
+[comment-only] OK 未新增注释常量假绿断言
+EXIT=0
+
+=== [CHECK 15: official backend typecheck] ===
+[typecheck] @navhub/ai（packages\ai）
+[typecheck] @navhub/api（apps\api）
+[typecheck] @navhub/core（packages\core）
+[typecheck] @navhub/mcp（packages\mcp）
+[typecheck] @navhub/mcp-app（apps\mcp）
+[typecheck] @navhub/store（packages\store）
+[typecheck] 通过：6 个包（45.7s，TypeScript 7.1.2 native）
+EXIT=0
+
+=== [CHECK 16: official frontend typecheck] ===
+[frontend-typecheck] ✅ 前端 tsc 通过：错误 0 个（阈值 0）
+EXIT=0
+
+=== [CHECK 17: web eslint --max-warnings 316] ===
+(完整警告 154 条、0 错误；以下摘录 int11 唯一命中文件与尾部汇总)
+C:\Users\88\Desktop\web\wt-integration11-1225\apps\web\src\components\site-decision-kit.tsx
+  297:13  warning  Unused eslint-disable directive (no problems were reported from '@next/next/no-img-element')
+  7:15  warning  'OpaqueSession' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+✖ 154 problems (0 errors, 154 warnings)
+  0 errors and 5 warnings potentially fixable with the `--fix` option.
+EXIT=0
+
+=== [CHECK 18: check-bundle-budget (.next-int11-ev)] ===
+[bundle] 构建目录：apps/web/.next-int11-ev（打包器 turbopack，未压缩字节）
+[bundle] 全部路由在预算内
+EXIT=0
+
+=== [CHECK 19: check-isr-routes (.next-int11-ev)] ===
+● /                            build 期全量预渲染
+● /category/[slug]             compute=dynamic
+● /category/[slug]/p/[n]       compute=dynamic
+● /sites                       build 期全量预渲染
+● /sites/p/[n]                 compute=dynamic
+● /marketplace/[slug]          compute=dynamic
+● /site/[id]                   compute=dynamic
+● /tags/[slug]                 compute=dynamic
+● /collections/[slug]          compute=dynamic
+
+✓ 9 条收录型路由的产物与源码门禁都通过
+EXIT=0
+
+=== [CHECK 20: generated docs diff vs github/main] ===
+(empty — zero diff)
+EXIT=0

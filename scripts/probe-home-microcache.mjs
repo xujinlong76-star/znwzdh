@@ -30,7 +30,7 @@ import { brotliCompressSync, gzipSync } from 'node:zlib'
 
 const CIRCUIT_REASON_RE = /^[a-z0-9-]{1,40}$/
 const NONCE_TOKEN_RE = /'nonce-([^']+)'/
-const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
+const INLINE_SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script[^>]*>/gi
 const UNREACHABLE_CODES = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'EAI_AGAIN'])
 const DEGRADED_BYPASS_STATES = new Set([
   'BYPASS-degraded-catalog',

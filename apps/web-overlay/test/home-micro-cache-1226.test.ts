@@ -280,9 +280,9 @@ describe('CSP hash 档策略与防降级（先红后绿）', () => {
   it('内联脚本提取容忍 </script > 空白变体闭合标签（CodeQL Bad HTML filtering regexp 回归）', async () => {
     const mc = await import('../src/lib/home-micro-cache')
     const scripts = mc.extractInlineScripts(
-      '<script>window.__a=1;</script ><script type="application/ld+json">{"a":1}</script\n>',
+      '<script>window.__a=1;</script ><script type="application/ld+json">{"a":1}</script\n><script>window.__b=2;</script\t\n bar>',
     )
-    expect(scripts.map((s) => s.body)).toEqual(['window.__a=1;', '{"a":1}'])
+    expect(scripts.map((s) => s.body)).toEqual(['window.__a=1;', '{"a":1}', 'window.__b=2;'])
   })
 
 })

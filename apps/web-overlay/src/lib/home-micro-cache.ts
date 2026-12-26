@@ -64,7 +64,7 @@ export interface InlineScript {
   hasNonce: boolean
 }
 
-const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
+const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script[^>]*>/gi
 
 /** 提取全部无 src 的内联 <script> 标签（不含外链 chunk）。 */
 export function extractInlineScripts(html: string): InlineScript[] {

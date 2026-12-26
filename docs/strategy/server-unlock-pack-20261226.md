@@ -2,7 +2,7 @@
 
 v1→v2 修正（线⑩反方+实测）：①部署基底变量与线上 build 不一致（新硬门，见下）；②首部署首页载荷只记基线不判红（≤600KB 判据在 #1681 合并+二次部署后）；③#1674 期限绑定部署窗口不绑日历日；④#1557 并行随手关不占线性序；⑤#1662 验证加阳性对照；⑥robots 先备份、同窗口删；⑦GA 硬验不条件放行；⑧冻结部署 SHA、确认回滚件、根因处置为部署前置。
 
-现状实测（16:28–16:35 CST）：main `8eae6a66775f`（#1704 合入+regen，未真部署，Deploy run 51922045922 部署 job skipped）；线上旧 build `7ba899c0`，串行探测 health 200 ok、首页 25s 零字节超时、sitemap 25s 只传 48,386B 未完、feed 200/24,290B、robots 200/200B 静态影子、apex 301→www。open PR 245（draft 81）、issue 18、runner 1/4（Linux 3 台 offline）。#1662 百度门控已在 main，部署当前 main 无已知私有页外发回归。
+现状实测（17:28–17:32 CST，轮247 刷新）：main `fc9b51f4ee52`（#1705–#1708 并发合入+regen、授权来源未核，未真部署，最新 Deploy run 51925300811 部署 job skipped）；线上旧 build `7ba899c0` flapping 恶化，串行探测 health 200 ok（TTFB 4.96s）、首页 25s 零字节超时、sitemap 25s 只传 130,297B 未完、feed 25s 零字节超时、robots 200/200B 静态影子、apex 301→www。open PR 244（draft 81）、issue 18、runner 1/4（Linux 3 台 offline）、CodeQL open 6（#1708 icons 脚本新增竞态 #367–#369，不阻塞部署、挂账打包修）。#1662 百度门控已在 main，部署当前 main 无已知私有页外发回归；冻结部署 SHA 时须复核 16:28 后合入的 #1705–#1708 无未复核 high 面（#1707 mirror 同步含 CSP bdstatic、#1708 icons pipeline）。
 
 ## 部署机制实测（deploy.yml，消除误判）
 - 真部署 = 手动 workflow_dispatch 且 dry_run=false + environment: production 审批；构建在 GitHub-hosted runner，**不依赖自托管 Linux runner**（runner 恢复只影响 CI checks，不阻塞部署）。

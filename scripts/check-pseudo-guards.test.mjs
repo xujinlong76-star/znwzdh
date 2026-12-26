@@ -97,6 +97,51 @@ describe("classifyC1：源码文本 vs 渲染 HTML", () => {
     ].join("\n");
     expect(classifyC1(l, src, 2).kind).toBe("sourceText");
   });
+  it("探针1：.sh 混读 .jsx/.scss -> 不放行 scriptOrder（白名单锚定）", () => {
+    const l = `expect(both.indexOf('a')).toBeLessThan(both.indexOf('b'))`;
+    for (const ext of ["jsx", "scss", "html", "vue", "mdx", "cjs", "mts", "cts"]) {
+      const src = [
+        `const both = readFileSync('./deploy.sh', 'utf8') + readFileSync('./page.${ext}', 'utf8')`,
+        l,
+      ].join("\n");
+      expect(classifyC1(l, src, 1).kind).not.toBe("scriptOrder");
+    }
+  });
+  it("探针2：派生链混入无关 .sh 标识符、实际读 .jsx -> 不放行", () => {
+    const l = `expect(page.indexOf('a')).toBeLessThan(page.indexOf('b'))`;
+    const src = [
+      `const cfg = './deploy.sh'`,
+      `const page = readFileSync('./page.jsx', 'utf8') + cfg`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, src, 2).kind).not.toBe("scriptOrder");
+  });
+  it("探针3：同名变量遮蔽，断言前最近定义读 .tsx -> 不放行", () => {
+    const l = `expect(page.indexOf('a')).toBeLessThan(page.indexOf('b'))`;
+    const src = [
+      `const page = readFileSync('./a.sh', 'utf8')`,
+      `function inner() {`,
+      `  const page = readFileSync('./page.tsx', 'utf8')`,
+      `  ${l}`,
+      `}`,
+    ].join("\n");
+    expect(classifyC1(l, src, 3).kind).not.toBe("scriptOrder");
+  });
+  it("探针4：readFileSync 目标为函数返回值 / 断言变量源自未解析函数调用 -> 不放行", () => {
+    const l = `expect(page.indexOf('a')).toBeLessThan(page.indexOf('b'))`;
+    const srcPick = [
+      `const fallback = './a.sh'`,
+      `const page = readFileSync(pick(fallback), 'utf8')`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, srcPick, 2).kind).not.toBe("scriptOrder");
+    const srcLoad = [
+      `const sh = readFileSync('./a.sh', 'utf8')`,
+      `const page = loadPage(sh)`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, srcLoad, 2).kind).not.toBe("scriptOrder");
+  });
   it("无来源线索 -> ambiguous（需人工变异）", () => {
     const l = `expect(html.indexOf('a')).toBeLessThan(html.indexOf('b'))`;
     expect(classifyC1(l, l, 0).kind).toBe("ambiguous");

@@ -13,8 +13,9 @@
  *      其中断言对象是 renderToString 产物的，是 DOM 兄弟顺序契约，属合法，不算高危；
  *      断言对象源自读命令式脚本（.sh）的，是执行顺序契约（文本顺序即执行顺序，
  *      如回滚须先恢复 env 指纹再 docker compose up），同属合法（scriptOrder），不算高危。
- *      scriptOrder 锚定断言变量的派生链上 readFileSync 的 .sh 目标，同文件另读 .sh
- *      不能给源自 .tsx/CSS 的断言放行。
+ *      scriptOrder 白名单锚定：派生链上每一处 readFileSync 目标须为字面量 .sh 路径、
+ *      派生定义不得含未解析函数调用、变量取断言前最近定义；同文件另读 .sh、混读
+ *      声明式源码、变量遮蔽或辅助函数包装都不能给源自 .tsx/CSS 的断言放行。
  *   C2 剥注释后标识符只在注释里：expect(stripComments(x)).toContain("lit")，但 lit
  *      在被测源码里只出现在注释中 → 恒红（或断言原文则恒绿）。掩码器必须保留字符串
  *      与 JSX 文本，只去注释，否则会把正常文案误报（W135 实证）。
@@ -116,16 +117,29 @@ function resolveSources(testFile, src) {
   return out;
 }
 
-/** 取某变量的定义右侧（for-of 派生取迭代对象），无定义返回空串 */
-function defOf(fileSrc, name) {
+/**
+ * 取某变量在断言行之前最近一处定义的右侧（for-of 派生取迭代对象），无定义返回空串。
+ * 取最近定义而非文件首定义：内层作用域同名遮蔽（如先读 .sh、后读 .tsx 再断言）
+ * 必须按断言实际看到的定义判定，否则首定义是 .sh 即可给 .tsx 断言放行。
+ */
+function defOf(fileSrc, name, beforeLine = Infinity) {
   if (!name) return "";
-  const forOf = fileSrc.match(new RegExp("(?:const|let|var)\\s+" + name + "\\s+of\\s+([^)]{0,180})"));
-  if (forOf) return forOf[1];
-  return fileSrc.match(new RegExp("(?:const|let|var)\\s+" + name + "\\b[^=]*=\\s*([^;\\n]{0,180})"))?.[1] ?? "";
+  const pats = [
+    new RegExp("(?:const|let|var)\\s+" + name + "\\s+of\\s+([^)]{0,180})", "g"),
+    new RegExp("(?:const|let|var)\\s+" + name + "\\b[^=\\n]*=\\s*([^;\\n]{0,180})", "g"),
+  ];
+  let best = null;
+  for (const pat of pats) {
+    for (const m of fileSrc.matchAll(pat)) {
+      const line = fileSrc.slice(0, m.index).split("\n").length - 1;
+      if (line < beforeLine && (!best || m.index > best.index)) best = { index: m.index, rhs: m[1] };
+    }
+  }
+  return best?.rhs ?? "";
 }
 
 /** 沿标识符引用回溯断言变量的派生链定义（有界，防环），供 scriptOrder 锚定来源文件 */
-function lineageDefs(fileSrc, varName) {
+function lineageDefs(fileSrc, varName, beforeLine = Infinity) {
   const seen = new Set();
   const defs = [];
   const queue = [varName];
@@ -133,26 +147,105 @@ function lineageDefs(fileSrc, varName) {
     const name = queue.shift();
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    const def = defOf(fileSrc, name);
+    const def = defOf(fileSrc, name, beforeLine);
     if (!def) continue;
     defs.push(def);
     for (const id of def.matchAll(/[A-Za-z_$][\w$]*/g)) {
       // 只追有定义的标识符，方法名/字面量词不占派生链预算
-      if (!seen.has(id[0]) && !queue.includes(id[0]) && defOf(fileSrc, id[0])) queue.push(id[0]);
+      if (!seen.has(id[0]) && !queue.includes(id[0]) && defOf(fileSrc, id[0], beforeLine)) queue.push(id[0]);
     }
   }
   return defs;
 }
 
+/** 收集派生链内全部 readFileSync 调用的首参文本（括号配平，跳过字符串内括号） */
+function readTargets(defs) {
+  const out = [];
+  for (const def of defs) {
+    for (const m of def.matchAll(/readFileSync\s*\(/g)) {
+      let i = m.index + m[0].length;
+      let depth = 1;
+      let quote = "";
+      const start = i;
+      for (; i < def.length && depth > 0; i++) {
+        const c = def[i];
+        if (quote) {
+          if (c === "\\") i++;
+          else if (c === quote) quote = "";
+        } else if (c === "'" || c === '"' || c === "`") quote = c;
+        else if (c === "(") depth++;
+        else if (c === ")") depth--;
+      }
+      const inner = def.slice(start, depth === 0 ? i - 1 : i);
+      // 首参 = 顶层第一个逗号之前
+      let d = 0;
+      let q = "";
+      let cut = inner.length;
+      for (let j = 0; j < inner.length; j++) {
+        const c = inner[j];
+        if (q) {
+          if (c === "\\") j++;
+          else if (c === q) q = "";
+        } else if (c === "'" || c === '"' || c === "`") q = c;
+        else if (c === "(" || c === "[" || c === "{") d++;
+        else if (c === ")" || c === "]" || c === "}") d--;
+        else if (c === "," && d === 0) { cut = j; break; }
+      }
+      out.push(inner.slice(0, cut).trim());
+    }
+  }
+  return out;
+}
+
+/**
+ * readFileSync 首参是否为字面量 .sh 路径（白名单）：纯字面量、new URL(字面量)、
+ * join/resolve 拼字面量段均可；变量、函数返回值、模板插值一律不算——目标不可
+ * 静态确认是 .sh 时不放行（pick(fallback) 之类包装由此封死）。
+ */
+function isShLiteralTarget(arg) {
+  const lits = [...arg.matchAll(/(['"`])((?:(?!\1|\\).|\\.)*)\1/g)].map((x) => x[2]);
+  if (!lits.length || lits.some((s) => s.includes("${"))) return false;
+  const isSh = (s) => /\.sh$/.test(s);
+  const noExt = (s) => !/\.[A-Za-z0-9]+$/.test(s.split("/").pop() ?? "");
+  if (/^(['"`])/.test(arg)) return lits.length === 1 && isSh(lits[0]) && arg.replace(/(['"`])(?:(?!\1|\\).|\\.)*\1/, "").trim() === "";
+  if (/^new\s+URL\s*\(/.test(arg)) return isSh(lits[0]);
+  if (/^(?:path\s*\.\s*)?(?:join|resolve)\s*\(/.test(arg)) {
+    return lits.some(isSh) && lits.every((s) => isSh(s) || noExt(s));
+  }
+  return false;
+}
+
+/**
+ * 派生定义是否含未解析的裸函数调用（loadPage(sh) 之类）：方法调用（.slice 等）
+ * 与 readFileSync/new URL/join/resolve/dirname/basename 合法，其余裸调用意味着
+ * 断言对象来源不可静态确认，不放行 scriptOrder。
+ */
+function hasUnresolvedCall(def) {
+  const allowed = new Set(["readFileSync", "URL", "join", "resolve", "dirname", "basename"]);
+  for (const m of def.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (!allowed.has(m[1])) return true;
+  }
+  return false;
+}
+
 /** 判定某条 C1 断言的断言对象性质：sourceText（高危）/ renderedHtml、scriptOrder（合法）/ ambiguous */
 export function classifyC1(lineText, fileSrc, lineIdx) {
   const varName = lineText.match(/([A-Za-z_$][\w$]*)\.indexOf/)?.[1] ?? "";
-  const def = defOf(fileSrc, varName);
+  const def = defOf(fileSrc, varName, lineIdx);
   if (/renderToString|createElement|\.html\b|res\.body|response\.body/.test(def)) return { kind: "renderedHtml", def };
-  // 命令式脚本执行顺序合法类：派生链上 readFileSync 读的是 .sh（且未混入声明式源码），
-  // 文本顺序即执行顺序；只认派生链、不认同文件其他位置的 .sh，避免误放行 .tsx/CSS 断言。
-  const lineage = lineageDefs(fileSrc, varName).join("\n");
-  if (/readFileSync/.test(lineage) && /\.sh['"`]/.test(lineage) && !/\.(?:tsx|ts|css|mjs|js|json)['"`]/.test(lineage)) {
+  // 命令式脚本执行顺序合法类（白名单锚定，任一不满足即回落原判定）：
+  // 派生链上至少一处 readFileSync 且每一处目标均为字面量 .sh 路径、派生定义无
+  // 未解析函数调用、派生链未混入声明式源码字面量（黑名单纵深防御）。
+  // 只认派生链、不认同文件其他位置的 .sh，避免误放行 .tsx/CSS 断言。
+  const defs = lineageDefs(fileSrc, varName, lineIdx);
+  const lineage = defs.join("\n");
+  const targets = readTargets(defs);
+  if (
+    targets.length > 0 &&
+    targets.every(isShLiteralTarget) &&
+    !defs.some(hasUnresolvedCall) &&
+    !/\.(?:tsx|ts|jsx|css|scss|html|vue|mdx|mjs|cjs|mts|cts|js|json)['"`]/.test(lineage)
+  ) {
     return { kind: "scriptOrder", def };
   }
   if (/readFileSync|overlayFile|overlaySource|\bread\s*\(|\bsrc\s*\(|code\s*\(|\.tsx['"]|\.ts['"]/.test(def)) return { kind: "sourceText", def };

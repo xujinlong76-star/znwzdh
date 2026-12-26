@@ -350,25 +350,69 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       const days = [mkDay('2026-12-23', 308), mkDay('2026-12-22', 563), mkDay('2026-12-21', 99)]
       const p1 = mod.paginateChangelogDays(days, 1)
       expect(p1.totalCommits).toBe(970)
-      expect(p1.totalPages).toBe(4)
-      expect(p1.days.reduce((n, d) => n + d.count, 0)).toBe(250)
+      // 页大小 60（2026-12-26 方案 A：250→60，RSC flight 随行数线性膨胀）
+      expect(p1.totalPages).toBe(17)
+      expect(p1.days.reduce((n, d) => n + d.count, 0)).toBe(60)
       expect(p1.days[0].totalCount).toBe(308)
       expect(p1.shownFrom).toBe(1)
-      expect(p1.shownTo).toBe(250)
+      expect(p1.shownTo).toBe(60)
       const p2 = mod.paginateChangelogDays(days, 2)
       expect(p2.days[0].date).toBe('2026-12-23')
-      expect(p2.days[0].count).toBe(58)
+      expect(p2.days[0].count).toBe(60)
       expect(p2.days[0].summary).toBeNull()
-      const all = [1, 2, 3, 4].flatMap((pg) =>
+      const all = Array.from({ length: 17 }, (_, i) => i + 1).flatMap((pg) =>
         mod.paginateChangelogDays(days, pg).days.flatMap((d) => d.commits.map((c) => c.s)),
       )
       expect(all.length).toBe(970)
       expect(new Set(all).size).toBe(970)
-      expect(mod.paginateChangelogDays(days, 999).page).toBe(4)
+      expect(mod.paginateChangelogDays(days, 999).page).toBe(17)
       expect(mod.normalizeChangelogPage('bogus')).toBe(1)
       expect(mod.normalizeChangelogPage('3')).toBe(3)
       expect(mod.changelogFilterHref({ page: 2 })).toBe('/changelog?page=2')
       expect(mod.changelogFilterHref({ page: 1 })).toBe('/changelog')
+    })
+  })
+
+  describe('体积守卫（2026-12-26 方案 A：614KB 瘦身）', () => {
+    it('页大小 ≤60 且真实数据默认首屏行数 ≤60', async () => {
+      const mod = await import('@/lib/changelog')
+      expect(mod.CHANGELOG_PAGE_SIZE).toBeLessThanOrEqual(60)
+      const file = mod.loadChangelog()
+      const view = mod.selectChangelogView(file, undefined)
+      const p1 = mod.paginateChangelogDays(view.days, 1)
+      expect(p1.days.reduce((n, d) => n + d.count, 0)).toBeLessThanOrEqual(60)
+    })
+
+    it('更新日记默认只 SSR 最近 1 天，更早走 ?diary=YYYY-MM（不渲染非折叠）', async () => {
+      const mod = await import('@/lib/changelog')
+      const { CHANGELOG_DAYS } = await import('../src/app/changelog/changelog-data')
+      const def = mod.selectDiaryDays(CHANGELOG_DAYS, undefined)
+      expect(def.days.length).toBe(1)
+      expect(def.days[0].date).toBe(CHANGELOG_DAYS[0].date)
+      expect(def.diaryMonth).toBeNull()
+      // 更早月份链接覆盖所有未渲染日记所在月（新→旧）
+      const hiddenMonths = [...new Set(CHANGELOG_DAYS.slice(1).map((d) => d.date.slice(0, 7)))]
+      expect(def.earlierMonths).toEqual(hiddenMonths)
+      const month = CHANGELOG_DAYS[CHANGELOG_DAYS.length - 1].date.slice(0, 7)
+      const picked = mod.selectDiaryDays(CHANGELOG_DAYS, month)
+      expect(picked.diaryMonth).toBe(month)
+      expect(picked.days.length).toBeGreaterThan(0)
+      expect(picked.days.every((d) => d.date.slice(0, 7) === month)).toBe(true)
+      // 非法 / 无数据月份回退默认最近 1 天，不 404
+      expect(mod.selectDiaryDays(CHANGELOG_DAYS, 'bogus').days.length).toBe(1)
+      expect(mod.selectDiaryDays(CHANGELOG_DAYS, '1999-01').days.length).toBe(1)
+      // 页面必须走 selectDiaryDays 切片，禁止全量 map（折叠不减字节，必须不渲染）
+      const page = read(PAGE)
+      expect(page).toContain('selectDiaryDays(CHANGELOG_DAYS')
+      expect(page).not.toContain('{CHANGELOG_DAYS.map(')
+      expect(page).toContain('更早日记')
+    })
+
+    it('loadChangelog / summarizeReleases 模块级 memoize（每请求不重校验 6910 条）', async () => {
+      const mod = await import('@/lib/changelog')
+      const a = mod.loadChangelog()
+      expect(mod.loadChangelog()).toBe(a)
+      expect(mod.summarizeReleases(a)).toBe(mod.summarizeReleases(a))
     })
   })
 

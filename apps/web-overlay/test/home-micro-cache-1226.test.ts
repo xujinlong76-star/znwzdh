@@ -676,7 +676,7 @@ describe('unavailable 全集熔断、零双渲染、可观测与自动恢复（�
   it('partial-script-unavailable（未闭合 <script / 部分脚本哈希无效）一律熔断不共享不双渲染', async () => {
     const mc = await import('../src/lib/home-micro-cache')
     mc.resetHomeMicroCacheForTest()
-    let clock = 4_000_000
+    const clock = 4_000_000
 
     const unclosedHtml = `${makeValidHtml().replace('</body></html>', '')}<script>window.partial=1</body></html>`
     const inspected = await mc.inspectHomeHtml(unclosedHtml)

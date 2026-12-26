@@ -474,7 +474,9 @@ export function isKnownInlineScriptShape(script: InlineScript, hash: string): bo
     body.includes('localhost') &&
     body.includes('serviceWorker') &&
     !body.includes('fetch(') &&
-    !body.includes('eval(')
+    // 用正则而非字面子串：opaque 零求值守卫按行扫 eval 调用形状，
+    // 字面量会被误报为求值点；正则判据更严（eval 与括号间带空白也拒认）。
+    !/\beval\s*\(/.test(body)
   ) {
     return true
   }

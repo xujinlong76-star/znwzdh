@@ -573,7 +573,7 @@ describe('CSP 微缓存进程内直调守卫（零 127.0.0.1 监听）', () => {
 
     // 健康恢复 → 立即入缓存（MISS → HIT），且暖态遭遇降级回 STALE-GOOD、到期不续命
     resetHomeMicroCacheForTest()
-    let clock = 8_000_000
+    const clock = 8_000_000
     let recoveryFills = 0
     const healthy = await getOrFillHomeMicroCache(
       async () => {

@@ -446,6 +446,9 @@ const nextConfig = {
   // docs/CACHE-COMPONENTS-PILOT-2026-12-03.md；partialPrefetching 按官方要求显式开。
   cacheComponents: true,
   partialPrefetching: true,
+  // 内存缓存封顶 32MB（2026-12-26 生产慢根因）：2GiB 主机上 Next
+  // 内存缓存与 OS 页缓存抢内存，页缓存被挤出后 SQLite 回盘读放大。
+  cacheMaxMemorySize: 32 * 1024 * 1024,
 
   experimental: {
     // 限制页面构建并发 Worker 数（默认 os.cpus()-1 在多核机器拉起 7+ 个进程易导致 OOM）

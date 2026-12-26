@@ -103,4 +103,13 @@ describe('authorSitemapEntries', () => {
     ])
     expect(entry!.lastModified).toBeUndefined()
   })
+
+  it('未来 updatedAt 不压合法时间：回退 publishedAt 且不整条丢 lastmod', () => {
+    const future = Date.now() + 7 * 24 * 3600 * 1000
+    const [entry] = authorSitemapEntries(base, [
+      { slug: 'future', ownerKey: key, updatedAt: future, publishedAt: 1_700_000_000_000 },
+      { slug: 'normal', ownerKey: key, updatedAt: 1_700_000_100_000 },
+    ])
+    expect(entry!.lastModified?.getTime()).toBe(1_700_000_100_000)
+  })
 })

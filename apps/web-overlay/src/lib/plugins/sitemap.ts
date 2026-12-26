@@ -105,12 +105,10 @@ export function authorSitemapEntries(
     if (entry.slugs.has(slug)) continue
     entry.slugs.add(slug)
 
-    const ts = [plugin.updatedAt, plugin.publishedAt].find(
-      (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0,
-    )
-    // 先归一到毫秒再比大小（与 toDate 同口径）：秒/毫秒混排时原始值直比
-    // 会让旧的毫秒值压过新的秒值，lastmod 回退到旧时间。
-    const tsMs = ts ? (ts > 1e12 ? ts : ts * 1000) : null
+    // 与插件条目同口径逐个过 toDate：秒/毫秒归一、非法与未来时间（>now+24h）
+    // 判无值，updatedAt 无效时回退 publishedAt。手写选取曾漏未来守卫——一条
+    // 未来 updatedAt 压过所有合法时间后被 toDate 整条判非法，作者页丢 lastmod。
+    const tsMs = (toDate(plugin.updatedAt) ?? toDate(plugin.publishedAt))?.getTime() ?? null
     if (tsMs && (entry.updatedAt === null || tsMs > entry.updatedAt)) entry.updatedAt = tsMs
     authors.set(key, entry)
   }

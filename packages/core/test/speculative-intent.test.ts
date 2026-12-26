@@ -199,3 +199,16 @@ describe("tryParseJwt", () => {
     expect(tryParseJwt("")).toBeNull();
   });
 });
+
+describe("evaluateArithmeticExpression 长度守卫", () => {
+  it("超长深嵌套返回 null 不抛 RangeError（契约：非法输入返回 null）", async () => {
+    const { evaluateArithmeticExpression } = await import(
+      "../src/speculative-intent/arithmetic.ts"
+    );
+    expect(evaluateArithmeticExpression("(".repeat(5000) + "1" + ")".repeat(5000))).toBeNull();
+    expect(evaluateArithmeticExpression("-".repeat(20000) + "1")).toBeNull();
+    expect(evaluateArithmeticExpression("1" + "^1".repeat(20000))).toBeNull();
+    expect(evaluateArithmeticExpression("2^10*8")).toBe(8192);
+    expect(evaluateArithmeticExpression("1/0")).toBeNull();
+  });
+});

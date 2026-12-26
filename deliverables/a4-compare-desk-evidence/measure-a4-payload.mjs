@@ -10,7 +10,7 @@
  * 用法：
  *   node deliverables/a4-compare-desk-evidence/measure-a4-payload.mjs --dist-dir=.next-a4-close-wp
  */
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
@@ -29,11 +29,35 @@ const distDir = getArg('dist-dir', process.env.NEXT_DIST_DIR || '.next-a4-close-
 const outPath = resolve(REPO_ROOT, getArg('out', 'deliverables/a4-compare-desk-evidence/payload-wp.json'))
 const distRoot = resolve(REPO_ROOT, 'apps', 'web', distDir)
 
-if (!existsSync(distRoot)) {
+function readFileBufferSafe(filePath) {
+  let fd
+  try {
+    fd = openSync(filePath, 'r')
+    if (!fstatSync(fd).isFile()) return null
+    return readFileSync(fd)
+  } catch {
+    return null
+  } finally {
+    if (fd !== undefined) {
+      try {
+        closeSync(fd)
+      } catch {
+        // 关闭 fd 失败不影响已读取结果
+      }
+    }
+  }
+}
+
+try {
+  readdirSync(distRoot)
+} catch {
   throw new Error(`找不到构建目录：${distRoot}`)
 }
 
-const readJsonSafe = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null)
+const readJsonSafe = (p) => {
+  const buf = readFileBufferSafe(p)
+  return buf ? JSON.parse(buf.toString('utf8')) : null
+}
 
 const buildManifest = readJsonSafe(join(distRoot, 'build-manifest.json'))
 const appBuildManifest = readJsonSafe(join(distRoot, 'app-build-manifest.json'))
@@ -44,13 +68,12 @@ const sizeCache = new Map()
 function measureChunk(relChunk) {
   const clean = relChunk.replace(/^\/?_next\//, '').replace(/^\/+/, '')
   if (sizeCache.has(clean)) return sizeCache.get(clean)
-  const abs = join(distRoot, clean)
-  if (!existsSync(abs) || !statSync(abs).isFile()) {
+  const buf = readFileBufferSafe(join(distRoot, clean))
+  if (!buf) {
     const miss = { file: clean, bytes: 0, gzBytes: 0, missing: true }
     sizeCache.set(clean, miss)
     return miss
   }
-  const buf = readFileSync(abs)
   const info = { file: clean, bytes: buf.length, gzBytes: gzipSync(buf).length, missing: false }
   sizeCache.set(clean, info)
   return info
@@ -61,9 +84,18 @@ function loadClientRefManifestChunks(routeKey) {
     join(distRoot, 'server', 'app', routeKey, 'page_client-reference-manifest.js'),
     join(distRoot, 'server', 'app', `${routeKey}_client-reference-manifest.js`),
   ]
-  const hit = candidates.find((p) => existsSync(p))
-  if (!hit) return { present: false, chunks: [] }
-  const code = readFileSync(hit, 'utf8')
+  let hit = null
+  let buf = null
+  for (const candidate of candidates) {
+    const data = readFileBufferSafe(candidate)
+    if (data) {
+      hit = candidate
+      buf = data
+      break
+    }
+  }
+  if (!hit || !buf) return { present: false, chunks: [] }
+  const code = buf.toString('utf8')
   const sandbox = { globalThis: {} }
   vm.runInNewContext(code, sandbox, { filename: hit })
   const rscMap = sandbox.globalThis.__RSC_MANIFEST ?? {}
@@ -142,7 +174,12 @@ const compareSet = new Set(routeCompare.initial.files.map((f) => f.file))
 const siteSet = new Set(routeSite.initial.files.map((f) => f.file))
 
 const chunksRoot = join(distRoot, 'static', 'chunks')
-const allChunks = existsSync(chunksRoot) ? walkJs(chunksRoot).sort() : []
+let allChunks = []
+try {
+  allChunks = walkJs(chunksRoot).sort()
+} catch {
+  allChunks = []
+}
 
 const MARKERS = {
   controlsMarker: '搜站名或域名',

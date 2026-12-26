@@ -702,15 +702,15 @@ export function buildCompareDeskSite(raw: CompareDeskRawSite, nowMs: number = Da
 
 /** 组装并排对照矩阵：仅标记值存在差异的行，不设排名或总分。 */
 export function buildCompareDeskMatrix(sites: readonly CompareDeskSite[]): CompareDeskMatrix {
-  const diffByDimension = {} as Record<CompareDeskDimensionKey, boolean>
-  for (const dim of COMPARE_DESK_DIMENSIONS) {
+  const diffEntries = COMPARE_DESK_DIMENSIONS.map((dim) => {
     if (sites.length < 2) {
-      diffByDimension[dim.key] = false
-      continue
+      return [dim.key, false] as const
     }
     const first = `${sites[0]!.cells[dim.key].status}::${sites[0]!.cells[dim.key].value}`
-    diffByDimension[dim.key] = sites.slice(1).some((s) => `${s.cells[dim.key].status}::${s.cells[dim.key].value}` !== first)
-  }
+    const differs = sites.slice(1).some((s) => `${s.cells[dim.key].status}::${s.cells[dim.key].value}` !== first)
+    return [dim.key, differs] as const
+  })
+  const diffByDimension = Object.fromEntries(diffEntries) as Record<CompareDeskDimensionKey, boolean>
   return {
     sites: [...sites],
     diffByDimension,

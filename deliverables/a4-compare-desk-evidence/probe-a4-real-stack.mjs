@@ -21,7 +21,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -169,7 +169,26 @@ function invokeNextRequest({ method, pathWithQuery, headers = {}, body = null },
   return done
 }
 
-function resolveStaticAsset(pathname) {
+function readFileIfRegular(filePath) {
+  let fd
+  try {
+    fd = openSync(filePath, 'r')
+    if (!fstatSync(fd).isFile()) return null
+    return readFileSync(fd)
+  } catch {
+    return null
+  } finally {
+    if (fd !== undefined) {
+      try {
+        closeSync(fd)
+      } catch {
+        // 关闭 fd 失败不影响已读取结果
+      }
+    }
+  }
+}
+
+function readStaticAsset(pathname) {
   let decoded
   try {
     decoded = decodeURIComponent(pathname)
@@ -179,8 +198,9 @@ function resolveStaticAsset(pathname) {
   if (decoded.startsWith('/_next/static/')) {
     const rel = decoded.slice('/_next/static/'.length)
     const full = normalize(join(distRoot, 'static', rel))
-    if (full.startsWith(join(distRoot, 'static')) && existsSync(full) && statSync(full).isFile()) {
-      return full
+    if (full.startsWith(join(distRoot, 'static'))) {
+      const buf = readFileIfRegular(full)
+      if (buf) return { path: full, buf }
     }
     return null
   }
@@ -189,8 +209,9 @@ function resolveStaticAsset(pathname) {
     if (!rel || rel.includes('..')) return null
     const pubRoot = join(WEB_DIR, 'public')
     const full = normalize(join(pubRoot, rel))
-    if (full.startsWith(pubRoot) && existsSync(full) && statSync(full).isFile()) {
-      return full
+    if (full.startsWith(pubRoot)) {
+      const buf = readFileIfRegular(full)
+      if (buf) return { path: full, buf }
     }
   }
   return null
@@ -617,9 +638,9 @@ try {
         }
         return route.fulfill({ status: res.statusCode, headers, body: res.rawPayload })
       }
-      const staticFile = resolveStaticAsset(parsed.pathname)
-      if (staticFile) {
-        const buf = readFileSync(staticFile)
+      const staticAsset = readStaticAsset(parsed.pathname)
+      if (staticAsset) {
+        const { path: staticFile, buf } = staticAsset
         const ct = MIME_BY_EXT[extname(staticFile).toLowerCase()] ?? 'application/octet-stream'
         if (parsed.pathname.endsWith('.js')) {
           tracker.jsFiles.set(parsed.pathname, { path: parsed.pathname, bytes: buf.length, gzBytes: gzipSync(buf).length })

@@ -186,11 +186,11 @@ async function loadRelationTargets(
       return [id, probe.status === 'ok' && probe.data.id ? probe.data : null] as const
     }),
   )
-  const out: Record<string, CompareDeskInputSite> = {}
+  const entries: Array<readonly [string, CompareDeskInputSite]> = []
   for (const [id, site] of settled) {
-    if (site) out[id] = site
+    if (site) entries.push([id, site])
   }
-  return out
+  return Object.fromEntries(entries)
 }
 
 async function resolveOneSite(ref: string, categories: HubCategory[] | null): Promise<CompareDeskRawSite | null> {
@@ -198,8 +198,14 @@ async function resolveOneSite(ref: string, categories: HubCategory[] | null): Pr
   if (probe.status === 'ok' && probe.data.id) {
     const hubSite = probe.data
     const [decision, relations, similar, catRes] = await Promise.all([
-      loadSiteDecision(hubSite.id).catch(() => null),
-      loadSiteRelations(hubSite.id).catch(() => null),
+      loadSiteDecision(hubSite.id).catch(() => {
+        /* 可选决策证据接口失败时按缺失处理，呈现暂无证据而不阻断对比表 */
+        return null
+      }),
+      loadSiteRelations(hubSite.id).catch(() => {
+        /* 可选关系接口失败时回退同分类/标签推荐，不阻断对比表 */
+        return null
+      }),
       hubGet<HubSite[]>(`/api/sites/${encodeURIComponent(hubSite.id)}/similar?limit=6`, 300),
       hubSite.categoryId ? loadCategorySites(hubSite.categoryId, 8, 0, 300) : Promise.resolve(null),
     ])

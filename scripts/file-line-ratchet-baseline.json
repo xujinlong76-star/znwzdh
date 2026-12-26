@@ -38,8 +38,8 @@
       "batch": "2026-12-14 重钉 2232→2236（+4）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：批五（导入器拆分）"
     },
     "apps/web-overlay/src/components/search/search-palette-presentation.tsx": {
-      "lines": 2091,
-      "batch": "2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告"
+      "lines": 2045,
+      "batch": "2026-12-26 收紧 2091→2045（搜索层瘦身实测）；原批次：2026-12-14 新登记，冻结现值只降不升，拆分排期见 maturity-fix-4 报告"
     },
     "packages/store/src/driver.ts": {
       "lines": 2077,
@@ -246,8 +246,8 @@
       "batch": "2026-12-14 重钉 1042→1052（+10）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：批一基线刷新登记（2026-12-06 落地时按 main 实测）"
     },
     "apps/web-overlay/src/components/search/spotlight-presentation.tsx": {
-      "lines": 1043,
-      "batch": "2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告"
+      "lines": 1004,
+      "batch": "2026-12-26 收紧 1043→1004（实测变短）；原批次：2026-12-14 新登记，冻结现值只降不升，拆分排期见 maturity-fix-4 报告"
     },
     "apps/web-overlay/src/components/plugins/ai-plugin-studio-modal.tsx": {
       "lines": 1040,

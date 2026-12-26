@@ -461,6 +461,38 @@ export function changelogFilterHref(opts: {
   return params.length > 0 ? '/changelog?' + params.join('&') : '/changelog'
 }
 
+/** 更新日记导航链接（更早月份 + 返回最近），页面只负责渲染 */
+export interface DiaryNavLink {
+  key: string
+  label: string
+  href: string
+}
+
+/**
+ * 由 selectDiaryDays 切片构造日记导航：每个未渲染月份一条 ?diary= 链接，
+ * 已选月份时追加一条不带 diary 的「返回最近日记」；两者都保留当前
+ * 筛选/分页上下文并锚到日记标题。无更早月份且未选月份时返回空数组
+ * （页面据此不渲染导航）。
+ */
+export function buildDiaryNavLinks(
+  diary: { diaryMonth: string | null; earlierMonths: readonly string[] },
+  base: Omit<Parameters<typeof changelogFilterHref>[0], 'diary'>,
+): DiaryNavLink[] {
+  const links: DiaryNavLink[] = diary.earlierMonths.map((m) => ({
+    key: m,
+    label: `${m} 日记`,
+    href: `${changelogFilterHref({ ...base, diary: m })}#changelog-diary-heading`,
+  }))
+  if (diary.diaryMonth) {
+    links.push({
+      key: 'recent',
+      label: '返回最近日记',
+      href: `${changelogFilterHref(base)}#changelog-diary-heading`,
+    })
+  }
+  return links
+}
+
 /**
  * 拼出保留 month 的切换链接（语言按钮与月份按钮共用同一份查询参数拼装）。
  * @param month 当前生效月份（无则 null）

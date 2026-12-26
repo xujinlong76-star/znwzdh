@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  buildDiaryNavLinks,
   changelogFilterHref,
   changelogHref,
   changelogMonths,
@@ -216,6 +217,7 @@ async function ChangelogBody({
   const paged = paginateChangelogDays(daysToRender, requestedPage)
   // 更新日记瘦身（2026-12-26 方案 A）：默认只 SSR 最近 1 天，更早走 ?diary=YYYY-MM（不渲染才减字节）
   const diary = selectDiaryDays(CHANGELOG_DAYS, typeof params.diary === 'string' ? params.diary : undefined)
+  const diaryLinks = buildDiaryNavLinks(diary, { month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page })
   const filteredTotal = lang === 'all' ? stats.totalCommits : file.days.reduce((n, day) => n + filterDayByLang(day, lang).count, 0)
   const monthRows = stats.months.slice().sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0))
 
@@ -263,28 +265,14 @@ async function ChangelogBody({
               </ul>
             </div>
           ))}
-          {diary.earlierMonths.length > 0 || diary.diaryMonth ? (
+          {diaryLinks.length > 0 ? (
             <nav aria-label="更早日记" className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
               <span className="text-xs text-muted-foreground">更早日记：</span>
-              {diary.earlierMonths.map((m) => (
-                <Link
-                  key={m}
-                  href={`${changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page, diary: m })}#changelog-diary-heading`}
-                  prefetch={false}
-                  className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
-                >
-                  {m} 日记
+              {diaryLinks.map((link) => (
+                <Link key={link.key} href={link.href} prefetch={false} className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline">
+                  {link.label}
                 </Link>
               ))}
-              {diary.diaryMonth ? (
-                <Link
-                  href={`${changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page })}#changelog-diary-heading`}
-                  prefetch={false}
-                  className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
-                >
-                  返回最近日记
-                </Link>
-              ) : null}
             </nav>
           ) : null}
         </section>

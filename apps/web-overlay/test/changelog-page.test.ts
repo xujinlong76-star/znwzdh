@@ -458,6 +458,27 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       expect(def.days.map((d) => d.date)).toEqual(['2026-12-26'])
       expect(def.earlierMonths).toEqual(['2026-12', '2026-11', '2026-10'])
     })
+
+    it('buildDiaryNavLinks：更早月份链接保留筛选上下文，已选月份追加返回链接，空切片无导航', async () => {
+      const mod = await import('@/lib/changelog')
+      const base = { month: '2026-12', page: 2 }
+      // 默认视图：每未渲染月一条 ?diary= 链接，筛选/分页保留、锚回日记标题，无返回链接
+      expect(mod.buildDiaryNavLinks({ diaryMonth: null, earlierMonths: ['2026-11', '2026-10'] }, base)).toEqual([
+        { key: '2026-11', label: '2026-11 日记', href: '/changelog?month=2026-12&page=2&diary=2026-11#changelog-diary-heading' },
+        { key: '2026-10', label: '2026-10 日记', href: '/changelog?month=2026-12&page=2&diary=2026-10#changelog-diary-heading' },
+      ])
+      // 已选月份：末尾追加不带 diary 的返回链接（其余上下文不变）
+      const picked = mod.buildDiaryNavLinks({ diaryMonth: '2026-11', earlierMonths: ['2026-12'] }, base)
+      expect(picked[picked.length - 1]).toEqual({
+        key: 'recent',
+        label: '返回最近日记',
+        href: '/changelog?month=2026-12&page=2#changelog-diary-heading',
+      })
+      // 无更早月份且未选月份：空数组，页面据此不渲染导航
+      expect(mod.buildDiaryNavLinks({ diaryMonth: null, earlierMonths: [] }, {})).toEqual([])
+      // 页面必须走 buildDiaryNavLinks 构造导航，不在 JSX 里拼 diary 链接
+      expect(read(PAGE)).toContain('buildDiaryNavLinks(diary')
+    })
   })
 
 })

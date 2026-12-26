@@ -1,0 +1,150 @@
+
+ RUN  v5.1.0 /home/hatch/workspace/znwzdh-brief-island-a5-1226
+
+ ❯ apps/web/test/brief-island-a5.test.ts (32 tests | 4 failed) 1257ms
+   ✓ A5 活信息岛：源挂 / 503 降级旧缓存带时间 (4)
+     ✓ HTTP 503 / 502 / 网络异常 / 脏 JSON 时回落旧缓存并保留原缓存时间 189ms
+     ✓ 热榜旧缓存超过 48h 时熔断不复活，绝不冒充今日热榜 43ms
+     ✓ 503 且无旧缓存时返回 unavailable + null，绝不造假数据 1ms
+     ✓ 200 空源时不拿本地旧缓存掩盖，返回 empty + null 17ms
+   ✓ A5 活信息岛：无源不显示、零造假与真实时间戳 (4)
+     ✓ 热榜：空源与 ≥48h stale 源过滤，无热度不编数字，危险 URL 丢弃，内部术语清除 5ms
+     ✓ 追剧更新：空快照且无本地到期追剧时返回 null；有数据时保真实快照时间与历史峰值标注 271ms
+     ✓ 收藏站存活变化：少于 2 次或无状态跳变不造假变化；真实跳变带准确时间 2ms
+     ✓ 场景包今日入口：空/0站过滤、按上海日期确定性轮换、updatedAt 为 null 不编时间 3ms
+   ✓ A5 活信息岛：关闭零请求、可选域与个性化一键关 (4)
+     ✓ enabled=false 时零网络请求、零本地存储读取 14ms
+     ✓ 关闭单个域后该域零请求；关闭本地个性化后零 favorites/watchlist 读取与零存活探测 3ms
+     ✓ 本地个性化开启时过滤 custom_site_ 并将存活探测封顶 MAX_FAVORITE_PROBES 4ms
+     ✓ 脏 prefs / cache JSON 安全回退默认值，不抛异常 1ms
+   ✓ A5 活信息岛：懒加载接入、复用与红线守卫 (4)
+     ✓ 首页仅做 ssr:false 懒加载最小接入，不破坏既有 BriefStripContent / TaskIntelBar / scene-packs 63ms
+     ✓ 数据层复用既有纯函数，零服务端模块 import 34ms
+     ✓ 组件无违禁词、无 raw palette、无 aggregateRating，图片直角且触控高度达标 119ms
+     ✓ feed 503 旧缓存兜底：/feed.xml 与 /videos/feed.xml 均接入 feedLastGood 并带缓存标记 44ms
+   ✓ A5 返修守卫：1) 个性化关剥离本地数据与关后清缓存 (3)
+     ✓ buildCachedSnapshot 在个性化关时剥离 drama.localDue 并门控 favorites-health；仅含 localDue 时整域置空 67ms
+     ✓ 503 回落路径在个性化关时剥离 drama.localDue、门控 favorites-health，且 nextCache 清除本地与已关域缓存 55ms
+     ✓ sanitizeBriefIslandCacheForPrefs 在总开关关时清空全部缓存，关单域/关个性化时清除对应缓存 2ms
+   ✓ A5 返修守卫：2) 四域皆空保留最小关闭入口且关后零请求 (1)
+     ✓ BriefIslandView 在四域皆空时渲染最小入口（含关闭与选域按钮），不返 null 也不造假卡片 17ms
+   ✓ A5 返修守卫：3) 新鲜度门控与场景轮换口径 (3)
+     ✓ hotlist 源 fetchedAt 为 null 或 ≥48h（含 status=ok）一律不显示，缓存同理 2ms
+     ✓ drama 超 7 天源年龄上限剥离公开榜单条目；1~6 天前非今日快照标 isNonToday=true 1ms
+     ✓ favorites-health 超 7 天状态跳变不显示；scenes 徽标即使有 updatedAt 也显轮换口径与非今日标注 16ms
+   ✓ A5 返修守卫：4) 部分失败标降级、probedCount 实数、缓存深校验、rank 正数校验 (5)
+     ✓ 收藏巡检部分失败时标降级（不覆写好缓存），probedCount 仅计成功返回数且含 failedCount 2ms
+     ✓ scenes degraded=error 时结果标 stale + degradedReason 且不覆写此前健康缓存 2ms
+     ✓ parseBriefIslandCache 严格深校验各域结构，拒绝脏形状、负数计数、javascript: URL 与伪造时间戳 3ms
+     ✓ drama rank 正数校验：0 / -1 / NaN / 字符串不排到 #1 前，也不生成热播 #0 等脏标签 3ms
+     ✓ 伪造外层 sourceTimestamp 与 health-history 脏 JSON 均被严格拦下 3ms
+   ❯ A5 返修守卫：5) 保守默认（默认收起、非四域全开、收起零请求与 lint 清洁） (4)
+     × 默认偏好为保守档：收起、关闭本地个性化、非四域全开（hotlist/drama/favorites-health 默认关，仅 scenes 默认开） 87ms
+     × parseBriefIslandPrefs 面对空对象/残缺字段/非法类型一律回落保守默认，不静默打开热榜或本地个性化 78ms
+     × expanded=false 时 loadBriefIslandSnapshot 零网络请求、零本地存储读取，并保留已净化缓存 11ms
+     × BriefIslandView 在默认收起态渲染紧凑控制条（展开/选域/关闭），不展开域卡片且含零请求结构守卫 57ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/web/test/brief-island-a5.test.ts > A5 返修守卫：5) 保守默认（默认收起、非四域全开、收起零请求与 lint 清洁） > 默认偏好为保守档：收起、关闭本地个性化、非四域全开（hotlist/drama/favorites-health 默认关，仅 scenes 默认开）
+AssertionError: expected { enabled: true, expanded: true, …(2) } to deeply equal { Object (enabled, expanded, ...) }
+
+- Expected
++ Received
+
+  {
+    "enabled": true,
+    "enabledDomains": {
+-     "drama": false,
+-     "favorites-health": false,
+-     "hotlist": false,
++     "drama": true,
++     "favorites-health": true,
++     "hotlist": true,
+      "scenes": true,
+    },
+-   "expanded": false,
+-   "localPersonalization": false,
++   "expanded": true,
++   "localPersonalization": true,
+  }
+
+ ❯ apps/web/test/brief-island-a5.test.ts:1151:40
+    1149| describe('A5 返修守卫：5) 保守默认（默认收起、非四域全开、收起零请求与 lint 清洁）', () => {
+    1150|   it('默认偏好为保守档：收起、关闭本地个性化、非四域全开（hotlist/drama/favorites-health 默认关，仅 s…
+    1151|     expect(BRIEF_ISLAND_DEFAULT_PREFS).toEqual({
+       |                                        ^
+    1152|       enabled: true,
+    1153|       expanded: false,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  apps/web/test/brief-island-a5.test.ts > A5 返修守卫：5) 保守默认（默认收起、非四域全开、收起零请求与 lint 清洁） > parseBriefIslandPrefs 面对空对象/残缺字段/非法类型一律回落保守默认，不静默打开热榜或本地个性化
+AssertionError: {}: expected { enabled: true, expanded: true, …(2) } to deeply equal { Object (enabled, expanded, ...) }
+
+- Expected
++ Received
+
+  {
+    "enabled": true,
+    "enabledDomains": {
+-     "drama": false,
+-     "favorites-health": false,
+-     "hotlist": false,
++     "drama": true,
++     "favorites-health": true,
++     "hotlist": true,
+      "scenes": true,
+    },
+-   "expanded": false,
+-   "localPersonalization": false,
++   "expanded": true,
++   "localPersonalization": true,
+  }
+
+ ❯ apps/web/test/brief-island-a5.test.ts:1181:47
+    1179|     }
+    1180|     for (const raw of ['{}', '{"enabledDomains":{}}', '{"expanded":"ye…
+    1181|       expect(parseBriefIslandPrefs(raw), raw).toEqual(expectedConserva…
+       |                                               ^
+    1182|     }
+    1183|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  apps/web/test/brief-island-a5.test.ts > A5 返修守卫：5) 保守默认（默认收起、非四域全开、收起零请求与 lint 清洁） > expanded=false 时 loadBriefIslandSnapshot 零网络请求、零本地存储读取，并保留已净化缓存
+AssertionError: expected "vi.fn()" to be called +0 times, but got 4 times
+ ❯ apps/web/test/brief-island-a5.test.ts:1207:23
+    1205|       now: FIXED_NOW,
+    1206|     })
+    1207|     expect(fetchImpl).toHaveBeenCalledTimes(0)
+       |                       ^
+    1208|     expect(readStorage).toHaveBeenCalledTimes(0)
+    1209|     expect(res.domains.hotlist.status).toBe('disabled')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  apps/web/test/brief-island-a5.test.ts > A5 返修守卫：5) 保守默认（默认收起、非四域全开、收起零请求与 lint 清洁） > BriefIslandView 在默认收起态渲染紧凑控制条（展开/选域/关闭），不展开域卡片且含零请求结构守卫
+AssertionError: expected '' to contain 'data-testid="brief-island-collapsed"'
+
+- Expected
++ Received
+
+- data-testid="brief-island-collapsed"
+
+ ❯ apps/web/test/brief-island-a5.test.ts:1233:18
+    1231|       }),
+    1232|     )
+    1233|     expect(html).toContain('data-testid="brief-island-collapsed"')
+       |                  ^
+    1234|     expect(html).toContain('data-testid="brief-island-expand-toggle"')
+    1235|     expect(html).toContain('aria-expanded="false"')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 28 passed (32)
+   Start at  08:21:34
+   Duration  12.90s (transform 56%, import 31%, tests 12%, worker 1%)
+

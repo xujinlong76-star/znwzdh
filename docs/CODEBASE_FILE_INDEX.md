@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-26T03:47:50.620Z（--check 比对时忽略本行）
+> 生成时间：2026-12-26T06:29:01.953Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 671 | 668 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9869 | 3307 | 6562 |
+| `apps/web-overlay` | 9870 | 3308 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 281 | 281 | 0 |
 | `scripts` | 425 | 425 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12682** | **6014** | **6667** |
+| **合计** | **12683** | **6015** | **6667** |
 
 ## `根级文件`
 
@@ -1970,13 +1970,13 @@
 | `apps/web-overlay/src/app/auth/forgot-password/page.tsx` | 135 |
 | `apps/web-overlay/src/app/auth/layout.tsx` | 31 |
 | `apps/web-overlay/src/app/auth/reset-password/layout.tsx` | 25 |
-| `apps/web-overlay/src/app/auth/reset-password/page.tsx` | 178 |
+| `apps/web-overlay/src/app/auth/reset-password/page.tsx` | 182 |
 | `apps/web-overlay/src/app/auth/signin/layout.tsx` | 30 |
-| `apps/web-overlay/src/app/auth/signin/page.tsx` | 467 |
+| `apps/web-overlay/src/app/auth/signin/page.tsx` | 465 |
 | `apps/web-overlay/src/app/auth/signup/layout.tsx` | 30 |
-| `apps/web-overlay/src/app/auth/signup/page.tsx` | 263 |
+| `apps/web-overlay/src/app/auth/signup/page.tsx` | 261 |
 | `apps/web-overlay/src/app/auth/verify-email/layout.tsx` | 25 |
-| `apps/web-overlay/src/app/auth/verify-email/page.tsx` | 179 |
+| `apps/web-overlay/src/app/auth/verify-email/page.tsx` | 185 |
 | `apps/web-overlay/src/app/brief/[date]/page.tsx` | 184 |
 | `apps/web-overlay/src/app/brief/brief-empty-state.tsx` | 78 |
 | `apps/web-overlay/src/app/brief/brief-resurface.tsx` | 88 |
@@ -3236,6 +3236,7 @@
 | `apps/web-overlay/test/auth-nh-subject-header.test.ts` | 123 |
 | `apps/web-overlay/test/auth-route-forward.test.ts` | 252 |
 | `apps/web-overlay/test/auth-session-endpoint.test.ts` | 85 |
+| `apps/web-overlay/test/auth-ssr-shell-guard.test.ts` | 112 |
 | `apps/web-overlay/test/auth-themes-unified-1218.test.ts` | 156 |
 | `apps/web-overlay/test/auth-title-template.test.ts` | 58 |
 | `apps/web-overlay/test/baidu-auto-push-gate.test.ts` | 57 |

@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest'
 import { SiteDecisionKit } from '../src/components/site-decision-kit'
 import { brokenSiteNotice, isDetailDeadLink } from '../src/lib/dead-link'
 import { siteHealthState } from '../src/lib/site-health'
+import { similarTopicHref } from '../src/lib/similar-helpers'
 import type { SiteDecision } from '../src/lib/site-decision'
 import type { HubSite } from '../src/lib/navhub-api/types'
 
@@ -191,5 +192,20 @@ describe('int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br �
     const precompress = readRepo('scripts/precompress-static.mjs')
     expect(precompress).not.toContain('brotliCompressSync')
     expect(precompress).not.toContain('.br')
+  })
+
+  it('长尾专题对 status=broken 站点不发 /similar/<domain> 死链（先红后绿）', async () => {
+    const types = await import('../src/lib/longtail-topics-types')
+    const fn = (types as Record<string, unknown>).topicSimilarHref as
+      | ((siteId: string, href: string, brokenIds: ReadonlySet<string>, toHref: (u: string) => string | null) => string | null)
+      | undefined
+    expect(typeof fn).toBe('function')
+    const broken = new Set(['nav-1a13a4784907'])
+    expect(fn!('nav-1a13a4784907', 'https://www.photoroom.com/', broken, similarTopicHref)).toBeNull()
+    expect(fn!('nav-913f742a0d26', 'https://www.remove.bg/', broken, similarTopicHref)).toBe('/similar/remove.bg')
+
+    const topicPageSrc = readRepo('apps/web-overlay/src/app/topics/[slug]/page.tsx')
+    expect(topicPageSrc).toContain('topicSimilarHref(')
+    expect(topicPageSrc).toContain('/api/sites?status=broken&limit=1000&view=sitemap')
   })
 })

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { cacheLife, cacheTag } from 'next/cache'
 import { ArrowRight, ExternalLink, HelpCircle, LayoutGrid, Scale, Sparkles } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
@@ -19,8 +20,11 @@ import {
   topicMetaTitle,
   topicPricingLabel,
   topicRegistrationLabel,
+  topicSimilarHref,
 } from '@/lib/longtail-topics-types'
 import { similarTopicHref } from '@/lib/similar-helpers'
+import { hubGet } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { safeHref } from '@/lib/safe-url'
@@ -57,6 +61,22 @@ function pricingBadgeClass(pricing: string) {
   return 'border-border/70 bg-muted/50 text-muted-foreground'
 }
 
+/** 一次缓存拉取全部 broken 站点 ID（slim 视图，上限 1000），供专题卡片抑制 /similar/ 404 死链；失败 fail-open 返回空集。 */
+async function loadBrokenSiteIds(): Promise<string[]> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const rows = await hubGet<Array<{ id?: string }>>(
+    '/api/sites?status=broken&limit=1000&view=sitemap',
+    0,
+    2_000,
+  )
+  if (!Array.isArray(rows)) return []
+  return rows
+    .map((r) => r?.id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+}
+
 export default async function LongtailTopicDetailPage({
   params,
 }: {
@@ -69,6 +89,7 @@ export default async function LongtailTopicDetailPage({
   const resolved = resolveTopicEntries(topic)
   if (resolved.length === 0) notFound()
 
+  const brokenSiteIds = new Set(await loadBrokenSiteIds())
   const related = getRelatedTopics(topic)
   const origin = configuredSiteOrigin()
   const canonical = topicCanonicalPath(topic.slug)
@@ -145,7 +166,7 @@ export default async function LongtailTopicDetailPage({
 
           <ol className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {resolved.map((item, idx) => {
-              const simHref = similarTopicHref(item.site.href)
+              const simHref = topicSimilarHref(item.site.id, item.site.href, brokenSiteIds, similarTopicHref)
               return (
                 <li
                   key={item.site.id}

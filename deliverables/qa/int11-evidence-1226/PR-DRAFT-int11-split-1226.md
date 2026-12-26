@@ -9,7 +9,8 @@
 ## Metadata
 
 - **Source branch**: `feat/int11-split-1226`
-- **Base branch / split base**: `github/main@ca479c8719cf990e0c762f3421f5549592be78c4`（注：2026-12-26 远端 `github/main` 已推进至 `429b06da5f81a144b1011eed96a7497167ca7d5b`，本次补证单未执行 merge/rebase）
+- **Base branch / split base**: 已无冲突合流 `github/main@429b06da5f81a144b1011eed96a7497167ca7d5b`（原拆分基点 `ca479c8719cf990e0c762f3421f5549592be78c4`）
+- **PR 创建入口（本机无 `gh` CLI）**: https://github.com/xujinlong76-star/znwzdh/compare/main...feat/int11-split-1226?expand=1
 - **Commit chain**:
   - `f3bf02b8587f9e6b2ff307203cbbfdb68c11f116` — 21 个纯净增量文件（自 `feat/integration11-1225@b9671f27a` 剥离 PR #1652 历史）
   - `10209fa3881e081e5ef7698e7108e08db57e6868` — 移除静态 `.br` 死产出（回退 `scripts/precompress-static.{mjs,test.ts}`）、补行为级 SSR 守卫 `apps/web-overlay/test/int11-trust-gate-1226.test.ts`、入仓 387 文件丢弃对账清单 `docs/strategy/int11-dropped-files-2026-12-26.md`
@@ -128,7 +129,19 @@
 ### 已知局限与未验证项（诚实披露）
 
 1. **无本机 TCP 回环 / 无 Nginx / 无公网生产抓包**：本 Windows 环境 `127.0.0.1` 与 `[::1]` 客户端连接均 `ETIMEDOUT`，API `br` 与 Web SSR 均通过进程内直驱真实框架钩子实测；公网 `www.58q8.com` 的真实端到端 `content-encoding: br` 须合入部署后 `curl -H "Accept-Encoding: br"` 验收。
-2. **截图采集时的离线 `consoleErrors` 说明**：`page.route()` 中止了第三方 `https://zz.bdstatic.com` 且未响应 Next.js `<Link>` 后台 RSC 预取（`missingLocal`），因此出现 `404` / `net::ERR_FAILED` 控制台消息；但真实页面渲染 `pageErrors: 0`、`hydrationWarnings: 0`。另 `brokenImgs` 中列出的 21 个 `/brand-icons/*` 在 `apps/web/public/` 中均实际存在，系首屏截图前未滚动触发 `loading="lazy"` 懒加载（视觉 QA 实看 `free-bg-remover` 8 个图标全部正常显示，`Gitee` 同分类卡以首字母占位正常兜底）。
+2. **截图 `consoleErrors` / `brokenImgs` 根因复现与修复（2026-12-26 返修）**：
+   - **已复现（`repro` 模式）**：
+     - `3` 个空 `src` `<img>` 均为 `xiaomaomao.min.js` 运行时创建的无 `src` 属性占位节点（`<img class="xm-img-a" alt="小猫猫">`、`<img class="xm-img-b" alt="" aria-hidden="true">`、`.xm-p-head <img alt="">`，`hasSrcAttr: false`，非坏链）；
+     - `/site/synthesia` 与 `/site/gitee` 的 `14` 个 `/brand-icons/*` 均存在于 `apps/web/public/brand-icons/`，系未滚动触发 `loading="lazy"`；
+     - `consoleErrors` 由离线中止 `https://zz.bdstatic.com/linksubmit/push.js`（`net::ERR_FAILED`）、未桥接 `<Link>` 后台 RSC 预取 `404`、及 **真实生产死链** `404 /similar/photoroom.com`（`Photoroom` 为 `broken`）与 `404 /similar/gitee.com`（`Gitee` 为 `broken`）组成。
+   - **已修复（`fixed` 模式实测，`totalApiBridgeCalls: 243`）**：
+     - 代码侧在 `int11` 自有文件 `apps/web-overlay/src/lib/longtail-topics-types.ts` 新增 `topicSimilarHref()`，并在 `apps/web-overlay/src/app/topics/[slug]/page.tsx` 通过单次缓存查询 `loadBrokenSiteIds()`（`/api/sites?status=broken&limit=1000&view=sitemap`）抑制失效站点的 `/similar/<domain>` 死链；
+     - 守卫先红后绿：`apps/web-overlay/test/int11-trust-gate-1226.test.ts` 红灯 `1 failed | 5 passed (6)` → 绿灯 `6 passed (6)`，全量 6 个定向套件从仓库根实跑 **`6 passed (6) / 48 passed (48)`**（`8.89s`），反向变异 `MUTATION_CAUGHT_RED exit=1`；
+     - 最终 16 张 1920/390 截图全量达成 **`brokenImgsWithSrc: 0`、`pageErrors: 0`、`hydrationWarnings: 0`、`overflowX: false`**；`/topics`（1920/390）、`/site/synthesia`（1920/390）、`/topics/free-bg-remover`（390）均 `consoleErrors: 0 / missingLocal: 0`；
+     - `/topics/free-bg-remover @ 1920` 仅因 `next build` 离线构建期 ISR 初始壳烘入 `loadBrokenSiteIds()=[]`，首跳触发后台重验证产生 1 条 `/similar/photoroom.com` 预取 404，第二跳（`390x844`）即已归零；
+     - `/site/gitee` 仍留 1 条 `404 /similar/gitee.com`，发射点位于 `A4` 在途文件 `apps/web-overlay/src/components/site-detail-view.tsx:473,792`（本次严禁越界碰触，交 `A4` 跟进）；
+     - 离线重采将 `https://zz.bdstatic.com/linksubmit/push.js` 记入 `offlineStubbedOrigins`（空 200 JS 桩，不伪称加载外网百度脚本），`abortedExternalOrigins: []`。
+   - **最新 `renderedPayloads`（`local-recompressed` 口径，`node:zlib` `gzip6`/`brQ5`）**：`/` `623,458 / 166,417 / 145,374 B`、`/topics` `121,870 / 19,865 / 13,579 B`、`/topics/free-bg-remover` `137,737 / 21,486 / 15,467 B`、`/site/synthesia` `148,835 / 28,528 / 19,819 B`、`/site/gitee` `153,449 / 28,856 / 20,187 B`、`/sitemap/topics.xml` `1,746 / 377 / 318 B`（当前离线构建 `/sitemap.xml` 为 200B 空壳兜底，原实测 `2,739 B` 留存于 `sitemap-index.xml`）。
 3. **真实库中无 `<3` 条新鲜核验的 `CURATED_TOOL_FACTS` 站点**：当前 6,760 站快照匹配到的 32 个精选站点均 `>=3` 条新鲜核验；`<3` 条「样本不足」分支由行为级 SSR 守卫 `int11-trust-gate-1226.test.ts` 直接覆测通过。
 4. **`main@ca479c871` 既有 3 处 `apps/web` 与 `apps/web-overlay` 跟踪漂移**：`next.config.js`、`src/app/page.tsx`、`src/lib/storage-adapter.ts`（源于 `#1414` 与 `#844`），本 PR 未触碰这 3 个文件；本地构建与 `typecheck:web` 前临时执行 `generate-web-mirror.mjs` 对齐，提交前已还原。
 5. **远端 `github/main` 已推进**：2026-12-26 远端 `main` 位于 `429b06da5`，本拆分基底为 `ca479c871`，正式合并前需按 CI 检查冲突并由主干 regen 作业统一重出 B2 文档生成物三件套。

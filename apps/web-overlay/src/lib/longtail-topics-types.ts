@@ -209,3 +209,18 @@ export function topicItemListJsonLd(
     })),
   }
 }
+
+/**
+ * 专题卡片「同类平替」链接门控：
+ * `/similar/[domain]` 对 target=null 的失效站（status='broken'）返回真 404，
+ * 在此抑制 broken 站点的 `/similar/<domain>` 内链，避免死链与 prefetch 404。
+ */
+export function topicSimilarHref(
+  siteId: string,
+  href: string,
+  brokenSiteIds: ReadonlySet<string>,
+  toSimilarHref: (rawUrl: string) => string | null,
+): string | null {
+  if (brokenSiteIds.has(siteId)) return null
+  return toSimilarHref(href)
+}

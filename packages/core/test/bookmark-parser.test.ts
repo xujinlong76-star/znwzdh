@@ -25,6 +25,12 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     expect(normalizeBookmarkUrl('data:text/html,<script>alert(1)</script>')).toBe('')
     expect(normalizeBookmarkUrl('file:///etc/passwd')).toBe('')
     expect(normalizeBookmarkUrl('vbscript:msgbox(1)')).toBe('')
+
+    // 裸 host:port / localhost:port 不得被 scheme 门误拒（parseSiteUrl 统一口径）
+    expect(normalizeBookmarkUrl('example.com:8080/path')).toBe('https://example.com:8080/path')
+    expect(normalizeBookmarkUrl('localhost:3000/app')).toBe('https://localhost:3000/app')
+    expect(normalizeBookmarkUrl('HTTP://Example.com/A')).toBe('http://example.com/A')
+    expect(normalizeBookmarkUrl('httpx://evil.com/')).toBe('')
   })
 
   it('Netscape Bookmarks HTML：精准解析 Chrome / Edge 导出的层级结构与元数据', () => {

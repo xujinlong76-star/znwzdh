@@ -9,6 +9,8 @@
  * 4. 内联矢量 SVG 生成器：支持直接输出轻量级 SVG 字符串或 Data URI
  */
 
+import { parseSiteUrl } from "./url-host.ts"
+
 // 精选 16 组高质感现代渐变色阶（高色彩饱和度、高辨识度与 WCAG AA 级文字对比度）
 export const PRESET_GRADIENTS = [
   { from: '#6366f1', to: '#a855f7', textColor: '#ffffff' }, // 蓝紫极光
@@ -100,7 +102,8 @@ export function extractFaviconMonogram(title: string, url?: string): string {
   // 若标题提取失败，退避使用域名提取
   if (url) {
     try {
-      const u = new URL(url.startsWith('http') ? url : `https://${url}`)
+      const u = parseSiteUrl(url)
+      if (!u) throw new Error('unparseable site url')
       let host = u.hostname.toLowerCase()
       // 剥离 www.
       if (host.startsWith('www.')) {
@@ -285,7 +288,8 @@ export function resolveSiteIcon(
 
   try {
     const rawUrl = url.trim()
-    const parsed = new URL(rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`)
+    const parsed = parseSiteUrl(rawUrl)
+    if (!parsed) return ''
     let hostname = parsed.hostname.toLowerCase()
 
     // 剥离 www. 前缀

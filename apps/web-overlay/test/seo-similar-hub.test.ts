@@ -54,4 +54,16 @@ describe('/similar 平替枢纽页收录口径', () => {
     // 锚文本用任务词，不用泛词
     expect(page).not.toMatch(/label: '(点击|更多|查看|详情)'/)
   })
+
+  it('/similar 恰一个 h1：SSR h1 为唯一，Hero 降 h2；[domain] 仍靠 Hero h1', () => {
+    // 2026-12-27 公网复测双 h1：SSR header h1 + Hero h1 叠加。
+    expect((page.match(/<h1[\s>]/g) ?? []).length).toBe(1)
+    expect(page).toContain('<SimilarHubClient headingAs="h2" />')
+    const client = read('../src/components/similar-hub-client.tsx')
+    expect(client).toContain("headingAs = 'h1'")
+    expect(client).toContain('<HeadingTag')
+    // /similar/[domain] 无 SSR h1，不得传 headingAs="h2" 丢掉唯一 h1
+    const domain = read('../src/app/similar/[domain]/page.tsx')
+    expect(domain).not.toContain('headingAs')
+  })
 })

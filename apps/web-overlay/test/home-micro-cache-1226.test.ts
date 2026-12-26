@@ -249,6 +249,34 @@ describe('CSP hash 档策略与防降级（先红后绿）', () => {
     expect(hardRes).toMatchObject({ kind: 'unavailable', reason: 'partial-script-unavailable' })
     expect(mc.peekHomeMicroCache().circuitOpen).toBe(true)
   })
+
+  it('flight 载荷内嵌根布局延迟脚本（dev-sw-cache-cleanup / baidu-auto-push）按命中动态实算 sha256 放行', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    const { DEV_SW_CACHE_CLEANUP_SCRIPT } = await import('../src/lib/dev-sw-cleanup-script')
+    const { BAIDU_AUTO_PUSH_SCRIPT } = await import('../src/lib/baidu-auto-push')
+    const devSwHash = await mc.sha256ScriptHash(DEV_SW_CACHE_CLEANUP_SCRIPT)
+    const baiduHash = await mc.sha256ScriptHash(BAIDU_AUTO_PUSH_SCRIPT)
+    const forgedHash = await mc.sha256ScriptHash('alert(1)')
+
+    // 未出现时不额外加入
+    const plain = await mc.inspectHomeHtml(makeValidHtml())
+    expect(plain.hashes).not.toContain(devSwHash)
+    expect(plain.hashes).not.toContain(baiduHash)
+
+    // 真实 Next 16 flight 载荷（JSON 内联形态 + RSC T-chunk 原始文本形态）命中时动态加入，伪造文本不加入
+    const flightInline = `self.__next_f.push(${JSON.stringify([1, JSON.stringify({ id: 'dev-sw-cache-cleanup', dangerouslySetInnerHTML: { __html: DEV_SW_CACHE_CLEANUP_SCRIPT } })])})`
+    const flightRaw = `self.__next_f.push(${JSON.stringify([1, `2:T34e,${BAIDU_AUTO_PUSH_SCRIPT}`])})`
+    const flightForged = `self.__next_f.push(${JSON.stringify([1, JSON.stringify({ id: 'evil', dangerouslySetInnerHTML: { __html: 'alert(1)' } })])})`
+    const withDeferred = await mc.inspectHomeHtml(
+      makeValidHtml({
+        extraScripts: `<script>${flightInline}</script><script>${flightRaw}</script><script>${flightForged}</script>`,
+      }),
+    )
+    expect(withDeferred.cacheable).toBe(true)
+    expect(withDeferred.hashes).toContain(devSwHash)
+    expect(withDeferred.hashes).toContain(baiduHash)
+    expect(withDeferred.hashes).not.toContain(forgedHash)
+  })
 })
 
 describe('串用户与个性化零串 + 分面机器人参数隔离（先红后绿）', () => {

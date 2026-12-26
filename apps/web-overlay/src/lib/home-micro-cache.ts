@@ -25,6 +25,8 @@
 import { buildCspHeaderValue, resolveCspMode, type CspMode } from './csp-policy'
 import { PREPAINT_SCRIPT_HASHES } from './csp-script-hashes'
 import { HOME_DEGRADED_CATALOG_MESSAGE } from './degrade'
+import { BAIDU_AUTO_PUSH_SCRIPT } from './baidu-auto-push'
+import { DEV_SW_CACHE_CLEANUP_SCRIPT } from './dev-sw-cleanup-script'
 
 export const HOME_MICRO_CACHE_TTL_MS = 15_000
 export const HOME_MICRO_CACHE_MAX_BYTES = 2_000_000
@@ -375,6 +377,28 @@ function isValidFlightPayloadTuple(rawJson: string): boolean {
   }
 }
 
+const DEFERRED_LAYOUT_SCRIPTS: readonly string[] = [
+  DEV_SW_CACHE_CLEANUP_SCRIPT,
+  BAIDU_AUTO_PUSH_SCRIPT,
+]
+
+function extractNextFlightDataText(body: string): string | null {
+  const trimmed = body.trim()
+  if (!trimmed || /<script/i.test(trimmed)) return null
+  const single = NEXT_FLIGHT_SINGLE_RE.exec(trimmed)
+  if (!single) return null
+  const rawJson = single[1] ?? single[2]
+  if (rawJson === undefined) return null
+  try {
+    const parsed = JSON.parse(rawJson) as unknown
+    if (!Array.isArray(parsed) || parsed.length !== 2) return null
+    if (parsed[0] !== 1 || typeof parsed[1] !== 'string') return null
+    return parsed[1]
+  } catch {
+    return null
+  }
+}
+
 /**
  * 严格校验 Next.js 16 `__next_f` 流式载荷 push（拒绝尾随语句、非 JSON 参数与未知元组类型）：
  * 仅允许 Next.js `use-flight-response.js` / `stream-ops.node.js` 实产的
@@ -531,6 +555,7 @@ export async function inspectHomeHtml(
   const manifestSet = new Set(validateScriptHashManifest(manifest) ? manifest.map((h) => h.trim()) : [])
   const hashFn = options.hashFn ?? sha256ScriptHash
   const hashSet = new Set<string>()
+  const flightChunks: string[] = []
   let unknownScriptCount = 0
   let noncePresent = false
   let hashFailed = false
@@ -568,6 +593,28 @@ export async function inspectHomeHtml(
     // 数据块（application/ld+json）不受 script-src 控制，不占 CSP 头体积
     if (lowerType !== 'application/ld+json') {
       hashSet.add(hash)
+      const flightText = extractNextFlightDataText(script.body)
+      if (flightText !== null) flightChunks.push(flightText)
+    }
+  }
+  // Next.js `<Script strategy="afterInteractive"|"lazyOnload">` 的内联脚本不在初始 SSR `<script>`
+  // 标签中，而在客户端水合时从 `__next_f` flight 载荷动态插入 DOM。拼接全部已校验 `[1, string]`
+  // flight 分片后匹配（防跨分片截断），仅对真实出现的根布局静态常量脚本实时计算 sha256 放行（零静态抄 hash）。
+  if (flightChunks.length > 0) {
+    const allFlightText = flightChunks.join('')
+    for (const deferred of DEFERRED_LAYOUT_SCRIPTS) {
+      if (allFlightText.includes(deferred) || allFlightText.includes(JSON.stringify(deferred))) {
+        try {
+          const deferredHash = (await hashFn(deferred)).trim()
+          if (SCRIPT_HASH_TOKEN_RE.test(deferredHash)) {
+            hashSet.add(deferredHash)
+          } else {
+            partialHashInvalid = true
+          }
+        } catch {
+          hashFailed = true
+        }
+      }
     }
   }
   if (hashFailed) signals.push('hash-failed')

@@ -25,6 +25,27 @@ export const SITEMAP_DEADLINE_MS = 18_000
 export const SITEMAP_REQUEST_RESERVE_MS = 500
 
 /**
+ * last-good 宽限（S1，2026-12-26）：已有新鲜快照时，生成等待上限从
+ * 19s 收紧到 1.5s，超时先回旧清单 200，生成在后台继续并回填快照；
+ * 爬虫不再为整份重建同步等满。无快照/快照超龄不宽限，行为与现状一致。
+ */
+export const SITEMAP_LAST_GOOD_GRACE_MS = 1_500
+
+/** 快照新鲜窗口：1h 内算新鲜可宽限；超龄等新鲜生成（失败仍回旧快照）。 */
+export const SITEMAP_LAST_GOOD_FRESH_MS = 3_600_000
+
+/**
+ * 本次请求等生成的时限：无快照（null）或超龄 → deadline+1s（19s，
+ * 现状不变）；新鲜快照（age <= 1h）→ 1.5s 宽限。
+ */
+export function sitemapGraceMs(ageMs: number | null): number {
+  if (ageMs === null || ageMs > SITEMAP_LAST_GOOD_FRESH_MS) {
+    return SITEMAP_DEADLINE_MS + 1_000
+  }
+  return SITEMAP_LAST_GOOD_GRACE_MS
+}
+
+/**
  * 本次请求可用的超时：剩余预算减预留，耗尽返回 0。
  * 返回 0 时调用方必须放弃发请求（hubGet 传 0 是「关闭超时」，绝不能把 0 透传）。
  */
@@ -64,14 +85,20 @@ export async function raceSitemapDeadline<T>(
  * 空清单不入存：构建期静态占位/异常空结果绝不覆盖已有好快照。
  */
 export function createLastGoodStore<T extends readonly unknown[]>() {
-  const snapshots = new Map<string, T>()
+  const snapshots = new Map<string, { entries: T; savedAt: number }>()
   return {
     get(origin: string): T | null {
-      return snapshots.get(origin) ?? null
+      return snapshots.get(origin)?.entries ?? null
     },
-    set(origin: string, entries: T): void {
+    /** 带年龄取快照（宽限判定用）；无快照返回 null。 */
+    getWithAge(origin: string, now: number = Date.now()): { entries: T; ageMs: number } | null {
+      const snapshot = snapshots.get(origin)
+      if (!snapshot) return null
+      return { entries: snapshot.entries, ageMs: now - snapshot.savedAt }
+    },
+    set(origin: string, entries: T, now: number = Date.now()): void {
       if (entries.length === 0) return
-      snapshots.set(origin, entries)
+      snapshots.set(origin, { entries, savedAt: now })
     },
   }
 }

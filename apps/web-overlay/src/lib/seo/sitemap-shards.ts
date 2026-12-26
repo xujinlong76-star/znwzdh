@@ -104,9 +104,32 @@ function chunkGroup(group: ShardGroup): ShardGroup[] {
   return out
 }
 
-/** 族组 → 子片清单：空族不产片，每片 ≤MAX，片内 URL 字典序稳定。 */
+/**
+ * 族组 → 子片清单：空族不产片，每片 ≤MAX，片内 URL 字典序稳定，
+ * 片名全局唯一。分桶后缀 {name}-{n} 可能撞上另一族的基名（如根 ai
+ * 超限分桶产 sites-ai-1，与根 ai-1 的 sites-ai-1 撞名）：index 会
+ * 输出重复 loc，子片路由按名 find 首个匹配，第二片整片静默不可达。
+ * 故基名先全部保留，分桶产名撞基名/已用名时确定性追加 -x{n} 改名
+ * （跳过已被基名占用的 -x{n}）；重复基名同理改名。无撞名时命名不变。
+ */
 export function assembleShards(groups: ShardGroup[]): ShardGroup[] {
-  return groups.filter((g) => g.entries.length > 0).flatMap(chunkGroup)
+  const nonEmpty = groups.filter((g) => g.entries.length > 0)
+  const reserved = new Set(nonEmpty.map((g) => g.name))
+  const used = new Set<string>()
+  const out: ShardGroup[] = []
+  for (const group of nonEmpty) {
+    for (const shard of chunkGroup(group)) {
+      let name = shard.name
+      if (used.has(name) || (name !== group.name && reserved.has(name))) {
+        let n = 2
+        while (used.has(`${name}-x${n}`) || reserved.has(`${name}-x${n}`)) n += 1
+        name = `${name}-x${n}`
+      }
+      used.add(name)
+      out.push({ name, entries: shard.entries })
+    }
+  }
+  return out
 }
 
 /** 片级 lastmod=片内真实最大值；全无真实日期返回 null（省略，绝不造假）。 */

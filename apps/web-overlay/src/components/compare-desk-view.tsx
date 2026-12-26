@@ -176,10 +176,16 @@ function BrokenAlternativesBanner({ site }: { site: CompareDeskSite }) {
                     'inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium',
                     alt.reachabilityVerified
                       ? 'border-success/30 bg-success/10 text-success-foreground'
-                      : 'border-border/70 bg-muted/60 text-muted-foreground',
+                      : !alt.statusVerified
+                        ? 'border-pinned/30 bg-pinned/10 text-pinned-foreground'
+                        : 'border-border/70 bg-muted/60 text-muted-foreground',
                   )}
                 >
-                  {alt.reachabilityVerified ? '近 7 天可达' : '存活待核实'}
+                  {alt.reachabilityVerified
+                    ? '近 7 天可达'
+                    : !alt.statusVerified
+                      ? '种子候选 · 待核验'
+                      : '存活待核实'}
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground break-words">

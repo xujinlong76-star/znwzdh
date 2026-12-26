@@ -122,6 +122,8 @@ export interface CompareDeskAlternative {
   detailPath: string
   matchSource: '平替关系' | '同分类推荐' | '共享标签推荐'
   note: string | null
+  /** 候选是否具已知 active 状态（种子快照缺失 status 时为 false，禁止误称「未失效」） */
+  statusVerified: boolean
   /** 是否在 7 天新鲜窗内实测 active + accessible */
   reachabilityVerified: boolean
 }
@@ -528,6 +530,7 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
       detailPath: siteDetailPath({ id: targetId, slug }),
       matchSource: '平替关系',
       note: rel.note ?? null,
+      statusVerified: rel.site?.status === 'active',
       reachabilityVerified: hasUsableCarryoverTarget(rel.site ? [rel.site] : [], nowMs),
     })
     if (out.length >= MAX_ALTERNATIVES_SHOWN) return out
@@ -545,6 +548,7 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
         detailPath: siteDetailPath({ id: candidate.id, slug: candidate.slug }),
         matchSource,
         note: candidate.status ? null : '种子快照候选，未实时核验存活',
+        statusVerified: candidate.status === 'active',
         reachabilityVerified: candidate.status === 'active' && hasUsableCarryoverTarget([candidate], nowMs),
       })
       if (out.length >= MAX_ALTERNATIVES_SHOWN) return true
@@ -621,15 +625,20 @@ function buildBrokenNotice(
   }
   const sources = [...new Set(alternatives.map((a) => a.matchSource))].join('、')
   const verifiedCount = alternatives.filter((a) => a.reachabilityVerified).length
+  const unverifiedStatusCount = alternatives.filter((a) => !a.statusVerified).length
   const reachNote =
     verifiedCount > 0
       ? `其中 ${verifiedCount} 个平替在近 7 天内巡检可访问`
       : '所列平替暂缺近 7 天可达记录，请自行核实当前状态'
+  const candidatePhrase =
+    unverifiedStatusCount > 0
+      ? `匹配 ${alternatives.length} 个候选（含 ${unverifiedStatusCount} 个种子快照候选，未实时核验存活/失效状态；${reachNote}）`
+      : `匹配 ${alternatives.length} 个未失效候选（${reachNote}）`
   return {
     isBroken: true,
     headline: `${site.title} 已失效，已自动给出平替`,
     reason,
-    explanation: `触发原因：${reason}。已自动从站内「${sources}」匹配 ${alternatives.length} 个未失效候选（${reachNote}）。`,
+    explanation: `触发原因：${reason}。已自动从站内「${sources}」${candidatePhrase}。`,
     alternatives: [...alternatives],
     waybackUrl,
   }

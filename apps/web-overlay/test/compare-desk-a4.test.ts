@@ -689,7 +689,7 @@ describe('A4 返修项：证据时间归属、种子回退降级与不伪造 sta
     expect(view).toContain('hubDegraded')
   })
 
-  it('种子回退下未标注 status 的候选仍可供失效站作平替并注明未实时核验', () => {
+  it('种子回退下未标注 status 的候选仍可供失效站作平替并措辞降级（真测无 status 路径）', () => {
     const item = buildCompareDeskSite(
       bareSite({
         site: {
@@ -707,7 +707,6 @@ describe('A4 返修项：证据时间归属、种子回退降级与不伪造 sta
             url: 'https://seed-alt.example',
             tags: ['AI'],
             categoryId: 'cat-ai',
-            status: 'active',
           },
         ],
       }),
@@ -716,6 +715,18 @@ describe('A4 返修项：证据时间归属、种子回退降级与不伪造 sta
     expect(item.brokenNotice.isBroken).toBe(true)
     expect(item.brokenNotice.alternatives.map((a) => a.id)).toEqual(['seed-alt'])
     expect(item.brokenNotice.alternatives[0]?.reachabilityVerified).toBe(false)
+    expect(item.brokenNotice.alternatives[0]?.note).toContain('未实时核验')
+    expect(item.brokenNotice.explanation).not.toContain('未失效候选')
+    expect(item.brokenNotice.explanation).toContain('种子快照候选')
+    expect(item.brokenNotice.explanation).toContain('未实时核验')
+    const view = stripComments(overlaySource('src/components/compare-desk-view.tsx'))
+    expect(view).toContain('种子候选 · 待核验')
+  })
+
+  it('hubGetProbe 显式传 timeoutMs 恢复有界等待', () => {
+    const loader = stripComments(overlaySource('src/lib/server/compare-desk-loader.ts'))
+    expect(loader).toContain('COMPARE_DESK_HUB_PROBE_TIMEOUT_MS')
+    expect(loader).toContain('hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60, COMPARE_DESK_HUB_PROBE_TIMEOUT_MS)')
   })
 })
 
@@ -734,8 +745,12 @@ describe('A4 返修项：轻量 ref 工具拆包 + metrics.json 剔除 node 版�
     expect(lazy).not.toContain("from '@/lib/compare-desk'")
   })
 
-  it('docs/metrics.json 保持主干 Node 24 基线，不含本地 v26 版本 churn', () => {
-    const metrics = JSON.parse(readFileSync(resolve(REPO_ROOT, 'docs/metrics.json'), 'utf8')) as { node?: string }
+  it('docs/metrics.json 对齐 compare-desk-refs.ts 新文件计数且保留 Node 24 基线', () => {
+    const metrics = JSON.parse(readFileSync(resolve(REPO_ROOT, 'docs/metrics.json'), 'utf8')) as {
+      node?: string
+      source?: Record<string, { files?: number; lines?: number }>
+    }
     expect(metrics.node).toBe('v24.24.0')
+    expect(metrics.source?.['apps/web-overlay/src']?.files).toBe(1345)
   })
 })

@@ -143,8 +143,10 @@ function categoryTitleFromList(categories: HubCategory[] | null, categoryId: str
   return found ? categoryDisplayName(found, categories) : null
 }
 
+export const COMPARE_DESK_HUB_PROBE_TIMEOUT_MS = 10_000
+
 async function resolveOneSite(ref: string, categories: HubCategory[] | null): Promise<CompareDeskRawSite | null> {
-  const probe = await hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60)
+  const probe = await hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60, COMPARE_DESK_HUB_PROBE_TIMEOUT_MS)
   if (probe.status === 'ok' && probe.data.id) {
     const hubSite = probe.data
     const [decision, relations, similar, catRes] = await Promise.all([

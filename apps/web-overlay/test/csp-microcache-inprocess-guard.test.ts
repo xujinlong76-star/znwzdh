@@ -131,7 +131,7 @@ function sha256Base64(body: string): string {
 }
 
 function auditInlineScripts(html: string, scriptSrc: string) {
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
   let m: RegExpExecArray | null
   let totalInline = 0
   let ldJsonCount = 0

@@ -29,6 +29,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useActionAbortSignal } from '@/lib/use-abort-signal'
 import Link from 'next/link'
 import { getApiToken, hubUrl } from '@/lib/navhub-api/core'
+import { copyText } from '@/lib/clipboard'
+import { buildCompareShareHref, buildCompareShortlistMarkdown } from '@/lib/compare-shortlist'
 import { safeHref } from '@/lib/safe-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { Button } from '@/components/ui/button'
@@ -242,6 +244,7 @@ export function CompareView({
   const [basisKeys, setBasisKeys] = useState<CompareDimensionKey[]>(['pricing', 'maintenance'])
   const [conclusionError, setConclusionError] = useState<string | null>(null)
   const [savedNotes, setSavedNotes] = useState<SavedCompareNote[]>([])
+  const [shortlistMessage, setShortlistMessage] = useState<string | null>(null)
 
   useEffect(() => {
     setSavedNotes(readCompareNotes())
@@ -323,6 +326,43 @@ export function CompareView({
     }
     setConclusionError(null)
     setSavedNotes(result.notes)
+  }
+
+  // 候选清单导出与分享：复制 Markdown / 下载 .md / 复制分享链接。
+  // 成功与否都如实回显（剪贴板走 copyText 的真实结果，不假报已复制）。
+  const shortlistMarkdown = () =>
+    items ? buildCompareShortlistMarkdown(items, { origin: window.location.origin }) : null
+
+  const handleCopyShortlist = async () => {
+    const markdown = shortlistMarkdown()
+    if (!markdown) return
+    const result = await copyText(markdown)
+    setShortlistMessage(result.ok ? 'Markdown 候选清单已复制，可粘贴到文档或聊天里。' : `复制失败：${result.reason}。可以改用「下载 .md」。`)
+  }
+
+  const handleDownloadShortlist = () => {
+    const markdown = shortlistMarkdown()
+    if (!markdown) return
+    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = '58q8-compare-shortlist.md'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
+    setShortlistMessage('候选清单已下载为 58q8-compare-shortlist.md。')
+  }
+
+  const handleCopyShareLink = async () => {
+    if (!items) return
+    const href = buildCompareShareHref(
+      items.map((item) => item.siteId),
+      window.location.origin,
+    )
+    const result = await copyText(href)
+    setShortlistMessage(result.ok ? '分享链接已复制，打开即可还原这次对比（不用登录）。' : `复制失败：${result.reason}。链接是 ${href}`)
   }
 
   // 删除一条已保存的对比结论笔记
@@ -692,6 +732,32 @@ export function CompareView({
 
   return (
     <div className="space-y-6">
+      {/* 候选清单导出与分享：对比结果可带走（Markdown/下载/分享链接），免登录 */}
+      <section aria-labelledby="compare-shortlist-heading" className="rounded-xl border border-border/70 bg-card p-4 space-y-3">
+        <h2 id="compare-shortlist-heading" className="text-sm font-bold text-foreground">
+          把这次对比带走
+        </h2>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          复制或下载 Markdown 候选清单（含详情链接、真实字段与核验/巡检日期），或复制分享链接发给同事，打开即可还原这次对比，不用登录。
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" className="min-h-11 text-xs" onClick={() => void handleCopyShortlist()}>
+            复制 Markdown 清单
+          </Button>
+          <Button size="sm" variant="outline" className="min-h-11 text-xs" onClick={handleDownloadShortlist}>
+            下载 .md
+          </Button>
+          <Button size="sm" variant="outline" className="min-h-11 text-xs" onClick={() => void handleCopyShareLink()}>
+            复制分享链接
+          </Button>
+        </div>
+        {shortlistMessage ? (
+          <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+            {shortlistMessage}
+          </p>
+        ) : null}
+      </section>
+
       {/* 并排对照：每站一张卡；桌面端 2–4 列并排（4 列只在 xl 展开），移动端卡片堆叠 */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         {items.map((item) => (

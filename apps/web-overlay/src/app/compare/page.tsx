@@ -24,6 +24,7 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { parseCompareSiteIds, validateCompareSiteIds, type CompareMode } from '@/lib/compare'
+import { decodeCompareShareParam } from '@/lib/compare-shortlist'
 import { CompareTray } from '@/components/compare-tray'
 
 const CompareView = dynamic(
@@ -56,8 +57,18 @@ function CompareHeader() {
 
 function ComparePageBody() {
   const searchParams = useSearchParams()
-  const siteIds = parseCompareSiteIds(searchParams.get('siteIds'))
-  const validated = validateCompareSiteIds(siteIds)
+  // 分享链接走 ?list=v1.<编码>（打开还原对比）；损坏/超限诚实报错，
+  // 重复/空白清洗带 warnings 明示。旧 ?siteIds= 链接继续兼容。
+  const listParam = searchParams.get('list')
+  const decodedShare = listParam !== null ? decodeCompareShareParam(listParam) : null
+  const siteIds = decodedShare?.ok
+    ? decodedShare.siteIds
+    : parseCompareSiteIds(searchParams.get('siteIds'))
+  const validated =
+    decodedShare && !decodedShare.ok
+      ? { ok: false as const, error: decodedShare.error }
+      : validateCompareSiteIds(siteIds)
+  const shareWarnings = decodedShare?.ok ? decodedShare.warnings : []
   // U-7：模式由接口决定（全部在本人收藏 → favorites），取数后回传；
   // 快照面板与登录引导按模式二选一渲染。
   const [mode, setMode] = useState<CompareMode | null>(null)
@@ -104,6 +115,16 @@ function ComparePageBody() {
     <Container as="main" id="main-content">
       <div className="py-6 sm:py-10 max-w-6xl mx-auto space-y-6">
         <CompareHeader />
+
+        {shareWarnings.length > 0 ? (
+          <div role="status" className="rounded-xl border border-border/70 bg-card p-4 space-y-1">
+            {shareWarnings.map((warning) => (
+              <p key={warning} className="text-xs leading-relaxed text-muted-foreground">
+                {warning}
+              </p>
+            ))}
+          </div>
+        ) : null}
 
         <CompareView siteIds={validated.siteIds} onModeChange={setMode} />
         {mode === 'favorites' ? (

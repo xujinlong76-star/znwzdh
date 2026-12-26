@@ -39,8 +39,9 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
  */
 
 /**
- * searchableSites 与 initialSites 都只需要六字段：filterSitesByQuery 读
- * title/url/description/tags，卡片渲染读 id/title/description/url/iconKey。
+ * searchableSites 与 initialSites 都只需要七字段：filterSitesByQuery 读
+ * title/url/description/tags，卡片渲染读 id/slug/title/description/url/iconKey
+ *（slug 供 siteDetailPath 构造 slug 化详情链，缺了只能回落 id）。
  * 整份 HubSite（relations/actions/liveMetrics/health/facets…）序列化进 RSC
  * flight 是 sites.html 4.6MB 的主因；当前页 60 条 initialSites 此前仍全量
  * 下发（2026-12-24 实测线上 /sites 2.40MB、facets 字面量 60 处），一并投影。
@@ -51,6 +52,7 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 function projectSearchableSites(all: HubSite[]): SearchableSite[] {
   return all.map((site) => ({
     id: site.id,
+    slug: site.slug,
     title: site.title,
     url: site.url,
     description: site.description,

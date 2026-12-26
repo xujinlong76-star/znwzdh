@@ -52,7 +52,8 @@ describe("feed 路由接线守卫", () => {
 
   it("成功即存快照，失败先回旧版、无快照才 503", () => {
     expect(src).toContain("feedLastGood.set(origin, xml)");
-    const catchAt = src.indexOf("} catch {", src.indexOf("buildFeedXml(origin)"));
+    // 2026-12-26 F1：catch 改为带 err 以打降级结构化日志，断言随新形态改写
+    const catchAt = src.indexOf("} catch (err) {", src.indexOf("buildFeedXml(origin)"));
     const staleAt = src.indexOf("feedLastGood.get(origin)");
     const unavailableAt = src.indexOf("feed temporarily unavailable");
     expect(catchAt).toBeGreaterThanOrEqual(0);

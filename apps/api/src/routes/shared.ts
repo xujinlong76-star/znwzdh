@@ -368,6 +368,30 @@ export function siteVisibleToCaller(
   return canSeeUnpublishedSites(ctx, req);
 }
 
+/** 取可见站点：未公开站点仅对有权限者可见，否则返回 null（自 routes/sites.ts 抽出，棘轮治理）。 */
+export async function findVisibleSite(ctx: AppContext, req: unknown, id: string) {
+  const site = await ctx.repo.getSite(id);
+  if (!site) return null;
+  if (!isPubliclyVisibleSite(site) && !canSeeUnpublishedSites(ctx, req as never)) {
+    return null;
+  }
+  return site;
+}
+
+/**
+ * status 查询白名单：与 core 的 SiteStatus 取值保持一致（自 routes/sites.ts 抽出，棘轮治理）。
+ * 此前 `status: q.status as never` 把任意字符串直接透进仓储过滤条件——既无意义
+ * 也绕过了类型约束，这里收敛为「命中白名单才生效，否则视为不过滤」。
+ */
+const SITE_STATUS_FILTERS = ["active", "pending", "broken", "archived"] as const;
+export function parseStatusFilter(
+  v: unknown,
+): (typeof SITE_STATUS_FILTERS)[number] | undefined {
+  return typeof v === "string" && (SITE_STATUS_FILTERS as readonly string[]).includes(v)
+    ? (v as (typeof SITE_STATUS_FILTERS)[number])
+    : undefined;
+}
+
 /**
  * 安全解码 URL 参数：解码失败返回原文。
  * @param raw 原始参数

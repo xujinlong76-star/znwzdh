@@ -1,0 +1,216 @@
+# CSP 微缓存真栈四旅程补证（手动入口，仅 workflow_dispatch，避免占用日常 PR 额度）。
+#
+# 背景：Windows 宿主 127.0.0.1 / ::1 监听建连 ETIMEDOUT，无 WSL 发行版/Docker/gh，
+# 无法在本地完成真栈 HTTP 四旅程、真实 HTML 载荷与 1920/390 生产构建首页截图。
+# 本工作流在 ubuntu-latest 真回环 Linux runner 上跑完整 API + next build/start：
+#   Phase A（健康中枢）：匿名 MISS→HIT + query 合并 + HEAD 空体 + Cookie/Auth/敏感 query 旁路 +
+#                        伪造头剥离 + 真实 payload(identity/gzip/br/cspBytes) + 1920/390 截图；
+#   Phase B（中枢不可达）：降级页绝不入缓存（连续两次 BYPASS-degraded-* / low-volume 等）；
+#   Phase C（CSP 超 8192B 触发 unavailable）：熔断 circuit=open + 短路 BYPASS-circuit-open 零双渲染。
+# 全部日志、JSON 报告、内联脚本未命中前缀与截图经 upload-artifact 保留（if: always()）。
+name: csp-microcache-live-verify
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: csp-microcache-live-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+
+jobs:
+  live-verify:
+    name: CSP 微缓存真栈四旅程与截图补证
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Rebuild apps/web mirror & fixtures
+        run: |
+          node scripts/vendor-web.mjs
+          node scripts/ensure-cat-media.mjs
+
+      - name: Install Playwright Chromium & system deps
+        run: |
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }
+
+      - name: Generate ephemeral AUTH_SECRET
+        run: node -e "console.log('AUTH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
+
+      - name: Build web application (production)
+        run: pnpm --filter navsphere build
+        env:
+          NODE_ENV: production
+          NAVHUB_E2E_PROD: '1'
+          NAVHUB_SITE_URL: http://127.0.0.1:3000
+
+      - name: Run 4-journey live-stack probes and capture 1920/390 screenshots
+        run: |
+          set -uo pipefail
+          EVIDENCE_DIR="$RUNNER_TEMP/csp-evidence"
+          mkdir -p "$EVIDENCE_DIR/screenshots"
+          DB_PATH="$EVIDENCE_DIR/navhub-csp.db"
+          API_PID=""
+          WEB_PID=""
+          stop_pid() {
+            local pid="$1"
+            if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+              kill "$pid" 2>/dev/null || true
+              for _ in $(seq 1 20); do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 0.25
+              done
+              kill -9 "$pid" 2>/dev/null || true
+            fi
+          }
+          cleanup() {
+            stop_pid "$WEB_PID"
+            stop_pid "$API_PID"
+          }
+          trap cleanup EXIT
+
+          wait_http() {
+            local url="$1"
+            local label="$2"
+            for _ in $(seq 1 120); do
+              if curl -sS -o /dev/null -m 3 "$url" 2>/dev/null; then
+                echo "[ready] $label ($url)"
+                return 0
+              fi
+              sleep 0.5
+            done
+            echo "[timeout] $label ($url)"
+            return 1
+          }
+
+          # 1) 种子库（必须在仓库根 CWD 运行）
+          if ! NAVHUB_SQLITE_PATH="$DB_PATH" pnpm seed > "$EVIDENCE_DIR/seed.log" 2>&1; then
+            echo "SEED_FAILED"
+            tail -n 40 "$EVIDENCE_DIR/seed.log"
+            exit 1
+          fi
+          echo "SEED_EXIT=0"
+
+          # 2) Phase A：健康中枢 + 匿名 MISS→HIT + Cookie/Auth/敏感 query 旁路 + 真实载荷 + 1920/390 截图
+          (
+            cd apps/api
+            PORT=8787 NAVHUB_SQLITE_PATH="$DB_PATH" NAVHUB_EMBEDDING_CACHE="$EVIDENCE_DIR/models" \
+              node src/main.ts > "$EVIDENCE_DIR/api-phase-a.log" 2>&1
+          ) &
+          API_PID=$!
+          wait_http "http://127.0.0.1:8787/api/health" "api" || exit 1
+
+          (
+            cd apps/web
+            NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+              NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+              node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 \
+              > "$EVIDENCE_DIR/web-phase-a.log" 2>&1
+          ) &
+          WEB_PID=$!
+          wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-a" || exit 1
+
+          set +e
+          node scripts/probe-home-microcache.mjs \
+            --base-url http://127.0.0.1:3000 \
+            --dump-headers \
+            --payload-hits 10 \
+            --screenshot-dir "$EVIDENCE_DIR/screenshots" \
+            --out "$EVIDENCE_DIR/phase-a-healthy-and-bypass.json" \
+            --json > "$EVIDENCE_DIR/phase-a-stdout.json" 2> "$EVIDENCE_DIR/phase-a-stderr.log"
+          PHASE_A_EXIT=$?
+          echo "PHASE_A_EXIT=$PHASE_A_EXIT"
+
+          # 3) Phase B（保持健康中枢在线）：注入超 8192B report-uri，使健康 HTML 通过 inspectHomeHtml 后在 buildEntry 触发真实 csp-too-large unavailable 熔断
+          stop_pid "$WEB_PID"; WEB_PID=""
+          LONG_REPORT_URI="$(node -e "process.stdout.write('https://csp.example.invalid/' + 'r'.repeat(8500))")"
+          (
+            cd apps/web
+            NODE_OPTIONS="--max-http-header-size=32768" \
+              NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+              NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+              NAVHUB_CSP_REPORT_URI="$LONG_REPORT_URI" \
+              node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 \
+              > "$EVIDENCE_DIR/web-phase-b-unavailable.log" 2>&1
+          ) &
+          WEB_PID=$!
+          if wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-b-unavailable"; then
+            NODE_OPTIONS="--max-http-header-size=32768" \
+              node scripts/probe-home-microcache.mjs \
+                --base-url http://127.0.0.1:3000 \
+                --expect-unavailable \
+                --dump-headers \
+                --out "$EVIDENCE_DIR/phase-b-unavailable.json" \
+                --json > "$EVIDENCE_DIR/phase-b-unavailable-stdout.json" 2> "$EVIDENCE_DIR/phase-b-unavailable-stderr.log"
+            PHASE_B_EXIT=$?
+          else
+            PHASE_B_EXIT=1
+          fi
+          echo "PHASE_B_UNAVAILABLE_EXIT=$PHASE_B_EXIT"
+
+          # 4) Phase C：停止自有 web/api，清 .next/cache，改指向不可达中枢端口验证降级页不入缓存
+          stop_pid "$WEB_PID"; WEB_PID=""
+          stop_pid "$API_PID"; API_PID=""
+          rm -rf apps/web/.next/cache
+          (
+            cd apps/web
+            NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+              NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:1" \
+              node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 \
+              > "$EVIDENCE_DIR/web-phase-c-degraded.log" 2>&1
+          ) &
+          WEB_PID=$!
+          if wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-c-degraded"; then
+            node scripts/probe-home-microcache.mjs \
+              --base-url http://127.0.0.1:3000 \
+              --expect-degraded \
+              --dump-headers \
+              --out "$EVIDENCE_DIR/phase-c-degraded.json" \
+              --json > "$EVIDENCE_DIR/phase-c-degraded-stdout.json" 2> "$EVIDENCE_DIR/phase-c-degraded-stderr.log"
+            PHASE_C_EXIT=$?
+          else
+            PHASE_C_EXIT=1
+          fi
+          echo "PHASE_C_DEGRADED_EXIT=$PHASE_C_EXIT"
+          set -e
+
+          echo "summary: A_healthy_bypass=$PHASE_A_EXIT B_unavailable=$PHASE_B_EXIT C_degraded=$PHASE_C_EXIT" | tee "$EVIDENCE_DIR/summary.txt"
+          test "$PHASE_A_EXIT" -eq 0 && test "$PHASE_B_EXIT" -eq 0 && test "$PHASE_C_EXIT" -eq 0
+
+      - name: Upload live-stack evidence and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: csp-microcache-live-evidence
+          path: ${{ runner.temp }}/csp-evidence
+          if-no-files-found: warn
+          retention-days: 14

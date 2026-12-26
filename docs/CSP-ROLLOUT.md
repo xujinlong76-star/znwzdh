@@ -304,3 +304,15 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
 
 - **已证（零回环，CI 可直接复跑）**：上述三项核心行为、全部 60s 熔断短路/恢复、`hub`/`github` 写失效接线、真实 Chromium 对 hash 档 HTTP `Content-Security-Policy` 响应头的放行/拦截与 1920/390 零溢出、前端 tsc 0 错。
 - **未在本宿主取得（待可回环 Linux CI runner 补齐）**：完整 `API + next build/start` HTTP 线协议响应头原文、真实生产构建首页 1920/390 全页截图、真实构建 HTML 字节数与网络 TTFB（现成探针 `scripts/probe-home-microcache.mjs` 可直接在 Linux runner 上执行）。
+
+### 8.2 四旅程探针升级、Linux CI 补证工作流与复核阻塞记录（2026-12-26）
+
+- **本机回环复测（2026-12-26）**：`127.0.0.1` 监听成功但 `http.get` 返回 `ETIMEDOUT`、`curl.exe` exit `28`（`Connection timed out after 5015 milliseconds`）；`::` 监听成功但 `fetch http://localhost:<port>/` 返回 `UND_ERR_CONNECT_TIMEOUT`；`wsl -l -v` 无发行版，无 Docker，无 `gh` CLI，`git ls-remote github "refs/pull/*"` 无本分支 PR。真栈 HTTP 四旅程日志、真实 `next build` payload 与 1920/390 生产构建首页截图均**严禁以合成夹具冒充**，须由可回环 Linux CI runner 补齐。
+- **探针与守卫升级（先红后绿）**：
+  - `scripts/probe-home-microcache.mjs`：增加 `--expect-degraded`（严格要求双 `200` + `BYPASS-degraded-*`/`low-volume`/`truncated` 等，拒绝 `HIT`/`MISS`/`STALE-GOOD`/`circuit-open`）、真实响应体 `identity`/`gzip`/`br`/`cspHeaderBytes`、连续 `HIT` 延迟分位、`HEAD` 空体、内联脚本 `sha256` 逐段审计（含未命中脚本 120 字符前缀采样）、`--dump-headers` 脱敏响应头线协议快照、`--out` 落盘与可选 `--screenshot-dir`（真栈 Chromium 1920×1080 / 390×844 全页截图）；CLI 入口改为 `isMainModule()` 保护，支持纯函数单测导入。
+  - `scripts/probe-home-microcache.test.mjs`：先红 `5 failed | 2 passed (7)` → 绿 `7 passed (7)`；仓外临时目录反向变异 `3/3` 全抓（`accept-HIT-in-degraded`、`drop-missing-hash`、`drop-mutex-throw`）。
+- **Linux CI 手动补证工作流与 PR 草稿**：
+  - `.github/workflows/csp-microcache-live-verify.yml`（仅 `workflow_dispatch`，通过 `scripts/check-ci-gate.test.ts` 全量 30/30 扫描）：在 `ubuntu-latest` 依次跑 Phase A（健康中枢 + 四项契约 + 真实 payload + 1920/390 截图）、Phase B（健康中枢 + 超 8192B `NAVHUB_CSP_REPORT_URI` 触发真实 `csp-too-large` 熔断）、Phase C（不可达中枢 `http://127.0.0.1:1` 验证降级不入缓存），`if: always()` 上传 `csp-microcache-live-evidence`。
+  - PR 草稿：`deliverables/csp-hash-microcache-1226/pr-draft.md`。
+- **Next.js 16.5.3 静态审计风险（待 Linux CI 首轮实测核实，未盲改产品代码）**：
+  - `apps/web/node_modules/next/dist/compiled/react-dom/cjs/react-dom-server-legacy.node.production.js` 含 `$RX=`（:6610）、`$RB=[];$RV=`（:6615）、`$RM=new Map;$RR=`（:6626），`react-dom-server.browser.production.js` 含 `requestAnimationFrame(function(){$RT=performance.now()});`（:2494），`create-server-inserted-metadata.js` 含 `document.querySelectorAll('body link[rel="icon"], body link[rel="apple-touch-icon"]')`（:17），而 `apps/web-overlay/src/lib/home-micro-cache.ts` 当前 `NEXT_STREAM_HELPER_RE` 未覆盖上述前缀；Linux CI Phase A 产出的 `missingHashes[].preview` 可直接定性。

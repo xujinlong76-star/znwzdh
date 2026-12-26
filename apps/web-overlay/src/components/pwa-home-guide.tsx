@@ -7,7 +7,7 @@
  * 因此本组件如实说明「不会自动改写浏览器设置」，仅提供一键复制网址与主流浏览器手动步骤，
  * 以及浏览器支持时的桌面安装入口（复用 window.__navhubInstallPrompt）。
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Download, Home } from 'lucide-react'
 import { copyText } from '@/lib/clipboard'
 
@@ -54,12 +54,19 @@ export function PwaHomeGuide() {
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState<string | null>(null)
   const [canInstall, setCanInstall] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     const sync = () => setCanInstall(readInstallPrompt() !== null)
     sync()
     window.addEventListener('navhub:install-available', sync)
-    return () => window.removeEventListener('navhub:install-available', sync)
+    return () => {
+      window.removeEventListener('navhub:install-available', sync)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = null
+      }
+    }
   }, [])
 
   const handleCopyUrl = async () => {
@@ -73,7 +80,13 @@ export function PwaHomeGuide() {
     }
     setCopyError(null)
     setCopied(true)
-    window.setTimeout(() => setCopied(false), 2000)
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current)
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null
+      setCopied(false)
+    }, 2000)
   }
 
   const handleInstall = async () => {

@@ -16,6 +16,8 @@ import { directSubLinks, type SiteSubLink } from '../site-sub-links'
 export const MAX_TASK_JUMPS = 4
 export const MAX_SCENE_JUMPS = 4
 export const MAX_SUBSITE_JUMPS = 6
+/** 场景包接口失败后的负缓存冷却窗口（毫秒）：防止短时间内反复开合弹窗轰炸上游。 */
+export const SCENES_FAILURE_COOLDOWN_MS = 60_000
 
 export interface SpotlightSceneSummary {
   id: string
@@ -39,6 +41,7 @@ export type SpotlightQuickJumpItem =
   | {
       kind: 'task'
       id: string
+      taskId: string
       title: string
       subtitle: string
       href: string
@@ -93,6 +96,7 @@ export function matchSpotlightTasks(query: string): SpotlightQuickJumpItem[] {
     const item: SpotlightQuickJumpItem = {
       kind: 'task',
       id: `task-${capsule.id}`,
+      taskId: capsule.id,
       title: capsule.label,
       subtitle: capsule.description,
       href: `/?task=${encodeURIComponent(capsule.id)}`,

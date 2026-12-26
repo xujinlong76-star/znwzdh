@@ -36,11 +36,13 @@ import { filterOmniCommands } from '@/lib/search/omni-command-router'
 import { buildSpotlightSystemCommands } from '@/components/search/omnibar-extensions'
 import { matchPaletteTools } from '@/lib/palette-actions'
 import {
+  SCENES_FAILURE_COOLDOWN_MS,
   buildSpotlightQuickJumps,
   parseSpotlightScenesResponse,
   type SpotlightQuickJumpItem,
   type SpotlightSceneSummary,
 } from '@/lib/search/spotlight-quick-jumps'
+import { HOME_TASK_SELECT_EVENT } from '@/lib/home-task-capsules'
 
 export interface SpotlightModalProps {
   initialOpen?: boolean
@@ -107,11 +109,13 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
   const matchedTools = useMemo(() => matchPaletteTools(query), [query])
   const [sceneSummaries, setSceneSummaries] = useState<SpotlightSceneSummary[]>([])
   const scenesLoadedRef = useRef(false)
+  const scenesRetryAfterRef = useRef(0)
   useEffect(() => {
     setModKey(getModifierKey())
   }, [])
   useEffect(() => {
     if (!open || scenesLoadedRef.current) return
+    if (Date.now() < scenesRetryAfterRef.current) return
     const controller = new AbortController()
     void fetch('/api/hub/scenes', { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
@@ -120,10 +124,16 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
         const parsed = parseSpotlightScenesResponse(data)
         if (parsed.length > 0) {
           scenesLoadedRef.current = true
+          scenesRetryAfterRef.current = 0
           setSceneSummaries(parsed)
+        } else {
+          scenesRetryAfterRef.current = Date.now() + SCENES_FAILURE_COOLDOWN_MS
         }
       })
       .catch(() => {
+        if (!controller.signal.aborted) {
+          scenesRetryAfterRef.current = Date.now() + SCENES_FAILURE_COOLDOWN_MS
+        }
         // 无源或失败时不造假场景包，保持空数组
       })
     return () => controller.abort()
@@ -351,6 +361,20 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
         setOpen(false)
         return
       }
+      if (item.kind === 'task' && typeof window !== 'undefined' && window.location.pathname === '/') {
+        try {
+          window.history.replaceState(window.history.state, '', item.href)
+        } catch {
+          // 受限 history 环境继续通过同页事件切换
+        }
+        window.dispatchEvent(new CustomEvent(HOME_TASK_SELECT_EVENT, { detail: { taskId: item.taskId } }))
+        setOpen(false)
+        const hub = document.querySelector('[data-testid="home-task-capsule-hub"]')
+        if (hub && typeof hub.scrollIntoView === 'function') {
+          hub.scrollIntoView({ block: 'nearest' })
+        }
+        return
+      }
       setOpen(false)
       router.push(item.href)
     },
@@ -481,6 +505,15 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
           : selectedIndex < quickJumpOffset
             ? 'spotlight-plugin-listbox'
             : 'spotlight-quickjump-listbox'
+
+  // 键盘上下切换选中项时滚动到可视区（防止长列表高亮项跑到容器外）
+  useEffect(() => {
+    if (!open || !activeOptionId || typeof document === 'undefined') return
+    const el = document.getElementById(activeOptionId)
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open, activeOptionId])
 
 
   return {

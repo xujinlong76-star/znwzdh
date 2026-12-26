@@ -39,6 +39,7 @@ import {
   DEFAULT_TASK_CAPSULE_ID,
   HOME_FEATURED_HUB_LINKS,
   HOME_TASK_CAPSULES,
+  HOME_TASK_SELECT_EVENT,
   getTaskCapsuleById,
   type HomeTaskCapsuleIconKey,
 } from '@/lib/home-task-capsules'
@@ -76,14 +77,32 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
   const [query, setQuery] = useState('')
 
   useEffect(() => {
-    try {
-      const task = new URLSearchParams(window.location.search).get('task')
-      if (task) {
-        const resolved = getTaskCapsuleById(task)
-        setActiveId(resolved.id)
+    const syncFromUrl = () => {
+      try {
+        const task = new URLSearchParams(window.location.search).get('task')
+        if (task) {
+          setActiveId(getTaskCapsuleById(task).id)
+        } else {
+          setActiveId(DEFAULT_TASK_CAPSULE_ID)
+        }
+      } catch {
+        // 忽略异常查询参数
       }
-    } catch {
-      // 忽略异常查询参数
+    }
+    const onTaskSelect = (event: Event) => {
+      const detail = (event as CustomEvent<{ taskId?: string }>).detail
+      if (detail?.taskId) {
+        setActiveId(getTaskCapsuleById(detail.taskId).id)
+        return
+      }
+      syncFromUrl()
+    }
+    syncFromUrl()
+    window.addEventListener('popstate', syncFromUrl)
+    window.addEventListener(HOME_TASK_SELECT_EVENT, onTaskSelect)
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl)
+      window.removeEventListener(HOME_TASK_SELECT_EVENT, onTaskSelect)
     }
   }, [])
 

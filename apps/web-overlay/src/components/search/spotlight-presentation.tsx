@@ -725,7 +725,7 @@ export function SpotlightQuickJumps({ c }: { c: SearchControllerForQuickJumps })
       className="pt-2 border-t border-border/40 space-y-1"
     >
       <div role="presentation" className="px-3 py-1 text-xs font-semibold text-muted-foreground">
-        任务、场景包与子站直达
+        任务、场景包与子站直达（子站随命中父站展开）
       </div>
       {quickJumpItems.map((item, idx) => {
         const flatIndex = quickJumpOffset + idx

@@ -711,6 +711,17 @@ export function buildSpotlightSystemCommands(
       },
     },
     {
+      id: 'cmd-pwa-guide',
+      title: '设为主页 / 新标签页与安装引导',
+      description: '查看主流浏览器手动设为主页、新标签页与离线安装步骤（不自动改写设置）',
+      icon: Download,
+      category: '页面导航',
+      handler: () => {
+        close()
+        navigate('/offline#home-guide')
+      },
+    },
+    {
       id: 'cmd-scroll-top',
       title: '回到页面顶部 (Back to Top)',
       description: '平滑滚动回页面顶部（替代已移除的底部悬浮快捷导航回顶键）',

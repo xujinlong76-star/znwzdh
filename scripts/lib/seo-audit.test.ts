@@ -7,6 +7,7 @@ import {
   auditPageDetailed,
   buildSoft404Probes,
   decodeHtmlEntities,
+  findRobotsDisallowConflicts,
   isBogusLocalOriginAsset,
   linkHref,
   metaContent,
@@ -387,5 +388,46 @@ describe("buildSoft404Probes", () => {
     });
     expect(byFamily["sites-page-syntax"].path).toBe("/sites/p/0");
     expect(byFamily["scenes-gen"].path).toContain("/scenes/gen-seo-audit-missing-");
+  });
+});
+
+describe("findRobotsDisallowConflicts", () => {
+  it("源码口径（只禁 /admin、/api/、/s/）无冲突", () => {
+    const text = [
+      "User-Agent: *",
+      "Allow: /",
+      "Disallow: /admin",
+      "Disallow: /api/",
+      "Disallow: /s/",
+      "",
+      "Sitemap: https://www.58q8.com/sitemap.xml",
+      "Sitemap: https://www.58q8.com/videos/sitemap.xml",
+    ].join("\n");
+    expect(findRobotsDisallowConflicts(text)).toEqual([]);
+  });
+
+  it("静态影子多出的 Disallow /search 与 /videos?* 被报出", () => {
+    const text = [
+      "User-Agent: *",
+      "Allow: /",
+      "Disallow: /admin",
+      "Disallow: /api/",
+      "Disallow: /s/",
+      "Disallow: /search",
+      "Disallow: /videos?*",
+    ].join("\n");
+    expect(findRobotsDisallowConflicts(text)).toEqual(["/search", "/videos?*"]);
+  });
+
+  it("具体 UA 组的 Disallow 不误报到全站，注释与空值忽略", () => {
+    const text = [
+      "User-agent: BadBot # 注释",
+      "Disallow: /",
+      "",
+      "User-agent: *",
+      "Disallow:",
+      "Disallow: /admin # 后台",
+    ].join("\n");
+    expect(findRobotsDisallowConflicts(text)).toEqual([]);
   });
 });

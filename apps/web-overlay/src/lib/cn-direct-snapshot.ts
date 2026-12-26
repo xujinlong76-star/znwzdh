@@ -44,6 +44,12 @@ export interface CnDirectSnapshotEntry {
 /** cnAvailability 新鲜度 TTL（天），与 core TOOL_FACT_TTL_DAYS 同源生成。 */
 export const CN_AVAILABILITY_TTL_DAYS = 30
 
+/** 呈现层字段新鲜度 TTL（天），与 core TOOL_FACT_TTL_DAYS 同源生成。 */
+export const CN_FACT_TTL_DAYS = {"pricingModel":30,"freeQuota":30,"startingPrice":30,"commercialUse":30,"chineseSupport":90} as const
+
+/** 促销起步价 TTL（天），与 core PROMO_PRICE_TTL_DAYS 同源生成。 */
+export const CN_PROMO_PRICE_TTL_DAYS = 7
+
 export const CN_DIRECT_SNAPSHOT: readonly CnDirectSnapshotEntry[] = [
   {
     "key": "opus.pro",

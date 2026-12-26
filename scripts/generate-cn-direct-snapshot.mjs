@@ -73,6 +73,18 @@ try {
   if (entries.length === 0) throw new Error("tool-facts 为空，拒绝生成");
   const ttl = core.TOOL_FACT_TTL_DAYS?.cnAvailability;
   if (!Number.isInteger(ttl) || ttl <= 0) throw new Error("cnAvailability TTL 非法，拒绝生成");
+  // 呈现层字段 TTL 与 core 同源导出：页面展示价格/额度/商用/中文前须按
+  // 各字段 TTL 判 stale（promo 起步价 7 天），不能只守 cnAvailability。
+  const fieldTtl = {};
+  for (const field of FACT_FIELDS) {
+    const days = core.TOOL_FACT_TTL_DAYS?.[field];
+    if (!Number.isInteger(days) || days <= 0)
+      throw new Error(`${field} TTL 非法，拒绝生成`);
+    fieldTtl[field] = days;
+  }
+  const promoTtl = core.PROMO_PRICE_TTL_DAYS;
+  if (!Number.isInteger(promoTtl) || promoTtl <= 0)
+    throw new Error("PROMO_PRICE_TTL_DAYS 非法，拒绝生成");
   const json = JSON.stringify(entries, null, 2);
   const text = `/**
  * 国内可用性承接页数据快照（生成文件，勿手改）。
@@ -119,6 +131,12 @@ export interface CnDirectSnapshotEntry {
 
 /** cnAvailability 新鲜度 TTL（天），与 core TOOL_FACT_TTL_DAYS 同源生成。 */
 export const CN_AVAILABILITY_TTL_DAYS = ${ttl}
+
+/** 呈现层字段新鲜度 TTL（天），与 core TOOL_FACT_TTL_DAYS 同源生成。 */
+export const CN_FACT_TTL_DAYS = ${JSON.stringify(fieldTtl)} as const
+
+/** 促销起步价 TTL（天），与 core PROMO_PRICE_TTL_DAYS 同源生成。 */
+export const CN_PROMO_PRICE_TTL_DAYS = ${promoTtl}
 
 export const CN_DIRECT_SNAPSHOT: readonly CnDirectSnapshotEntry[] = ${json}
 `;

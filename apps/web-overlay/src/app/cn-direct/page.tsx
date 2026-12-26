@@ -19,7 +19,11 @@ import {
   verifiedText,
   type CnDirectSelection,
 } from '@/lib/cn-direct'
-import { CN_AVAILABILITY_TTL_DAYS, type CnDirectSnapshotEntry } from '@/lib/cn-direct-snapshot'
+import {
+  CN_AVAILABILITY_TTL_DAYS,
+  CN_FACT_TTL_DAYS,
+  type CnDirectSnapshotEntry,
+} from '@/lib/cn-direct-snapshot'
 
 /**
  * 「国内直连 / 国内可用」承接页（/cn-direct，服务端渲染，SEO B 线）。
@@ -75,7 +79,7 @@ function DirectCard({ entry }: { entry: CnDirectSnapshotEntry }) {
   const free = verifiedText(entry.freeQuota)
   const price = startingPriceLabel(entry)
   const commercial = verifiedText(entry.commercialUse)
-  const chinese = verifiedText(entry.chineseSupport)
+  const chinese = verifiedText(entry.chineseSupport, CN_FACT_TTL_DAYS.chineseSupport)
   return (
     <article className="rounded-2xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

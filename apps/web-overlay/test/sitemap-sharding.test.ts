@@ -148,6 +148,10 @@ describe('sitemap 分片：路由与缓存头接线', () => {
     expect(shard).toContain('s-maxage=3600')
     expect(shard).toContain('s-maxage=300')
     expect(shard).toContain('stale-while-revalidate=86400')
+    // 超限分桶片 core-1/taxonomy-1 仍属 300s 族：漏 core- 前缀会让
+    // core 分桶片落 3600 长缓存、持续提交已 404 的类目死链。
+    expect(shard).toContain("startsWith('core-')")
+    expect(shard).toContain("startsWith('taxonomy-')")
   })
 
   it('origin 只认配置、取数失败 503、非法片 404（视频先例同纪律）', () => {

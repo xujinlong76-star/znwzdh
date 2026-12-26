@@ -370,3 +370,26 @@ describe('首屏投影与体积守卫（2026-12-27 A 方案：切片 10→6 + �
     expect(bytes).toBeLessThan(oldBytes / 2)
   })
 })
+
+describe('切片 6 后展开入口守卫（2026-12-27 复核回归：hasMore 不得只看切片后 length）', () => {
+  it('无子分类直属分类：hasMore 与 +N 用 totalCount 口径，切片 6 不杀展开按钮', () => {
+    // 首屏每组只下发 6 条，allCatItems.length 恒 ≤6；只看 length 则
+    // 直属条目 >6 的分类展开按钮恒消失、第 7 部起浏览路径无入口。
+    // totalCount 由服务端 video-count 口径补齐（无子分类时即直属可见数）。
+    expect(contentSource).toContain('const totalCatCount = category.totalCount ?? allCatItems.length')
+    expect(contentSource).toContain('const hasMore = totalCatCount > INITIAL_VISIBLE_PER_SUBCAT || allCatItems.length > INITIAL_VISIBLE_PER_SUBCAT')
+    expect(contentSource).not.toContain('const hasMore = allCatItems.length > INITIAL_VISIBLE_PER_SUBCAT')
+    expect(contentSource).toContain('+{Math.max(1, totalCatCount - INITIAL_VISIBLE_PER_SUBCAT)} 部')
+  })
+
+  it('有子分类的精选推荐直属区：计数显真实直属总数且有展开入口', () => {
+    // category.totalCount = 直属 + 全部子分类（video-count 口径），
+    // 直属总数 = totalCount − Σ子分类 totalCount；计数不得显切片后 length，
+    // 直属 >6 时须有展开入口走 loadCategory 拉全量（与子分类同路）。
+    expect(contentSource).toContain('const directTotalCount = category.totalCount !== undefined')
+    expect(contentSource).toContain('{directTotalCount} 个视频')
+    expect(contentSource).not.toContain('{category.items.length} 个视频')
+    expect(contentSource).toContain('const directHasMore = directTotalCount > INITIAL_VISIBLE_PER_SUBCAT')
+    expect(contentSource).toContain("toggleSubCatExpand(`${category.id}-direct`)")
+  })
+})

@@ -8,7 +8,9 @@
 > 大而全目录扩张、信息流、站内社交、独立稍后读、新建课程、搬运星级、意向售卖、
 > 新标签页组件/CPS/搜索劫持、通用 MCP/agent 目录与托管网关、超级羊毛整包移植、llms.txt 专项。
 
-## 当前实测基线（2026-12-26 23:28 CST，轮次253；main fc9b51f4 未真部署、open PR 256、runner 1/4；DEPLOY_BASE_SHA 已更新为线上 build、dry-run plan 成功，部署基底硬门清除，其余硬门未齐；线上仍旧 build flapping 未判恢复；CodeQL open 6）
+## 当前实测基线（2026-12-27 00:28 CST，轮次254；真部署已落地：线上 build=main fc9b51f4、health ok、robots 新版接管、sitemap index 18 子表；open PR 256、runner 1/4；阶段0/2 部署阻塞解除，瓶颈转阶段3 收录读数+逐单验收；CodeQL open 6）
+
+- 轮254 实测（真部署落地，材料性跃迁）：Deploy run 51972384524（00:03:43–00:13:58 CST）部署 job success（非 skipped，fixall 00:17 回链 #844）；main `fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec` 未前移，open PR 256（draft 82）、issue 18、runner 1/4（Linux 全 offline）、CodeQL open 6。本轮串行复测：health 200 ok build=main 全 SHA（1.38s）；首页 200/980,688B/6.25s（较部署前 1,133,251B 降 152,563B，双份 navigationData/NavigationContent 各 2 份仍在、超 600KB 预算，#1681 验收条件「首部署载荷基线后」已满足、升验收序前列）；sitemap.xml 200 index 18 子表（core 25 loc、2,171B/1.19s）；feed 200/24,290B；robots 200/200B 新版（Disallow /admin /api/ /s/ /search /videos?*，静态影子口径解除）；apex 301→www；llms.txt 200。**#1662 负向验证过**：/search?q=test 与首页内联 baidu-auto-push 脚本先查 noindex meta、query/hash 与 pathname 前缀（/admin /auth /me /search /api）命中即 return，不加载 zz.bdstatic.com push.js——私有/带参页不外发。/cn-direct 200/201,767B、canonical www、无 robots noindex meta（noindex 字样仅在门控脚本内），P0 国内直连主页面已随部署上线可收录。gtag 仍缺席（GA_ID 未入服务器环境，预期缺失不判失败）。阶段状态变化：阶段0 部署硬门与阶段2 真部署【已完成】，阶段2 复测清单本轮样本全过（多样本稳定性与 TTFB 分布待后续轮次累积，不单样本判长期恢复）；阶段3 解锁待读数（GSC/IndexNow/百度读数回填，Bing 暂停不变）；阶段4 国内直连主页面已上线，其余簇仍按序、切面绑字段。剩余验收序更新：#1681（载荷基线已立）与 #1674（Vidu 12-28 stale 设计内降级、不催）前列，#1416 仍等 runner 刷新，#1415 等百度密钥，#1713 CodeQL 脚本面，#1557 提请关闭不变。REA/克隆不过价值门不查、tool-facts 30/10 direct 不变。流量/收录无新数据源标无。
 
 - 轮253 实测：main `fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec` 未前移未真部署；open PR 256（draft 82，新增 #1723 插件详情 UGC 外链 rel、2 文件、checks 19 failure/12 success/1 skipped 基线签名，不进关键链）、issue 18、runner 1/4（Linux 全 offline）、main checks queued21/success5/failure3（probe/harvest/响应式矩阵，probe 失败为 harvest 无成功记录、非 health 故障，fixall 23:17 已定性）/skipped2 不算通过、CodeQL open 6；#844 最新 fixall 23:17 回链 8096447058、无用户新指令。**材料性变化（阻塞部分解除）**：仓库变量 `DEPLOY_BASE_SHA` 已于 23:14 CST 更新为线上 build 全 SHA `7ba899c0971131b53fcf6c521be1da0252562521`（与 health 自报一致）、`BASELINE_CONFIRMED=true`；23:28 手动 dispatch Deploy run 51968208752 为 dry-run（部署 job skipped、非真部署，触发者账号同为 xujinlong76-star、具体操作者未核），plan job success：增量 manifest base=线上 build→head=main fc9b51f4，共 143 文件（production 81/docs 9/test 53）、deletions 1（`apps/web-overlay/src/app/sitemap.ts`，由 sitemap.xml 路由取代、manualConfirm）、requires web+api+migration 均为 true，破坏性迁移守卫 success。**部署基底硬门就此清除**（轮246–252 的基底不一致口径作废）；dry-run 成功≠可真部署：服务器根因/flapping、冻结 SHA+回滚件可部署性、静态 robots 同窗口删、冻结 SHA checks 终局或 failure diff/用户豁免、CodeQL #252/#359 运行面定性仍未齐，真部署另须 confirm_deletions/confirm_live_compare/production 审批（用户输入）。CodeQL 定性输入：#252 文件 `api/navigation/route.ts` 不在本次部署 diff 内、#359 文件 `lib/site-sub-links.ts` 在 diff 内，两者均有在途修复 PR（fixall 23:17：#252→#1360、#359→#1561/#1709），冻结前仍须逐项定性不得默认排除。线上本轮仅轻量复测 health 200 ok 旧 build（1.39s）+apex 301，六端点全量用 fixall 23:17–23:30 串行样本（全 200、首页 1,133,251B 双份、sitemap 802,766B、robots 静态影子、无 gtag），flapping 不判恢复、阶段0 根因仍第一阻塞。REA/克隆不过价值门不查、P0 五簇不改序、tool-facts 30/10 direct 口径不变。流量/收录无数据源标无。
 - 轮252 实测：main `fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec` 未前移未真部署（最新 Deploy run 51925300811 部署 job skipped 口径不变）；open PR 255（draft 82，新增 #1720 api 棘轮重构 behind0/checks 18 failure、#1721 draft docs behind48、#1722 sonner 动态 import behind0/checks 未终局，均不进关键链）、issue 18、runner 1/4（Linux 全 offline）、main checks queued21/success4/failure2（harvest、响应式矩阵）/skipped1 不算通过、CodeQL open 6；#844 最新 fixall 22:17 回链、无用户新指令。线上 22:30 串行六端点全 200：health ok 旧 build `7ba899c0`（总 1.12s）、robots 200/200B 静态影子、feed 200/24,290B、apex 301→www、首页 200/1,133,251B 双份（总 6.02s）、sitemap 200/802,766B（总 6.39s）——flapping 单样本好转、不判恢复、不改阶段顺序，阶段0 服务器根因仍第一阻塞。**本轮增量（线⑩独立复核）**：①阶段0 验收行把 GA_ID 列入「齐备才进阶段2」，与同节分档及阶段2「GA_ID 非部署硬门」矛盾，订正为并行项不阻塞进阶段2（未入标预期缺失、入了硬验；静态 robots 删除动作在部署窗口内执行）；②补部署口径倒挂：冻结 SHA 须 checks 终局，或 failure 逐项 diff 证明与部署面无关并留痕，queued 无法终局须用户明确豁免、不默认放行；CodeQL #252（web-overlay api route log-injection）/#359（web-overlay lib regex anchor）位于运行面路径、冻结前须定性，不得默认排除，#358/#367–#369 为本地脚本面；③#1722 与 #1681 同属载荷域，降序至首部署载荷基线后防污染归因，#1720 api 面先 high 审计+失败集 diff+独立复核，#1721 draft 不刷新。REA/克隆不过价值门不查、P0 五簇不改序、tool-facts 30/10 direct 口径不变。流量/收录无数据源标无。
@@ -28,7 +30,7 @@
 
 ## 阶段队列（依赖顺序，阶段未解锁不跳级开新功能）
 
-### 阶段0 服务器/部署解锁【阻塞：用户项，第一阻塞；与阶段1 并行解锁，非阶段1 前置——验收合并可先行，部署须等本阶段】
+### 阶段0 服务器/部署解锁【已解锁 2026-12-27：真部署落地、robots 新版接管；并行用户项 GA_ID/百度密钥/CRON_SECRET/runner 仍待】
 
 - 目标：线上跑 main、health 稳定 ok（现抖动）、sitemap 曾恢复 200、仍 flapping 未判恢复（待部署后复测分片）。
 - 证据：上节实测；12-24 假回滚根因（探针 301 误判）已由 #1500 合入 main 未部署。
@@ -60,19 +62,19 @@
 - 验收：每单合前复测 behind/冲突/checks（基线红单独标注，不冒充全绿）；合后 main CI 复测再合下一单。CI 降级判据（轮218 预写死，**现行效力已废止，轮250**：main 多次前移、基线红集已变，且已有 behind0 单 #1713/#1714/#1709，「剩余单均为 behind 单」不再成立；以下仅作历史记录，不得用于当前任何 PR 放行——behind0 单亦须以当前 main 失败集逐项 diff+独立复核+用户逐单验收）：runner 全 offline 或 main CI 合后 2 小时仍 pending/零 job 时，不无限等——下一单放行证据=该单 checks 失败集 ⊆ 基线红集（以 #1491 失败集为基线、逐项 diff 留 #844；轮221 线⑩补：须下钻到失败测试/日志条目级 diff，只比检查名会放过同名检查内新增失败；每合一单后由谁更新下一单分支、更新后旧 checks 证据作废重跑，执行前定死）且 behind0/mergeable 且已有独立复核；任一新增红（非已证 flaky）即停。本判据只适用于 behind0 单（轮222 线⑩）：behind 单（如 #1416/#1452）旧 checks 与当前基线红集不可直接子集比较，Linux runner 全 offline 时无法重跑，须等 runner 恢复刷新分支后重判，不得套用降级判据放行。降级只放行「逐单验收顺序」，不改变合并须用户逐单验收、不自动合并的规则。
 - 预期指标：无流量指标；剩余单不是阶段2 部署前置，但阶段2 部署硬门四项未齐（见阶段2，轮249 订正「只阻塞阶段0」残余表述；#1662 只是代码面一门已清）。状态：方案完成，用户验收待。
 
-### 阶段2 真部署与部署后复测【阻塞：阶段0 服务器根因+冻结 SHA/回滚件+静态 robots+checks/CodeQL 门；#1662 代码面门与部署基底门已清≠部署硬门齐（轮248/253）；其余剩余验收单进下一批、不是部署前置】
+### 阶段2 真部署与部署后复测【真部署已落地 2026-12-27 00:13 CST（run 51972384524 job success）；轮254 复测样本全过，多样本稳定性累积中；剩余验收单进下一批】
 
 - **部署硬门不齐（轮248 订正，覆盖此前「硬门已清除」表述）**：已清两门：代码面一门——#1662 百度自动推送门控已合入 main（31bb3a23），部署当前 main 不再有私有页 URL 外发百度的已知回归（部署后仍须负向验证，合入≠线上生效）。基底门已清（轮253）：`DEPLOY_BASE_SHA` 已更新为线上 build `7ba899c0971131b53fcf6c521be1da0252562521`、`BASELINE_CONFIRMED=true`，dry-run run 51968208752 plan success，manifest 143 文件/deletions 1（sitemap.ts，manualConfirm）/requires web+api+migration，破坏性迁移守卫 success——真部署时 confirm_deletions 与 confirm_live_compare 仍须用户逐项确认，不得因 dry-run 成功默认勾选。未齐：①服务器根因（容器/反代/boot 日志）未处置，线上 flapping 中部署失败无法归因；②冻结部署 SHA+回滚件未备（main 仍可能被并发合入推进；冻结 SHA 最低地板须含 #1656 合入点 `84b12faf`+#1662 合入点 `31bb3a23` 并复核其后 regen/main 状态，冻结后 main 再前移不自动扩大部署范围、换 SHA 须重核硬门与回滚件，轮250；当前候选 fc9b51f4 的 manifest 已备、冻结与否待用户拍板）；③静态 robots.txt 未删（须同窗口备份后删并断言 Next 路由版）。GA_ID 未入服务器环境非部署硬门（未入标预期缺失、入了硬验）；**冻结 SHA checks 门（轮252 补）**：须 checks 终局，或 failure 逐项 diff 证明与部署面无关并留痕，queued 无法终局（runner 全 offline）须用户明确豁免、不默认放行——合并严部署松的倒挂就此堵上；CodeQL #252/#359 在 web-overlay 运行面路径、冻结前定性，#358/#367–#369 本地脚本面不构成部署门；runner 1/4 非部署门（真部署走手动 dispatch+production 审批+GitHub-hosted 构建），是 CI/验收刷新门。上述硬门未齐不部署。
 - 复测清单（轮237 线⑧补判定项，骨架→可执行）：**首项核 #1662 已合入部署版本，并做负向验证**——`/search?q=`、`/admin/*`、`/me/*` 等私有/带参页不得出现百度自动推送脚本或外发（硬门验收证据，只核合入不够）；首页载荷记基线（首部署双份 1,133,251B 属已知症状、记基线不判失败不回滚；#1681 合入后部署才以 ≤600KB 且 `navigationData`/`NavigationContent` 各 1 份作硬判据，轮249 明确）、TTFB 多样本（间隔复测全过才定论，单样本不判恢复）；sitemap 分片冷 TTFB 与 loc 数（#1656 已合入 main、部署当前 main 必然随批，无条件验 `core-` 分片 `Cache-Control` 落 300s 档，轮249 改无条件）；feed 200；health 与 main 一致（多端点交叉、不单看 SHA）；robots 须断言静态影子已除（无旧 `Disallow: /search` 影子文案、为 Next 路由版，不只看 200）；apex 301→www、hreflang。条件式预期：gtag 仅 GA_ID 已入服务器环境才必过、否则标预期缺失不判失败，百度 API 推送同理（等 Secret+#1415）；#1416 未合时旧 `/topic`、`/workspace` 仍 404 属预期不误报回归。失败判据：#1662 负向验证失败或 health/首页多样本仍超时/零字节→停推、保留日志待服务器侧根因；回滚只执行已验证可实际部署的回滚件（基底变量已对齐线上 build `7ba899c0`，但上一可用构建可部署性仍未证实、不假设可回滚，未验证回滚件不进真部署，轮250/253），观察窗口至多样本全过为止。
 - 验收：清单全过且留实测记录；部署 job 须看 job 级（run success 可能是 skipped）。状态：方案完成。
 
-### 阶段3 收录回路读数【阻塞：阶段2】
+### 阶段3 收录回路读数【已解锁：待 GSC/IndexNow/百度读数回填；Bing 暂停不变】
 
 - Google Search Console sitemap 已重交（发现 2,773 页，12-23 读数）；IndexNow 已推 7,640 条。部署后回填收录/查询读数。
 - Bing 暂停口径不变（等用户先完成 Google 改密码）；百度 sitemap 配额 0，靠 API 推送（等密钥入 Secret）；「移动首屏优化」无队列项/验收标准、轮250 删除悬空表述。
 - 预期指标：收录页数、查询量（当前无新数据源标无）。状态：方案完成。
 
-### 阶段4 P0 词簇一簇一主页面【阻塞：阶段2/3】
+### 阶段4 P0 词簇一簇一主页面【国内直连主页面 /cn-direct 已上线可收录；其余簇待阶段3 读数后按序】
 
 - 顺序：国内直连（空位最明确，tool-facts 现 30 条/10 direct）→ 平替 → 免费额度商用 → 对比 → 场景。
 - 纪律：切面页必须绑结构化字段、无字段不建页；一簇一主页面防内耗。

@@ -254,13 +254,13 @@ export const CN_DIRECT_SNAPSHOT: readonly CnDirectSnapshotEntry[] = [
         "amountMinor": 3300,
         "currency": "CNY",
         "period": "month",
-        "basis": "基础会员连续包月首月活动价 ¥33（低至4.8折、可随时取消）；续费价活动页未完整呈现，下单前以结算页为准",
+        "basis": "基础会员连续包月首月活动价 ¥33/月（首月4.8折、下月起续费 ¥69/月、可随时取消、每月725积分；单月购买 ¥79/月）；下单前以开通页面为准",
         "promo": true
       },
       "status": "verified",
       "sourceUrl": "https://jimeng.jianying.com/tools/jimeng-monthly-membership",
       "sourceType": "official_pricing",
-      "verifiedAt": "2026-12-16",
+      "verifiedAt": "2026-12-26",
       "note": null
     },
     "commercialUse": {

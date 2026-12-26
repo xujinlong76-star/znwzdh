@@ -196,25 +196,45 @@ export function dedupeCategorySites<T extends { id: string; url?: string | null 
   return out
 }
 
+/** 推荐去重用的域名键：host 小写去 www，子域保留（不同子站不互杀）。 */
+function relatedHostKey(rawUrl: string | null | undefined): string | null {
+  const raw = (rawUrl ?? '').trim()
+  if (!raw) return null
+  try {
+    return new URL(raw).hostname.toLowerCase().replace(/^www\./, '') || null
+  } catch {
+    return null
+  }
+}
+
 /**
  * 详情页「同分类站点」候选合并（2026-12-12 手机端复测：对话助手详情的
  * 同类推荐混入 Runway/Pika 等视频工具）。根因是共享标签相似（标签多为
  * 「AI」这类宽标签）整表优先于同分类。口径改为同分类优先排满，
  * 不足时才用标签相似补位；按 id 去重、排除自身。
+ * 2026-12-26 补域名去重：重复行（deepl / deepl-2 型）同域名只留一，
+ * 且与当前站同域名的重复行不互推——去重腾出的位置由后续候选补齐。
  */
-export function mergeRelatedCandidates<T extends { id: string }>(
+export function mergeRelatedCandidates<T extends { id: string; url?: string | null }>(
   currentId: string,
   fromCategory: readonly T[],
   byTags: readonly T[],
   limit: number,
+  currentUrl?: string | null,
 ): T[] {
   const seen = new Set<string>([currentId.trim()])
+  const seenHosts = new Set<string>()
+  const currentHost = relatedHostKey(currentUrl)
+  if (currentHost) seenHosts.add(currentHost)
   const out: T[] = []
   for (const list of [fromCategory, byTags]) {
     for (const candidate of list) {
       const id = candidate.id.trim()
       if (!id || seen.has(id)) continue
+      const host = relatedHostKey(candidate.url)
+      if (host && seenHosts.has(host)) continue
       seen.add(id)
+      if (host) seenHosts.add(host)
       out.push(candidate)
       if (out.length >= limit) return out
     }

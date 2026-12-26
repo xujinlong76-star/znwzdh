@@ -53,11 +53,11 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-25',
     entries: [
-      { title: '更新日记丰富排版上线：统计卡、里程碑、时间线、标签与筛选搜索，全量历史展示', status: '已上线', evidence: '公网回读 6878 条' },
+      { title: '更新日记丰富排版上线：统计卡、里程碑、时间线、标签与筛选搜索，全量历史展示', status: '已上线', evidence: '公网回读 6878 条 · health sha 7ba899c0' },
       { title: 'SEO sitemap 核心分片缓存与百度自动推送闸门', status: '已合并未部署', evidence: 'PR #1656 · 84b12faf7b · PR #1662 · 31bb3a231d' },
       { title: '详情页 slug 化、sitemap 分片、lastmod/description、robots、/en JSON-LD、分面防御整批', status: '已合并未部署', evidence: 'PR #1476/#1547/#1550/#1551/#1558/#1559/#1516-#1520' },
       { title: 'logo 高清成套包产出（图案不变，多平台尺寸），待确认后替换线上', status: '进行中', evidence: 'logo-hd-1225 · 线上未替换', scope: '内部' },
-      { title: '全球宣传多渠道发布：DEV、Medium、Hashnode、WordPress、Blogger 干货文上线', status: '已上线', evidence: 'promo-1225/REGISTRY.md', scope: '内部' },
+      { title: '全球宣传多渠道发布：DEV、Medium、Hashnode、WordPress、Blogger 干货文上线', status: '已上线', evidence: 'promo-1225/REGISTRY.md · sha256 bcd8c8615', scope: '内部' },
       { title: 'CSP 改 hash 开首页微缓存方案点选，实施补证中', status: '进行中', evidence: '2026-12-25 22:41 点选', scope: '内部' },
     ],
   },

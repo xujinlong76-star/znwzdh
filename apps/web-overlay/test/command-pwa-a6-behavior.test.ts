@@ -32,6 +32,12 @@ const hoisted = vi.hoisted(() => ({
     if (total <= 0) return
     hoisted.selectedIndex = (hoisted.selectedIndex + delta + total) % total
   }),
+  rankedHits: { exact: [], keyword: [], related: [], ordered: [] } as {
+    exact: unknown[]
+    keyword: unknown[]
+    related: unknown[]
+    ordered: unknown[]
+  },
 }))
 
 vi.mock('next/navigation', () => ({
@@ -72,7 +78,7 @@ vi.mock('@/hooks/use-unified-omnibar', () => ({
     moveSelection: hoisted.moveSelection,
     nocorrectQuery: '',
     setNocorrectQuery: vi.fn(),
-    rankedHits: { exact: [], keyword: [], related: [], ordered: [] },
+    rankedHits: hoisted.rankedHits,
     didYouMean: null,
     correction: null,
     mode: { isCommandMode: false, isAiMode: false, cleanCmd: '', cleanAiPrompt: '', geekTool: null },
@@ -93,6 +99,10 @@ import { SpotlightModal } from '@/components/search/spotlight-modal'
 import { buildSpotlightSystemCommands } from '@/components/search/omnibar-extensions'
 import { PwaHomeGuide } from '@/components/pwa-home-guide'
 import { SCENES_FAILURE_COOLDOWN_MS } from '@/lib/search/spotlight-quick-jumps'
+import { rankSearchHits } from '@/lib/search-rerank'
+import { getModifierKey } from '@/lib/platform'
+import { spotlightHotkeyHint } from '@/lib/user-preferences'
+import type { HubSearchHit } from '@/lib/navhub-api/types'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -130,6 +140,7 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     hoisted.setQuery.mockClear()
     hoisted.setSelectedIndex.mockClear()
     hoisted.moveSelection.mockClear()
+    hoisted.rankedHits = { exact: [], keyword: [], related: [], ordered: [] }
     window.history.replaceState(null, '', '/')
   })
 
@@ -321,5 +332,105 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     cmd!.handler()
     expect(close).toHaveBeenCalledTimes(1)
     expect(navigate).toHaveBeenCalledWith('/offline#home-guide')
+  })
+
+  it('G2：HomeTaskCapsuleHub 命令面板按钮派发 open-spotlight 且按键提示与真实生效键一致', () => {
+    const onOpenSpotlight = vi.fn()
+    const onFocusSearch = vi.fn()
+    window.addEventListener('open-spotlight', onOpenSpotlight)
+    window.addEventListener('navhub:focus-search', onFocusSearch)
+
+    const view = mount(createElement(HomeTaskCapsuleHub, { totalCategories: 19 }))
+    const btn = view.container.querySelector<HTMLButtonElement>('[data-testid="hero-spotlight-trigger"]')
+    expect(btn).not.toBeNull()
+    const kbdText = btn!.querySelector('kbd')?.textContent?.trim()
+    expect(kbdText).toBe(spotlightHotkeyHint('both', getModifierKey()))
+    expect(kbdText).not.toBe('⌘K')
+
+    act(() => {
+      btn!.click()
+    })
+    expect(onOpenSpotlight).toHaveBeenCalledTimes(1)
+    expect(onFocusSearch).toHaveBeenCalledTimes(0)
+
+    window.removeEventListener('open-spotlight', onOpenSpotlight)
+    window.removeEventListener('navhub:focus-search', onFocusSearch)
+    view.unmount()
+  })
+
+  it('G3：/api/search 命中经 rankSearchHits 保留 actions，Spotlight 仅展开安全直达子站，无父站时不编造', async () => {
+    const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, scenes: [] }), { status: 200 })))
+
+    const rawHits: HubSearchHit[] = [
+      {
+        siteId: 'nav-baidu',
+        score: 1,
+        contributions: { exact: { rank: 1, value: 1 } },
+        site: {
+          id: 'nav-baidu',
+          title: '百度搜索',
+          url: 'https://www.baidu.com',
+          categoryId: 'cat-search',
+          tags: [],
+          status: 'active',
+          actions: [
+            { id: 'tieba', label: '百度贴吧', urlTemplate: 'https://tieba.baidu.com/', description: '兴趣主题社区与论坛' },
+            { id: 'fanyi', label: '百度翻译', urlTemplate: 'https://fanyi.baidu.com/', description: '多语言翻译' },
+            { id: 'search-tpl', label: '百度站内搜', urlTemplate: 'https://www.baidu.com/s?wd={q}' },
+            { id: 'bad-url', label: '危险跳转', urlTemplate: 'javascript:alert(1)' },
+          ],
+        },
+      },
+    ]
+
+    hoisted.query = '百度'
+    const ranked = rankSearchHits(rawHits, '百度')
+    expect(ranked.ordered[0]?.site?.actions?.length).toBe(4)
+    hoisted.rankedHits = ranked
+
+    const view = mount(createElement(SpotlightModalView, { initialOpen: true }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    const subsiteOptions = Array.from(view.container.querySelectorAll<HTMLElement>('#spotlight-quickjump-listbox [role="option"]'))
+    const texts = subsiteOptions.map((el) => el.textContent ?? '')
+    expect(texts.some((t) => t.includes('子站') && t.includes('百度贴吧') && t.includes('百度搜索'))).toBe(true)
+    expect(texts.some((t) => t.includes('百度翻译'))).toBe(true)
+    expect(texts.some((t) => t.includes('百度站内搜'))).toBe(false)
+    expect(texts.some((t) => t.includes('危险跳转'))).toBe(false)
+
+    act(() => {
+      subsiteOptions.find((el) => el.textContent?.includes('百度贴吧'))!.click()
+    })
+    expect(windowOpenSpy).toHaveBeenCalledWith('https://tieba.baidu.com/', '_blank', 'noopener,noreferrer')
+    view.unmount()
+
+    // 无父站 actions 的独立子站命中：诚实降格，不编造子站行
+    const standaloneHits: HubSearchHit[] = [
+      {
+        siteId: 'nav-fanyi',
+        score: 1,
+        contributions: { exact: { rank: 1, value: 1 } },
+        site: {
+          id: 'nav-fanyi',
+          title: '百度翻译',
+          url: 'https://fanyi.baidu.com/',
+          categoryId: 'cat-tool',
+          tags: [],
+          status: 'active',
+        },
+      },
+    ]
+    hoisted.query = '百度翻译'
+    hoisted.rankedHits = rankSearchHits(standaloneHits, '百度翻译')
+    const view2 = mount(createElement(SpotlightModalView, { initialOpen: true }))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    // 无父站 actions 的独立子站命中：诚实降格，不编造子站行（可能仍命中合法「翻译」任务胶囊）
+    const view2Options = Array.from(view2.container.querySelectorAll<HTMLElement>('#spotlight-quickjump-listbox [role="option"]'))
+    expect(view2Options.some((el) => (el.textContent ?? '').includes('子站'))).toBe(false)
+    view2.unmount()
   })
 })

@@ -9,7 +9,7 @@
  * - 原生 <form action="/search" method="GET">：无 JS 亦可提交检索；
  * - 快捷/零结果多引擎跳转统一复用 @/lib/zero-result-engines 的 buildZeroResultEngines；
  * - 本地品牌图标容器统一 rounded-none 直角 + 白底兜底（深色模式下深色透明标仍清晰可读）；
- * - 键盘友好：任务胶囊支持 role="tablist" + 左右/Home/End 漫游，支持 / 与 ⌘K 唤起全局搜索面板。
+ * - 键盘友好：任务胶囊支持 role="tablist" + 左右/Home/End 漫游，命令面板按钮与 Ctrl/⌘+Shift+K 或 / 同源（Ctrl/⌘+K 聚焦顶栏搜索框）。
  */
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
@@ -44,7 +44,9 @@ import {
   type HomeTaskCapsuleIconKey,
 } from '@/lib/home-task-capsules'
 import { buildZeroResultEngines } from '@/lib/zero-result-engines'
+import { getModifierKey } from '@/lib/platform'
 import { safeHref } from '@/lib/safe-url'
+import { spotlightHotkeyHint, useSpotlightShortcutMode } from '@/lib/user-preferences'
 import { cn } from '@/lib/utils'
 
 const TASK_ICON_MAP: Record<HomeTaskCapsuleIconKey, LucideIcon> = {
@@ -75,6 +77,14 @@ export interface HomeTaskCapsuleHubProps {
 export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubProps) {
   const [activeId, setActiveId] = useState<string>(DEFAULT_TASK_CAPSULE_ID)
   const [query, setQuery] = useState('')
+  const shortcutMode = useSpotlightShortcutMode()
+  // 首绘固定 'Ctrl' 避免与 SSR 文本冲突（与 OnboardingCard / KeyboardShortcutsDialog 同款写法），挂载后按平台校正
+  const [modKey, setModKey] = useState<'⌘' | 'Ctrl'>('Ctrl')
+
+  useEffect(() => {
+    setModKey(getModifierKey())
+  }, [])
+  const spotlightKeyLabel = spotlightHotkeyHint(shortcutMode, modKey)
 
   useEffect(() => {
     const syncFromUrl = () => {
@@ -150,7 +160,7 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
 
   const openSpotlight = () => {
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('navhub:focus-search'))
+      window.dispatchEvent(new CustomEvent('open-spotlight'))
     }
   }
 
@@ -178,11 +188,13 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
             type="button"
             onClick={openSpotlight}
             data-testid="hero-spotlight-trigger"
+            title={`按 ${spotlightKeyLabel} 打开命令面板`}
+            aria-label={`打开命令面板（${spotlightKeyLabel}）`}
             className="hidden sm:inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span>命令面板</span>
             <kbd className="rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-              ⌘K
+              {spotlightKeyLabel}
             </kbd>
           </button>
         </div>

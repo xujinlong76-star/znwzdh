@@ -1,5 +1,5 @@
 /**
- * A6 命令面板（Ctrl/⌘K + Spotlight）+ PWA 新标签页 + llms.txt 守卫测试（TDD 先红后绿）。
+ * A6 命令面板（Ctrl/⌘+Shift+K 或 /，Spotlight）+ PWA 新标签页 + llms.txt 守卫测试（TDD 先红后绿）。
  *
  * 覆盖契约：
  *  1. 命令面板扩展（复用现有 SpotlightModal，零重复造）：任务（HOME_TASK_CAPSULES）/

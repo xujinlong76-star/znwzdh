@@ -47,6 +47,31 @@ describe("siteSlugBase", () => {
     );
   });
 
+  it("通用词独立成段整段丢弃，品牌+官网拿裸品牌 slug（2026-12-26 复核 ISSUE-1）", () => {
+    expect(siteSlugBase({ title: "Notion官网", url: "https://www.notion.so/" })).toBe("notion");
+    expect(siteSlugBase({ title: "Notion 官网", url: "https://www.notion.so/" })).toBe("notion");
+    expect(siteSlugBase({ title: "Google官方网站", url: "https://www.google.com/" })).toBe("google");
+    expect(siteSlugBase({ title: "ChatGPT 免费", url: "https://chatgpt.com/" })).toBe("chatgpt");
+    expect(siteSlugBase({ title: "Notion 软件", url: "https://www.notion.so/" })).toBe("notion");
+    expect(siteSlugBase({ title: "Google 工具", url: "https://www.google.com/" })).toBe("google");
+    expect(siteSlugBase({ title: "DeepL 在线", url: "https://www.deepl.com/" })).toBe("deepl");
+    // 通用词独立成段与功能词同现：只丢通用段，功能词保留
+    expect(siteSlugBase({ title: "Google 官网 翻译", url: "https://translate.google.com/" })).toBe("google-fanyi");
+  });
+
+  it("中文品牌与 ASCII 品牌同形不重复拼；前后缀不吃实义复合词（ISSUE-2）", () => {
+    expect(siteSlugBase({ title: "哔哩哔哩 Bilibili", url: "https://www.bilibili.com/" })).toBe("bilibili");
+    expect(siteSlugBase({ title: "百度 Baidu 地图", url: "https://map.baidu.com/" })).toBe("baidu-ditu");
+    // 工具箱/应用商店是实义复合词，不得被工具/应用剥成残字
+    expect(siteSlugBase({ title: "XXX 工具箱", url: "https://xxx.example.com/" })).toBe("xxx-gongjuxiang");
+    expect(siteSlugBase({ title: "Microsoft 应用商店", url: "https://apps.microsoft.com/" })).toBe(
+      "microsoft-yingyongshangdian",
+    );
+    // 「免费版」整段通用：版只作后缀剥离，版权等实义词不吃
+    expect(siteSlugBase({ title: "DeepL 免费版", url: "https://www.deepl.com/" })).toBe("deepl");
+    expect(siteSlugBase({ title: "XXX 版权", url: "https://xxx.example.com/" })).toBe("xxx-banquan");
+  });
+
   it("纯中文名走域名品牌段（品牌域名通常即拼音品牌）", () => {
     expect(siteSlugBase({ title: "百度", url: "https://www.baidu.com/" })).toBe("baidu");
     expect(siteSlugBase({ title: "巧手打字通", url: "https://www.laidazi.com/" })).toBe("laidazi");

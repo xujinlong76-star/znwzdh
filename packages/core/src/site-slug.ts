@@ -42,35 +42,54 @@ const GENERIC_LABELS = new Set([
  * 保留拼音后缀（翻译/文档/表格/地图…）。增词须过守卫用例：
  * 「笔记本」不得被「笔记」剥成残字，故类别词只在整段相等时剥离。
  */
-const GENERIC_CN_WHOLE_SEGMENT = new Set(["聊天机器人", "聊天", "笔记", "人工智能", "大模型"]);
-/** 可作中文段前后缀剥离的通用词（在线翻译工具 → 翻译） */
+// 「版」只在整段残留时丢弃（免费版剥掉免费后残留版）；专业版/出版等
+// 实义词整段保留，不作前后缀剥离，防吃字
+const GENERIC_CN_WHOLE_SEGMENT = new Set(["聊天机器人", "聊天", "笔记", "人工智能", "大模型", "版"]);
+/** 可作中文段前后缀剥离的通用词（在线翻译工具 → 翻译）；独立成段时整段丢弃（Notion官网 → notion） */
 const GENERIC_CN_AFFIXES = [
   "官方网站", "官网", "官方", "网站", "平台", "工具", "软件", "应用", "在线", "免费", "首页",
 ];
+/** 实义复合词：含通用词词头但本身是功能名，不得剥成残字（工具箱≠箱、应用商店≠商店） */
+const PROTECTED_CN_COMPOUNDS = new Set(["工具箱", "应用商店"]);
 
 /** 标题里实义中文功能词的拼音后缀；无实义中文返回空串 */
-function cnFunctionSuffix(title: string): string {
+function cnFunctionSuffix(title: string, asciiTokens: ReadonlySet<string>): string {
   const segments = title.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g) ?? [];
   const kept: string[] = [];
   for (const raw of segments) {
     let segment = raw;
     let changed = true;
-    while (changed && segment) {
+    while (changed && segment && !PROTECTED_CN_COMPOUNDS.has(segment)) {
       changed = false;
       for (const affix of GENERIC_CN_AFFIXES) {
-        if (segment.length > affix.length && segment.startsWith(affix)) {
+        // >=：通用词独立成段（官网/官方网站/免费…）整段丢弃，
+        // 品牌+官网拿裸品牌 slug（2026-12-26 复核 ISSUE-1）
+        if (segment.length >= affix.length && segment.startsWith(affix)) {
           segment = segment.slice(affix.length);
           changed = true;
-        } else if (segment.length > affix.length && segment.endsWith(affix)) {
+        } else if (segment.length >= affix.length && segment.endsWith(affix)) {
           segment = segment.slice(0, -affix.length);
           changed = true;
         }
       }
     }
     if (!segment || GENERIC_CN_WHOLE_SEGMENT.has(segment)) continue;
+    // 中文品牌名与 ASCII 品牌同形（哔哩哔哩 Bilibili、百度 Baidu）是同一
+    // 品牌的中英双写，不重复拼；拼音与英文品牌不同形者（腾讯 Tencent）
+    // 无法判重，保留拼音后缀——不抢裸品牌、语义完整，口径明确接受
+    if (asciiTokens.has(asciiSlug(pinyinTraits(segment).full))) continue;
     if (!kept.includes(segment)) kept.push(segment);
   }
-  return kept.length ? asciiSlug(pinyinTraits(kept.join("")).full) : "";
+  let suffix = kept.length ? asciiSlug(pinyinTraits(kept.join("")).full) : "";
+  // 中文品牌与功能词同段连写（百度地图 Baidu）：拼音后缀以品牌段开头时
+  // 剥掉重复的品牌拼音，只留功能词（baiduditu → ditu）
+  for (const token of asciiTokens) {
+    if (token.length >= 3 && suffix.length > token.length && suffix.startsWith(token)) {
+      suffix = suffix.slice(token.length);
+      break;
+    }
+  }
+  return suffix === "" || asciiTokens.has(suffix) ? "" : suffix;
 }
 
 /** 共享托管后缀：品牌段在后缀左侧的子域里，裸域无品牌段 */
@@ -160,7 +179,8 @@ export function siteSlugBase(input: SiteSlugInput): string {
   const fromTitle = asciiSlug(title);
   // 实义中文功能词拼拼音后缀（Google 翻译 → google-fanyi）；通用描述词
   // 已在 cnFunctionSuffix 内剥离（ChatGPT 聊天机器人 → chatgpt 不回归）
-  const cnSuffix = fromTitle.length >= 2 ? cnFunctionSuffix(title) : "";
+  const asciiTokens = new Set((title.match(/[a-zA-Z0-9]+/g) ?? []).map((t) => t.toLowerCase()));
+  const cnSuffix = fromTitle.length >= 2 ? cnFunctionSuffix(title, asciiTokens) : "";
   const titleCandidate =
     fromTitle.length >= 2 && !GENERIC_LABELS.has(fromTitle)
       ? asciiSlug(cnSuffix ? `${fromTitle}-${cnSuffix}` : fromTitle)

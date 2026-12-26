@@ -86,6 +86,30 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     expect(items[3]?.title).toBe(`It's "quoted"`)
   })
 
+  it('Netscape href 解实体：多参数 URL 的 &amp; 还原为 &，不损坏参数名（#1694 同型残余）', () => {
+    const mockHtml = `
+      <!DOCTYPE NETSCAPE-Bookmark-file-1>
+      <DL><p>
+        <DT><A HREF="https://example.com/search?q=a&amp;page=2&amp;lang=zh">多参数</A>
+        <DT><A HREF="https://example.com/it&#039;s?q=a&amp;b=2">It&#039;s</A>
+        <DT><A HREF="https://example.com/?q=a&amp;amp;page=2">双重转义只解一层</A>
+        <DT><A HREF="javascript:alert(1)">危险协议仍拦截</A>
+      </DL><p>
+    `
+    const folders = parseNetscapeBookmarksHtml(mockHtml)
+    const items = folders[0]?.items ?? []
+    // javascript: 一项被拦截，其余 3 项保留
+    expect(items).toHaveLength(3)
+    // 判别项：旧实现 href 未解实体，参数名变成 amp;page/amp;lang
+    expect(items[0]?.href).toBe('https://example.com/search?lang=zh&page=2&q=a')
+    // 自家导出写 &#039;（见 #1694），href 与标题都须还原
+    expect(items[1]?.href).toBe("https://example.com/it's?b=2&q=a")
+    expect(items[1]?.title).toBe("It's")
+    // 单遍：&amp;amp; 只解成字面 &amp;，参数名保留 amp;page，不再解成 page
+    expect(items[2]?.href).toContain('amp%3Bpage=2')
+    expect(items[2]?.href).not.toContain('&page=2')
+  })
+
   it('OneTab 文本解析：正确提取 URL | 标题格式与纯 URL 格式', () => {
     const rawOneTab = `
       https://nextjs.org | Next.js 应用框架

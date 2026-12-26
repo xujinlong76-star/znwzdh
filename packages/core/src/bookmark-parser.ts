@@ -146,7 +146,7 @@ function sanitizeBookmarkIcon(rawIcon: string | undefined): string | undefined {
  * 单遍解实体：一次正则 + 查表替换，正则引擎不回扫替换结果。
  * 链式 `.replace(/&amp;/g, '&').replace(/&lt;/g, '<')…` 会双重解码
  * （`&amp;lt;` 先变 `&lt;` 再变 `<`，CodeQL「双重解实体」），所以不要拆开写。
- * 实体集合与旧链一致（`&amp; &lt; &gt; &quot; &#39; &nbsp;`）。
+ * 实体集合与旧链一致并补自家导出写的 `&#039;`（`&amp; &lt; &gt; &quot; &#39; &#039; &nbsp;`）。
  */
 const HTML_ENTITIES: Record<string, string> = {
   '&amp;': '&',
@@ -154,12 +154,13 @@ const HTML_ENTITIES: Record<string, string> = {
   '&gt;': '>',
   '&quot;': '"',
   '&#39;': "'",
+  '&#039;': "'",
   '&nbsp;': ' ',
 }
 
-// 单遍解 HTML 实体（&amp; &lt; &gt; &quot; &#39; &nbsp;），不做链式替换以免双重解码
+// 单遍解 HTML 实体（&amp; &lt; &gt; &quot; &#39; &#039; &nbsp;），不做链式替换以免双重解码
 function decodeHtmlEntities(str: string): string {
-  return str.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
+  return str.replace(/&(amp|lt|gt|quot|#0?39|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
 }
 
 /**
@@ -237,7 +238,10 @@ export function parseNetscapeBookmarksHtml(htmlString: string): ParsedBookmarkFo
       const iconMatch = token.match(/icon=["']([^"']+)["']/i)
       const addDateMatch = token.match(/add_date=["']([^"']+)["']/i)
 
-      const href = hrefMatch ? hrefMatch[1] : ''
+      // href 属性值同标题一样是 HTML 转义文本：多参数 URL 的 & 写成 &amp;，
+      // 不解实体直接进 normalizeBookmarkUrl 会把参数名损坏成 amp;page（#1694 同型残余）。
+      // 解码在属性提取之后、协议拦截与规范化之前，解出的引号无法突破属性边界。
+      const href = hrefMatch ? decodeHtmlEntities(hrefMatch[1] ?? '') : ''
       let title = ''
 
       // 提取标题

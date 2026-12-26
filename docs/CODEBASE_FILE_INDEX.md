@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-26T08:02:00.431Z（--check 比对时忽略本行）
+> 生成时间：2026-12-26T08:38:03.060Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 671 | 668 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9870 | 3308 | 6562 |
+| `apps/web-overlay` | 9871 | 3309 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 281 | 281 | 0 |
 | `scripts` | 425 | 425 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12683** | **6015** | **6667** |
+| **合计** | **12684** | **6016** | **6667** |
 
 ## `根级文件`
 
@@ -2144,7 +2144,7 @@
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 195 |
 | `apps/web-overlay/src/app/search/search-results-support.tsx` | 103 |
-| `apps/web-overlay/src/app/search/search-results.tsx` | 1179 |
+| `apps/web-overlay/src/app/search/search-results.tsx` | 1183 |
 | `apps/web-overlay/src/app/similar/[domain]/opengraph-image.tsx` | 59 |
 | `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 178 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
@@ -2159,7 +2159,7 @@
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
 | `apps/web-overlay/src/app/sites/page.tsx` | 70 |
-| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 363 |
+| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 365 |
 | `apps/web-overlay/src/app/submit/error.tsx` | 17 |
 | `apps/web-overlay/src/app/submit/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/submit/page.tsx` | 148 |
@@ -2451,7 +2451,7 @@
 | `apps/web-overlay/src/components/search/search-palette-similar-tab.tsx` | 764 |
 | `apps/web-overlay/src/components/search/searchPanel.types.ts` | 99 |
 | `apps/web-overlay/src/components/search/spotlight-modal.tsx` | 57 |
-| `apps/web-overlay/src/components/search/spotlight-presentation.tsx` | 996 |
+| `apps/web-overlay/src/components/search/spotlight-presentation.tsx` | 1004 |
 | `apps/web-overlay/src/components/search/spotlight-results.tsx` | 375 |
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
@@ -3965,7 +3965,7 @@
 | `apps/web-overlay/test/sitemap-sharding.test.ts` | 173 |
 | `apps/web-overlay/test/sitemap.test.ts` | 106 |
 | `apps/web-overlay/test/sites-catalog.test.ts` | 142 |
-| `apps/web-overlay/test/sites-directory-filter.test.ts` | 220 |
+| `apps/web-overlay/test/sites-directory-filter.test.ts` | 231 |
 | `apps/web-overlay/test/skin-picker.test.ts` | 390 |
 | `apps/web-overlay/test/smart-collections.test.ts` | 319 |
 | `apps/web-overlay/test/snapshot-before-write.test.ts` | 140 |
@@ -4143,6 +4143,7 @@
 | `apps/web-overlay/test/xiaomaomao-widget-video-default.test.ts` | 174 |
 | `apps/web-overlay/test/youtube-embeddable.test.ts` | 46 |
 | `apps/web-overlay/test/zero-result-multi-engine.test.ts` | 175 |
+| `apps/web-overlay/test/zero-result-privacy-a11y.test.ts` | 59 |
 | `apps/web-overlay/tsconfig.json` | 84 |
 | `apps/web-overlay/upstream-baseline.json` | 21 |
 

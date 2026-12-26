@@ -57,12 +57,7 @@ import { buildFacetChips, siteSourceLabel } from '@/lib/site-facets'
 import { fetchSiteRelations, fetchSiteCollections, fetchSiteHealthHistory, fetchSiteAlternatives, type HubCollection, type HealthCheckPoint } from '@/lib/navhub-api/collections'
 import type { HubSite, HubSiteRelation } from '@/lib/navhub-api/types'
 import { useFavorites } from '@/hooks/useFavorites'
-import {
-  buildCompareHref,
-  mergeCompareCandidates,
-  MAX_COMPARE_SITES,
-  type CompareSelectionEntry,
-} from '@/lib/compare'
+import { buildCompareHref, mergeCompareCandidates, MAX_COMPARE_SITES, type CompareSelectionEntry } from '@/lib/compare'
 import { CompareTray, useCompareSelection } from '@/components/compare-tray'
 import { CompareDeskDetailButton } from '@/components/compare-desk-detail-button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -893,12 +888,7 @@ export function SiteDetailView({
                   description: site.description ?? undefined,
                 }}
               />
-              <CompareDeskDetailButton
-                siteId={site.id}
-                slug={site.slug}
-                title={site.title}
-                url={site.url}
-              />
+              <CompareDeskDetailButton siteId={site.id} slug={site.slug} title={site.title} url={site.url} />
               {/* 纠错上报（升级第 10 条）：站内按钮，不是外链；零门槛，匿名可报 */}
               <Button
                 type="button"

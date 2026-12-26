@@ -10,6 +10,7 @@
 import Link from 'next/link'
 import { AlertTriangle, ExternalLink } from 'lucide-react'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import {
@@ -118,15 +119,17 @@ function SiteColumnHeader({ site }: { site: CompareDeskSite }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <a
-          href={safeHref(site.url)}
-          target="_blank"
+        <SiteOutboundLink
+          siteId={site.id}
+          href={site.url}
+          title={site.title}
+          icon={site.iconKey ?? undefined}
           rel="noopener noreferrer"
           className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border/70 bg-background px-2.5 text-foreground hover:text-primary hover:border-primary/40"
         >
           <span>官网</span>
           <ExternalLink className="w-3 h-3" aria-hidden />
-        </a>
+        </SiteOutboundLink>
         <Link
           href={site.detailPath}
           className="inline-flex min-h-11 items-center rounded-md border border-border/70 bg-background px-2.5 text-muted-foreground hover:text-primary hover:border-primary/40"

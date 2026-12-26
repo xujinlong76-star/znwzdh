@@ -1,0 +1,115 @@
+# A4 决策对比台「先红」复现日志（零污染隔离运行）
+timestamp: 2026-12-26T08:15:14.514Z
+base_pre_fix_commit: 7f0e4c2a2b2aa6dd9d3aec6a22957d7c001b883c
+test_source_head: 70391c536
+node: v26.15.0
+pre_fix_files_from_base:
+  - apps/web-overlay/src/lib/compare-desk.ts
+  - apps/web-overlay/src/lib/compare-desk-refs.ts
+  - apps/web-overlay/src/lib/server/compare-desk-loader.ts
+  - apps/web-overlay/src/components/compare-desk-view.tsx
+command: node node_modules/vitest/vitest.mjs run --config <TMP_A4_RED>/vitest.red.config.mjs --reporter=verbose --no-color
+exit_code: 1
+
+--- STDOUT ---
+
+ RUN  v5.1.2 C:/Users/88/Desktop/web/wt-compare-desk-a4-1226
+
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 2–4 站上限校验 > 常量锁定为 2–4 站，query 参数为 sites 9ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 2–4 站上限校验 > 0/1 站与 5 站拒绝，2/3/4 站通过，重复去重后再判上限 4ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 2–4 站上限校验 > buildCompareDeskHref 默认强制 2–4，allowPartial 仅放行 1 站预填 3ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 分享 URL 往返（query 编码 id/slug，SSR 可读） > id/slug 与特殊字符经 buildCompareDeskHref → parseCompareDeskRefs 无损往返 4ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 分享 URL 往返（query 编码 id/slug，SSR 可读） > resolveCompareDeskQuery 优先读 sites，缺失时兼容 siteIds 别名 2ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 分享 URL 往返（query 编码 id/slug，SSR 可读） > canonicalCompareSiteRef 优先 slug，缺失或空白退回 id 1ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 分享 URL 往返（query 编码 id/slug，SSR 可读） > 空串、重复、空白与超长控制字符 token 安全丢弃 0ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 无证据不打分（零假数据、零推测） > 全缺失站点 6 个维度全部显示「暂无证据」、status=missing、updatedAt=null 3ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 无证据不打分（零假数据、零推测） > 未巡检 ok:false 与 pricing:unknown 绝不误报失效或免费 1ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 无证据不打分（零假数据、零推测） > 有真实字段时准确呈现值、来源与更新时间，且无 score / winner 3ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 无证据不打分（零假数据、零推测） > formatEvidenceDate 拒绝 0/负数/NaN/未来日期/非法日历日期 1ms
+ × ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 失效站自动给平替并说明 > status=broken 优先采用 flat-shape alternative 关系（真实 API 无 rel.site），经 relationTargets 排除自身与失效候选，区分可达与未证实 58ms
+   → expected '触发原因：最近一次巡检于 2026/12/24 完成，返回 HTTP 40…' not to contain '种子快照候选'
+ × ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 失效站自动给平替并说明 > flat-shape 关系不信任嵌套 rel.site 且缺失目标站时诚实标记 hub-unresolved（不误称种子快照） 11ms
+   → expected true to be false // Object.is equality
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 失效站自动给平替并说明 > 巡检连续失败 dead 档无关系平替时，自动退回同分类/标签候选并说明来源 4ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 失效站自动给平替并说明 > 失效站无任何候选时诚实说明暂无平替并保留快照恢复链接 2ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 真实子站种子与 core ECOSYSTEM_MAP 同源防漂移 > 子路径仓库（如 github.com/langchain-ai/langgraph）不误继承根站子站种子 49ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 真实子站种子与 core ECOSYSTEM_MAP 同源防漂移 > COMPARE_DESK_CURATED_SUBLINK_COUNTS 与 ECOSYSTEM_MAP 直达子站计数逐项一致 2ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 路由 SSR、懒加载、详情最小接入与红线守卫 > /compare/desk/page.tsx 为 SSR 可读 Server Component 且含 loading/error 边界 7ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 路由 SSR、懒加载、详情最小接入与红线守卫 > 交互控件经 next/dynamic + ssr:false 懒加载，客户端零导入 navigation.json 11ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 路由 SSR、懒加载、详情最小接入与红线守卫 > 视图遵循红线：零 winner/aggregateRating、零裸 /site/${、零硬编码色板、图片直角 4ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 路由 SSR、懒加载、详情最小接入与红线守卫 > 详情页主操作栏最小接入 <CompareDeskDetailButton 3ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：>4 明确拒绝、同站 slug+id 去重与 controls 判重 > page.tsx 超过 4 站明确拒绝渲染截断表并点名超限站点（不静默 slice） 36ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：>4 明确拒绝、同站 slug+id 去重与 controls 判重 > slug+id 同站去重记录 dedupedRefs，loader 与 controls 不误报未找到/不重复加入 9ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：证据时间归属、种子回退降级与不伪造 status active > 6 维证据区分 timestampKind：核验于 / 巡检于 / 记录更新于（不混称更新于） 4ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：证据时间归属、种子回退降级与不伪造 status active > 种子回退不伪造 status: active，明确标注降级且无实时存活时输出暂无证据 9ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：证据时间归属、种子回退降级与不伪造 status active > 种子回退下未标注 status 的候选仍可供失效站作平替并措辞降级（真测无 status 路径） 13ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：证据时间归属、种子回退降级与不伪造 status active > hubGetProbe 显式传 timeoutMs 恢复有界等待 2ms
+ × ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：证据时间归属、种子回退降级与不伪造 status active > loader 真实契约：flat-shape 关系补查目标站状态并过滤失效；辅助 suggestions 走公开 /api/search 且失败不污染 hubDegraded 96ms
+   → expected true to be false // Object.is equality
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：轻量 ref 工具拆包 + metrics.json 剔除 node 版本 churn > compare-desk-refs.ts 零外部依赖；详情按钮与懒加载控件仅依赖轻量 ref 工具 3ms
+ ✓ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：轻量 ref 工具拆包 + metrics.json 剔除 node 版本 churn > docs/metrics.json 按方案 B2 保持主干生成物结构完整且保留 Node 24 基线（PR 不改生成物） 1ms
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 27 passed (30)
+   Start at  16:15:09
+   Duration  3.79s (transform 77%, tests 13%, import 10%)
+
+
+--- STDERR ---
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 失效站自动给平替并说明 > status=broken 优先采用 flat-shape alternative 关系（真实 API 无 rel.site），经 relationTargets 排除自身与失效候选，区分可达与未证实
+AssertionError: expected '触发原因：最近一次巡检于 2026/12/24 完成，返回 HTTP 40…' not to contain '种子快照候选'
+
+Expected: "种子快照候选"
+Received: "触发原因：最近一次巡检于 2026/12/24 完成，返回 HTTP 404。已自动从站内「平替关系」匹配 3 个候选（含 3 个种子快照候选，未实时核验存活/失效状态；所列平替暂缺近 7 天可达记录，请自行核实当前状态）。"
+
+ ❯ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts:387:47
+    385|     expect(item.brokenNotice.reason).toContain('HTTP 404')
+    386|     expect(item.brokenNotice.explanation).toContain('已自动')
+    387|     expect(item.brokenNotice.explanation).not.toContain('种子快照候选')
+       |                                               ^
+    388|     expect(item.brokenNotice.alternatives.map((a) => a.id)).toEqual(['…
+    389|     expect(item.brokenNotice.alternatives[0]?.statusVerified).toBe(tru…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 失效站自动给平替并说明 > flat-shape 关系不信任嵌套 rel.site 且缺失目标站时诚实标记 hub-unresolved（不误称种子快照）
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts:437:63
+    435|     )
+    436|     expect(item.brokenNotice.alternatives).toHaveLength(1)
+    437|     expect(item.brokenNotice.alternatives[0]?.statusVerified).toBe(fal…
+       |                                                               ^
+    438|     expect(item.brokenNotice.alternatives[0]?.reachabilityVerified).to…
+    439|     expect((item.brokenNotice.alternatives[0] as { statusSource?: stri…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts > A4 返修项：证据时间归属、种子回退降级与不伪造 status active > loader 真实契约：flat-shape 关系补查目标站状态并过滤失效；辅助 suggestions 走公开 /api/search 且失败不污染 hubDegraded
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ ../../../AppData/Local/Temp/navhub-a4-red-AT6g7c/apps/web-overlay/test/compare-desk-a4.test.ts:922:75
+    920|       const { loadCompareDeskData } = await import('../src/lib/server/…
+    921|       const res = await loadCompareDeskData(['dead-hub', 'peer-hub'], …
+    922|       expect(calls.some((p) => p.startsWith('/api/sites?status=active'…
+       |                                                                           ^
+    923|       expect(calls.some((p) => p.startsWith('/api/search?q=&status=act…
+    924|       expect(calls).toContain('/api/sites/alt-active-fresh')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+

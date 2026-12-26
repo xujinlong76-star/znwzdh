@@ -455,3 +455,51 @@ describe("投稿回执凭据复制（2026-12-23 维护轮）", () => {
     expect(resetAt).toBeGreaterThan(submitAt);
   });
 });
+
+describe("execCommand 兜底：异常也不能把明文 textarea 留在 DOM 里", () => {
+  function stubFallbackDocument(behavior: { selectThrows?: boolean; execThrows?: boolean }) {
+    const ta = {
+      value: "",
+      style: {} as Record<string, string>,
+      select: vi.fn(() => {
+        if (behavior.selectThrows) throw new Error("select boom");
+      }),
+      remove: vi.fn(),
+    };
+    const appendChild = vi.fn();
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("document", {
+      createElement: vi.fn(() => ta),
+      body: { appendChild },
+      execCommand: vi.fn(() => {
+        if (behavior.execThrows) throw new Error("exec boom");
+        return true;
+      }),
+    });
+    return { ta, appendChild };
+  }
+
+  it("select 抛错：textarea 仍被移除，结果如实报失败", async () => {
+    const { ta, appendChild } = stubFallbackDocument({ selectThrows: true });
+    const result = await copyText("免登分享链接明文");
+    expect(appendChild).toHaveBeenCalledWith(ta);
+    expect(ta.remove).toHaveBeenCalledTimes(1);
+    expect(ta.value).toBe("");
+    expect(result).toEqual({ ok: false, reason: CLIPBOARD_UNSUPPORTED });
+  });
+
+  it("execCommand 抛错：textarea 仍被移除，结果如实报失败", async () => {
+    const { ta } = stubFallbackDocument({ execThrows: true });
+    const result = await copyText("免登分享链接明文");
+    expect(ta.remove).toHaveBeenCalledTimes(1);
+    expect(ta.value).toBe("");
+    expect(result).toEqual({ ok: false, reason: CLIPBOARD_UNSUPPORTED });
+  });
+
+  it("兜底成功：同样移除 textarea 并报 ok", async () => {
+    const { ta } = stubFallbackDocument({});
+    const result = await copyText("免登分享链接明文");
+    expect(ta.remove).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true });
+  });
+});

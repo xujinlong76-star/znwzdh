@@ -1,0 +1,278 @@
+[
+  {
+    "expect": "www-canonical",
+    "expect_gate": "pass",
+    "group": 1,
+    "id": "F1.1",
+    "input": "https://www.58q8.com",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "www-canonical",
+    "expect_gate": "pass",
+    "group": 1,
+    "id": "F1.2",
+    "input": " https://www.58q8.com ",
+    "note": "§三：比较前只允许去首尾空白",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "www-canonical-slash",
+    "expect_gate": "pass",
+    "group": 2,
+    "id": "F2.1",
+    "input": "https://www.58q8.com/",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "apex",
+    "expect_gate": "stop",
+    "group": 3,
+    "id": "F3.1",
+    "input": "https://58q8.com",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "apex",
+    "expect_gate": "stop",
+    "group": 3,
+    "id": "F3.2",
+    "input": "http://58q8.com/",
+    "note": "§三：apex 协议/斜杠任意，host 判定先于协议",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "www-nonhttps",
+    "expect_gate": "stop",
+    "group": 4,
+    "id": "F4.1",
+    "input": "http://www.58q8.com",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "www-nonhttps",
+    "expect_gate": "stop",
+    "group": 4,
+    "id": "F4.2",
+    "input": "www.58q8.com",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "www-nonhttps",
+    "expect_gate": "stop",
+    "group": 4,
+    "id": "F4.3",
+    "input": "ftp://www.58q8.com",
+    "note": "§三：协议非 https",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "www-nonhttps",
+    "expect_gate": "stop",
+    "group": 4,
+    "id": "F4.4",
+    "input": "HTTPS://www.58q8.com",
+    "note": "§三：大小写不自动归一放行，scheme 逐字比较（类别本规格钉死）",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "www-with-port-or-path",
+    "expect_gate": "stop",
+    "group": 5,
+    "id": "F5.1",
+    "input": "https://www.58q8.com:8443",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "www-with-port-or-path",
+    "expect_gate": "stop",
+    "group": 5,
+    "id": "F5.2",
+    "input": "https://www.58q8.com/sitemap.xml",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "www-with-port-or-path",
+    "expect_gate": "stop",
+    "group": 5,
+    "id": "F5.3",
+    "input": "https://www.58q8.com?x=1",
+    "note": "§三：带 query",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "www-with-port-or-path",
+    "expect_gate": "stop",
+    "group": 5,
+    "id": "F5.4",
+    "input": "https://www.58q8.com#top",
+    "note": "§三：带 fragment",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect_gate": "stop",
+    "expect_one_of": [
+      "www-with-port-or-path",
+      "unparseable"
+    ],
+    "group": 5,
+    "id": "F5.5",
+    "input": "https://www.58q8.com:443",
+    "note": "§三：非默认端口（:443 是否默认原文歧义，停部署兜底）",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "other-host",
+    "expect_gate": "stop",
+    "group": 6,
+    "id": "F6.1",
+    "input": "https://example.com",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "other-host",
+    "expect_gate": "stop",
+    "group": 6,
+    "id": "F6.2",
+    "input": "https://api.58q8.com",
+    "note": "§三：含子域落 other-host",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect_gate": "stop",
+    "expect_one_of": [
+      "other-host",
+      "unparseable"
+    ],
+    "group": 6,
+    "id": "F6.3",
+    "input": "https://WWW.58Q8.COM",
+    "note": "§三：大小写差异不自动归一放行，落 other-host/unparseable 由人工裁决",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "other-host",
+    "expect_gate": "stop",
+    "group": 6,
+    "id": "F6.4",
+    "input": "https://127.0.0.1",
+    "note": "§三：含 IP 落 other-host（回环合成值）",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "other-host",
+    "expect_gate": "stop",
+    "group": 6,
+    "id": "F6.5",
+    "input": "https://www.58q8.com.",
+    "note": "§三：host 为其他域名，尾点 host 逐字非 www.58q8.com（类别本规格钉死）",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "empty-or-missing",
+    "expect_gate": "stop",
+    "group": 7,
+    "id": "F7.1",
+    "input": "",
+    "note": "",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "empty-or-missing",
+    "expect_gate": "stop",
+    "group": 7,
+    "id": "F7.2",
+    "input": null,
+    "note": "通道取数成功但变量不存在，与 inaccessible 区分",
+    "presence": "absent",
+    "source": "7294-core"
+  },
+  {
+    "expect": "empty-or-missing",
+    "expect_gate": "stop",
+    "group": 7,
+    "id": "F7.3",
+    "input": "   ",
+    "note": "§三：为空/纯空白",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "unparseable",
+    "expect_gate": "stop",
+    "group": 8,
+    "id": "F8.1",
+    "input": "https://www.58q8.com /sitemap.xml",
+    "note": "7294 §四「含空格串」钉死为内部空格实例，区别于 F1.2 首尾空格",
+    "presence": "present",
+    "source": "7294-core"
+  },
+  {
+    "expect": "unparseable",
+    "expect_gate": "stop",
+    "group": 8,
+    "id": "F8.2",
+    "input": "https://user@www.58q8.com",
+    "note": "§三：含 userinfo 落 unparseable（合成用户名、无密码段）",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "unparseable",
+    "expect_gate": "stop",
+    "group": 8,
+    "id": "F8.3",
+    "input": "https://www.58q8.com\t/sitemap.xml",
+    "note": "§三：含控制字符",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "unparseable",
+    "expect_gate": "stop",
+    "group": 8,
+    "id": "F8.4",
+    "input": "https://www.58q8.com,https://www.58q8.com",
+    "note": "§三：多值拼接",
+    "presence": "present",
+    "source": "7294-derived"
+  },
+  {
+    "expect": "unparseable",
+    "expect_gate": "stop",
+    "group": 8,
+    "id": "F8.5",
+    "input": "https://www.58q8.com\\sitemap.xml",
+    "note": "§三：无法解析为 URL，反斜杠非合法分隔符（类别本规格钉死）",
+    "presence": "present",
+    "source": "7294-derived"
+  }
+]

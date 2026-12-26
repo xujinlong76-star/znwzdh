@@ -14,10 +14,10 @@
  *      无客户端全量导入 navigation.json、详情页最小接入点、无硬编码色板、图片直角、
  *      无裸 /site/${ 拼接、剪贴板走 copyText。
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ECOSYSTEM_MAP } from '../../../packages/core/src/ecosystem'
 import type { HubSite } from '../src/lib/navhub-api/types'
 import {
@@ -279,7 +279,7 @@ describe('A4 无证据不打分（零假数据、零推测）', () => {
 })
 
 describe('A4 失效站自动给平替并说明', () => {
-  it('status=broken 优先采用 alternative 关系，排除自身与失效候选，区分可达与未证实', () => {
+  it('status=broken 优先采用 flat-shape alternative 关系（真实 API 无 rel.site），经 relationTargets 排除自身与失效候选，区分可达与未证实', () => {
     const item = buildCompareDeskSite(
       bareSite({
         site: {
@@ -293,30 +293,33 @@ describe('A4 失效站自动给平替并说明', () => {
           health: { ok: false, httpStatus: 404, lastCheckedAt: RECENT_CHECK_MS },
           updatedAt: UPDATED_MS,
         },
+        // 真实 GET /api/sites/:id/relations 返回扁平形状，不含 rel.site
         relations: [
           {
             id: 'r-self',
             sourceSiteId: 'dead-1',
             targetSiteId: 'dead-1',
+            targetSlug: 'dead-1',
             targetTitle: '自身',
             targetUrl: 'https://dead.example',
             relationType: 'alternative',
+            isFreeOrOpenSource: false,
+            note: null,
+            confidence: 1,
+            targetToolFacts: null,
           },
           {
             id: 'r-broken-alt',
             sourceSiteId: 'dead-1',
             targetSiteId: 'alt-broken',
+            targetSlug: 'alt-broken',
             targetTitle: '失效候选',
             targetUrl: 'https://alt-broken.example',
             relationType: 'alternative',
-            site: {
-              id: 'alt-broken',
-              title: '失效候选',
-              url: 'https://alt-broken.example',
-              tags: [],
-              categoryId: 'cat-design',
-              status: 'broken',
-            },
+            isFreeOrOpenSource: false,
+            note: null,
+            confidence: 1,
+            targetToolFacts: null,
           },
           {
             id: 'r-ok',
@@ -326,17 +329,10 @@ describe('A4 失效站自动给平替并说明', () => {
             targetTitle: '可达平替',
             targetUrl: 'https://alt-ok.example',
             relationType: 'alternative',
+            isFreeOrOpenSource: true,
             note: '官方推荐开源替代',
-            site: {
-              id: 'alt-ok',
-              slug: 'alt-ok',
-              title: '可达平替',
-              url: 'https://alt-ok.example',
-              tags: ['设计'],
-              categoryId: 'cat-design',
-              status: 'active',
-              health: { ok: true, httpStatus: 200, lastCheckedAt: RECENT_CHECK_MS },
-            },
+            confidence: 1,
+            targetToolFacts: null,
           },
           {
             id: 'r-stale',
@@ -346,29 +342,106 @@ describe('A4 失效站自动给平替并说明', () => {
             targetTitle: '未证实平替',
             targetUrl: 'https://alt-stale.example',
             relationType: 'alternative',
-            site: {
-              id: 'alt-stale',
-              slug: 'alt-stale',
-              title: '未证实平替',
-              url: 'https://alt-stale.example',
-              tags: ['设计'],
-              categoryId: 'cat-design',
-              status: 'active',
-              health: { ok: true, httpStatus: 200, lastCheckedAt: STALE_CHECK_MS },
-            },
+            isFreeOrOpenSource: false,
+            note: null,
+            confidence: 1,
+            targetToolFacts: null,
           },
         ],
+        relationTargets: {
+          'alt-broken': {
+            id: 'alt-broken',
+            title: '失效候选',
+            url: 'https://alt-broken.example',
+            tags: [],
+            categoryId: 'cat-design',
+            status: 'broken',
+          },
+          'alt-ok': {
+            id: 'alt-ok',
+            slug: 'alt-ok',
+            title: '可达平替',
+            url: 'https://alt-ok.example',
+            tags: ['设计'],
+            categoryId: 'cat-design',
+            status: 'active',
+            health: { ok: true, httpStatus: 200, lastCheckedAt: RECENT_CHECK_MS },
+          },
+          'alt-stale': {
+            id: 'alt-stale',
+            slug: 'alt-stale',
+            title: '未证实平替',
+            url: 'https://alt-stale.example',
+            tags: ['设计'],
+            categoryId: 'cat-design',
+            status: 'active',
+            health: { ok: true, httpStatus: 200, lastCheckedAt: STALE_CHECK_MS },
+          },
+        },
       }),
       NOW_MS,
     )
     expect(item.brokenNotice.isBroken).toBe(true)
     expect(item.brokenNotice.reason).toContain('HTTP 404')
     expect(item.brokenNotice.explanation).toContain('已自动')
+    expect(item.brokenNotice.explanation).not.toContain('种子快照候选')
     expect(item.brokenNotice.alternatives.map((a) => a.id)).toEqual(['alt-ok', 'alt-stale'])
+    expect(item.brokenNotice.alternatives[0]?.statusVerified).toBe(true)
     expect(item.brokenNotice.alternatives[0]?.reachabilityVerified).toBe(true)
+    expect(item.brokenNotice.alternatives[1]?.statusVerified).toBe(true)
     expect(item.brokenNotice.alternatives[1]?.reachabilityVerified).toBe(false)
     expect(item.brokenNotice.alternatives[0]?.matchSource).toBe('平替关系')
     expect(item.brokenNotice.waybackUrl).toContain('web.archive.org/web/')
+  })
+
+  it('flat-shape 关系不信任嵌套 rel.site 且缺失目标站时诚实标记 hub-unresolved（不误称种子快照）', () => {
+    const item = buildCompareDeskSite(
+      bareSite({
+        site: {
+          id: 'dead-flat-only',
+          title: '失效站扁平关系',
+          url: 'https://dead-flat.example',
+          tags: [],
+          categoryId: 'cat-empty',
+          status: 'broken',
+        },
+        relations: [
+          {
+            id: 'r-missing-target',
+            sourceSiteId: 'dead-flat-only',
+            targetSiteId: 'alt-unresolved',
+            targetSlug: 'alt-unresolved',
+            targetTitle: '未查到状态平替',
+            targetUrl: 'https://alt-unresolved.example',
+            relationType: 'alternative',
+            isFreeOrOpenSource: false,
+            note: null,
+            confidence: 1,
+            targetToolFacts: null,
+            // 即使误传嵌套 rel.site 也不得采信为已核验 active
+            site: {
+              id: 'alt-unresolved',
+              title: '伪造嵌套站',
+              url: 'https://alt-unresolved.example',
+              tags: [],
+              categoryId: 'cat-empty',
+              status: 'active',
+              health: { ok: true, httpStatus: 200, lastCheckedAt: RECENT_CHECK_MS },
+            },
+          },
+        ],
+      }),
+      NOW_MS,
+    )
+    expect(item.brokenNotice.alternatives).toHaveLength(1)
+    expect(item.brokenNotice.alternatives[0]?.statusVerified).toBe(false)
+    expect(item.brokenNotice.alternatives[0]?.reachabilityVerified).toBe(false)
+    expect((item.brokenNotice.alternatives[0] as { statusSource?: string })?.statusSource).toBe('hub-unresolved')
+    expect(item.brokenNotice.explanation).not.toContain('种子快照候选')
+    expect(item.brokenNotice.explanation).toContain('目标状态待核验')
+
+    const libSrc = stripComments(overlaySource('src/lib/compare-desk.ts'))
+    expect(libSrc).not.toMatch(/\brel\.site\b/)
   })
 
   it('巡检连续失败 dead 档无关系平替时，自动退回同分类/标签候选并说明来源', () => {
@@ -728,6 +801,143 @@ describe('A4 返修项：证据时间归属、种子回退降级与不伪造 sta
     expect(loader).toContain('COMPARE_DESK_HUB_PROBE_TIMEOUT_MS')
     expect(loader).toContain('hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60, COMPARE_DESK_HUB_PROBE_TIMEOUT_MS)')
   })
+
+  it('loader 真实契约：flat-shape 关系补查目标站状态并过滤失效；辅助 suggestions 走公开 /api/search 且失败不污染 hubDegraded', async () => {
+    const calls: string[] = []
+    vi.resetModules()
+    vi.doMock('@/lib/server/hub', () => ({
+      hubGet: async (path: string) => {
+        calls.push(path)
+        if (path.startsWith('/api/search?q=&status=active&limit=20')) return null
+        if (path.includes('/similar?')) return []
+        return null
+      },
+      hubGetProbe: async (path: string) => {
+        calls.push(path)
+        if (path === '/api/sites/dead-hub') {
+          return {
+            status: 'ok',
+            data: {
+              id: 'dead-hub',
+              slug: 'dead-hub',
+              title: '中枢失效站',
+              url: 'https://dead-hub.example',
+              tags: [],
+              categoryId: 'cat-x',
+              status: 'broken',
+              health: { ok: false, httpStatus: 404, lastCheckedAt: RECENT_CHECK_MS },
+            },
+          }
+        }
+        if (path === '/api/sites/peer-hub') {
+          return {
+            status: 'ok',
+            data: {
+              id: 'peer-hub',
+              slug: 'peer-hub',
+              title: '中枢正常站',
+              url: 'https://peer-hub.example',
+              tags: [],
+              categoryId: 'cat-y',
+              status: 'active',
+            },
+          }
+        }
+        if (path === '/api/sites/alt-active-fresh') {
+          return {
+            status: 'ok',
+            data: {
+              id: 'alt-active-fresh',
+              slug: 'alt-active-fresh',
+              title: '可达目标站',
+              url: 'https://alt-fresh.example',
+              tags: [],
+              categoryId: 'cat-z',
+              status: 'active',
+              health: { ok: true, httpStatus: 200, lastCheckedAt: RECENT_CHECK_MS },
+            },
+          }
+        }
+        if (path === '/api/sites/alt-dead-target') {
+          return {
+            status: 'ok',
+            data: {
+              id: 'alt-dead-target',
+              slug: 'alt-dead-target',
+              title: '失效目标站',
+              url: 'https://alt-dead.example',
+              tags: [],
+              categoryId: 'cat-z',
+              status: 'broken',
+              health: { ok: false, httpStatus: 500, lastCheckedAt: RECENT_CHECK_MS },
+            },
+          }
+        }
+        return { status: 'miss' }
+      },
+    }))
+    vi.doMock('@/lib/server/site-decision', () => ({ loadSiteDecision: async () => null }))
+    vi.doMock('@/lib/server/site-relations', () => ({
+      loadSiteRelations: async (id: string) => {
+        if (id !== 'dead-hub') return []
+        return [
+          {
+            id: 'flat-1',
+            sourceSiteId: 'dead-hub',
+            targetSiteId: 'alt-active-fresh',
+            targetSlug: 'alt-active-fresh',
+            targetTitle: '可达目标站',
+            targetUrl: 'https://alt-fresh.example',
+            relationType: 'alternative',
+            isFreeOrOpenSource: false,
+            note: null,
+            confidence: 1,
+            targetToolFacts: null,
+          },
+          {
+            id: 'flat-2',
+            sourceSiteId: 'dead-hub',
+            targetSiteId: 'alt-dead-target',
+            targetSlug: 'alt-dead-target',
+            targetTitle: '失效目标站',
+            targetUrl: 'https://alt-dead.example',
+            relationType: 'alternative',
+            isFreeOrOpenSource: false,
+            note: null,
+            confidence: 1,
+            targetToolFacts: null,
+          },
+        ]
+      },
+    }))
+    vi.doMock('@/lib/server/categories', () => ({
+      categoryDisplayName: () => null,
+      loadCategories: async () => [],
+      loadCategorySites: async () => null,
+    }))
+
+    try {
+      const { loadCompareDeskData } = await import('../src/lib/server/compare-desk-loader')
+      const res = await loadCompareDeskData(['dead-hub', 'peer-hub'], NOW_MS)
+      expect(calls.some((p) => p.startsWith('/api/sites?status=active'))).toBe(false)
+      expect(calls.some((p) => p.startsWith('/api/search?q=&status=active&limit=20'))).toBe(true)
+      expect(calls).toContain('/api/sites/alt-active-fresh')
+      expect(calls).toContain('/api/sites/alt-dead-target')
+      // 辅助 suggestions 失败（返回 null）不得污染主对比矩阵 hubDegraded
+      expect(res.hubDegraded).toBe(false)
+      expect((res as { suggestionsDegraded?: boolean }).suggestionsDegraded).toBe(true)
+      const deadSite = res.matrix.sites.find((s) => s.id === 'dead-hub')
+      expect(deadSite?.brokenNotice.alternatives.map((a) => a.id)).toEqual(['alt-active-fresh'])
+      expect(deadSite?.brokenNotice.alternatives[0]?.statusVerified).toBe(true)
+      expect(deadSite?.brokenNotice.alternatives[0]?.reachabilityVerified).toBe(true)
+    } finally {
+      vi.doUnmock('@/lib/server/hub')
+      vi.doUnmock('@/lib/server/site-decision')
+      vi.doUnmock('@/lib/server/site-relations')
+      vi.doUnmock('@/lib/server/categories')
+      vi.resetModules()
+    }
+  })
 })
 
 describe('A4 返修项：轻量 ref 工具拆包 + metrics.json 剔除 node 版本 churn', () => {
@@ -745,57 +955,19 @@ describe('A4 返修项：轻量 ref 工具拆包 + metrics.json 剔除 node 版�
     expect(lazy).not.toContain("from '@/lib/compare-desk'")
   })
 
-  it('docs/metrics.json 动态对齐 compare-desk-refs.ts 等源文件计数与页数且保留 Node 24 基线（禁硬编码）', () => {
-    const srcExt = new Set(['.ts', '.tsx', '.mjs', '.mts', '.js'])
-    const skipDirs = new Set([
-      'node_modules',
-      '.git',
-      '.next',
-      '.next-e2e',
-      'dist',
-      'coverage',
-      'deliverables',
-      'public',
-      'data',
-      'test',
-      'tests',
-      'e2e',
-    ])
-    const countSourceFiles = (dir: string): number => {
-      let count = 0
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isDirectory()) {
-          if (skipDirs.has(entry.name) || entry.name.startsWith('.next')) continue
-          count += countSourceFiles(resolve(dir, entry.name))
-        } else {
-          const dot = entry.name.lastIndexOf('.')
-          const ext = dot >= 0 ? entry.name.slice(dot) : ''
-          if (srcExt.has(ext) && !entry.name.endsWith('.d.ts')) count += 1
-        }
-      }
-      return count
-    }
-    const countPages = (dir: string): number => {
-      let count = 0
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isDirectory()) {
-          if (entry.name === 'node_modules' || entry.name === '.git' || entry.name.startsWith('.next')) continue
-          count += countPages(resolve(dir, entry.name))
-        } else if (entry.name === 'page.tsx') {
-          count += 1
-        }
-      }
-      return count
-    }
-    const expectedFiles = countSourceFiles(resolve(REPO_ROOT, 'apps/web-overlay/src'))
-    const expectedPages = countPages(resolve(REPO_ROOT, 'apps/web-overlay/src/app'))
+  it('docs/metrics.json 按方案 B2 保持主干生成物结构完整且保留 Node 24 基线（PR 不改生成物）', () => {
     const metrics = JSON.parse(readFileSync(resolve(REPO_ROOT, 'docs/metrics.json'), 'utf8')) as {
       node?: string
       pages?: number
       source?: Record<string, { files?: number; lines?: number }>
     }
     expect(metrics.node).toBe('v24.24.0')
-    expect(metrics.pages).toBe(expectedPages)
-    expect(metrics.source?.['apps/web-overlay/src']?.files).toBe(expectedFiles)
+    expect(Number.isInteger(metrics.pages) && (metrics.pages ?? 0) > 0).toBe(true)
+    expect(
+      Number.isInteger(metrics.source?.['apps/web-overlay/src']?.files) &&
+        (metrics.source?.['apps/web-overlay/src']?.files ?? 0) > 0,
+    ).toBe(true)
+    // 方案 B2：PR 不修改 docs/metrics.json，页面与源码文件计数由主干合入后 regen-generated-docs 重出
+    expect(existsSync(resolve(REPO_ROOT, 'scripts/check-generated-not-in-pr.mjs'))).toBe(true)
   })
 })

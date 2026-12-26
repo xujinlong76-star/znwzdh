@@ -184,7 +184,9 @@ function BrokenAlternativesBanner({ site }: { site: CompareDeskSite }) {
                   {alt.reachabilityVerified
                     ? '近 7 天可达'
                     : !alt.statusVerified
-                      ? '种子候选 · 待核验'
+                      ? alt.statusSource === 'seed'
+                        ? '种子候选 · 待核验'
+                        : '状态待核验'
                       : '存活待核实'}
                 </span>
               </div>

@@ -122,10 +122,12 @@ export interface CompareDeskAlternative {
   detailPath: string
   matchSource: '平替关系' | '同分类推荐' | '共享标签推荐'
   note: string | null
-  /** 候选是否具已知 active 状态（种子快照缺失 status 时为 false，禁止误称「未失效」） */
+  /** 候选是否具已知 active 状态（种子快照或未解析中枢关系目标时为 false，禁止误称「未失效」） */
   statusVerified: boolean
   /** 是否在 7 天新鲜窗内实测 active + accessible */
   reachabilityVerified: boolean
+  /** 候选状态来源：hub=中枢已核实 / seed=种子快照 / hub-unresolved=中枢关系目标未解析或无状态 */
+  statusSource?: 'hub' | 'seed' | 'hub-unresolved'
 }
 
 export interface CompareDeskBrokenNotice {
@@ -141,6 +143,8 @@ export interface CompareDeskRawSite {
   site: CompareDeskInputSite
   decision: SiteDecision | null
   relations: HubSiteRelation[]
+  /** flat-shape 关系目标站实时补查表（按 targetSiteId 索引；真实 API 不返回嵌套 rel.site） */
+  relationTargets?: Readonly<Record<string, CompareDeskInputSite | null | undefined>>
   similarSites: CompareDeskInputSite[]
   categorySites: CompareDeskInputSite[]
   categoryTitle?: string | null
@@ -519,19 +523,34 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
     if (rel.relationType !== 'alternative') continue
     const targetId = (rel.targetSiteId ?? '').trim()
     if (!targetId || seen.has(targetId)) continue
-    if (rel.site && isCandidateBrokenOrHidden(rel.site)) continue
-    const slug = rel.targetSlug ?? rel.site?.slug ?? null
-    const targetUrl = rel.targetUrl || rel.site?.url || ''
+    // 真实 GET /api/sites/:id/relations 返回扁平形状（无嵌套 rel.site），
+    // 状态与健康度一律以 loader 经 /api/sites/:targetId 实时补查的 relationTargets 为准。
+    const resolvedTarget =
+      raw.relationTargets && Object.hasOwn(raw.relationTargets, targetId)
+        ? (raw.relationTargets[targetId] ?? null)
+        : null
+    if (resolvedTarget && isCandidateBrokenOrHidden(resolvedTarget)) continue
+    const statusVerified = resolvedTarget?.status === 'active'
+    const reachabilityVerified =
+      statusVerified && hasUsableCarryoverTarget(resolvedTarget ? [resolvedTarget] : [], nowMs)
+    const statusSource: CompareDeskAlternative['statusSource'] = statusVerified
+      ? 'hub'
+      : raw.dataSource === 'navigation-seed' || (resolvedTarget != null && !resolvedTarget.status)
+        ? 'seed'
+        : 'hub-unresolved'
+    const slug = resolvedTarget?.slug ?? rel.targetSlug ?? null
+    const targetUrl = resolvedTarget?.url || rel.targetUrl || ''
     pushCandidate({
       id: targetId,
       slug,
-      title: rel.targetTitle || rel.site?.title || targetId,
+      title: resolvedTarget?.title || rel.targetTitle || targetId,
       url: targetUrl,
-      detailPath: siteDetailPath({ id: targetId, slug }),
+      detailPath: siteDetailPath({ id: resolvedTarget?.id || targetId, slug }),
       matchSource: '平替关系',
       note: rel.note ?? null,
-      statusVerified: rel.site?.status === 'active',
-      reachabilityVerified: hasUsableCarryoverTarget(rel.site ? [rel.site] : [], nowMs),
+      statusVerified,
+      reachabilityVerified,
+      statusSource,
     })
     if (out.length >= MAX_ALTERNATIVES_SHOWN) return out
   }
@@ -540,6 +559,7 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
     for (const candidate of list) {
       if (!candidate?.id || seen.has(candidate.id)) continue
       if (isCandidateBrokenOrHidden(candidate)) continue
+      const statusVerified = candidate.status === 'active'
       pushCandidate({
         id: candidate.id,
         slug: candidate.slug ?? null,
@@ -548,8 +568,9 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
         detailPath: siteDetailPath({ id: candidate.id, slug: candidate.slug }),
         matchSource,
         note: candidate.status ? null : '种子快照候选，未实时核验存活',
-        statusVerified: candidate.status === 'active',
-        reachabilityVerified: candidate.status === 'active' && hasUsableCarryoverTarget([candidate], nowMs),
+        statusVerified,
+        reachabilityVerified: statusVerified && hasUsableCarryoverTarget([candidate], nowMs),
+        statusSource: statusVerified ? 'hub' : 'seed',
       })
       if (out.length >= MAX_ALTERNATIVES_SHOWN) return true
     }
@@ -625,15 +646,20 @@ function buildBrokenNotice(
   }
   const sources = [...new Set(alternatives.map((a) => a.matchSource))].join('、')
   const verifiedCount = alternatives.filter((a) => a.reachabilityVerified).length
-  const unverifiedStatusCount = alternatives.filter((a) => !a.statusVerified).length
+  const seedUnverifiedCount = alternatives.filter((a) => !a.statusVerified && a.statusSource === 'seed').length
+  const hubUnresolvedCount = alternatives.filter((a) => !a.statusVerified && a.statusSource !== 'seed').length
   const reachNote =
     verifiedCount > 0
       ? `其中 ${verifiedCount} 个平替在近 7 天内巡检可访问`
       : '所列平替暂缺近 7 天可达记录，请自行核实当前状态'
   const candidatePhrase =
-    unverifiedStatusCount > 0
-      ? `匹配 ${alternatives.length} 个候选（含 ${unverifiedStatusCount} 个种子快照候选，未实时核验存活/失效状态；${reachNote}）`
-      : `匹配 ${alternatives.length} 个未失效候选（${reachNote}）`
+    seedUnverifiedCount > 0 && hubUnresolvedCount > 0
+      ? `匹配 ${alternatives.length} 个候选（含 ${seedUnverifiedCount} 个种子快照候选与 ${hubUnresolvedCount} 个目标状态待核验的候选，未实时核验存活/失效状态；${reachNote}）`
+      : seedUnverifiedCount > 0
+        ? `匹配 ${alternatives.length} 个候选（含 ${seedUnverifiedCount} 个种子快照候选，未实时核验存活/失效状态；${reachNote}）`
+        : hubUnresolvedCount > 0
+          ? `匹配 ${alternatives.length} 个候选（含 ${hubUnresolvedCount} 个目标状态待核验的候选，未实时核验存活/失效状态；${reachNote}）`
+          : `匹配 ${alternatives.length} 个未失效候选（${reachNote}）`
   return {
     isBroken: true,
     headline: `${site.title} 已失效，已自动给出平替`,

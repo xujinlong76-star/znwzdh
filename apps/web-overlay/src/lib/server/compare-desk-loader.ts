@@ -144,6 +144,39 @@ function categoryTitleFromList(categories: HubCategory[] | null, categoryId: str
 }
 
 export const COMPARE_DESK_HUB_PROBE_TIMEOUT_MS = 10_000
+export const COMPARE_DESK_MAX_RELATION_TARGETS = 8
+
+async function loadRelationTargets(
+  selfId: string,
+  relations: readonly import('@/lib/navhub-api/types').HubSiteRelation[],
+): Promise<Record<string, CompareDeskInputSite>> {
+  const targetIds: string[] = []
+  const seen = new Set<string>([selfId.trim()])
+  for (const rel of relations) {
+    if (rel.relationType !== 'alternative') continue
+    const targetId = (rel.targetSiteId ?? '').trim()
+    if (!targetId || seen.has(targetId)) continue
+    seen.add(targetId)
+    targetIds.push(targetId)
+    if (targetIds.length >= COMPARE_DESK_MAX_RELATION_TARGETS) break
+  }
+  if (targetIds.length === 0) return {}
+  const settled = await Promise.all(
+    targetIds.map(async (id) => {
+      const probe = await hubGetProbe<HubSite>(
+        `/api/sites/${encodeURIComponent(id)}`,
+        60,
+        COMPARE_DESK_HUB_PROBE_TIMEOUT_MS,
+      )
+      return [id, probe.status === 'ok' && probe.data.id ? probe.data : null] as const
+    }),
+  )
+  const out: Record<string, CompareDeskInputSite> = {}
+  for (const [id, site] of settled) {
+    if (site) out[id] = site
+  }
+  return out
+}
 
 async function resolveOneSite(ref: string, categories: HubCategory[] | null): Promise<CompareDeskRawSite | null> {
   const probe = await hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60, COMPARE_DESK_HUB_PROBE_TIMEOUT_MS)
@@ -155,6 +188,8 @@ async function resolveOneSite(ref: string, categories: HubCategory[] | null): Pr
       hubGet<HubSite[]>(`/api/sites/${encodeURIComponent(hubSite.id)}/similar?limit=6`, 300),
       hubSite.categoryId ? loadCategorySites(hubSite.categoryId, 8, 0, 300) : Promise.resolve(null),
     ])
+    const relationList = Array.isArray(relations) ? relations : []
+    const relationTargets = await loadRelationTargets(hubSite.id, relationList)
     const categorySites = (catRes?.hits ?? [])
       .map((h) => h.site)
       .filter((s): s is HubSite => Boolean(s && s.id !== hubSite.id && s.status === 'active'))
@@ -165,7 +200,8 @@ async function resolveOneSite(ref: string, categories: HubCategory[] | null): Pr
     return {
       site: hubSite,
       decision,
-      relations: Array.isArray(relations) ? relations : [],
+      relations: relationList,
+      relationTargets,
       similarSites,
       categorySites,
       categoryTitle: categoryTitleFromList(categories, hubSite.categoryId),
@@ -199,7 +235,10 @@ export interface CompareDeskLoadResult {
   matrix: CompareDeskMatrix
   missingRefs: string[]
   dedupedRefs: CompareDeskDedupedRef[]
+  /** 仅反映主对比目标站点是否回退到本地种子；与辅助建议列表解耦 */
   hubDegraded: boolean
+  /** 辅助快捷加入建议列表是否回退本地种子 */
+  suggestionsDegraded?: boolean
   suggestions: CompareDeskSuggestion[]
 }
 
@@ -214,7 +253,8 @@ export async function loadCompareDeskData(refs: readonly string[], nowMs: number
   const missingRefs: string[] = []
   const dedupedRefs: CompareDeskDedupedRef[] = []
   const seenIds = new Map<string, { canonicalRef: string; title: string }>()
-  let hubDegraded = suggestionsResult.hubDegraded
+  // 辅助 suggestions 失败不得污染主对比矩阵 hubDegraded；仅目标站自身回退种子才置 true。
+  let hubDegraded = false
   for (let i = 0; i < refs.length; i++) {
     const reqRef = refs[i]!
     const item = resolved[i]
@@ -242,8 +282,13 @@ export async function loadCompareDeskData(refs: readonly string[], nowMs: number
     missingRefs,
     dedupedRefs,
     hubDegraded,
+    suggestionsDegraded: suggestionsResult.hubDegraded,
     suggestions: suggestionsResult.suggestions,
   }
+}
+
+interface SearchSitesResponse {
+  hits?: Array<{ site?: HubSite | null }>
 }
 
 async function loadCompareDeskSuggestionsWithMeta(
@@ -251,13 +296,15 @@ async function loadCompareDeskSuggestionsWithMeta(
   limit = 8,
 ): Promise<{ suggestions: CompareDeskSuggestion[]; hubDegraded: boolean }> {
   const exclude = new Set(excludeRefs.map((r) => r.trim().toLowerCase()))
-  const [hubSites, categories] = await Promise.all([
-    hubGet<HubSite[]>('/api/sites?status=active&limit=20', 300),
+  // /api/sites 要求 scope: "read"（无鉴权会 401）；快捷建议统一走公开 /api/search。
+  const [searchRes, categories] = await Promise.all([
+    hubGet<SearchSitesResponse>('/api/search?q=&status=active&limit=20', 300),
     loadCategories(3600),
   ])
   const out: CompareDeskSuggestion[] = []
-  if (Array.isArray(hubSites) && hubSites.length > 0) {
-    for (const s of hubSites) {
+  if (searchRes && Array.isArray(searchRes.hits)) {
+    for (const hit of searchRes.hits) {
+      const s = hit?.site
       if (!s?.id || !s.title || !s.url) continue
       const ref = canonicalCompareSiteRef(s)
       if (exclude.has(s.id.toLowerCase()) || exclude.has(ref.toLowerCase())) continue

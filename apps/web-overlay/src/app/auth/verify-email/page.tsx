@@ -1,7 +1,7 @@
 'use client'
 
-import { Suspense, useEffect, useRef, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,21 +25,19 @@ type Phase = 'loading' | 'success' | 'error'
  * 从 query 读 token，调用 /api/hub/account/verify-email 完成一次性消费。
  * 成功 → 引导登录；失败 → 提示重新发送。
  */
-// 契约级补缺（主理人 2026-11-01）：useSearchParams 必须包 Suspense，否则构建期 CSR bailout 阻断
-// 全仓 next build；仅加边界不改业务逻辑，未随本会话提交。
-export default function VerifyEmailPage() {
-  return (
-    <Suspense fallback={null}>
-      <VerifyEmailInner />
-    </Suspense>
-  )
-}
-
-// 邮箱验证页：进页即用 token 调验证接口，展示成功或失败
+// 邮箱验证页：进页即用 token 调验证接口，展示成功或失败。
+// query 挂载后读 window.location.search 入 state（2026-12-26）：不用
+// useSearchParams，避免 CSR bailout 把 SSR 首帧打成空白空壳；首帧
+// phase='loading' 提示 SSR 可见。
 function VerifyEmailInner() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const token = searchParams?.get('token') ?? ''
+  const [token, setToken] = useState('')
+  const [tokenReady, setTokenReady] = useState(false)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setToken(params.get('token') ?? '')
+    setTokenReady(true)
+  }, [])
   const [phase, setPhase] = useState<Phase>('loading')
   const [message, setMessage] = useState('正在验证你的邮箱...')
   const [email, setEmail] = useState('')
@@ -73,6 +71,9 @@ function VerifyEmailInner() {
   }
 
   useEffect(() => {
+    // tokenReady 前直接 return 且不置 started：否则首帧 token='' 先跑、
+    // started 闩死，真 token 到达后永不消费，页面卡「缺少验证令牌」。
+    if (!tokenReady) return
     if (started.current) return
     started.current = true
     if (!token) {
@@ -100,7 +101,7 @@ function VerifyEmailInner() {
         setMessage('网络异常，请稍后重试')
       }
     })()
-  }, [token])
+  }, [token, tokenReady])
 
   return (
     <main id="main-content" className="min-h-screen w-full bg-background flex items-center justify-center p-4">
@@ -176,4 +177,9 @@ function VerifyEmailInner() {
       </Card>
     </main>
   )
+}
+
+// 页面入口：直接渲染表单（无 Suspense 空壳，SSR 首帧即完整表单）。
+export default function VerifyEmailPage() {
+  return <VerifyEmailInner />
 }

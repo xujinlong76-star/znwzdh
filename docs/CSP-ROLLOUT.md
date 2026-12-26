@@ -331,3 +331,17 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
   - 先红：`apps/web/test/home-micro-cache-1226.test.ts` → `1 failed | 16 passed (17)`；
   - 绿灯：6 个定向套件 `71 passed (71)`（`4.65s`）；`check-frontend-typecheck` 错误 `0`；工作流 YAML 解析 `12 steps`；
   - 真实 `real-hash-home.html` 复核：`totalInline=14`、`execInline=12`、`ldJson=2`、`hasNonce=0`、`unknown=0`、`identityBytes=960579`、`offlineGzip6Bytes=239869`、`offlineBrQ5Bytes=115008`（`local-recompressed` 口径）。
+
+### 8.4 Actions run `51916940244` → `51923120827` → `51924881484` 三 Phase 真栈全绿闭环（2026-12-26）
+
+- **run `51916940244`（`4ecde35bb`）artifact 实证**：`web-phase-a.log` 实报 `unknown=1`（7 段 `self.__next_s`、2 段 React 流式引导、3 段 `self.__next_f` 均已命中），唯一未命中为 Next.js 16 Turbopack `(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push({"otherChunks":[...]})`；另发现工作流子 shell 未 `exec` 引发 Phase B/C `EADDRINUSE` 误打 Phase A 残留进程（导致 Phase B 假绿、Phase C 未真跑），以及 CI `pnpm seed`（1,649 站）首页 446KB 低于生产默认 550KB。
+- **修复与合流（`85af6bfcc` → `887eff088`，已合入 `github/main@b8577b19d`）**：
+  - `apps/web-overlay/src/lib/home-micro-cache.ts`：新增 `isValidTurbopackChunkPush()` 与 `isValidNextFlightScript()` 严格 JSON 校验（拒绝数组模块工厂、越界路径、尾随语句与未知元组）；对齐 Phase C 显式降级信号（`degraded-catalog`/`degraded-banner`）优先于软熔断（拒缓存且回落 per-request nonce CSP，硬故障仍熔断）；抽取 `DEV_SW_CACHE_CLEANUP_SCRIPT` 至 `apps/web-overlay/src/lib/dev-sw-cleanup-script.ts`，拼接已校验 `[1, string]` flight 分片并按实际命中动态实算 `dev-sw-cache-cleanup` / `baidu-auto-push` 的 `sha256`（零静态抄 hash；若生产开启 `NEXT_PUBLIC_GA_ID`，上线前需同步确认 `google-analytics` `afterInteractive` 动态放行）。
+  - `.github/workflows/csp-microcache-live-verify.yml`：子 shell 改 `exec node`、独立端口 `3000/3001/3002`、`wait_http` 改非 5xx 与 PID 存活检查、`DB_PATH` 移出 artifact、CI 传入 `NAVHUB_HOME_MIN_BYTES=300000`（生产默认保持 `550_000`）、Phase B 加 `--expect-circuit-reason csp-too-large`。
+  - `scripts/probe-home-microcache.mjs`：新增 `--expect-circuit-reason` 与大小写无关 `hasVaryToken()`。
+- **终局实证（run `51924881484`，`Success`，`3m 2s`）**：
+  - `A_healthy_bypass=0 B_unavailable=0 C_degraded=0`（step 12 跳过），artifact ID `17903476313`（`676,683` B，`sha256:d3caa1ddca421d8ddbbabca9784c37005e7e7ac3da26a6ca86f88554e0908807`）已入仓 `deliverables/csp-hash-microcache-1226/live-verify-51924881484/`。
+  - Phase A：`MISS → HIT`、`HEAD` 空体、`coalesced`、Cookie/Auth/敏感 query 旁路独立 nonce、`/sites` 伪造头剥离、`inlineAudit: missingHashes=[]`（15/13/2）、`identityBytes=441116 / gzipBytes=86906 / brBytes=42339 / cspHeaderBytes=1980`（`local-recompressed`）、10 次 `HIT` `p50=5.342ms / p95=8.076ms`、`home-1920.png` & `home-390.png` 均 `200 / HIT / hash / 0 consoleError / 0 cspViolation / overflow=false`。
+  - Phase B：真触发 `BYPASS-csp-too-large` → `BYPASS-circuit-open`（`open` / `csp-too-large`）。
+  - Phase C：连续两次 `BYPASS-degraded-catalog`（`closed`、`Vary` 含 `Cookie` 与 `RSC`）。
+  - `Vary` 备注：直出响应（`MISS`/`HIT`/`HEAD`/`coalesced`/`BYPASS-degraded-catalog`）均含完整 `Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language, Accept-Encoding`；`NextResponse.next()` 旁路（`cookie-*`/`auth`/`sensitive-query`/`forged-headers-sites`）被 Next 16.5.3 管线覆写 `Vary`，由 `Cache-Control: private, no-store, max-age=0, must-revalidate` 兜底禁共享缓存。

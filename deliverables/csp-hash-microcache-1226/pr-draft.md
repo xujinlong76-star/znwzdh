@@ -1,9 +1,9 @@
 # PR 草稿：feat(web): CSP hash 档 + 首页 15 秒微缓存 + 四旅程真栈补证工具与 CI 工作流
 
-> 状态：**草稿（Draft / 待真栈 Linux CI 补证后转 Ready）**
-> 分支：`feat/csp-hash-microcache-1226` → `main`（共同基点 `ca479c8719cf990e0c762f3421f5549592be78c4`）
-> 创建入口（本机无 `gh` CLI）：https://github.com/xujinlong76-star/znwzdh/compare/main...feat/csp-hash-microcache-1226?expand=1
-> 补证工单要求：不合并、不部署、不强推、不碰 `int11` / `A6` 文件。
+> 状态：**已通过 Linux 真栈三 Phase 全绿补证（run `51924881484`），待 PR 主 CI 终局审核**
+> 分支：`feat/csp-hash-microcache-1226` → `main`（已合流 `github/main@b8577b19d`）
+> 创建入口：https://github.com/xujinlong76-star/znwzdh/compare/main...feat/csp-hash-microcache-1226?expand=1
+> 补证工单要求：不合并、不部署、不强推、不碰 `int11` / `A4` 文件。
 
 ## 变更摘要
 
@@ -20,10 +20,10 @@
 
 ## 影响域
 
-- [x] `apps/web-overlay`（前端事实源；含 `apps/web/src/components/navigation-content.tsx`、`apps/web/src/lib/github.ts`）
+- [x] `apps/web-overlay`（前端事实源；含 `src/lib/dev-sw-cleanup-script.ts`、`src/app/layout.tsx`、`src/lib/home-micro-cache.ts`、`src/proxy.ts`、`test/home-micro-cache-1226.test.ts`）
 - [x] `scripts/`（`probe-home-microcache.mjs`、`probe-home-microcache.test.mjs`、`check-csp-microcache-inprocess.mjs`、`check-csp-browser-route-guard.mjs`）
-- [x] `.github/workflows/csp-microcache-live-verify.yml`（支持 `push: feat/csp-hash-microcache-*`、`pull_request` 受限路径与 `workflow_dispatch`，合并前可真跑）
-- [x] `docs/CSP-ROLLOUT.md`、`deliverables/csp-hash-microcache-1226/pr-draft.md`
+- [x] `.github/workflows/csp-microcache-live-verify.yml`（支持 `push: feat/csp-hash-microcache-*`、`pull_request` 受限路径与 `workflow_dispatch`，合并前可真跑；已修复子 shell `exec`、独立端口 `3000/3001/3002` 与 `wait_http` 非 5xx/存活判定）
+- [x] `docs/CSP-ROLLOUT.md`、`deliverables/csp-hash-microcache-1226/pr-draft.md`、`deliverables/csp-hash-microcache-1226/live-verify-51924881484/`（三 Phase JSON/wireLog/payload/1920&390 截图与日志已入仓）
 - [ ] `GLOBAL_FILES`（未改动）
 
 ## 实跑验证证据（2026-12-26，Windows 隔离 worktree）
@@ -33,8 +33,10 @@
 - [x] 探针反向变异（仓外临时目录）：`MUTATIONS_CAUGHT=3/3`（`accept-HIT-in-degraded` / `drop-missing-hash` / `drop-mutex-throw`）
 - [x] 核心 CSP/微缓存单测：`pnpm exec vitest run apps/web/test/home-micro-cache-1226.test.ts apps/web/test/home-degraded-banner-guard.test.ts apps/web/test/csp-policy.test.ts` → `3 passed (3)` / `29 passed (29)`
 - [x] 前端类型检查：`node scripts/check-frontend-typecheck.mjs` → exit `0`（错误 `0` 个）
-- [ ] 完整真栈 HTTP 四旅程日志 / 真实 `next build` payload / 1920 与 390 首页截图：**本机阻塞未取证**（见下），须在 GitHub Actions `csp-microcache-live-verify` 运行后回收 artifact 入仓。
-- [ ] `pnpm verify`（未全量执行：本机 `127.0.0.1` / `::1` 回环监听建连全线 `ETIMEDOUT`、`curl` exit `28`、无 WSL 发行版、无 Docker、无 `gh`）
+- [x] 完整真栈 HTTP 四旅程日志 / 真实 `next build` payload / 1920 与 390 首页截图：**已全绿取证并入仓**（Actions run `51924881484`，`887eff088`，详见 `deliverables/csp-hash-microcache-1226/live-verify-51924881484/`）。
+- [x] 官方 `pnpm run typecheck`：`[typecheck] 通过：6 个包（29.9s，TypeScript 7.1.2 native）`
+- [x] 二轮定向测试 + 浏览器守卫：`6 passed (6)` / `50 passed (50)`；`check-csp-microcache-inprocess.mjs --browser` PASS；`check-frontend-typecheck.mjs` 错误 `0` 个。
+- [ ] PR 主 CI 终局（建 PR 后盯全绿，不合并）
 - [ ] PG 相关用例：不涉及
 
 ```text
@@ -47,7 +49,20 @@ MUTATIONS_CAUGHT=3/3
 check-csp-microcache-inprocess.mjs --browser --json -> status: PASS (exit 0)
 ```
 
-## 静态审计与真实复现修复（Actions run `51906443923`，2026-12-26）
+## 返修闭环与三 Phase 真栈全绿证据（run `51924881484`，2026-12-26）
+
+1. **run `51916940244`（`4ecde35bb`）artifact 逐段定性**：解压 `csp-microcache-live-evidence.zip`（SHA-256 `fa5f950d082fb6a8afe31556e455f0ff23dffc47e8a8e6063d2ac6764da85cb5`）确认 `web-phase-a.log` 实报 `unknown=1`（此前 7 段 `self.__next_s`、2 段 React 流式引导、3 段 `self.__next_f` 均已覆盖）；唯一未命中段为 Next.js 16 Turbopack 的 `(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push({"otherChunks":[...]})`。此外发现工作流子 shell 未 `exec` 导致 Phase B/C 撞 `EADDRINUSE` 误打 Phase A 残留进程，且 CI `pnpm seed`（1,649 站）健康首页 446KB 低于生产默认 550KB。
+2. **首轮返修（`85af6bfcc` → run `51923120827`）**：新增 `isValidTurbopackChunkPush()` 与 `isValidNextFlightScript()` 严格 JSON 校验（拒绝数组模块工厂/任意 JS 拼接/尾随语句/越界路径/未知 tuple）；对齐 Phase C 降级信号优先于软熔断（显式 `degraded-catalog`/`degraded-banner` + 软熔断时拒缓存并强制回落 per-request nonce CSP，绝不开 60s 熔断误拦恢复；硬故障仍熔断）；工作流改 `exec node` + 独立端口 `3000/3001/3002` + `wait_http` 非 5xx/存活判定 + `DB_PATH` 移出 artifact + CI `NAVHUB_HOME_MIN_BYTES=300000`；探针加 `--expect-circuit-reason csp-too-large` 与大小写无关 `hasVaryToken`。run `51923120827` 达成 `inlineAudit: missingHashes=[]`、Phase B 真 `csp-too-large` exit `0`、Phase C 真 `BYPASS-degraded-catalog` exit `0`，并抓出真实 Chromium 下 2 条延迟脚本拦截：`dev-sw-cache-cleanup`（`afterInteractive`）与 `baidu-auto-push`（`lazyOnload`）。
+3. **二轮返修（`887eff088` → run `51924881484` 全绿）**：抽取 `DEV_SW_CACHE_CLEANUP_SCRIPT` 至 `apps/web-overlay/src/lib/dev-sw-cleanup-script.ts`（与 `baidu-auto-push.ts` 同构，零静态抄 hash），在 `home-micro-cache.ts` 拼接已校验 `[1, string]` flight 分片并按实际命中动态实算 `sha256` 放行。
+   - **run `51924881484`**：`Success`（`3m 2s`），`SEED_EXIT=0`、`A_healthy_bypass=0 B_unavailable=0 C_degraded=0`，step 12 跳过；
+   - **Phase A**：`MISS → HIT`、`HEAD` 空体、`coalesced`、Cookie/Auth/敏感 query 旁路独立 nonce、`/sites` 伪造头剥离、`inlineAudit: { totalInline: 15, execInlineCount: 13, ldJsonCount: 2, ldJsonInvalid: 0, missingHashes: [], ldJsonLeakedIntoCsp: [] }`、`payloadMetrics: { identityBytes: 441116, gzipBytes: 86906, brBytes: 42339, cspHeaderBytes: 1980, wireContentEncoding: "gzip" }`（`local-recompressed`）、10 次 `HIT` `min=4.066 / p50=5.342 / p95=8.076 / mean=5.743 ms`、双视口截图 `home-1920.png` & `home-390.png` 均 `200 / HIT / hash / 0 consoleError / 0 cspViolation / overflow=false`；
+   - **Phase B**：真触发 `BYPASS-csp-too-large` → `BYPASS-circuit-open`（`circuit=open`, `reason=csp-too-large`）；
+   - **Phase C**：连续两次 `BYPASS-degraded-catalog`（`circuit=closed`, `Vary: Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language, Accept-Encoding`）；
+   - **证据目录**：`deliverables/csp-hash-microcache-1226/live-verify-51924881484/`（artifact ID `17903476313`，`sha256:d3caa1ddca421d8ddbbabca9784c37005e7e7ac3da26a6ca86f88554e0908807`）。
+4. **行号核实**：经核 `vitest.config.ts` 共 `175` 行（`github/main` `172` 行），第 `92` 行确为 `"scripts/**/*.test.mjs",`（`179` 超出文件行数上限），已确认保持 `vitest.config.ts:92` 不改。
+5. **`Vary` 口径说明**：直出响应（`MISS`/`HIT`/`HEAD`/`coalesced`/`BYPASS-degraded-catalog`）完整保留 `Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language, Accept-Encoding`；`NextResponse.next()` 旁路（`cookie-*`/`auth`/`sensitive-query`/`forged-headers-sites`）经 Next 16.5.3 `invokeRender` 管线后 `Vary` 被框架写为 `rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding`，但 `Cache-Control: private, no-store, max-age=0, must-revalidate` 均完整保留，防共享缓存串话。
+
+## 静态审计与真实复现历史（run `51906443923`，2026-12-26）
 
 - 已通过本地 `next build --webpack` + 进程内 Fastify 6,760 站快照 + 真实 `x-csp-mode: hash` `/` 内部填充复现 `unknown-inline-script`（`unknown=9`，`CAPTURED_BYTES=960579`，`COLD_FILL_MS=2429.1`，`hasNonce=0`）：
   - 7 段 `(self.__next_s=self.__next_s||[]).push([0,{"children":"...","id":"<prepaint-id>"}])`（Next 16 `beforeInteractive` 封装）；
@@ -89,13 +104,13 @@ check-csp-microcache-inprocess.mjs --browser --json -> status: PASS (exit 0)
 
 ## 审查者核对
 
-- [ ] 读过 diff 全文，确认 `NEXT_STREAM_HELPER_RE` 在真栈 Next 16.5.3 首轮运行后无误伤
-- [ ] 已回收 Linux CI artifact `csp-microcache-live-evidence`（四旅程 HTTP 线协议日志 + 真实 payload + `home-1920.png` / `home-390.png`）
-- [ ] 确认未修改 `int11` / `A6` 文件及既有 3 处镜像漂移
+- [x] 读过 diff 全文，确认 `NEXT_STREAM_HELPER_RE` / Turbopack push / `__next_f` / 延迟脚本在真栈 Next 16.5.3（run `51924881484`）下无误伤且伪造样本全拒
+- [x] 已回收 Linux CI artifact `csp-microcache-live-evidence`（run `51924881484`，入仓 `deliverables/csp-hash-microcache-1226/live-verify-51924881484/`）
+- [x] 确认未修改 `int11` / `A4` 文件
 - [ ] 确认 `security-headers.test.ts:317` 仅因 `apps/web/next.config.js` 既有漂移所致（`vendor-web.mjs` 对齐后通过）
-- [ ] 残余风险知情签收：服务端渲染期若被注入伪装 `self.__next_f.push([` 前缀且不含 `<script` 的脚本，hash 档会一并放行（详见 `docs/CSP-ROLLOUT.md` §8）
+- [ ] 残余风险知情签收：若启用 `NEXT_PUBLIC_GA_ID`，需复核 `google-analytics` `afterInteractive` 脚本在 hash 档下的动态放行；同时确认已知 `Vary` 在 `NextResponse.next()` 旁路下由 Next 16.5.3 管线覆写（靠 `Cache-Control: private, no-store` 兜底）
 
 ## 待回填台账草稿行（未直接修改主树未跟踪台账）
 
-- `58q8-开发进度总表.md` 建议行：`| 2026-12-26 | CSP hash微缓存真栈补证返修 | feat/csp-hash-microcache-1226 | BLOCKED（真栈待 Linux CI） | 零回环守卫+探针四旅程升级+workflow_dispatch+PR草稿已推，待 GitHub Actions 回收四旅程日志/真实 payload/1920&390 截图 |`
-- `CHANGELOG.md` 建议行：`- test(csp): 升级 probe-home-microcache 四旅程/载荷/内联脚本审计/截图参数并新增手动 Linux CI 真栈补证工作流与 PR 草稿（待 Linux runner 实跑补齐截图与真实载荷）`
+- `58q8-开发进度总表.md` 建议行：`| 2026-12-26 | CSP hash微缓存返修与三Phase真栈补证 | feat/csp-hash-microcache-1226 | DONE（待主CI终局审核） | run 51924881484 A/B/C全0、missingHashes=[]、1920&390 HIT+hash+0 CSP违例并入仓deliverables |`
+- `CHANGELOG.md` 建议行：`- fix(csp): 严格校验Turbopack push与__next_f载荷、按flight命中动态实算dev-sw/baidu延迟脚本sha256、对齐Phase C降级优先级并完成run 51924881484三Phase真栈全绿入仓`

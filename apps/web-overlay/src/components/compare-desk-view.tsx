@@ -121,7 +121,7 @@ function SiteColumnHeader({ site }: { site: CompareDeskSite }) {
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <SiteOutboundLink
           siteId={site.id}
-          href={site.url}
+          href={safeHref(site.url)}
           title={site.title}
           icon={site.iconKey ?? undefined}
           rel="noopener noreferrer"

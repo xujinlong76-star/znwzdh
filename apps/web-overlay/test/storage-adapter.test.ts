@@ -228,6 +228,37 @@ describe("连接熔断器", () => {
     await expect(adapter.read("site.json")).rejects.toMatchObject({ unreachable: true });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
+
+  it("共享 cooldownState：fresh 档跳闸后缓存档同窗快速失败，不再各等一次超时", async () => {
+    vi.useFakeTimers();
+    const { warn } = spyConsole();
+    const fetchImpl = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+    const cooldownState = { unreachableUntil: 0 };
+    const fresh = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      cooldownState,
+    });
+    const cached = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      cooldownState,
+    });
+
+    // fresh 档真发连接失败跳闸；缓存档在同一冷静窗内不发新连接
+    await expect(fresh.read("navigation-index.json")).rejects.toMatchObject({ unreachable: true });
+    await expect(cached.read("navigation-index.json")).rejects.toMatchObject({ unreachable: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    // 未注入共享状态的实例保持隔离（历史行为/测试隔离不变）
+    const isolated = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(isolated.read("site.json")).rejects.toMatchObject({ unreachable: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("读请求的 Data Cache（next.revalidate）", () => {

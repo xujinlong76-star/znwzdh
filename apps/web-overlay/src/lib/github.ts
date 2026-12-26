@@ -30,6 +30,7 @@ import {
   StorageError,
   storageTag,
   type StorageAdapter,
+  type StorageCooldownState,
 } from "@/lib/storage-adapter";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 
@@ -70,6 +71,14 @@ export function revalidateFromEnv(env: Record<string, string | undefined>): numb
   return Math.floor(n);
 }
 
+/**
+ * 默认档与 fresh 档共用一份连接熔断状态：两档连的是同一个中枢，
+ * 熔断按实例隔离会让黑洞场景下分片读三段串行各等满 15s 超时
+ * （fresh 跳闸、缓存重试未跳闸再等、整包回落冷静期已过再等），
+ * 首页降级基线 45s 才渲染。共用后第一段跳闸、后两段快速失败。
+ */
+const sharedCooldownState: StorageCooldownState = { unreachableUntil: 0 };
+
 /** http 适配器的配置；revalidateS 抽成参数，供「实时读」第二条链路复用 */
 function httpAdapterConfig(revalidateS: number) {
   return {
@@ -84,6 +93,7 @@ function httpAdapterConfig(revalidateS: number) {
         process.env.NAVHUB_BOOTSTRAP_TOKEN ||
         null,
       cooldownMs: cooldownFromEnv(process.env),
+      cooldownState: sharedCooldownState,
       // 读请求进 Next Data Cache（配合路由级 revalidate 变 ISR）；
       // 详见 storage-adapter.ts 里 HttpAdapterOptions.revalidateS 的注释
       revalidateS,

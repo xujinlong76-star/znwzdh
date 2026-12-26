@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { SiteFavicon } from '@/components/site-favicon'
 import { Search, ExternalLink, ArrowRight } from 'lucide-react'
@@ -9,9 +9,17 @@ import { FilterBar } from '@/components/filter-bar'
 import { SiteCard } from '@/components/site-card'
 import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
-import type { HubSite } from '@/lib/navhub-api/types';
-/** 搜索载荷只需七字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/slug/iconKey）。 */
-export type SearchableSite = Pick<HubSite, 'id' | 'slug' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
+import {
+  SITES_SEARCH_INDEX_URL,
+  canShowSitesNoMatch,
+  parseSitesSearchIndexPayload,
+  shouldStartSitesIndexFetch,
+  sitesIndexReducer,
+  type SearchableSite,
+  type SitesIndexState,
+} from '@/lib/sites-search-index'
+/** 七字段投影类型与函数在 lib/sites-search-index（端点与本网格共用，防漂移）。 */
+export type { SearchableSite }
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
@@ -56,10 +64,10 @@ export function filterSitesByQuery(
 }
 
 interface SitesDirectoryFilterableGridProps {
-  /** 当前页 60 条（七字段投影，与 searchableSites 同形）：无查询时照常渲染分页 */
+  /** 当前页 60 条（七字段投影）：无查询时照常渲染分页 */
   initialSites: SearchableSite[]
-  /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
-  searchableSites: SearchableSite[]
+  // 全量筛选索引不再由父级内嵌下发（flight 随收录线性膨胀，2026-12-26
+  // 方案 A）：focus/首次输入时懒 fetch /api/sites-search-index，见下方状态机。
   /**
    * 当前页站点的决策信号种子（服务端算好下发，首帧即有信号行）。
    * 筛选模式下当前显示的站点由客户端批量取信号补齐（见 useSiteSignals）。
@@ -67,38 +75,76 @@ interface SitesDirectoryFilterableGridProps {
   signalsById?: Record<string, SiteCardSignal>
   totalPages: number
   totalSites: number
-  /** 取到分块上限、后面还有没取到的数据：此时的 searchableSites 不是全量 */
+  /** 页面取数截断（索引 ready 前的范围文案口径；ready 后以端点返回为准） */
   truncated: boolean
-  /** 某一块请求失败：searchableSites 可能是空或半截，绝不能说成「共收录 N 个」 */
+  /** 页面取数失败：同上，绝不能说成「共收录 N 个」 */
   failed: boolean
 }
 
+/** 索引未 ready 时的稳定空数组（引用不变，拼音 effect 不误触发）。 */
+const EMPTY_SEARCHABLE_SITES: SearchableSite[] = []
+
 /**
  * 站点目录可筛选网格：支持搜索过滤的站点目录。
- * @param initialSites 初始站点
- * @param searchableSites 可搜索站点
+ * 全量索引懒 fetch（2026-12-26 方案 A）：focus/hover 预取或首次非空
+ * 输入触发，single-flight；loading 期只显示加载文案不闪空态，失败给
+ * 重试 + 全站搜索出口，truncated/failed 以端点返回为准（页面头部
+ * 总数仍用父级 props，两处不互相冒充）。
+ * @param initialSites 当前页站点
  * @param totalSites 站点总数
- * @param truncated 是否截断
- * @param failed 是否加载失败
+ * @param truncated 页面取数是否截断
+ * @param failed 页面取数是否失败
  * @returns 站点目录网格
  */
 export function SitesDirectoryFilterableGrid({
   initialSites,
-  searchableSites,
   signalsById,
   totalSites,
   truncated,
   failed,
 }: SitesDirectoryFilterableGridProps) {
   const [filterQuery, setFilterQuery] = useState('')
+  const [indexState, setIndexState] = useState<SitesIndexState>({ status: 'idle' })
+  const indexStateRef = useRef(indexState)
+  indexStateRef.current = indexState
   const [pinyinState, setPinyinState] = useState<{
     source: SearchableSite[]
     keys: Map<string, PinyinKeys>
   } | null>(null)
 
   const isFiltering = filterQuery.trim() !== ''
+  const indexReady = indexState.status === 'ready'
+  const searchableSites = indexReady ? indexState.payload.sites : EMPTY_SEARCHABLE_SITES
   /** 取数不完整时筛的只是「已取回的部分」，文案里必须如实说，不许谎称全量 */
-  const fetchedOnly = truncated || failed
+  const fetchedOnly = indexReady
+    ? indexState.payload.truncated || indexState.payload.failed
+    : truncated || failed
+
+  // 懒 fetch 触发：shouldStart 门控 single-flight（loading/ready 期重复
+  // 触发不重发），失败进 error 不缓存，下一次触发/重试重新取数。
+  const triggerIndexFetch = useCallback(() => {
+    if (!shouldStartSitesIndexFetch(indexStateRef.current)) return
+    setIndexState((s) => sitesIndexReducer(s, { type: 'start' }))
+    void fetch(SITES_SEARCH_INDEX_URL)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`sites-search-index ${res.status}`)
+        const payload = parseSitesSearchIndexPayload(await res.json())
+        if (!payload) throw new Error('sites-search-index payload shape')
+        setIndexState((s) => sitesIndexReducer(s, { type: 'success', payload }))
+      })
+      .catch(() => {
+        setIndexState((s) => sitesIndexReducer(s, { type: 'failure' }))
+      })
+  }, [])
+
+  const handleFilterChange = useCallback(
+    (value: string) => {
+      setFilterQuery(value)
+      // 首次非空输入也是筛选意图（移动端无 hover、focus 未必先到）。
+      if (value.trim() !== '') triggerIndexFetch()
+    },
+    [triggerIndexFetch],
+  )
 
   // A-13：拉丁查询首次出现时才懒加载 pinyin-pro 并为当前目录建标题键；
   // 中文查询不触发加载。键与 searchableSites 引用绑定，目录换批后旧键不复用。
@@ -141,17 +187,25 @@ export function SitesDirectoryFilterableGrid({
   const visibleIds = useMemo(() => visibleSites.map((s) => s.id), [visibleSites])
   const signals = useSiteSignals(visibleIds, { seed: signalsById })
 
-  // 目录页即时筛选的查询也要进搜索历史（计数取当前匹配数，不计 60 条平铺截断）
-  useLocalSearchRecorder(filterQuery, (matches ?? []).length)
+  // 目录页即时筛选的查询也要进搜索历史（计数取当前匹配数，不计 60 条平铺截断）。
+  // 索引未 ready 时 matches 为空、记 0 命中是假数据：只在 ready 后记录
+  // （ready 时 query 参数由 '' 变实词，记录器 effect 自然补记一次）。
+  useLocalSearchRecorder(indexReady ? filterQuery : '', (matches ?? []).length)
 
   const scopeWord = fetchedOnly ? '已取回' : '全站'
 
   return (
-    <div className="space-y-4">
+    // focus/hover 即筛选意图：预取索引掩盖首次筛选往返（不筛选的用户
+    // 不付下载；onFocus 沿 React 冒泡自输入框，hover 覆盖桌面先移入）。
+    <div
+      className="space-y-4"
+      onFocus={triggerIndexFetch}
+      onMouseEnter={triggerIndexFetch}
+    >
       {/* 0-RTT 客户端快速检索过滤条（FilterBar 原语） */}
       <FilterBar
         value={filterQuery}
-        onChange={setFilterQuery}
+        onChange={handleFilterChange}
         placeholder="在全部站点中筛选…"
         aria-label="在全部站点中筛选"
         meta={
@@ -176,7 +230,7 @@ export function SitesDirectoryFilterableGrid({
       {/* 筛选时结果平铺、不分页：顶部如实报找到几条（超 60 只展前 60 条）。
           顶部这行与工具条计数是同一事实的两种说法——工具条说「正在看几条」，
           这里说「在多大范围里找到几条」，不许把「只筛了已取回的部分」说成全量。 */}
-      {isFiltering && matches ? (
+      {isFiltering && indexReady && matches ? (
         <p role="status" className="text-xs text-muted-foreground">
           {fetchedOnly
             ? `只在已取回站点里筛选，找到 ${matches.length} 个`
@@ -185,13 +239,38 @@ export function SitesDirectoryFilterableGrid({
         </p>
       ) : null}
 
+      {/* 索引未到：输入不丢、到后自动套用当前词；绝不闪空态文案。 */}
+      {isFiltering && !indexReady && indexState.status !== 'error' ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          正在加载全部站点索引…
+        </p>
+      ) : null}
+
+      {/* 索引取数失败不说成无结果：重试（失败不缓存）+ 全站搜索出口。 */}
+      {isFiltering && indexState.status === 'error' ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400"
+        >
+          <span>全部站点索引这次没能加载出来，筛选暂时用不了——不是没有符合的站点。</span>
+          <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={triggerIndexFetch}>
+            重试加载索引
+          </Button>
+          <Button asChild size="sm" variant="outline" className="h-7 text-xs">
+            <Link href={`/search?q=${encodeURIComponent(filterQuery.trim())}`}>
+              在全站搜索引擎中深度搜索
+            </Link>
+          </Button>
+        </div>
+      ) : null}
+
       {/* 站点网格或无匹配状态：断言「没匹配上」必须同时满足两点——用户真的输了
           关键词、被筛的集合真的有站点。否则无词空页会渲染出「未匹配到「」」空引号，
           且 0 站有词时「收录的 0 个站点中暂未包含该关键词」会把「本来就没站点」
           说成「关键词没匹配上」；两种情况都由父级「暂无可展示的站点。」（或失败横幅）
           单独兜底，不在这里叠加第二个空态。注意被筛的集合现在是已取回的全部
           （searchableSites），不再是当前页（initialSites）。 */}
-      {visibleSites.length === 0 && isFiltering && searchableSites.length > 0 ? (
+      {visibleSites.length === 0 && isFiltering && indexReady && searchableSites.length > 0 && canShowSitesNoMatch(indexState, isFiltering, matches?.length ?? 0) ? (
         <div className="py-12 px-4 rounded-xl border border-dashed border-border/80 bg-muted/20">
           <EmptyState
             icon={Search}

@@ -118,3 +118,22 @@ describe("summarizeBatches", () => {
     expect(s.shouldStop).toBe(false);
   });
 });
+
+describe("sitemap index 递归接线（共享层 + 本链 parseSitemapLocs）", () => {
+  it("index 入口合并子片真实页面 URL，不推子片 URL 本身", async () => {
+    // @ts-expect-error 纯 .mjs 库无类型声明，与 scripts/lib 其他守卫同口径
+    const { collectSitemapLocs } = await import("./lib/sitemap-index.mjs");
+    const table: Record<string, string> = {
+      [`${ORIGIN}/videos/sitemap.xml`]:
+        `<sitemapindex><sitemap><loc>${ORIGIN}/videos/sitemap/1.xml</loc></sitemap></sitemapindex>`,
+      [`${ORIGIN}/videos/sitemap/1.xml`]:
+        `<urlset><url><loc>${ORIGIN}/videos/1</loc></url></urlset>`,
+    };
+    const locs = await collectSitemapLocs(
+      `${ORIGIN}/videos/sitemap.xml`,
+      async (url: string) => table[url],
+      parseSitemapLocs,
+    );
+    expect(locs).toEqual([`${ORIGIN}/videos/1`]);
+  });
+});

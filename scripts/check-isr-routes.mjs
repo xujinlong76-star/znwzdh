@@ -95,6 +95,7 @@ import {
   isBogusLocalOriginAsset,
   linkHref,
 } from './lib/seo-audit.mjs';
+import { collectSitemapEntries } from './lib/sitemap-index.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -519,11 +520,16 @@ function localOriginAssetFindings(html, pageUrl) {
   return [...found];
 }
 
-// 抓 sitemap.xml 文本；非 2xx 抛错
-async function fetchSitemapXml(base) {
-  const res = await fetch(`${base}/sitemap.xml`, { headers: { 'user-agent': 'NavHub-ISR-Check/1.0' } });
-  if (!res.ok) throw new Error(`sitemap.xml HTTP ${res.status}`);
-  return res.text();
+// 抓 sitemap 全部 entries：入口现为 sitemap index，经共享层递归子片合并
+// （子片 loc 的 canonical host 与 base 不同时按入口 origin 同路径抓，
+// 见 lib/sitemap-index.mjs 口径）；urlset 入口行为不变。非 2xx 抛错带 URL。
+export async function fetchSitemapEntries(base) {
+  const fetchText = async (url) => {
+    const res = await fetch(url, { headers: { 'user-agent': 'NavHub-ISR-Check/1.0' } });
+    if (!res.ok) throw new Error(`${url} HTTP ${res.status}`);
+    return res.text();
+  };
+  return collectSitemapEntries(`${base}/sitemap.xml`, fetchText, sitemapEntries);
 }
 
 /** sitemap 里的一条 URL：路径（同源比较用）+ 有没有 lastmod。 */
@@ -548,11 +554,6 @@ export function sitemapEntries(xml) {
       lastmod: /<lastmod>[^<]+<\/lastmod>/.test(block),
     };
   });
-}
-
-// 从 sitemap XML 里提取全部路径
-function pathsFromSitemapXml(xml) {
-  return sitemapEntries(xml).map((e) => e.path);
 }
 
 /**
@@ -673,14 +674,14 @@ async function checkLive() {
     console.log(`· 轮换取样 key=${rotateKey}（同 key 同结果；去掉 --rotate 则永远取族内前 ${perFamily} 个）`);
   }
 
-  let xml = '';
+  let sitemapEntryList = [];
   try {
-    xml = await fetchSitemapXml(base);
+    sitemapEntryList = await fetchSitemapEntries(base);
   } catch (err) {
     console.error(`✖ 取不到 ${base}/sitemap.xml：${err.message}`);
     return 1;
   }
-  const paths = pathsFromSitemapXml(xml);
+  const paths = sitemapEntryList.map((e) => e.path);
 
   for (const entry of WHITELIST) {
     const { route, urlPrefix, paged, exact } = entry;
@@ -868,7 +869,7 @@ async function checkLive() {
   // 为什么单独判：抽查只看「sitemap 里有的页」形态对不对，而 sitemap 自己漏了一整族
   // （中枢失联只剩 9 条静态条目、或某族取数分页坏掉）时，抽到的页照样全绿 ——
   // 门禁没跑到和门禁通过是两回事，这里补的就是这一层。
-  const entries = sitemapEntries(xml);
+  const entries = sitemapEntryList;
   const observed = SITEMAP_FAMILIES.map((f) => ({
     ...f,
     count: entries.filter((e) => f.re.test(e.path)).length,

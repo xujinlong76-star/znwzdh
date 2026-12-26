@@ -33,6 +33,7 @@ import {
   redactToken,
   summarizeBatches,
 } from "./lib/baidu-push.mjs";
+import { collectSitemapLocs } from "./lib/sitemap-index.mjs";
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--") && !a.includes("=")));
@@ -99,11 +100,16 @@ if (urlsFile) {
   const sitemaps = ["/sitemap.xml", "/videos/sitemap.xml"];
   locs = [];
   for (const path of sitemaps) {
-    const { status, ok, text } = await fetchText(`${origin}${path}`).catch((e) =>
-      fail(`GET ${path} 失败：${e.message}`),
+    // 入口现为 sitemap index：经共享层递归子片合并真实页面 URL，
+    // urlset 入口行为不变；子片不可达抛错带子片 URL，不静默少推一族。
+    const fetchSitemapText = async (url) => {
+      const { status, ok, text } = await fetchText(url);
+      if (!ok) throw new Error(`GET ${url} -> HTTP ${status}，sitemap 不可达时不推送（先修部署）`);
+      return text;
+    };
+    const found = await collectSitemapLocs(`${origin}${path}`, fetchSitemapText, parseSitemapLocs).catch(
+      (e) => fail(`GET ${path} 失败：${e.message}`),
     );
-    if (!ok) fail(`GET ${path} -> HTTP ${status}，sitemap 不可达时不推送（先修部署）`);
-    const found = parseSitemapLocs(text);
     console.log(`${path}：${found.length} 条`);
     locs.push(...found);
   }

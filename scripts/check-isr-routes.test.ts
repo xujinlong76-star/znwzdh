@@ -13,7 +13,13 @@ import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { CONTRACT_KINDS_DEFAULT, contractFindings, pickSample, rotateHash } from "./check-isr-routes.mjs";
+import {
+  CONTRACT_KINDS_DEFAULT,
+  contractFindings,
+  fetchSitemapEntries,
+  pickSample,
+  rotateHash,
+} from "./check-isr-routes.mjs";
 import { corpusSourcePath, shape, shapeDiff, verdict } from "./capture-isr-corpus.mjs";
 
 const SCRIPT = resolve("scripts/check-isr-routes.mjs");
@@ -1198,4 +1204,45 @@ describe("capture-isr-corpus.mjs --check 的漂移判据", () => {
       ).toBe(true);
     });
   }
+});
+
+describe("fetchSitemapEntries：sitemap index 递归（ISR 检查+capture 共用）", () => {
+  it("入口为 index 时合并子片 entries（loc 路径+lastmod 齐全），子片按 base 同路径抓", async () => {
+    // 子片 loc 用 canonical origin（与本地 base 异 host）——真实形态：
+    // 服务端按 canonical 生成子片 loc，门禁 base 是本地预览地址。
+    const pages: Record<string, string> = {
+      "/sitemap.xml":
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+        "<sitemap><loc>https://www.58q8.com/sitemap/core.xml</loc></sitemap>" +
+        "<sitemap><loc>https://www.58q8.com/sitemap/sites-1.xml</loc></sitemap></sitemapindex>",
+      "/sitemap/core.xml":
+        "<urlset><url><loc>https://www.58q8.com/</loc>" +
+        "<lastmod>2026-12-26T00:00:00.000Z</lastmod></url></urlset>",
+      "/sitemap/sites-1.xml":
+        "<urlset><url><loc>https://www.58q8.com/site/abc</loc>" +
+        "<lastmod>2026-12-20T00:00:00.000Z</lastmod></url>" +
+        "<url><loc>https://www.58q8.com/category/tools</loc></url></urlset>",
+    };
+    const requested: string[] = [];
+    const server = createServer((req, res) => {
+      requested.push(req.url ?? "");
+      const body = pages[req.url ?? ""];
+      res.writeHead(body ? 200 : 404, { "content-type": "application/xml" });
+      res.end(body ?? "not found");
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const entries = await fetchSitemapEntries(`http://127.0.0.1:${port}`);
+      expect(entries).toEqual([
+        { path: "/", search: "", lastmod: true },
+        { path: "/site/abc", search: "", lastmod: true },
+        { path: "/category/tools", search: "", lastmod: false },
+      ]);
+      // 抓取面只落在 base 上：入口 + 两子片同路径，不跟随 canonical host
+      expect(requested).toEqual(["/sitemap.xml", "/sitemap/core.xml", "/sitemap/sites-1.xml"]);
+    } finally {
+      server.close();
+    }
+  });
 });

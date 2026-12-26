@@ -74,3 +74,24 @@ describe('chunkUrls', () => {
     expect(chunkUrls([])).toEqual([])
   })
 })
+
+describe('sitemap index 递归接线（共享层 + 本链 parseSitemapLocs）', () => {
+  it('index 入口合并子片真实页面 URL，不推子片 URL 本身', async () => {
+    const { collectSitemapLocs } = await import('./lib/sitemap-index.mjs')
+    const table = {
+      'https://www.58q8.com/sitemap.xml':
+        '<sitemapindex><sitemap><loc>https://www.58q8.com/sitemap/core.xml</loc></sitemap>' +
+        '<sitemap><loc>https://www.58q8.com/sitemap/sites-1.xml</loc></sitemap></sitemapindex>',
+      'https://www.58q8.com/sitemap/core.xml':
+        '<urlset><url><loc>https://www.58q8.com/</loc></url></urlset>',
+      'https://www.58q8.com/sitemap/sites-1.xml':
+        '<urlset><url><loc>https://www.58q8.com/site/1</loc></url></urlset>',
+    }
+    const locs = await collectSitemapLocs(
+      'https://www.58q8.com/sitemap.xml',
+      async (url) => table[url],
+      parseSitemapLocs,
+    )
+    expect(locs).toEqual(['https://www.58q8.com/', 'https://www.58q8.com/site/1'])
+  })
+})

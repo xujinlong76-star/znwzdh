@@ -19,6 +19,7 @@
  * - 推送成功 ≠ 收录，读数以站长平台为准。
  */
 import { chunkUrls, filterSameHostUrls, parseSitemapLocs } from './lib/indexnow-submit.mjs'
+import { collectSitemapLocs } from './lib/sitemap-index.mjs'
 
 const origin = (process.env.NAVHUB_SITE_URL || '').trim().replace(/\/+$/, '')
 const key = (process.env.NAVHUB_INDEXNOW_KEY || '').trim()
@@ -36,11 +37,16 @@ if (!dryRun && !/^[A-Za-z0-9-]{8,128}$/.test(key)) {
 const SITEMAPS = ['/sitemap.xml', '/videos/sitemap.xml']
 const FETCH_TIMEOUT_MS = 30_000
 
-// 抓指定 sitemap 路径并返回其中全部 <loc> URL（只发本站 GET 请求，带超时）
+// 抓指定 sitemap 并返回全部页面 URL（只发本站 GET 请求，带超时）。
+// 入口现为 sitemap index：经共享层递归子片合并，urlset 入口行为不变；
+// 子片抓取失败抛错带子片 URL，不静默少推一族。
 async function fetchLocs(path) {
-  const res = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
-  if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`)
-  return parseSitemapLocs(await res.text())
+  const fetchText = async (url) => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+    if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`)
+    return res.text()
+  }
+  return collectSitemapLocs(`${origin}${path}`, fetchText, parseSitemapLocs)
 }
 
 const rawUrls = (await Promise.all(SITEMAPS.map(fetchLocs))).flat()

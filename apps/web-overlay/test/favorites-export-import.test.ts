@@ -6,7 +6,9 @@ import {
   generateBookmarkId,
   sanitizeBookmarkUrl,
   escapeHtml,
+  decodeHtmlEntities,
 } from '../src/lib/favorites-export-import'
+import { parseNetscapeBookmarks } from '../src/lib/bookmarks-import'
 import { buildLiveIndex, resolveFavorites } from '../src/lib/favorites-live-resolve'
 
 describe('Universal Bookmarks Export & Import Engine', () => {
@@ -532,5 +534,41 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Pixlr（W8 §4 6/
     )
     expect(escapeHtml('a"b\'c&d')).toBe('a&quot;b&#039;c&amp;d')
     expect(escapeHtml('')).toBe('')
+  })
+})
+
+describe('HTML 实体解码：导出→导入往返不损坏（#844 维护轮）', () => {
+  it('decodeHtmlEntities 单遍解码，不双重解码', () => {
+    expect(decodeHtmlEntities('a&amp;b&#039;c&quot;d')).toBe('a&b\'c"d')
+    expect(decodeHtmlEntities('&amp;lt;script&amp;gt;')).toBe('&lt;script&gt;')
+    expect(decodeHtmlEntities('')).toBe('')
+  })
+
+  it('多参数 URL 经自家 HTML 导出→通用导入往返不变', () => {
+    const html = exportFavoritesToHtml(
+      [{ siteId: 's1', title: "Tom & Jerry's", href: 'https://example.com/search?q=a&page=2', tags: ['a&b'], folderId: 'f1' }],
+      [{ id: 'f1', name: 'R&D' }],
+    )
+    const result = parseUniversalBookmarks(html)
+    expect(result.ok).toBe(true)
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]!.href).toBe('https://example.com/search?q=a&page=2')
+    expect(result.items[0]!.title).toBe("Tom & Jerry's")
+    expect(result.items[0]!.folderName).toBe('R&D')
+    expect(result.items[0]!.tags).toEqual(['a&b'])
+  })
+
+  it('浏览器原生 bookmarks.html 的 &amp; href 经 Netscape 解析还原', () => {
+    const html = '<DL><p><DT><A HREF="https://example.com/search?q=a&amp;page=2">Tom &amp; Jerry&#039;s</A></DL><p>'
+    const { items } = parseNetscapeBookmarks(html)
+    expect(items).toHaveLength(1)
+    expect(items[0]!.href).toBe('https://example.com/search?q=a&page=2')
+    expect(items[0]!.title).toBe("Tom & Jerry's")
+  })
+
+  it('实体编码的 javascript: 锚点解码后仍被协议校验拦下', () => {
+    const html = '<DL><p><DT><A HREF="javascript:alert(1)">x</A><DT><A HREF="https://example.com/?a=1&amp;b=2">ok</A></DL><p>'
+    const result = parseUniversalBookmarks(html)
+    expect(result.items.map((i) => i.href)).toEqual(['https://example.com/?a=1&b=2'])
   })
 })

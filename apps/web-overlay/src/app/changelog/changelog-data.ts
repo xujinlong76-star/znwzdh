@@ -32,6 +32,14 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-26',
     entries: [
+      { title: '图标待补抓取管线：无真实图标站点自动排队补抓', status: '已合并未部署', evidence: 'PR #1708 · e5db4f4438', scope: '内部' },
+      { title: '镜像对齐三处漂移：CSP 域名、页面 hreflang/品牌、存储请求超时', status: '已合并未部署', evidence: 'PR #1707 · cbe6839d02', scope: '内部' },
+      { title: 'feed 可观测：失败分类、降级结构化日志与 videos last-good 兜底', status: '已合并未部署', evidence: 'PR #1706 · 7461c410aa', scope: '内部' },
+      { title: '目录卡片详情链走 slug，SearchableSite 投影补 slug', status: '已合并未部署', evidence: 'PR #1705 · de0c36b78d' },
+      { title: '零结果多引擎残余三项：隐私近场提示、无障碍标签、Spotlight 触控高度', status: '已合并未部署', evidence: 'PR #1704 · b6e9708b14' },
+      { title: 'changelog robots 守卫锚点改钉 DISALLOW 常量', status: '已合并未部署', evidence: 'PR #1703 · 473772a30e', scope: '内部' },
+      { title: '书签导入 href 实体解码，多参数链接不再损坏', status: '已合并未部署', evidence: 'PR #1702 · aafb380a5f' },
+      { title: '书签 HTML 导入解实体，自家导出再导入不再损坏多参数 URL', status: '已合并未部署', evidence: 'PR #1694 · 1427f72585' },
       { title: '首页任务胶囊局部重构：说任务直达入口，旧分类降二级保留', status: '已合并未部署', evidence: 'PR #1666 · ad6315c944' },
       { title: '任务智能 2.0 A1：一句话任务入口与场景绑定', status: '已合并未部署', evidence: 'PR #1663 · 42f68e6cd9' },
       { title: '迁移 manifest 解锁，解除部署生成物阻塞', status: '已合并未部署', evidence: 'PR #1664 · 5e004a5158', scope: '内部' },
@@ -40,7 +48,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
       { title: '生产降级恢复：补齐缺失迁移文件，首页完整页与备案号公网回读可见（整批新功能仍未部署）', status: '已上线', evidence: '公网回读 1,133,251B · health sha 7ba899c0' },
       { title: '生产慢止血：AI 爬虫与伪装浏览器集群限速，负载回落中', status: '进行中', evidence: 'iptables 临时规则 · 未持久化', scope: '内部' },
       { title: '生产内存预算修复（api/web 堆与 SQLite 缓存档位）', status: '进行中', evidence: 'PR #1691 · d2d0733536 · 复核 INCONCLUSIVE 未合并' },
-      { title: '登录页 SSR 静态壳修复，消除 auth 四页空壳', status: '进行中', evidence: 'PR #1696 · 2ef86261 · 未合并' },
+      { title: '登录页 SSR 静态壳修复，消除 auth 四页空壳', status: '已合并未部署', evidence: 'PR #1696 · ec9da76ed7' },
       { title: '同类推荐池收窄、slug 防抢占、简报缺期自愈、首页 RSC 瘦身四项复核通过待合并', status: '进行中', evidence: 'PR #1684/#1686/#1685/#1681 · 未合并未部署' },
       { title: '登录跳转、个人起始页、/sites 瘦身、研究入库闸门待合并', status: '进行中', evidence: 'PR #1678/#1670/#1680/#1667 · 未合并未部署' },
       { title: 'CSP 改 hash + 首页 15 秒微缓存真栈补证返修中', status: '进行中', evidence: 'feat/csp-hash-microcache-1226 · 未合并未部署' },

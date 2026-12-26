@@ -299,3 +299,20 @@ describe("源码级：全仓不许有 HTML 字符串写入点", () => {
     }
   })
 })
+
+describe("源码级：伴学窗不支持/失败时如实提示，不谎称降级", () => {
+  const component = readFileSync(
+    join(ROOT, "src/components/video-pip-window-renderer.tsx"),
+    "utf8",
+  )
+
+  it("不用 alert，也不宣称已自动降级（本组件无视频元素引用，做不了降级）", () => {
+    expect(component).not.toMatch(/\balert\s*\(/)
+    expect(component).not.toContain("已自动降级")
+  })
+
+  it("不支持与打开失败都走 toast.error 给用户反馈", () => {
+    expect(component).toContain("toast.error('当前浏览器不支持桌面伴学窗")
+    expect(component).toContain("toast.error('桌面伴学窗打开失败，请重试')")
+  })
+})

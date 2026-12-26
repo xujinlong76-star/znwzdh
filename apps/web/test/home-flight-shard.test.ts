@@ -253,7 +253,7 @@ describe("trimInitialCategory：初始分类预览裁剪（2026-12-23 首页 2.0
     expect(content).toContain("isPartialCategory(loaded)");
     expect(content).toContain("onNeedFullCategory");
     const section = overlayFile("src/components/navigation-category-section.tsx");
-    expect(section).toContain("needsFullCategory");
+    expect(section).toContain("usePartialCategoryFullFetch");
   });
 });
 
@@ -291,10 +291,15 @@ describe("partialPreviewHasShortfall：预览张数超过已下发时触发 part
 
   it("接线：分区按预览缺口触发取数并渲染加载/失败重试态，父级传状态", () => {
     const section = overlayFile("src/components/navigation-category-section.tsx");
-    expect(section).toContain("partialPreviewHasShortfall");
-    expect(section).toContain("previewShortfall");
-    expect(section).toContain('data-testid="partial-category-loading"');
-    expect(section).toContain('data-testid="partial-category-retry"');
+    expect(section).toContain("usePartialCategoryFullFetch");
+    expect(section).toContain("PartialCategoryStatusBar");
+    // 缺口组装与状态条已抽到 partial-category-status.tsx（棘轮返修），断言随抽取迁移、语义不变
+    const partial = overlayFile("src/components/partial-category-status.tsx");
+    expect(partial).toContain("partialPreviewHasShortfall");
+    expect(partial).toContain("previewShortfall");
+    expect(partial).toContain("needsFullCategory");
+    expect(partial).toContain('data-testid="partial-category-loading"');
+    expect(partial).toContain('data-testid="partial-category-retry"');
     const content = overlayFile("src/components/navigation-content.tsx");
     expect(content).toContain("isLoadingFullCategory");
     expect(content).toContain("loadFullCategoryFailed");

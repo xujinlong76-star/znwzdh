@@ -207,6 +207,8 @@ describe('A2 书签导入三铁律：纯本地解析 / 隐私绝不出端 / 落�
       '<DT><A HREF="https://user:pass@corp.example.com/">内嵌密码内网</A>',
       '<DT><A HREF="https://docs.google.com/document/d/abc123">个人私密文档</A>',
       '<DT><A HREF="javascript:alert(1)">危险伪协议</A>',
+      '<DT><A HREF="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">data 伪协议</A>',
+      '<DT><A HREF="vbscript:msgbox(1)">vbscript 伪协议</A>',
       '</DL>',
     ].join('\n')
 
@@ -218,7 +220,13 @@ describe('A2 书签导入三铁律：纯本地解析 / 隐私绝不出端 / 落�
     expect(imported.publicCount).toBe(1)
     expect(imported.snapshot).not.toBeNull()
     expect(imported.snapshot?.spaceId).toBe('work')
-    expect(imported.state.spaces.work.customPins.every((p) => !p.href.startsWith('javascript:'))).toBe(true)
+    // 伪协议全拒：javascript:/data:/vbscript: 均不得进入 customPins（CodeQL 补全断言）
+    for (const scheme of ['javascript:', 'data:', 'vbscript:']) {
+      expect(
+        imported.state.spaces.work.customPins.every((p) => !p.href.toLowerCase().startsWith(scheme)),
+        `伪协议 ${scheme} 泄漏进 customPins`,
+      ).toBe(true)
+    }
 
     // 显式把隐私锁定书签也加入本空间收藏，验证同步 op 在双层均绝不放行私链
     let stateWithPrivFav = imported.state

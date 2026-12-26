@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-26T06:33:35.411Z（--check 比对时忽略本行）
+> 生成时间：2026-12-26T07:58:27.767Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -5164,7 +5164,7 @@
 | `packages/core/src/backup-envelope.ts` | 626 |
 | `packages/core/src/batch-operations.ts` | 185 |
 | `packages/core/src/bookmark-exporter.ts` | 416 |
-| `packages/core/src/bookmark-parser.ts` | 617 |
+| `packages/core/src/bookmark-parser.ts` | 632 |
 | `packages/core/src/canonical-json.ts` | 79 |
 | `packages/core/src/category-registry.ts` | 594 |
 | `packages/core/src/channels.ts` | 71 |
@@ -5291,7 +5291,7 @@
 | `packages/core/test/backup-envelope.test.ts` | 312 |
 | `packages/core/test/batch-and-favicon.test.ts` | 207 |
 | `packages/core/test/bookmark-exporter.test.ts` | 196 |
-| `packages/core/test/bookmark-parser.test.ts` | 279 |
+| `packages/core/test/bookmark-parser.test.ts` | 326 |
 | `packages/core/test/canonical-json.test.ts` | 80 |
 | `packages/core/test/canvas-widget-validation.test.ts` | 170 |
 | `packages/core/test/category-registry.test.ts` | 259 |

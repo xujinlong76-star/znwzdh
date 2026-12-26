@@ -12,7 +12,7 @@
 | `PR-DRAFT-int11-split-1226.md` | 15,008 | `a410a067a403eedd` |
 | `api-payload-metrics.json` | 17,497 | `3682bea9e5f7691a` |
 | `br-endpoint-raw.txt` | 12,905 | `85d2ec8af99f0196` |
-| `guard-red-to-green.txt` | 28,387 | `66ff7e1c168a8154` |
+| `guard-red-to-green.txt` | 28,246 | `6272298f644fee46` |
 | `next-build-webpack-summary.txt` | 952 | `5a15dcbd38579bfc` |
 | `site-broken-gitee-1920-full.png` | 719,383 | `9f11e5da1cdfa42b` |
 | `site-broken-gitee-1920.png` | 190,127 | `c80745e5ee72a8d9` |

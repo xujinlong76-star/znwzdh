@@ -10,6 +10,7 @@
  *     （平替未证实存活时不谎称「仍可正常使用」）；
  *  4. 静态 .br 预压缩死产出已移除（precompress-static.mjs 不再产 .br）。
  */
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -213,5 +214,44 @@ describe('int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br �
     expect(typesSrc).not.toContain('@navhub/core')
     expect(topicPageSrc).toContain('loadTopicSubLinks(')
     expect(existsSync(resolve(REPO_ROOT, 'apps/web-overlay/src/app/topics/error.tsx'))).toBe(true)
+  })
+
+  it('详情页对非 active 站点（broken/pending/archived）不发 /similar/<domain> 死链', () => {
+    const detailSrc = readRepo('apps/web-overlay/src/components/site-detail-view.tsx')
+    const anchor = 'const similarHref ='
+    const idx = detailSrc.indexOf(anchor)
+    expect(idx, '未找到 similarHref 绑定锚点').toBeGreaterThanOrEqual(0)
+    const stmt = detailSrc.slice(idx, detailSrc.indexOf('\n', idx))
+    expect(stmt, 'similarHref 必须调用 similarTopicHref(site.url)').toContain('similarTopicHref(site.url)')
+    expect(stmt, 'similarHref 必须对非 active 状态返回 null 防真 404').toMatch(/site\.status\s*!==\s*'active'|site\.status\s*===\s*'active'/)
+    expect(stmt).toContain('null')
+  })
+
+  it('E2 证据哈希守卫：README 索引与 SSR JSON 的字节数/SHA-256 精确一致且文本证据无 CRLF（对齐 Git LF blob）', () => {
+    const evDir = resolve(REPO_ROOT, 'deliverables/qa/int11-evidence-1226')
+    const readme = readFileSync(resolve(evDir, 'README.md'), 'utf8')
+    const rows = [...readme.matchAll(/^\|\s*`([^`]+)`\s*\|\s*([\d,]+)\s*\|\s*`([0-9a-f]{16})`\s*\|$/gm)]
+    expect(rows.length, 'README 证据索引表不应为空').toBeGreaterThanOrEqual(24)
+    for (const [, file, sizeStr, expHash] of rows) {
+      const fullPath = resolve(evDir, file!)
+      expect(existsSync(fullPath), `缺少证据文件 ${file}`).toBe(true)
+      const buf = readFileSync(fullPath)
+      if (/\.(md|json|txt|xml)$/i.test(file!)) {
+        expect(buf.includes(Buffer.from('\r\n')), `${file} 含 CRLF，会导致 Git LF blob SHA-256 失配`).toBe(false)
+      }
+      const expSize = Number(sizeStr!.replace(/,/g, ''))
+      const actHash = createHash('sha256').update(buf).digest('hex').slice(0, 16)
+      expect(buf.length, `${file} 字节数不符`).toBe(expSize)
+      expect(actHash, `${file} SHA-256 前 16 位不符`).toBe(expHash)
+    }
+    const ssrJson = JSON.parse(readFileSync(resolve(evDir, 'web-ssr-and-screenshots.json'), 'utf8')) as {
+      screenshots?: Array<{ file: string; sha256: string }>
+    }
+    expect(ssrJson.screenshots?.length ?? 0).toBeGreaterThanOrEqual(16)
+    for (const s of ssrJson.screenshots ?? []) {
+      const buf = readFileSync(resolve(evDir, s.file))
+      const actHash = createHash('sha256').update(buf).digest('hex').slice(0, 16)
+      expect(actHash, `SSR JSON 截图哈希不符：${s.file}`).toBe(s.sha256)
+    }
   })
 })

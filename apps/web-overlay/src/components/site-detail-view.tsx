@@ -470,7 +470,7 @@ export function SiteDetailView({
   }
 
   const alternatives = relations.filter((r) => r.relationType === 'alternative')
-  const similarHref = similarTopicHref(site.url) // 平替专题页 SSR 内链（孤儿页修复，#844）
+  const similarHref = site.status && site.status !== 'active' ? null : similarTopicHref(site.url) // 非 active 站（broken/pending/archived）不在 /similar lookup 索引中，避免发真 404 死链；正常站维持平替专题页 SSR 内链（#844）
   const ecosystemRelations = relations.filter((r) =>
     ['complementary', 'ecosystem', 'part_of'].includes(r.relationType),
   )

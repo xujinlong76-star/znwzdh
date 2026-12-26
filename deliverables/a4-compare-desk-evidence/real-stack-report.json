@@ -1,0 +1,728 @@
+{
+  "timestamp": "2026-12-26T08:27:33.936Z",
+  "mode": "in-process-inject+webpack-build",
+  "distDir": ".next-a4-close-wp",
+  "apiProbes": {
+    "a4-bare-alpha": {
+      "httpStatus": 200,
+      "id": "a4-bare-alpha",
+      "slug": "a4-bare-alpha",
+      "status": "active",
+      "healthHttp": null,
+      "healthOk": false,
+      "lastCheckedAt": null,
+      "categoryId": "cat-a4-empty-a"
+    },
+    "a4-bare-beta": {
+      "httpStatus": 200,
+      "id": "a4-bare-beta",
+      "slug": "a4-bare-beta",
+      "status": "active",
+      "healthHttp": null,
+      "healthOk": false,
+      "lastCheckedAt": null,
+      "categoryId": "cat-a4-empty-b"
+    },
+    "a4-broken-demo": {
+      "httpStatus": 200,
+      "id": "a4-broken-demo",
+      "slug": "a4-broken-demo",
+      "status": "broken",
+      "healthHttp": 404,
+      "healthOk": false,
+      "lastCheckedAt": 1798273599112,
+      "categoryId": "cat-a4-broken"
+    },
+    "chatgpt": {
+      "httpStatus": 200,
+      "id": "nav-da02af4f6414",
+      "slug": "chatgpt",
+      "status": "active",
+      "healthHttp": null,
+      "healthOk": false,
+      "lastCheckedAt": null,
+      "categoryId": "reg-chat-assistants"
+    },
+    "deepseek": {
+      "httpStatus": 200,
+      "id": "nav-9336ef9971b1",
+      "slug": "deepseek",
+      "status": "active",
+      "healthHttp": null,
+      "healthOk": false,
+      "lastCheckedAt": null,
+      "categoryId": "reg-chat-assistants"
+    },
+    "vercel": {
+      "httpStatus": 200,
+      "id": "nav-e1b397fc3214",
+      "slug": "vercel",
+      "status": "active",
+      "healthHttp": null,
+      "healthOk": false,
+      "lastCheckedAt": null,
+      "categoryId": "reg-cloud-and-iac"
+    },
+    "claude": {
+      "httpStatus": 200,
+      "id": "nav-b6079f993ed2",
+      "slug": "claude",
+      "status": "active",
+      "healthHttp": null,
+      "healthOk": false,
+      "lastCheckedAt": null,
+      "categoryId": "reg-chat-assistants"
+    },
+    "unsplash": {
+      "httpStatus": 200,
+      "id": "nav-186e99992a26",
+      "slug": "unsplash",
+      "status": "active",
+      "healthHttp": null,
+      "healthOk": false,
+      "lastCheckedAt": null,
+      "categoryId": "reg-stock-media"
+    },
+    "youtube": {
+      "httpStatus": 200,
+      "id": "nav-8ef3d070872c",
+      "slug": "youtube",
+      "status": "active",
+      "healthHttp": 200,
+      "healthOk": true,
+      "lastCheckedAt": 1798100799084,
+      "categoryId": "reg-long-video"
+    },
+    "cloudflare": {
+      "httpStatus": 200,
+      "id": "nav-36fec9ad3e59",
+      "slug": "cloudflare",
+      "status": "active",
+      "healthHttp": 200,
+      "healthOk": true,
+      "lastCheckedAt": 1797063999084,
+      "categoryId": "reg-gateway-and-traffic"
+    }
+  },
+  "brokenRelationsCount": 3,
+  "ssr": [
+    {
+      "name": "j1-bare",
+      "path": "/compare/desk?sites=a4-bare-alpha,a4-bare-beta",
+      "status": 200,
+      "ms": 1913,
+      "rawBytes": 122363,
+      "gzBytes": 16145,
+      "hasTable": true,
+      "expectTable": true,
+      "tableOk": true,
+      "noEvidenceOccurrencesInHtml": 61,
+      "hasNoindex": true,
+      "canonical": "/compare/desk",
+      "cspPresent": true,
+      "apiCallsCount": 13,
+      "apiCalls": [
+        "GET /api/categories -> 200",
+        "GET /api/search?q=&status=active&limit=20 -> 200",
+        "GET /api/storage?path=src%2Fnavsphere%2Fcontent%2Fsite.json -> 200",
+        "GET /api/sites/a4-bare-alpha -> 200",
+        "GET /api/sites/a4-bare-beta -> 200",
+        "GET /api/sites/a4-bare-alpha/decision -> 200",
+        "GET /api/sites/a4-bare-alpha/relations -> 200",
+        "GET /api/sites/a4-bare-alpha/similar?limit=6 -> 200",
+        "GET /api/search?q=&status=active&categoryId=cat-a4-empty-a&limit=8&offset=0 -> 200",
+        "GET /api/sites/a4-bare-beta/decision -> 200",
+        "GET /api/sites/a4-bare-beta/relations -> 200",
+        "GET /api/sites/a4-bare-beta/similar?limit=6 -> 200",
+        "GET /api/search?q=&status=active&categoryId=cat-a4-empty-b&limit=8&offset=0 -> 200"
+      ],
+      "missing": [],
+      "forbiddenHits": [],
+      "pass": true
+    },
+    {
+      "name": "j1b-real",
+      "path": "/compare/desk?sites=chatgpt,deepseek",
+      "status": 200,
+      "ms": 155,
+      "rawBytes": 126525,
+      "gzBytes": 17150,
+      "hasTable": true,
+      "expectTable": true,
+      "tableOk": true,
+      "noEvidenceOccurrencesInHtml": 37,
+      "hasNoindex": true,
+      "canonical": "/compare/desk",
+      "cspPresent": true,
+      "apiCallsCount": 13,
+      "apiCalls": [
+        "GET /api/sites/chatgpt -> 200",
+        "GET /api/sites/deepseek -> 200",
+        "GET /api/sites/nav-da02af4f6414/decision -> 200",
+        "GET /api/sites/nav-da02af4f6414/relations -> 200",
+        "GET /api/sites/nav-da02af4f6414/similar?limit=6 -> 200",
+        "GET /api/search?q=&status=active&categoryId=reg-chat-assistants&limit=8&offset=0 -> 200",
+        "GET /api/sites/nav-9336ef9971b1/decision -> 200",
+        "GET /api/sites/nav-9336ef9971b1/relations -> 200",
+        "GET /api/sites/nav-9336ef9971b1/similar?limit=6 -> 200",
+        "GET /api/sites/nav-b6079f993ed2 -> 200",
+        "GET /api/sites/nav-9336ef9971b1 -> 200",
+        "GET /api/sites/nav-ae0df63eb94c -> 200",
+        "GET /api/sites/nav-da02af4f6414 -> 200"
+      ],
+      "missing": [],
+      "forbiddenHits": [],
+      "pass": true
+    },
+    {
+      "name": "j2-toomany",
+      "path": "/compare/desk?sites=chatgpt,deepseek,vercel,claude,unsplash",
+      "status": 200,
+      "ms": 54,
+      "rawBytes": 65105,
+      "gzBytes": 11590,
+      "hasTable": false,
+      "expectTable": false,
+      "tableOk": true,
+      "noEvidenceOccurrencesInHtml": 11,
+      "hasNoindex": true,
+      "canonical": "/compare/desk",
+      "cspPresent": true,
+      "apiCallsCount": 0,
+      "apiCalls": [],
+      "missing": [],
+      "forbiddenHits": [],
+      "pass": true
+    },
+    {
+      "name": "j3-broken",
+      "path": "/compare/desk?sites=a4-broken-demo,chatgpt",
+      "status": 200,
+      "ms": 115,
+      "rawBytes": 133196,
+      "gzBytes": 18072,
+      "hasTable": true,
+      "expectTable": true,
+      "tableOk": true,
+      "noEvidenceOccurrencesInHtml": 45,
+      "hasNoindex": true,
+      "canonical": "/compare/desk",
+      "cspPresent": true,
+      "apiCallsCount": 8,
+      "apiCalls": [
+        "GET /api/sites/a4-broken-demo -> 200",
+        "GET /api/sites/a4-broken-demo/decision -> 200",
+        "GET /api/sites/a4-broken-demo/relations -> 200",
+        "GET /api/sites/a4-broken-demo/similar?limit=6 -> 200",
+        "GET /api/search?q=&status=active&categoryId=cat-a4-broken&limit=8&offset=0 -> 200",
+        "GET /api/sites/nav-8ef3d070872c -> 200",
+        "GET /api/sites/nav-36fec9ad3e59 -> 200",
+        "GET /api/sites/a4-broken-alt-hidden -> 200"
+      ],
+      "missing": [],
+      "forbiddenHits": [],
+      "pass": true
+    },
+    {
+      "name": "j4-dedupe",
+      "path": "/compare/desk?sites=chatgpt,nav-da02af4f6414,deepseek",
+      "status": 200,
+      "ms": 93,
+      "rawBytes": 125455,
+      "gzBytes": 18878,
+      "hasTable": true,
+      "expectTable": true,
+      "tableOk": true,
+      "noEvidenceOccurrencesInHtml": 37,
+      "hasNoindex": true,
+      "canonical": "/compare/desk",
+      "cspPresent": true,
+      "apiCallsCount": 0,
+      "apiCalls": [],
+      "missing": [],
+      "forbiddenHits": [],
+      "pass": true
+    }
+  ],
+  "browser": [
+    {
+      "name": "j1-bare",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j1-bare-1920.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 120636,
+        "docGzBytes": 18034,
+        "jsBytes": 1437428,
+        "jsGzBytes": 477132,
+        "jsCount": 68,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 1910,
+        "clientWidth": 1920,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 12,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j1-bare",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j1-bare-390.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 120636,
+        "docGzBytes": 18033,
+        "jsBytes": 1902708,
+        "jsGzBytes": 627628,
+        "jsCount": 88,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 380,
+        "clientWidth": 390,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 12,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j1b-real",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j1b-real-1920.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 124818,
+        "docGzBytes": 18645,
+        "jsBytes": 1437428,
+        "jsGzBytes": 477132,
+        "jsCount": 68,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 1910,
+        "clientWidth": 1920,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 6,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j1b-real",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j1b-real-390.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 124818,
+        "docGzBytes": 18648,
+        "jsBytes": 1902708,
+        "jsGzBytes": 627628,
+        "jsCount": 88,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 380,
+        "clientWidth": 390,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 6,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j2-toomany",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j2-toomany-1920.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 65105,
+        "docGzBytes": 11586,
+        "jsBytes": 1658487,
+        "jsGzBytes": 562383,
+        "jsCount": 103,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 1910,
+        "clientWidth": 1920,
+        "totalImgs": 3,
+        "brokenImagesAll": 3,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 0,
+        "noEvidenceCells": 0,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j2-toomany",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j2-toomany-390.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 65105,
+        "docGzBytes": 11583,
+        "jsBytes": 1875340,
+        "jsGzBytes": 629042,
+        "jsCount": 95,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 380,
+        "clientWidth": 390,
+        "totalImgs": 3,
+        "brokenImagesAll": 3,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 0,
+        "noEvidenceCells": 0,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j3-broken",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j3-broken-1920.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 131031,
+        "docGzBytes": 20128,
+        "jsBytes": 1437428,
+        "jsGzBytes": 477132,
+        "jsCount": 68,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 1910,
+        "clientWidth": 1920,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 8,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j3-broken",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "screenshot": "deliverables/a4-compare-desk-evidence/screenshots/j3-broken-390.png",
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 131031,
+        "docGzBytes": 20124,
+        "jsBytes": 1902708,
+        "jsGzBytes": 627628,
+        "jsCount": 88,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 380,
+        "clientWidth": 390,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 8,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j4-dedupe",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "screenshot": null,
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 125455,
+        "docGzBytes": 18882,
+        "jsBytes": 1702132,
+        "jsGzBytes": 570945,
+        "jsCount": 87,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 1910,
+        "clientWidth": 1920,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 6,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    },
+    {
+      "name": "j4-dedupe",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "screenshot": null,
+      "missingDom": [],
+      "forbiddenDom": [],
+      "consoleErrorsCount": 1,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script."
+      ],
+      "pageErrorsCount": 0,
+      "pageErrorsSample": [],
+      "sameOriginErrors": [],
+      "thirdPartyBlockedCount": 0,
+      "payload": {
+        "docBytes": 125455,
+        "docGzBytes": 18885,
+        "jsBytes": 1902708,
+        "jsGzBytes": 627628,
+        "jsCount": 88,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      },
+      "dom": {
+        "overflowX": -10,
+        "hasOverflow": false,
+        "scrollWidth": 380,
+        "clientWidth": 390,
+        "totalImgs": 7,
+        "brokenImagesAll": 5,
+        "brokenImagesVisible": 0,
+        "tableBodyCellCount": 12,
+        "noEvidenceCells": 6,
+        "smallButtonsMainCount": 22,
+        "smallButtonsA4Count": 0,
+        "smallButtonsA4Under24Count": 0,
+        "smallButtonsA4Sample": []
+      }
+    }
+  ],
+  "bonus": {
+    "controlsSearch": {
+      "hubCalls": [
+        {
+          "url": "/api/search?q=cursor&status=active&limit=8",
+          "status": 200,
+          "bytes": 3570
+        }
+      ],
+      "hasResultHeading": true,
+      "hasCursor": true
+    },
+    "compare_1920": {
+      "status": 200,
+      "payload": {
+        "docBytes": 49518,
+        "docGzBytes": 9178,
+        "jsBytes": 1861650,
+        "jsGzBytes": 623267,
+        "jsCount": 106,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      }
+    },
+    "detail_1920": {
+      "status": 200,
+      "addButtonVisible": true,
+      "addButtonRect": {
+        "w": 94,
+        "h": 36
+      },
+      "goToDeskHref": "/compare/desk?sites=chatgpt",
+      "consoleErrorsCount": 2,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script.",
+        "Failed to load resource: net::ERR_FAILED"
+      ],
+      "sameOriginErrors": []
+    },
+    "compare_390": {
+      "status": 200,
+      "payload": {
+        "docBytes": 49596,
+        "docGzBytes": 9178,
+        "jsBytes": 2030176,
+        "jsGzBytes": 679101,
+        "jsCount": 115,
+        "cssBytes": 418205,
+        "cssGzBytes": 54464,
+        "cssCount": 2
+      }
+    },
+    "detail_390": {
+      "status": 200,
+      "addButtonVisible": true,
+      "addButtonRect": {
+        "w": 94,
+        "h": 44
+      },
+      "goToDeskHref": "/compare/desk?sites=chatgpt",
+      "consoleErrorsCount": 2,
+      "consoleErrorsSample": [
+        "An unknown error occurred when fetching the script.",
+        "Failed to load resource: net::ERR_FAILED"
+      ],
+      "sameOriginErrors": []
+    }
+  }
+}

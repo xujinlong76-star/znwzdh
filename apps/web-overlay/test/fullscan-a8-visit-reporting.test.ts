@@ -166,6 +166,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/components/ai/ai-copilot-drawer.tsx", snippet: "href={safe}", reason: "AI 引用链接已写离线最近访问，无收录 siteId 时不编造服务端上报" },
     { file: "src/components/modular/modules/declarative-widget.tsx", snippet: "href={safeHref}", reason: "用户声明式小部件自定义链接无收录 siteId" },
     { file: "src/components/site-detail-view.tsx", snippet: "waybackUrl", reason: "历史快照打开，非站点访问" },
+    { file: "src/components/compare-desk-view.tsx", snippet: "waybackUrl", reason: "历史快照打开，非站点访问" },
     { file: "src/components/search/search-palette-presentation.tsx", snippet: "liveOmni.url", reason: "命令面板外部命令链接无收录 siteId" },
     { file: "src/components/search/search-palette-presentation.tsx", snippet: "omni.url", reason: "命令面板外部命令链接无收录 siteId" },
     { file: "src/lib/plugins/review-prompt.ts", snippet: "location.assign(url)", reason: "插件评价提示跳转站内评价页" },

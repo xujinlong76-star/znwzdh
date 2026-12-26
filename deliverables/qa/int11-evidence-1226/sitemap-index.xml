@@ -1,78 +1,78 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/core.xml</loc>
-    <lastmod>2026-12-26T08:32:05.154Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/core.xml</loc>
+    <lastmod>2026-12-26T10:44:36.305Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-ai-tools-1.xml</loc>
-    <lastmod>2026-12-26T08:32:05.153Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-ai-tools-1.xml</loc>
+    <lastmod>2026-12-26T10:44:36.304Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-ai-tools-2.xml</loc>
-    <lastmod>2026-12-26T08:32:05.152Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-ai-tools-2.xml</loc>
+    <lastmod>2026-12-26T10:44:36.304Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-backend-and-cloud.xml</loc>
-    <lastmod>2026-12-26T08:32:05.143Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-backend-and-cloud.xml</loc>
+    <lastmod>2026-12-26T10:44:36.285Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-consumer-life.xml</loc>
-    <lastmod>2026-12-26T08:32:05.154Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-consumer-life.xml</loc>
+    <lastmod>2026-12-26T10:44:36.305Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-content-creation.xml</loc>
-    <lastmod>2026-12-26T08:32:05.143Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-content-creation.xml</loc>
+    <lastmod>2026-12-26T10:44:36.286Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-design-and-creative.xml</loc>
-    <lastmod>2026-12-26T08:32:05.151Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-design-and-creative.xml</loc>
+    <lastmod>2026-12-26T10:44:36.302Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-developer-resources.xml</loc>
-    <lastmod>2026-12-26T08:32:05.142Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-developer-resources.xml</loc>
+    <lastmod>2026-12-26T10:44:36.285Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-entertainment.xml</loc>
-    <lastmod>2026-12-26T08:32:05.153Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-entertainment.xml</loc>
+    <lastmod>2026-12-26T10:44:36.304Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-finance-and-investing.xml</loc>
-    <lastmod>2026-12-26T08:32:05.133Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-finance-and-investing.xml</loc>
+    <lastmod>2026-12-26T10:44:36.263Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-frontend-development.xml</loc>
-    <lastmod>2026-12-26T08:32:05.151Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-frontend-development.xml</loc>
+    <lastmod>2026-12-26T10:44:36.302Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-jobs-and-career.xml</loc>
-    <lastmod>2026-12-26T08:32:05.143Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-jobs-and-career.xml</loc>
+    <lastmod>2026-12-26T10:44:36.286Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-learning-growth.xml</loc>
-    <lastmod>2026-12-26T08:32:05.152Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-learning-growth.xml</loc>
+    <lastmod>2026-12-26T10:44:36.303Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-news-and-media.xml</loc>
-    <lastmod>2026-12-26T08:32:05.152Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-news-and-media.xml</loc>
+    <lastmod>2026-12-26T10:44:36.303Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-office-productivity.xml</loc>
-    <lastmod>2026-12-26T08:32:05.151Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/sites-office-productivity.xml</loc>
+    <lastmod>2026-12-26T10:44:36.303Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/sites-short-drama.xml</loc>
+    <loc>http://127.0.0.1:3199/sitemap/sites-short-drama.xml</loc>
     <lastmod>2026-12-13T16:03:25.171Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/taxonomy.xml</loc>
-    <lastmod>2026-12-26T08:32:05.152Z</lastmod>
+    <loc>http://127.0.0.1:3199/sitemap/taxonomy.xml</loc>
+    <lastmod>2026-12-26T10:44:36.304Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/plugins.xml</loc>
+    <loc>http://127.0.0.1:3199/sitemap/plugins.xml</loc>
     <lastmod>2026-11-23T16:38:32.948Z</lastmod>
   </sitemap>
   <sitemap>
-    <loc>https://www.58q8.com/sitemap/topics.xml</loc>
+    <loc>http://127.0.0.1:3199/sitemap/topics.xml</loc>
   </sitemap>
 </sitemapindex>

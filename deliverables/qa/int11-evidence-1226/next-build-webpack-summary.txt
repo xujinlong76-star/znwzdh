@@ -1,11 +1,11 @@
 ▲ Next.js 16.5.3 (webpack)
-✓ Compiled successfully in 3.9min
-  Finished TypeScript in 2.5min ...
+✓ Compiled successfully in 70s
+  Finished TypeScript in 25.2s ...
   Generating static pages using 2 workers (0/214) ...
   Generating static pages using 2 workers (53/214) 
   Generating static pages using 2 workers (106/214) 
   Generating static pages using 2 workers (160/214) 
-✓ Generating static pages using 2 workers (214/214) in 32.9s
+✓ Generating static pages using 2 workers (214/214) in 41s
 ├ ƒ /sitemap.xml
 ├ ƒ /sitemap/[shard]
 ├ ƒ /topics                                                         1m     10m
@@ -15,5 +15,5 @@
 │ ├ ƒ /topics/free-ai-writing                                       1m     10m
 ├ ƒ /videos/sitemap.xml
 ├ ƒ /videos/sitemap/[shard]
-[commit=30433819c836adc69ea1774c84f8766f998e7caf]
+[commit=384d7dec07a8ad5ff871a500840bebcbdbfe297b]
 [BUILD_EXIT=0]

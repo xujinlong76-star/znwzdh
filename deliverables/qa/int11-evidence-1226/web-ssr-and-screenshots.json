@@ -1,106 +1,410 @@
 {
-  "generatedAt": "2026-12-26T08:33:47.653Z",
-  "commit": "30433819c836adc69ea1774c84f8766f998e7caf",
-  "mode": "fixed-rebased-main",
+  "generatedAt": "2026-12-26T10:47:07.069Z",
+  "commit": "384d7dec07a8ad5ff871a500840bebcbdbfe297b",
+  "mergedMain": "fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec",
+  "mode": "re-captured-bound-to-head",
   "node": "v26.15.0",
-  "method": "Real next build --webpack (.next-int11-rev) + in-process Next.js RequestHandler (all same-origin routes/RSC prefetches bridged) + real Fastify buildServer(ctx)+registerCompression(app) (SQLite navhub-20261226-104158.db copy) + real headless Google Chrome via Playwright page.route()",
+  "method": "Real next build --webpack (.next-int11-ev) + in-process Next.js RequestHandler (all same-origin routes/RSC prefetches bridged) + real Fastify buildServer(ctx)+registerCompression(app) (SQLite navhub-20261226-104158.db .backup() copy) + real headless Google Chrome via Playwright page.route()",
   "limitations": [
     "Next.js 与 Fastify 以进程内方式桥接（无 TCP socket / Nginx 反代）。",
     "Web HTML/XML 的 offlineGzip6Bytes 与 offlineBrQ5Bytes 为本地重压缩口径（node:zlib 对解码后 SSR 响应计算，非线缆 Content-Encoding 字节）。",
-    "离线 Chromium 将外域 https://zz.bdstatic.com/linksubmit/push.js 以空 200 JS 桩放行（见 offlineStubbedOrigins），仅用于避免离线网络中止噪声；同源 RSC 预取均直通真实 Next.js RequestHandler。"
+    "离线 Chromium 将外域 https://zz.bdstatic.com/linksubmit/push.js 以空 200 JS 桩放行（见 offlineStubbedOrigins），并对 /sw.js 注册设置 serviceWorkers: 'block'（避免离线 page.route 无法拦截 SW 脚本请求触发噪声），其余未桩外域按 connectionrefused 中止并记入 abortedExternalOrigins。",
+    "Playwright route.fulfill(301/308) 会使 Chromium 跟跳绕过 page.route 直击未监听的 127.0.0.1:3199，因此脚本仅对同源重定向在进程内跟跳验证终态（明细见 redirectedPrefetchSample）。"
   ],
   "abortedExternalOrigins": [],
   "offlineStubbedOrigins": [
     "https://zz.bdstatic.com"
   ],
-  "totalApiBridgeCalls": 220,
+  "externalAttemptCount": 0,
+  "externalAttemptSample": [],
+  "redirectedPrefetchCount": 16,
+  "redirectedPrefetchSample": [
+    {
+      "from": "/site/nav-913f742a0d26?_rsc=c7un9UYrRBc5-Iy_",
+      "status": 301,
+      "to": "/site/adobe-express"
+    },
+    {
+      "from": "/site/adobe-express",
+      "status": 307,
+      "to": "/site/adobe-express?_rsc=c7un9UYrRBc5-Iy_"
+    },
+    {
+      "from": "/site/nav-6f5f8bed5bfb?_rsc=c7un9UYrRBc5-Iy_",
+      "status": 301,
+      "to": "/site/pixlr-remove-bg"
+    },
+    {
+      "from": "/site/nav-1a13a4784907?_rsc=c7un9UYrRBc5-Iy_",
+      "status": 301,
+      "to": "/site/photoroom"
+    },
+    {
+      "from": "/site/nav-11dd187804ec?_rsc=c7un9UYrRBc5-Iy_",
+      "status": 301,
+      "to": "/site/picwish"
+    },
+    {
+      "from": "/site/pixlr-remove-bg",
+      "status": 307,
+      "to": "/site/pixlr-remove-bg?_rsc=c7un9UYrRBc5-Iy_"
+    },
+    {
+      "from": "/site/photoroom",
+      "status": 307,
+      "to": "/site/photoroom?_rsc=c7un9UYrRBc5-Iy_"
+    },
+    {
+      "from": "/site/picwish",
+      "status": 307,
+      "to": "/site/picwish?_rsc=c7un9UYrRBc5-Iy_"
+    },
+    {
+      "from": "/site/nav-913f742a0d26?_rsc=pA5DlUhFNgNPrHLe",
+      "status": 301,
+      "to": "/site/adobe-express"
+    },
+    {
+      "from": "/site/adobe-express",
+      "status": 307,
+      "to": "/site/adobe-express?_rsc=pA5DlUhFNgNPrHLe"
+    },
+    {
+      "from": "/site/nav-913f742a0d26?_rsc=c7un9UYrRBc5-Iy_",
+      "status": 301,
+      "to": "/site/adobe-express"
+    },
+    {
+      "from": "/site/adobe-express",
+      "status": 307,
+      "to": "/site/adobe-express?_rsc=c7un9UYrRBc5-Iy_"
+    },
+    {
+      "from": "/site/nav-6f5f8bed5bfb?_rsc=c7un9UYrRBc5-Iy_",
+      "status": 301,
+      "to": "/site/pixlr-remove-bg"
+    },
+    {
+      "from": "/site/pixlr-remove-bg",
+      "status": 307,
+      "to": "/site/pixlr-remove-bg?_rsc=c7un9UYrRBc5-Iy_"
+    },
+    {
+      "from": "/site/nav-913f742a0d26?_rsc=pA5DlUhFNgNPrHLe",
+      "status": 301,
+      "to": "/site/adobe-express"
+    },
+    {
+      "from": "/site/adobe-express",
+      "status": 307,
+      "to": "/site/adobe-express?_rsc=pA5DlUhFNgNPrHLe"
+    }
+  ],
+  "directRouteProbes": [
+    {
+      "route": "/site/nav-d94a251fcba0",
+      "status": 404,
+      "finalPath": "/site/nav-d94a251fcba0",
+      "hops": [
+        {
+          "path": "/site/nav-d94a251fcba0",
+          "status": 404
+        }
+      ]
+    },
+    {
+      "route": "/similar/photoroom.com",
+      "status": 404,
+      "finalPath": "/similar/photoroom.com",
+      "hops": [
+        {
+          "path": "/similar/photoroom.com",
+          "status": 404
+        }
+      ]
+    },
+    {
+      "route": "/similar/gitee.com",
+      "status": 404,
+      "finalPath": "/similar/gitee.com",
+      "hops": [
+        {
+          "path": "/similar/gitee.com",
+          "status": 404
+        }
+      ]
+    }
+  ],
+  "totalApiBridgeCalls": 331,
   "renderedPayloads": [
     {
       "route": "/",
+      "finalPath": "/",
+      "hops": [
+        {
+          "path": "/",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "text/html; charset=utf-8",
-      "rawBytes": 967507,
-      "offlineGzip6Bytes": 240734,
-      "offlineBrQ5Bytes": 115212,
+      "rawBytes": 967549,
+      "offlineGzip6Bytes": 240781,
+      "offlineBrQ5Bytes": 115210,
+      "brVsRawPct": -88.09,
+      "brVsGzipPct": -52.15,
       "hasFooterTopics": true,
       "hasAggregateRating": false,
+      "hasItemList": false,
+      "hasFaqPage": false,
       "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
     },
     {
       "route": "/topics",
+      "finalPath": "/topics",
+      "hops": [
+        {
+          "path": "/topics",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "text/html; charset=utf-8",
-      "rawBytes": 177288,
-      "offlineGzip6Bytes": 27809,
-      "offlineBrQ5Bytes": 14596,
+      "rawBytes": 177369,
+      "offlineGzip6Bytes": 27835,
+      "offlineBrQ5Bytes": 14610,
+      "brVsRawPct": -91.76,
+      "brVsGzipPct": -47.51,
       "hasFooterTopics": true,
       "hasAggregateRating": false,
+      "hasItemList": true,
+      "hasFaqPage": false,
       "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
     },
     {
       "route": "/topics/free-bg-remover",
+      "finalPath": "/topics/free-bg-remover",
+      "hops": [
+        {
+          "path": "/topics/free-bg-remover",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "text/html; charset=utf-8",
-      "rawBytes": 202217,
-      "offlineGzip6Bytes": 29656,
-      "offlineBrQ5Bytes": 16940,
+      "rawBytes": 202257,
+      "offlineGzip6Bytes": 29699,
+      "offlineBrQ5Bytes": 16959,
+      "brVsRawPct": -91.62,
+      "brVsGzipPct": -42.9,
       "hasFooterTopics": true,
       "hasAggregateRating": false,
+      "hasItemList": true,
+      "hasFaqPage": true,
       "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
     },
     {
       "route": "/topics/free-ai-writing",
+      "finalPath": "/topics/free-ai-writing",
+      "hops": [
+        {
+          "path": "/topics/free-ai-writing",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "text/html; charset=utf-8",
-      "rawBytes": 201892,
-      "offlineGzip6Bytes": 29243,
-      "offlineBrQ5Bytes": 16734,
+      "rawBytes": 202130,
+      "offlineGzip6Bytes": 29307,
+      "offlineBrQ5Bytes": 16432,
+      "brVsRawPct": -91.87,
+      "brVsGzipPct": -43.93,
       "hasFooterTopics": true,
       "hasAggregateRating": false,
-      "hasSubLinksBlock": true,
+      "hasItemList": true,
+      "hasFaqPage": true,
+      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)",
+      "hasSubLinksBlock": true
+    },
+    {
+      "route": "/topics/paper-writing-sites",
+      "finalPath": "/topics/paper-writing-sites",
+      "hops": [
+        {
+          "path": "/topics/paper-writing-sites",
+          "status": 200
+        }
+      ],
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "rawBytes": 203105,
+      "offlineGzip6Bytes": 29728,
+      "offlineBrQ5Bytes": 17055,
+      "brVsRawPct": -91.6,
+      "brVsGzipPct": -42.63,
+      "hasFooterTopics": true,
+      "hasAggregateRating": false,
+      "hasItemList": true,
+      "hasFaqPage": true,
+      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
+    },
+    {
+      "route": "/topics/track-express",
+      "finalPath": "/topics/track-express",
+      "hops": [
+        {
+          "path": "/topics/track-express",
+          "status": 200
+        }
+      ],
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "rawBytes": 177943,
+      "offlineGzip6Bytes": 27217,
+      "offlineBrQ5Bytes": 15682,
+      "brVsRawPct": -91.19,
+      "brVsGzipPct": -42.38,
+      "hasFooterTopics": true,
+      "hasAggregateRating": false,
+      "hasItemList": true,
+      "hasFaqPage": true,
+      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
+    },
+    {
+      "route": "/topics/drama-recommendations",
+      "finalPath": "/topics/drama-recommendations",
+      "hops": [
+        {
+          "path": "/topics/drama-recommendations",
+          "status": 200
+        }
+      ],
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "rawBytes": 198131,
+      "offlineGzip6Bytes": 28019,
+      "offlineBrQ5Bytes": 16045,
+      "brVsRawPct": -91.9,
+      "brVsGzipPct": -42.74,
+      "hasFooterTopics": true,
+      "hasAggregateRating": false,
+      "hasItemList": true,
+      "hasFaqPage": true,
       "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
     },
     {
       "route": "/site/synthesia",
+      "finalPath": "/site/synthesia",
+      "hops": [
+        {
+          "path": "/site/synthesia",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "text/html; charset=utf-8",
-      "rawBytes": 141630,
-      "offlineGzip6Bytes": 29027,
-      "offlineBrQ5Bytes": 19084,
+      "rawBytes": 141663,
+      "offlineGzip6Bytes": 29051,
+      "offlineBrQ5Bytes": 19160,
+      "brVsRawPct": -86.47,
+      "brVsGzipPct": -34.05,
       "hasFooterTopics": true,
       "hasAggregateRating": false,
+      "hasItemList": false,
+      "hasFaqPage": true,
+      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
+    },
+    {
+      "route": "/site/capcut",
+      "finalPath": "/site/capcut",
+      "hops": [
+        {
+          "path": "/site/capcut",
+          "status": 200
+        }
+      ],
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "rawBytes": 147891,
+      "offlineGzip6Bytes": 30836,
+      "offlineBrQ5Bytes": 19794,
+      "brVsRawPct": -86.62,
+      "brVsGzipPct": -35.81,
+      "hasFooterTopics": true,
+      "hasAggregateRating": false,
+      "hasItemList": false,
+      "hasFaqPage": true,
       "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
     },
     {
       "route": "/site/gitee",
+      "finalPath": "/site/gitee",
+      "hops": [
+        {
+          "path": "/site/gitee",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "text/html; charset=utf-8",
-      "rawBytes": 146244,
-      "offlineGzip6Bytes": 29253,
-      "offlineBrQ5Bytes": 19387,
+      "rawBytes": 146277,
+      "offlineGzip6Bytes": 29284,
+      "offlineBrQ5Bytes": 19427,
+      "brVsRawPct": -86.72,
+      "brVsGzipPct": -33.66,
       "hasFooterTopics": true,
       "hasAggregateRating": false,
+      "hasItemList": false,
+      "hasFaqPage": true,
       "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
     },
     {
       "route": "/sitemap.xml",
+      "finalPath": "/sitemap.xml",
+      "hops": [
+        {
+          "path": "/sitemap.xml",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "application/xml; charset=utf-8",
-      "rawBytes": 2739,
-      "offlineGzip6Bytes": 445,
-      "offlineBrQ5Bytes": 375,
+      "rawBytes": 2758,
+      "offlineGzip6Bytes": 450,
+      "offlineBrQ5Bytes": 384,
+      "brVsRawPct": -86.08,
+      "brVsGzipPct": -14.67,
+      "hasFooterTopics": false,
       "hasAggregateRating": false,
-      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
+      "hasItemList": false,
+      "hasFaqPage": false,
+      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)",
+      "shardCount": 19,
+      "hasTopicsShard": true
     },
     {
       "route": "/sitemap/topics.xml",
+      "finalPath": "/sitemap/topics.xml",
+      "hops": [
+        {
+          "path": "/sitemap/topics.xml",
+          "status": 200
+        }
+      ],
       "status": 200,
       "contentType": "application/xml; charset=utf-8",
-      "rawBytes": 1746,
-      "offlineGzip6Bytes": 377,
-      "offlineBrQ5Bytes": 318,
+      "rawBytes": 1767,
+      "offlineGzip6Bytes": 380,
+      "offlineBrQ5Bytes": 326,
+      "brVsRawPct": -81.55,
+      "brVsGzipPct": -14.21,
+      "hasFooterTopics": false,
       "hasAggregateRating": false,
-      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)"
+      "hasItemList": false,
+      "hasFaqPage": false,
+      "compressionNote": "local-recompressed (node:zlib gzip6/brQ5 on decoded SSR output; not wire Content-Encoding bytes)",
+      "locCount": 21,
+      "lastmodCount": 0
     }
   ],
   "screenshots": [
@@ -109,8 +413,8 @@
       "route": "/topics",
       "viewport": "1920x1080",
       "fullPage": false,
-      "bytes": 108920,
-      "sha256": "ce519f13a1795d58",
+      "bytes": 108720,
+      "sha256": "f8889676ff785869",
       "metrics": {
         "title": "任务专题导航（20个常见搜索任务） - 58q8 - 58q8网址导航大全",
         "h1": "把一件事办完：高频搜索任务专题",
@@ -152,6 +456,7 @@
       },
       "beforeScrollBrokenCount": 3,
       "consoleErrors": [],
+      "consoleErrorDetails": [],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
@@ -162,16 +467,16 @@
       "route": "/topics",
       "viewport": "1920x1080",
       "fullPage": true,
-      "bytes": 218784,
-      "sha256": "b56600bb75216146"
+      "bytes": 219005,
+      "sha256": "c2dd1301bacbd6a6"
     },
     {
       "file": "topic-free-bg-remover-1920.png",
       "route": "/topics/free-bg-remover",
       "viewport": "1920x1080",
       "fullPage": false,
-      "bytes": 96623,
-      "sha256": "3623e4242372a04e",
+      "bytes": 97410,
+      "sha256": "fa8fac5c1a7a741b",
       "metrics": {
         "title": "免费在线抠图（8个入口） - 58q8 - 58q8网址导航大全",
         "h1": "免费在线抠图（8 个真实入口）",
@@ -212,47 +517,37 @@
         "hasAltText": true
       },
       "beforeScrollBrokenCount": 3,
-      "consoleErrors": [
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: the server responded with a status of 404 (Not Found)",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED"
-      ],
+      "consoleErrors": [],
+      "consoleErrorDetails": [],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
-      "missingLocal": [
-        "/site/nav-d94a251fcba0?_rsc=c7un9UYrRBc5-Iy_"
-      ]
+      "missingLocal": []
     },
     {
       "file": "topic-free-bg-remover-1920-full.png",
       "route": "/topics/free-bg-remover",
       "viewport": "1920x1080",
       "fullPage": true,
-      "bytes": 253871,
-      "sha256": "6a238681506df7e0"
+      "bytes": 256461,
+      "sha256": "11d984f256f481f0"
     },
     {
       "file": "site-synthesia-deep-1920.png",
       "route": "/site/synthesia",
       "viewport": "1920x1080",
       "fullPage": false,
-      "bytes": 221558,
-      "sha256": "1643a29aeb855131",
+      "bytes": 194935,
+      "sha256": "e6c7b6c51daf48d8",
       "metrics": {
         "title": "Synthesia · AI 视频生成 - 58q8网址导航大全",
         "h1": "Synthesia",
         "scrollWidth": 1910,
         "clientWidth": 1920,
-        "scrollHeight": 6194,
+        "scrollHeight": 5812,
         "overflowX": false,
         "cssLinkCount": 2,
-        "imgCount": 26,
+        "imgCount": 20,
         "brokenImgCount": 0,
         "brokenImgsWithSrc": [],
         "emptySrcImgCount": 3,
@@ -283,8 +578,9 @@
         "hasBrokenText": false,
         "hasAltText": true
       },
-      "beforeScrollBrokenCount": 23,
+      "beforeScrollBrokenCount": 17,
       "consoleErrors": [],
+      "consoleErrorDetails": [],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
@@ -295,25 +591,25 @@
       "route": "/site/synthesia",
       "viewport": "1920x1080",
       "fullPage": true,
-      "bytes": 853696,
-      "sha256": "1789abaf5887efa8"
+      "bytes": 760373,
+      "sha256": "b78a2477901a9858"
     },
     {
       "file": "site-broken-gitee-1920.png",
       "route": "/site/gitee",
       "viewport": "1920x1080",
       "fullPage": false,
-      "bytes": 217588,
-      "sha256": "58c76721202cf335",
+      "bytes": 190127,
+      "sha256": "c80745e5ee72a8d9",
       "metrics": {
         "title": "【已失效】Gitee 码云 · 代码托管 - 58q8网址导航大全",
         "h1": "Gitee 码云",
         "scrollWidth": 1910,
         "clientWidth": 1920,
-        "scrollHeight": 6216,
+        "scrollHeight": 6017,
         "overflowX": false,
         "cssLinkCount": 2,
-        "imgCount": 26,
+        "imgCount": 20,
         "brokenImgCount": 0,
         "brokenImgsWithSrc": [],
         "emptySrcImgCount": 3,
@@ -344,15 +640,24 @@
         "hasBrokenText": true,
         "hasAltText": true
       },
-      "beforeScrollBrokenCount": 23,
+      "beforeScrollBrokenCount": 17,
       "consoleErrors": [
         "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "consoleErrorDetails": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:3199/similar/gitee.com?_rsc=oaSsGTXebweXWoVL"
+        }
       ],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
       "missingLocal": [
-        "/similar/gitee.com?_rsc=oaSsGTXebweXWoVL"
+        {
+          "status": 404,
+          "url": "/similar/gitee.com?_rsc=oaSsGTXebweXWoVL"
+        }
       ]
     },
     {
@@ -360,16 +665,16 @@
       "route": "/site/gitee",
       "viewport": "1920x1080",
       "fullPage": true,
-      "bytes": 793704,
-      "sha256": "757e2e5b4b898a0f"
+      "bytes": 719383,
+      "sha256": "9f11e5da1cdfa42b"
     },
     {
       "file": "topics-390.png",
       "route": "/topics",
       "viewport": "390x844",
       "fullPage": false,
-      "bytes": 48994,
-      "sha256": "5d5dd575cd45882d",
+      "bytes": 47046,
+      "sha256": "6fce7e0cfa319170",
       "metrics": {
         "title": "任务专题导航（20个常见搜索任务） - 58q8 - 58q8网址导航大全",
         "h1": "把一件事办完：高频搜索任务专题",
@@ -411,6 +716,7 @@
       },
       "beforeScrollBrokenCount": 3,
       "consoleErrors": [],
+      "consoleErrorDetails": [],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
@@ -421,16 +727,16 @@
       "route": "/topics",
       "viewport": "390x844",
       "fullPage": true,
-      "bytes": 236386,
-      "sha256": "7fbc1cc331d526fe"
+      "bytes": 235333,
+      "sha256": "ce155d9a882953f9"
     },
     {
       "file": "topic-free-bg-remover-390.png",
       "route": "/topics/free-bg-remover",
       "viewport": "390x844",
       "fullPage": false,
-      "bytes": 52575,
-      "sha256": "2b88cb4c555f6994",
+      "bytes": 50156,
+      "sha256": "59898d04172c15a6",
       "metrics": {
         "title": "免费在线抠图（8个入口） - 58q8 - 58q8网址导航大全",
         "h1": "免费在线抠图（8 个真实入口）",
@@ -471,47 +777,37 @@
         "hasAltText": true
       },
       "beforeScrollBrokenCount": 3,
-      "consoleErrors": [
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED",
-        "Failed to load resource: the server responded with a status of 404 (Not Found)",
-        "Failed to load resource: net::ERR_CONNECTION_REFUSED"
-      ],
+      "consoleErrors": [],
+      "consoleErrorDetails": [],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
-      "missingLocal": [
-        "/site/nav-d94a251fcba0?_rsc=c7un9UYrRBc5-Iy_"
-      ]
+      "missingLocal": []
     },
     {
       "file": "topic-free-bg-remover-390-full.png",
       "route": "/topics/free-bg-remover",
       "viewport": "390x844",
       "fullPage": true,
-      "bytes": 233869,
-      "sha256": "a56575c57d1f4dcf"
+      "bytes": 231885,
+      "sha256": "2c90d82d31b66ebd"
     },
     {
       "file": "site-synthesia-deep-390.png",
       "route": "/site/synthesia",
       "viewport": "390x844",
       "fullPage": false,
-      "bytes": 50183,
-      "sha256": "19d2d48f3ce18277",
+      "bytes": 66339,
+      "sha256": "4029eb03858c03e8",
       "metrics": {
         "title": "Synthesia · AI 视频生成 - 58q8网址导航大全",
         "h1": "Synthesia",
         "scrollWidth": 380,
         "clientWidth": 390,
-        "scrollHeight": 9705,
+        "scrollHeight": 8981,
         "overflowX": false,
         "cssLinkCount": 2,
-        "imgCount": 26,
+        "imgCount": 20,
         "brokenImgCount": 0,
         "brokenImgsWithSrc": [],
         "emptySrcImgCount": 3,
@@ -542,8 +838,9 @@
         "hasBrokenText": false,
         "hasAltText": true
       },
-      "beforeScrollBrokenCount": 23,
+      "beforeScrollBrokenCount": 17,
       "consoleErrors": [],
+      "consoleErrorDetails": [],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
@@ -554,25 +851,25 @@
       "route": "/site/synthesia",
       "viewport": "390x844",
       "fullPage": true,
-      "bytes": 750925,
-      "sha256": "51192e9406645928"
+      "bytes": 652440,
+      "sha256": "4352f3ece23f91a6"
     },
     {
       "file": "site-broken-gitee-390.png",
       "route": "/site/gitee",
       "viewport": "390x844",
       "fullPage": false,
-      "bytes": 107412,
-      "sha256": "d179a4b5764c17c7",
+      "bytes": 69685,
+      "sha256": "0d000972f0a9cd84",
       "metrics": {
         "title": "【已失效】Gitee 码云 · 代码托管 - 58q8网址导航大全",
         "h1": "Gitee 码云",
         "scrollWidth": 380,
         "clientWidth": 390,
-        "scrollHeight": 9382,
+        "scrollHeight": 8902,
         "overflowX": false,
         "cssLinkCount": 2,
-        "imgCount": 26,
+        "imgCount": 20,
         "brokenImgCount": 0,
         "brokenImgsWithSrc": [],
         "emptySrcImgCount": 3,
@@ -603,15 +900,24 @@
         "hasBrokenText": true,
         "hasAltText": true
       },
-      "beforeScrollBrokenCount": 23,
+      "beforeScrollBrokenCount": 17,
       "consoleErrors": [
         "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "consoleErrorDetails": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:3199/similar/gitee.com?_rsc=oaSsGTXebweXWoVL"
+        }
       ],
       "hydrationWarnings": [],
       "pageErrors": [],
       "failedUrls": [],
       "missingLocal": [
-        "/similar/gitee.com?_rsc=oaSsGTXebweXWoVL"
+        {
+          "status": 404,
+          "url": "/similar/gitee.com?_rsc=oaSsGTXebweXWoVL"
+        }
       ]
     },
     {
@@ -619,8 +925,8 @@
       "route": "/site/gitee",
       "viewport": "390x844",
       "fullPage": true,
-      "bytes": 690817,
-      "sha256": "e29f697fe8198508"
+      "bytes": 618394,
+      "sha256": "cb65f95a95149ea8"
     }
   ]
 }

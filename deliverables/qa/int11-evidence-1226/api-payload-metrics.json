@@ -1,1807 +1,516 @@
 {
-  "generatedAt": "2026-12-26T08:26:48.665Z",
-  "commit": "30433819c836adc69ea1774c84f8766f998e7caf",
+  "generatedAt": "2026-12-26T10:20:20.652Z",
+  "headCommit": "384d7dec07a8ad5ff871a500840bebcbdbfe297b",
+  "mergedMain": "fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec",
+  "behindAheadVsMain": "0\t9",
   "node": "v26.15.0",
-  "runtime": "Fastify buildServer(ctx) + registerCompression(app) via app.inject()",
-  "dbSnapshotSource": "C:/Users/88/Desktop/web/源码镜像/data/backups/navhub-20261226-104158.db (copied snapshot)",
-  "dbStats": {
+  "sourceDb": "navhub-20261226-104158.db",
+  "dbCounts": {
     "sites": 6760,
-    "plugins": 77
+    "active": 6520,
+    "broken": 239,
+    "pending": 1,
+    "plugins": 77,
+    "favorites": 66,
+    "health_checks": 17486
   },
-  "limitations": [
-    "进程内 Fastify app.inject() 直驱真实路由与 registerCompression onSend 钩子及 node:zlib，无 TCP socket / Nginx 反代。",
-    "使用 NAVHUB_AUTH_REQUIRED=0 开放模式以便测量 /api/sites 全量瘦身视图与决策接口。",
-    "SSE/no-transform/206/304 边界探针使用挂同一 registerCompression(probeApp) 钩子的独立 Fastify 实例。"
-  ],
-  "boundaryProbes": {
-    "headPlugins": {
-      "status": 200,
-      "contentEncoding": "identity",
-      "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding"
-    },
-    "sseProbe": {
-      "status": 200,
-      "contentType": "text/event-stream",
-      "contentEncoding": "identity",
-      "vary": ""
-    },
-    "noTransformProbe": {
-      "status": 200,
-      "contentEncoding": "identity",
-      "vary": ""
-    },
-    "partial206Probe": {
-      "status": 206,
-      "contentEncoding": "identity",
-      "contentRange": "bytes 0-99/2000"
-    },
-    "notModified304Probe": {
-      "status": 304,
-      "contentEncoding": "identity",
-      "vary": "origin, accept-encoding"
-    }
-  },
-  "results": [
+  "method": "buildServer(ctx) + registerCompression(app) via Fastify app.inject() (in-process; no TCP loopback/Nginx)",
+  "endpoints": [
     {
+      "label": "health",
       "url": "/api/health",
-      "note": "small JSON (<1KB threshold -> identity + Vary)",
-      "modes": {
-        "identity": {
-          "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 2,
-          "allMs": [
-            10.27,
-            2,
-            1.43
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 1.3,
-          "allMs": [
-            1.58,
-            1.22,
-            1.3
-          ]
-        },
-        "br_only": {
-          "status": 200,
-          "acceptEncoding": "br",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 2.24,
-          "allMs": [
-            2.24,
-            1.63,
-            7.61
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 1.16,
-          "allMs": [
-            1.5,
-            1.16,
-            0.69
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 1.36,
-          "allMs": [
-            0.78,
-            1.36,
-            1.72
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 1.23,
-          "allMs": [
-            1.23,
-            1.2,
-            1.23
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 1.17,
-          "allMs": [
-            1.25,
-            1.17,
-            1.13
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=15",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "622",
-          "wireBytes": 622,
-          "decodedBytes": 622,
-          "decodedSha256Prefix": "dac6827b4cb9bd54",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 1.14,
-          "allMs": [
-            1.14,
-            1.14,
-            1.12
-          ]
-        }
-      },
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": 0,
       "brVsGzipPct": 0,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 442,
-        "offlineGzip6Bytes": 492,
-        "brQ5MatchesWire": null,
-        "gzip6MatchesWire": null
+      "encodings": {
+        "identity": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 476,
+          "decodedBytes": 476,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=15",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 2.91,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
+        },
+        "gzip": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 476,
+          "decodedBytes": 476,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=15",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 14.59,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 476,
+          "decodedBytes": 476,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=15",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 2.24,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
+        }
       }
     },
     {
+      "label": "plugins",
       "url": "/api/plugins",
-      "note": "default plugins list",
-      "modes": {
-        "identity": {
-          "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "68281",
-          "wireBytes": 68281,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 5.81,
-          "allMs": [
-            5.81,
-            7.35,
-            4.32
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "9035",
-          "wireBytes": 9035,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 9.71,
-          "allMs": [
-            60.66,
-            7.1,
-            9.71
-          ]
-        },
-        "br_only": {
-          "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "9035",
-          "wireBytes": 9035,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 7.5,
-          "allMs": [
-            7.5,
-            7.98,
-            6.29
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "10383",
-          "wireBytes": 10383,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 9.71,
-          "allMs": [
-            9.71,
-            5.99,
-            10.14
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "10383",
-          "wireBytes": 10383,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 6.74,
-          "allMs": [
-            6.74,
-            7.94,
-            4.73
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "10383",
-          "wireBytes": 10383,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 5.3,
-          "allMs": [
-            5.3,
-            6.63,
-            4.96
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "9035",
-          "wireBytes": 9035,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 8.75,
-          "allMs": [
-            8.75,
-            7.9,
-            10.27
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "68281",
-          "wireBytes": 68281,
-          "decodedBytes": 68281,
-          "decodedSha256Prefix": "b83f9d4bef171d06",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 5.76,
-          "allMs": [
-            5.76,
-            4.29,
-            6.96
-          ]
-        }
-      },
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": -86.77,
       "brVsGzipPct": -12.98,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 9035,
-        "offlineGzip6Bytes": 10383,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
+      "encodings": {
+        "identity": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 68281,
+          "decodedBytes": 68281,
+          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+          "cacheControl": "private, no-cache",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 10.09,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
+        },
+        "gzip": {
+          "status": 200,
+          "contentEncoding": "gzip",
+          "wireBytes": 10383,
+          "decodedBytes": 68281,
+          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+          "cacheControl": "private, no-cache",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 120.35,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "br",
+          "wireBytes": 9035,
+          "decodedBytes": 68281,
+          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+          "cacheControl": "private, no-cache",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 39.02,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": true
+        }
       }
     },
     {
+      "label": "plugins_limit100",
       "url": "/api/plugins?limit=100",
-      "note": "large plugins list",
-      "modes": {
-        "identity": {
-          "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "197523",
-          "wireBytes": 197523,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 52.94,
-          "allMs": [
-            52.94,
-            53.84,
-            43.28
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "35778",
-          "wireBytes": 35778,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 56,
-          "allMs": [
-            53.68,
-            56,
-            68.32
-          ]
-        },
-        "br_only": {
-          "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "35778",
-          "wireBytes": 35778,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 76.2,
-          "allMs": [
-            76.2,
-            75.55,
-            78.41
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41385",
-          "wireBytes": 41385,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 61.56,
-          "allMs": [
-            88.19,
-            61.56,
-            55.65
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41385",
-          "wireBytes": 41385,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 62.83,
-          "allMs": [
-            69.53,
-            52.82,
-            62.83
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41385",
-          "wireBytes": 41385,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 58.21,
-          "allMs": [
-            58.21,
-            42.55,
-            66.35
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "35778",
-          "wireBytes": 35778,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 192.9,
-          "allMs": [
-            81.41,
-            192.9,
-            193.06
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
-          "cacheControl": "private, no-cache",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "197523",
-          "wireBytes": 197523,
-          "decodedBytes": 197523,
-          "decodedSha256Prefix": "9d2a85750ec70e2d",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 142.52,
-          "allMs": [
-            142.52,
-            141.73,
-            224.3
-          ]
-        }
-      },
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": -81.89,
       "brVsGzipPct": -13.55,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 35778,
-        "offlineGzip6Bytes": 41385,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
+      "encodings": {
+        "identity": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 197523,
+          "decodedBytes": 197523,
+          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+          "cacheControl": "private, no-cache",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 134.24,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
+        },
+        "gzip": {
+          "status": 200,
+          "contentEncoding": "gzip",
+          "wireBytes": 41385,
+          "decodedBytes": 197523,
+          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+          "cacheControl": "private, no-cache",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 171.38,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "br",
+          "wireBytes": 35778,
+          "decodedBytes": 197523,
+          "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+          "cacheControl": "private, no-cache",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 142.14,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": true
+        }
       }
     },
     {
+      "label": "sites",
       "url": "/api/sites",
-      "note": "default sites list",
-      "modes": {
-        "identity": {
-          "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "135309",
-          "wireBytes": 135309,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 28.98,
-          "allMs": [
-            52.81,
-            28.98,
-            17.2
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "23217",
-          "wireBytes": 23217,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 38.34,
-          "allMs": [
-            31.48,
-            51.39,
-            38.34
-          ]
-        },
-        "br_only": {
-          "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "23217",
-          "wireBytes": 23217,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 113.33,
-          "allMs": [
-            21.74,
-            113.33,
-            134.08
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "28629",
-          "wireBytes": 28629,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 28.4,
-          "allMs": [
-            79.86,
-            28.4,
-            20.83
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "28629",
-          "wireBytes": 28629,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 73.17,
-          "allMs": [
-            80.26,
-            15.84,
-            73.17
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "28629",
-          "wireBytes": 28629,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 49.27,
-          "allMs": [
-            91.28,
-            49.27,
-            18
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "23217",
-          "wireBytes": 23217,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 30.6,
-          "allMs": [
-            28.92,
-            37.4,
-            30.6
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "135309",
-          "wireBytes": 135309,
-          "decodedBytes": 135309,
-          "decodedSha256Prefix": "e7903f77d200cbc8",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 15.58,
-          "allMs": [
-            16.37,
-            15.58,
-            15.24
-          ]
-        }
-      },
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": -82.84,
-      "brVsGzipPct": -18.9,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 23217,
-        "offlineGzip6Bytes": 28629,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
+      "brVsGzipPct": -18.92,
+      "encodings": {
+        "identity": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 135309,
+          "decodedBytes": 135309,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 16.63,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
+        },
+        "gzip": {
+          "status": 200,
+          "contentEncoding": "gzip",
+          "wireBytes": 28633,
+          "decodedBytes": 135309,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 63.47,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "br",
+          "wireBytes": 23217,
+          "decodedBytes": 135309,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 23.1,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": true
+        }
       }
     },
     {
+      "label": "sites_limit200",
       "url": "/api/sites?limit=200",
-      "note": "large sites list",
-      "modes": {
-        "identity": {
-          "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "261924",
-          "wireBytes": 261924,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 25.26,
-          "allMs": [
-            25.26,
-            18.57,
-            37.27
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41304",
-          "wireBytes": 41304,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 80.82,
-          "allMs": [
-            164.63,
-            49.92,
-            80.82
-          ]
-        },
-        "br_only": {
-          "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41304",
-          "wireBytes": 41304,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 47.13,
-          "allMs": [
-            47.13,
-            58.69,
-            42.46
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "53145",
-          "wireBytes": 53145,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 33.89,
-          "allMs": [
-            35.18,
-            33.89,
-            33.14
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "53145",
-          "wireBytes": 53145,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 38.63,
-          "allMs": [
-            41.5,
-            38.63,
-            36.44
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "53145",
-          "wireBytes": 53145,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 46.91,
-          "allMs": [
-            39.27,
-            72.03,
-            46.91
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41304",
-          "wireBytes": 41304,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 52.05,
-          "allMs": [
-            56.61,
-            52.05,
-            38.12
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "261924",
-          "wireBytes": 261924,
-          "decodedBytes": 261924,
-          "decodedSha256Prefix": "69c9068696a6ca14",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 19.24,
-          "allMs": [
-            22.68,
-            19.24,
-            17.65
-          ]
-        }
-      },
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": -84.23,
-      "brVsGzipPct": -22.28,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 41304,
-        "offlineGzip6Bytes": 53145,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
+      "brVsGzipPct": -22.29,
+      "encodings": {
+        "identity": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 261924,
+          "decodedBytes": 261924,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 35.79,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
+        },
+        "gzip": {
+          "status": 200,
+          "contentEncoding": "gzip",
+          "wireBytes": 53151,
+          "decodedBytes": 261924,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 35.3,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "br",
+          "wireBytes": 41302,
+          "decodedBytes": 261924,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 43.73,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": true
+        }
       }
     },
     {
+      "label": "sites_sitemap_1000",
       "url": "/api/sites?status=active&limit=1000&offset=0&view=sitemap",
-      "note": "sitemap active slice",
-      "modes": {
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "brVsIdentityPct": -79.88,
+      "brVsGzipPct": -6.65,
+      "encodings": {
         "identity": {
           "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "189627",
+          "contentEncoding": "identity",
           "wireBytes": 189627,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 57.27,
-          "allMs": [
-            69.41,
-            57.27,
-            56.86
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "38109",
-          "wireBytes": 38109,
-          "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 55.49,
-          "allMs": [
-            60.36,
-            50.3,
-            55.49
-          ]
+          "medianMs": 130.05,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
         },
-        "br_only": {
+        "gzip": {
           "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
+          "contentEncoding": "gzip",
+          "wireBytes": 40873,
+          "decodedBytes": 189627,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "38109",
-          "wireBytes": 38109,
-          "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 57.05,
-          "allMs": [
-            63.67,
-            57.05,
-            50.78
-          ]
+          "medianMs": 132.8,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
         },
-        "gzip_only": {
+        "br": {
           "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
+          "contentEncoding": "br",
+          "wireBytes": 38156,
+          "decodedBytes": 189627,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "40841",
-          "wireBytes": 40841,
-          "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 36.18,
-          "allMs": [
-            42.67,
-            35.04,
-            36.18
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "40841",
-          "wireBytes": 40841,
-          "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 63.24,
-          "allMs": [
-            55.28,
-            65.16,
-            63.24
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "40841",
-          "wireBytes": 40841,
-          "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 57.4,
-          "allMs": [
-            54.8,
-            57.4,
-            57.57
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "38109",
-          "wireBytes": 38109,
-          "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 51.24,
-          "allMs": [
-            56.02,
-            48.89,
-            51.24
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "189627",
-          "wireBytes": 189627,
-          "decodedBytes": 189627,
-          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 37.88,
-          "allMs": [
-            37.88,
-            33.2,
-            50.76
-          ]
+          "medianMs": 128.68,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": true
         }
-      },
-      "brVsIdentityPct": -79.9,
-      "brVsGzipPct": -6.69,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 38109,
-        "offlineGzip6Bytes": 40841,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
       }
     },
     {
+      "label": "categories",
       "url": "/api/categories",
-      "note": "categories tree",
-      "modes": {
-        "identity": {
-          "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "104155",
-          "wireBytes": 104155,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 2.41,
-          "allMs": [
-            3.86,
-            2.41,
-            1.99
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "17071",
-          "wireBytes": 17071,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 9.12,
-          "allMs": [
-            9.45,
-            7.61,
-            9.12
-          ]
-        },
-        "br_only": {
-          "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "17071",
-          "wireBytes": 17071,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 10.56,
-          "allMs": [
-            9.76,
-            19.57,
-            10.56
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "19245",
-          "wireBytes": 19245,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 10.5,
-          "allMs": [
-            10.5,
-            7.82,
-            30.68
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "19245",
-          "wireBytes": 19245,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 7.86,
-          "allMs": [
-            9.58,
-            5.19,
-            7.86
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "19245",
-          "wireBytes": 19245,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 7.35,
-          "allMs": [
-            6.5,
-            10.59,
-            7.35
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "17071",
-          "wireBytes": 17071,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 14.23,
-          "allMs": [
-            15.26,
-            14.23,
-            11.21
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "104155",
-          "wireBytes": 104155,
-          "decodedBytes": 104155,
-          "decodedSha256Prefix": "640d90ca7c5a9ec5",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 4.43,
-          "allMs": [
-            4.43,
-            2.76,
-            5.84
-          ]
-        }
-      },
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": -83.61,
       "brVsGzipPct": -11.3,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 17071,
-        "offlineGzip6Bytes": 19245,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
+      "encodings": {
+        "identity": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 104155,
+          "decodedBytes": 104155,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 5.21,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
+        },
+        "gzip": {
+          "status": 200,
+          "contentEncoding": "gzip",
+          "wireBytes": 19245,
+          "decodedBytes": 104155,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 26.11,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "br",
+          "wireBytes": 17071,
+          "decodedBytes": 104155,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 24.29,
+          "matchStatus": "exact-byte-match",
+          "localBrQ5MatchesWire": true
+        }
       }
     },
     {
+      "label": "decision_synthesia",
       "url": "/api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision",
-      "note": "Synthesia decision (6/7)",
-      "modes": {
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "brVsIdentityPct": -59.43,
+      "brVsGzipPct": -15.92,
+      "encodings": {
         "identity": {
           "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "2551",
+          "contentEncoding": "identity",
           "wireBytes": 2551,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "93c9a4d9d03c069b",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 7.35,
-          "allMs": [
-            31.38,
-            5.01,
-            7.35
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1035",
-          "wireBytes": 1035,
-          "decodedBytes": 2551,
-          "decodedSha256Prefix": "720d41be3f68042c",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 5.86,
-          "allMs": [
-            5.86,
-            10.72,
-            5.51
-          ]
+          "medianMs": 9.36,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
         },
-        "br_only": {
+        "gzip": {
           "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1035",
-          "wireBytes": 1035,
-          "decodedBytes": 2551,
-          "decodedSha256Prefix": "7768010d92f88722",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 6.07,
-          "allMs": [
-            7.8,
-            6.07,
-            5.3
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1232",
-          "wireBytes": 1232,
-          "decodedBytes": 2551,
-          "decodedSha256Prefix": "9fb5e0d5d331c5ff",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 3.94,
-          "allMs": [
-            7.88,
-            3.78,
-            3.94
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1232",
-          "wireBytes": 1232,
-          "decodedBytes": 2551,
-          "decodedSha256Prefix": "fcd4010a8df09b5a",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 4.25,
-          "allMs": [
-            7.82,
-            4.25,
-            3.9
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1231",
+          "contentEncoding": "gzip",
           "wireBytes": 1231,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "eef5e6d8b42a08b9",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 9.08,
-          "allMs": [
-            10.84,
-            6.25,
-            9.08
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1035",
+          "medianMs": 46.65,
+          "matchStatus": "struct-match-ignoring-dynamic-ts",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "br",
           "wireBytes": 1035,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "a70c8a81955fc77f",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 4.79,
-          "allMs": [
-            4.79,
-            4.41,
-            8.19
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "2551",
-          "wireBytes": 2551,
-          "decodedBytes": 2551,
-          "decodedSha256Prefix": "b47486c626dc2ac8",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 3.27,
-          "allMs": [
-            3.27,
-            3.2,
-            7.13
-          ]
+          "medianMs": 33.84,
+          "matchStatus": "struct-match-ignoring-dynamic-ts",
+          "localBrQ5MatchesWire": true
         }
-      },
-      "brVsIdentityPct": -59.43,
-      "brVsGzipPct": -15.99,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 1034,
-        "offlineGzip6Bytes": 1231,
-        "brQ5MatchesWire": false,
-        "gzip6MatchesWire": false
       }
     },
     {
+      "label": "decision_jianying",
       "url": "/api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision",
-      "note": "Jianying decision",
-      "modes": {
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "brVsIdentityPct": -56.61,
+      "brVsGzipPct": -16.46,
+      "encodings": {
         "identity": {
           "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "2890",
+          "contentEncoding": "identity",
           "wireBytes": 2890,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "cc2edf279b320da9",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 3.09,
-          "allMs": [
-            3.4,
-            3.09,
-            3.09
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "br",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1258",
-          "wireBytes": 1258,
-          "decodedBytes": 2890,
-          "decodedSha256Prefix": "4c9fcad6ffbc3692",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 8.4,
-          "allMs": [
-            10.26,
-            7.89,
-            8.4
-          ]
+          "medianMs": 9.05,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
         },
-        "br_only": {
+        "gzip": {
           "status": 200,
-          "acceptEncoding": "br",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1258",
-          "wireBytes": 1258,
-          "decodedBytes": 2890,
-          "decodedSha256Prefix": "dc21e9ddb53df0e6",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 6.27,
-          "allMs": [
-            4.49,
-            7.07,
-            6.27
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "gzip",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1501",
+          "contentEncoding": "gzip",
           "wireBytes": 1501,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "e1a22369869d68e7",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 4.16,
-          "allMs": [
-            3.99,
-            7.41,
-            4.16
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1501",
-          "wireBytes": 1501,
-          "decodedBytes": 2890,
-          "decodedSha256Prefix": "9b41095b4b9cadd5",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 4.66,
-          "allMs": [
-            3.6,
-            6.4,
-            4.66
-          ]
+          "medianMs": 16.67,
+          "matchStatus": "struct-match-ignoring-dynamic-ts",
+          "localBrQ5MatchesWire": null
         },
-        "br_05_gzip_1": {
+        "br": {
           "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "gzip",
+          "contentEncoding": "br",
+          "wireBytes": 1254,
+          "decodedBytes": 2890,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1501",
-          "wireBytes": 1501,
-          "decodedBytes": 2890,
-          "decodedSha256Prefix": "d3fe3190c41597f0",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 3.62,
-          "allMs": [
-            3.5,
-            3.62,
-            6.16
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "br",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1258",
-          "wireBytes": 1258,
-          "decodedBytes": 2890,
-          "decodedSha256Prefix": "d241212d6977d089",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 6.77,
-          "allMs": [
-            6.77,
-            4.58,
-            8.73
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "2890",
-          "wireBytes": 2890,
-          "decodedBytes": 2890,
-          "decodedSha256Prefix": "09c47340bc601750",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 3.37,
-          "allMs": [
-            3.37,
-            3.27,
-            6.72
-          ]
+          "medianMs": 16.67,
+          "matchStatus": "struct-match-ignoring-dynamic-ts",
+          "localBrQ5MatchesWire": true
         }
-      },
-      "brVsIdentityPct": -56.47,
-      "brVsGzipPct": -16.19,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 1258,
-        "offlineGzip6Bytes": 1501,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
       }
     },
     {
+      "label": "decision_gitee_broken",
       "url": "/api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision",
-      "note": "Gitee broken decision (<1KB)",
-      "modes": {
-        "identity": {
-          "status": 200,
-          "acceptEncoding": "(none)",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "5d1ec5207e08b61b",
-          "decodeOk": true,
-          "matchesIdentity": true,
-          "medianMs": 1.2,
-          "allMs": [
-            1.51,
-            1.2,
-            1.1
-          ]
-        },
-        "br,gzip": {
-          "status": 200,
-          "acceptEncoding": "gzip, deflate, br",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "37b5140178fb8f8a",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 1.14,
-          "allMs": [
-            1.14,
-            1.14,
-            1.03
-          ]
-        },
-        "br_only": {
-          "status": 200,
-          "acceptEncoding": "br",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "413d38ccd1ee62fe",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 1.12,
-          "allMs": [
-            1.06,
-            1.12,
-            5.01
-          ]
-        },
-        "gzip_only": {
-          "status": 200,
-          "acceptEncoding": "gzip",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "37eb469343e74ae1",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 1.18,
-          "allMs": [
-            1.29,
-            1.08,
-            1.18
-          ]
-        },
-        "br_q0_gzip": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "09c9a314515f2d38",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 0.99,
-          "allMs": [
-            1,
-            0.99,
-            0.71
-          ]
-        },
-        "br_05_gzip_1": {
-          "status": 200,
-          "acceptEncoding": "br;q=0.5, gzip;q=1",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "2d6b03f9583a3760",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 0.64,
-          "allMs": [
-            0.66,
-            0.64,
-            0.63
-          ]
-        },
-        "gzip_q0_wildcard_br": {
-          "status": 200,
-          "acceptEncoding": "gzip;q=0, *",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "efce33857ccb844a",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 0.65,
-          "allMs": [
-            0.65,
-            0.65,
-            0.66
-          ]
-        },
-        "both_q0_identity": {
-          "status": 200,
-          "acceptEncoding": "br;q=0, gzip;q=0",
-          "enc": "identity",
-          "vary": "Origin, accept-encoding",
-          "cacheControl": "private, max-age=60",
-          "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "633",
-          "wireBytes": 633,
-          "decodedBytes": 633,
-          "decodedSha256Prefix": "76c0ca3c2e3ef9c3",
-          "decodeOk": true,
-          "matchesIdentity": false,
-          "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 2.28,
-          "allMs": [
-            0.64,
-            3.81,
-            2.28
-          ]
-        }
-      },
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": 0,
       "brVsGzipPct": 0,
-      "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 367,
-        "offlineGzip6Bytes": 424,
-        "brQ5MatchesWire": null,
-        "gzip6MatchesWire": null
+      "encodings": {
+        "identity": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 633,
+          "decodedBytes": 633,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 4,
+          "matchStatus": "baseline",
+          "localBrQ5MatchesWire": null
+        },
+        "gzip": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 633,
+          "decodedBytes": 633,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 2.11,
+          "matchStatus": "struct-match-ignoring-dynamic-ts",
+          "localBrQ5MatchesWire": null
+        },
+        "br": {
+          "status": 200,
+          "contentEncoding": "identity",
+          "wireBytes": 633,
+          "decodedBytes": 633,
+          "vary": "Origin, accept-encoding",
+          "cacheControl": "private, max-age=60",
+          "contentType": "application/json; charset=utf-8",
+          "medianMs": 1.93,
+          "matchStatus": "struct-match-ignoring-dynamic-ts",
+          "localBrQ5MatchesWire": null
+        }
       }
+    }
+  ],
+  "boundaryProbes": [
+    {
+      "probe": "HEAD /api/plugins",
+      "status": 200,
+      "contentEncoding": null,
+      "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding"
+    },
+    {
+      "probe": "GET /api/plugins (request Cache-Control: no-transform)",
+      "status": 200,
+      "contentEncoding": null,
+      "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie",
+      "wireBytes": 68281
+    },
+    {
+      "probe": "GET /api/plugins (br;q=0, gzip;q=0.8)",
+      "status": 200,
+      "contentEncoding": "gzip",
+      "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+      "wireBytes": 10383
+    },
+    {
+      "probe": "GET /api/plugins (br;q=0, gzip;q=0)",
+      "status": 200,
+      "contentEncoding": null,
+      "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+      "wireBytes": 68281
+    },
+    {
+      "probe": "GET /api/plugins (gzip;q=0, *)",
+      "status": 200,
+      "contentEncoding": "br",
+      "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
+      "wireBytes": 9035
     }
   ]
 }

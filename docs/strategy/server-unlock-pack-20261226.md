@@ -25,3 +25,8 @@ v1→v2 修正（线⑩反方+实测）：①部署基底变量与线上 build �
 - #1557 随手关（并行）：16:33 复核残值=过期 docs 快照+manifest 变体，main 已含同款 hover-seo 条目，关闭口径成立。
 - #1674 绑定部署窗口：部署在 12-28 前则部署前合并搭车（合并时复核两价+刷新基线，behind 已 18、旧 checks 过期）；部署在 12-28 后则降为普通续核（即梦 promo 已 stale、Vidu 12-28 到期，均为 TTL 降级非线上故障）。
 - #1681 首页瘦身：首部署基线建立后再合，效果可归因；#1416 待 Linux runner 恢复刷新；#1452/#1415 high 事件触发。
+
+## 轮253 更新（2026-12-26 23:28 CST，覆盖上文基底口径）
+- `DEPLOY_BASE_SHA` 已于 23:14 更新为线上 build 全 SHA `7ba899c0971131b53fcf6c521be1da0252562521`，`BASELINE_CONFIRMED=true`，部署基底硬门清除；上文「须核对/更新 DEPLOY_BASE_SHA」一项已完成，勿重复操作。
+- 23:28 dry-run Deploy run 51968208752 plan success（部署 job skipped，非真部署）：manifest base=线上 build→head=main `fc9b51f4`，143 文件（production 81/docs 9/test 53）、deletions 1（`sitemap.ts`，manualConfirm）、requires web+api+migration，破坏性迁移守卫 success。
+- 仍待用户：服务器根因处置、冻结 SHA（候选 fc9b51f4）+回滚件可部署性验证、静态 robots 同窗口备份删除、真部署时 confirm_deletions/confirm_live_compare 逐项确认+production 审批；checks queued/failure 须终局/diff/明确豁免，CodeQL #252/#359 冻结前定性。dry-run 成功不等于可直接真部署。

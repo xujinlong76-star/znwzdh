@@ -99,12 +99,21 @@ function scanDuplicateIcons() {
 }
 
 function readJson(path, label) {
-  if (!existsSync(path)) {
-    console.error(`${P}找不到${label}：${path}（不做「文件不在就跳过」的推断）`);
+  // 直接读、按 errno 分流，不做 existsSync 检查后读取（TOCTOU：
+  // 检查与读取之间文件可被替换/删除，CodeQL js/file-system-race）。
+  let raw;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (e) {
+    if (e?.code === "ENOENT") {
+      console.error(`${P}找不到${label}：${path}（不做「文件不在就跳过」的推断）`);
+    } else {
+      console.error(`${P}${label}读取失败：${e.message}`);
+    }
     process.exit(2);
   }
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return JSON.parse(raw);
   } catch (e) {
     console.error(`${P}${label}解析失败：${e.message}`);
     process.exit(2);
@@ -183,7 +192,18 @@ const duplicateGroups = scanDuplicateIcons();
 const duplicateFileCount = duplicateGroups.reduce((sum, g) => sum + g.files.length, 0);
 
 if (argv.includes("--update")) {
-  const prev = existsSync(BASELINE_PATH) ? readJson(BASELINE_PATH, "图标覆盖基线") : { pendingQueue: [] };
+  // 同上：不先 existsSync 再 writeFileSync 同一路径（check-then-write
+  // 竞态，CodeQL #358）。直接读旧基线：ENOENT 视为首次生成；解析/读取
+  // 失败 exit 2 且不覆盖原基线（与旧 readJson 口径一致）。
+  let prev = { pendingQueue: [] };
+  try {
+    prev = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
+  } catch (e) {
+    if (e?.code !== "ENOENT") {
+      console.error(`${P}图标覆盖基线${e instanceof SyntaxError ? "解析" : "读取"}失败：${e.message}（不覆盖原基线）`);
+      process.exit(2);
+    }
+  }
   const prevReasons = new Map((prev.pendingQueue ?? []).map((q) => [`${q.source}:${q.id}`, q.reason]));
   const baseline = {
     _note: "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing（主源 navigation+seed-data）与 maxMissingDefault（navigation-default）分源只降不升、不许互借额度；maxRemote（主源远程引用计数）只降不升；pendingQueue 逐站登记三源无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",

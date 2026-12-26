@@ -1,9 +1,8 @@
 import navJson from '@/navsphere/content/navigation.json'
-import { getEnhancedSiteData } from '@navhub/core'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 import { clampMetaDescription } from '@/lib/seo/site-description'
 import { siteDetailPath } from '@/lib/seo/site-url'
-import type { SiteAction } from '@navhub/core'
+import type { SiteAction } from '@/types/navigation'
 
 export type TopicPricing = 'free' | 'freemium' | 'paid' | 'official' | 'unknown'
 export type TopicChinese = 'yes' | 'partial' | 'no' | 'unknown'
@@ -153,14 +152,17 @@ export function getNavSitesIndex(): Map<string, NavSiteRecord> {
   return map
 }
 
-export function resolveTopicEntries(topic: LongtailTopic): ResolvedTopicEntry[] {
+export function resolveTopicEntries(
+  topic: LongtailTopic,
+  actionsBySiteId?: ReadonlyMap<string, readonly SiteAction[]>,
+): ResolvedTopicEntry[] {
   const index = getNavSitesIndex()
   const out: ResolvedTopicEntry[] = []
   for (const entry of topic.entries) {
     const site = index.get(entry.siteId)
     if (!site) continue
-    const enhanced = getEnhancedSiteData(site.href, site.title)
-    const directSubs = (enhanced.actions ?? [])
+    const rawActions = actionsBySiteId?.get(entry.siteId) ?? []
+    const directSubs = rawActions
       .filter((a) => a.urlTemplate && !a.urlTemplate.includes('{q}') && /^https?:\/\//i.test(a.urlTemplate))
       .slice(0, 4)
     out.push({

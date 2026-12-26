@@ -10,7 +10,7 @@
  *     （平替未证实存活时不谎称「仍可正常使用」）；
  *  4. 静态 .br 预压缩死产出已移除（precompress-static.mjs 不再产 .br）。
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
@@ -207,5 +207,11 @@ describe('int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br �
     const topicPageSrc = readRepo('apps/web-overlay/src/app/topics/[slug]/page.tsx')
     expect(topicPageSrc).toContain('topicSimilarHref(')
     expect(topicPageSrc).toContain('/api/sites?status=broken&limit=1000&view=sitemap')
+
+    // 边界与路由状态守卫回归：overlay 不得直引 @navhub/core，/topics 必须有局部 error.tsx
+    const typesSrc = readRepo('apps/web-overlay/src/lib/longtail-topics-types.ts')
+    expect(typesSrc).not.toContain('@navhub/core')
+    expect(topicPageSrc).toContain('loadTopicSubLinks(')
+    expect(existsSync(resolve(REPO_ROOT, 'apps/web-overlay/src/app/topics/error.tsx'))).toBe(true)
   })
 })

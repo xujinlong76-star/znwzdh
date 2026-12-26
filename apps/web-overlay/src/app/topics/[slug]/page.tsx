@@ -23,12 +23,14 @@ import {
   topicSimilarHref,
 } from '@/lib/longtail-topics-types'
 import { similarTopicHref } from '@/lib/similar-helpers'
+import { directSubLinks } from '@/lib/site-sub-links'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
+import type { SiteAction } from '@/types/navigation'
 
 export const instant = false
 
@@ -77,6 +79,27 @@ async function loadBrokenSiteIds(): Promise<string[]> {
     .filter((id): id is string => typeof id === 'string' && id.length > 0)
 }
 
+/** 缓存拉取专题内各站的官方直达子站（actions）；单站失败 fail-open 忽略，不阻断专题页渲染。 */
+async function loadTopicSubLinks(
+  entries: readonly [string, string][],
+): Promise<Array<[string, SiteAction[]]>> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const pairs = await Promise.all(
+    entries.map(async ([id, href]): Promise<[string, SiteAction[]] | null> => {
+      const site = await hubGet<{ actions?: SiteAction[] }>(
+        '/api/sites/' + encodeURIComponent(href),
+        0,
+        2_000,
+      )
+      const subs = directSubLinks(site?.actions).slice(0, 4)
+      return subs.length > 0 ? [id, subs] : null
+    }),
+  )
+  return pairs.filter((p): p is [string, SiteAction[]] => p !== null)
+}
+
 export default async function LongtailTopicDetailPage({
   params,
 }: {
@@ -86,10 +109,15 @@ export default async function LongtailTopicDetailPage({
   const topic = getTopicBySlug(decodeURIComponent(slug))
   if (!topic) notFound()
 
-  const resolved = resolveTopicEntries(topic)
-  if (resolved.length === 0) notFound()
+  const baseResolved = resolveTopicEntries(topic)
+  if (baseResolved.length === 0) notFound()
 
-  const brokenSiteIds = new Set(await loadBrokenSiteIds())
+  const [brokenIds, subLinkPairs] = await Promise.all([
+    loadBrokenSiteIds(),
+    loadTopicSubLinks(baseResolved.map((item) => [item.site.id, item.site.href] as const)),
+  ])
+  const brokenSiteIds = new Set(brokenIds)
+  const resolved = resolveTopicEntries(topic, new Map(subLinkPairs))
   const related = getRelatedTopics(topic)
   const origin = configuredSiteOrigin()
   const canonical = topicCanonicalPath(topic.slug)

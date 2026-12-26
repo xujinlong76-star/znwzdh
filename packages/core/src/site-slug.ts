@@ -6,7 +6,11 @@
  * 稳定性由存储层保证，见 store migrateSiteSlugs / createSite）：
  * 1. 英文名 titleEn 的 ASCII slug（Facebook → facebook）；
  * 2. 标题里的 ASCII 品牌段（ChatGPT 聊天机器人 → chatgpt；
- *    单字母碎片如「B站」的 b 不算品牌段，跳过）；
+ *    单字母碎片如「B站」的 b 不算品牌段，跳过）。标题另带实义中文
+ *    功能词时拼其拼音后缀消歧（Google 翻译 → google-fanyi、Google
+ *    文档 → google-wendang、DeepL 翻译 → deepl-fanyi），裸品牌 slug
+ *    只留给标题即品牌本身（或品牌+通用描述词）的条目，防子产品先到
+ *    抢占主品牌 slug（2026-12-26 A 方案；只影响新分配，存量冻结）；
  * 3. 域名品牌段（百度 baidu.com → baidu，巧手打字通 laidazi.com →
  *    laidazi）：中文品牌的域名通常就是品牌拼音/英文名，比整名拼音
  *    全拼（qiaoshoudazitong）短且是站点自选标识；共享托管域名取
@@ -31,6 +35,43 @@ const GENERIC_LABELS = new Set([
   "docs", "dev", "test", "demo", "cloud", "data", "official", "online",
   "free", "platform", "website", "homepage",
 ]);
+
+/**
+ * 通用中文描述词（2026-12-26 A 方案口径）：只描述类别/形态/渠道、
+ * 不是子产品功能名的词，拼 slug 时剥离；其余中文一律视为实义功能词
+ * 保留拼音后缀（翻译/文档/表格/地图…）。增词须过守卫用例：
+ * 「笔记本」不得被「笔记」剥成残字，故类别词只在整段相等时剥离。
+ */
+const GENERIC_CN_WHOLE_SEGMENT = new Set(["聊天机器人", "聊天", "笔记", "人工智能", "大模型"]);
+/** 可作中文段前后缀剥离的通用词（在线翻译工具 → 翻译） */
+const GENERIC_CN_AFFIXES = [
+  "官方网站", "官网", "官方", "网站", "平台", "工具", "软件", "应用", "在线", "免费", "首页",
+];
+
+/** 标题里实义中文功能词的拼音后缀；无实义中文返回空串 */
+function cnFunctionSuffix(title: string): string {
+  const segments = title.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g) ?? [];
+  const kept: string[] = [];
+  for (const raw of segments) {
+    let segment = raw;
+    let changed = true;
+    while (changed && segment) {
+      changed = false;
+      for (const affix of GENERIC_CN_AFFIXES) {
+        if (segment.length > affix.length && segment.startsWith(affix)) {
+          segment = segment.slice(affix.length);
+          changed = true;
+        } else if (segment.length > affix.length && segment.endsWith(affix)) {
+          segment = segment.slice(0, -affix.length);
+          changed = true;
+        }
+      }
+    }
+    if (!segment || GENERIC_CN_WHOLE_SEGMENT.has(segment)) continue;
+    if (!kept.includes(segment)) kept.push(segment);
+  }
+  return kept.length ? asciiSlug(pinyinTraits(kept.join("")).full) : "";
+}
 
 /** 共享托管后缀：品牌段在后缀左侧的子域里，裸域无品牌段 */
 const SHARED_HOST_SUFFIXES = [
@@ -117,11 +158,18 @@ export function siteSlugBase(input: SiteSlugInput): string {
   const title = (input.title ?? "").trim();
   const fromEn = asciiSlug(input.titleEn ?? "");
   const fromTitle = asciiSlug(title);
+  // 实义中文功能词拼拼音后缀（Google 翻译 → google-fanyi）；通用描述词
+  // 已在 cnFunctionSuffix 内剥离（ChatGPT 聊天机器人 → chatgpt 不回归）
+  const cnSuffix = fromTitle.length >= 2 ? cnFunctionSuffix(title) : "";
+  const titleCandidate =
+    fromTitle.length >= 2 && !GENERIC_LABELS.has(fromTitle)
+      ? asciiSlug(cnSuffix ? `${fromTitle}-${cnSuffix}` : fromTitle)
+      : "";
   const candidates = [
-    // 英文名是显式品牌名，单字母也认（X → x）
+    // 英文名是显式品牌名，单字母也认（X → x），不再拼中文后缀
     fromEn,
     // 标题 ASCII 段须 ≥2 且非通用词（B站 → b 跳过，App 下载 → app 跳过）
-    fromTitle.length >= 2 && !GENERIC_LABELS.has(fromTitle) ? fromTitle : "",
+    titleCandidate,
     domainSlugLabel(input.url ?? ""),
     asciiSlug(pinyinTraits(title).full),
   ];

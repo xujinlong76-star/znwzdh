@@ -20,6 +20,33 @@ describe("siteSlugBase", () => {
     expect(siteSlugBase({ title: "Notion 笔记", url: "https://www.notion.so/" })).toBe("notion");
   });
 
+  it("功能词中文后缀保留拼音，不抢占裸品牌 slug（2026-12-26 A 方案）", () => {
+    // 子产品/功能条目先到也不能占裸品牌：裸 slug 留给标题即品牌本身的条目
+    expect(siteSlugBase({ title: "Google 翻译", url: "https://translate.google.com/" })).toBe("google-fanyi");
+    expect(siteSlugBase({ title: "Google 文档", url: "https://docs.google.com/" })).toBe("google-wendang");
+    expect(siteSlugBase({ title: "DeepL 翻译", url: "https://www.deepl.com/translator" })).toBe("deepl-fanyi");
+    expect(siteSlugBase({ title: "Google", url: "https://www.google.com/" })).toBe("google");
+    expect(siteSlugBase({ title: "DeepL", url: "https://www.deepl.com/" })).toBe("deepl");
+    // 功能词与通用词混排：只剥通用词，功能词拼音保留
+    expect(siteSlugBase({ title: "Google 翻译工具", url: "https://translate.google.com/" })).toBe("google-fanyi");
+    expect(siteSlugBase({ title: "DeepL 在线翻译", url: "https://www.deepl.com/translator" })).toBe("deepl-fanyi");
+    // 显式英文名是权威品牌名，不再拼中文后缀
+    expect(
+      siteSlugBase({ title: "Google 翻译", titleEn: "Google Translate", url: "https://translate.google.com/" }),
+    ).toBe("google-translate");
+  });
+
+  it("通用中文描述词剥离，不回归裸品牌（聊天机器人/笔记/官网等）", () => {
+    expect(siteSlugBase({ title: "ChatGPT 聊天机器人", url: "https://chatgpt.com/" })).toBe("chatgpt");
+    expect(siteSlugBase({ title: "ChatGPT 聊天机器人官网", url: "https://chatgpt.com/" })).toBe("chatgpt");
+    expect(siteSlugBase({ title: "Notion 笔记", url: "https://www.notion.so/" })).toBe("notion");
+    expect(siteSlugBase({ title: "Notion 笔记软件", url: "https://www.notion.so/" })).toBe("notion");
+    // 「笔记本」是实义词不是「笔记」描述词，不得剥成残字
+    expect(siteSlugBase({ title: "Surface 笔记本", url: "https://www.microsoft.com/surface" })).toBe(
+      "surface-bijiben",
+    );
+  });
+
   it("纯中文名走域名品牌段（品牌域名通常即拼音品牌）", () => {
     expect(siteSlugBase({ title: "百度", url: "https://www.baidu.com/" })).toBe("baidu");
     expect(siteSlugBase({ title: "巧手打字通", url: "https://www.laidazi.com/" })).toBe("laidazi");

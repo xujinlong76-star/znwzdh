@@ -50,7 +50,9 @@ describe("createSite 生成 slug", () => {
     const a = await repo.createSite({ title: "ChatGPT", url: "https://chatgpt.com/", categoryId });
     const b = await repo.createSite({ title: "ChatGPT 镜像", url: "https://chatgpt-mirror.example.com/", categoryId });
     const c = await repo.createSite({ title: "ChatGPT", url: "https://chat.openai.com/", categoryId });
-    expect([a.slug, b.slug, c.slug]).toEqual(["chatgpt", "chatgpt-2", "chatgpt-3"]);
+    // 2026-12-26 A 方案：实义中文「镜像」拼拼音后缀，不再与裸品牌同基底抢 -2；
+    // 裸品牌同名冲突仍确定性补 -2
+    expect([a.slug, b.slug, c.slug]).toEqual(["chatgpt", "chatgpt-jingxiang", "chatgpt-2"]);
   });
 
   it("显式 slug（备份恢复保 URL）空闲时原样保留，撞名补后缀不抛错", async () => {

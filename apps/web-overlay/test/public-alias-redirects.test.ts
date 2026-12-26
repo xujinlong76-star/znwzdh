@@ -31,6 +31,15 @@ describe('公开别名重定向', () => {
   it.each([
     ['/plugins', '/marketplace'],
     ['/login', '/auth/signin'],
+    // 裸 /signin（2026-12-26 公网实测 404，只有 /login 有 308）同口径收口
+    ['/signin', '/auth/signin'],
+    // /auth/login 是 /auth/register 的镜像直觉名（2026-12-26 公网实测 404）
+    ['/auth/login', '/auth/signin'],
+    // 配置层清单补齐既有 auth 别名（运行时层已有，防配置层悄悄丢）
+    ['/register', '/auth/signup'],
+    ['/signup', '/auth/signup'],
+    ['/forgot-password', '/auth/forgot-password'],
+    ['/auth/register', '/auth/signup'],
     ['/diy', '/custom'],
     ['/categories', '/category'],
     // 单数/直觉别名配置层双保险（轮次51，与 proxy 运行时同口径）
@@ -63,6 +72,8 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/plugins', '/marketplace'],
     ['/plugins/some-slug', '/marketplace/some-slug'],
     ['/login', '/auth/signin'],
+    ['/signin', '/auth/signin'],
+    ['/signin/', '/auth/signin'],
     ['/diy', '/custom'],
     ['/categories', '/category'],
     ['/categories/ai-tools', '/category/ai-tools'],
@@ -70,6 +81,8 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/signup', '/auth/signup'],
     ['/forgot-password', '/auth/forgot-password'],
     ['/auth/register', '/auth/signup'],
+    ['/auth/login', '/auth/signin'],
+    ['/auth/login/', '/auth/signin'],
     ['/preferences', '/me/settings'],
     ['/me/favorites', '/favorites'],
     ['/me/preferences', '/me/settings'],
@@ -128,6 +141,8 @@ describe('投稿页文案真实性', () => {
 describe('公开别名真实 proxy 响应', () => {
   it.each([
     ['/plugins?category=ai', 'https://example.test/marketplace?category=ai'],
+    ['/signin?callbackUrl=%2Fme', 'https://example.test/auth/signin?callbackUrl=%2Fme'],
+    ['/auth/login?callbackUrl=%2Fme', 'https://example.test/auth/signin?callbackUrl=%2Fme'],
     ['/category/reg-ai-tools/p/2?sort=popular', 'https://example.test/category/ai-tools/p/2?sort=popular'],
   ])('%s 返回 308 且保留查询参数', async (path, expectedLocation) => {
     const request = new NextRequest(new URL(path, 'https://example.test'))

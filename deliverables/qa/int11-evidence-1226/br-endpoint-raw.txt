@@ -1,0 +1,845 @@
+# int11 brotli (br) 端点实测原始日志
+# generatedAt: 2026-12-26T04:35:35.016Z
+# commit: 10209fa3881e081e5ef7698e7108e08db57e6868
+# node: v26.15.0
+# runtime: Fastify buildServer(ctx) + registerCompression(app) via app.inject() (in-process)
+# dbSnapshot: .tmp-int11/navhub-snapshot.db (online .backup() of 6760 sites, 77 plugins)
+# loopbackNote: 本 Windows 环境 client TCP 127.0.0.1 / [::1] 均返回 ETIMEDOUT，故使用 Fastify app.inject() 直驱真实路由与 onSend 压缩钩子，无 TCP socket 与 Nginx 反代。
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[665.12, 1.89, 1.37] medianMs=1.89
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[1.46, 1.45, 1.3] medianMs=1.45
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[1.38, 4.47, 1.5] medianMs=1.5
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[72.37, 1.55, 0.98] medianMs=1.55
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[1.03, 0.96, 6.3] medianMs=1.03
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[1.18, 0.9, 0.84] medianMs=0.9
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[1, 0.84, 0.82] medianMs=0.84
+
+>>> GET /api/health HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 622
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=15
+<<< [verify] wireBytes=622 decodedBytes=622 decodeOk=true matchesIdentity=true sha256=dac6827b4cb9bd54 runsMs=[0.8, 0.8, 1.29] medianMs=0.8
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 68281
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=68281 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[122.55, 9.28, 7.21] medianMs=9.28
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 9035
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=9035 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[83.95, 18.78, 15.63] medianMs=18.78
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 9035
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=9035 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[15.73, 25.29, 14.24] medianMs=15.73
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 10383
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=10383 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[9.05, 78.94, 15.33] medianMs=15.33
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 10383
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=10383 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[87.63, 62.11, 137.38] medianMs=87.63
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 10383
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=10383 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[79.74, 32.57, 19.48] medianMs=32.57
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 9035
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=9035 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[105.24, 31.79, 60.74] medianMs=60.74
+
+>>> GET /api/plugins HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 68281
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=68281 decodedBytes=68281 decodeOk=true matchesIdentity=true sha256=b83f9d4bef171d06 runsMs=[47.22, 7.44, 11.01] medianMs=11.01
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 197523
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=197523 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[314.67, 222.22, 252.49] medianMs=252.49
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 35778
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=35778 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[177.13, 249.69, 225.01] medianMs=225.01
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 35778
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=35778 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[366.04, 328.91, 238.4] medianMs=328.91
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 41385
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=41385 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[246.59, 291.48, 214.78] medianMs=246.59
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 41385
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=41385 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[198.85, 283.65, 185.31] medianMs=198.85
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 41385
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=41385 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[367.14, 214.6, 181.1] medianMs=214.6
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 35778
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=35778 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[409.83, 308.08, 351.31] medianMs=351.31
+
+>>> GET /api/plugins?limit=100 HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 197523
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+<<< cache-control: private, no-cache
+<<< [verify] wireBytes=197523 decodedBytes=197523 decodeOk=true matchesIdentity=true sha256=9d2a85750ec70e2d runsMs=[182.41, 369.15, 121.01] medianMs=182.41
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 135309
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=135309 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[97.97, 20.64, 16.84] medianMs=20.64
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 23227
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=23227 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[60.78, 36.98, 45.54] medianMs=45.54
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 23227
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=23227 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[82.8, 65.76, 147.13] medianMs=82.8
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 28633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=28633 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[32.75, 23.76, 44.28] medianMs=32.75
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 28633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=28633 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[33.92, 31.33, 34.23] medianMs=33.92
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 28633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=28633 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[32.45, 31.86, 33.52] medianMs=32.45
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 23227
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=23227 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[44.88, 22.24, 29.6] medianMs=29.6
+
+>>> GET /api/sites HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 135309
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=135309 decodedBytes=135309 decodeOk=true matchesIdentity=true sha256=6081f73e2a4fe3e6 runsMs=[29.03, 17.83, 18.93] medianMs=18.93
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 261924
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=261924 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[36.61, 44.22, 54.85] medianMs=44.22
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 41318
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=41318 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[95.99, 79.08, 42.38] medianMs=79.08
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 41318
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=41318 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[113.61, 87.11, 49.57] medianMs=87.11
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 53150
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=53150 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[66.37, 142.68, 197.42] medianMs=142.68
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 53150
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=53150 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[104.85, 95.9, 81.98] medianMs=95.9
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 53150
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=53150 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[97.41, 47.63, 45.73] medianMs=47.63
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 41318
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=41318 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[69.71, 135.78, 134.13] medianMs=134.13
+
+>>> GET /api/sites?limit=200 HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 261924
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=261924 decodedBytes=261924 decodeOk=true matchesIdentity=true sha256=1cbf8db22b9fa591 runsMs=[180.88, 156.48, 108.04] medianMs=156.48
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 189627
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=189627 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[204.42, 181.91, 246.56] medianMs=204.42
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 38169
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=38169 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[329.88, 286.22, 348.65] medianMs=329.88
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 38169
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=38169 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[293.5, 122.66, 418.35] medianMs=293.5
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 40934
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=40934 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[133.64, 181.06, 175.57] medianMs=175.57
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 40934
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=40934 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[141.46, 131.36, 162.97] medianMs=141.46
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 40934
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=40934 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[193.52, 220.3, 222.47] medianMs=220.3
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 38169
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=38169 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[244.36, 182.78, 127.53] medianMs=182.78
+
+>>> GET /api/sites?status=active&limit=1000&offset=0&view=sitemap HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 189627
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=189627 decodedBytes=189627 decodeOk=true matchesIdentity=true sha256=0d54d1bfbbedc454 runsMs=[88.2, 131.86, 115.59] medianMs=115.59
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 104155
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=104155 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[14.55, 4.7, 30.89] medianMs=14.55
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 17071
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=17071 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[21.52, 19.56, 17.71] medianMs=19.56
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 17071
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=17071 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[17.03, 22.09, 12.87] medianMs=17.03
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 19245
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=19245 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[11.28, 6.39, 11.98] medianMs=11.28
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 19245
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=19245 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[7.15, 14.52, 14.53] medianMs=14.52
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 19245
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=19245 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[15.69, 14.45, 12.1] medianMs=14.45
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 17071
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=17071 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[16.86, 16.61, 16.79] medianMs=16.79
+
+>>> GET /api/categories HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 104155
+<<< vary: Origin, accept-encoding
+<<< cache-control: public, max-age=60, s-maxage=60, stale-while-revalidate=30
+<<< [verify] wireBytes=104155 decodedBytes=104155 decodeOk=true matchesIdentity=true sha256=640d90ca7c5a9ec5 runsMs=[2.78, 3.2, 10.31] medianMs=3.2
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 2551
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=2551 decodedBytes=2551 decodeOk=true matchesIdentity=true sha256=1a6aa1202b5e5083 runsMs=[51.07, 6.4, 13.41] medianMs=13.41
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 1034
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1034 decodedBytes=2551 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=f3d254cb4e298f26 runsMs=[11.89, 16.19, 34.71] medianMs=16.19
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 1034
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1034 decodedBytes=2551 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=0e4638e379cea645 runsMs=[19.29, 17.18, 15.42] medianMs=17.18
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 1231
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1231 decodedBytes=2551 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=1d77f27324bea394 runsMs=[16.28, 15.51, 15.12] medianMs=15.51
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 1232
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1232 decodedBytes=2551 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=3cc9604b2699f8c4 runsMs=[15.47, 7.26, 15.72] medianMs=15.47
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 1231
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1231 decodedBytes=2551 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=03182dfc2b71a281 runsMs=[14.77, 16.34, 19.05] medianMs=16.34
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 1034
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1034 decodedBytes=2551 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=7ef5c1d87f102b77 runsMs=[15.4, 15.49, 28.77] medianMs=15.49
+
+>>> GET /api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 2551
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=2551 decodedBytes=2551 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=250b59ad4cc63174 runsMs=[20.62, 29.36, 11.32] medianMs=20.62
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 2890
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=2890 decodedBytes=2890 decodeOk=true matchesIdentity=true sha256=2b757dcccc9e2750 runsMs=[10.22, 12.87, 17.03] medianMs=12.87
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 1259
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1259 decodedBytes=2890 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=46b163d335444e44 runsMs=[28.43, 21.88, 21.05] medianMs=21.88
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 1259
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1259 decodedBytes=2890 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=62aaa33cb5299b73 runsMs=[11.61, 13.7, 14.83] medianMs=13.7
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 1501
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1501 decodedBytes=2890 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=bdbb560b1ab02b25 runsMs=[12.19, 7.48, 10.55] medianMs=10.55
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 1501
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1501 decodedBytes=2890 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=02a71a405a2c0432 runsMs=[6.96, 15.57, 16.33] medianMs=15.57
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: gzip
+<<< content-length: 1501
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1501 decodedBytes=2890 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=7eedced35bb1155d runsMs=[33.63, 33.86, 15.81] medianMs=33.63
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: br
+<<< content-length: 1258
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=1258 decodedBytes=2890 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=4de3d8fba2924711 runsMs=[34.78, 25.24, 24.22] medianMs=25.24
+
+>>> GET /api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 2890
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=2890 decodedBytes=2890 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=02c62d356a281e6e runsMs=[48.57, 15.13, 12.98] medianMs=15.13
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: (omitted)
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=true sha256=e9cb526fd7760451 runsMs=[3.93, 3.63, 1.76] medianMs=3.63
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=9f3dac91be5e5675 runsMs=[3.4, 7.55, 8.33] medianMs=7.55
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=bcfdd5a827ad65cd runsMs=[1.37, 1.45, 1.55] medianMs=1.45
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=b63e2684394834b1 runsMs=[2.01, 10.88, 2.02] medianMs=2.02
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=f1cc5fe4e180d886 runsMs=[3.88, 9.93, 1.84] medianMs=3.88
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0.5, gzip;q=1
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=80970d10b7f478e6 runsMs=[2.48, 1.66, 10.02] medianMs=2.48
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: gzip;q=0, *
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=42c150042f2ebf26 runsMs=[1.87, 1.56, 1.82] medianMs=1.82
+
+>>> GET /api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision HTTP/1.1
+>>> Accept-Encoding: br;q=0, gzip;q=0
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< content-length: 633
+<<< vary: Origin, accept-encoding
+<<< cache-control: private, max-age=60
+<<< [verify] wireBytes=633 decodedBytes=633 decodeOk=true matchesIdentity=false matchesStructIgnoringDynTs=true sha256=f71ceb745774b081 runsMs=[76.62, 2.78, 1.85] medianMs=2.78
+
+>>> HEAD /api/plugins HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-encoding: (none/identity)
+<<< vary: Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding
+
+>>> GET /probe/sse (registerCompression boundary) HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: 
+<<< content-encoding: (none/identity)
+<<< vary: 
+
+>>> GET /probe/no-transform (registerCompression boundary) HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 200
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< vary: 
+<<< cache-control: public, max-age=60, no-transform
+
+>>> GET /probe/partial (206 registerCompression boundary) HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 206
+<<< content-type: application/json; charset=utf-8
+<<< content-encoding: (none/identity)
+<<< vary: accept-encoding
+<<< content-range: bytes 0-99/2000
+
+>>> GET /probe/not-modified (304 registerCompression boundary) HTTP/1.1
+>>> Accept-Encoding: gzip, deflate, br
+<<< HTTP/1.1 304
+<<< content-type: 
+<<< content-encoding: (none/identity)
+<<< vary: origin, accept-encoding
+<<< cache-control: public, max-age=60
+

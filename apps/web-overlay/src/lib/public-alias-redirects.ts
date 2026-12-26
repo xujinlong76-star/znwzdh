@@ -43,6 +43,16 @@ const EXACT_ALIASES: Record<string, string> = {
   '/scene': '/scenes',
   '/feed': '/feed.xml',
   '/rss': '/feed.xml',
+  // 旧部署独有页承接（2026-12-24 实测 404）：/topic×4、/workspace×4
+  // 逐页跳语义最接近的现行枢纽页，与 next.config.js 同口径。
+  '/topic/cn-direct-ai': '/cn-direct',
+  '/topic/open-source-ai': '/tags/%E5%BC%80%E6%BA%90',
+  '/topic/free-ai-tools': '/tags/%E5%85%8D%E8%B4%B9%E9%A2%9D%E5%BA%A6',
+  '/topic/efficiency-office': '/category/ai-writing-office',
+  '/workspace/efficiency': '/scenes',
+  '/workspace/dev': '/category/developer-resources',
+  '/workspace/design': '/category/design-and-creative',
+  '/workspace/ai': '/category/ai-tools',
 }
 
 /** 前缀别名：子路径整体映射（与 next.config.js 的 :path* / :slug 同口径） */

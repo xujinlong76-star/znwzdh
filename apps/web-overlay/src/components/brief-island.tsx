@@ -80,7 +80,11 @@ function TimestampBadge({
     const tip = [degradedReason, srcTime?.full ? `源时间：${srcTime.full}（上海时间）` : null]
       .filter(Boolean)
       .join(' · ')
-    const rotationPrefix = rotationDateKey ? `按 ${rotationDateKey} 轮换 · ` : ''
+    const rotationPrefix = rotationDateKey
+      ? cacheTime.full?.startsWith(rotationDateKey)
+        ? '轮换 · '
+        : `按 ${rotationDateKey} 轮换 · `
+      : ''
     const nonTodayPrefix = nonToday || rotationNonToday ? '非今日 · ' : ''
     return (
       <span
@@ -252,6 +256,68 @@ export function BriefIslandView({
     )
   }
 
+  if (!prefs.expanded) {
+    return (
+      <section
+        aria-label="今日简报活信息岛"
+        data-testid="brief-island-collapsed"
+        className="mb-3 min-w-0 rounded-xl border border-border bg-card px-3 py-2 space-y-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-primary/30 bg-primary/10 text-primary">
+              <Flame className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-semibold text-foreground">今日简报活信息岛</h2>
+              <p className="truncate text-[11px] text-muted-foreground">
+                默认收起 · 热榜与追剧默认关闭，展开后按所选域加载
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="brief-island-domain-toggle"
+              aria-expanded={showDomainPicker}
+              onClick={onToggleDomainPicker}
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>选域</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="brief-island-expand-toggle"
+              aria-expanded={false}
+              aria-label="展开今日简报岛"
+              onClick={() => onUpdatePrefs({ ...prefs, expanded: true })}
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 cursor-pointer"
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>展开</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="brief-island-close"
+              aria-label="关闭今日简报岛"
+              onClick={() => onUpdatePrefs({ ...prefs, enabled: false })}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {showDomainPicker ? (
+          <DomainPickerPanel prefs={prefs} onToggleDomain={onToggleDomain} />
+        ) : null}
+      </section>
+    )
+  }
+
   const allDomainsDisabled = areAllBriefIslandDomainsDisabled(prefs)
 
   if (visibleDomains.length === 0) {
@@ -393,7 +459,13 @@ export function BriefIslandView({
       ) : null}
 
       {prefs.expanded && (
-        <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+        <div
+          className={
+            visibleDomains.length === 1
+              ? 'grid min-w-0 grid-cols-1 gap-3'
+              : 'grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2'
+          }
+        >
           {visibleDomains.includes('hotlist') && snapshot.domains.hotlist.data ? (
             <div
               data-testid="brief-island-domain-hotlist"
@@ -651,7 +723,11 @@ export function BriefIslandView({
           {visibleDomains.includes('scenes') && snapshot.domains.scenes.data ? (
             <div
               data-testid="brief-island-domain-scenes"
-              className="min-w-0 rounded-lg border border-border/80 bg-background/70 p-3 space-y-2"
+              className={
+                visibleDomains.length > 1 && visibleDomains.length % 2 === 1
+                  ? 'min-w-0 rounded-lg border border-border/80 bg-background/70 p-3 space-y-2 lg:col-span-2'
+                  : 'min-w-0 rounded-lg border border-border/80 bg-background/70 p-3 space-y-2'
+              }
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -721,31 +797,45 @@ export function BriefIsland() {
   const [showDomainPicker, setShowDomainPicker] = useState(false)
   const [nowMs, setNowMs] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
+  const snapshotRef = useRef<BriefIslandSnapshot | null>(null)
+  const prefsRef = useRef<BriefIslandPrefs>(prefs)
+
+  useEffect(() => {
+    snapshotRef.current = snapshot
+  }, [snapshot])
+
+  useEffect(() => {
+    prefsRef.current = prefs
+  }, [prefs])
 
   useEffect(() => {
     const loadedPrefs = readBriefIslandPrefs()
+    prefsRef.current = loadedPrefs
     setPrefs(loadedPrefs)
     setNowMs(Date.now())
     setMounted(true)
   }, [])
 
-  const domainsKey = `${prefs.enabled}|${prefs.localPersonalization}|${prefs.enabledDomains.hotlist}|${prefs.enabledDomains.drama}|${prefs.enabledDomains['favorites-health']}|${prefs.enabledDomains.scenes}`
+  const domainsKey = `${prefs.enabled}|${prefs.expanded}|${prefs.localPersonalization}|${prefs.enabledDomains.hotlist}|${prefs.enabledDomains.drama}|${prefs.enabledDomains['favorites-health']}|${prefs.enabledDomains.scenes}`
 
   useEffect(() => {
     if (!mounted) return
     abortRef.current?.abort()
     abortRef.current = null
 
-    if (!prefs.enabled) {
-      setSnapshot(null)
+    const activePrefs = prefsRef.current
+    if (!activePrefs.enabled || !activePrefs.expanded) {
+      if (!activePrefs.enabled) setSnapshot(null)
       return
     }
 
-    const cache = sanitizeBriefIslandCacheForPrefs(readBriefIslandCache(), prefs)
+    const cache = sanitizeBriefIslandCacheForPrefs(readBriefIslandCache(), activePrefs)
     const now = Date.now()
-    const initialCached = buildCachedSnapshot(prefs, cache, now)
-    if (buildBriefIslandVisibleDomains(prefs, initialCached).length > 0) {
-      setSnapshot(initialCached)
+    if (!snapshotRef.current) {
+      const initialCached = buildCachedSnapshot(activePrefs, cache, now)
+      if (buildBriefIslandVisibleDomains(activePrefs, initialCached).length > 0) {
+        setSnapshot(initialCached)
+      }
     }
 
     const controller = new AbortController()
@@ -760,7 +850,7 @@ export function BriefIsland() {
     const runLoad = () => {
       if (controller.signal.aborted) return
       void loadBriefIslandSnapshot({
-        prefs,
+        prefs: activePrefs,
         cache,
         signal: controller.signal,
         now: Date.now(),
@@ -785,10 +875,10 @@ export function BriefIsland() {
       }
       if (timerId !== null) clearTimeout(timerId)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, domainsKey])
 
   const updatePrefs = (next: BriefIslandPrefs) => {
+    prefsRef.current = next
     setPrefs(next)
     writeBriefIslandPrefs(next)
     writeBriefIslandCache(sanitizeBriefIslandCacheForPrefs(readBriefIslandCache(), next))
@@ -798,8 +888,12 @@ export function BriefIsland() {
       setShowDomainPicker(false)
       setSnapshot(null)
     } else {
+      if (!next.expanded) {
+        abortRef.current?.abort()
+        abortRef.current = null
+      }
       setSnapshot((prev) => {
-        let updated = !next.localPersonalization ? stripLocalPersonalizationFromSnapshot(prev) : prev
+        const updated = !next.localPersonalization ? stripLocalPersonalizationFromSnapshot(prev) : prev
         if (!updated) return null
         let changed = updated !== prev
         const nextDomains = { ...updated.domains }

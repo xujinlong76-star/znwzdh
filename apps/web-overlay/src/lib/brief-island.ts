@@ -78,12 +78,12 @@ export interface BriefIslandPrefs {
 
 export const BRIEF_ISLAND_DEFAULT_PREFS: BriefIslandPrefs = {
   enabled: true,
-  expanded: true,
-  localPersonalization: true,
+  expanded: false,
+  localPersonalization: false,
   enabledDomains: {
-    hotlist: true,
-    drama: true,
-    'favorites-health': true,
+    hotlist: false,
+    drama: false,
+    'favorites-health': false,
     scenes: true,
   },
 }
@@ -353,11 +353,22 @@ export function parseBriefIslandPrefs(raw: string | null | undefined): BriefIsla
           ? parsed.localPersonalization
           : BRIEF_ISLAND_DEFAULT_PREFS.localPersonalization,
       enabledDomains: {
-        hotlist: typeof rawDomains.hotlist === 'boolean' ? rawDomains.hotlist : true,
-        drama: typeof rawDomains.drama === 'boolean' ? rawDomains.drama : true,
+        hotlist:
+          typeof rawDomains.hotlist === 'boolean'
+            ? rawDomains.hotlist
+            : BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains.hotlist,
+        drama:
+          typeof rawDomains.drama === 'boolean'
+            ? rawDomains.drama
+            : BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains.drama,
         'favorites-health':
-          typeof rawDomains['favorites-health'] === 'boolean' ? rawDomains['favorites-health'] : true,
-        scenes: typeof rawDomains.scenes === 'boolean' ? rawDomains.scenes : true,
+          typeof rawDomains['favorites-health'] === 'boolean'
+            ? rawDomains['favorites-health']
+            : BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains['favorites-health'],
+        scenes:
+          typeof rawDomains.scenes === 'boolean'
+            ? rawDomains.scenes
+            : BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains.scenes,
       },
     }
   } catch {
@@ -1235,10 +1246,10 @@ export async function loadBriefIslandSnapshot({
   nextCache: BriefIslandCache
   domains: BriefIslandSnapshot['domains']
 }> {
-  if (!prefs.enabled) {
+  if (!prefs.enabled || !prefs.expanded) {
     return {
       updatedAt: now,
-      nextCache: {},
+      nextCache: prefs.enabled ? sanitizeBriefIslandCacheForPrefs(cache, prefs) : {},
       domains: {
         hotlist: disabledDomainResult(),
         drama: disabledDomainResult(),

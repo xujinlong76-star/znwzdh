@@ -620,7 +620,13 @@ describe('A5 返修守卫：1) 个性化关剥离本地数据与关后清缓存'
       | ((prefs: BriefIslandPrefs, cache: BriefIslandCache, now: number) => BriefIslandSnapshot)
       | undefined
     expect(typeof fn, '应从 lib/brief-island 导出 buildCachedSnapshot 以便单测直验').toBe('function')
-    const prefs: BriefIslandPrefs = { ...BRIEF_ISLAND_DEFAULT_PREFS, localPersonalization: false }
+    const allOnPrefs: BriefIslandPrefs = {
+      enabled: true,
+      expanded: true,
+      localPersonalization: true,
+      enabledDomains: { hotlist: true, drama: true, 'favorites-health': true, scenes: true },
+    }
+    const prefs: BriefIslandPrefs = { ...allOnPrefs, localPersonalization: false }
     const snap = fn!(prefs, sampleCacheWithLocal(), FIXED_NOW)
     expect(snap.domains['favorites-health'].status).toBe('disabled')
     expect(snap.domains['favorites-health'].data).toBeNull()
@@ -672,11 +678,17 @@ describe('A5 返修守卫：1) 个性化关剥离本地数据与关后清缓存'
       | ((cache: BriefIslandCache, prefs: BriefIslandPrefs) => BriefIslandCache)
       | undefined
     expect(typeof fn, '应导出 sanitizeBriefIslandCacheForPrefs').toBe('function')
-    expect(fn!(sampleCacheWithLocal(), { ...BRIEF_ISLAND_DEFAULT_PREFS, enabled: false })).toEqual({})
+    const allOnPrefs: BriefIslandPrefs = {
+      enabled: true,
+      expanded: true,
+      localPersonalization: true,
+      enabledDomains: { hotlist: true, drama: true, 'favorites-health': true, scenes: true },
+    }
+    expect(fn!(sampleCacheWithLocal(), { ...allOnPrefs, enabled: false })).toEqual({})
 
     const domainOff = fn!(sampleCacheWithLocal(), {
-      ...BRIEF_ISLAND_DEFAULT_PREFS,
-      enabledDomains: { ...BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains, hotlist: false, scenes: false },
+      ...allOnPrefs,
+      enabledDomains: { ...allOnPrefs.enabledDomains, hotlist: false, scenes: false },
     })
     expect(domainOff.hotlist).toBeUndefined()
     expect(domainOff.scenes).toBeUndefined()
@@ -684,7 +696,7 @@ describe('A5 返修守卫：1) 个性化关剥离本地数据与关后清缓存'
 
     const localOnly = sampleCacheWithLocal()
     localOnly.drama!.data.items = []
-    const localOff = fn!(localOnly, { ...BRIEF_ISLAND_DEFAULT_PREFS, localPersonalization: false })
+    const localOff = fn!(localOnly, { ...allOnPrefs, localPersonalization: false })
     expect(localOff['favorites-health']).toBeUndefined()
     expect(localOff.drama).toBeUndefined()
     expect(JSON.stringify(localOff)).not.toContain('私密本地追剧')
@@ -702,18 +714,19 @@ describe('A5 返修守卫：2) 四域皆空保留最小关闭入口且关后零�
       | undefined
     expect(typeof View, '应导出 BriefIslandView 以便断言空态最小入口 DOM').toBe('function')
 
+    const expandedPrefs: BriefIslandPrefs = { ...BRIEF_ISLAND_DEFAULT_PREFS, expanded: true }
     const emptySnap = await loadBriefIslandSnapshot({
-      prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+      prefs: expandedPrefs,
       cache: {},
       fetchImpl: () => Promise.resolve(makeResponse({ ok: true, sources: [], scenes: [], status: 'empty', items: [], checks: [] })),
       readStorage: () => null,
       now: FIXED_NOW,
     })
-    expect(buildBriefIslandVisibleDomains(BRIEF_ISLAND_DEFAULT_PREFS, emptySnap)).toEqual([])
+    expect(buildBriefIslandVisibleDomains(expandedPrefs, emptySnap)).toEqual([])
 
     const html = renderToString(
       createElement(View!, {
-        prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+        prefs: expandedPrefs,
         snapshot: emptySnap,
         showDomainPicker: false,
         nowMs: FIXED_NOW,
@@ -880,7 +893,7 @@ describe('A5 返修守卫：3) 新鲜度门控与场景轮换口径', () => {
     const oldSceneTs = FIXED_NOW - 5 * 24 * 60 * 60_000
     const html = renderToString(
       createElement(View!, {
-        prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+        prefs: { ...BRIEF_ISLAND_DEFAULT_PREFS, expanded: true },
         snapshot: {
           updatedAt: FIXED_NOW,
           domains: {
@@ -941,6 +954,8 @@ describe('A5 返修守卫：4) 部分失败标降级、probedCount 实数、缓�
     const res = await loadBriefIslandSnapshot({
       prefs: {
         ...BRIEF_ISLAND_DEFAULT_PREFS,
+        expanded: true,
+        localPersonalization: true,
         enabledDomains: { hotlist: false, drama: false, 'favorites-health': true, scenes: false },
       },
       cache: { 'favorites-health': prevFavCache },
@@ -984,6 +999,7 @@ describe('A5 返修守卫：4) 部分失败标降级、probedCount 实数、缓�
     const res = await loadBriefIslandSnapshot({
       prefs: {
         ...BRIEF_ISLAND_DEFAULT_PREFS,
+        expanded: true,
         enabledDomains: { hotlist: false, drama: false, 'favorites-health': false, scenes: true },
       },
       cache: { scenes: prevScenesCache },
@@ -1085,7 +1101,15 @@ describe('A5 返修守卫：4) 部分失败标降级、probedCount 实数、缓�
       }),
     )
     expect(parsed.hotlist?.sourceTimestamp).toBe(expiredAt)
-    const snap = briefIslandLib.buildCachedSnapshot(BRIEF_ISLAND_DEFAULT_PREFS, parsed, FIXED_NOW)
+    const snap = briefIslandLib.buildCachedSnapshot(
+      {
+        ...BRIEF_ISLAND_DEFAULT_PREFS,
+        expanded: true,
+        enabledDomains: { ...BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains, hotlist: true },
+      },
+      parsed,
+      FIXED_NOW,
+    )
     expect(snap.domains.hotlist.data).toBeNull()
 
     const favs = [
@@ -1095,6 +1119,8 @@ describe('A5 返修守卫：4) 部分失败标降级、probedCount 实数、缓�
     const res = await loadBriefIslandSnapshot({
       prefs: {
         ...BRIEF_ISLAND_DEFAULT_PREFS,
+        expanded: true,
+        localPersonalization: true,
         enabledDomains: { hotlist: false, drama: false, 'favorites-health': true, scenes: false },
       },
       cache: {},
@@ -1117,5 +1143,105 @@ describe('A5 返修守卫：4) 部分失败标降级、probedCount 实数、缓�
     expect(res.domains['favorites-health'].status).toBe('stale')
     expect(res.domains['favorites-health'].data?.probedCount).toBe(1)
     expect(res.domains['favorites-health'].data?.failedCount).toBe(1)
+  })
+})
+
+describe('A5 返修守卫：5) 保守默认（默认收起、非四域全开、收起零请求与 lint 清洁）', () => {
+  it('默认偏好为保守档：收起、关闭本地个性化、非四域全开（hotlist/drama/favorites-health 默认关，仅 scenes 默认开）', () => {
+    expect(BRIEF_ISLAND_DEFAULT_PREFS).toEqual({
+      enabled: true,
+      expanded: false,
+      localPersonalization: false,
+      enabledDomains: {
+        hotlist: false,
+        drama: false,
+        'favorites-health': false,
+        scenes: true,
+      },
+    })
+    const enabledCount = Object.values(BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains).filter(Boolean).length
+    expect(enabledCount).toBeLessThan(4)
+    expect(BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains.hotlist).toBe(false)
+    expect(BRIEF_ISLAND_DEFAULT_PREFS.expanded).toBe(false)
+  })
+
+  it('parseBriefIslandPrefs 面对空对象/残缺字段/非法类型一律回落保守默认，不静默打开热榜或本地个性化', () => {
+    const expectedConservative: BriefIslandPrefs = {
+      enabled: true,
+      expanded: false,
+      localPersonalization: false,
+      enabledDomains: {
+        hotlist: false,
+        drama: false,
+        'favorites-health': false,
+        scenes: true,
+      },
+    }
+    for (const raw of ['{}', '{"enabledDomains":{}}', '{"expanded":"yes","enabledDomains":{"hotlist":"bad","drama":123}}']) {
+      expect(parseBriefIslandPrefs(raw), raw).toEqual(expectedConservative)
+    }
+  })
+
+  it('expanded=false 时 loadBriefIslandSnapshot 零网络请求、零本地存储读取，并保留已净化缓存', async () => {
+    const fetchImpl = vi.fn(() => Promise.resolve(makeResponse({})))
+    const readStorage = vi.fn(() => JSON.stringify([{ siteId: 'nav-1', title: 'A', href: 'https://a.example', createdAt: 1 }]))
+    const existingCache: BriefIslandCache = {
+      scenes: {
+        cachedAt: FIXED_NOW - 5 * 60_000,
+        sourceTimestamp: FIXED_NOW - 10 * 60_000,
+        data: {
+          sourceTimestamp: FIXED_NOW - 10 * 60_000,
+          dateKey: '2026-12-26',
+          isDegraded: false,
+          items: [{ id: 's1', title: '场景一', description: '说明', siteCount: 3, resolvedStepCount: 2, stepCount: 2, updatedAt: FIXED_NOW - 10 * 60_000 }],
+        },
+      },
+    }
+    const res = await loadBriefIslandSnapshot({
+      prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+      cache: existingCache,
+      fetchImpl,
+      readStorage,
+      now: FIXED_NOW,
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(0)
+    expect(readStorage).toHaveBeenCalledTimes(0)
+    expect(res.domains.hotlist.status).toBe('disabled')
+    expect(res.domains.drama.status).toBe('disabled')
+    expect(res.domains['favorites-health'].status).toBe('disabled')
+    expect(res.domains.scenes.status).toBe('disabled')
+    expect(res.nextCache.scenes).toEqual(existingCache.scenes)
+  })
+
+  it('BriefIslandView 在默认收起态渲染紧凑控制条（展开/选域/关闭），不展开域卡片且含零请求结构守卫', () => {
+    const View = (briefIslandUi as Record<string, unknown>).BriefIslandView as
+      | React.ComponentType<Record<string, unknown>>
+      | undefined
+    expect(typeof View).toBe('function')
+
+    const html = renderToString(
+      createElement(View!, {
+        prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+        snapshot: null,
+        showDomainPicker: false,
+        nowMs: FIXED_NOW,
+        onUpdatePrefs: () => {},
+        onToggleDomainPicker: () => {},
+        onToggleDomain: () => {},
+      }),
+    )
+    expect(html).toContain('data-testid="brief-island-collapsed"')
+    expect(html).toContain('data-testid="brief-island-expand-toggle"')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('data-testid="brief-island-domain-toggle"')
+    expect(html).toContain('data-testid="brief-island-close"')
+    expect(html).not.toContain('data-testid="brief-island-domain-hotlist"')
+    expect(html).not.toContain('data-testid="brief-island-domain-drama"')
+    expect(html).not.toContain('data-testid="brief-island-domain-favorites-health"')
+    expect(html).not.toContain('data-testid="brief-island-domain-scenes"')
+
+    const ui = overlayFile('src/components/brief-island.tsx')
+    expect(ui).toMatch(/if\s*\(\s*!activePrefs\.enabled\s*\|\|\s*!activePrefs\.expanded\s*\)/)
+    expect(ui).not.toMatch(/\blet\s+updated\s*=/)
   })
 })

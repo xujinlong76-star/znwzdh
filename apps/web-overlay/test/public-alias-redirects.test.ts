@@ -31,6 +31,9 @@ describe('公开别名重定向', () => {
   it.each([
     ['/plugins', '/marketplace'],
     ['/login', '/auth/signin'],
+    // 真实段名就叫 signin，去掉 /auth 前缀是最自然拼法（2026-12-27 公网实测 404）
+    ['/signin', '/auth/signin'],
+    ['/sign-in', '/auth/signin'],
     ['/diy', '/custom'],
     ['/categories', '/category'],
     // 单数/直觉别名配置层双保险（轮次51，与 proxy 运行时同口径）
@@ -63,6 +66,8 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/plugins', '/marketplace'],
     ['/plugins/some-slug', '/marketplace/some-slug'],
     ['/login', '/auth/signin'],
+    ['/signin', '/auth/signin'],
+    ['/sign-in', '/auth/signin'],
     ['/diy', '/custom'],
     ['/categories', '/category'],
     ['/categories/ai-tools', '/category/ai-tools'],
@@ -128,6 +133,8 @@ describe('投稿页文案真实性', () => {
 describe('公开别名真实 proxy 响应', () => {
   it.each([
     ['/plugins?category=ai', 'https://example.test/marketplace?category=ai'],
+    ['/signin?callbackUrl=/me', 'https://example.test/auth/signin?callbackUrl=/me'],
+    ['/sign-in?callbackUrl=/me', 'https://example.test/auth/signin?callbackUrl=/me'],
     ['/category/reg-ai-tools/p/2?sort=popular', 'https://example.test/category/ai-tools/p/2?sort=popular'],
   ])('%s 返回 308 且保留查询参数', async (path, expectedLocation) => {
     const request = new NextRequest(new URL(path, 'https://example.test'))

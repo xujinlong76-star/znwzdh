@@ -45,6 +45,7 @@ const DEGRADED_BYPASS_STATES = new Set([
 export function parseArgs(argv) {
   let baseUrl = 'http://127.0.0.1:3000'
   let expectUnavailable = false
+  let expectCircuitReason = ''
   let expectDegraded = false
   let dumpHeaders = false
   let payloadHits = 5
@@ -57,6 +58,8 @@ export function parseArgs(argv) {
     if (a === '--base-url' && argv[i + 1]) baseUrl = argv[++i]
     else if (a.startsWith('--base-url=')) baseUrl = a.slice('--base-url='.length)
     else if (a === '--expect-unavailable') expectUnavailable = true
+    else if (a === '--expect-circuit-reason' && argv[i + 1]) expectCircuitReason = argv[++i]
+    else if (a.startsWith('--expect-circuit-reason=')) expectCircuitReason = a.slice('--expect-circuit-reason='.length)
     else if (a === '--expect-degraded') expectDegraded = true
     else if (a === '--dump-headers') dumpHeaders = true
     else if (a === '--payload-hits' && argv[i + 1]) payloadHits = Math.max(1, Number(argv[++i]) || 5)
@@ -72,9 +75,13 @@ export function parseArgs(argv) {
   if (expectUnavailable && expectDegraded) {
     throw new Error('--expect-unavailable 与 --expect-degraded 互斥，请分别执行')
   }
+  if (expectCircuitReason && !expectUnavailable) {
+    throw new Error('--expect-circuit-reason 仅可与 --expect-unavailable 同用')
+  }
   return {
     baseUrl: baseUrl.replace(/\/+$/, ''),
     expectUnavailable,
+    expectCircuitReason,
     expectDegraded,
     dumpHeaders,
     payloadHits,
@@ -83,6 +90,13 @@ export function parseArgs(argv) {
     json,
     timeoutMs,
   }
+}
+
+/** RFC 9110 大小写无关的 Vary token 判定。 */
+export function hasVaryToken(varyHeader, token) {
+  if (!varyHeader) return false
+  const target = token.trim().toLowerCase()
+  return varyHeader.split(',').some((part) => part.trim().toLowerCase() === target)
 }
 
 export function scriptSrcOf(headers) {
@@ -463,6 +477,9 @@ async function main() {
       if (!CIRCUIT_REASON_RE.test(reason1) || !CIRCUIT_REASON_RE.test(reason2)) {
         failures.push(`unavailable: 诊断原因非受控枚举或含异常字符 "${reason1}" / "${reason2}"`)
       }
+      if (args.expectCircuitReason && (reason1 !== args.expectCircuitReason || reason2 !== args.expectCircuitReason)) {
+        failures.push(`unavailable: 期望熔断原因为 "${args.expectCircuitReason}"，实得 "${reason1}" / "${reason2}"`)
+      }
       if (c1.includes('probe-leak-sentinel') || reason1.includes('probe-leak-sentinel')) {
         failures.push('unavailable: 诊断头泄漏了查询参数')
       }
@@ -503,7 +520,7 @@ async function main() {
       assertPrivateNoStore(r1, 'anonymous-home-1', failures)
       assertPrivateNoStore(r2, 'anonymous-home-2', failures)
       const vary1 = r1.headers.get('vary') ?? ''
-      if (!vary1.includes('Cookie') || !vary1.includes('RSC')) {
+      if (!hasVaryToken(vary1, 'cookie') || !hasVaryToken(vary1, 'rsc')) {
         failures.push(`anonymous-home-1: Vary 缺 Cookie/RSC，实得 "${vary1}"`)
       }
       const csp1 = r1.headers.get('content-security-policy') ?? r1.headers.get('content-security-policy-report-only') ?? ''

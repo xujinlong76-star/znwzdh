@@ -178,6 +178,77 @@ describe('CSP hash 档策略与防降级（先红后绿）', () => {
     const badRt = `<script>requestAnimationFrame(function(){$RT=performance.now()});alert(1)</script>`
     expect((await mc.inspectHomeHtml(makeValidHtml({ extraScripts: badRt }))).cacheable).toBe(false)
   })
+
+  it('Turbopack chunk 元数据 push 与 __next_f 严格 JSON 校验放行合法形态并拒绝全部伪造样本', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    mc.resetHomeMicroCacheForTest()
+
+    const validTurbo = `<script>(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push({"otherChunks":["static/chunks/0nw8kicgoj8mo.js","static/chunks/123-abc.css"],"runtimeModuleIds":[1234,"mod:foo"]})</script>`
+    const validFlightBootstrap = `<script>(self.__next_f=self.__next_f||[]).push([0])</script>`
+    const validFlightPair = `<script>(self.__next_f=self.__next_f||[]).push([0]);self.__next_f.push([2,null])</script>`
+    const validFlightData = `<script>self.__next_f.push([1,"1:\\"$Sreact.fragment\\"\\n5:\\"/_next/static/chunks/330rortof52ls.js\\""])</script>`
+    const ok = await mc.inspectHomeHtml(
+      makeValidHtml({ extraScripts: validTurbo + validFlightBootstrap + validFlightPair + validFlightData }),
+    )
+    expect(ok.cacheable).toBe(true)
+    expect(ok.unknownScriptCount).toBe(0)
+
+    const forgedSamples = [
+      `<script>(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push({"otherChunks":["static/chunks/a.js"]});alert(1)</script>`,
+      `<script>(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push({"otherChunks":["https://evil.test/a.js"]})</script>`,
+      `<script>(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push({"otherChunks":["static/chunks/../evil.js"]})</script>`,
+      `<script>(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push({"otherChunks":["static/chunks/a.js"],"evil":1})</script>`,
+      `<script>(globalThis["TURBOPACK"] || (globalThis["TURBOPACK"] = [])).push([1,function(){alert(1)}])</script>`,
+      `<script>self.__next_f.push([1,"ok"]);alert(1)</script>`,
+      `<script>self.__next_f.push([alert(1)])</script>`,
+      `<script>self.__next_f.push([4,"unknown-kind"])</script>`,
+      `<script>(self.__next_f=self.__next_f||[]).push([0]);self.__next_f.push([1,"not-form-state"])</script>`,
+    ]
+    for (const sample of forgedSamples) {
+      const res = await mc.inspectHomeHtml(makeValidHtml({ extraScripts: sample }))
+      expect(res.cacheable, sample).toBe(false)
+      expect(res.signals, sample).toContain('unknown-inline-script')
+    }
+  })
+
+  it('Phase C 优先级对齐：显式降级信号叠加 unknown-inline-script 时绝不缓存、回落 nonce CSP 且不误开 60s 熔断；硬故障仍熔断', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const mc = await import('../src/lib/home-micro-cache')
+    mc.resetHomeMicroCacheForTest()
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(makeValidHtml({ degradedFlag: true, extraScripts: '<script>window.__deg=1</script>' }), {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      })),
+    )
+    const r1 = await proxy(makeReq('/'))
+    const r2 = await proxy(makeReq('/'))
+    expect(r1.headers.get('x-home-cache')).toBe('BYPASS-degraded-catalog')
+    expect(r2.headers.get('x-home-cache')).toBe('BYPASS-degraded-catalog')
+    expect(r1.headers.get('x-home-cache-circuit')).toBe('closed')
+    expect(r1.headers.get('x-home-cache-csp-fallback')).toBe('nonce')
+    expect(r1.headers.get('cache-control')).toBe(mc.HOME_CACHE_PRIVATE_NO_STORE_CC)
+    expect(r1.headers.get('vary')).toBe(mc.HOME_CACHE_VARY)
+    const csp1 = r1.headers.get('content-security-policy') ?? ''
+    const scriptSrc1 = csp1.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src ')) ?? ''
+    expect(scriptSrc1).toMatch(/'nonce-[^']+'/)
+    expect(scriptSrc1).not.toContain("'unsafe-inline'")
+    expect(scriptSrc1).not.toContain("'strict-dynamic'")
+    expect(scriptSrc1).not.toContain("'unsafe-eval'")
+    expect(mc.peekHomeMicroCache().hasEntry).toBe(false)
+    expect(mc.peekHomeMicroCache().circuitOpen).toBe(false)
+
+    // 显式降级 + 硬故障（partial-script-unavailable）仍须打开熔断
+    const unclosedDegraded = `${makeValidHtml({ degradedFlag: true }).replace('</body></html>', '')}<script>window.cut=1</body></html>`
+    const hardRes = await mc.getOrFillHomeMicroCache(
+      async () => ({ status: 200, html: unclosedDegraded, contentType: 'text/html', setCookie: false }),
+      { NODE_ENV: 'production' },
+    )
+    expect(hardRes).toMatchObject({ kind: 'unavailable', reason: 'partial-script-unavailable' })
+    expect(mc.peekHomeMicroCache().circuitOpen).toBe(true)
+  })
 })
 
 describe('串用户与个性化零串 + 分面机器人参数隔离（先红后绿）', () => {

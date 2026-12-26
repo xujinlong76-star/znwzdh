@@ -345,6 +345,19 @@ async function handleHomeMicroCache(
       return { kind: 'handled', response: entryResponse(req, outcome.entry, 'STALE-GOOD', verdict.queryMode) }
     case 'rejected': {
       // 冷态降级页：透传但不入缓存，private no-store，下个请求健康恢复即重填
+      const primarySignal = sanitizeCircuitReason(
+        outcome.primarySignal ?? outcome.inspection.signals[0] ?? 'rejected',
+      )
+      if (outcome.cspFallback === 'nonce') {
+        const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+        response.headers.set('cache-control', HOME_CACHE_PRIVATE_NO_STORE_CC)
+        response.headers.set('vary', HOME_CACHE_VARY)
+        response.headers.set('x-home-cache', `BYPASS-${primarySignal}`)
+        response.headers.set('x-home-cache-query', verdict.queryMode)
+        response.headers.set('x-home-cache-circuit', 'closed')
+        response.headers.set('x-home-cache-csp-fallback', 'nonce')
+        return { kind: 'handled', response }
+      }
       const rejectedCsp = buildRejectedFillCsp(outcome.inspection, process.env)
       const reportUri = process.env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
       return {
@@ -352,7 +365,7 @@ async function handleHomeMicroCache(
         response: homeCacheResponse(
           req,
           outcome.fill.html,
-          `BYPASS-${outcome.inspection.signals[0] ?? 'rejected'}`,
+          `BYPASS-${primarySignal}`,
           verdict.queryMode,
           rejectedCsp,
           rejectedCsp ? `csp-endpoint="${reportUri}"` : null,

@@ -53,10 +53,11 @@ describe('probe-home-microcache 四旅程/载荷/审计守卫（先红后绿）'
     expect(typeof mod.evaluateDegradedJourney).toBe('function')
     expect(typeof mod.captureHeaderSnapshot).toBe('function')
     expect(typeof mod.evaluateScreenshotResponse).toBe('function')
+    expect(typeof mod.hasVaryToken).toBe('function')
   })
 
-  it('parseArgs 支持 --expect-degraded / --dump-headers / --screenshot-dir / --out 且拒绝互斥参数', async () => {
-    const { parseArgs } = await import('./probe-home-microcache.mjs')
+  it('parseArgs 支持 --expect-degraded / --expect-circuit-reason / --dump-headers / --screenshot-dir / --out 且拒绝互斥参数', async () => {
+    const { parseArgs, hasVaryToken } = await import('./probe-home-microcache.mjs')
     const parsed = parseArgs([
       '--base-url=http://127.0.0.1:3001/',
       '--expect-degraded',
@@ -78,6 +79,11 @@ describe('probe-home-microcache 四旅程/载荷/审计守卫（先红后绿）'
     expect(parsed.out).toBe('tmp/report.json')
     expect(parsed.json).toBe(true)
     expect(() => parseArgs(['--expect-degraded', '--expect-unavailable'])).toThrow(/互斥/)
+    expect(() => parseArgs(['--expect-circuit-reason', 'csp-too-large'])).toThrow(/仅可与/)
+    expect(parseArgs(['--expect-unavailable', '--expect-circuit-reason=csp-too-large']).expectCircuitReason).toBe('csp-too-large')
+    expect(hasVaryToken('cookie, rsc, Accept-Encoding', 'Cookie')).toBe(true)
+    expect(hasVaryToken('cookie, rsc, Accept-Encoding', 'RSC')).toBe(true)
+    expect(hasVaryToken('rsc, Accept-Encoding', 'Cookie')).toBe(false)
   })
 
   it('auditInlineScripts 核验可执行脚本哈希、ld+json 隔离及未命中前缀采样', async () => {

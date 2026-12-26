@@ -95,7 +95,11 @@ jobs:
           set -uo pipefail
           EVIDENCE_DIR="$RUNNER_TEMP/csp-evidence"
           mkdir -p "$EVIDENCE_DIR/screenshots"
-          DB_PATH="$EVIDENCE_DIR/navhub-csp.db"
+          # DB 放在 artifact 目录之外，避免上传 ~20MB SQLite 临时库
+          DB_PATH="$RUNNER_TEMP/navhub-csp.db"
+          # CI pnpm seed 导入 1,649 站（健康首页 ~446KB），低于生产默认 550KB（6,760 站）；
+          # 仅在 CI 校验脚本通过 env 下调至 300KB，生产默认常量仍守 550KB。
+          CI_HOME_MIN_BYTES=300000
           API_PID=""
           WEB_PID=""
           stop_pid() {
@@ -107,6 +111,7 @@ jobs:
                 sleep 0.25
               done
               kill -9 "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
             fi
           }
           cleanup() {
@@ -118,14 +123,24 @@ jobs:
           wait_http() {
             local url="$1"
             local label="$2"
+            local pid="${3:-}"
+            local log="${4:-}"
             for _ in $(seq 1 120); do
-              if curl -sS -o /dev/null -m 3 "$url" 2>/dev/null; then
-                echo "[ready] $label ($url)"
+              if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+                echo "[exited] $label pid=$pid died before ready"
+                [ -n "$log" ] && [ -f "$log" ] && tail -n 30 "$log" || true
+                return 1
+              fi
+              local code
+              code="$(curl -sS -o /dev/null -m 3 -w '%{http_code}' "$url" 2>/dev/null || echo 000)"
+              if [[ "$code" =~ ^[1-4][0-9]{2}$ ]]; then
+                echo "[ready] $label ($url) http=$code"
                 return 0
               fi
               sleep 0.5
             done
             echo "[timeout] $label ($url)"
+            [ -n "$log" ] && [ -f "$log" ] && tail -n 30 "$log" || true
             return 1
           }
 
@@ -137,24 +152,24 @@ jobs:
           fi
           echo "SEED_EXIT=0"
 
-          # 2) Phase A：健康中枢 + 匿名 MISS→HIT + Cookie/Auth/敏感 query 旁路 + 真实载荷 + 1920/390 截图
+          # 2) Phase A（独立端口 3000）：健康中枢 + 匿名 MISS→HIT + Cookie/Auth/敏感 query 旁路 + 真实载荷 + 1920/390 截图
           (
             cd apps/api
-            PORT=8787 NAVHUB_SQLITE_PATH="$DB_PATH" NAVHUB_EMBEDDING_CACHE="$EVIDENCE_DIR/models" \
-              node src/main.ts > "$EVIDENCE_DIR/api-phase-a.log" 2>&1
-          ) &
+            PORT=8787 NAVHUB_SQLITE_PATH="$DB_PATH" NAVHUB_EMBEDDING_CACHE="$RUNNER_TEMP/models" \
+              exec node src/main.ts
+          ) > "$EVIDENCE_DIR/api-phase-a.log" 2>&1 &
           API_PID=$!
-          wait_http "http://127.0.0.1:8787/api/health" "api" || exit 1
+          wait_http "http://127.0.0.1:8787/api/health" "api" "$API_PID" "$EVIDENCE_DIR/api-phase-a.log" || exit 1
 
           (
             cd apps/web
-            NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+            PORT=3000 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
               NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
-              node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 \
-              > "$EVIDENCE_DIR/web-phase-a.log" 2>&1
-          ) &
+              NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+              exec node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1
+          ) > "$EVIDENCE_DIR/web-phase-a.log" 2>&1 &
           WEB_PID=$!
-          wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-a" || exit 1
+          wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-a" "$WEB_PID" "$EVIDENCE_DIR/web-phase-a.log" || exit 1
 
           set +e
           node scripts/probe-home-microcache.mjs \
@@ -167,24 +182,25 @@ jobs:
           PHASE_A_EXIT=$?
           echo "PHASE_A_EXIT=$PHASE_A_EXIT"
 
-          # 3) Phase B（保持健康中枢在线）：注入超 8192B report-uri，使健康 HTML 通过 inspectHomeHtml 后在 buildEntry 触发真实 csp-too-large unavailable 熔断
+          # 3) Phase B（独立端口 3001，保持健康中枢在线）：注入超 8192B report-uri，强断言真实 csp-too-large unavailable 熔断
           stop_pid "$WEB_PID"; WEB_PID=""
           LONG_REPORT_URI="$(node -e "process.stdout.write('https://csp.example.invalid/' + 'r'.repeat(8500))")"
           (
             cd apps/web
-            NODE_OPTIONS="--max-http-header-size=32768" \
-              NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+            PORT=3001 NODE_OPTIONS="--max-http-header-size=32768" \
+              NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3001" \
               NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+              NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
               NAVHUB_CSP_REPORT_URI="$LONG_REPORT_URI" \
-              node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 \
-              > "$EVIDENCE_DIR/web-phase-b-unavailable.log" 2>&1
-          ) &
+              exec node node_modules/next/dist/bin/next start -p 3001 -H 127.0.0.1
+          ) > "$EVIDENCE_DIR/web-phase-b-unavailable.log" 2>&1 &
           WEB_PID=$!
-          if wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-b-unavailable"; then
+          if wait_http "http://127.0.0.1:3001/robots.txt" "web-phase-b-unavailable" "$WEB_PID" "$EVIDENCE_DIR/web-phase-b-unavailable.log"; then
             NODE_OPTIONS="--max-http-header-size=32768" \
               node scripts/probe-home-microcache.mjs \
-                --base-url http://127.0.0.1:3000 \
+                --base-url http://127.0.0.1:3001 \
                 --expect-unavailable \
+                --expect-circuit-reason csp-too-large \
                 --dump-headers \
                 --out "$EVIDENCE_DIR/phase-b-unavailable.json" \
                 --json > "$EVIDENCE_DIR/phase-b-unavailable-stdout.json" 2> "$EVIDENCE_DIR/phase-b-unavailable-stderr.log"
@@ -194,21 +210,21 @@ jobs:
           fi
           echo "PHASE_B_UNAVAILABLE_EXIT=$PHASE_B_EXIT"
 
-          # 4) Phase C：停止自有 web/api，清 .next/cache，改指向不可达中枢端口验证降级页不入缓存
+          # 4) Phase C（独立端口 3002）：停止自有 web/api，清 .next/cache，改指向不可达中枢端口验证降级页不入缓存
           stop_pid "$WEB_PID"; WEB_PID=""
           stop_pid "$API_PID"; API_PID=""
           rm -rf apps/web/.next/cache
           (
             cd apps/web
-            NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+            PORT=3002 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3002" \
               NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:1" \
-              node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1 \
-              > "$EVIDENCE_DIR/web-phase-c-degraded.log" 2>&1
-          ) &
+              NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+              exec node node_modules/next/dist/bin/next start -p 3002 -H 127.0.0.1
+          ) > "$EVIDENCE_DIR/web-phase-c-degraded.log" 2>&1 &
           WEB_PID=$!
-          if wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-c-degraded"; then
+          if wait_http "http://127.0.0.1:3002/robots.txt" "web-phase-c-degraded" "$WEB_PID" "$EVIDENCE_DIR/web-phase-c-degraded.log"; then
             node scripts/probe-home-microcache.mjs \
-              --base-url http://127.0.0.1:3000 \
+              --base-url http://127.0.0.1:3002 \
               --expect-degraded \
               --dump-headers \
               --out "$EVIDENCE_DIR/phase-c-degraded.json" \
@@ -228,7 +244,7 @@ jobs:
         run: |
           EVIDENCE_DIR="$RUNNER_TEMP/csp-evidence"
           [ -f "$EVIDENCE_DIR/summary.txt" ] && cat "$EVIDENCE_DIR/summary.txt" || true
-          node -e "const fs=require('fs'),p=require('path');const d='$EVIDENCE_DIR';for(const f of ['phase-a-healthy-and-bypass.json','phase-b-unavailable.json','phase-c-degraded.json']){const fp=p.join(d,f);if(!fs.existsSync(fp))continue;const j=JSON.parse(fs.readFileSync(fp,'utf8'));console.log('=== '+f+' status='+j.status+' ===');console.log('failures:',j.failures);if(j.payloadMetrics)console.log('payload:',j.payloadMetrics);if(j.inlineAudit)console.log('inlineAudit:',{total:j.inlineAudit.totalInline,exec:j.inlineAudit.execInlineCount,missing:j.inlineAudit.missingHashes?.slice(0,10)});if(j.wireLog)console.log('wire:',j.wireLog.slice(0,6).map(w=>({l:w.label,s:w.status,c:w.xHomeCache,q:w.xHomeCacheQuery,cir:w.xHomeCacheCircuit,r:w.xHomeCacheCircuitReason})));}" || true
+          node -e "const fs=require('fs'),p=require('path');const d='$EVIDENCE_DIR';for(const f of ['phase-a-healthy-and-bypass.json','phase-b-unavailable.json','phase-c-degraded.json']){const fp=p.join(d,f);if(!fs.existsSync(fp))continue;const j=JSON.parse(fs.readFileSync(fp,'utf8'));console.log('=== '+f+' status='+j.status+' ===');console.log('failures:',j.failures);if(j.payloadMetrics)console.log('payload:',j.payloadMetrics);if(j.inlineAudit)console.log('inlineAudit:',{total:j.inlineAudit.totalInline,exec:j.inlineAudit.execInlineCount,missing:j.inlineAudit.missingHashes});if(j.wireLog)console.log('wire:',j.wireLog.map(w=>({l:w.label,s:w.status,c:w.xHomeCache,q:w.xHomeCacheQuery,cir:w.xHomeCacheCircuit,r:w.xHomeCacheCircuitReason,v:w.vary})));}" || true
           for l in "$EVIDENCE_DIR"/web-phase-*.log; do
             [ -f "$l" ] && echo "=== tail $l ===" && tail -n 20 "$l" || true
           done

@@ -208,7 +208,14 @@ const SCRIPT_HASH_TOKEN_RE = /^sha256-[A-Za-z0-9+/]{43}=$/
 const CIRCUIT_REASON_RE = /^[a-z0-9-]{1,40}$/
 const GA_CONFIG_RE =
   /^window\.dataLayer\s*=\s*window\.dataLayer\s*\|\|\s*\[\];\s*function gtag\(\)\{dataLayer\.push\(arguments\);\}\s*gtag\('js',\s*new Date\(\)\);\s*gtag\('config',\s*'G-[A-Z0-9]+'\);?\s*$/
-const NEXT_FLIGHT_PREFIX_RE = /^(?:\(self\.__next_f=self\.__next_f\|\|\[\]\)\.push\(\[|self\.__next_f\.push\(\[)/
+const NEXT_FLIGHT_SINGLE_RE =
+  /^(?:\(self\.__next_f=self\.__next_f\|\|\[\]\)\.push\(([\s\S]*)\)|self\.__next_f\.push\(([\s\S]*)\));?$/
+const NEXT_FLIGHT_BOOTSTRAP_PAIR_PREFIX = '(self.__next_f=self.__next_f||[]).push([0]);self.__next_f.push('
+const TURBOPACK_PUSH_RE =
+  /^\(globalThis\["TURBOPACK"\]\s*\|\|\s*\(globalThis\["TURBOPACK"\]\s*=\s*\[\]\)\)\.push\((\{[\s\S]*\})\);?$/
+const TURBOPACK_ALLOWED_KEYS = new Set(['otherChunks', 'runtimeModuleIds'])
+const TURBOPACK_CHUNK_PATH_RE = /^(?:\/_next\/)?static\/chunks\/[A-Za-z0-9._/-]+\.(?:js|css)$/
+const TURBOPACK_MODULE_ID_RE = /^[A-Za-z0-9._:/@-]{1,200}$/
 const NEXT_STREAM_HELPER_RE = /^(?:\$R[CBVM]\(|self\.__next_r\s*=|\(function\(\)\{.*\$R[CBVM]\()/
 const PREPAINT_SCRIPT_IDS = new Set([
   'html-lang-prepaint',
@@ -305,11 +312,103 @@ export async function sha256ScriptHash(body: string): Promise<string> {
 }
 
 /**
+ * 严格校验 Next.js 16 Turbopack 内联 chunk 元数据 push：
+ * 仅允许纯 JSON 对象（拒绝数组模块工厂与任意 JS 拼接），键限定为
+ * `{ otherChunks, runtimeModuleIds }`，且所有 chunk 路径须为安全的相对
+ * `static/chunks/...(.js|.css)`（禁 `..`、`//`、外域协议与 `<script`）。
+ */
+export function isValidTurbopackChunkPush(body: string): boolean {
+  const trimmed = body.trim()
+  if (!trimmed || /<script/i.test(trimmed)) return false
+  const m = TURBOPACK_PUSH_RE.exec(trimmed)
+  if (!m) return false
+  try {
+    const parsed = JSON.parse(m[1]!) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false
+    const rec = parsed as Record<string, unknown>
+    const keys = Object.keys(rec)
+    if (keys.length === 0) return false
+    for (const k of keys) {
+      if (!TURBOPACK_ALLOWED_KEYS.has(k)) return false
+    }
+    let hasItem = false
+    if ('otherChunks' in rec) {
+      if (!Array.isArray(rec.otherChunks)) return false
+      for (const item of rec.otherChunks) {
+        if (
+          typeof item !== 'string' ||
+          !TURBOPACK_CHUNK_PATH_RE.test(item) ||
+          item.includes('..') ||
+          item.includes('//')
+        ) {
+          return false
+        }
+      }
+      if (rec.otherChunks.length > 0) hasItem = true
+    }
+    if ('runtimeModuleIds' in rec) {
+      if (!Array.isArray(rec.runtimeModuleIds)) return false
+      for (const id of rec.runtimeModuleIds) {
+        const okNum = typeof id === 'number' && Number.isInteger(id) && id >= 0
+        const okStr = typeof id === 'string' && TURBOPACK_MODULE_ID_RE.test(id)
+        if (!okNum && !okStr) return false
+      }
+      if (rec.runtimeModuleIds.length > 0) hasItem = true
+    }
+    return hasItem
+  } catch {
+    return false
+  }
+}
+
+function isValidFlightPayloadTuple(rawJson: string): boolean {
+  try {
+    const parsed = JSON.parse(rawJson) as unknown
+    if (!Array.isArray(parsed) || parsed.length === 0) return false
+    const kind = parsed[0]
+    if (kind === 0) return parsed.length === 1
+    if (kind === 1 || kind === 3) return parsed.length === 2 && typeof parsed[1] === 'string'
+    if (kind === 2) return parsed.length === 2
+    return false
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 严格校验 Next.js 16 `__next_f` 流式载荷 push（拒绝尾随语句、非 JSON 参数与未知元组类型）：
+ * 仅允许 Next.js `use-flight-response.js` / `stream-ops.node.js` 实产的
+ * `[0]`（可选紧跟 `;self.__next_f.push([2, formState])`）、`[1, string]`、`[2, formState]`、`[3, string]`。
+ */
+export function isValidNextFlightScript(body: string): boolean {
+  const trimmed = body.trim()
+  if (!trimmed || /<script/i.test(trimmed)) return false
+  const single = NEXT_FLIGHT_SINGLE_RE.exec(trimmed)
+  if (single) {
+    const rawJson = single[1] ?? single[2]
+    if (rawJson !== undefined && isValidFlightPayloadTuple(rawJson)) return true
+  }
+  if (trimmed.startsWith(NEXT_FLIGHT_BOOTSTRAP_PAIR_PREFIX)) {
+    const endStrip = trimmed.endsWith(');') ? 2 : trimmed.endsWith(')') ? 1 : 0
+    if (!endStrip) return false
+    const rawJson = trimmed.slice(NEXT_FLIGHT_BOOTSTRAP_PAIR_PREFIX.length, -endStrip)
+    try {
+      const parsed = JSON.parse(rawJson) as unknown
+      return Array.isArray(parsed) && parsed.length === 2 && parsed[0] === 2
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
+/**
  * 严格内联脚本形态白名单（未知形态一律拒缓存并回落 nonce 直连）：
  * - application/ld+json：必须通过 JSON.parse() 才合法（数据块不进 script-src）；
- * - PREPAINT_SCRIPT_HASHES：9 个编译期常量预绘脚本；
- * - Next.js flight：严格 push([ 前缀且不含未转义 <script；
- * - Next.js 流式运行时：$RC/$RB/$RV/$RM 或 self.__next_r；
+ * - PREPAINT_SCRIPT_HASHES：9 个编译期常量预绘脚本（含 self.__next_s 严格双键解包复算）；
+ * - Next.js flight：严格 JSON 解析校验 `[0]/[1,str]/[2,x]/[3,str]` 且无 `<script`、无尾随语句；
+ * - Turbopack chunk push：严格 JSON 对象 `{ otherChunks, runtimeModuleIds }` 校验；
+ * - Next.js 流式运行时：$RC/$RB/$RV/$RM、$RT 与精确 $RB=[];$RV=;$RC；
  * - GA 配置段：严格正则锁定白名单 G-ID；
  * - dev SW 清理段：静态 localhost/127.0.0.1 清理逻辑（无用户输入）。
  */
@@ -326,7 +425,8 @@ export function isKnownInlineScriptShape(script: InlineScript, hash: string): bo
   if (PREPAINT_HASH_SET.has(hash)) return true
   const body = script.body.trim()
   if (!body) return false
-  if (NEXT_FLIGHT_PREFIX_RE.test(body) && !/<script/i.test(body)) return true
+  if (isValidNextFlightScript(body)) return true
+  if (isValidTurbopackChunkPush(body)) return true
   if (NEXT_STREAM_HELPER_RE.test(body) && !/<script/i.test(body)) return true
   if (body === REACT_RT_BOOTSTRAP) return true
   const normalizedBody = body.replace(/\r\n/g, '\n')
@@ -652,13 +752,27 @@ export type HomeFillOutcome =
   | { kind: 'hit'; entry: HomeCacheEntry }
   | { kind: 'miss'; entry: HomeCacheEntry; recovered?: boolean }
   | { kind: 'stale-good'; entry: HomeCacheEntry; signals: HomeGuardSignal[] }
-  | { kind: 'rejected'; fill: HomeFillResult; inspection: HomeHtmlInspection }
+  | {
+      kind: 'rejected'
+      fill: HomeFillResult
+      inspection: HomeHtmlInspection
+      cspFallback?: 'nonce'
+      primarySignal?: HomeGuardSignal
+    }
   | { kind: 'unavailable'; reason: string; circuitReason?: string; signals?: HomeGuardSignal[] }
 
-const UNAVAILABLE_SIGNAL_PRIORITY: readonly HomeGuardSignal[] = [
+const HARD_UNAVAILABLE_SIGNAL_PRIORITY: readonly HomeGuardSignal[] = [
   'manifest-unavailable',
   'hash-failed',
   'partial-script-unavailable',
+]
+
+const DEGRADED_CATALOG_SIGNALS: readonly HomeGuardSignal[] = [
+  'degraded-catalog',
+  'degraded-banner',
+]
+
+const SOFT_UNAVAILABLE_SIGNAL_PRIORITY: readonly HomeGuardSignal[] = [
   'unknown-inline-script',
   'nonce-present',
   'too-many-hashes',
@@ -783,11 +897,35 @@ export async function getOrFillHomeMicroCache(
       manifestHashes: options.manifestHashes,
       hashFn: options.hashFn,
     })
-    const unavailableSignal = UNAVAILABLE_SIGNAL_PRIORITY.find((sig) =>
+    const hardUnavailableSignal = HARD_UNAVAILABLE_SIGNAL_PRIORITY.find((sig) =>
       inspection.signals.includes(sig),
     )
-    if (unavailableSignal) {
-      return tripIfCurrent(unavailableSignal, inspection.signals, inspection.unknownScriptCount)
+    if (hardUnavailableSignal) {
+      return tripIfCurrent(hardUnavailableSignal, inspection.signals, inspection.unknownScriptCount)
+    }
+    const degradedSignal = DEGRADED_CATALOG_SIGNALS.find((sig) =>
+      inspection.signals.includes(sig),
+    )
+    const softUnavailableSignal = SOFT_UNAVAILABLE_SIGNAL_PRIORITY.find((sig) =>
+      inspection.signals.includes(sig),
+    )
+    // Phase C 口径对齐：显式目录降级页遇软熔断信号（unknown-inline-script / nonce-present / too-many-hashes）时，
+    // 降级拒缓存优先于打开 60s 熔断（绝不入缓存、也不把未知脚本放进 hash CSP，强制回落 per-request nonce CSP）。
+    if (degradedSignal && softUnavailableSignal) {
+      console.warn(
+        `[home-micro-cache] degraded fill rejected with nonce fallback signals=${inspection.signals.join(',')} soft=${softUnavailableSignal} bytes=${inspection.bytes} unknown=${inspection.unknownScriptCount}`,
+      )
+      s.stats.rejected += 1
+      return {
+        kind: 'rejected',
+        fill: result,
+        inspection,
+        cspFallback: 'nonce',
+        primarySignal: degradedSignal,
+      }
+    }
+    if (softUnavailableSignal) {
+      return tripIfCurrent(softUnavailableSignal, inspection.signals, inspection.unknownScriptCount)
     }
     const goodEntry = s.entry && now() < s.entry.expiresAt ? s.entry : null
     if (!inspection.cacheable) {
@@ -799,7 +937,12 @@ export async function getOrFillHomeMicroCache(
         return { kind: 'stale-good', entry: goodEntry, signals: inspection.signals }
       }
       s.stats.rejected += 1
-      return { kind: 'rejected', fill: result, inspection }
+      return {
+        kind: 'rejected',
+        fill: result,
+        inspection,
+        primarySignal: degradedSignal ?? inspection.signals[0],
+      }
     }
     const entry = buildEntry(result.html, inspection, env, now())
     if (!entry) {

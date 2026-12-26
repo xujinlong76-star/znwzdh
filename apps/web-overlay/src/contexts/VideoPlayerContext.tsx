@@ -2,7 +2,6 @@
 
 import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react'
 import { chapterStartSec, type NavigationSubItem, type VideoChapter, type VideoMirrorSource } from '@/types/navigation'
-import { toast } from 'sonner'
 
 /**
  * 视频播放器重库（Bundle 瘦身第三刀 b）：failover、playback-storage、
@@ -142,6 +141,10 @@ export function VideoPlayerProvider({ children }: { children: React.ReactNode })
         }
       } catch {
         // 镜像/断点解析失败：播放器已出现（兜底平台/bvid 渲染），toast 告知重试。
+        // sonner 只在这一条错误路径用：动态 import，避免静态 import 把它拉回
+        // 根布局初始 chunk（providers 已把 SonnerToaster 动态化，静态 toast
+        // 会抵消那次瘦身）。Toaster 本体水合后已加载，此处取的是同一模块缓存。
+        const { toast } = await import('sonner')
         toast.error('视频资源加载失败，请重试')
       }
     })()

@@ -14,6 +14,7 @@
 //  - openVideo 对外签名仍是同步 void；setActiveVideo 必须在任何 await
 //    之前（播放器 UI 立即出现）；已配好的章节同步进 state，不等重库。
 //  - 镜像/断点解析失败要 toast 告知；AI 摘要失败必须静默（只是章节提取）。
+//  - sonner 不得静态 import（toast 仅错误路径用，动态 import 取）。
 //  - provider 壳仍静态挂载于 providers（本刀只拆重库，不拆壳）。
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -73,7 +74,11 @@ describe('视频播放器重库按需加载（Bundle 第三刀 b）', () => {
     expect(openVideo).toMatch(
       /if \(config\.chapters && config\.chapters\.length > 0\) \{\s*setChapters\(config\.chapters\)/,
     )
-    // 镜像/断点解析失败 toast 告知。
+    // 镜像/断点解析失败 toast 告知；sonner 只在错误路径动态 import，
+    // 不得静态 import 把它拉回根布局初始 chunk（抵消 providers 的
+    // SonnerToaster 动态化瘦身）。
+    expect(src).not.toMatch(/^import\b[^'";]*from\s+['"]sonner['"]/m)
+    expect(openVideo).toContain("await import('sonner')")
     expect(openVideo).toContain("toast.error('视频资源加载失败，请重试')")
     // AI 摘要失败静默（只是章节提取）。
     expect(openVideo).toContain('.catch(() => {')

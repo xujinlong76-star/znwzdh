@@ -1869,6 +1869,29 @@ export async function saveSiteRadar(
 
 
 /**
+ * 泛标签（只描述属性/形态、不描述品类）：与 web 侧 graph-cluster 的
+ * GENERIC_TAGS 及 tag-hygiene 的正交属性标签同口径，另补「中文/免注册」。
+ * 泛标签不计入同类池入选门槛，排序权重也远低于具体标签——共享一个
+ * 「免费」就把异类站推成同类，是 2026-12-26 详情页同类池过宽的根因。
+ */
+const SIMILAR_GENERIC_TAGS = [
+  "免费", "免费额度", "中文", "中文版", "在线", "开源", "ai", "工具",
+  "官网", "平台", "服务", "应用", "网站", "国产直连", "需魔法",
+  "支持 api", "自托管", "企业级", "本地优先", "免注册",
+] as const;
+
+/** 推荐去重用的域名键：host 小写去 www；子域保留（translate.google.com 与 docs.google.com 是不同子站）。 */
+function similarHostKey(rawUrl: string | null | undefined): string | null {
+  const raw = (rawUrl ?? "").trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw).hostname.toLowerCase().replace(/^www\./, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 基于共享标签发现相似站点（详情页推荐增强）。
  *
  * 为什么基于标签而不是单纯同分类：
@@ -1876,6 +1899,11 @@ export async function saveSiteRadar(
  * 2. 共享标签（如「React」+「状态管理」）具有极强的语义指向，两个站点重合标签越多，相似度越高；
  * 3. 纯 SQL 基于 site_tags 聚合，只计算存活站点（deleted_at IS NULL AND enabled AND status = 'active'），
  *    性能高且不依赖外部服务。若无共现标签或站点无标签，返回空数组由调用方回退至分类树。
+ *
+ * 同类池收窄（2026-12-26）：入选须共享 ≥2 个具体标签，或 ≥1 个具体标签
+ * 且同分类；泛标签只作排序微调（权重 1，具体标签 10，同分类加成 5）。
+ * 重复行不互推：与当前站同域名（去 www）的候选排除，候选间同域名只留
+ * 排名靠前一条（deepl / deepl-2 型双行不再占两个推荐位）。
  */
 export async function listSimilarSitesByTags(
   repo: Repository,
@@ -1883,22 +1911,51 @@ export async function listSimilarSitesByTags(
   limit = 6,
 ): Promise<Site[]> {
   const cap = Math.max(1, Math.min(24, Math.trunc(limit)));
+  const genericIn = SIMILAR_GENERIC_TAGS.map(() => "?").join(", ");
+  const specificExpr = `SUM(CASE WHEN LOWER(t.name) IN (${genericIn}) THEN 0 ELSE 1 END)`;
+  const genericExpr = `SUM(CASE WHEN LOWER(t.name) IN (${genericIn}) THEN 1 ELSE 0 END)`;
+  // 多取 3 倍候选：域名去重会剔除重复行，剔完仍能凑满 cap。
   const rows = await repo.raw(
-    `SELECT s.id, COUNT(DISTINCT st2.tag_id) AS shared_tags_count
+    `SELECT s.id, s.url,
+            ${specificExpr} AS specific_count,
+            ${genericExpr} AS generic_count,
+            CASE WHEN s.category_id = ts.category_id THEN 1 ELSE 0 END AS same_category
        FROM site_tags st1
+       JOIN sites ts ON ts.id = st1.site_id
        JOIN site_tags st2 ON st2.tag_id = st1.tag_id AND st2.site_id <> st1.site_id
+       JOIN tags t ON t.id = st2.tag_id
        JOIN sites s ON s.id = st2.site_id
          AND s.deleted_at IS NULL AND s.enabled = ? AND s.status = 'active'
       WHERE st1.site_id = ?
-      GROUP BY s.id
-     HAVING COUNT(DISTINCT st2.tag_id) >= 1
-      ORDER BY shared_tags_count DESC, s.sort ASC, s.created_at DESC
+      GROUP BY s.id, s.url, s.category_id, ts.category_id, s.sort, s.created_at
+     HAVING ${specificExpr} >= 2
+         OR (${specificExpr} >= 1 AND s.category_id = ts.category_id)
+      ORDER BY (specific_count * 10 + generic_count + same_category * 5) DESC,
+               s.sort ASC, s.created_at DESC
       LIMIT ?`,
-    [true, siteId, cap],
+    [
+      ...SIMILAR_GENERIC_TAGS, ...SIMILAR_GENERIC_TAGS,
+      true, siteId,
+      ...SIMILAR_GENERIC_TAGS, ...SIMILAR_GENERIC_TAGS,
+      cap * 3,
+    ],
   );
 
   if (!rows || rows.length === 0) return [];
-  const siteIds = rows.map((r) => String(r.id));
+  const target = await repo.getSite(siteId).catch(() => null);
+  const seenHosts = new Set<string>();
+  const targetHost = similarHostKey(target?.url);
+  if (targetHost) seenHosts.add(targetHost);
+  const siteIds: string[] = [];
+  for (const r of rows) {
+    const host = similarHostKey(typeof r.url === "string" ? r.url : null);
+    if (host) {
+      if (seenHosts.has(host)) continue;
+      seenHosts.add(host);
+    }
+    siteIds.push(String(r.id));
+    if (siteIds.length >= cap) break;
+  }
   const sitesMap = await repo.getSitesByIds(siteIds);
   const out: Site[] = [];
   for (const id of siteIds) {

@@ -414,6 +414,50 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       expect(mod.loadChangelog()).toBe(a)
       expect(mod.summarizeReleases(a)).toBe(mod.summarizeReleases(a))
     })
+
+    it('diary 参数经 changelogFilterHref 往返保留（分页/筛选不丢日记月份）', async () => {
+      const mod = await import('@/lib/changelog')
+      // 更早日记链接与分页链接都靠此参数保持 ?diary= 上下文，丢了会跳回最近 1 天
+      expect(mod.changelogFilterHref({ diary: '2026-11' })).toBe('/changelog?diary=2026-11')
+      expect(mod.changelogFilterHref({ month: '2026-12', page: 2, diary: '2026-11' })).toBe(
+        '/changelog?month=2026-12&page=2&diary=2026-11',
+      )
+      // 未选日记月份（null/undefined）不产生空参数，返回最近日记链接保持干净
+      expect(mod.changelogFilterHref({ diary: null })).toBe('/changelog')
+      expect(mod.changelogFilterHref({ page: 2, diary: null })).toBe('/changelog?page=2')
+    })
+
+    it('selectDiaryDays 边界：空数据/空白月份/选最新月时 earlierMonths 去重且不含已渲染月', async () => {
+      const mod = await import('@/lib/changelog')
+      const days = [
+        { date: '2026-12-26' },
+        { date: '2026-12-25' },
+        { date: '2026-11-30' },
+        { date: '2026-11-01' },
+        { date: '2026-10-15' },
+      ]
+      // 空数据不抛错、totalDays 如实为 0
+      expect(mod.selectDiaryDays([], undefined)).toEqual({
+        days: [],
+        diaryMonth: null,
+        earlierMonths: [],
+        totalDays: 0,
+      })
+      // 带空白的合法月份按 trim 后命中（URL 参数常带空格）
+      const trimmed = mod.selectDiaryDays(days, ' 2026-11 ')
+      expect(trimmed.diaryMonth).toBe('2026-11')
+      expect(trimmed.days.map((d) => d.date)).toEqual(['2026-11-30', '2026-11-01'])
+      expect(trimmed.earlierMonths).toEqual(['2026-12', '2026-10'])
+      expect(trimmed.totalDays).toBe(5)
+      // 选最新月：渲染该月全部天，earlierMonths 只剩更早两月且每月只出现一次
+      const latest = mod.selectDiaryDays(days, '2026-12')
+      expect(latest.days.map((d) => d.date)).toEqual(['2026-12-26', '2026-12-25'])
+      expect(latest.earlierMonths).toEqual(['2026-11', '2026-10'])
+      // 默认视图：只渲染最近 1 天，同月其余天仍经 earlierMonths 可达
+      const def = mod.selectDiaryDays(days, undefined)
+      expect(def.days.map((d) => d.date)).toEqual(['2026-12-26'])
+      expect(def.earlierMonths).toEqual(['2026-12', '2026-11', '2026-10'])
+    })
   })
 
 })

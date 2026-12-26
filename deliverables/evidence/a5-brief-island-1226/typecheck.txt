@@ -1,0 +1,13 @@
+$ node scripts/typecheck.mjs
+[typecheck] @navhub/ai（packages/ai）
+[typecheck] @navhub/api（apps/api）
+[typecheck] @navhub/core（packages/core）
+[typecheck] @navhub/mcp（packages/mcp）
+[typecheck] @navhub/mcp-app（apps/mcp）
+[typecheck] @navhub/store（packages/store）
+[typecheck] 通过：6 个包（130.6s，TypeScript 7.1.2 native）
+TYPECHECK_EXIT=0
+
+$ node scripts/check-frontend-typecheck.mjs
+[frontend-typecheck] ✅ 前端 tsc 通过：错误 0 个（阈值 0）
+FRONTEND_TSC_EXIT=0

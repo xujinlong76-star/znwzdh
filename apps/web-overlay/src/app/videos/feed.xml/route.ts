@@ -69,6 +69,8 @@ export async function GET() {
         headers: {
           'Content-Type': 'application/xml; charset=utf-8',
           'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=86400',
+          'x-feed-cache': 'stale-if-error',
+          'x-feed-cached-at': new Date(stale.storedAt).toISOString(),
         },
       })
     }

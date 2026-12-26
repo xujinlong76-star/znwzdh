@@ -32,6 +32,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-26',
     entries: [
+      { title: '今日简报岛 A5 合流最新 main 解冲突（保守默认收起不变），待 CI 复核', status: '进行中', evidence: 'PR #1711 · feat/brief-island-a5-1226 · 未合并未部署' },
       { title: '首页任务胶囊局部重构：说任务直达入口，旧分类降二级保留', status: '已合并未部署', evidence: 'PR #1666 · ad6315c944' },
       { title: '任务智能 2.0 A1：一句话任务入口与场景绑定', status: '已合并未部署', evidence: 'PR #1663 · 42f68e6cd9' },
       { title: '迁移 manifest 解锁，解除部署生成物阻塞', status: '已合并未部署', evidence: 'PR #1664 · 5e004a5158', scope: '内部' },

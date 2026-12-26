@@ -1,0 +1,45 @@
+{
+  "distDir": "C:\\Users\\88\\Desktop\\web\\wt-brief-island-a5-1226\\apps\\web\\.next-a5-verify",
+  "bundler": "webpack",
+  "manifestsPresent": {
+    "buildManifest": true,
+    "appBuildManifest": false,
+    "reactLoadableManifest": true,
+    "prerenderManifest": true,
+    "routesManifest": true
+  },
+  "totals": {
+    "jsChunkCount": 678,
+    "totalJsBytes": 12363875,
+    "totalJsMb": 11.79,
+    "cssChunkCount": 4,
+    "totalCssKb": 412.59
+  },
+  "briefIslandAsyncChunks": [
+    {
+      "file": "static/chunks/95515.3383c25e59e93ae8.js",
+      "bytes": 62926,
+      "gzipBytes": 16130,
+      "kb": 61.45,
+      "gzipKb": 15.75
+    }
+  ],
+  "briefIslandInHomeInitial": false,
+  "reactLoadableMatches": [
+    {
+      "key": "components\\navigation-content-lazy.tsx -> @/components/brief-island",
+      "files": [
+        "static/chunks/95515.3383c25e59e93ae8.js"
+      ]
+    }
+  ],
+  "homeInitial": {
+    "source": "page_client-reference-manifest.js",
+    "chunkCount": 46,
+    "totalBytes": 1595548,
+    "totalKb": 1558.15,
+    "totalGzipBytes": 512269,
+    "totalGzipKb": 500.26,
+    "briefIslandInInitial": false
+  }
+}

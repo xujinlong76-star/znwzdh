@@ -149,9 +149,10 @@ describe('首页任务胶囊组件与多引擎复用', () => {
       expect(src).not.toContain(`https://${host}/`)
       expect(src).not.toContain(`https://www.${host}/`)
     }
-    // 图标容器保持直角，无 rounded-full 图片
+    // 图标容器保持直角，无 rounded-full 图片；命令面板按钮须与 Spotlight 真实快捷键及事件同源
     expect(src).toContain('rounded-none')
-    expect(src).toContain('navhub:focus-search')
+    expect(src).toContain('open-spotlight')
+    expect(src).toContain('spotlightHotkeyHint')
   })
 
   it('SSR 首帧直出搜索框、全部核心任务胶囊、精选入口与垂直频道链接', () => {

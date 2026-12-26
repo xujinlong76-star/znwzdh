@@ -69,6 +69,8 @@ export interface HomeFeaturedHubLink {
 }
 
 export const DEFAULT_TASK_CAPSULE_ID = 'featured'
+/** 同页切换任务胶囊事件（Spotlight / 快捷入口在首页直接切换，不依赖重新挂载）。 */
+export const HOME_TASK_SELECT_EVENT = 'navhub:task-select'
 
 export const HOME_TASK_CAPSULES: readonly HomeTaskCapsule[] = [
   {

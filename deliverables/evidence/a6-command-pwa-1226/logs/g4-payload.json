@@ -1,0 +1,678 @@
+{
+  "timestamp": "2026-12-26T04:50:43.589Z",
+  "bundler": "webpack (next build --webpack; Turbopack blocked by sandbox loopback ETIMEDOUT)",
+  "buildNote": "Compiled successfully in 5.2min, Finished TypeScript in 2.5min; prerender stopped on NAVHUB_SITE_URL loopback check (no NAVHUB_E2E_PROD=1). All client/server chunks & manifests generated cleanly.",
+  "budgetComparisonNote": "scripts/bundle-budget.json thresholds were calibrated on Turbopack; webpack chunking differs, so both raw/gzip sizes and delta vs Turbopack threshold are reported honestly.",
+  "rootMainFiles": [
+    {
+      "file": "static/chunks/webpack-0ec196ec6d63deb8.js",
+      "bytes": 13522,
+      "gzipBytes": 6586
+    },
+    {
+      "file": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+      "bytes": 204659,
+      "gzipBytes": 64308
+    },
+    {
+      "file": "static/chunks/49466-dd934b092a3afa93.js",
+      "bytes": 246326,
+      "gzipBytes": 68619
+    },
+    {
+      "file": "static/chunks/main-app-4f0f706397b5240f.js",
+      "bytes": 532,
+      "gzipBytes": 235
+    }
+  ],
+  "routes": [
+    {
+      "route": "/",
+      "chunkCount": 46,
+      "rawBytes": 1596586,
+      "rawKb": 1559.2,
+      "gzipBytes": 512364,
+      "gzipKb": 500.4,
+      "budgetBytes": 1582080,
+      "budgetKb": 1545,
+      "deltaBytes": 14506,
+      "withinTurbopackBudget": false,
+      "topChunks": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "gzipBytes": 113295
+        },
+        {
+          "chunk": "static/chunks/49466-dd934b092a3afa93.js",
+          "bytes": 246326,
+          "gzipBytes": 68619
+        },
+        {
+          "chunk": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+          "bytes": 204659,
+          "gzipBytes": 64308
+        },
+        {
+          "chunk": "static/chunks/50190-204760f605ff8ad3.js",
+          "bytes": 81459,
+          "gzipBytes": 26193
+        },
+        {
+          "chunk": "static/chunks/84677-aac05929173f5a23.js",
+          "bytes": 53747,
+          "gzipBytes": 18987
+        },
+        {
+          "chunk": "static/chunks/10647-da9806a884803faf.js",
+          "bytes": 41203,
+          "gzipBytes": 12170
+        }
+      ]
+    },
+    {
+      "route": "/offline",
+      "chunkCount": 52,
+      "rawBytes": 1664974,
+      "rawKb": 1626,
+      "gzipBytes": 538376,
+      "gzipKb": 525.8,
+      "budgetBytes": 784384,
+      "budgetKb": 766,
+      "deltaBytes": 880590,
+      "withinTurbopackBudget": false,
+      "topChunks": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "gzipBytes": 113295
+        },
+        {
+          "chunk": "static/chunks/49466-dd934b092a3afa93.js",
+          "bytes": 246326,
+          "gzipBytes": 68619
+        },
+        {
+          "chunk": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+          "bytes": 204659,
+          "gzipBytes": 64308
+        },
+        {
+          "chunk": "static/chunks/50190-204760f605ff8ad3.js",
+          "bytes": 81459,
+          "gzipBytes": 26193
+        },
+        {
+          "chunk": "static/chunks/84677-aac05929173f5a23.js",
+          "bytes": 53747,
+          "gzipBytes": 18987
+        },
+        {
+          "chunk": "static/chunks/10647-da9806a884803faf.js",
+          "bytes": 41203,
+          "gzipBytes": 12170
+        }
+      ]
+    },
+    {
+      "route": "/scenes",
+      "chunkCount": 52,
+      "rawBytes": 1665340,
+      "rawKb": 1626.3,
+      "gzipBytes": 537527,
+      "gzipKb": 524.9,
+      "budgetBytes": 760832,
+      "budgetKb": 743,
+      "deltaBytes": 904508,
+      "withinTurbopackBudget": false,
+      "topChunks": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "gzipBytes": 113295
+        },
+        {
+          "chunk": "static/chunks/49466-dd934b092a3afa93.js",
+          "bytes": 246326,
+          "gzipBytes": 68619
+        },
+        {
+          "chunk": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+          "bytes": 204659,
+          "gzipBytes": 64308
+        },
+        {
+          "chunk": "static/chunks/50190-204760f605ff8ad3.js",
+          "bytes": 81459,
+          "gzipBytes": 26193
+        },
+        {
+          "chunk": "static/chunks/84677-aac05929173f5a23.js",
+          "bytes": 53747,
+          "gzipBytes": 18987
+        },
+        {
+          "chunk": "static/chunks/10647-da9806a884803faf.js",
+          "bytes": 41203,
+          "gzipBytes": 12170
+        }
+      ]
+    },
+    {
+      "route": "/scenes/[id]",
+      "chunkCount": 52,
+      "rawBytes": 1665340,
+      "rawKb": 1626.3,
+      "gzipBytes": 537527,
+      "gzipKb": 524.9,
+      "budgetBytes": 746496,
+      "budgetKb": 729,
+      "deltaBytes": 918844,
+      "withinTurbopackBudget": false,
+      "topChunks": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "gzipBytes": 113295
+        },
+        {
+          "chunk": "static/chunks/49466-dd934b092a3afa93.js",
+          "bytes": 246326,
+          "gzipBytes": 68619
+        },
+        {
+          "chunk": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+          "bytes": 204659,
+          "gzipBytes": 64308
+        },
+        {
+          "chunk": "static/chunks/50190-204760f605ff8ad3.js",
+          "bytes": 81459,
+          "gzipBytes": 26193
+        },
+        {
+          "chunk": "static/chunks/84677-aac05929173f5a23.js",
+          "bytes": 53747,
+          "gzipBytes": 18987
+        },
+        {
+          "chunk": "static/chunks/10647-da9806a884803faf.js",
+          "bytes": 41203,
+          "gzipBytes": 12170
+        }
+      ]
+    },
+    {
+      "route": "/search",
+      "chunkCount": 53,
+      "rawBytes": 1660074,
+      "rawKb": 1621.2,
+      "gzipBytes": 537739,
+      "gzipKb": 525.1,
+      "budgetBytes": 867328,
+      "budgetKb": 847,
+      "deltaBytes": 792746,
+      "withinTurbopackBudget": false,
+      "topChunks": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "gzipBytes": 113295
+        },
+        {
+          "chunk": "static/chunks/49466-dd934b092a3afa93.js",
+          "bytes": 246326,
+          "gzipBytes": 68619
+        },
+        {
+          "chunk": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+          "bytes": 204659,
+          "gzipBytes": 64308
+        },
+        {
+          "chunk": "static/chunks/50190-204760f605ff8ad3.js",
+          "bytes": 81459,
+          "gzipBytes": 26193
+        },
+        {
+          "chunk": "static/chunks/84677-aac05929173f5a23.js",
+          "bytes": 53747,
+          "gzipBytes": 18987
+        },
+        {
+          "chunk": "static/chunks/10647-da9806a884803faf.js",
+          "bytes": 41203,
+          "gzipBytes": 12170
+        }
+      ]
+    },
+    {
+      "route": "/favorites",
+      "chunkCount": 59,
+      "rawBytes": 1889745,
+      "rawKb": 1845.5,
+      "gzipBytes": 607285,
+      "gzipKb": 593.1,
+      "budgetBytes": 1204224,
+      "budgetKb": 1176,
+      "deltaBytes": 685521,
+      "withinTurbopackBudget": false,
+      "topChunks": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "gzipBytes": 113295
+        },
+        {
+          "chunk": "static/chunks/49466-dd934b092a3afa93.js",
+          "bytes": 246326,
+          "gzipBytes": 68619
+        },
+        {
+          "chunk": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+          "bytes": 204659,
+          "gzipBytes": 64308
+        },
+        {
+          "chunk": "static/chunks/app/favorites/page-805d648cb62e5101.js",
+          "bytes": 168691,
+          "gzipBytes": 51251
+        },
+        {
+          "chunk": "static/chunks/50190-204760f605ff8ad3.js",
+          "bytes": 81459,
+          "gzipBytes": 26193
+        },
+        {
+          "chunk": "static/chunks/84677-aac05929173f5a23.js",
+          "bytes": 53747,
+          "gzipBytes": 18987
+        }
+      ]
+    }
+  ],
+  "lazyIsolation": [
+    {
+      "id": "spotlight-quickjump-listbox",
+      "desc": "A6 命令面板直达 listbox（须仅在懒加载 chunk）",
+      "homeInitialHits": [],
+      "offlineInitialHits": [],
+      "allChunkHits": [
+        {
+          "chunk": "static/chunks/20238.499c9ab8d97cd468.js",
+          "bytes": 100108,
+          "kb": 97.8,
+          "gzipBytes": 30881,
+          "gzipKb": 30.2,
+          "inHomeInitial": false,
+          "inOfflineInitial": false
+        }
+      ]
+    },
+    {
+      "id": "/api/hub/scenes",
+      "desc": "A6 场景包懒拉请求（须仅在懒加载 chunk）",
+      "homeInitialHits": [],
+      "offlineInitialHits": [],
+      "allChunkHits": [
+        {
+          "chunk": "static/chunks/20238.499c9ab8d97cd468.js",
+          "bytes": 100108,
+          "kb": 97.8,
+          "gzipBytes": 30881,
+          "gzipKb": 30.2,
+          "inHomeInitial": false,
+          "inOfflineInitial": false
+        },
+        {
+          "chunk": "static/chunks/59863-e403310ce614179b.js",
+          "bytes": 26323,
+          "kb": 25.7,
+          "gzipBytes": 9176,
+          "gzipKb": 9,
+          "inHomeInitial": false,
+          "inOfflineInitial": false
+        }
+      ]
+    },
+    {
+      "id": "SCENES_FAILURE_COOLDOWN_MS",
+      "desc": "A6 场景包负缓存常量名（编译后可能内联）",
+      "homeInitialHits": [],
+      "offlineInitialHits": [],
+      "allChunkHits": []
+    },
+    {
+      "id": "cmd-pwa-guide",
+      "desc": "A6 系统指令 PWA 引导（须仅在懒加载 chunk）",
+      "homeInitialHits": [],
+      "offlineInitialHits": [],
+      "allChunkHits": [
+        {
+          "chunk": "static/chunks/76174.adbeb56b0239d3dd.js",
+          "bytes": 58820,
+          "kb": 57.4,
+          "gzipBytes": 24533,
+          "gzipKb": 24,
+          "inHomeInitial": false,
+          "inOfflineInitial": false
+        }
+      ]
+    },
+    {
+      "id": "pwa-home-guide-copy",
+      "desc": "A6 设为主页引导组件（须仅在 /offline，不在 /）",
+      "homeInitialHits": [],
+      "offlineInitialHits": [
+        {
+          "chunk": "static/chunks/app/offline/page-1afcc9f0dfc27e0b.js",
+          "bytes": 30304,
+          "kb": 29.6,
+          "gzipBytes": 10257,
+          "gzipKb": 10,
+          "inHomeInitial": false,
+          "inOfflineInitial": true
+        }
+      ],
+      "allChunkHits": [
+        {
+          "chunk": "static/chunks/app/offline/page-1afcc9f0dfc27e0b.js",
+          "bytes": 30304,
+          "kb": 29.6,
+          "gzipBytes": 10257,
+          "gzipKb": 10,
+          "inHomeInitial": false,
+          "inOfflineInitial": true
+        }
+      ]
+    },
+    {
+      "id": "hero-spotlight-trigger",
+      "desc": "首页命令面板触发按钮（预期在 / 初始 chunk）",
+      "homeInitialHits": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "kb": 377.6,
+          "gzipBytes": 113295,
+          "gzipKb": 110.6,
+          "inHomeInitial": true,
+          "inOfflineInitial": true
+        }
+      ],
+      "offlineInitialHits": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "kb": 377.6,
+          "gzipBytes": 113295,
+          "gzipKb": 110.6,
+          "inHomeInitial": true,
+          "inOfflineInitial": true
+        }
+      ],
+      "allChunkHits": [
+        {
+          "chunk": "static/chunks/62265-3dc083c7faf023ba.js",
+          "bytes": 386657,
+          "kb": 377.6,
+          "gzipBytes": 113295,
+          "gzipKb": 110.6,
+          "inHomeInitial": true,
+          "inOfflineInitial": true
+        }
+      ]
+    }
+  ],
+  "reactLoadableEntries": [
+    {
+      "key": "components\\navigation-content-lazy.tsx -> @/components/home-plugin-spotlight",
+      "files": [
+        {
+          "file": "static/chunks/95856.81e1cdc695a51863.js",
+          "bytes": 4947,
+          "kb": 4.8,
+          "gzipBytes": 2325,
+          "gzipKb": 2.3,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\search\\global-spotlight-gateway.tsx -> @/components/search/spotlight-modal",
+      "files": [
+        {
+          "file": "static/chunks/61195-5faca0b79774d649.js",
+          "bytes": 29857,
+          "kb": 29.2,
+          "gzipBytes": 9086,
+          "gzipKb": 8.9,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/70273-aa2d154ec183ad3d.js",
+          "bytes": 7759,
+          "kb": 7.6,
+          "gzipBytes": 3316,
+          "gzipKb": 3.2,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/35180-bfb3854ee2813e7d.js",
+          "bytes": 34957,
+          "kb": 34.1,
+          "gzipBytes": 9553,
+          "gzipKb": 9.3,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/10598-9046c7f6c31e7563.js",
+          "bytes": 22577,
+          "kb": 22,
+          "gzipBytes": 7097,
+          "gzipKb": 6.9,
+          "inHomeInitial": false
+        },
+        {
+          "file": "static/chunks/10212.a79b40fb23d6b622.js",
+          "bytes": 22149,
+          "kb": 21.6,
+          "gzipBytes": 7451,
+          "gzipKb": 7.3,
+          "inHomeInitial": false
+        },
+        {
+          "file": "static/chunks/13615-9013d4b4d3cdb389.js",
+          "bytes": 3684,
+          "kb": 3.6,
+          "gzipBytes": 1798,
+          "gzipKb": 1.8,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/8572-997264acbd69dccb.js",
+          "bytes": 6057,
+          "kb": 5.9,
+          "gzipBytes": 2150,
+          "gzipKb": 2.1,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/36112-66c228a773bcfdc7.js",
+          "bytes": 7482,
+          "kb": 7.3,
+          "gzipBytes": 2750,
+          "gzipKb": 2.7,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/29242-b7d7a5e521ce0c75.js",
+          "bytes": 20776,
+          "kb": 20.3,
+          "gzipBytes": 7748,
+          "gzipKb": 7.6,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/66698-fec99ff362d69317.js",
+          "bytes": 22424,
+          "kb": 21.9,
+          "gzipBytes": 9844,
+          "gzipKb": 9.6,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/10647-da9806a884803faf.js",
+          "bytes": 41203,
+          "kb": 40.2,
+          "gzipBytes": 12170,
+          "gzipKb": 11.9,
+          "inHomeInitial": true
+        },
+        {
+          "file": "static/chunks/58999-236095f1fdc1e4fa.js",
+          "bytes": 10847,
+          "kb": 10.6,
+          "gzipBytes": 3088,
+          "gzipKb": 3,
+          "inHomeInitial": false
+        },
+        {
+          "file": "static/chunks/9152.7d9e59651940562f.js",
+          "bytes": 37609,
+          "kb": 36.7,
+          "gzipBytes": 15865,
+          "gzipKb": 15.5,
+          "inHomeInitial": false
+        },
+        {
+          "file": "static/chunks/31022-1a93765af540d812.js",
+          "bytes": 6109,
+          "kb": 6,
+          "gzipBytes": 2959,
+          "gzipKb": 2.9,
+          "inHomeInitial": false
+        },
+        {
+          "file": "static/chunks/76174.adbeb56b0239d3dd.js",
+          "bytes": 58820,
+          "kb": 57.4,
+          "gzipBytes": 24533,
+          "gzipKb": 24,
+          "inHomeInitial": false
+        },
+        {
+          "file": "static/chunks/20238.499c9ab8d97cd468.js",
+          "bytes": 100108,
+          "kb": 97.8,
+          "gzipBytes": 30881,
+          "gzipKb": 30.2,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\search\\spotlight-presentation.tsx -> @/components/ai/site-health-audit-modal",
+      "files": [
+        {
+          "file": "static/chunks/61541.42e8ce621aa14374.js",
+          "bytes": 21568,
+          "kb": 21.1,
+          "gzipBytes": 7283,
+          "gzipKb": 7.1,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\search\\spotlight-presentation.tsx -> @/components/graph/knowledge-star-map-modal",
+      "files": [
+        {
+          "file": "static/chunks/34492.99897007689c16be.js",
+          "bytes": 31395,
+          "kb": 30.7,
+          "gzipBytes": 9332,
+          "gzipKb": 9.1,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\search\\spotlight-presentation.tsx -> @/components/p2p/p2p-airdrop-modal",
+      "files": [
+        {
+          "file": "static/chunks/64783.7c7f989c821bc337.js",
+          "bytes": 23515,
+          "kb": 23,
+          "gzipBytes": 8699,
+          "gzipKb": 8.5,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\search\\spotlight-presentation.tsx -> @/components/reader/site-archive-reader-modal",
+      "files": [
+        {
+          "file": "static/chunks/27048.8e7c95188adc3c82.js",
+          "bytes": 32580,
+          "kb": 31.8,
+          "gzipBytes": 12515,
+          "gzipKb": 12.2,
+          "inHomeInitial": false
+        },
+        {
+          "file": "static/chunks/10119.b9bc1087e918cd02.js",
+          "bytes": 13597,
+          "kb": 13.3,
+          "gzipBytes": 5173,
+          "gzipKb": 5.1,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\search\\spotlight-presentation.tsx -> @/components/tools/geek-micro-tools",
+      "files": [
+        {
+          "file": "static/chunks/34905.cdcf66ae3b7dc4bb.js",
+          "bytes": 19749,
+          "kb": 19.3,
+          "gzipBytes": 4454,
+          "gzipKb": 4.3,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\shell-background.tsx -> @/components/offline-banner",
+      "files": [
+        {
+          "file": "static/chunks/63216.25f79a7c9f587daf.js",
+          "bytes": 7508,
+          "kb": 7.3,
+          "gzipBytes": 3344,
+          "gzipKb": 3.3,
+          "inHomeInitial": false
+        }
+      ]
+    },
+    {
+      "key": "components\\video-player-page.tsx -> @/components/video-offline-manager",
+      "files": [
+        {
+          "file": "static/chunks/4461.155a498ae3153b3f.js",
+          "bytes": 8988,
+          "kb": 8.8,
+          "gzipBytes": 3437,
+          "gzipKb": 3.4,
+          "inHomeInitial": false
+        }
+      ]
+    }
+  ],
+  "runtimeHttpBlocked": {
+    "blocked": true,
+    "reason": "Environment blocks 127.0.0.1 loopback TCP (connect ETIMEDOUT 127.0.0.1:* even in-process), so html-budget.mjs --url=<local> and Playwright live HTTP screenshots cannot run in this sandbox."
+  }
+}

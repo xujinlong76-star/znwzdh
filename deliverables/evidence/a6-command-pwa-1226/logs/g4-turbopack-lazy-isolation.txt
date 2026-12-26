@@ -1,0 +1,25 @@
+# A6 G4 Turbopack Lazy-Isolation Scan (2026-12-26T10:50:02.373Z)
+DIST_DIR=.next-a6-turbo BUNDLER=turbopack
+HOME_INITIAL_CHUNKS=25 TOTAL_BYTES=1355629
+OFFLINE_INITIAL_CHUNKS=17
+SITE_DETAIL_INITIAL_CHUNKS=19
+
+## Marker Scan
+  - spotlight-quickjump-listbox: homeInitial=0 offlineInitial=0 siteInitial=0 totalChunks=1 | static/chunks/06euz6dzeeq6h.js(50.8KB,gz=13.2KB,home=false,off=false,site=false)
+  - /api/hub/scenes: homeInitial=0 offlineInitial=0 siteInitial=0 totalChunks=3 | static/chunks/06euz6dzeeq6h.js(50.8KB,gz=13.2KB,home=false,off=false,site=false), static/chunks/2u-d0cjqjehjf.js(15.4KB,gz=5.4KB,home=false,off=false,site=false), static/chunks/3df55wv7thjf4.js(26.8KB,gz=8.5KB,home=false,off=false,site=false)
+  - SCENES_FAILURE_COOLDOWN_MS: homeInitial=0 offlineInitial=0 siteInitial=0 totalChunks=0 | 
+  - cmd-pwa-guide: homeInitial=0 offlineInitial=0 siteInitial=0 totalChunks=1 | static/chunks/3e8betxmheen5.js(51.7KB,gz=21.8KB,home=false,off=false,site=false)
+  - pwa-home-guide-copy: homeInitial=0 offlineInitial=1 siteInitial=0 totalChunks=1 | static/chunks/3871e9mppn5dj.js(45.9KB,gz=16.2KB,home=false,off=true,site=false)
+  - hero-spotlight-trigger: homeInitial=1 offlineInitial=0 siteInitial=0 totalChunks=1 | static/chunks/1wrir-oiqbaic.js(163.2KB,gz=48.3KB,home=true,off=false,site=false)
+
+## Top 10 Home Initial Chunks
+  - static/chunks/08yf3phc2cev6.js: 233798 B (228.3 KB)
+  - static/chunks/0a7pyjkxgmspz.js: 167695 B (163.8 KB)
+  - static/chunks/1wrir-oiqbaic.js: 167128 B (163.2 KB)
+  - static/chunks/3ckzkoiv_otdi.js: 162148 B (158.3 KB)
+  - static/chunks/3tyd10nddxzeb.js: 103592 B (101.2 KB)
+  - static/chunks/1dgijyp1c50lr.js: 56940 B (55.6 KB)
+  - static/chunks/0hw7qmy2rzcd_.js: 43426 B (42.4 KB)
+  - static/chunks/2ss-cxkbxm26e.js: 40236 B (39.3 KB)
+  - static/chunks/27f8y6mtekhpg.js: 37227 B (36.4 KB)
+  - static/chunks/24ty_taek7h7v.js: 35681 B (34.8 KB)

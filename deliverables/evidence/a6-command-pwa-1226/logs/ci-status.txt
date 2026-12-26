@@ -1,0 +1,5 @@
+# CI / Remote Status Check (2026-12-26T12:41:40.2279619+08:00)
+REMOTE_LS_REMOTE:
+d86f6ad76c02c7559adaf57191b6e7879616ada5	refs/heads/feat/command-pwa-a6-1226
+GH_CLI_AVAILABLE: False
+NOTE: gh CLI is not installed in this environment; GitHub Actions run logs/PR checks cannot be queried via gh. Local jsdom/API/typecheck/red-green guard results are recorded under logs/.

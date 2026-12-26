@@ -1,0 +1,6 @@
+✔ --dist C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web\.next-a6-turbo\server\app：138 份预渲染 HTML，最大 _global-error.html → 9.2 KB（预算 4096 KB）
+    _global-error.html → 9.2 KB
+    about.html → 0.0 KB
+    admin\ai.html → 0.0 KB
+    其中 137 份为 PPR 壳占位（0 B .html + postponed .meta），最大壳 cn-direct.meta → 15.4 KB（预算 4096 KB）
+⚠ 本次为数据贫化/不可判定构建，产物站点 0 条（阈值 1000），体积判定不可作为真实数据下的验收证据

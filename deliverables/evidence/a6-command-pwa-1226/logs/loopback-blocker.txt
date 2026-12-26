@@ -1,0 +1,23 @@
+# Environment Loopback TCP Blocker Diagnostic (2026-12-26)
+
+1. Next.js 16.5.3 Turbopack build (`pnpm --filter navsphere build`, logs/web-build.txt):
+   EXIT_CODE=1 (29 errors)
+   Error: Node.js worker processes could not connect to Turbopack
+   connect ETIMEDOUT 127.0.0.1:51298 (also 51377, 50741, 50808, 51231, 51266, ...)
+
+2. Isolated API server bound on http://127.0.0.1:18787 (logs confirmed "Server listening at http://127.0.0.1:18787", PID 1036, scene packs prewarmed 23360ms):
+   node fetch('http://127.0.0.1:18787/api/health') ->
+   FAIL http://127.0.0.1:18787/api/health fetch failed ETIMEDOUT connect ETIMEDOUT 127.0.0.1:18787
+   FAIL http://localhost:18787/api/health fetch failed UND_ERR_CONNECT_TIMEOUT Connect Timeout Error (attempted addresses: ::1:18787, 127.0.0.1:18787, timeout: 10000ms)
+   (Spawned PIDs 1036, 9820 were terminated cleanly.)
+
+3. In-process single-Node self-loopback test:
+   const s = http.createServer((q,r)=>r.end('ok')); s.listen(0,'127.0.0.1', ... http.get('http://127.0.0.1:'+p)) ->
+   SELF_LOOPBACK_ERR ETIMEDOUT connect ETIMEDOUT 127.0.0.1:52467
+
+4. Impact on A6 evidence tasks:
+   - Turbopack production build: BLOCKED (use `next build --webpack` only for compilation/TS/lazy-isolation static audit; cannot compare webpack bytes directly against Turbopack-calibrated scripts/bundle-budget.json).
+   - Live HTTP stack (`next start` + `apps/api`) for 1920x1080 & 390x844 real-stack Playwright screenshots: BLOCKED. No mock/file:// screenshots were fabricated.
+   - `html-budget.mjs --url=<local>`: BLOCKED.
+   - Fastify `app.inject()` against real 6,671-site SQLite snapshot copy: UNAFFECTED (PASS, logs/api-realdb-inject.txt).
+   - Static webpack build + lazy-isolation chunk audit + Vitest jsdom/API tests + 8/8 red-green mutations + TS 7.1.2 typecheck: UNAFFECTED (PASS).

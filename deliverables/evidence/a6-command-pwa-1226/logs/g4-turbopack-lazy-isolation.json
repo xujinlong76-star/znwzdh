@@ -1,0 +1,166 @@
+{
+  "homeInitialCount": 25,
+  "offlineInitialCount": 17,
+  "siteInitialCount": 19,
+  "markers": {
+    "spotlight-quickjump-listbox": {
+      "homeInitial": 0,
+      "offlineInitial": 0,
+      "siteInitial": 0,
+      "chunks": [
+        {
+          "chunk": "static/chunks/06euz6dzeeq6h.js",
+          "bytes": 52026,
+          "gz": 13547,
+          "inHome": false,
+          "inOff": false,
+          "inSite": false
+        }
+      ]
+    },
+    "/api/hub/scenes": {
+      "homeInitial": 0,
+      "offlineInitial": 0,
+      "siteInitial": 0,
+      "chunks": [
+        {
+          "chunk": "static/chunks/06euz6dzeeq6h.js",
+          "bytes": 52026,
+          "gz": 13547,
+          "inHome": false,
+          "inOff": false,
+          "inSite": false
+        },
+        {
+          "chunk": "static/chunks/2u-d0cjqjehjf.js",
+          "bytes": 15800,
+          "gz": 5508,
+          "inHome": false,
+          "inOff": false,
+          "inSite": false
+        },
+        {
+          "chunk": "static/chunks/3df55wv7thjf4.js",
+          "bytes": 27397,
+          "gz": 8698,
+          "inHome": false,
+          "inOff": false,
+          "inSite": false
+        }
+      ]
+    },
+    "SCENES_FAILURE_COOLDOWN_MS": {
+      "homeInitial": 0,
+      "offlineInitial": 0,
+      "siteInitial": 0,
+      "chunks": []
+    },
+    "cmd-pwa-guide": {
+      "homeInitial": 0,
+      "offlineInitial": 0,
+      "siteInitial": 0,
+      "chunks": [
+        {
+          "chunk": "static/chunks/3e8betxmheen5.js",
+          "bytes": 52958,
+          "gz": 22316,
+          "inHome": false,
+          "inOff": false,
+          "inSite": false
+        }
+      ]
+    },
+    "pwa-home-guide-copy": {
+      "homeInitial": 0,
+      "offlineInitial": 1,
+      "siteInitial": 0,
+      "chunks": [
+        {
+          "chunk": "static/chunks/3871e9mppn5dj.js",
+          "bytes": 47033,
+          "gz": 16633,
+          "inHome": false,
+          "inOff": true,
+          "inSite": false
+        }
+      ]
+    },
+    "hero-spotlight-trigger": {
+      "homeInitial": 1,
+      "offlineInitial": 0,
+      "siteInitial": 0,
+      "chunks": [
+        {
+          "chunk": "static/chunks/1wrir-oiqbaic.js",
+          "bytes": 167128,
+          "gz": 49496,
+          "inHome": true,
+          "inOff": false,
+          "inSite": false
+        }
+      ]
+    }
+  },
+  "topHomeChunks": [
+    {
+      "file": "static/chunks/08yf3phc2cev6.js",
+      "bytes": 233798
+    },
+    {
+      "file": "static/chunks/0a7pyjkxgmspz.js",
+      "bytes": 167695
+    },
+    {
+      "file": "static/chunks/1wrir-oiqbaic.js",
+      "bytes": 167128
+    },
+    {
+      "file": "static/chunks/3ckzkoiv_otdi.js",
+      "bytes": 162148
+    },
+    {
+      "file": "static/chunks/3tyd10nddxzeb.js",
+      "bytes": 103592
+    },
+    {
+      "file": "static/chunks/1dgijyp1c50lr.js",
+      "bytes": 56940
+    },
+    {
+      "file": "static/chunks/0hw7qmy2rzcd_.js",
+      "bytes": 43426
+    },
+    {
+      "file": "static/chunks/2ss-cxkbxm26e.js",
+      "bytes": 40236
+    },
+    {
+      "file": "static/chunks/27f8y6mtekhpg.js",
+      "bytes": 37227
+    },
+    {
+      "file": "static/chunks/24ty_taek7h7v.js",
+      "bytes": 35681
+    },
+    {
+      "file": "static/chunks/1nvdv-9j_5p6a.js",
+      "bytes": 33190
+    },
+    {
+      "file": "static/chunks/3fisaxoj3j2jd.js",
+      "bytes": 31750
+    },
+    {
+      "file": "static/chunks/0b-fgc64fdyj7.js",
+      "bytes": 31452
+    },
+    {
+      "file": "static/chunks/3tcm85b4xcrv8.js",
+      "bytes": 29228
+    },
+    {
+      "file": "static/chunks/0lcgjhgp7ob5r.js",
+      "bytes": 26975
+    }
+  ]
+}

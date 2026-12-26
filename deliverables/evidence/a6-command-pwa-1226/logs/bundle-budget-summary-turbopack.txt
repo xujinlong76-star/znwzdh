@@ -1,0 +1,60 @@
+[bundle-ledger] 机读账已写入 C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\deliverables\evidence\a6-command-pwa-1226\logs\bundle-budget-report-turbopack.json
+## 首屏预算账（只读，不改 bundle-budget.json）
+
+- 产物：提交 `f5a58dc9d` · 打包器 turbopack · 构建于 2026-12-26T10:45Z
+- 工作区：全仓脏 27 · 挡定基线 11 · 生成镜像已中性化 0（vendor-web 从已提交事实源重写，内容等于 HEAD 的 overlay blob）
+- 覆盖面：114 条路由 · 门禁违规 3 条 · 建议阈值口径 = 实测 ×1.05 向上取整到 KiB
+- ⚠️ **这份数不可用于定基线**：首屏源码有 11 个未提交改动。先重跑 build（并提交挡路改动）再读下面的条数。
+
+| 类别 | 条数 | 处置 |
+| --- | --- | --- |
+| 上调候选（实测超预算） | 3 | 必须显式 `--raise`，且三条前置都过 |
+| 漏配专属预算（正落 default） | 10 | 补一条比 default 更紧的阈值 |
+| 可下调（低于预算 5% 以上） | 18 | 人工棘轮决定，脚本不自动降 |
+
+### 上调候选（实测超预算）（3 条）
+
+| 路由 | 实测 | 现预算 | 建议 |
+| --- | --- | --- | --- |
+| `/vm/[mode]` | 1552 KB | 1547 KB | 1630 KB |
+| `/` | 1550 KB | 1545 KB | 1628 KB |
+| `/site/[id]` | 1081 KB | 1064 KB | 1135 KB |
+
+### 漏配专属预算（正落 default）（10 条）
+
+| 路由 | 实测 | 现预算 | 建议 |
+| --- | --- | --- | --- |
+| `/admin/visual/jobs` | 856 KB | 1241 KB | 899 KB |
+| `/admin/visual/health` | 854 KB | 1241 KB | 898 KB |
+| `/changelog` | 695 KB | 1241 KB | 731 KB |
+| `/cn-direct` | 694 KB | 1241 KB | 729 KB |
+| `/brief/[date]` | 694 KB | 1241 KB | 729 KB |
+| `/privacy` | 691 KB | 1241 KB | 726 KB |
+| `/terms` | 691 KB | 1241 KB | 726 KB |
+| `/about` | 691 KB | 1241 KB | 726 KB |
+| `/marketplace/(catalog)/categories/all/[page]` | 675 KB | 1241 KB | 710 KB |
+| `/en` | 664 KB | 1241 KB | 698 KB |
+
+### 可下调（低于预算 5% 以上）（18 条）
+
+| 路由 | 实测 | 现预算 | 建议 |
+| --- | --- | --- | --- |
+| `/tags/[slug]` | 842 KB | 893 KB | 885 KB |
+| `/me/history` | 786 KB | 853 KB | 826 KB |
+| `/marketplace` | 776 KB | 852 KB | 816 KB |
+| `/marketplace/[slug]` | 771 KB | 842 KB | 810 KB |
+| `/marketplace/[slug]/preview` | 771 KB | 842 KB | 810 KB |
+| `/me/watchlist` | 770 KB | 847 KB | 809 KB |
+| `/marketplace/author/[key]` | 759 KB | 833 KB | 797 KB |
+| `/me/annotations` | 757 KB | 834 KB | 796 KB |
+| `/me/vault` | 751 KB | 828 KB | 789 KB |
+| `/me/account` | 746 KB | 818 KB | 784 KB |
+| `/me/data` | 742 KB | 821 KB | 780 KB |
+| `/me/notifications` | 729 KB | 803 KB | 766 KB |
+
+另有 6 条未列出，见 artifact `bundle-budget-report.json`。
+
+[bundle-ledger] 账已写出（raise=3 addMissing=10 tighten=18）
+
+
+EXIT_CODE=0

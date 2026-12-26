@@ -1,0 +1,40 @@
+# A6 G4 Static Payload & Lazy-Isolation Report (2026-12-26T04:50:43.589Z)
+BUNDLER: webpack (next build --webpack; Turbopack blocked by sandbox loopback ETIMEDOUT)
+NOTE: Compiled successfully in 5.2min, Finished TypeScript in 2.5min; prerender stopped on NAVHUB_SITE_URL loopback check (no NAVHUB_E2E_PROD=1). All client/server chunks & manifests generated cleanly.
+BUDGET_NOTE: scripts/bundle-budget.json thresholds were calibrated on Turbopack; webpack chunking differs, so both raw/gzip sizes and delta vs Turbopack threshold are reported honestly.
+
+## Root Main Chunks (4)
+  - static/chunks/webpack-0ec196ec6d63deb8.js: 13522 B (13.2 KB, gz 6.4 KB)
+  - static/chunks/2f07f000-6e69129ff8ab74f0.js: 204659 B (199.9 KB, gz 62.8 KB)
+  - static/chunks/49466-dd934b092a3afa93.js: 246326 B (240.6 KB, gz 67.0 KB)
+  - static/chunks/main-app-4f0f706397b5240f.js: 532 B (0.5 KB, gz 0.2 KB)
+
+## Route Initial JS (rootMainFiles + page_client-reference-manifest, excl. polyfills & route async)
+  - /: 46 chunks, raw=1596586 B (1559.2 KB), gzip=512364 B (500.4 KB) | Turbopack budget=1545 KB (delta=14506 B, <=limit=false)
+  - /offline: 52 chunks, raw=1664974 B (1626 KB), gzip=538376 B (525.8 KB) | Turbopack budget=766 KB (delta=880590 B, <=limit=false)
+  - /scenes: 52 chunks, raw=1665340 B (1626.3 KB), gzip=537527 B (524.9 KB) | Turbopack budget=743 KB (delta=904508 B, <=limit=false)
+  - /scenes/[id]: 52 chunks, raw=1665340 B (1626.3 KB), gzip=537527 B (524.9 KB) | Turbopack budget=729 KB (delta=918844 B, <=limit=false)
+  - /search: 53 chunks, raw=1660074 B (1621.2 KB), gzip=537739 B (525.1 KB) | Turbopack budget=847 KB (delta=792746 B, <=limit=false)
+  - /favorites: 59 chunks, raw=1889745 B (1845.5 KB), gzip=607285 B (593.1 KB) | Turbopack budget=1176 KB (delta=685521 B, <=limit=false)
+
+## A6 Lazy-Isolation Marker Scan (static/chunks/**/*.js)
+  - spotlight-quickjump-listbox: homeInitial=0, offlineInitial=0, totalChunks=1 | static/chunks/20238.499c9ab8d97cd468.js(97.8KB,gz=30.2KB,homeInit=false,offInit=false)
+  - /api/hub/scenes: homeInitial=0, offlineInitial=0, totalChunks=2 | static/chunks/20238.499c9ab8d97cd468.js(97.8KB,gz=30.2KB,homeInit=false,offInit=false), static/chunks/59863-e403310ce614179b.js(25.7KB,gz=9KB,homeInit=false,offInit=false)
+  - SCENES_FAILURE_COOLDOWN_MS: homeInitial=0, offlineInitial=0, totalChunks=0 | (not found)
+  - cmd-pwa-guide: homeInitial=0, offlineInitial=0, totalChunks=1 | static/chunks/76174.adbeb56b0239d3dd.js(57.4KB,gz=24KB,homeInit=false,offInit=false)
+  - pwa-home-guide-copy: homeInitial=0, offlineInitial=1, totalChunks=1 | static/chunks/app/offline/page-1afcc9f0dfc27e0b.js(29.6KB,gz=10KB,homeInit=false,offInit=true)
+  - hero-spotlight-trigger: homeInitial=1, offlineInitial=1, totalChunks=1 | static/chunks/62265-3dc083c7faf023ba.js(377.6KB,gz=110.6KB,homeInit=true,offInit=true)
+
+## react-loadable-manifest.json Dynamic Entries (Spotlight & A6-related)
+  - components\navigation-content-lazy.tsx -> @/components/home-plugin-spotlight: static/chunks/95856.81e1cdc695a51863.js(4.8KB,gz=2.3KB,homeInit=false)
+  - components\search\global-spotlight-gateway.tsx -> @/components/search/spotlight-modal: static/chunks/61195-5faca0b79774d649.js(29.2KB,gz=8.9KB,homeInit=true), static/chunks/70273-aa2d154ec183ad3d.js(7.6KB,gz=3.2KB,homeInit=true), static/chunks/35180-bfb3854ee2813e7d.js(34.1KB,gz=9.3KB,homeInit=true), static/chunks/10598-9046c7f6c31e7563.js(22KB,gz=6.9KB,homeInit=false), static/chunks/10212.a79b40fb23d6b622.js(21.6KB,gz=7.3KB,homeInit=false), static/chunks/13615-9013d4b4d3cdb389.js(3.6KB,gz=1.8KB,homeInit=true), static/chunks/8572-997264acbd69dccb.js(5.9KB,gz=2.1KB,homeInit=true), static/chunks/36112-66c228a773bcfdc7.js(7.3KB,gz=2.7KB,homeInit=true), static/chunks/29242-b7d7a5e521ce0c75.js(20.3KB,gz=7.6KB,homeInit=true), static/chunks/66698-fec99ff362d69317.js(21.9KB,gz=9.6KB,homeInit=true), static/chunks/10647-da9806a884803faf.js(40.2KB,gz=11.9KB,homeInit=true), static/chunks/58999-236095f1fdc1e4fa.js(10.6KB,gz=3KB,homeInit=false), static/chunks/9152.7d9e59651940562f.js(36.7KB,gz=15.5KB,homeInit=false), static/chunks/31022-1a93765af540d812.js(6KB,gz=2.9KB,homeInit=false), static/chunks/76174.adbeb56b0239d3dd.js(57.4KB,gz=24KB,homeInit=false), static/chunks/20238.499c9ab8d97cd468.js(97.8KB,gz=30.2KB,homeInit=false)
+  - components\search\spotlight-presentation.tsx -> @/components/ai/site-health-audit-modal: static/chunks/61541.42e8ce621aa14374.js(21.1KB,gz=7.1KB,homeInit=false)
+  - components\search\spotlight-presentation.tsx -> @/components/graph/knowledge-star-map-modal: static/chunks/34492.99897007689c16be.js(30.7KB,gz=9.1KB,homeInit=false)
+  - components\search\spotlight-presentation.tsx -> @/components/p2p/p2p-airdrop-modal: static/chunks/64783.7c7f989c821bc337.js(23KB,gz=8.5KB,homeInit=false)
+  - components\search\spotlight-presentation.tsx -> @/components/reader/site-archive-reader-modal: static/chunks/27048.8e7c95188adc3c82.js(31.8KB,gz=12.2KB,homeInit=false), static/chunks/10119.b9bc1087e918cd02.js(13.3KB,gz=5.1KB,homeInit=false)
+  - components\search\spotlight-presentation.tsx -> @/components/tools/geek-micro-tools: static/chunks/34905.cdcf66ae3b7dc4bb.js(19.3KB,gz=4.3KB,homeInit=false)
+  - components\shell-background.tsx -> @/components/offline-banner: static/chunks/63216.25f79a7c9f587daf.js(7.3KB,gz=3.3KB,homeInit=false)
+  - components\video-player-page.tsx -> @/components/video-offline-manager: static/chunks/4461.155a498ae3153b3f.js(8.8KB,gz=3.4KB,homeInit=false)
+
+## Runtime HTTP Budget / HTML & Flight
+  - BLOCKED: Environment blocks 127.0.0.1 loopback TCP (connect ETIMEDOUT 127.0.0.1:* even in-process), so html-budget.mjs --url=<local> and Playwright live HTTP screenshots cannot run in this sandbox.

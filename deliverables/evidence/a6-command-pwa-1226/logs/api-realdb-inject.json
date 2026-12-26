@@ -1,0 +1,229 @@
+{
+  "timestamp": "2026-12-26T04:42:05.752Z",
+  "mode": "fastify-app-inject (real 6671-site SQLite snapshot copy)",
+  "health": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "build": {
+        "sha": null,
+        "version": null
+      },
+      "mode": "lite",
+      "capabilities": {
+        "semantic": false,
+        "fts": true,
+        "llm": true,
+        "notes": [
+          "sqlite-vec 已加载，向量维度 512",
+          "FTS5 全文索引就绪（CJK 二元分词）",
+          "embedding 已被配置关闭，语义通道不可用"
+        ]
+      },
+      "db": {
+        "ok": true
+      },
+      "stats": {
+        "sites": 6671,
+        "categories": 257,
+        "tags": 2692,
+        "broken": 201,
+        "pending": 1,
+        "trashed": 89
+      },
+      "warnings": [],
+      "navSnapshot": {
+        "version": 3052327,
+        "triggersMissing": 0,
+        "cached": false,
+        "ttlMs": 30000
+      }
+    }
+  },
+  "scenes": {
+    "status": 200,
+    "bytes": 12353,
+    "ok": true,
+    "degraded": null,
+    "total": 24,
+    "nonEmptyCount": 24,
+    "sample": [
+      {
+        "id": "make-ppt",
+        "title": "做 PPT",
+        "siteCount": 12,
+        "stepCount": 3
+      },
+      {
+        "id": "edit-video",
+        "title": "做短视频",
+        "siteCount": 24,
+        "stepCount": 6
+      },
+      {
+        "id": "write-paper",
+        "title": "写论文",
+        "siteCount": 12,
+        "stepCount": 3
+      },
+      {
+        "id": "watch-drama",
+        "title": "追短剧",
+        "siteCount": 8,
+        "stepCount": 2
+      },
+      {
+        "id": "make-drama",
+        "title": "做短剧",
+        "siteCount": 24,
+        "stepCount": 6
+      },
+      {
+        "id": "make-manga-drama",
+        "title": "做 AI 漫剧",
+        "siteCount": 16,
+        "stepCount": 4
+      }
+    ]
+  },
+  "searchBaidu": {
+    "status": 200,
+    "bytes": 16910,
+    "hitCount": 10,
+    "parentsWithActions": [
+      {
+        "id": "nav-cbae192f7877",
+        "title": "百度搜索",
+        "url": "https://www.baidu.com",
+        "actionCount": 13,
+        "sampleActions": [
+          {
+            "id": "tieba-baidu-com",
+            "label": "百度贴吧",
+            "urlTemplate": "https://tieba.baidu.com/"
+          },
+          {
+            "id": "zhidao-baidu-com",
+            "label": "百度知道",
+            "urlTemplate": "https://zhidao.baidu.com/"
+          },
+          {
+            "id": "baike-baidu-com",
+            "label": "百度百科",
+            "urlTemplate": "https://baike.baidu.com/"
+          },
+          {
+            "id": "pan-baidu-com",
+            "label": "百度网盘",
+            "urlTemplate": "https://pan.baidu.com/"
+          },
+          {
+            "id": "map-baidu-com",
+            "label": "百度地图",
+            "urlTemplate": "https://map.baidu.com/"
+          },
+          {
+            "id": "fanyi-baidu-com",
+            "label": "百度翻译",
+            "urlTemplate": "https://fanyi.baidu.com/"
+          }
+        ]
+      }
+    ]
+  },
+  "searchGithub": {
+    "status": 200,
+    "bytes": 22705,
+    "hitCount": 10,
+    "parentsWithActions": [
+      {
+        "id": "ded3eb04-e888-40de-bef1-6b76e8fc8268",
+        "title": "GitHub",
+        "url": "https://github.com",
+        "actionCount": 2,
+        "sampleActions": [
+          {
+            "id": "search-repo",
+            "label": "搜开源库",
+            "urlTemplate": "https://github.com/search?q={q}&type=repositories"
+          },
+          {
+            "id": "trending",
+            "label": "Trending",
+            "urlTemplate": "https://github.com/trending"
+          }
+        ]
+      }
+    ]
+  },
+  "searchBaiduFanyi": {
+    "status": 200,
+    "hits": [
+      {
+        "id": "nav-d11f69acc4d3",
+        "title": "百度翻译",
+        "url": "https://fanyi.baidu.com/",
+        "actionCount": 0
+      },
+      {
+        "id": "b3379969-6864-4849-8f72-0aff0b3f738d",
+        "title": "百度网盘",
+        "url": "https://pan.baidu.com/",
+        "actionCount": 0
+      },
+      {
+        "id": "nav-0b0ccc442f6b",
+        "title": "必应翻译",
+        "url": "https://www.bing.com/translator",
+        "actionCount": 0
+      },
+      {
+        "id": "494010ad-0abb-4532-ae46-70b8f7315ce7",
+        "title": "Google 翻译",
+        "url": "https://translate.google.com/",
+        "actionCount": 0
+      },
+      {
+        "id": "d860991c-af9c-4590-bbbe-1b73c7352b5f",
+        "title": "百度百科",
+        "url": "https://baike.baidu.com/",
+        "actionCount": 0
+      }
+    ]
+  },
+  "searchFigma": {
+    "status": 200,
+    "hits": [
+      {
+        "id": "0d1ec6e9-b185-48eb-a550-fd71de138f7f",
+        "title": "Figma",
+        "url": "https://www.figma.com/",
+        "actionCount": 1
+      },
+      {
+        "id": "8ca282ee-0764-4cb9-9e05-71ceed490450",
+        "title": "Figma Community",
+        "url": "https://www.figma.com/community",
+        "actionCount": 0
+      },
+      {
+        "id": "4552750e-0916-4005-b0a4-f649f2dbf2c2",
+        "title": "Figma Blog",
+        "url": "https://www.figma.com/blog/",
+        "actionCount": 0
+      },
+      {
+        "id": "ccca1e75-17b8-469c-a0c9-3b93caa9a19f",
+        "title": "Figma REST API",
+        "url": "https://www.figma.com/developers/api",
+        "actionCount": 0
+      },
+      {
+        "id": "81bf49e3-66cd-4028-afe5-ca375b475bb6",
+        "title": "Figma 插件文档",
+        "url": "https://www.figma.com/plugin-docs/",
+        "actionCount": 0
+      }
+    ]
+  }
+}

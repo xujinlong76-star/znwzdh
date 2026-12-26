@@ -14,7 +14,7 @@
  *      无客户端全量导入 navigation.json、详情页最小接入点、无硬编码色板、图片直角、
  *      无裸 /site/${ 拼接、剪贴板走 copyText。
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -745,12 +745,57 @@ describe('A4 返修项：轻量 ref 工具拆包 + metrics.json 剔除 node 版�
     expect(lazy).not.toContain("from '@/lib/compare-desk'")
   })
 
-  it('docs/metrics.json 对齐 compare-desk-refs.ts 新文件计数且保留 Node 24 基线', () => {
+  it('docs/metrics.json 动态对齐 compare-desk-refs.ts 等源文件计数与页数且保留 Node 24 基线（禁硬编码）', () => {
+    const srcExt = new Set(['.ts', '.tsx', '.mjs', '.mts', '.js'])
+    const skipDirs = new Set([
+      'node_modules',
+      '.git',
+      '.next',
+      '.next-e2e',
+      'dist',
+      'coverage',
+      'deliverables',
+      'public',
+      'data',
+      'test',
+      'tests',
+      'e2e',
+    ])
+    const countSourceFiles = (dir: string): number => {
+      let count = 0
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (skipDirs.has(entry.name) || entry.name.startsWith('.next')) continue
+          count += countSourceFiles(resolve(dir, entry.name))
+        } else {
+          const dot = entry.name.lastIndexOf('.')
+          const ext = dot >= 0 ? entry.name.slice(dot) : ''
+          if (srcExt.has(ext) && !entry.name.endsWith('.d.ts')) count += 1
+        }
+      }
+      return count
+    }
+    const countPages = (dir: string): number => {
+      let count = 0
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (entry.name === 'node_modules' || entry.name === '.git' || entry.name.startsWith('.next')) continue
+          count += countPages(resolve(dir, entry.name))
+        } else if (entry.name === 'page.tsx') {
+          count += 1
+        }
+      }
+      return count
+    }
+    const expectedFiles = countSourceFiles(resolve(REPO_ROOT, 'apps/web-overlay/src'))
+    const expectedPages = countPages(resolve(REPO_ROOT, 'apps/web-overlay/src/app'))
     const metrics = JSON.parse(readFileSync(resolve(REPO_ROOT, 'docs/metrics.json'), 'utf8')) as {
       node?: string
+      pages?: number
       source?: Record<string, { files?: number; lines?: number }>
     }
     expect(metrics.node).toBe('v24.24.0')
-    expect(metrics.source?.['apps/web-overlay/src']?.files).toBe(1345)
+    expect(metrics.pages).toBe(expectedPages)
+    expect(metrics.source?.['apps/web-overlay/src']?.files).toBe(expectedFiles)
   })
 })

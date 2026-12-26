@@ -178,6 +178,8 @@ const CHECK_SCRIPTS = [
   ["check-audit-exceptions.mjs", "依赖审计例外到期：ghsa/reason/owner/expiresAt 齐全，过期判红，可 --emit-ignore"],
   ["check-governance.mjs", "治理门禁聚合器：把 plan-status / env-surface / audit-exceptions 三条单一事实源合成 verify 一步"],
   // ---- 以下 12 份为 2026-11-08 补齐（原清单固定 30 份，磁盘实物已有 42 份）----
+  ["check-csp-browser-route-guard.mjs", "零回环浏览器 CSP 响应头守卫：Playwright page.route 进程内下发 hash 档 CSP 头与测试 HTML，真实 Chromium 核验匹配脚本执行、未授权脚本被拦截触发 securitypolicyviolation、双视口无横向溢出"],
+  ["check-csp-microcache-inprocess.mjs", "零回环 CSP 微缓存 CI 守卫运行器：串联 vitest 进程内直调守卫、探针无网络自检与 CSP 双档位头契约校验，可选 --browser 真实浏览器拦截校验"],
   ["check-csp-headers.mjs", "CSP 双档位契约测试：隔离 env 档位加载同一份 next.config.js 的 headers()，断言默认档不下发、enforce 档下发的策略（不依赖 Docker）"],
   ["check-db-integrity.mjs", "数据库引用完整性 + 保留策略健康（只读）：扫 9 项孤儿引用（关联表指向不存在的 sites/categories），并检查 events/audit_logs/search_history/site_archives/health_checks 五张表的保留期积压，过期占比 >50% 且 >5000 行判红"],
   ["check-dead-modules.mjs", "死模块候选扫描棘轮：overlay 内 0 引用模块，仅「不在基线里的新候选」判红；BASELINE_NOTES 逐份登记 keep/delete 结论"],

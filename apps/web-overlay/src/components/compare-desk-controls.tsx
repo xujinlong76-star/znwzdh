@@ -21,8 +21,9 @@ import {
   COMPARE_DESK_MIN_SITES,
   buildCompareDeskHref,
   canonicalCompareSiteRef,
+  isDuplicateCompareRef,
   type CompareDeskSuggestion,
-} from '@/lib/compare-desk'
+} from '@/lib/compare-desk-refs'
 
 interface SearchHitPayload {
   site?: {
@@ -35,11 +36,15 @@ interface SearchHitPayload {
 
 export function CompareDeskControls({
   activeRefs,
+  activeIds = [],
+  activeSlugs = [],
   activeTitles,
   suggestions,
   validationMessage,
 }: {
   activeRefs: string[]
+  activeIds?: string[]
+  activeSlugs?: string[]
   activeTitles: Record<string, string>
   suggestions: CompareDeskSuggestion[]
   validationMessage: string | null
@@ -54,19 +59,25 @@ export function CompareDeskControls({
   const [copyStatus, setCopyStatus] = useState<'idle' | 'ok' | 'fail'>('idle')
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
 
-  const sharePath = buildCompareDeskHref(activeRefs, { allowPartial: true })
-  const canShareFull = activeRefs.length >= COMPARE_DESK_MIN_SITES && activeRefs.length <= COMPARE_DESK_MAX_SITES
+  const canShareFull =
+    activeRefs.length >= COMPARE_DESK_MIN_SITES && activeRefs.length <= COMPARE_DESK_MAX_SITES
+  const sharePath = canShareFull
+    ? buildCompareDeskHref(activeRefs)
+    : activeRefs.length === 1
+      ? buildCompareDeskHref(activeRefs, { allowPartial: true })
+      : '/compare/desk'
 
   const navigateRefs = (nextRefs: string[]) => {
-    const href = buildCompareDeskHref(nextRefs, { allowPartial: true })
+    const trimmed = nextRefs.slice(0, COMPARE_DESK_MAX_SITES)
+    const href = buildCompareDeskHref(trimmed, { allowPartial: true })
     router.push(href)
   }
 
-  const handleAddRef = (ref: string) => {
-    const trimmed = ref.trim()
+  const handleAddItem = (item: { ref: string; id?: string | null; slug?: string | null }) => {
+    const trimmed = item.ref.trim()
     if (!trimmed) return
-    if (activeRefs.includes(trimmed)) {
-      setActionAlert('该站点已在当前对比列表中。')
+    if (isDuplicateCompareRef(item, activeRefs, activeIds, activeSlugs)) {
+      setActionAlert('该站点已在当前对比列表中（含同一站点的 id/slug 别名）。')
       return
     }
     if (activeRefs.length >= COMPARE_DESK_MAX_SITES) {
@@ -78,8 +89,14 @@ export function CompareDeskControls({
   }
 
   const handleRemoveRef = (ref: string) => {
+    const remaining = activeRefs.filter((r) => r !== ref)
+    if (remaining.length > COMPARE_DESK_MAX_SITES) {
+      setActionAlert(`移除后仍有 ${remaining.length} 个站点，请继续移除至不超过 ${COMPARE_DESK_MAX_SITES} 个。`)
+      router.push(`/compare/desk?sites=${remaining.map(encodeURIComponent).join(',')}`)
+      return
+    }
     setActionAlert(null)
-    navigateRefs(activeRefs.filter((r) => r !== ref))
+    navigateRefs(remaining)
   }
 
   const handleCopyShareUrl = async () => {
@@ -96,7 +113,15 @@ export function CompareDeskControls({
   }
 
   const handleLoadFromTray = () => {
-    const refs = traySelection.map((entry) => entry.id).slice(0, COMPARE_DESK_MAX_SITES)
+    const seen = new Set<string>()
+    const refs: string[] = []
+    for (const entry of traySelection) {
+      const key = entry.id.trim().toLowerCase()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      refs.push(entry.id.trim())
+      if (refs.length >= COMPARE_DESK_MAX_SITES) break
+    }
     if (refs.length === 0) return
     setActionAlert(null)
     navigateRefs(refs)
@@ -270,13 +295,13 @@ export function CompareDeskControls({
           </p>
           <div className="flex flex-wrap gap-2">
             {displayList.map((item) => {
-              const already = activeRefs.includes(item.ref) || activeRefs.includes(item.id)
+              const already = isDuplicateCompareRef(item, activeRefs, activeIds, activeSlugs)
               return (
                 <button
                   key={item.id}
                   type="button"
                   disabled={already}
-                  onClick={() => handleAddRef(item.ref)}
+                  onClick={() => handleAddItem(item)}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/70 bg-background px-3 text-xs text-foreground hover:border-primary/40 hover:text-primary disabled:opacity-50 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden />

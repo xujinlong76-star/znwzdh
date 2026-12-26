@@ -5,7 +5,7 @@
  * 确保搜索/复制/托盘联动 JS 不进 /compare/desk 首屏 SSR 关键路径。
  */
 import dynamic from 'next/dynamic'
-import type { CompareDeskSuggestion } from '@/lib/compare-desk'
+import type { CompareDeskSuggestion } from '@/lib/compare-desk-refs'
 
 const CompareDeskControlsInner = dynamic(
   () => import('@/components/compare-desk-controls').then((m) => m.CompareDeskControls),
@@ -21,11 +21,15 @@ const CompareDeskControlsInner = dynamic(
 
 export function CompareDeskControlsLazy({
   activeRefs,
+  activeIds = [],
+  activeSlugs = [],
   activeTitles,
   suggestions,
   validationMessage,
 }: {
   activeRefs: string[]
+  activeIds?: string[]
+  activeSlugs?: string[]
   activeTitles: Record<string, string>
   suggestions: CompareDeskSuggestion[]
   validationMessage: string | null
@@ -33,6 +37,8 @@ export function CompareDeskControlsLazy({
   return (
     <CompareDeskControlsInner
       activeRefs={activeRefs}
+      activeIds={activeIds}
+      activeSlugs={activeSlugs}
       activeTitles={activeTitles}
       suggestions={suggestions}
       validationMessage={validationMessage}

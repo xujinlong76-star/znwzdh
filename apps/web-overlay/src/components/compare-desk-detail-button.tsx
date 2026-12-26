@@ -13,7 +13,7 @@ import { useCompareSelection } from '@/components/compare-tray'
 import {
   buildCompareDeskHref,
   canonicalCompareSiteRef,
-} from '@/lib/compare-desk'
+} from '@/lib/compare-desk-refs'
 
 export function CompareDeskDetailButton({
   siteId,

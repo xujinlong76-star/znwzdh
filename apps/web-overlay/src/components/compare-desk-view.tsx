@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import {
   COMPARE_DESK_DIMENSIONS,
   COMPARE_DESK_NO_EVIDENCE,
+  type CompareDeskDedupedRef,
   type CompareDeskMatrix,
   type CompareDeskSite,
   type CompareEvidenceCell,
@@ -43,6 +44,13 @@ function statusBadge(cell: CompareEvidenceCell): { label: string; className: str
   return null
 }
 
+function formatTimestampLabel(cell: CompareEvidenceCell): string {
+  if (!cell.updatedAt) return '暂无时间'
+  if (cell.timestampKind === 'verified') return `核验于 ${cell.updatedAt}`
+  if (cell.timestampKind === 'checked') return `巡检于 ${cell.updatedAt}`
+  return `记录更新于 ${cell.updatedAt}（非独立核验）`
+}
+
 function EvidenceCellView({ cell }: { cell: CompareEvidenceCell }) {
   const badge = statusBadge(cell)
   return (
@@ -64,11 +72,16 @@ function EvidenceCellView({ cell }: { cell: CompareEvidenceCell }) {
       </div>
       <div className="text-[11px] leading-relaxed text-muted-foreground break-words">
         {cell.value === COMPARE_DESK_NO_EVIDENCE
-          ? '站内暂无真实字段，不推测不打分'
+          ? (
+            <>
+              <span>来源：{cell.source}</span>
+              <span> · 站内暂无真实字段，不推测不打分</span>
+            </>
+          )
           : (
             <>
               <span>来源：{cell.source}</span>
-              {cell.updatedAt ? <span> · 更新于 {cell.updatedAt}</span> : <span> · 暂无更新时间</span>}
+              <span> · {formatTimestampLabel(cell)}</span>
             </>
           )}
       </div>
@@ -100,7 +113,7 @@ function SiteColumnHeader({ site }: { site: CompareDeskSite }) {
           </Link>
           <p className="text-[11px] text-muted-foreground truncate">
             {site.categoryTitle ?? '未分类'}
-            {site.dataSource === 'navigation-seed' ? ' · 种子快照' : ''}
+            {site.dataSource === 'navigation-seed' ? ' · 种子快照（未实时核验）' : ''}
           </p>
         </div>
       </div>
@@ -197,16 +210,55 @@ function BrokenAlternativesBanner({ site }: { site: CompareDeskSite }) {
 export function CompareDeskView({
   matrix,
   missingRefs,
+  truncatedRefs = [],
+  dedupedRefs = [],
+  hubDegraded = false,
 }: {
   matrix: CompareDeskMatrix
   missingRefs: string[]
+  truncatedRefs?: string[]
+  dedupedRefs?: CompareDeskDedupedRef[]
+  hubDegraded?: boolean
 }) {
   const brokenSites = matrix.sites.filter((s) => s.brokenNotice.isBroken)
+  const hasSeedSite = hubDegraded || matrix.sites.some((s) => s.dataSource === 'navigation-seed')
   const colCount = matrix.sites.length
 
   return (
     <div className="space-y-5 min-w-0">
-      {missingRefs.length > 0 && (
+      {truncatedRefs.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/15 px-4 py-3 text-xs leading-relaxed text-destructive-text break-words space-y-1"
+        >
+          <p className="font-semibold">已拒绝渲染对比表：请求站点数超过 4 站上限</p>
+          <p>
+            超出上限的站点引用：{truncatedRefs.join('、')}。请在上方移除多余站点，仅保留 2–4 个站点后再对比（不静默截断）。
+          </p>
+        </div>
+      )}
+
+      {dedupedRefs.length > 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-primary/40 bg-primary/5 px-4 py-3 text-xs leading-relaxed text-foreground break-words"
+        >
+          已合并指向同一站点的重复引用：
+          {dedupedRefs.map((d) => `「${d.ref}」→「${d.canonicalRef}」（${d.title}）`).join('、')}。
+        </div>
+      )}
+
+      {hasSeedSite && truncatedRefs.length === 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-pinned/30 bg-pinned/10 px-4 py-3 text-xs leading-relaxed text-pinned-foreground break-words"
+        >
+          降级提示：中枢接口暂不可达或未同步，部分站点/建议已回退本地 navigation.json 种子快照。
+          种子不含实时 status/health 与独立核验字段，暂无法据此判定站点当前是否失效。
+        </div>
+      )}
+
+      {missingRefs.length > 0 && truncatedRefs.length === 0 && (
         <div
           role="status"
           className="rounded-xl border border-pinned/30 bg-pinned/10 px-4 py-3 text-xs text-pinned-foreground break-words"
@@ -215,7 +267,7 @@ export function CompareDeskView({
         </div>
       )}
 
-      {brokenSites.length > 0 && (
+      {brokenSites.length > 0 && truncatedRefs.length === 0 && (
         <div className="space-y-3">
           {brokenSites.map((site) => (
             <BrokenAlternativesBanner key={site.id} site={site} />
@@ -223,7 +275,7 @@ export function CompareDeskView({
         </div>
       )}
 
-      {colCount >= 2 && (
+      {truncatedRefs.length === 0 && colCount >= 2 && (
         <>
           {/* 桌面端（lg+）：定宽并排对照表，零横向溢出 */}
           <div className="hidden lg:block rounded-xl border border-border/70 bg-card overflow-hidden">

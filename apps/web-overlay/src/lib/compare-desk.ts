@@ -23,11 +23,35 @@ import {
   isDeadLinkHealth,
 } from '@/lib/dead-link'
 import { siteDetailPath } from '@/lib/seo/site-url'
+import {
+  COMPARE_DESK_MAX_SITES,
+  COMPARE_DESK_MIN_SITES,
+  COMPARE_DESK_QUERY_PARAM,
+  buildCompareDeskHref,
+  canonicalCompareSiteRef,
+  isDuplicateCompareRef,
+  parseCompareDeskRefs,
+  resolveCompareDeskQuery,
+  validateCompareDeskRefs,
+  type CompareDeskSuggestion,
+  type CompareDeskValidation,
+} from './compare-desk-refs'
 
-export const COMPARE_DESK_MIN_SITES = 2
-export const COMPARE_DESK_MAX_SITES = 4
+export {
+  COMPARE_DESK_MAX_SITES,
+  COMPARE_DESK_MIN_SITES,
+  COMPARE_DESK_QUERY_PARAM,
+  buildCompareDeskHref,
+  canonicalCompareSiteRef,
+  isDuplicateCompareRef,
+  parseCompareDeskRefs,
+  resolveCompareDeskQuery,
+  validateCompareDeskRefs,
+  type CompareDeskSuggestion,
+  type CompareDeskValidation,
+}
+
 export const COMPARE_DESK_NO_EVIDENCE = '暂无证据'
-export const COMPARE_DESK_QUERY_PARAM = 'sites'
 
 /**
  * 站内既有 ECOSYSTEM_MAP 直达子站种子计数（按去 www 主机名索引）。
@@ -62,6 +86,7 @@ export const COMPARE_DESK_DIMENSIONS = [
 export type CompareDeskDimensionKey = (typeof COMPARE_DESK_DIMENSIONS)[number]['key']
 
 export type CompareEvidenceStatus = 'verified' | 'missing' | 'broken' | 'caution'
+export type CompareEvidenceTimestampKind = 'verified' | 'checked' | 'record' | null
 
 export interface CompareEvidenceCell {
   key: CompareDeskDimensionKey
@@ -71,8 +96,22 @@ export interface CompareEvidenceCell {
   source: string
   /** YYYY-MM-DD（Asia/Shanghai）或 null；无真实时间戳时恒为 null */
   updatedAt: string | null
+  /** 时间归属：verified=官网核验 / checked=健康巡检 / record=站点记录更新时间（非独立核验） */
+  timestampKind: CompareEvidenceTimestampKind
   stale?: boolean
   note?: string
+}
+
+export type CompareDeskInputSite = Omit<HubSite, 'status'> & {
+  status?: HubSite['status']
+}
+
+export type CompareDeskFallbackReason = 'hub-unreachable' | 'not-found-in-hub' | null
+
+export interface CompareDeskDedupedRef {
+  ref: string
+  canonicalRef: string
+  title: string
 }
 
 export interface CompareDeskAlternative {
@@ -97,13 +136,16 @@ export interface CompareDeskBrokenNotice {
 }
 
 export interface CompareDeskRawSite {
-  site: HubSite
+  site: CompareDeskInputSite
   decision: SiteDecision | null
   relations: HubSiteRelation[]
-  similarSites: HubSite[]
-  categorySites: HubSite[]
+  similarSites: CompareDeskInputSite[]
+  categorySites: CompareDeskInputSite[]
   categoryTitle?: string | null
   dataSource: 'hub' | 'navigation-seed'
+  /** false 表示数据源不含真实 status（如 navigation.json 种子），绝不伪造 active */
+  statusKnown?: boolean
+  hubFallbackReason?: CompareDeskFallbackReason
 }
 
 export interface CompareDeskSite {
@@ -116,6 +158,8 @@ export interface CompareDeskSite {
   detailPath: string
   categoryTitle: string | null
   dataSource: 'hub' | 'navigation-seed'
+  statusKnown: boolean
+  hubFallbackReason: CompareDeskFallbackReason
   cells: Record<CompareDeskDimensionKey, CompareEvidenceCell>
   brokenNotice: CompareDeskBrokenNotice
 }
@@ -125,21 +169,7 @@ export interface CompareDeskMatrix {
   diffByDimension: Record<CompareDeskDimensionKey, boolean>
 }
 
-export interface CompareDeskSuggestion {
-  ref: string
-  id: string
-  slug: string | null
-  title: string
-  url: string
-  categoryTitle: string | null
-}
-
-export type CompareDeskValidation =
-  | { ok: true; refs: string[] }
-  | { ok: false; reason: 'too_few' | 'too_many'; refs: string[]; message: string }
-
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const MAX_REF_LENGTH = 200
 const MAX_ALTERNATIVES_SHOWN = 4
 const SHANGHAI_DAY_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai',
@@ -152,90 +182,6 @@ const LANGUAGE_LABELS: Readonly<Record<string, string>> = {
   zh: '中文友好',
   multilingual: '多国语言',
   en: '主要英文',
-}
-
-function hasControlChar(value: string): boolean {
-  for (let i = 0; i < value.length; i++) {
-    const code = value.charCodeAt(i)
-    if (code <= 0x1f || code === 0x7f) return true
-  }
-  return false
-}
-
-/** 逗号分隔的站点 id/slug 列表归一化：trim、过滤空值/控制字符/超长串、按原序去重。 */
-export function parseCompareDeskRefs(raw: string | null | undefined): string[] {
-  if (!raw) return []
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const part of raw.split(',')) {
-    const token = part.trim()
-    if (!token || token.length > MAX_REF_LENGTH || hasControlChar(token)) continue
-    if (seen.has(token)) continue
-    seen.add(token)
-    out.push(token)
-  }
-  return out
-}
-
-/** 从路由 searchParams 解析对比目标：优先 sites，缺失时兼容旧 siteIds 参数。 */
-export function resolveCompareDeskQuery(
-  params: Record<string, string | string[] | undefined>,
-): string[] {
-  const firstValue = (raw: string | string[] | undefined): string | null => {
-    if (typeof raw === 'string') return raw
-    if (Array.isArray(raw)) return raw.join(',')
-    return null
-  }
-  const primary = firstValue(params[COMPARE_DESK_QUERY_PARAM])
-  if (primary && primary.trim()) return parseCompareDeskRefs(primary)
-  const legacy = firstValue(params.siteIds)
-  return parseCompareDeskRefs(legacy)
-}
-
-/** 2–4 站数量校验：去重后再判上下限。 */
-export function validateCompareDeskRefs(refs: readonly string[]): CompareDeskValidation {
-  const normalized = parseCompareDeskRefs(refs.join(','))
-  if (normalized.length < COMPARE_DESK_MIN_SITES) {
-    return {
-      ok: false,
-      reason: 'too_few',
-      refs: normalized,
-      message: `请选择 ${COMPARE_DESK_MIN_SITES}–${COMPARE_DESK_MAX_SITES} 个站点进行对比（当前已选 ${normalized.length} 个）。`,
-    }
-  }
-  if (normalized.length > COMPARE_DESK_MAX_SITES) {
-    return {
-      ok: false,
-      reason: 'too_many',
-      refs: normalized,
-      message: `一次最多对比 ${COMPARE_DESK_MAX_SITES} 个站点，请先移除多余站点。`,
-    }
-  }
-  return { ok: true, refs: normalized }
-}
-
-/** 规范分享引用：有 slug 用 slug，缺失或空白退回 id。 */
-export function canonicalCompareSiteRef(site: { id: string; slug?: string | null }): string {
-  const slug = typeof site.slug === 'string' ? site.slug.trim() : ''
-  return slug || site.id.trim()
-}
-
-/** 构造可分享 SSR URL（逐项 encodeURIComponent）；allowPartial 仅放行 1 站预填。 */
-export function buildCompareDeskHref(
-  refs: readonly string[],
-  options?: { allowPartial?: boolean },
-): string {
-  const normalized = parseCompareDeskRefs(refs.join(','))
-  if (normalized.length > COMPARE_DESK_MAX_SITES) {
-    throw new Error(`一次最多对比 ${COMPARE_DESK_MAX_SITES} 个站点，请先移除多余站点。`)
-  }
-  if (options?.allowPartial) {
-    if (normalized.length === 0) return '/compare/desk'
-  } else {
-    const validated = validateCompareDeskRefs(normalized)
-    if (!validated.ok) throw new Error(validated.message)
-  }
-  return `/compare/desk?${COMPARE_DESK_QUERY_PARAM}=${normalized.map(encodeURIComponent).join(',')}`
 }
 
 /** 证据日期格式化：仅接受合法历史/当天时间戳或真实 YYYY-MM-DD；缺失/未来/非法返回 null。 */
@@ -270,19 +216,24 @@ function rootSiteHost(rawUrl: string): string {
   }
 }
 
-function missingCell(key: CompareDeskDimensionKey, label: string, note?: string): CompareEvidenceCell {
+function missingCell(
+  key: CompareDeskDimensionKey,
+  label: string,
+  options?: { source?: string; note?: string },
+): CompareEvidenceCell {
   return {
     key,
     label,
     status: 'missing',
     value: COMPARE_DESK_NO_EVIDENCE,
-    source: '站内暂无记录',
+    source: options?.source ?? '站内暂无记录',
     updatedAt: null,
-    ...(note ? { note } : {}),
+    timestampKind: null,
+    ...(options?.note ? { note: options.note } : {}),
   }
 }
 
-function effectiveHealth(site: HubSite, decision: SiteDecision | null): SiteHealthInput | undefined {
+function effectiveHealth(site: CompareDeskInputSite, decision: SiteDecision | null): SiteHealthInput | undefined {
   const sHealth = site.health
   const dHealth = decision?.health
   const sAt = typeof sHealth?.lastCheckedAt === 'number' ? sHealth.lastCheckedAt : 0
@@ -318,88 +269,101 @@ function formatStartingPriceFact(value: unknown): string | null {
 }
 
 function buildFreeQuotaCell(
-  site: HubSite,
+  site: CompareDeskInputSite,
   decision: SiteDecision | null,
   nowMs: number,
 ): CompareEvidenceCell {
   const freeFact = findVerifiedFact(decision, 'freeQuota')
   if (freeFact && typeof freeFact.value === 'string' && freeFact.value.trim()) {
+    const updatedAt = formatEvidenceDate(freeFact.verifiedAt, nowMs)
     return {
       key: 'freeQuota',
       label: '免费口径',
       status: freeFact.stale ? 'caution' : 'verified',
       value: freeFact.value.trim(),
       source: '官网核验（tool-facts）',
-      updatedAt: formatEvidenceDate(freeFact.verifiedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? 'verified' : null,
       ...(freeFact.stale ? { stale: true, note: '核验记录已超周期，请以官网最新说明为准' } : {}),
     }
   }
   const priceFact = findVerifiedFact(decision, 'startingPrice')
   const priceText = priceFact ? formatStartingPriceFact(priceFact.value) : null
   if (priceFact && priceText) {
+    const updatedAt = formatEvidenceDate(priceFact.verifiedAt, nowMs)
     return {
       key: 'freeQuota',
       label: '免费口径',
       status: priceFact.stale ? 'caution' : 'verified',
       value: priceText,
       source: '官网核验（tool-facts）',
-      updatedAt: formatEvidenceDate(priceFact.verifiedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? 'verified' : null,
       ...(priceFact.stale ? { stale: true, note: '核验记录已超周期，请以官网最新说明为准' } : {}),
     }
   }
   const facetPricing = (site.facets?.pricing ?? []).map((v) => v.trim().toLowerCase()).find(Boolean)
   if (facetPricing && Object.hasOwn(PRICING_LABELS, facetPricing)) {
+    const updatedAt = formatEvidenceDate(site.updatedAt, nowMs)
     return {
       key: 'freeQuota',
       label: '免费口径',
       status: 'verified',
       value: PRICING_LABELS[facetPricing]!,
       source: '站点分面',
-      updatedAt: formatEvidenceDate(site.updatedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? 'record' : null,
     }
   }
   if (decision?.pricing && decision.pricing.value !== 'unknown' && decision.pricing.label.trim()) {
+    const verifiedDate = formatEvidenceDate(decision.pricing.verifiedAt, nowMs)
+    const recordDate = verifiedDate ? null : formatEvidenceDate(site.updatedAt, nowMs)
     return {
       key: 'freeQuota',
       label: '免费口径',
       status: 'verified',
       value: decision.pricing.label.trim(),
       source: '站点分面',
-      updatedAt: formatEvidenceDate(decision.pricing.verifiedAt ?? site.updatedAt, nowMs),
+      updatedAt: verifiedDate ?? recordDate,
+      timestampKind: verifiedDate ? 'verified' : recordDate ? 'record' : null,
     }
   }
   return missingCell('freeQuota', '免费口径')
 }
 
-function buildRegistrationCell(site: HubSite, nowMs: number): CompareEvidenceCell {
+function buildRegistrationCell(site: CompareDeskInputSite, nowMs: number): CompareEvidenceCell {
   const features = (site.facets?.feature ?? []).map((v) => v.trim().toLowerCase())
   if (features.includes('no_login')) {
+    const updatedAt = formatEvidenceDate(site.updatedAt, nowMs)
     return {
       key: 'registration',
       label: '注册',
       status: 'verified',
       value: '免注册',
       source: '站点分面',
-      updatedAt: formatEvidenceDate(site.updatedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? 'record' : null,
     }
   }
   return missingCell('registration', '注册')
 }
 
 function buildChineseSupportCell(
-  site: HubSite,
+  site: CompareDeskInputSite,
   decision: SiteDecision | null,
   nowMs: number,
 ): CompareEvidenceCell {
   const fact = findVerifiedFact(decision, 'chineseSupport')
   if (fact && typeof fact.value === 'string' && fact.value.trim()) {
+    const updatedAt = formatEvidenceDate(fact.verifiedAt, nowMs)
     return {
       key: 'chineseSupport',
       label: '中文',
       status: fact.stale ? 'caution' : 'verified',
       value: fact.value.trim(),
       source: '官网核验（tool-facts）',
-      updatedAt: formatEvidenceDate(fact.verifiedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? 'verified' : null,
       ...(fact.stale ? { stale: true, note: '核验记录已超周期，请以官网最新说明为准' } : {}),
     }
   }
@@ -408,23 +372,26 @@ function buildChineseSupportCell(
     .filter((v) => Object.hasOwn(LANGUAGE_LABELS, v))
   if (langs.length > 0) {
     const labels = [...new Set(langs.map((v) => LANGUAGE_LABELS[v]!))]
+    const updatedAt = formatEvidenceDate(site.updatedAt, nowMs)
     return {
       key: 'chineseSupport',
       label: '中文',
       status: 'verified',
       value: labels.join('、'),
       source: '站点分面',
-      updatedAt: formatEvidenceDate(site.updatedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? 'record' : null,
     }
   }
   return missingCell('chineseSupport', '中文')
 }
 
 function buildAvailabilityCell(
-  site: HubSite,
+  raw: CompareDeskRawSite,
   health: SiteHealthInput | undefined,
   nowMs: number,
 ): CompareEvidenceCell {
+  const { site } = raw
   const healthState = siteHealthState(health)
   if (site.status === 'broken') {
     const checked = health?.lastCheckedAt
@@ -432,16 +399,24 @@ function buildAvailabilityCell(
       typeof health?.httpStatus === 'number' && health.httpStatus > 0
         ? `已失效（HTTP ${health.httpStatus}）`
         : '已失效'
+    const updatedAt = formatEvidenceDate(checked ?? site.updatedAt, nowMs)
     return {
       key: 'availability',
       label: '存活',
       status: 'broken',
       value: statusText,
       source: checked ? '健康巡检' : '站点状态',
-      updatedAt: formatEvidenceDate(checked ?? site.updatedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? (checked ? 'checked' : 'record') : null,
     }
   }
   if (!healthState) {
+    if (raw.dataSource === 'navigation-seed') {
+      return missingCell('availability', '存活', {
+        source: '种子快照（无实时存活数据）',
+        note: '中枢不可达或未同步，已回退本地导航种子，无法判定当前是否失效',
+      })
+    }
     return missingCell('availability', '存活')
   }
   const updatedAt = formatEvidenceDate(health?.lastCheckedAt, nowMs)
@@ -457,6 +432,7 @@ function buildAvailabilityCell(
       value: codeText,
       source: '健康巡检',
       updatedAt,
+      timestampKind: updatedAt ? 'checked' : null,
     }
   }
   if (healthState.state === 'accessible') {
@@ -471,6 +447,7 @@ function buildAvailabilityCell(
       value: `${healthState.label}${latency}`,
       source: '健康巡检',
       updatedAt,
+      timestampKind: updatedAt ? 'checked' : null,
     }
   }
   return {
@@ -480,22 +457,25 @@ function buildAvailabilityCell(
     value: healthState.label,
     source: '健康巡检',
     updatedAt,
+    timestampKind: updatedAt ? 'checked' : null,
     ...(healthState.state === 'suspect-bot'
       ? { note: '目标站拒绝自动访问（反爬/限流），不等于站点失效' }
       : {}),
   }
 }
 
-function buildSubLinksCell(site: HubSite, nowMs: number): CompareEvidenceCell {
+function buildSubLinksCell(site: CompareDeskInputSite, nowMs: number): CompareEvidenceCell {
   const direct = directSubLinks(site.actions)
   if (direct.length > 0) {
+    const updatedAt = formatEvidenceDate(site.updatedAt, nowMs)
     return {
       key: 'subLinksCount',
       label: '子站数',
       status: 'verified',
       value: `${direct.length} 个直达子站`,
       source: '站点子站入口',
-      updatedAt: formatEvidenceDate(site.updatedAt, nowMs),
+      updatedAt,
+      timestampKind: updatedAt ? 'record' : null,
     }
   }
   const host = rootSiteHost(site.url)
@@ -508,6 +488,7 @@ function buildSubLinksCell(site: HubSite, nowMs: number): CompareEvidenceCell {
       value: `${count} 个子站种子`,
       source: '子站种子清单',
       updatedAt: null,
+      timestampKind: null,
       note: '按域名匹配站内 ECOSYSTEM_MAP 子站种子（待与实时数据复核）',
     }
   }
@@ -552,7 +533,7 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
     if (out.length >= MAX_ALTERNATIVES_SHOWN) return out
   }
 
-  const pushSiteList = (list: readonly HubSite[], matchSource: '同分类推荐' | '共享标签推荐') => {
+  const pushSiteList = (list: readonly CompareDeskInputSite[], matchSource: '同分类推荐' | '共享标签推荐') => {
     for (const candidate of list) {
       if (!candidate?.id || seen.has(candidate.id)) continue
       if (isCandidateBrokenOrHidden(candidate)) continue
@@ -563,8 +544,8 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
         url: candidate.url,
         detailPath: siteDetailPath({ id: candidate.id, slug: candidate.slug }),
         matchSource,
-        note: null,
-        reachabilityVerified: hasUsableCarryoverTarget([candidate], nowMs),
+        note: candidate.status ? null : '种子快照候选，未实时核验存活',
+        reachabilityVerified: candidate.status === 'active' && hasUsableCarryoverTarget([candidate], nowMs),
       })
       if (out.length >= MAX_ALTERNATIVES_SHOWN) return true
     }
@@ -577,7 +558,7 @@ function collectAlternatives(raw: CompareDeskRawSite, nowMs: number): CompareDes
 }
 
 function buildAlternativesCell(
-  site: HubSite,
+  site: CompareDeskInputSite,
   alternatives: readonly CompareDeskAlternative[],
   nowMs: number,
 ): CompareEvidenceCell {
@@ -585,18 +566,20 @@ function buildAlternativesCell(
   const sources = [...new Set(alternatives.map((a) => a.matchSource))]
   const shown = alternatives.slice(0, 3).map((a) => a.title).join('、')
   const suffix = alternatives.length > 3 ? ` 等 ${alternatives.length} 个` : ''
+  const updatedAt = formatEvidenceDate(site.updatedAt, nowMs)
   return {
     key: 'alternatives',
     label: '平替',
     status: 'verified',
     value: `${shown}${suffix}`,
     source: sources.join(' / '),
-    updatedAt: formatEvidenceDate(site.updatedAt, nowMs),
+    updatedAt,
+    timestampKind: updatedAt ? 'record' : null,
   }
 }
 
 function buildBrokenNotice(
-  site: HubSite,
+  site: CompareDeskInputSite,
   health: SiteHealthInput | undefined,
   alternatives: readonly CompareDeskAlternative[],
 ): CompareDeskBrokenNotice {
@@ -657,6 +640,7 @@ export function buildCompareDeskSite(raw: CompareDeskRawSite, nowMs: number = Da
   const health = effectiveHealth(raw.site, raw.decision)
   const alternatives = collectAlternatives(raw, nowMs)
   const slug = typeof raw.site.slug === 'string' && raw.site.slug.trim() ? raw.site.slug.trim() : null
+  const statusKnown = raw.statusKnown ?? raw.dataSource === 'hub'
   return {
     id: raw.site.id,
     slug,
@@ -667,11 +651,13 @@ export function buildCompareDeskSite(raw: CompareDeskRawSite, nowMs: number = Da
     detailPath: siteDetailPath({ id: raw.site.id, slug }),
     categoryTitle: raw.categoryTitle ?? null,
     dataSource: raw.dataSource,
+    statusKnown,
+    hubFallbackReason: raw.hubFallbackReason ?? null,
     cells: {
       freeQuota: buildFreeQuotaCell(raw.site, raw.decision, nowMs),
       registration: buildRegistrationCell(raw.site, nowMs),
       chineseSupport: buildChineseSupportCell(raw.site, raw.decision, nowMs),
-      availability: buildAvailabilityCell(raw.site, health, nowMs),
+      availability: buildAvailabilityCell(raw, health, nowMs),
       subLinksCount: buildSubLinksCell(raw.site, nowMs),
       alternatives: buildAlternativesCell(raw.site, alternatives, nowMs),
     },

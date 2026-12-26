@@ -547,3 +547,195 @@ describe('A4 路由 SSR、懒加载、详情最小接入与红线守卫', () => 
     expect(detail).toContain('<CompareDeskDetailButton')
   })
 })
+
+describe('A4 返修项：>4 明确拒绝、同站 slug+id 去重与 controls 判重', () => {
+  it('page.tsx 超过 4 站明确拒绝渲染截断表并点名超限站点（不静默 slice）', () => {
+    const page = stripComments(overlaySource('src/app/compare/desk/page.tsx'))
+    const view = stripComments(overlaySource('src/components/compare-desk-view.tsx'))
+    expect(page).toContain('too_many')
+    expect(page).toContain('truncatedRefs')
+    expect(page).not.toContain('rawRefs.slice(0, COMPARE_DESK_MAX_SITES)')
+    expect(view).toContain('truncatedRefs')
+    expect(view).toContain('已拒绝')
+  })
+
+  it('slug+id 同站去重记录 dedupedRefs，loader 与 controls 不误报未找到/不重复加入', async () => {
+    const refsMod = await import('../src/lib/compare-desk-refs')
+    expect(
+      refsMod.isDuplicateCompareRef(
+        { ref: 'cursor', id: 'uuid-cursor', slug: 'cursor' },
+        ['uuid-cursor'],
+        ['uuid-cursor'],
+        ['cursor'],
+      ),
+    ).toBe(true)
+    expect(
+      refsMod.isDuplicateCompareRef(
+        { ref: 'CURSOR', id: 'uuid-cursor', slug: 'cursor' },
+        ['other'],
+        ['other-id'],
+        ['cursor'],
+      ),
+    ).toBe(true)
+    expect(
+      refsMod.isDuplicateCompareRef(
+        { ref: 'claude', id: 'uuid-claude', slug: 'claude' },
+        ['cursor'],
+        ['uuid-cursor'],
+        ['cursor'],
+      ),
+    ).toBe(false)
+
+    const loader = stripComments(overlaySource('src/lib/server/compare-desk-loader.ts'))
+    expect(loader).toContain('dedupedRefs')
+    const page = stripComments(overlaySource('src/app/compare/desk/page.tsx'))
+    expect(page).toContain('dedupedRefs')
+    expect(page).toContain('同一站点')
+    const controls = stripComments(overlaySource('src/components/compare-desk-controls.tsx'))
+    expect(controls).toContain('isDuplicateCompareRef')
+  })
+})
+
+describe('A4 返修项：证据时间归属、种子回退降级与不伪造 status active', () => {
+  it('6 维证据区分 timestampKind：核验于 / 巡检于 / 记录更新于（不混称更新于）', () => {
+    const item = buildCompareDeskSite(
+      bareSite({
+        site: {
+          id: 'ts-check',
+          slug: 'ts-check',
+          title: '时间归属站',
+          url: 'https://ts-check.example',
+          tags: [],
+          categoryId: 'cat-1',
+          status: 'active',
+          facets: { feature: ['no_login'], language: ['zh'] },
+          health: { ok: true, httpStatus: 200, latencyMs: 180, lastCheckedAt: RECENT_CHECK_MS },
+          updatedAt: UPDATED_MS,
+        },
+        decision: {
+          pricing: { value: 'free', label: '完全免费', verifiedAt: UPDATED_MS },
+          categoryRank: null,
+          favoritesCount: 0,
+          health: {
+            ok: true,
+            httpStatus: 200,
+            latencyMs: 180,
+            lastCheckedAt: RECENT_CHECK_MS,
+            checks: 2,
+            okRate: 1,
+            trend: 'stable',
+          },
+          screenshotKey: null,
+          visitCount: 0,
+          toolFacts: {
+            level: 'basic',
+            fields: [
+              {
+                field: 'freeQuota',
+                status: 'verified',
+                value: '免费版每日 20 次',
+                verifiedAt: '2026-12-20',
+                sourceUrl: 'https://ts-check.example/pricing',
+                note: null,
+                stale: false,
+              },
+            ],
+          },
+        },
+      }),
+      NOW_MS,
+    )
+    expect(item.cells.freeQuota.timestampKind).toBe('verified')
+    expect(item.cells.availability.timestampKind).toBe('checked')
+    expect(item.cells.registration.timestampKind).toBe('record')
+    expect(item.cells.chineseSupport.timestampKind).toBe('record')
+
+    const view = stripComments(overlaySource('src/components/compare-desk-view.tsx'))
+    expect(view).toContain('核验于')
+    expect(view).toContain('巡检于')
+    expect(view).toContain('记录更新于')
+  })
+
+  it('种子回退不伪造 status: active，明确标注降级且无实时存活时输出暂无证据', () => {
+    const loader = stripComments(overlaySource('src/lib/server/compare-desk-loader.ts'))
+    expect(loader).not.toContain("status: 'active',")
+    expect(loader).toContain('hubGetProbe')
+    expect(loader).toContain('hubDegraded')
+    expect(loader).toContain('statusKnown: false')
+
+    const seedItem = buildCompareDeskSite(
+      bareSite({
+        dataSource: 'navigation-seed',
+        statusKnown: false,
+        hubFallbackReason: 'hub-unreachable',
+        site: {
+          id: 'seed-1',
+          title: '种子站',
+          url: 'https://seed-1.example',
+          tags: ['AI'],
+          categoryId: 'cat-ai',
+          status: 'active',
+        },
+      }),
+      NOW_MS,
+    )
+    expect(seedItem.statusKnown).toBe(false)
+    expect(seedItem.cells.availability.value).toBe(COMPARE_DESK_NO_EVIDENCE)
+    expect(seedItem.cells.availability.source).toContain('种子快照')
+    expect(seedItem.cells.availability.note).toContain('无法判定')
+
+    const view = stripComments(overlaySource('src/components/compare-desk-view.tsx'))
+    expect(view).toContain('种子快照')
+    expect(view).toContain('hubDegraded')
+  })
+
+  it('种子回退下未标注 status 的候选仍可供失效站作平替并注明未实时核验', () => {
+    const item = buildCompareDeskSite(
+      bareSite({
+        site: {
+          id: 'broken-with-seed-alt',
+          title: '失效站',
+          url: 'https://broken-seed.example',
+          tags: ['AI'],
+          categoryId: 'cat-ai',
+          status: 'broken',
+        },
+        categorySites: [
+          {
+            id: 'seed-alt',
+            title: '种子同分类平替',
+            url: 'https://seed-alt.example',
+            tags: ['AI'],
+            categoryId: 'cat-ai',
+            status: 'active',
+          },
+        ],
+      }),
+      NOW_MS,
+    )
+    expect(item.brokenNotice.isBroken).toBe(true)
+    expect(item.brokenNotice.alternatives.map((a) => a.id)).toEqual(['seed-alt'])
+    expect(item.brokenNotice.alternatives[0]?.reachabilityVerified).toBe(false)
+  })
+})
+
+describe('A4 返修项：轻量 ref 工具拆包 + metrics.json 剔除 node 版本 churn', () => {
+  it('compare-desk-refs.ts 零外部依赖；详情按钮与懒加载控件仅依赖轻量 ref 工具', () => {
+    const refsSrc = stripComments(overlaySource('src/lib/compare-desk-refs.ts'))
+    expect(refsSrc).not.toContain('import ')
+    const detailBtn = stripComments(overlaySource('src/components/compare-desk-detail-button.tsx'))
+    expect(detailBtn).toContain("from '@/lib/compare-desk-refs'")
+    expect(detailBtn).not.toContain("from '@/lib/compare-desk'")
+    const controls = stripComments(overlaySource('src/components/compare-desk-controls.tsx'))
+    expect(controls).toContain("from '@/lib/compare-desk-refs'")
+    expect(controls).not.toContain("from '@/lib/compare-desk'")
+    const lazy = stripComments(overlaySource('src/components/compare-desk-controls-lazy.tsx'))
+    expect(lazy).toContain("from '@/lib/compare-desk-refs'")
+    expect(lazy).not.toContain("from '@/lib/compare-desk'")
+  })
+
+  it('docs/metrics.json 保持主干 Node 24 基线，不含本地 v26 版本 churn', () => {
+    const metrics = JSON.parse(readFileSync(resolve(REPO_ROOT, 'docs/metrics.json'), 'utf8')) as { node?: string }
+    expect(metrics.node).toBe('v24.24.0')
+  })
+})

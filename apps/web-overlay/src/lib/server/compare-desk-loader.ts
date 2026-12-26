@@ -10,22 +10,24 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { hubGet } from '@/lib/server/hub'
+import { hubGet, hubGetProbe } from '@/lib/server/hub'
 import { loadSiteDecision } from '@/lib/server/site-decision'
 import { loadSiteRelations } from '@/lib/server/site-relations'
 import { categoryDisplayName, loadCategories, loadCategorySites, type HubCategory } from '@/lib/server/categories'
 import type { HubSite } from '@/lib/navhub-api/types'
+import { canonicalCompareSiteRef, type CompareDeskSuggestion } from '@/lib/compare-desk-refs'
 import {
   buildCompareDeskMatrix,
   buildCompareDeskSite,
-  canonicalCompareSiteRef,
+  type CompareDeskDedupedRef,
+  type CompareDeskFallbackReason,
+  type CompareDeskInputSite,
   type CompareDeskMatrix,
   type CompareDeskRawSite,
-  type CompareDeskSuggestion,
 } from '@/lib/compare-desk'
 
 interface NavSeedEntry {
-  site: HubSite
+  site: CompareDeskInputSite
   categoryTitle: string | null
 }
 
@@ -83,7 +85,7 @@ function loadNavigationSeed(): NavSeedCache | null {
       const catTitle = typeof cat.title === 'string' && cat.title.trim() ? cat.title.trim() : null
       for (const item of cat.items ?? []) {
         if (!item?.id || !item.title || !item.href || item.enabled === false) continue
-        const site: HubSite = {
+        const site: CompareDeskInputSite = {
           id: item.id,
           ...(item.slug ? { slug: item.slug } : {}),
           title: item.title,
@@ -92,7 +94,7 @@ function loadNavigationSeed(): NavSeedCache | null {
           iconKey: item.icon ?? null,
           tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string') : [],
           categoryId: catId,
-          status: 'active',
+          // navigation.json 不含实时 status/health，故意不填 status，避免误导失效与存活判定
           ...(item.health?.lastCheckedAt ? { health: item.health } : {}),
         }
         const entry: NavSeedEntry = { site, categoryTitle: catTitle }
@@ -111,10 +113,13 @@ function loadNavigationSeed(): NavSeedCache | null {
   }
 }
 
-function seedRelatedFor(entry: NavSeedEntry, seed: NavSeedCache): { categorySites: HubSite[]; similarSites: HubSite[] } {
-  const categorySites: HubSite[] = []
+function seedRelatedFor(
+  entry: NavSeedEntry,
+  seed: NavSeedCache,
+): { categorySites: CompareDeskInputSite[]; similarSites: CompareDeskInputSite[] } {
+  const categorySites: CompareDeskInputSite[] = []
   const selfTags = new Set((entry.site.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))
-  const tagScored: Array<{ site: HubSite; overlap: number }> = []
+  const tagScored: Array<{ site: CompareDeskInputSite; overlap: number }> = []
   for (const other of seed.entries) {
     if (other.site.id === entry.site.id) continue
     if (other.site.categoryId === entry.site.categoryId && categorySites.length < 6) {
@@ -139,8 +144,9 @@ function categoryTitleFromList(categories: HubCategory[] | null, categoryId: str
 }
 
 async function resolveOneSite(ref: string, categories: HubCategory[] | null): Promise<CompareDeskRawSite | null> {
-  const hubSite = await hubGet<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60)
-  if (hubSite && hubSite.id) {
+  const probe = await hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60)
+  if (probe.status === 'ok' && probe.data.id) {
+    const hubSite = probe.data
     const [decision, relations, similar, catRes] = await Promise.all([
       loadSiteDecision(hubSite.id).catch(() => null),
       loadSiteRelations(hubSite.id).catch(() => null),
@@ -162,9 +168,13 @@ async function resolveOneSite(ref: string, categories: HubCategory[] | null): Pr
       categorySites,
       categoryTitle: categoryTitleFromList(categories, hubSite.categoryId),
       dataSource: 'hub',
+      statusKnown: true,
+      hubFallbackReason: null,
     }
   }
 
+  const hubFallbackReason: CompareDeskFallbackReason =
+    probe.status === 'miss' ? 'not-found-in-hub' : 'hub-unreachable'
   const seed = loadNavigationSeed()
   if (!seed) return null
   const entry = seed.byKey.get(ref) ?? seed.byKey.get(ref.toLowerCase()) ?? null
@@ -178,48 +188,66 @@ async function resolveOneSite(ref: string, categories: HubCategory[] | null): Pr
     similarSites: rel.similarSites,
     categoryTitle: entry.categoryTitle,
     dataSource: 'navigation-seed',
+    statusKnown: false,
+    hubFallbackReason,
   }
 }
 
 export interface CompareDeskLoadResult {
   matrix: CompareDeskMatrix
   missingRefs: string[]
+  dedupedRefs: CompareDeskDedupedRef[]
+  hubDegraded: boolean
   suggestions: CompareDeskSuggestion[]
 }
 
 /** 批量加载对比台站点与可选推荐（仅真实站内数据）。 */
 export async function loadCompareDeskData(refs: readonly string[], nowMs: number = Date.now()): Promise<CompareDeskLoadResult> {
-  const [categories, suggestions] = await Promise.all([
+  const [categories, suggestionsResult] = await Promise.all([
     loadCategories(3600),
-    loadCompareDeskSuggestions(refs, 8),
+    loadCompareDeskSuggestionsWithMeta(refs, 8),
   ])
   const resolved = await Promise.all(refs.map((ref) => resolveOneSite(ref, categories)))
   const rawSites: CompareDeskRawSite[] = []
   const missingRefs: string[] = []
-  const seenIds = new Set<string>()
+  const dedupedRefs: CompareDeskDedupedRef[] = []
+  const seenIds = new Map<string, { canonicalRef: string; title: string }>()
+  let hubDegraded = suggestionsResult.hubDegraded
   for (let i = 0; i < refs.length; i++) {
+    const reqRef = refs[i]!
     const item = resolved[i]
     if (!item) {
-      missingRefs.push(refs[i]!)
+      missingRefs.push(reqRef)
       continue
     }
-    if (seenIds.has(item.site.id)) continue
-    seenIds.add(item.site.id)
+    if (item.dataSource === 'navigation-seed') hubDegraded = true
+    const existing = seenIds.get(item.site.id)
+    if (existing) {
+      dedupedRefs.push({
+        ref: reqRef,
+        canonicalRef: existing.canonicalRef,
+        title: existing.title,
+      })
+      continue
+    }
+    const canonicalRef = canonicalCompareSiteRef(item.site)
+    seenIds.set(item.site.id, { canonicalRef, title: item.site.title })
     rawSites.push(item)
   }
   const built = rawSites.map((raw) => buildCompareDeskSite(raw, nowMs))
   return {
     matrix: buildCompareDeskMatrix(built),
     missingRefs,
-    suggestions,
+    dedupedRefs,
+    hubDegraded,
+    suggestions: suggestionsResult.suggestions,
   }
 }
 
-/** 从中枢（降级回退 navigation.json）读取真实可对比站点建议列表。 */
-export async function loadCompareDeskSuggestions(
+async function loadCompareDeskSuggestionsWithMeta(
   excludeRefs: readonly string[],
   limit = 8,
-): Promise<CompareDeskSuggestion[]> {
+): Promise<{ suggestions: CompareDeskSuggestion[]; hubDegraded: boolean }> {
   const exclude = new Set(excludeRefs.map((r) => r.trim().toLowerCase()))
   const [hubSites, categories] = await Promise.all([
     hubGet<HubSite[]>('/api/sites?status=active&limit=20', 300),
@@ -239,12 +267,12 @@ export async function loadCompareDeskSuggestions(
         url: s.url,
         categoryTitle: categoryTitleFromList(categories, s.categoryId),
       })
-      if (out.length >= limit) return out
+      if (out.length >= limit) return { suggestions: out, hubDegraded: false }
     }
-    return out
+    return { suggestions: out, hubDegraded: false }
   }
   const seed = loadNavigationSeed()
-  if (!seed) return []
+  if (!seed) return { suggestions: [], hubDegraded: true }
   for (const entry of seed.entries) {
     const s = entry.site
     const ref = canonicalCompareSiteRef(s)
@@ -259,5 +287,14 @@ export async function loadCompareDeskSuggestions(
     })
     if (out.length >= limit) break
   }
-  return out
+  return { suggestions: out, hubDegraded: true }
+}
+
+/** 从中枢（降级回退 navigation.json）读取真实可对比站点建议列表。 */
+export async function loadCompareDeskSuggestions(
+  excludeRefs: readonly string[],
+  limit = 8,
+): Promise<CompareDeskSuggestion[]> {
+  const result = await loadCompareDeskSuggestionsWithMeta(excludeRefs, limit)
+  return result.suggestions
 }

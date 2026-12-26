@@ -11,6 +11,7 @@
  */
 
 import { stripHtmlTags } from "./html-text.ts";
+import { parseSiteUrl } from "./url-host.ts";
 
 export { stripHtmlTags };
 
@@ -82,19 +83,12 @@ export function normalizeBookmarkUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim()
   if (!trimmed) return ''
 
-  // 严禁非 http/https 协议头（如 javascript:, data:, file:, vbscript:, blob:）
-  const schemeMatch = trimmed.match(/^([a-zA-Z0-9+.-]+):/)
-  if (schemeMatch && schemeMatch[1]) {
-    const scheme = schemeMatch[1].toLowerCase()
-    if (scheme !== 'http' && scheme !== 'https') {
-      return ''
-    }
-  }
-
+  // 统一走 parseSiteUrl：拒收非 http/https 协议头（javascript:/data:/file: 等，
+  // 防 XSS/本地文件读取），同时放行裸 host:port（example.com:8080、localhost:3000
+  // 旧 scheme 门正则会把主机名误判为方案名静默丢弃）与大写 HTTP:// 绝对 URL。
+  const url = parseSiteUrl(trimmed)
+  if (!url) return ''
   try {
-    const url = new URL(trimmed.startsWith('http://') || trimmed.startsWith('https://') ? trimmed : `https://${trimmed}`)
-    // 只允许 http/https，其他协议直接拒收，避免 XSS/本地文件读取
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
     
     // 移除已知的跟踪参数
     const searchParams = new URLSearchParams(url.search)

@@ -63,6 +63,10 @@
       "source": "packages/core/src/display-mode/migrate.ts",
       "target": "apps/web-overlay/src/lib/display-mode/migrate.ts",
       "why": "旧版展示配置 → DisplayConfigV2 迁移（migrateDisplayConfig），纯函数，只依赖同目录 types.ts；前端 useDisplayMode 直接消费（ARCH-01）"
+    },
+    {
+      "name": "url-host",
+      "why": "URL 主机归属/站点 URL 解析，wayback-resolver 镜像的运行时依赖（parseSiteUrl）"
     }
   ],
   "adapter": [

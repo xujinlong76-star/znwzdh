@@ -366,10 +366,29 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
         expect(src, a.id).toMatch(/^\/api\/hub\/assets\/icon\?(url|domain)=/)
       }
     }
-    // 禁止把第三方 favicon 服务透传出去
-    expect(resolveSubLinkIcon(link({ id: 'evil', icon: 'https://www.google.com/s2/favicons?domain=x.com' }))).toMatch(
-      /^\/api\/hub\/assets\/icon\?(url|domain)=/,
-    )
+    // 禁止把第三方 favicon 服务透传出去（含 port/尾点/大小写/双斜杠/
+    // 百分号编码变体，旧无锚正则漏检；CodeQL #359 改结构化判定）
+    for (const icon of [
+      'https://www.google.com/s2/favicons?domain=x.com',
+      'https://google.com:443/s2/favicons?domain=x.com',
+      'https://www.google.com./s2/favicons?domain=x.com',
+      'https://WWW.GOOGLE.COM/S2/FAVICONS?domain=x.com',
+      'https://www.google.com//s2/favicons?domain=x.com',
+      'https://www.google.com/%73%32/favicons?domain=x.com',
+      'https://icons.duckduckgo.com/ip3/x.com.ico',
+      'https://icons.duckduckgo.com:443/ip3/x.com.ico',
+    ]) {
+      expect(resolveSubLinkIcon(link({ id: 'evil', icon })), icon).toMatch(
+        /^\/api\/hub\/assets\/icon\?(url|domain)=/,
+      )
+    }
+    // 仿冒域与真实域的非 favicon 服务路径不误伤
+    expect(
+      resolveSubLinkIcon(link({ id: 'ok', icon: 'https://www.google.com/images/branding/icon.png' })),
+    ).toBe('https://www.google.com/images/branding/icon.png')
+    expect(
+      resolveSubLinkIcon(link({ id: 'ok2', icon: 'https://notgoogle.com/s2/favicons?domain=x.com' })),
+    ).toBe('https://notgoogle.com/s2/favicons?domain=x.com')
   })
 
   it('SSR 分类胶囊只导航不过滤、小站保留分组标题、单 DOM 且真实谷歌88/百度13不超预算', async () => {

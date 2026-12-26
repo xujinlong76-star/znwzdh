@@ -8,7 +8,7 @@ import { PageShell } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { hubGetWithRetry } from '@/lib/server/hub'
 import type { HubPluginItem } from '@/lib/navhub-api/plugins'
@@ -264,7 +264,7 @@ async function HotBody({
   // 收敛的变体视图不输出，避免结构化数据与可见列表不一致。origin 只认
   // 配置口径（NAVHUB_SITE_URL，生产为 www），缺失/空榜不输出空清单；
   // 不读请求头取 origin——那会把静态路由拖成动态渲染。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const isDefaultView =
     initialTab === 'trending' && !initialFilterQuery && initialDomain === 'all'
   return (

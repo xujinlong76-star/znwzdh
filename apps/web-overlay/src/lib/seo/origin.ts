@@ -292,12 +292,23 @@ export function configuredSiteOrigin(): string | null {
  * 配置的 origin 值）。sitemap/feed/robots 等需要 503 纪律的
  * 路由不要用这个版本，继续用 configuredSiteOrigin()/siteOrigin()
  * 并自行收敛（见 #1672）。
+ *
+ * 当前唯一抛错源是 assertPublicConfiguredOrigin（生产 +
+ * NAVHUB_SITE_URL 非公网，E2E 豁免不变）；未来 configuredSiteOrigin
+ * 新增抛错源时，须先评估该错误是否仍可静默降级为无 origin，
+ * 不可默认被这里吞掉。
  */
+// 模块级去重：根布局参与每条路由，误配时进程内只记一次防刷屏。
+let tryOriginFailureLogged = false
+
 export function tryConfiguredSiteOrigin(): string | null {
   try {
     return configuredSiteOrigin()
   } catch {
-    console.error('NAVHUB_SITE_URL 非公网：页面 metadata 链降级为无 origin（不输出 canonical/OG/JSON-LD）')
+    if (!tryOriginFailureLogged) {
+      tryOriginFailureLogged = true
+      console.error('NAVHUB_SITE_URL 非公网：页面 metadata 链降级为无 origin（不输出 canonical/OG/JSON-LD）')
+    }
     return null
   }
 }

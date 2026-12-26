@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet } from '@/lib/server/hub'
 import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
@@ -199,7 +199,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
   // NAVHUB_SITE_URL（那是运行时注入的）。构建期因此少了 origin，只是让首份快照
   // 的 canonical/og 用相对地址（爬虫按页面 URL 解析，成立）；运行时后台
   // revalidate 重新生成时读得到配置，绝对地址自愈，最迟一个 revalidate 周期。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const indexable = origin !== null && current === 1
 
   // 页码窗口：围绕当前页取最多 MAX_PAGE_LINKS 个

@@ -9,7 +9,7 @@ import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { JsonLd } from '@/components/json-ld'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { generateVideoItemListSchema } from '@/lib/video-seo'
 import type { NavigationData } from '@/types/navigation'
 
@@ -120,7 +120,7 @@ export default async function VideosPage() {
   // origin 只认 configuredSiteOrigin()（NAVHUB_SITE_URL 口径），禁用
   // 读 headers 的 siteOrigin 防静态路由变动态；origin 缺失或可见集
   // 为空不输出，绝不落 helper 的假域默认值。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const seenVideoIds = new Set<string>()
   const visibleVideos = initialNavigationData.navigationItems
     .flatMap(category => [

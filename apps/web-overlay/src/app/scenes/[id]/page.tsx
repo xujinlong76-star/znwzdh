@@ -21,7 +21,7 @@ import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
 import { sceneFactBadges } from '@/lib/site-decision'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
@@ -124,7 +124,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
   const probe = await loadSceneDetail(safeId)
   if (probe.status === 'miss') notFound()
 
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const ok = probe.status === 'ok'
   const scene: HubSceneDetail | null = ok ? probe.data.scene : null
   const degraded = ok ? probe.data.degraded : null

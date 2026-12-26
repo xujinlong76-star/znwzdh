@@ -13,7 +13,7 @@ import { safeHref, safeSrc } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { getCspNonce } from '@/lib/csp-nonce'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { clampMetaDescription } from '@/lib/seo/site-description'
 import {
   buildVideoEmbedUrlForSeo,
@@ -256,7 +256,7 @@ export default async function VideoSeoDetailPage({
   const platformMeta = lookupVideoPlatform(vc.type)
   // origin 未配置时不回退假域名：JSON-LD 宁可不输出，也不把 canonical 级
   // 结构化数据指向假域名（与 sitemap route 503 口径一致）。
-  const siteUrl = configuredSiteOrigin()
+  const siteUrl = tryConfiguredSiteOrigin()
   const rawEmbedUrl = buildVideoEmbedUrlForSeo(vc)
   const embedUrl = safeSrc(rawEmbedUrl)
 

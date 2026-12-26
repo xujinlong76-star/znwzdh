@@ -10,7 +10,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { TagCloud } from '@/components/tag-cloud'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { JsonLd } from '@/components/json-ld'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { absUrl, MAX_ITEM_LIST } from '@/lib/seo/json-ld'
 
 /**
@@ -84,7 +84,7 @@ export default async function TagsPage() {
   const payload = await loadTags()
   // ItemList 的绝对 URL 只认配置口径 origin（NAVHUB_SITE_URL，生产为 www）；
   // 缺失时不输出，不读请求头取 origin——那会把静态路由拖成动态渲染。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   // 只列核心档（count>=2，与 SSR 可见内链同源）按引用站点数降序取前
   // MAX_ITEM_LIST：长尾单站标签不进清单（其详情页本就弱索引），全量列
   // 会让 JSON-LD 膨胀成页面体积大头；降级/空数据时不输出空清单。

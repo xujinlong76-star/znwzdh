@@ -25,7 +25,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { tagMetaDescription } from '@/lib/seo/site-description'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { JsonLd } from '@/components/json-ld'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 
 /**
@@ -193,7 +193,7 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
   // origin 走 configuredSiteOrigin（headers() 会让动态段详情页 500，
   // 见 components/breadcrumbs.tsx）。numberOfItems 只报实际列出数，
   // hasMore 时不冒充总数。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">

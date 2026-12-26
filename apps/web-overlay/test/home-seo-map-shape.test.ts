@@ -85,7 +85,7 @@ vi.mock('@/lib/navigation-catalog-read', () => ({
   repairCatalogWithDoc: async (load: unknown) => load,
 }))
 vi.mock('@/lib/server/cinema-media', () => ({ getFirstDramaPoster: async () => null }))
-vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com' }))
+vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com', tryConfiguredSiteOrigin: () => 'https://example.com' }))
 vi.mock('@/lib/seo/json-ld', () => ({ webSiteLd: () => ({}), organizationLd: () => ({}) }))
 vi.mock('@/lib/seo/metadata', async () => {
   const actual = await vi.importActual<typeof import('@/lib/seo/metadata')>('@/lib/seo/metadata')

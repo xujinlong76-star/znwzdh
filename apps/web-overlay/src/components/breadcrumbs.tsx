@@ -1,4 +1,4 @@
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { breadcrumbLd, type Crumb } from '@/lib/seo/json-ld'
 import { JsonLd } from '@/components/json-ld'
 import { BreadcrumbTrail, usableCrumbs } from '@/components/breadcrumb-trail'
@@ -44,7 +44,7 @@ export async function Breadcrumbs({
 }) {
   const crumbs = usableCrumbs(items)
   if (crumbs.length === 0) return null
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   return (
     <>
       {jsonLd && origin ? <JsonLd data={breadcrumbLd(origin, crumbs)} /> : null}

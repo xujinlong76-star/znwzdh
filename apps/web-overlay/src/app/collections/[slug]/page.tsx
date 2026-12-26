@@ -14,7 +14,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet, hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
@@ -141,7 +141,7 @@ export default async function CollectionDetailPage({ params }: { params: Promise
   const ok = probe.status === 'ok'
   const collection = ok ? probe.data.collection : null
   const sites = ok ? (probe.data.sites ?? []) : []
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const name = collection?.title ?? safeSlug
 
   return (

@@ -8,7 +8,7 @@ import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { collectionItemListLd } from '@/lib/seo/json-ld'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { CollectionBoard } from '@/components/collection-board'
 import type { HubCollection } from '@/lib/navhub-api/collections'
@@ -63,7 +63,7 @@ export default async function CollectionsPage() {
   const cols = await loadCollections()
   // ItemList 的绝对 URL 只认配置口径 origin（NAVHUB_SITE_URL，生产为 www）；
   // 缺失时不输出，不读请求头取 origin——那会把静态路由拖成动态渲染。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   // 只列可见集：空专题（siteCount 明确为 0）不上公开列表（collection-board
   // 同口径），ItemList 不给空壳详情页背书；siteCount 未知保留，防旧接口误杀。
   const visibleCols = (cols ?? []).filter((c) => c.siteCount !== 0)

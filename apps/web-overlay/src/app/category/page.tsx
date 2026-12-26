@@ -7,7 +7,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { categoryItemListLd } from '@/lib/seo/json-ld'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { categoryHref, categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
@@ -125,7 +125,7 @@ export default async function CategoryIndexPage() {
   const leafTotal = groups.reduce((n, g) => n + g.leaves.length, 0)
   // ItemList 的绝对 URL 只认配置口径 origin（NAVHUB_SITE_URL，生产为 www）；
   // 缺失时不输出，不读请求头取 origin——那会把静态路由拖成动态渲染。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
 
   const formattedGroups: FormattedCategoryGroup[] = groups.map(({ root, rootCount, leaves }) => ({
     id: root.id,

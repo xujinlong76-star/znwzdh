@@ -31,7 +31,7 @@ vi.mock('next/link', async () => {
       React.createElement('a', { href, ...p }, children),
   }
 })
-vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com' }))
+vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => 'https://example.com', tryConfiguredSiteOrigin: () => 'https://example.com' }))
 
 // —— 真实形状的入参 ——
 type PageData = {

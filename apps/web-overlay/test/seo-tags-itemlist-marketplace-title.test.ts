@@ -35,8 +35,8 @@ describe("/tags/[slug]：ItemList JSON-LD 门控", () => {
     expect(src).toContain("<JsonLd");
   });
 
-  it("origin 走 configuredSiteOrigin，不用 headers 型 siteOrigin", () => {
-    expect(src).toContain("configuredSiteOrigin()");
+  it("origin 走 tryConfiguredSiteOrigin，不用 headers 型 siteOrigin", () => {
+    expect(src).toContain("tryConfiguredSiteOrigin()");
     expect(src).not.toMatch(/\bsiteOrigin\(\)/);
   });
 

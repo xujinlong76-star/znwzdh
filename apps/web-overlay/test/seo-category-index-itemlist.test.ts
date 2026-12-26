@@ -29,9 +29,9 @@ describe('/category 索引页 ItemList', () => {
 
   it('用现有 helper + 配置口径 origin 输出 ItemList', () => {
     expect(page).toContain("import { JsonLd } from '@/components/json-ld'")
-    expect(page).toContain("import { configuredSiteOrigin } from '@/lib/seo/origin'")
+    expect(page).toContain("import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'")
     expect(page).toContain("import { categoryItemListLd } from '@/lib/seo/json-ld'")
-    expect(page).toContain('const origin = configuredSiteOrigin()')
+    expect(page).toContain('const origin = tryConfiguredSiteOrigin()')
     expect(page).toContain('<JsonLd')
     expect(page).toContain('categoryItemListLd(')
   })

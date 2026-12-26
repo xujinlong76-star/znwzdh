@@ -2047,7 +2047,7 @@
 | `apps/web-overlay/src/app/import/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/import/page.tsx` | 87 |
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 55 |
-| `apps/web-overlay/src/app/layout.tsx` | 416 |
+| `apps/web-overlay/src/app/layout.tsx` | 415 |
 | `apps/web-overlay/src/app/llms.txt/route.ts` | 26 |
 | `apps/web-overlay/src/app/manifest.ts` | 44 |
 | `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 106 |
@@ -2965,7 +2965,7 @@
 | `apps/web-overlay/src/lib/seo/metadata.ts` | 147 |
 | `apps/web-overlay/src/lib/seo/og-card.tsx` | 141 |
 | `apps/web-overlay/src/lib/seo/og-text.ts` | 69 |
-| `apps/web-overlay/src/lib/seo/origin.ts` | 303 |
+| `apps/web-overlay/src/lib/seo/origin.ts` | 283 |
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 15 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 76 |
 | `apps/web-overlay/src/lib/seo/site-dates.ts` | 72 |
@@ -3658,7 +3658,7 @@
 | `apps/web-overlay/test/omnibar-extensions.test.ts` | 247 |
 | `apps/web-overlay/test/onboarding-replay.test.ts` | 119 |
 | `apps/web-overlay/test/opaque-code-sandbox-guard.test.ts` | 304 |
-| `apps/web-overlay/test/origin-headers.test.ts` | 309 |
+| `apps/web-overlay/test/origin-headers.test.ts` | 299 |
 | `apps/web-overlay/test/outbound-fetch-guard.test.ts` | 86 |
 | `apps/web-overlay/test/overlay-drift-gate.test.ts` | 46 |
 | `apps/web-overlay/test/p0b-topbar-icons-capsule.test.ts` | 259 |
@@ -3828,7 +3828,6 @@
 | `apps/web-overlay/test/seo-midlayer-title-template.test.ts` | 58 |
 | `apps/web-overlay/test/seo-nav-scenes-entry.test.ts` | 43 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 85 |
-| `apps/web-overlay/test/seo-origin-page-guard.test.ts` | 36 |
 | `apps/web-overlay/test/seo-pack-error-hub-links.test.ts` | 122 |
 | `apps/web-overlay/test/seo-page-segment.test.ts` | 40 |
 | `apps/web-overlay/test/seo-plugin-kind-badge-link.test.ts` | 70 |

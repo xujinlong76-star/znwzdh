@@ -14,7 +14,7 @@ import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
 import { getFileContentFresh } from "@/lib/github";
 import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
-import { configuredSiteOrigin } from "@/lib/seo/origin";
+import { tryConfiguredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata, sanitizeBrandText } from "@/lib/seo/metadata";
@@ -468,7 +468,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // 不写 aggregateRating（没有评价体系）。
   // origin 只读配置：首页带 revalidate，一旦回退到 headers() 就会在构建期落成 ƒ、
   // 60s 缓存静默作废（缺配置的正确降级是「这份 JSON-LD 不输出」，地址保持相对）。
-  const origin = configuredSiteOrigin();
+  const origin = tryConfiguredSiteOrigin();
   // 导航数据与目录带互不依赖：串行 await 等于在白送一个中枢往返的 TTFB，
   // 而首页是爬虫面第一入口（getData 内部已并行，loadDirectoryLinks 内部也已并行）。
   // 影院首张海报的读取同样独立，并进同一批（升级第 1 条：LCP）。

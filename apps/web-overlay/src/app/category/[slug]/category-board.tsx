@@ -14,7 +14,7 @@ import { WatchlistAddButtonLazy } from '@/components/watchlist-add-button-lazy'
 import { ExternalLink, MonitorPlay, ArrowRight, Layers } from 'lucide-react'
 import { isDramaCategoryRef } from '@/lib/drama-sites'
 import { TAG_ATTR_SEPARATOR } from '@/lib/category-tag-match'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { categoryItemListLd, itemListLd } from '@/lib/seo/json-ld'
@@ -333,7 +333,7 @@ export async function CategoryBoard({
 }) {
   const { categories, category, res, sites, counts, degraded } = data
   const indexable = requested === 1 && !degraded
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   // 外链权重策略与首页卡片同源（站点级设置，缺省 nofollow）；readSiteSettings 进程内缓存，不额外打中枢。
   const externalRel = externalLinkRelAttr((await readSiteSettings()).navigation.externalLinkRel)
   const isRootPage = Boolean(category && !category.parentId)

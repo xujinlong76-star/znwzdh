@@ -18,7 +18,7 @@ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 import { ogImageUrl } from '@/lib/seo/og-text'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { canonicalSimilarDomainParam } from '@/lib/similar-helpers'
 import { clampMetaDescription } from '@/lib/seo/site-description'
 import { siteDetailPath } from '@/lib/seo/site-url'
@@ -119,7 +119,7 @@ export default async function SimilarDomainPage({
   const decoded = decodeDomainParam(domain)
   const [report, origin] = await Promise.all([
     decoded ? loadSimilarReport(decoded, 36) : Promise.resolve(null),
-    Promise.resolve(configuredSiteOrigin()),
+    Promise.resolve(tryConfiguredSiteOrigin()),
   ])
 
   // 与 generateMetadata、proxy 闸同口径：零命中或 target=null 真 404，不渲染薄壳；

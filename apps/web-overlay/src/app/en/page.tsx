@@ -5,7 +5,7 @@ import { GlobalTopBar } from '@/components/global-top-bar'
 import { JsonLd } from '@/components/json-ld'
 import { organizationLd, webSiteLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 
 const TITLE = '58q8 — AI Tools & Website Directory (English)'
 const DESCRIPTION =
@@ -47,7 +47,7 @@ export default function EnglishEntryPage() {
   // WebSite 指 /en 且 inLanguage=en，Organization 同一实体（同 @id）；
   // 描述与 metadata 同源英文文案，不编造 sameAs/评分。origin 只读配置，
   // 未配置整份不输出（与首页同口径，相对 URL 的 JSON-LD 无效宁缺勿错）。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   return (
     <>
       {origin ? (

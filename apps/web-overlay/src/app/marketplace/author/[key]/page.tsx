@@ -10,7 +10,7 @@ import { safeDecodeParam } from '@/lib/server/route-params'
 import { AUTHOR_KEY_RE, loadPluginAuthor } from '@/lib/server/plugin-author'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { profilePageLd } from '@/lib/seo/json-ld'
 import { authorItemListLd } from '@/lib/plugins/author-itemlist'
 import { JsonLd } from '@/components/json-ld'
@@ -98,7 +98,7 @@ async function PluginAuthorBody({ params }: { params: Promise<{ key: string }> }
   const probe = await loadPluginAuthor(safeKey)
   if (probe.status === 'miss') notFound()
 
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const canonical = `/marketplace/author/${encodeURIComponent(safeKey)}`
   const ld =
     probe.status === 'ok' && origin

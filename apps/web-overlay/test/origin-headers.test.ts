@@ -302,6 +302,23 @@ describe('configuredSiteOrigin / siteOrigin 生产非公网守卫', () => {
     expect(tryConfiguredSiteOrigin()).toBeNull()
   })
 
+  it('tryConfiguredSiteOrigin 失败日志模块级去重（连续调用只记一次）', async () => {
+    stubProd('http://localhost:3000')
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.resetModules()
+      const fresh = await import('../src/lib/seo/origin')
+      expect(fresh.tryConfiguredSiteOrigin()).toBeNull()
+      expect(fresh.tryConfiguredSiteOrigin()).toBeNull()
+      expect(fresh.tryConfiguredSiteOrigin()).toBeNull()
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(String(spy.mock.calls[0]?.[0])).not.toContain('localhost')
+    } finally {
+      spy.mockRestore()
+      vi.resetModules()
+    }
+  })
+
   it('normalizeConfiguredOrigin 纯格式语义不变（守卫在调用层）', () => {
     expect(normalizeConfiguredOrigin('http://localhost:3000')).toBe('http://localhost:3000')
     expect(normalizeConfiguredOrigin('http://localhost:3000/path')).toBeNull()

@@ -17,7 +17,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
@@ -142,7 +142,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
   const ok = probe.status === 'ok'
   const page = ok ? probe.data.page : null
   const items = ok ? probe.data.items : []
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const name = page?.title ?? '公开导航页'
   const canonical = pubCanonical(safeSlug)
 

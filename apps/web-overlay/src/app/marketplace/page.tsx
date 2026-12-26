@@ -17,7 +17,7 @@ import {
 } from '@/lib/plugins/marketplace-filters'
 import { projectMarketplaceCard, projectMarketplaceRankRow, type MarketplaceCard, type MarketplaceRankRow } from '@/lib/plugins/marketplace-card'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { marketplaceItemListLd } from '@/lib/plugins/marketplace-itemlist'
 import { JsonLd } from '@/components/json-ld'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
@@ -251,7 +251,7 @@ async function MarketplaceBody({
   // ItemList 只在默认可索引视图输出：筛选/星标/短链失效视图已 noindex，
   // 给它们结构化清单等于背书不该收录的 URL（与 /hot 默认视图口径一致）。
   // origin 只认配置口径（NAVHUB_SITE_URL，生产 www），缺失不输出、不读请求头。
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   const itemListLd =
     !hasFilter && !showShortlinkInvalid && origin && list
       ? marketplaceItemListLd(origin, list.items)

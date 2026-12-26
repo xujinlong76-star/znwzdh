@@ -1,4 +1,4 @@
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { softwareApplicationLd } from '@/lib/seo/json-ld'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { loadPluginDetail } from '@/lib/server/plugin-detail'
@@ -53,7 +53,7 @@ async function MarketplaceDetailChrome({
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   const meta = safeSlug ? await loadPluginMeta(safeSlug) : null
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
   return (
     <>
       <Breadcrumbs

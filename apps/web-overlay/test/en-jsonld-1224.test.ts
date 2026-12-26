@@ -48,7 +48,7 @@ describe('/en JSON-LD', () => {
   })
 
   it('/en 页实际挂载两份 JSON-LD，origin 只读配置、缺失整份不输出', () => {
-    expect(enSrc).toContain('configuredSiteOrigin()')
+    expect(enSrc).toContain('tryConfiguredSiteOrigin()')
     expect(enSrc).toContain('webSiteLd(')
     expect(enSrc).toContain('organizationLd(')
     expect(enSrc).toContain("inLanguage: 'en'")

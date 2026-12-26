@@ -7,7 +7,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { ScenesExplorer } from '@/components/scenes/scenes-explorer'
 import { loadScenes } from '@/lib/server/scenes'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { absUrl } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { scenesIndexDescription } from '@/lib/seo/scene-meta'
@@ -77,7 +77,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ScenesIndexPage() {
   const scenes = await loadScenes(300)
   const hasScenes = scenes !== null && scenes.length > 0
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
 
   return (
     <>

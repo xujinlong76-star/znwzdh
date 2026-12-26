@@ -113,7 +113,7 @@ vi.mock('@/components/ui/container', async () => {
       React.createElement('main', props, children),
   }
 })
-vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => null }))
+vi.mock('@/lib/seo/origin', () => ({ configuredSiteOrigin: () => null, tryConfiguredSiteOrigin: () => null }))
 vi.mock('@/lib/seo/json-ld', () => ({ itemListLd: () => ({}) }))
 vi.mock('@/lib/seo/metadata', () => ({ pageShareMetadata: async () => ({}) }))
 vi.mock('@/lib/seo/og-text', () => ({ ogImageUrl: () => '' }))

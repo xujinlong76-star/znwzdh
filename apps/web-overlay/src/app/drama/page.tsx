@@ -22,7 +22,7 @@ import {
   type DramaUnifiedResponse,
 } from "@/lib/drama-unified";
 import { JsonLd } from "@/components/json-ld";
-import { configuredSiteOrigin } from "@/lib/seo/origin";
+import { tryConfiguredSiteOrigin } from "@/lib/seo/origin";
 import { itemListLd } from "@/lib/seo/json-ld";
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -106,7 +106,7 @@ export default async function DramaPage() {
   // ItemList 只列观众入口（与 generateMetadata 平台数同口径，创作者入口
   // 不混入）；origin 只认配置口径（NAVHUB_SITE_URL，生产为 www），
   // 缺失/空榜不输出空清单；不读请求头取 origin，避免拖成动态渲染。
-  const origin = configuredSiteOrigin();
+  const origin = tryConfiguredSiteOrigin();
   const audienceSites = sites.filter((s) => s.group !== "creators");
   return (
     <>

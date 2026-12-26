@@ -5,7 +5,7 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { tryConfiguredSiteOrigin } from '@/lib/seo/origin'
 import { absUrl } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import {
@@ -134,7 +134,7 @@ function DirectCard({ entry }: { entry: CnDirectSnapshotEntry }) {
 
 export default async function CnDirectPage() {
   const selection = await loadSelection()
-  const origin = configuredSiteOrigin()
+  const origin = tryConfiguredSiteOrigin()
 
   return (
     <Container as="main" id="main-content">

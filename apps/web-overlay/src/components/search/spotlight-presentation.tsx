@@ -686,6 +686,9 @@ export function SpotlightZeroResults({ c }: { c: SpotlightController }) {
                         <ExternalLink className="h-3 w-3 text-primary" />
                         <span>一键全网聚合搜索「{query.trim()}」：</span>
                       </div>
+                      <div className="text-[11px] text-muted-foreground text-center">
+                        点击后将在新窗口打开第三方搜索引擎，你的搜索词会发送给该引擎。
+                      </div>
                       <div className="flex flex-wrap items-center justify-center gap-2">
                         {buildZeroResultEngines(query.trim()).map((engine) => (
                           <a
@@ -693,8 +696,9 @@ export function SpotlightZeroResults({ c }: { c: SpotlightController }) {
                             href={safeHref(engine.url)}
                             target="_blank"
                             rel="noopener noreferrer nofollow"
+                            aria-label={`${engine.name}，在新窗口打开`}
                             onClick={() => setOpen(false)}
-                            className="text-xs px-2.5 py-1 rounded-lg bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors inline-flex items-center gap-1"
+                            className="text-xs min-h-11 px-2.5 py-1 rounded-lg bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors inline-flex items-center gap-1"
                           >
                             <span className="font-semibold">{engine.name}</span>
                           </a>
@@ -942,6 +946,9 @@ export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
                   <div className="flex items-center gap-1.5 text-[11px]">
                     <ExternalLink className="h-3 w-3 text-primary shrink-0" />
                     <span>全网聚合搜索「{query.trim()}」：</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      点击后将在新窗口打开第三方搜索引擎，你的搜索词会发送给该引擎。
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {buildZeroResultEngines(query.trim()).map((engine) => (
@@ -950,8 +957,9 @@ export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
                         href={safeHref(engine.url)}
                         target="_blank"
                         rel="noopener noreferrer nofollow"
+                        aria-label={`${engine.name}，在新窗口打开`}
                         onClick={() => setOpen(false)}
-                        className="px-2 py-0.5 rounded text-[11px] bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors font-medium"
+                        className="inline-flex min-h-11 items-center px-2 py-0.5 rounded text-[11px] bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors font-medium"
                       >
                         {engine.name}
                       </a>

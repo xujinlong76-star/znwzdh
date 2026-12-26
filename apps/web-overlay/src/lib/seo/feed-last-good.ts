@@ -30,5 +30,11 @@ export function createFeedLastGoodStore() {
   }
 }
 
-/** feed 路由共用的进程内单例。 */
+/** 顶层 /feed.xml 的进程内单例。 */
 export const feedLastGood = createFeedLastGoodStore()
+
+/**
+ * /videos/feed.xml 的独立实例（2026-12-26 F1）：与顶层分开存，
+ * 同 origin 下两份 feed 内容不同，共用一个 Map 会互相串版。
+ */
+export const videoFeedLastGood = createFeedLastGoodStore()

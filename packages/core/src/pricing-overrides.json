@@ -6103,5 +6103,10 @@
   "pricing": "freemium",
   "evidence": "免费版可用；SVIP 连续包月 ¥9/月、包年 ¥90/年（App Store 说明），Pro 解锁专属降雨提醒与去广告",
   "title": "彩云天气"
+ },
+ "laidazi.com": {
+  "pricing": "free",
+  "evidence": "官网自述免费在线打字练习与测试，免费体验课程不注册可练；2026-12-26 文本抓取核实，付费档未见公开说明",
+  "title": "巧手打字通"
  }
 }

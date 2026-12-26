@@ -2,7 +2,7 @@
  * 数据管理页（/admin/data）的纯逻辑：部署基线与灌入状态判定。
  *
  * 基线数字的出处（都不许凭空改）：
- *   - 站点 1649：一级 14 / 二级 113 / 站点 1649，实测自
+ *   - 站点 1651：一级 14 / 二级 113 / 站点 1651，实测自
  *     `apps/web-overlay/src/navsphere/content/navigation.json`
  *     （data-management.test.ts 每次跑测试都会重数一遍，漂移即红）。
  *     2026-11-15 T5 元宝收录：新增「AI 搜索」二级与元宝搜索一站，基线 333→334、二级 47→48。
@@ -34,6 +34,7 @@
  *     2026-12-16 删除污染条目 Magician（href 指向博彩站），基线 1636→1635。
  *     2026-12-17 收录 Character.AI（对话助手），基线 1635→1636。
  *     2026-12-24 国内榜单补录：补 P0 主站 11（微信网页版/腾讯/字节/网易/阿里/蚂蚁/小米/360/移动/联通/电信）+ 华为/饿了么主站，基线 1636→1649。
+ *     2026-12-26 投稿闭环：收录巧手打字通（在线课程）与日历清单（任务管理与待办），基线 1649→1651。
  *   - 视频 2265：实测自 `apps/web-overlay/src/navsphere/content/videos.json`
  *    （导航分类 items + 子分类 items 的条目数，与 storage.ts
  *     countVideoDocItems 同口径，测试每次重数，漂移即红）。
@@ -46,7 +47,7 @@
  *   - ≥ 基线 = 已灌入（之后管理员自己加站，超基线是正常的）。
  */
 
-export const BASELINE_SITES = 1649
+export const BASELINE_SITES = 1651
 export const BASELINE_VIDEOS = 2265
 
 export type SeedStatus = 'seeded' | 'below-baseline' | 'empty'

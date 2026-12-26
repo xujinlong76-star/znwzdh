@@ -32,6 +32,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-26',
     entries: [
+      { title: '投稿闭环收录巧手打字通与日历清单（1649→1651 站）', status: '进行中', evidence: 'feat/submissions-seed-1226 · 未合并未部署' },
       { title: '首页任务胶囊局部重构：说任务直达入口，旧分类降二级保留', status: '已合并未部署', evidence: 'PR #1666 · ad6315c944' },
       { title: '任务智能 2.0 A1：一句话任务入口与场景绑定', status: '已合并未部署', evidence: 'PR #1663 · 42f68e6cd9' },
       { title: '迁移 manifest 解锁，解除部署生成物阻塞', status: '已合并未部署', evidence: 'PR #1664 · 5e004a5158', scope: '内部' },

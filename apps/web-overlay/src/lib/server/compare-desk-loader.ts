@@ -8,7 +8,7 @@
  *
  * 严格遵守：不灌外部包、不编造缺失字段。
  */
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hubGet, hubGetProbe } from '@/lib/server/hub'
 import { loadSiteDecision } from '@/lib/server/site-decision'
@@ -40,13 +40,20 @@ interface NavSeedCache {
 
 let navSeedCache: NavSeedCache | null = null
 
-function resolveNavigationSeedPath(): string | null {
+function openNavigationSeedFile(): { path: string; fd: number } | null {
   const candidates = [
     join(process.cwd(), 'src', 'navsphere', 'content', 'navigation.json'),
     join(process.cwd(), 'apps', 'web-overlay', 'src', 'navsphere', 'content', 'navigation.json'),
     join(process.cwd(), 'apps', 'web', 'src', 'navsphere', 'content', 'navigation.json'),
   ]
-  return candidates.find((p) => existsSync(p)) ?? null
+  for (const filePath of candidates) {
+    try {
+      return { path: filePath, fd: openSync(filePath, 'r') }
+    } catch {
+      // 候选路径不存在或不可读时继续尝试下一个
+    }
+  }
+  return null
 }
 
 interface RawNavItem {
@@ -70,14 +77,16 @@ interface RawNavCategory {
 }
 
 function loadNavigationSeed(): NavSeedCache | null {
-  const filePath = resolveNavigationSeedPath()
-  if (!filePath) return null
+  const opened = openNavigationSeedFile()
+  if (!opened) return null
+  const { path: filePath, fd } = opened
   try {
-    const mtimeMs = statSync(filePath).mtimeMs
+    // 统一在单个已打开文件描述符上 fstat + read，消除 existsSync/statSync/readFileSync 路径竞态（TOCTOU）
+    const mtimeMs = fstatSync(fd).mtimeMs
     if (navSeedCache && navSeedCache.path === filePath && navSeedCache.mtimeMs === mtimeMs) {
       return navSeedCache
     }
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { navigationItems?: RawNavCategory[] }
+    const parsed = JSON.parse(readFileSync(fd, 'utf8')) as { navigationItems?: RawNavCategory[] }
     const entries: NavSeedEntry[] = []
     const byKey = new Map<string, NavSeedEntry>()
     const walk = (cat: RawNavCategory) => {
@@ -110,6 +119,12 @@ function loadNavigationSeed(): NavSeedCache | null {
     return navSeedCache
   } catch {
     return null
+  } finally {
+    try {
+      closeSync(fd)
+    } catch {
+      // 关闭失败不影响已解析结果
+    }
   }
 }
 

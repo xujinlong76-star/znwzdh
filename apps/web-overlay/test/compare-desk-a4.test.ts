@@ -802,6 +802,15 @@ describe('A4 返修项：证据时间归属、种子回退降级与不伪造 sta
     expect(loader).toContain('hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60, COMPARE_DESK_HUB_PROBE_TIMEOUT_MS)')
   })
 
+  it('navigation.json 读取采用单 fd 的 openSync+fstatSync+readFileSync，避免 TOCTOU 竞态（CodeQL）', () => {
+    const loader = stripComments(overlaySource('src/lib/server/compare-desk-loader.ts'))
+    expect(loader).not.toMatch(/\bexistsSync\s*\(/)
+    expect(loader).not.toMatch(/\bstatSync\s*\(/)
+    expect(loader).toMatch(/\bopenSync\s*\(/)
+    expect(loader).toMatch(/\bfstatSync\s*\(/)
+    expect(loader).toMatch(/\bcloseSync\s*\(/)
+  })
+
   it('loader 真实契约：flat-shape 关系补查目标站状态并过滤失效；辅助 suggestions 走公开 /api/search 且失败不污染 hubDegraded', async () => {
     const calls: string[] = []
     vi.resetModules()

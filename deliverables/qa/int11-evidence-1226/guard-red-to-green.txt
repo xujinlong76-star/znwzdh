@@ -1,404 +1,148 @@
-# int11 守卫先红后绿实跑原始日志
-# generatedAt: 2026-12-26T12:32:50.2045163+08:00
-# baseline (RED): ca479c8719cf990e0c762f3421f5549592be78c4 (+ f3bf02b85 precompress-static.mjs .br check)
-# target   (GREEN): 10209fa3881e081e5ef7698e7108e08db57e6868
-# note: 使用临时隔离 worktree C:/Users/88/Desktop/web/.tmp-int11-red (不触碰主树与证据树源码)
-
-=== [RED 1/2] ca479c871 + 10209fa38 guards (int11-trust-gate / longtail-topics / http-compression) ===
-
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/.tmp-int11-red[39m
-
- [31m❯[39m apps/web/test/longtail-topics-1225.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[32m 63[2mms[22m[39m
-   [31m❯[39m 阶段1+2 长尾任务专题模板与首批20专题守卫 [2m(5)[22m
-[31m     [31m×[31m 路由与模块文件就位：/topics、/topics/[slug]、longtail-topics 数据与模板模块[39m[32m 23[2mms[22m[39m
-[31m     [31m×[31m 扩至 20 专题且含全部首批 5 专题；每专题 5–10 条且 siteId 全数真实存在于 navigation.json（零编造）[39m[32m 15[2mms[22m[39m
-[31m     [31m×[31m 零孤儿内链网与面包屑：relatedSlugs 全合法、20 专题全有入链、详情页含 Breadcrumbs/锚点/对比表/FAQ[39m[32m 5[2mms[22m[39m
-[31m     [31m×[31m TDK 守卫：20 专题 title 唯一且含搜索句+数量+58q8（≤60）；description 唯一（≤160）；canonical 自指[39m[32m 3[2mms[22m[39m
-[31m     [31m×[31m sitemap 子片登记：topicEntries 产出 /topics + 全部 20 专题且不写假 lastmod[39m[32m 11[2mms[22m[39m
- [31m❯[39m apps/api/test/http-compression.test.ts [2m([22m[2m17 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 1672[2mms[22m[39m
-   [31m❯[39m http-compression [2m(17)[22m
-     [32m✓[39m 大 JSON：gzip 压缩且可无损解压[32m 250[2mms[22m[39m
-     [32m✓[39m 小于 1KB 的响应不压缩[32m 8[2mms[22m[39m
-     [32m✓[39m SSE 不压缩（事件必须即时到达）[32m 2[2mms[22m[39m
-     [32m✓[39m 客户端未声明 gzip 时原样返回[32m 3[2mms[22m[39m
-     [32m✓[39m ac-encoding: gzip;q=0 视为拒绝[32m 2[2mms[22m[39m
-     [32m✓[39m 显式 gzip 优先于通配符（*;q=0, gzip 仍应压缩）[32m 74[2mms[22m[39m
-[31m     [31m×[31m 显式拒绝 gzip 优先于通配符（gzip;q=0, * 不用 gzip，改走通配符 br）[39m[32m 25[2mms[22m[39m
-     [32m✓[39m identity 变体与 gzip 变体同 Cache-Control 且都 Vary: accept-encoding[32m 29[2mms[22m[39m
-     [32m✓[39m 小体与 gzip;q=0 的未压缩变体同样声明 Vary: accept-encoding[32m 31[2mms[22m[39m
-     [32m✓[39m HEAD 与 GET 同声明：不压缩但带 Vary: accept-encoding[32m 2[2mms[22m[39m
-     [32m✓[39m 304 带 200 会带的 Vary（累加 accept-encoding，不覆盖 origin）[32m 1[2mms[22m[39m
-     [32m✓[39m Cache-Control: no-transform 的响应绝不 gzip（声明禁止变换）[32m 47[2mms[22m[39m
-     [32m✓[39m 206 部分内容绝不 gzip（Content-Range 按 identity 字节计）[32m 2[2mms[22m[39m
-[31m     [31m×[31m 大 JSON + br：brotli 压缩且可无损解压，wire 不大于 gzip[39m[32m 52[2mms[22m[39m
-     [32m✓[39m br;q=0 时回落 gzip；gzip q 更高时选 gzip[32m 105[2mms[22m[39m
-[31m     [31m×[31m 只声明 br 的客户端也压缩；两者都 q=0 不压缩[39m[32m 16[2mms[22m[39m
-     [32m✓[39m SSE / no-transform / 206 对 br 同样不压缩[32m 17[2mms[22m[39m
- [31m❯[39m apps/web/test/int11-trust-gate-1226.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 316[2mms[22m[39m
-   [31m❯[39m int11 信任门守卫（无真证据不凑数 / 来源与样本门） [2m(3)[22m
-     [32m✓[39m 无真证据时（decision=null 或空字段）：不显示信任徽标、样本门、官网核验或假评分[32m 72[2mms[22m[39m
-[31m     [31m×[31m 新鲜核验 < 3 条时显示「样本不足」且「官网核验」仅标在有官方 sourceUrl 的已核验项[39m[32m 86[2mms[22m[39m
-[31m     [31m×[31m 新鲜核验 >= 3 条时显示「核验充分」[39m[32m 33[2mms[22m[39m
-   [31m❯[39m int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 [2m(2)[22m
-     [32m✓[39m 失效站必判 dead/broken，输出「该站点已失效」并附平替说明（未证实存活时不谎称仍可正常使用）[32m 112[2mms[22m[39m
-[31m     [31m×[31m 决策卡与长尾专题零 aggregateRating；precompress-static.mjs 不再产出 .br 死文件[39m[32m 7[2mms[22m[39m
-
-⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  apps/api/test/http-compression.test.ts > http-compression > 显式拒绝 gzip 优先于通配符（gzip;q=0, * 不用 gzip，改走通配符 br）
-AssertionError: expected undefined to be 'br' // Object.is equality
-
-- Expected:
-"br"
-
-+ Received:
-undefined
-
- ❯ apps/api/test/http-compression.test.ts:111:45
-    109|     // 原断言「不应压缩」是只有 gzip 一种编码时的旧口径。
-    110|     const res = await app.inject({ method: "GET", url: "/big", headers…
-    111|     expect(res.headers["content-encoding"]).toBe("br");
-       |                                             ^
-    112|   });
-    113|
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
-
- FAIL  apps/api/test/http-compression.test.ts > http-compression > 大 JSON + br：brotli 压缩且可无损解压，wire 不大于 gzip
-AssertionError: expected 'gzip' to be 'br' // Object.is equality
-
-Expected: "br"
-Received: "gzip"
-
- ❯ apps/api/test/http-compression.test.ts:182:44
-    180|   it("大 JSON + br：brotli 压缩且可无损解压，wire 不大于 gzip", async () => {
-    181|     const br = await app.inject({ method: "GET", url: "/big", headers:…
-    182|     expect(br.headers["content-encoding"]).toBe("br");
-       |                                            ^
-    183|     expect(String(br.headers["vary"])).toContain("accept-encoding");
-    184|     expect(JSON.parse(brotliDecompressSync(br.rawPayload).toString("ut…
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
-
- FAIL  apps/api/test/http-compression.test.ts > http-compression > 只声明 br 的客户端也压缩；两者都 q=0 不压缩
-AssertionError: expected undefined to be 'br' // Object.is equality
-
-- Expected:
-"br"
-
-+ Received:
-undefined
-
- ❯ apps/api/test/http-compression.test.ts:202:48
-    200|   it("只声明 br 的客户端也压缩；两者都 q=0 不压缩", async () => {
-    201|     const onlyBr = await app.inject({ method: "GET", url: "/big", head…
-    202|     expect(onlyBr.headers["content-encoding"]).toBe("br");
-       |                                                ^
-    203|     const none = await app.inject({ method: "GET", url: "/big", header…
-    204|     expect(none.headers["content-encoding"]).toBeUndefined();
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
-
- FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 信任门守卫（无真证据不凑数 / 来源与样本门） > 新鲜核验 < 3 条时显示「样本不足」且「官网核验」仅标在有官方 sourceUrl 的已核验项
-AssertionError: expected '<section aria-label="决策摘要" class="spa…' to contain 'data-testid="fact-sample-gate"'
-
-Expected: "data-testid="fact-sample-gate""
-Received: "<section aria-label="决策摘要" class="space-y-4"><div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-dollar-sign w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg><span>价格</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无价格信息</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">付费模式尚未核实</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chart-line lucide-line-chart w-3.5 h-3.5" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="m19 9-5 5-4-4-3 3"></path></svg><span>健康</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">尚未巡检</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">暂无巡检记录</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trophy w-3.5 h-3.5" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"></path><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"></path><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"></path><path d="M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"></path></svg><span>分类展示名次</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无名次</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">分类数据不足</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart w-3.5 h-3.5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg><span>收藏</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无用户收藏</div></div></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-3.5 h-3.5" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg><span>适合谁</span></div><p class="mt-1 text-sm leading-relaxed text-foreground">适合关注 「效率」 的用户，归在「效率工具」分类</p></div><div class="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col"><div role="img" aria-label="示例工具 暂无截图" class="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground"><span class="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden"><div class="relative flex items-center justify-center overflow-hidden rounded-xs select-none w-full h-full object-contain" title="示例工具" aria-label="示例工具 图标"><div class="absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10 text-xs" style="background:linear-gradient(160deg, var(--gradient-brand-07-from), var(--gradient-brand-07-to));color:var(--color-on-gradient-dark)"><span class="leading-none font-semibold tracking-wider drop-shadow-xs select-none">示</span></div><img src="/api/hub/assets/icon?url=https%3A%2F%2Fexample.com&amp;title=%E7%A4%BA%E4%BE%8B%E5%B7%A5%E5%85%B7" alt="示例工具 图标" class="relative z-10 w-full h-full object-contain transition-opacity duration-150 opacity-0" loading="lazy" fetchPriority="low" decoding="async" width="24" height="24"/></div></span><span class="inline-flex items-center gap-1 text-[11px]"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image-off w-3.5 h-3.5" aria-hidden="true"><line x1="2" x2="22" y1="2" y2="22"></line><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"></path><line x1="13.5" x2="6" y1="13.5" y2="21"></line><line x1="18" x2="21" y1="12" y2="15"></line><path d="M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"></path><path d="M21 15V5a2 2 0 0 0-2-2H9"></path></svg>暂无截图</span></div></div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">核验事实</h2><p class="mt-0.5 text-[11px] text-muted-foreground">逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。</p><dl class="mt-2 space-y-1.5"><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">免费额度</dt><dd class="text-foreground">每日 10 次<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/pricing" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">中文支持</dt><dd class="text-foreground">支持中文<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/docs" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">商用授权</dt><dd class="text-foreground">付费后可商用<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-11-01<!-- --> · 已过期，待复核</span></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">国内可用性</dt><dd class="text-muted-foreground">待核验</dd></div></dl></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">决策问答</h2><dl class="mt-2 space-y-2.5"><div><dt class="text-xs font-medium text-foreground">示例工具收费吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具现在能打开吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站尚未巡检，暂时没有可达性记录。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具有多少人用？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">还没有用户收藏这个站。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具的官网入口是什么？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具属于哪个分类？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具归在「效率工具」分类。</dd></div></dl><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"示例工具收费吗？","acceptedAnswer":{"@type":"Answer","text":"本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。"}},{"@type":"Question","name":"示例工具现在能打开吗？","acceptedAnswer":{"@type":"Answer","text":"本站尚未巡检，暂时没有可达性记录。"}},{"@type":"Question","name":"示例工具有多少人用？","acceptedAnswer":{"@type":"Answer","text":"还没有用户收藏这个站。"}},{"@type":"Question","name":"示例工具的官网入口是什么？","acceptedAnswer":{"@type":"Answer","text":"示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。"}},{"@type":"Question","name":"示例工具属于哪个分类？","acceptedAnswer":{"@type":"Answer","text":"示例工具归在「效率工具」分类。"}}]}</script></div></section>"
-
- ❯ apps/web/test/int11-trust-gate-1226.test.ts:118:18
-    116|       }),
-    117|     )
-    118|     expect(html).toContain('data-testid="fact-sample-gate"')
-       |                  ^
-    119|     expect(html).toContain('样本不足 · 已核 2/4')
-    120|     expect(html).toContain('官网核验')
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
-
- FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 信任门守卫（无真证据不凑数 / 来源与样本门） > 新鲜核验 >= 3 条时显示「核验充分」
-AssertionError: expected '<section aria-label="决策摘要" class="spa…' to contain '核验充分 · 3/3'
-
-Expected: "核验充分 · 3/3"
-Received: "<section aria-label="决策摘要" class="space-y-4"><div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-dollar-sign w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg><span>价格</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无价格信息</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">付费模式尚未核实</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chart-line lucide-line-chart w-3.5 h-3.5" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="m19 9-5 5-4-4-3 3"></path></svg><span>健康</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">尚未巡检</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">暂无巡检记录</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trophy w-3.5 h-3.5" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"></path><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"></path><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"></path><path d="M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"></path></svg><span>分类展示名次</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无名次</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">分类数据不足</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart w-3.5 h-3.5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg><span>收藏</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无用户收藏</div></div></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-3.5 h-3.5" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg><span>适合谁</span></div><p class="mt-1 text-sm leading-relaxed text-foreground">适合关注 「效率」 的用户，归在「效率工具」分类</p></div><div class="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col"><div role="img" aria-label="示例工具 暂无截图" class="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground"><span class="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden"><div class="relative flex items-center justify-center overflow-hidden rounded-xs select-none w-full h-full object-contain" title="示例工具" aria-label="示例工具 图标"><div class="absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10 text-xs" style="background:linear-gradient(160deg, var(--gradient-brand-07-from), var(--gradient-brand-07-to));color:var(--color-on-gradient-dark)"><span class="leading-none font-semibold tracking-wider drop-shadow-xs select-none">示</span></div><img src="/api/hub/assets/icon?url=https%3A%2F%2Fexample.com&amp;title=%E7%A4%BA%E4%BE%8B%E5%B7%A5%E5%85%B7" alt="示例工具 图标" class="relative z-10 w-full h-full object-contain transition-opacity duration-150 opacity-0" loading="lazy" fetchPriority="low" decoding="async" width="24" height="24"/></div></span><span class="inline-flex items-center gap-1 text-[11px]"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image-off w-3.5 h-3.5" aria-hidden="true"><line x1="2" x2="22" y1="2" y2="22"></line><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"></path><line x1="13.5" x2="6" y1="13.5" y2="21"></line><line x1="18" x2="21" y1="12" y2="15"></line><path d="M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"></path><path d="M21 15V5a2 2 0 0 0-2-2H9"></path></svg>暂无截图</span></div></div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">核验事实</h2><p class="mt-0.5 text-[11px] text-muted-foreground">逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。</p><dl class="mt-2 space-y-1.5"><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">免费额度</dt><dd class="text-foreground">每日 10 次<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/pricing" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">中文支持</dt><dd class="text-foreground">支持中文<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/docs" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">商用授权</dt><dd class="text-foreground">可商用（须合官方条款）<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/terms" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div></dl></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">决策问答</h2><dl class="mt-2 space-y-2.5"><div><dt class="text-xs font-medium text-foreground">示例工具收费吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具现在能打开吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站尚未巡检，暂时没有可达性记录。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具有多少人用？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">还没有用户收藏这个站。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具的官网入口是什么？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具可以商用吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站已核验（2026-12-20，据官网）：可商用（须合官方条款）。具体授权范围请以官网条款为准。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具属于哪个分类？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具归在「效率工具」分类。</dd></div></dl><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"示例工具收费吗？","acceptedAnswer":{"@type":"Answer","text":"本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。"}},{"@type":"Question","name":"示例工具现在能打开吗？","acceptedAnswer":{"@type":"Answer","text":"本站尚未巡检，暂时没有可达性记录。"}},{"@type":"Question","name":"示例工具有多少人用？","acceptedAnswer":{"@type":"Answer","text":"还没有用户收藏这个站。"}},{"@type":"Question","name":"示例工具的官网入口是什么？","acceptedAnswer":{"@type":"Answer","text":"示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。"}},{"@type":"Question","name":"示例工具可以商用吗？","acceptedAnswer":{"@type":"Answer","text":"本站已核验（2026-12-20，据官网）：可商用（须合官方条款）。具体授权范围请以官网条款为准。"}},{"@type":"Question","name":"示例工具属于哪个分类？","acceptedAnswer":{"@type":"Answer","text":"示例工具归在「效率工具」分类。"}}]}</script></div></section>"
-
- ❯ apps/web/test/int11-trust-gate-1226.test.ts:148:18
-    146|       }),
-    147|     )
-    148|     expect(html).toContain('核验充分 · 3/3')
-       |                  ^
-    149|     expect(html).not.toContain('样本不足')
-    150|     expect(html).not.toContain('aggregateRating')
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
-
- FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 > 决策卡与长尾专题零 aggregateRating；precompress-static.mjs 不再产出 .br 死文件
-Error: ENOENT: no such file or directory, open 'C:\Users\88\Desktop\web\.tmp-int11-red\apps\web-overlay\src\lib\longtail-topics-types.ts'
- ❯ readRepo apps/web/test/int11-trust-gate-1226.test.ts:27:35
-     25| const HERE = dirname(fileURLToPath(import.meta.url))
-     26| const REPO_ROOT = resolve(HERE, '..', '..', '..')
-     27| const readRepo = (rel: string) => readFileSync(resolve(REPO_ROOT, rel)…
-       |                                   ^
-     28|
-     29| const baseSite: HubSite = {
- ❯ apps/web/test/int11-trust-gate-1226.test.ts:188:14
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
-
- FAIL  apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > 路由与模块文件就位：/topics、/topics/[slug]、longtail-topics 数据与模板模块
-AssertionError: expected false to be true // Object.is equality
-
-- Expected
-+ Received
-
-- true
-+ false
-
- ❯ apps/web/test/longtail-topics-1225.test.ts:37:74
-     35| describe('阶段1+2 长尾任务专题模板与首批20专题守卫', () => {
-     36|   it('路由与模块文件就位：/topics、/topics/[slug]、longtail-topics 数据与模板模块', () =>…
-     37|     expect(existsSync(resolve(OVERLAY, 'lib/longtail-topics-types.ts')…
-       |                                                                          ^
-     38|     expect(existsSync(resolve(OVERLAY, 'lib/longtail-topics-batch1.ts'…
-     39|     expect(existsSync(resolve(OVERLAY, 'lib/longtail-topics-batch2.ts'…
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
-
- FAIL  apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > 扩至 20 专题且含全部首批 5 专题；每专题 5–10 条且 siteId 全数真实存在于 navigation.json（零编造）
-Error: Cannot find module '/apps/web/src/lib/longtail-topics' imported from C:/Users/88/Desktop/web/.tmp-int11-red/apps/web/test/longtail-topics-1225.test.ts
- ❯ apps/web/test/longtail-topics-1225.test.ts:46:17
-     44|
-     45|   it('扩至 20 专题且含全部首批 5 专题；每专题 5–10 条且 siteId 全数真实存在于 navigation.json（零…
-     46|     const mod = await import('../src/lib/longtail-topics')
-       |                 ^
-     47|     const navMap = loadNavSiteMap()
-     48|     expect(mod.LONGTAIL_TOPICS).toHaveLength(20)
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
-
- FAIL  apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > 零孤儿内链网与面包屑：relatedSlugs 全合法、20 专题全有入链、详情页含 Breadcrumbs/锚点/对比表/FAQ
-Error: Cannot find module '/apps/web/src/lib/longtail-topics' imported from C:/Users/88/Desktop/web/.tmp-int11-red/apps/web/test/longtail-topics-1225.test.ts
- ❯ apps/web/test/longtail-topics-1225.test.ts:75:17
-     73|
-     74|   it('零孤儿内链网与面包屑：relatedSlugs 全合法、20 专题全有入链、详情页含 Breadcrumbs/锚点/对比表/FA…
-     75|     const mod = await import('../src/lib/longtail-topics')
-       |                 ^
-     76|     const slugSet = new Set(mod.LONGTAIL_TOPICS.map((t: { slug: string…
-     77|     const inDegree = new Map<string, number>()
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
-
- FAIL  apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > TDK 守卫：20 专题 title 唯一且含搜索句+数量+58q8（≤60）；description 唯一（≤160）；canonical 自指
-Error: Cannot find module '/apps/web/src/lib/longtail-topics' imported from C:/Users/88/Desktop/web/.tmp-int11-red/apps/web/test/longtail-topics-1225.test.ts
- ❯ apps/web/test/longtail-topics-1225.test.ts:104:17
-    102|
-    103|   it('TDK 守卫：20 专题 title 唯一且含搜索句+数量+58q8（≤60）；description 唯一（≤160）；can…
-    104|     const mod = await import('../src/lib/longtail-topics')
-       |                 ^
-    105|     const typesMod = await import('../src/lib/longtail-topics-types')
-    106|     const titles = new Set<string>()
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
-
- FAIL  apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > sitemap 子片登记：topicEntries 产出 /topics + 全部 20 专题且不写假 lastmod
-Error: Cannot find module '/apps/web/src/lib/longtail-topics' imported from C:/Users/88/Desktop/web/.tmp-int11-red/apps/web/test/longtail-topics-1225.test.ts
- ❯ apps/web/test/longtail-topics-1225.test.ts:128:17
-    126|
-    127|   it('sitemap 子片登记：topicEntries 产出 /topics + 全部 20 专题且不写假 lastmod', as…
-    128|     const mod = await import('../src/lib/longtail-topics')
-       |                 ^
-    129|     const sitemapMod = await import('../src/lib/seo/sitemap-entries')
-    130|     const serverSrc = readFileSync(resolve(OVERLAY, 'lib/seo/sitemap-s…
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
-
-
-[2m Test Files [22m [1m[31m3 failed[39m[22m[90m (3)[39m
-[2m      Tests [22m [1m[31m11 failed[39m[22m[2m | [22m[1m[32m16 passed[39m[22m[90m (27)[39m
-[2m   Start at [22m 12:32:57
-[2m   Duration [22m 10.05s[2m (transform 66%, import 18%, tests 15%, worker 1%, environment 1%)[22m
-
-
-[RED_1_EXIT=1]
-
-=== [RED 2/2] ca479c871 + f3bf02b85 scripts/precompress-static.mjs (.br dead output) ===
-
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/.tmp-int11-red[39m
-
- [31m❯[39m apps/web/test/int11-trust-gate-1226.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 500[2mms[22m[39m
-   [31m❯[39m int11 信任门守卫（无真证据不凑数 / 来源与样本门） [2m(3)[22m
-     [32m✓[39m 无真证据时（decision=null 或空字段）：不显示信任徽标、样本门、官网核验或假评分[32m 102[2mms[22m[39m
-[31m     [31m×[31m 新鲜核验 < 3 条时显示「样本不足」且「官网核验」仅标在有官方 sourceUrl 的已核验项[39m[32m 77[2mms[22m[39m
-[31m     [31m×[31m 新鲜核验 >= 3 条时显示「核验充分」[39m[32m 84[2mms[22m[39m
-   [31m❯[39m int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 [2m(2)[22m
-     [32m✓[39m 失效站必判 dead/broken，输出「该站点已失效」并附平替说明（未证实存活时不谎称仍可正常使用）[32m 230[2mms[22m[39m
-[31m     [31m×[31m 决策卡与长尾专题零 aggregateRating；precompress-static.mjs 不再产出 .br 死文件[39m[32m 3[2mms[22m[39m
-
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
-
- FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 信任门守卫（无真证据不凑数 / 来源与样本门） > 新鲜核验 < 3 条时显示「样本不足」且「官网核验」仅标在有官方 sourceUrl 的已核验项
-AssertionError: expected '<section aria-label="决策摘要" class="spa…' to contain 'data-testid="fact-sample-gate"'
-
-Expected: "data-testid="fact-sample-gate""
-Received: "<section aria-label="决策摘要" class="space-y-4"><div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-dollar-sign w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg><span>价格</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无价格信息</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">付费模式尚未核实</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chart-line lucide-line-chart w-3.5 h-3.5" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="m19 9-5 5-4-4-3 3"></path></svg><span>健康</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">尚未巡检</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">暂无巡检记录</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trophy w-3.5 h-3.5" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"></path><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"></path><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"></path><path d="M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"></path></svg><span>分类展示名次</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无名次</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">分类数据不足</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart w-3.5 h-3.5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg><span>收藏</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无用户收藏</div></div></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-3.5 h-3.5" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg><span>适合谁</span></div><p class="mt-1 text-sm leading-relaxed text-foreground">适合关注 「效率」 的用户，归在「效率工具」分类</p></div><div class="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col"><div role="img" aria-label="示例工具 暂无截图" class="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground"><span class="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden"><div class="relative flex items-center justify-center overflow-hidden rounded-xs select-none w-full h-full object-contain" title="示例工具" aria-label="示例工具 图标"><div class="absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10 text-xs" style="background:linear-gradient(160deg, var(--gradient-brand-07-from), var(--gradient-brand-07-to));color:var(--color-on-gradient-dark)"><span class="leading-none font-semibold tracking-wider drop-shadow-xs select-none">示</span></div><img src="/api/hub/assets/icon?url=https%3A%2F%2Fexample.com&amp;title=%E7%A4%BA%E4%BE%8B%E5%B7%A5%E5%85%B7" alt="示例工具 图标" class="relative z-10 w-full h-full object-contain transition-opacity duration-150 opacity-0" loading="lazy" fetchPriority="low" decoding="async" width="24" height="24"/></div></span><span class="inline-flex items-center gap-1 text-[11px]"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image-off w-3.5 h-3.5" aria-hidden="true"><line x1="2" x2="22" y1="2" y2="22"></line><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"></path><line x1="13.5" x2="6" y1="13.5" y2="21"></line><line x1="18" x2="21" y1="12" y2="15"></line><path d="M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"></path><path d="M21 15V5a2 2 0 0 0-2-2H9"></path></svg>暂无截图</span></div></div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">核验事实</h2><p class="mt-0.5 text-[11px] text-muted-foreground">逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。</p><dl class="mt-2 space-y-1.5"><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">免费额度</dt><dd class="text-foreground">每日 10 次<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/pricing" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">中文支持</dt><dd class="text-foreground">支持中文<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/docs" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">商用授权</dt><dd class="text-foreground">付费后可商用<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-11-01<!-- --> · 已过期，待复核</span></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">国内可用性</dt><dd class="text-muted-foreground">待核验</dd></div></dl></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">决策问答</h2><dl class="mt-2 space-y-2.5"><div><dt class="text-xs font-medium text-foreground">示例工具收费吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具现在能打开吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站尚未巡检，暂时没有可达性记录。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具有多少人用？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">还没有用户收藏这个站。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具的官网入口是什么？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具属于哪个分类？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具归在「效率工具」分类。</dd></div></dl><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"示例工具收费吗？","acceptedAnswer":{"@type":"Answer","text":"本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。"}},{"@type":"Question","name":"示例工具现在能打开吗？","acceptedAnswer":{"@type":"Answer","text":"本站尚未巡检，暂时没有可达性记录。"}},{"@type":"Question","name":"示例工具有多少人用？","acceptedAnswer":{"@type":"Answer","text":"还没有用户收藏这个站。"}},{"@type":"Question","name":"示例工具的官网入口是什么？","acceptedAnswer":{"@type":"Answer","text":"示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。"}},{"@type":"Question","name":"示例工具属于哪个分类？","acceptedAnswer":{"@type":"Answer","text":"示例工具归在「效率工具」分类。"}}]}</script></div></section>"
-
- ❯ apps/web/test/int11-trust-gate-1226.test.ts:118:18
-    116|       }),
-    117|     )
-    118|     expect(html).toContain('data-testid="fact-sample-gate"')
-       |                  ^
-    119|     expect(html).toContain('样本不足 · 已核 2/4')
-    120|     expect(html).toContain('官网核验')
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
-
- FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 信任门守卫（无真证据不凑数 / 来源与样本门） > 新鲜核验 >= 3 条时显示「核验充分」
-AssertionError: expected '<section aria-label="决策摘要" class="spa…' to contain '核验充分 · 3/3'
-
-Expected: "核验充分 · 3/3"
-Received: "<section aria-label="决策摘要" class="space-y-4"><div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-dollar-sign w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"></path><path d="M12 18V6"></path></svg><span>价格</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无价格信息</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">付费模式尚未核实</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chart-line lucide-line-chart w-3.5 h-3.5" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="m19 9-5 5-4-4-3 3"></path></svg><span>健康</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">尚未巡检</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">暂无巡检记录</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trophy w-3.5 h-3.5" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"></path><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"></path><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"></path><path d="M4 22h16"></path><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"></path></svg><span>分类展示名次</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无名次</div><div class="mt-0.5 text-[11px] text-muted-foreground leading-snug">分类数据不足</div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart w-3.5 h-3.5" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path></svg><span>收藏</span></div><div class="mt-1 text-sm leading-snug break-words text-muted-foreground font-medium">暂无用户收藏</div></div></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5"><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0"><div class="flex items-center gap-1.5 text-[11px] text-muted-foreground"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-3.5 h-3.5" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg><span>适合谁</span></div><p class="mt-1 text-sm leading-relaxed text-foreground">适合关注 「效率」 的用户，归在「效率工具」分类</p></div><div class="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col"><div role="img" aria-label="示例工具 暂无截图" class="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground"><span class="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden"><div class="relative flex items-center justify-center overflow-hidden rounded-xs select-none w-full h-full object-contain" title="示例工具" aria-label="示例工具 图标"><div class="absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10 text-xs" style="background:linear-gradient(160deg, var(--gradient-brand-07-from), var(--gradient-brand-07-to));color:var(--color-on-gradient-dark)"><span class="leading-none font-semibold tracking-wider drop-shadow-xs select-none">示</span></div><img src="/api/hub/assets/icon?url=https%3A%2F%2Fexample.com&amp;title=%E7%A4%BA%E4%BE%8B%E5%B7%A5%E5%85%B7" alt="示例工具 图标" class="relative z-10 w-full h-full object-contain transition-opacity duration-150 opacity-0" loading="lazy" fetchPriority="low" decoding="async" width="24" height="24"/></div></span><span class="inline-flex items-center gap-1 text-[11px]"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image-off w-3.5 h-3.5" aria-hidden="true"><line x1="2" x2="22" y1="2" y2="22"></line><path d="M10.41 10.41a2 2 0 1 1-2.83-2.83"></path><line x1="13.5" x2="6" y1="13.5" y2="21"></line><line x1="18" x2="21" y1="12" y2="15"></line><path d="M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59"></path><path d="M21 15V5a2 2 0 0 0-2-2H9"></path></svg>暂无截图</span></div></div></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">核验事实</h2><p class="mt-0.5 text-[11px] text-muted-foreground">逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。</p><dl class="mt-2 space-y-1.5"><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">免费额度</dt><dd class="text-foreground">每日 10 次<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/pricing" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">中文支持</dt><dd class="text-foreground">支持中文<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/docs" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div><div class="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed"><dt class="shrink-0 font-medium text-foreground">商用授权</dt><dd class="text-foreground">可商用（须合官方条款）<span class="text-muted-foreground"> <!-- -->· 核验于 <!-- -->2026-12-20</span> <a href="https://example.com/terms" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">官方来源</a></dd></div></dl></div><div class="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3"><h2 class="text-sm font-semibold text-foreground">决策问答</h2><dl class="mt-2 space-y-2.5"><div><dt class="text-xs font-medium text-foreground">示例工具收费吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具现在能打开吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站尚未巡检，暂时没有可达性记录。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具有多少人用？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">还没有用户收藏这个站。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具的官网入口是什么？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具可以商用吗？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">本站已核验（2026-12-20，据官网）：可商用（须合官方条款）。具体授权范围请以官网条款为准。</dd></div><div><dt class="text-xs font-medium text-foreground">示例工具属于哪个分类？</dt><dd class="mt-0.5 text-xs leading-relaxed text-muted-foreground">示例工具归在「效率工具」分类。</dd></div></dl><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"示例工具收费吗？","acceptedAnswer":{"@type":"Answer","text":"本站暂无价格信息：付费模式尚未核实标注。本站已核验（2026-12-20，据官网）：免费额度：每日 10 次。请以官网定价页为准。"}},{"@type":"Question","name":"示例工具现在能打开吗？","acceptedAnswer":{"@type":"Answer","text":"本站尚未巡检，暂时没有可达性记录。"}},{"@type":"Question","name":"示例工具有多少人用？","acceptedAnswer":{"@type":"Answer","text":"还没有用户收藏这个站。"}},{"@type":"Question","name":"示例工具的官网入口是什么？","acceptedAnswer":{"@type":"Answer","text":"示例工具的官网域名是 example.com，入口为 https://example.com。请认准该域名，谨防仿冒站点。"}},{"@type":"Question","name":"示例工具可以商用吗？","acceptedAnswer":{"@type":"Answer","text":"本站已核验（2026-12-20，据官网）：可商用（须合官方条款）。具体授权范围请以官网条款为准。"}},{"@type":"Question","name":"示例工具属于哪个分类？","acceptedAnswer":{"@type":"Answer","text":"示例工具归在「效率工具」分类。"}}]}</script></div></section>"
-
- ❯ apps/web/test/int11-trust-gate-1226.test.ts:148:18
-    146|       }),
-    147|     )
-    148|     expect(html).toContain('核验充分 · 3/3')
-       |                  ^
-    149|     expect(html).not.toContain('样本不足')
-    150|     expect(html).not.toContain('aggregateRating')
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
-
- FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 > 决策卡与长尾专题零 aggregateRating；precompress-static.mjs 不再产出 .br 死文件
-Error: ENOENT: no such file or directory, open 'C:\Users\88\Desktop\web\.tmp-int11-red\apps\web-overlay\src\lib\longtail-topics-types.ts'
- ❯ readRepo apps/web/test/int11-trust-gate-1226.test.ts:27:35
-     25| const HERE = dirname(fileURLToPath(import.meta.url))
-     26| const REPO_ROOT = resolve(HERE, '..', '..', '..')
-     27| const readRepo = (rel: string) => readFileSync(resolve(REPO_ROOT, rel)…
-       |                                   ^
-     28|
-     29| const baseSite: HubSite = {
- ❯ apps/web/test/int11-trust-gate-1226.test.ts:188:14
-
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
-
-
-[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
-[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (5)[39m
-[2m   Start at [22m 12:33:12
-[2m   Duration [22m 2.76s[2m (import 52%, tests 32%, transform 15%, worker 1%)[22m
-
-
-[RED_2_EXIT=1]
-
-=== [RED 2b] scripts/precompress-static.mjs .br diff check (f3bf02b85 vs 10209fa38) ===
-f3bf02b85 has brotliCompressSync: true has .br: true
-10209fa38 has brotliCompressSync: false has .br: false
-
-=== [GREEN] 10209fa38 full targeted guard suite (6 files) ===
-
-[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-int11-evidence-1226[39m
-
- [32m✓[39m apps/web/test/longtail-topics-1225.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 3925[2mms[22m[39m
-   [32m✓[39m 阶段1+2 长尾任务专题模板与首批20专题守卫 [2m(5)[22m
-     [33m[2m✓[22m[39m TDK 守卫：20 专题 title 唯一且含搜索句+数量+58q8（≤60）；description 唯一（≤160）；canonical 自指[33m 3649[2mms[22m[39m
- [32m✓[39m apps/api/test/http-compression.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 1612[2mms[22m[39m
- [32m✓[39m apps/web/test/int11-trust-gate-1226.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 578[2mms[22m[39m
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
-
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
-
- [32m✓[39m scripts/precompress-static.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 165[2mms[22m[39m
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
-
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
-
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
-
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[navhub-boot] open-db 972ms
-
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
-
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
-
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
-
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[navhub-boot] sites-vector 43ms
-
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[navhub-boot] plugins-vector 95ms
-[navhub-boot] fts 12ms
-
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[navhub-boot] linucb 1ms
-
-[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
-[22m[39m[navhub-boot] refresh-llm 1ms
+# int11 返修守卫与门禁实跑日志（绑定新 head）
+# generatedAt: 2026-12-26T08:27:37.2248352Z
+# headCommit: 30433819c836adc69ea1774c84f8766f998e7caf
+# mergedMain: b8577b19d5720d99c93e3ab666f72862cb09cc82
+# behindAheadVsMain: 0	6
+# node: v26.15.0
+
+# 说明：历史先红后绿（RED 1/2: ca479c871 + 10209fa38 守卫 11 failed; RED 2/2: .br 死产出 3 failed）见 git show e176804c6:deliverables/qa/int11-evidence-1226/guard-red-to-green.txt
+
+=== [GREEN 1: 6 个 int11 定向 vitest 套件] ===
+
+ RUN  v5.1.2 C:/Users/88/Desktop/web/wt-integration11-1225
+
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 大 JSON：gzip 压缩且可无损解压 74ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 小于 1KB 的响应不压缩 7ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > SSE 不压缩（事件必须即时到达） 7ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 客户端未声明 gzip 时原样返回 3ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > ac-encoding: gzip;q=0 视为拒绝 1ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 显式 gzip 优先于通配符（*;q=0, gzip 仍应压缩） 5ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 显式拒绝 gzip 优先于通配符（gzip;q=0, * 不用 gzip，改走通配符 br） 8ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > identity 变体与 gzip 变体同 Cache-Control 且都 Vary: accept-encoding 13ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 小体与 gzip;q=0 的未压缩变体同样声明 Vary: accept-encoding 2ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > HEAD 与 GET 同声明：不压缩但带 Vary: accept-encoding 1ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 304 带 200 会带的 Vary（累加 accept-encoding，不覆盖 origin） 1ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > Cache-Control: no-transform 的响应绝不 gzip（声明禁止变换） 4ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 206 部分内容绝不 gzip（Content-Range 按 identity 字节计） 3ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 大 JSON + br：brotli 压缩且可无损解压，wire 不大于 gzip 8ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > br;q=0 时回落 gzip；gzip q 更高时选 gzip 3ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > 只声明 br 的客户端也压缩；两者都 q=0 不压缩 8ms
+ ✓ apps/api/test/http-compression.test.ts > http-compression > SSE / no-transform / 206 对 br 同样不压缩 3ms
+ ✓ apps/web/test/int11-trust-gate-1226.test.ts > int11 信任门守卫（无真证据不凑数 / 来源与样本门） > 无真证据时（decision=null 或空字段）：不显示信任徽标、样本门、官网核验或假评分 79ms
+ ✓ apps/web/test/int11-trust-gate-1226.test.ts > int11 信任门守卫（无真证据不凑数 / 来源与样本门） > 新鲜核验 < 3 条时显示「样本不足」且「官网核验」仅标在有官方 sourceUrl 的已核验项 13ms
+ ✓ apps/web/test/int11-trust-gate-1226.test.ts > int11 信任门守卫（无真证据不凑数 / 来源与样本门） > 新鲜核验 >= 3 条时显示「核验充分」 13ms
+ ✓ apps/web/test/int11-trust-gate-1226.test.ts > int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 > 失效站必判 dead/broken，输出「该站点已失效」并附平替说明（未证实存活时不谎称仍可正常使用） 79ms
+ ✓ apps/web/test/int11-trust-gate-1226.test.ts > int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 > 决策卡与长尾专题零 aggregateRating；precompress-static.mjs 不再产出 .br 死文件 3ms
+ ✓ apps/web/test/int11-trust-gate-1226.test.ts > int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 > 长尾专题对 status=broken 站点不发 /similar/<domain> 死链（先红后绿） 58ms
+ ✓ apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > 路由与模块文件就位：/topics、/topics/[slug]、longtail-topics 数据与模板模块 5ms
+ ✓ apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > 扩至 20 专题且含全部首批 5 专题；每专题 5–10 条且 siteId 全数真实存在于 navigation.json（零编造） 69ms
+ ✓ apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > 零孤儿内链网与面包屑：relatedSlugs 全合法、20 专题全有入链、详情页含 Breadcrumbs/锚点/对比表/FAQ 7ms
+ ✓ apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > TDK 守卫：20 专题 title 唯一且含搜索句+数量+58q8（≤60）；description 唯一（≤160）；canonical 自指 78ms
+ ✓ apps/web/test/longtail-topics-1225.test.ts > 阶段1+2 长尾任务专题模板与首批20专题守卫 > sitemap 子片登记：topicEntries 产出 /topics + 全部 20 专题且不写假 lastmod 103ms
+ ✓ scripts/precompress-static.test.ts > shouldPrecompress > 压 js/css/svg/json/html，跳过图片/字体/已压缩与小文件 5ms
+ ✓ scripts/precompress-static.test.ts > precompressDir > 生成可还原的 .gz 并报告收益，跳过不可压文件 9ms
+ ✓ scripts/precompress-static.test.ts > precompressDir > 不可压内容收益为负时不产出 .gz 9ms
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] open-db 178ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] open-db 178ms
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] sites-vector 15ms
+
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] sites-vector 16ms
+
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] plugins-vector 4ms
+[navhub-boot] fts 6ms
 
 stderr | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
 [context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[navhub-boot] open-db 1310ms
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] linucb 1ms
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[navhub-boot] sites-vector 68ms
+stdout | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[navhub-boot] refresh-llm 2ms
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[navhub-boot] plugins-vector 4ms
-[navhub-boot] fts 77ms
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] plugins-vector 4ms
+[navhub-boot] fts 11ms
 
 stderr | apps/api/test/coverage-critical-routes.test.ts
 [context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[navhub-boot] linucb 1ms
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] linucb 1ms
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
-[22m[39m[navhub-boot] refresh-llm 1ms
+stdout | apps/api/test/coverage-critical-routes.test.ts
+[navhub-boot] refresh-llm 1ms
 
- [32m✓[39m apps/api/test/archive-anon-guard.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 5650[2mms[22m[39m
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+ ✓ apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封） > A: 匿名 GET 只返回公开字段白名单，不泄漏内部字段（含未来新增列） 48ms
+ ✓ apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封） > B: 匿名 POST 出站预算超限回统一 429 信封（code/quota/retryable/retry-after） 3ms
+ ✓ apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封） > C: 远程抓取失败降级壳带 SYNTHETIC 标记，不被 24h 复用窗口锁死 17ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[navhub-boot] open-db 483ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] open-db 104ms
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[navhub-boot] sites-vector 13ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] sites-vector 1ms
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[navhub-boot] plugins-vector 19ms
-[navhub-boot] fts 28ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] plugins-vector 1ms
+[navhub-boot] fts 3ms
 
 stderr | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
 [context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[navhub-boot] linucb 2ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] linucb 1ms
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
-[22m[39m[navhub-boot] refresh-llm 1ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[navhub-boot] refresh-llm 0ms
 
-[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mme：邮箱改绑下发验证邮件[2m > [22m[2m改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403
-[22m[39m[navhub:mail] to=cov-mail-new@example.com subject=【58q8】请验证你的邮箱 text=cov-mail 你好：
+ ✓ apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin） 314ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > profile：visited 标题与信号清理 > visitedSiteTitles 含真实站点标题（含 __proto__ 形 id 不丢） 13ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > profile：visited 标题与信号清理 > DELETE signals/favorite 推进水位并重建；非法 kind 400 12ms
+stdout | apps/api/test/coverage-critical-routes.test.ts > me：邮箱改绑下发验证邮件 > 改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403
+[navhub:mail] to=cov-mail-new@example.com subject=【58q8】请验证你的邮箱 text=cov-mail 你好：
 
 欢迎注册58q8。请点击下面的链接完成邮箱验证：
 [REDACTED]
@@ -407,21 +151,149 @@ stderr | apps/api/test/coverage-critical-routes.test.ts > collections：下架�
 [navhub:mail:html]
 <p>cov-mail 你好，</p><p>欢迎注册58q8。请点击下面的链接完成邮箱验证：</p><p><a href="[REDACTED]">[REDACTED]</a></p><p>链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。</p>
 
- [32m✓[39m apps/api/test/coverage-critical-routes.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 9119[2mms[22m[39m
-   [32m✓[39m collections：下架专题 by-id 门禁（C2-F2） [2m(1)[22m
-     [33m[2m✓[22m[39m 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）[33m 1339[2mms[22m[39m
-   [32m✓[39m me：邮箱改绑下发验证邮件 [2m(1)[22m
-     [33m[2m✓[22m[39m 改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403[33m 387[2mms[22m[39m
-   [32m✓[39m workspaces：仓储降级与旧空间兼容分支 [2m(3)[22m
-     [33m[2m✓[22m[39m 旧空间（无共享元数据）创建者可读名册，首次加成员补建共享元数据[33m 901[2mms[22m[39m
+ ✓ apps/api/test/coverage-critical-routes.test.ts > me：邮箱改绑下发验证邮件 > 改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403 181ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > search：A-09 深 offset 与 A-08 语义-only 零结果 > 关键词检索 offset>5000 被拒，浏览模式深 offset 放行 10ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > search：A-09 深 offset 与 A-08 语义-only 零结果 > 无关键词通道命中时记 zero_result（语义近邻不冒充满足） 19ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > workspaces：PATCH/DELETE 与默认空间守卫 > 改名/改说明同步、默认空间不可改删、删除清共享面 27ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > search：tags 逗号串 / facets 非法 / 关系补救降级 / 语义-only 记账 > GET tags=逗号串被拆分过滤；facets 非法 JSON 400 15ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > search：tags 逗号串 / facets 非法 / 关系补救降级 / 语义-only 记账 > findRelationsByQuery 抛错时搜索仍 200（关系补救降级为空） 7ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > search：tags 逗号串 / facets 非法 / 关系补救降级 / 语义-only 记账 > 只有语义通道命中时记 zero_result（A-08 真路径） 12ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > workspaces：仓储降级与旧空间兼容分支 > getUser 抛错时个人名册与建空间 owner 落册仍降级成功 4ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > workspaces：仓储降级与旧空间兼容分支 > 成员查找仓储抛错按未找到拒绝（400，不生成虚构成员） 8ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > workspaces：仓储降级与旧空间兼容分支 > 旧空间（无共享元数据）创建者可读名册，首次加成员补建共享元数据 158ms
+ ✓ apps/api/test/coverage-critical-routes.test.ts > me：设置审计写失败不阻断主操作 > audit 抛错时 PATCH settings 仍 200 且设置落库 7ms
 
-[2m Test Files [22m [1m[32m6 passed[39m[22m[90m (6)[39m
-[2m      Tests [22m [1m[32m47 passed[39m[22m[90m (47)[39m
-[2m   Start at [22m 12:35:07
-[2m   Duration [22m 27.92s[2m (import 51%, tests 37%, transform 12%)[22m
+ Test Files  6 passed (6)
+      Tests  48 passed (48)
+   Start at  16:27:40
+   Duration  7.13s (import 51%, tests 25%, transform 24%, worker 1%)
 
-[2m    Isolate [22m [33m6 workers spawned[39m[2m · ~2.36s startup each (spawn + environment, per file)[22m
-[2m            [22m [2mat least ~2.36s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+    Isolate  6 workers spawned · ~381ms startup each (spawn + environment, per file)
+             at least ~381ms faster with isolate: false — reuses workers across files instead of one per file
+EXIT=0
+
+=== [CHECK 2: route-state-coverage（验证 topics/topics/[slug] 已通过，仅余 main 存量 en）] ===
+
+ RUN  v5.1.2 C:/Users/88/Desktop/web/wt-integration11-1225
+
+ ❯ apps/web/test/route-state-coverage.test.ts (13 tests | 2 failed) 779ms
+   ✓ 扫描非空性：门禁必须真的看见全站路由与状态文件 (2)
+     ✓ 扫出全部可导航路由目录（否则空清单会假装通过） 126ms
+     ✓ 确实存在一批 loading.tsx / error.tsx（断言防的是「扫描坏了全绿」） 71ms
+   ✓ 豁免清单卫生：逐条理由、无通配、无幽灵、无残留 (4)
+     ✓ 禁止通配/前缀放行——豁免键必须是逐个写出的路由目录字面量 1ms
+     ✓ 豁免键必须是真实存在的路由目录（幽灵条目红灯） 100ms
+     ✓ 每条豁免都写了实质理由（不是占位符） 4ms
+     ✓ 残留豁免红灯：豁免的缺口必须真的存在（接上边界后要同步删清单） 7ms
+   ❯ 加载骨架覆盖：每条路由有 loading.tsx（自身或父级）或显式豁免 (1)
+     × 没有路由在慢网下白屏——逐目录检查，豁免必须在清单里 133ms
+   ❯ 局部错误边界覆盖：每条路由有 error.tsx（自身或父级）或显式豁免 (2)
+     × 没有路由的崩溃只剩全局兜底（踢出外壳）——逐目录检查 110ms
+     ✓ 覆盖确实来自局部边界（app/error.tsx 全局网对非根路由不算数） 117ms
+   ✓ 骨架体系唯一：loading.tsx 只许引用 RouteSkeleton (2)
+     ✓ 手写骨架白名单只含既有的 5 个，且文件真实存在 1ms
+     ✓ 所有 loading.tsx 引用 RouteSkeleton（白名单除外，逐文件有理由） 26ms
+   ✓ 错误文案口径统一：error.tsx 只许 RouteError 或 describeCrash (2)
+     ✓ 所有 error.tsx 引用 RouteError 或 describeCrash（不自创文案体系） 39ms
+     ✓ RouteError 的每一处调用都传 scope（错误卡标题按路由语义命名） 39ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/web/test/route-state-coverage.test.ts > 加载骨架覆盖：每条路由有 loading.tsx（自身或父级）或显式豁免 > 没有路由在慢网下白屏——逐目录检查，豁免必须在清单里
+AssertionError: expected [ 'en' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "en",
++ ]
+
+ ❯ apps/web/test/route-state-coverage.test.ts:335:21
+    333|   it("没有路由在慢网下白屏——逐目录检查，豁免必须在清单里", () => {
+    334|     const missing = routeDirs().filter((dir) => loadingVia(dir) === nu…
+    335|     expect(missing).toEqual([]);
+       |                     ^
+    336|   });
+    337| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  apps/web/test/route-state-coverage.test.ts > 局部错误边界覆盖：每条路由有 error.tsx（自身或父级）或显式豁免 > 没有路由的崩溃只剩全局兜底（踢出外壳）——逐目录检查
+AssertionError: expected [ 'en' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "en",
++ ]
+
+ ❯ apps/web/test/route-state-coverage.test.ts:342:21
+    340|   it("没有路由的崩溃只剩全局兜底（踢出外壳）——逐目录检查", () => {
+    341|     const missing = routeDirs().filter((dir) => errorVia(dir) === null…
+    342|     expect(missing).toEqual([]);
+       |                     ^
+    343|   });
+    344|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
 
 
-[GREEN_EXIT=0]
+ Test Files  1 failed (1)
+      Tests  2 failed | 11 passed (13)
+   Start at  16:27:49
+   Duration  1.21s (tests 91%, import 6%, worker 2%, transform 1%)
+EXIT=1
+
+=== [CHECK 3: check-import-boundaries] ===
+✅ 依赖边界：扫描 4151 个源文件，5 条规则全部满足。
+   显式例外 3 条（评审可见）：
+     · scripts/seo-scale-bench.mts — 压测必须与线上用同一组 SEO 阈值，否则量出来的规模没有意义；阈值模块是纯常量，无运行时依赖（到期 2027-06-30，责任方：架构债线（阈值迁入 core 后删除本例外））
+     · scripts/check-hub-id.mjs — hubId 校验的 URL 归一化必须与前端同源（脚本头部明确「不另写一套」防两套归一化漂移）；wayback-resolver 是纯函数模块，无运行时依赖（到期 2027-06-30，责任方：架构债线（wayback-resolver 迁入 core 镜像后删除本例外））
+     · scripts/ssrf-consistency.test.mjs — SSRF 一致性回归测试必须直接 import 三处实现做比对；测试文件，不进生产运行时（到期 2027-06-30，责任方：安全线（SSRF 三处收敛为单一实现后删除本例外））
+EXIT=0
+
+=== [CHECK 4: check-client-node-imports] ===
+✅ 客户端模块图：扫描 1351 个文件，587 个 'use client' 入口，闭包内 991 个文件，node 内建引用 0 处。
+EXIT=0
+
+=== [CHECK 5: check-core-mirrors] ===
+✅ core 镜像：HEAD 上 14 个 verbatim 镜像与事实源逐字节一致（已入库的 core↔overlay 两条腿；apps/web 那条是 gitignore 生成物，由 CI 兜）；未登记副本反向扫描无发现。
+EXIT=0
+
+=== [CHECK 6: check-generated-consistency --source-only] ===
+[generated-consistency] ✓ migration source manifest：28 个依赖文件 / 41 条迁移
+[generated-consistency] ✓ check 脚本登记 == scripts/ 实物：69
+[generated-consistency] ✅ 源侧一致性通过（--source-only：manifest + check 脚本登记；三件套口径合并后由 regen 统一重出）。
+EXIT=0
+
+=== [CHECK 7: check-generated-not-in-pr] ===
+[pr-generated-artifacts] ✅ PR 未包含文档生成物（检查 48 个路径）
+EXIT=0
+
+=== [CHECK 8: check-quarantine --strict] ===
+[quarantine] 当前 0 条隔离用例（空台账）；隔离窗口（TTL）上限 14 天（§4.3）；spec 带 @quarantine 标记 0 条（双向交叉通过）
+[quarantine] ✅ 空台账，无需隔离用例
+EXIT=0
+
+=== [CHECK 9: official backend typecheck] ===
+[typecheck] @navhub/ai（packages\ai）
+[typecheck] @navhub/api（apps\api）
+[typecheck] @navhub/core（packages\core）
+[typecheck] @navhub/mcp（packages\mcp）
+[typecheck] @navhub/mcp-app（apps\mcp）
+[typecheck] @navhub/store（packages\store）
+[typecheck] 通过：6 个包（18.9s，TypeScript 7.1.2 native）
+EXIT=0
+
+=== [CHECK 10: official frontend typecheck] ===
+[frontend-typecheck] ✅ 前端 tsc 通过：错误 0 个（阈值 0）
+EXIT=0
+
+=== [CHECK 11: generated docs diff vs github/main] ===
+
+EXIT=0
+

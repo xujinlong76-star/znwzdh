@@ -1,13 +1,17 @@
 {
-  "generatedAt": "2026-12-26T04:35:53.633Z",
-  "commit": "10209fa3881e081e5ef7698e7108e08db57e6868",
+  "generatedAt": "2026-12-26T08:26:48.665Z",
+  "commit": "30433819c836adc69ea1774c84f8766f998e7caf",
   "node": "v26.15.0",
   "runtime": "Fastify buildServer(ctx) + registerCompression(app) via app.inject()",
-  "dbSnapshotSource": "C:/Users/88/Desktop/web/源码镜像/data/navhub.db (online .backup() snapshot)",
+  "dbSnapshotSource": "C:/Users/88/Desktop/web/源码镜像/data/backups/navhub-20261226-104158.db (copied snapshot)",
+  "dbStats": {
+    "sites": 6760,
+    "plugins": 77
+  },
   "limitations": [
-    "本 Windows 环境 client TCP 127.0.0.1 与 [::1] 均 ETIMEDOUT，未走 TCP socket / Nginx 反代，但走真实 Fastify 路由与 registerCompression onSend 钩子及 node:zlib。",
-    "本测使用 NAVHUB_AUTH_REQUIRED=0 开放模式以便测量 /api/sites 全量瘦身视图与决策接口。",
-    "SSE/no-transform/206/304 边界探针使用挂同一 registerCompression(probeApp) 钩子的独立 Fastify 实例（真实 /api/jobs/stream 为无限流）。"
+    "进程内 Fastify app.inject() 直驱真实路由与 registerCompression onSend 钩子及 node:zlib，无 TCP socket / Nginx 反代。",
+    "使用 NAVHUB_AUTH_REQUIRED=0 开放模式以便测量 /api/sites 全量瘦身视图与决策接口。",
+    "SSE/no-transform/206/304 边界探针使用挂同一 registerCompression(probeApp) 钩子的独立 Fastify 实例。"
   ],
   "boundaryProbes": {
     "headPlugins": {
@@ -17,7 +21,7 @@
     },
     "sseProbe": {
       "status": 200,
-      "contentType": "",
+      "contentType": "text/event-stream",
       "contentEncoding": "identity",
       "vary": ""
     },
@@ -55,11 +59,11 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 1.89,
+          "medianMs": 2,
           "allMs": [
-            665.12,
-            1.89,
-            1.37
+            10.27,
+            2,
+            1.43
           ]
         },
         "br,gzip": {
@@ -75,10 +79,10 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 1.45,
+          "medianMs": 1.3,
           "allMs": [
-            1.46,
-            1.45,
+            1.58,
+            1.22,
             1.3
           ]
         },
@@ -95,14 +99,14 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 1.5,
+          "medianMs": 2.24,
           "allMs": [
-            1.38,
-            4.47,
-            1.5
+            2.24,
+            1.63,
+            7.61
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "identity",
@@ -115,14 +119,14 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 1.55,
+          "medianMs": 1.16,
           "allMs": [
-            72.37,
-            1.55,
-            0.98
+            1.5,
+            1.16,
+            0.69
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "identity",
@@ -135,14 +139,14 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 1.03,
+          "medianMs": 1.36,
           "allMs": [
-            1.03,
-            0.96,
-            6.3
+            0.78,
+            1.36,
+            1.72
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "identity",
@@ -155,11 +159,11 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 0.9,
+          "medianMs": 1.23,
           "allMs": [
-            1.18,
-            0.9,
-            0.84
+            1.23,
+            1.2,
+            1.23
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -175,11 +179,11 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 0.84,
+          "medianMs": 1.17,
           "allMs": [
-            1,
-            0.84,
-            0.82
+            1.25,
+            1.17,
+            1.13
           ]
         },
         "both_q0_identity": {
@@ -195,11 +199,11 @@
           "decodedSha256Prefix": "dac6827b4cb9bd54",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 0.8,
+          "medianMs": 1.14,
           "allMs": [
-            0.8,
-            0.8,
-            1.29
+            1.14,
+            1.14,
+            1.12
           ]
         }
       },
@@ -214,7 +218,7 @@
     },
     {
       "url": "/api/plugins",
-      "note": "plugin marketplace list (default page)",
+      "note": "default plugins list",
       "modes": {
         "identity": {
           "status": 200,
@@ -229,11 +233,11 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 9.28,
+          "medianMs": 5.81,
           "allMs": [
-            122.55,
-            9.28,
-            7.21
+            5.81,
+            7.35,
+            4.32
           ]
         },
         "br,gzip": {
@@ -249,11 +253,11 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 18.78,
+          "medianMs": 9.71,
           "allMs": [
-            83.95,
-            18.78,
-            15.63
+            60.66,
+            7.1,
+            9.71
           ]
         },
         "br_only": {
@@ -269,14 +273,14 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 15.73,
+          "medianMs": 7.5,
           "allMs": [
-            15.73,
-            25.29,
-            14.24
+            7.5,
+            7.98,
+            6.29
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
@@ -289,14 +293,14 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 15.33,
+          "medianMs": 9.71,
           "allMs": [
-            9.05,
-            78.94,
-            15.33
+            9.71,
+            5.99,
+            10.14
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
@@ -309,14 +313,14 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 87.63,
+          "medianMs": 6.74,
           "allMs": [
-            87.63,
-            62.11,
-            137.38
+            6.74,
+            7.94,
+            4.73
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
@@ -329,11 +333,11 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 32.57,
+          "medianMs": 5.3,
           "allMs": [
-            79.74,
-            32.57,
-            19.48
+            5.3,
+            6.63,
+            4.96
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -349,11 +353,11 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 60.74,
+          "medianMs": 8.75,
           "allMs": [
-            105.24,
-            31.79,
-            60.74
+            8.75,
+            7.9,
+            10.27
           ]
         },
         "both_q0_identity": {
@@ -369,11 +373,11 @@
           "decodedSha256Prefix": "b83f9d4bef171d06",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 11.01,
+          "medianMs": 5.76,
           "allMs": [
-            47.22,
-            7.44,
-            11.01
+            5.76,
+            4.29,
+            6.96
           ]
         }
       },
@@ -388,7 +392,7 @@
     },
     {
       "url": "/api/plugins?limit=100",
-      "note": "plugin marketplace list (limit=100)",
+      "note": "large plugins list",
       "modes": {
         "identity": {
           "status": 200,
@@ -403,11 +407,11 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 252.49,
+          "medianMs": 52.94,
           "allMs": [
-            314.67,
-            222.22,
-            252.49
+            52.94,
+            53.84,
+            43.28
           ]
         },
         "br,gzip": {
@@ -423,11 +427,11 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 225.01,
+          "medianMs": 56,
           "allMs": [
-            177.13,
-            249.69,
-            225.01
+            53.68,
+            56,
+            68.32
           ]
         },
         "br_only": {
@@ -443,14 +447,14 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 328.91,
+          "medianMs": 76.2,
           "allMs": [
-            366.04,
-            328.91,
-            238.4
+            76.2,
+            75.55,
+            78.41
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
@@ -463,14 +467,14 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 246.59,
+          "medianMs": 61.56,
           "allMs": [
-            246.59,
-            291.48,
-            214.78
+            88.19,
+            61.56,
+            55.65
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
@@ -483,14 +487,14 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 198.85,
+          "medianMs": 62.83,
           "allMs": [
-            198.85,
-            283.65,
-            185.31
+            69.53,
+            52.82,
+            62.83
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
@@ -503,11 +507,11 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 214.6,
+          "medianMs": 58.21,
           "allMs": [
-            367.14,
-            214.6,
-            181.1
+            58.21,
+            42.55,
+            66.35
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -523,11 +527,11 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 351.31,
+          "medianMs": 192.9,
           "allMs": [
-            409.83,
-            308.08,
-            351.31
+            81.41,
+            192.9,
+            193.06
           ]
         },
         "both_q0_identity": {
@@ -543,11 +547,11 @@
           "decodedSha256Prefix": "9d2a85750ec70e2d",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 182.41,
+          "medianMs": 142.52,
           "allMs": [
-            182.41,
-            369.15,
-            121.01
+            142.52,
+            141.73,
+            224.3
           ]
         }
       },
@@ -562,7 +566,7 @@
     },
     {
       "url": "/api/sites",
-      "note": "sites default list (limit=100)",
+      "note": "default sites list",
       "modes": {
         "identity": {
           "status": 200,
@@ -574,14 +578,14 @@
           "contentLengthHeader": "135309",
           "wireBytes": 135309,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 20.64,
+          "medianMs": 28.98,
           "allMs": [
-            97.97,
-            20.64,
-            16.84
+            52.81,
+            28.98,
+            17.2
           ]
         },
         "br,gzip": {
@@ -591,17 +595,17 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "23227",
-          "wireBytes": 23227,
+          "contentLengthHeader": "23217",
+          "wireBytes": 23217,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 45.54,
+          "medianMs": 38.34,
           "allMs": [
-            60.78,
-            36.98,
-            45.54
+            31.48,
+            51.39,
+            38.34
           ]
         },
         "br_only": {
@@ -611,77 +615,77 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "23227",
-          "wireBytes": 23227,
+          "contentLengthHeader": "23217",
+          "wireBytes": 23217,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 82.8,
+          "medianMs": 113.33,
           "allMs": [
-            82.8,
-            65.76,
-            147.13
+            21.74,
+            113.33,
+            134.08
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "28633",
-          "wireBytes": 28633,
+          "contentLengthHeader": "28629",
+          "wireBytes": 28629,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 32.75,
+          "medianMs": 28.4,
           "allMs": [
-            32.75,
-            23.76,
-            44.28
+            79.86,
+            28.4,
+            20.83
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "28633",
-          "wireBytes": 28633,
+          "contentLengthHeader": "28629",
+          "wireBytes": 28629,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 33.92,
+          "medianMs": 73.17,
           "allMs": [
-            33.92,
-            31.33,
-            34.23
+            80.26,
+            15.84,
+            73.17
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "28633",
-          "wireBytes": 28633,
+          "contentLengthHeader": "28629",
+          "wireBytes": 28629,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 32.45,
+          "medianMs": 49.27,
           "allMs": [
-            32.45,
-            31.86,
-            33.52
+            91.28,
+            49.27,
+            18
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -691,17 +695,17 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "23227",
-          "wireBytes": 23227,
+          "contentLengthHeader": "23217",
+          "wireBytes": 23217,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 29.6,
+          "medianMs": 30.6,
           "allMs": [
-            44.88,
-            22.24,
-            29.6
+            28.92,
+            37.4,
+            30.6
           ]
         },
         "both_q0_identity": {
@@ -714,29 +718,29 @@
           "contentLengthHeader": "135309",
           "wireBytes": 135309,
           "decodedBytes": 135309,
-          "decodedSha256Prefix": "6081f73e2a4fe3e6",
+          "decodedSha256Prefix": "e7903f77d200cbc8",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 18.93,
+          "medianMs": 15.58,
           "allMs": [
-            29.03,
-            17.83,
-            18.93
+            16.37,
+            15.58,
+            15.24
           ]
         }
       },
-      "brVsIdentityPct": -82.83,
-      "brVsGzipPct": -18.88,
+      "brVsIdentityPct": -82.84,
+      "brVsGzipPct": -18.9,
       "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 23227,
-        "offlineGzip6Bytes": 28633,
+        "offlineBrQ5Bytes": 23217,
+        "offlineGzip6Bytes": 28629,
         "brQ5MatchesWire": true,
         "gzip6MatchesWire": true
       }
     },
     {
       "url": "/api/sites?limit=200",
-      "note": "sites list (limit=200)",
+      "note": "large sites list",
       "modes": {
         "identity": {
           "status": 200,
@@ -748,14 +752,14 @@
           "contentLengthHeader": "261924",
           "wireBytes": 261924,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 44.22,
+          "medianMs": 25.26,
           "allMs": [
-            36.61,
-            44.22,
-            54.85
+            25.26,
+            18.57,
+            37.27
           ]
         },
         "br,gzip": {
@@ -765,17 +769,17 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41318",
-          "wireBytes": 41318,
+          "contentLengthHeader": "41304",
+          "wireBytes": 41304,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 79.08,
+          "medianMs": 80.82,
           "allMs": [
-            95.99,
-            79.08,
-            42.38
+            164.63,
+            49.92,
+            80.82
           ]
         },
         "br_only": {
@@ -785,77 +789,77 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41318",
-          "wireBytes": 41318,
+          "contentLengthHeader": "41304",
+          "wireBytes": 41304,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 87.11,
+          "medianMs": 47.13,
           "allMs": [
-            113.61,
-            87.11,
-            49.57
+            47.13,
+            58.69,
+            42.46
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "53150",
-          "wireBytes": 53150,
+          "contentLengthHeader": "53145",
+          "wireBytes": 53145,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 142.68,
+          "medianMs": 33.89,
           "allMs": [
-            66.37,
-            142.68,
-            197.42
+            35.18,
+            33.89,
+            33.14
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "53150",
-          "wireBytes": 53150,
+          "contentLengthHeader": "53145",
+          "wireBytes": 53145,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 95.9,
+          "medianMs": 38.63,
           "allMs": [
-            104.85,
-            95.9,
-            81.98
+            41.5,
+            38.63,
+            36.44
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "53150",
-          "wireBytes": 53150,
+          "contentLengthHeader": "53145",
+          "wireBytes": 53145,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 47.63,
+          "medianMs": 46.91,
           "allMs": [
-            97.41,
-            47.63,
-            45.73
+            39.27,
+            72.03,
+            46.91
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -865,17 +869,17 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "41318",
-          "wireBytes": 41318,
+          "contentLengthHeader": "41304",
+          "wireBytes": 41304,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 134.13,
+          "medianMs": 52.05,
           "allMs": [
-            69.71,
-            135.78,
-            134.13
+            56.61,
+            52.05,
+            38.12
           ]
         },
         "both_q0_identity": {
@@ -888,29 +892,29 @@
           "contentLengthHeader": "261924",
           "wireBytes": 261924,
           "decodedBytes": 261924,
-          "decodedSha256Prefix": "1cbf8db22b9fa591",
+          "decodedSha256Prefix": "69c9068696a6ca14",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 156.48,
+          "medianMs": 19.24,
           "allMs": [
-            180.88,
-            156.48,
-            108.04
+            22.68,
+            19.24,
+            17.65
           ]
         }
       },
       "brVsIdentityPct": -84.23,
-      "brVsGzipPct": -22.26,
+      "brVsGzipPct": -22.28,
       "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 41318,
-        "offlineGzip6Bytes": 53150,
+        "offlineBrQ5Bytes": 41304,
+        "offlineGzip6Bytes": 53145,
         "brQ5MatchesWire": true,
         "gzip6MatchesWire": true
       }
     },
     {
       "url": "/api/sites?status=active&limit=1000&offset=0&view=sitemap",
-      "note": "sitemap slim site feed (limit=1000)",
+      "note": "sitemap active slice",
       "modes": {
         "identity": {
           "status": 200,
@@ -922,14 +926,14 @@
           "contentLengthHeader": "189627",
           "wireBytes": 189627,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 204.42,
+          "medianMs": 57.27,
           "allMs": [
-            204.42,
-            181.91,
-            246.56
+            69.41,
+            57.27,
+            56.86
           ]
         },
         "br,gzip": {
@@ -939,17 +943,17 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "38169",
-          "wireBytes": 38169,
+          "contentLengthHeader": "38109",
+          "wireBytes": 38109,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 329.88,
+          "medianMs": 55.49,
           "allMs": [
-            329.88,
-            286.22,
-            348.65
+            60.36,
+            50.3,
+            55.49
           ]
         },
         "br_only": {
@@ -959,77 +963,77 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "38169",
-          "wireBytes": 38169,
+          "contentLengthHeader": "38109",
+          "wireBytes": 38109,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 293.5,
+          "medianMs": 57.05,
           "allMs": [
-            293.5,
-            122.66,
-            418.35
+            63.67,
+            57.05,
+            50.78
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "40934",
-          "wireBytes": 40934,
+          "contentLengthHeader": "40841",
+          "wireBytes": 40841,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 175.57,
+          "medianMs": 36.18,
           "allMs": [
-            133.64,
-            181.06,
-            175.57
+            42.67,
+            35.04,
+            36.18
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "40934",
-          "wireBytes": 40934,
+          "contentLengthHeader": "40841",
+          "wireBytes": 40841,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 141.46,
+          "medianMs": 63.24,
           "allMs": [
-            141.46,
-            131.36,
-            162.97
+            55.28,
+            65.16,
+            63.24
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "40934",
-          "wireBytes": 40934,
+          "contentLengthHeader": "40841",
+          "wireBytes": 40841,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 220.3,
+          "medianMs": 57.4,
           "allMs": [
-            193.52,
-            220.3,
-            222.47
+            54.8,
+            57.4,
+            57.57
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -1039,17 +1043,17 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "38169",
-          "wireBytes": 38169,
+          "contentLengthHeader": "38109",
+          "wireBytes": 38109,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 182.78,
+          "medianMs": 51.24,
           "allMs": [
-            244.36,
-            182.78,
-            127.53
+            56.02,
+            48.89,
+            51.24
           ]
         },
         "both_q0_identity": {
@@ -1062,29 +1066,29 @@
           "contentLengthHeader": "189627",
           "wireBytes": 189627,
           "decodedBytes": 189627,
-          "decodedSha256Prefix": "0d54d1bfbbedc454",
+          "decodedSha256Prefix": "d2a028e0bf4ef9b6",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 115.59,
+          "medianMs": 37.88,
           "allMs": [
-            88.2,
-            131.86,
-            115.59
+            37.88,
+            33.2,
+            50.76
           ]
         }
       },
-      "brVsIdentityPct": -79.87,
-      "brVsGzipPct": -6.75,
+      "brVsIdentityPct": -79.9,
+      "brVsGzipPct": -6.69,
       "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 38169,
-        "offlineGzip6Bytes": 40934,
+        "offlineBrQ5Bytes": 38109,
+        "offlineGzip6Bytes": 40841,
         "brQ5MatchesWire": true,
         "gzip6MatchesWire": true
       }
     },
     {
       "url": "/api/categories",
-      "note": "categories list",
+      "note": "categories tree",
       "modes": {
         "identity": {
           "status": 200,
@@ -1099,11 +1103,11 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 14.55,
+          "medianMs": 2.41,
           "allMs": [
-            14.55,
-            4.7,
-            30.89
+            3.86,
+            2.41,
+            1.99
           ]
         },
         "br,gzip": {
@@ -1119,11 +1123,11 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 19.56,
+          "medianMs": 9.12,
           "allMs": [
-            21.52,
-            19.56,
-            17.71
+            9.45,
+            7.61,
+            9.12
           ]
         },
         "br_only": {
@@ -1139,14 +1143,14 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 17.03,
+          "medianMs": 10.56,
           "allMs": [
-            17.03,
-            22.09,
-            12.87
+            9.76,
+            19.57,
+            10.56
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
@@ -1159,14 +1163,14 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 11.28,
+          "medianMs": 10.5,
           "allMs": [
-            11.28,
-            6.39,
-            11.98
+            10.5,
+            7.82,
+            30.68
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
@@ -1179,14 +1183,14 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 14.52,
+          "medianMs": 7.86,
           "allMs": [
-            7.15,
-            14.52,
-            14.53
+            9.58,
+            5.19,
+            7.86
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
@@ -1199,11 +1203,11 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 14.45,
+          "medianMs": 7.35,
           "allMs": [
-            15.69,
-            14.45,
-            12.1
+            6.5,
+            10.59,
+            7.35
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -1219,11 +1223,11 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 16.79,
+          "medianMs": 14.23,
           "allMs": [
-            16.86,
-            16.61,
-            16.79
+            15.26,
+            14.23,
+            11.21
           ]
         },
         "both_q0_identity": {
@@ -1239,11 +1243,11 @@
           "decodedSha256Prefix": "640d90ca7c5a9ec5",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 3.2,
+          "medianMs": 4.43,
           "allMs": [
-            2.78,
-            3.2,
-            10.31
+            4.43,
+            2.76,
+            5.84
           ]
         }
       },
@@ -1258,7 +1262,7 @@
     },
     {
       "url": "/api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision",
-      "note": "decision JSON (Synthesia, deep toolFacts)",
+      "note": "Synthesia decision (6/7)",
       "modes": {
         "identity": {
           "status": 200,
@@ -1270,14 +1274,14 @@
           "contentLengthHeader": "2551",
           "wireBytes": 2551,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "1a6aa1202b5e5083",
+          "decodedSha256Prefix": "93c9a4d9d03c069b",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 13.41,
+          "medianMs": 7.35,
           "allMs": [
-            51.07,
-            6.4,
-            13.41
+            31.38,
+            5.01,
+            7.35
           ]
         },
         "br,gzip": {
@@ -1287,18 +1291,18 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1034",
-          "wireBytes": 1034,
+          "contentLengthHeader": "1035",
+          "wireBytes": 1035,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "f3d254cb4e298f26",
+          "decodedSha256Prefix": "720d41be3f68042c",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 16.19,
+          "medianMs": 5.86,
           "allMs": [
-            11.89,
-            16.19,
-            34.71
+            5.86,
+            10.72,
+            5.51
           ]
         },
         "br_only": {
@@ -1308,42 +1312,42 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1034",
-          "wireBytes": 1034,
+          "contentLengthHeader": "1035",
+          "wireBytes": 1035,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "0e4638e379cea645",
+          "decodedSha256Prefix": "7768010d92f88722",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 17.18,
+          "medianMs": 6.07,
           "allMs": [
-            19.29,
-            17.18,
-            15.42
+            7.8,
+            6.07,
+            5.3
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1231",
-          "wireBytes": 1231,
+          "contentLengthHeader": "1232",
+          "wireBytes": 1232,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "1d77f27324bea394",
+          "decodedSha256Prefix": "9fb5e0d5d331c5ff",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 15.51,
+          "medianMs": 3.94,
           "allMs": [
-            16.28,
-            15.51,
-            15.12
+            7.88,
+            3.78,
+            3.94
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
@@ -1353,18 +1357,18 @@
           "contentLengthHeader": "1232",
           "wireBytes": 1232,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "3cc9604b2699f8c4",
+          "decodedSha256Prefix": "fcd4010a8df09b5a",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 15.47,
+          "medianMs": 4.25,
           "allMs": [
-            15.47,
-            7.26,
-            15.72
+            7.82,
+            4.25,
+            3.9
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
@@ -1374,15 +1378,15 @@
           "contentLengthHeader": "1231",
           "wireBytes": 1231,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "03182dfc2b71a281",
+          "decodedSha256Prefix": "eef5e6d8b42a08b9",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 16.34,
+          "medianMs": 9.08,
           "allMs": [
-            14.77,
-            16.34,
-            19.05
+            10.84,
+            6.25,
+            9.08
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -1392,18 +1396,18 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1034",
-          "wireBytes": 1034,
+          "contentLengthHeader": "1035",
+          "wireBytes": 1035,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "7ef5c1d87f102b77",
+          "decodedSha256Prefix": "a70c8a81955fc77f",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 15.49,
+          "medianMs": 4.79,
           "allMs": [
-            15.4,
-            15.49,
-            28.77
+            4.79,
+            4.41,
+            8.19
           ]
         },
         "both_q0_identity": {
@@ -1416,30 +1420,30 @@
           "contentLengthHeader": "2551",
           "wireBytes": 2551,
           "decodedBytes": 2551,
-          "decodedSha256Prefix": "250b59ad4cc63174",
+          "decodedSha256Prefix": "b47486c626dc2ac8",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 20.62,
+          "medianMs": 3.27,
           "allMs": [
-            20.62,
-            29.36,
-            11.32
+            3.27,
+            3.2,
+            7.13
           ]
         }
       },
-      "brVsIdentityPct": -59.47,
-      "brVsGzipPct": -16,
+      "brVsIdentityPct": -59.43,
+      "brVsGzipPct": -15.99,
       "zlibCrossCheck": {
         "offlineBrQ5Bytes": 1034,
         "offlineGzip6Bytes": 1231,
-        "brQ5MatchesWire": true,
-        "gzip6MatchesWire": true
+        "brQ5MatchesWire": false,
+        "gzip6MatchesWire": false
       }
     },
     {
       "url": "/api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision",
-      "note": "decision JSON (剪映专业版, basic toolFacts)",
+      "note": "Jianying decision",
       "modes": {
         "identity": {
           "status": 200,
@@ -1451,14 +1455,14 @@
           "contentLengthHeader": "2890",
           "wireBytes": 2890,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "2b757dcccc9e2750",
+          "decodedSha256Prefix": "cc2edf279b320da9",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 12.87,
+          "medianMs": 3.09,
           "allMs": [
-            10.22,
-            12.87,
-            17.03
+            3.4,
+            3.09,
+            3.09
           ]
         },
         "br,gzip": {
@@ -1468,18 +1472,18 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1259",
-          "wireBytes": 1259,
+          "contentLengthHeader": "1258",
+          "wireBytes": 1258,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "46b163d335444e44",
+          "decodedSha256Prefix": "4c9fcad6ffbc3692",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 21.88,
+          "medianMs": 8.4,
           "allMs": [
-            28.43,
-            21.88,
-            21.05
+            10.26,
+            7.89,
+            8.4
           ]
         },
         "br_only": {
@@ -1489,21 +1493,21 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "contentLengthHeader": "1259",
-          "wireBytes": 1259,
+          "contentLengthHeader": "1258",
+          "wireBytes": 1258,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "62aaa33cb5299b73",
+          "decodedSha256Prefix": "dc21e9ddb53df0e6",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 13.7,
+          "medianMs": 6.27,
           "allMs": [
-            11.61,
-            13.7,
-            14.83
+            4.49,
+            7.07,
+            6.27
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "gzip",
@@ -1513,18 +1517,18 @@
           "contentLengthHeader": "1501",
           "wireBytes": 1501,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "bdbb560b1ab02b25",
+          "decodedSha256Prefix": "e1a22369869d68e7",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 10.55,
+          "medianMs": 4.16,
           "allMs": [
-            12.19,
-            7.48,
-            10.55
+            3.99,
+            7.41,
+            4.16
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "gzip",
@@ -1534,18 +1538,18 @@
           "contentLengthHeader": "1501",
           "wireBytes": 1501,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "02a71a405a2c0432",
+          "decodedSha256Prefix": "9b41095b4b9cadd5",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 15.57,
+          "medianMs": 4.66,
           "allMs": [
-            6.96,
-            15.57,
-            16.33
+            3.6,
+            6.4,
+            4.66
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "gzip",
@@ -1555,15 +1559,15 @@
           "contentLengthHeader": "1501",
           "wireBytes": 1501,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "7eedced35bb1155d",
+          "decodedSha256Prefix": "d3fe3190c41597f0",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 33.63,
+          "medianMs": 3.62,
           "allMs": [
-            33.63,
-            33.86,
-            15.81
+            3.5,
+            3.62,
+            6.16
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -1576,15 +1580,15 @@
           "contentLengthHeader": "1258",
           "wireBytes": 1258,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "4de3d8fba2924711",
+          "decodedSha256Prefix": "d241212d6977d089",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 25.24,
+          "medianMs": 6.77,
           "allMs": [
-            34.78,
-            25.24,
-            24.22
+            6.77,
+            4.58,
+            8.73
           ]
         },
         "both_q0_identity": {
@@ -1597,22 +1601,22 @@
           "contentLengthHeader": "2890",
           "wireBytes": 2890,
           "decodedBytes": 2890,
-          "decodedSha256Prefix": "02c62d356a281e6e",
+          "decodedSha256Prefix": "09c47340bc601750",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 15.13,
+          "medianMs": 3.37,
           "allMs": [
-            48.57,
-            15.13,
-            12.98
+            3.37,
+            3.27,
+            6.72
           ]
         }
       },
-      "brVsIdentityPct": -56.44,
-      "brVsGzipPct": -16.12,
+      "brVsIdentityPct": -56.47,
+      "brVsGzipPct": -16.19,
       "zlibCrossCheck": {
-        "offlineBrQ5Bytes": 1259,
+        "offlineBrQ5Bytes": 1258,
         "offlineGzip6Bytes": 1501,
         "brQ5MatchesWire": true,
         "gzip6MatchesWire": true
@@ -1620,7 +1624,7 @@
     },
     {
       "url": "/api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision",
-      "note": "decision JSON (Gitee, broken)",
+      "note": "Gitee broken decision (<1KB)",
       "modes": {
         "identity": {
           "status": 200,
@@ -1632,14 +1636,14 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "e9cb526fd7760451",
+          "decodedSha256Prefix": "5d1ec5207e08b61b",
           "decodeOk": true,
           "matchesIdentity": true,
-          "medianMs": 3.63,
+          "medianMs": 1.2,
           "allMs": [
-            3.93,
-            3.63,
-            1.76
+            1.51,
+            1.2,
+            1.1
           ]
         },
         "br,gzip": {
@@ -1652,15 +1656,15 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "9f3dac91be5e5675",
+          "decodedSha256Prefix": "37b5140178fb8f8a",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 7.55,
+          "medianMs": 1.14,
           "allMs": [
-            3.4,
-            7.55,
-            8.33
+            1.14,
+            1.14,
+            1.03
           ]
         },
         "br_only": {
@@ -1673,18 +1677,18 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "bcfdd5a827ad65cd",
+          "decodedSha256Prefix": "413d38ccd1ee62fe",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 1.45,
+          "medianMs": 1.12,
           "allMs": [
-            1.37,
-            1.45,
-            1.55
+            1.06,
+            1.12,
+            5.01
           ]
         },
-        "gzip": {
+        "gzip_only": {
           "status": 200,
           "acceptEncoding": "gzip",
           "enc": "identity",
@@ -1694,18 +1698,18 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "b63e2684394834b1",
+          "decodedSha256Prefix": "37eb469343e74ae1",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 2.02,
+          "medianMs": 1.18,
           "allMs": [
-            2.01,
-            10.88,
-            2.02
+            1.29,
+            1.08,
+            1.18
           ]
         },
-        "br_q0_fallback_gzip": {
+        "br_q0_gzip": {
           "status": 200,
           "acceptEncoding": "br;q=0, gzip",
           "enc": "identity",
@@ -1715,18 +1719,18 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "f1cc5fe4e180d886",
+          "decodedSha256Prefix": "09c9a314515f2d38",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 3.88,
+          "medianMs": 0.99,
           "allMs": [
-            3.88,
-            9.93,
-            1.84
+            1,
+            0.99,
+            0.71
           ]
         },
-        "q_prefer_gzip": {
+        "br_05_gzip_1": {
           "status": 200,
           "acceptEncoding": "br;q=0.5, gzip;q=1",
           "enc": "identity",
@@ -1736,15 +1740,15 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "80970d10b7f478e6",
+          "decodedSha256Prefix": "2d6b03f9583a3760",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 2.48,
+          "medianMs": 0.64,
           "allMs": [
-            2.48,
-            1.66,
-            10.02
+            0.66,
+            0.64,
+            0.63
           ]
         },
         "gzip_q0_wildcard_br": {
@@ -1757,15 +1761,15 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "42c150042f2ebf26",
+          "decodedSha256Prefix": "efce33857ccb844a",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 1.82,
+          "medianMs": 0.65,
           "allMs": [
-            1.87,
-            1.56,
-            1.82
+            0.65,
+            0.65,
+            0.66
           ]
         },
         "both_q0_identity": {
@@ -1778,15 +1782,15 @@
           "contentLengthHeader": "633",
           "wireBytes": 633,
           "decodedBytes": 633,
-          "decodedSha256Prefix": "f71ceb745774b081",
+          "decodedSha256Prefix": "76c0ca3c2e3ef9c3",
           "decodeOk": true,
           "matchesIdentity": false,
           "matchesIdentityIgnoringDynamicTs": true,
-          "medianMs": 2.78,
+          "medianMs": 2.28,
           "allMs": [
-            76.62,
-            2.78,
-            1.85
+            0.64,
+            3.81,
+            2.28
           ]
         }
       },

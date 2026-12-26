@@ -9,12 +9,16 @@
 ## Metadata
 
 - **Source branch**: `feat/int11-split-1226`
-- **Base branch / split base**: 已无冲突合流 `github/main@429b06da5f81a144b1011eed96a7497167ca7d5b`（原拆分基点 `ca479c8719cf990e0c762f3421f5549592be78c4`）
+- **Base branch / split base**: 已合流 `github/main@b8577b19d5720d99c93e3ab666f72862cb09cc82`（`0` 落后 / 含 B2 还原两生成物与 Boundary/RouteState 修复；代码 head 为 `30433819c836adc69ea1774c84f8766f998e7caf`）
 - **PR 创建入口（本机无 `gh` CLI）**: https://github.com/xujinlong76-star/znwzdh/compare/main...feat/int11-split-1226?expand=1
 - **Commit chain**:
   - `f3bf02b8587f9e6b2ff307203cbbfdb68c11f116` — 21 个纯净增量文件（自 `feat/integration11-1225@b9671f27a` 剥离 PR #1652 历史）
-  - `10209fa3881e081e5ef7698e7108e08db57e6868` — 移除静态 `.br` 死产出（回退 `scripts/precompress-static.{mjs,test.ts}`）、补行为级 SSR 守卫 `apps/web-overlay/test/int11-trust-gate-1226.test.ts`、入仓 387 文件丢弃对账清单 `docs/strategy/int11-dropped-files-2026-12-26.md`
-  - 本次补证提交（head 见最终推送回执） — 全部补证产物落盘于 `deliverables/qa/int11-evidence-1226/`
+  - `10209fa3881e081e5ef7698e7108e08db57e6868` — 移除静态 `.br` 死产出、补行为级 SSR 守卫、入仓 387 文件丢弃对账清单
+  - `e176804c6` — 首批补证产物
+  - `91c11b1c9` — 合流 `main@429b06da5`
+  - `c40723c25` — 抑制专题页失效站 `/similar/` 404 死链与 16 图重采（误带两文档生成物，已在下一提交按 B2 还原）
+  - `30433819c836adc69ea1774c84f8766f998e7caf` — 合流最新 `github/main@b8577b19d`、还原 `docs/docs-index.json` + `docs/metrics.json` 至 `main` 原版、修复 `longtail-topics-types.ts` 越界依赖 `@navhub/core` 与 `/topics` 局部错误边界 + `loading` 豁免
+  - 最终证据提交（紧接 `30433819c`，仅更新 `deliverables/qa/int11-evidence-1226/`） — 绑定 `30433819c` 的重跑 `guard`/`api-br`/`web-ssr`/16 图截图/索引与 PR 草稿
 - **Draft status**: Ready for review（待人工评审与合并；**不合并不部署**）
 
 ---
@@ -141,7 +145,13 @@
      - `/topics/free-bg-remover @ 1920` 仅因 `next build` 离线构建期 ISR 初始壳烘入 `loadBrokenSiteIds()=[]`，首跳触发后台重验证产生 1 条 `/similar/photoroom.com` 预取 404，第二跳（`390x844`）即已归零；
      - `/site/gitee` 仍留 1 条 `404 /similar/gitee.com`，发射点位于 `A4` 在途文件 `apps/web-overlay/src/components/site-detail-view.tsx:473,792`（本次严禁越界碰触，交 `A4` 跟进）；
      - 离线重采将 `https://zz.bdstatic.com/linksubmit/push.js` 记入 `offlineStubbedOrigins`（空 200 JS 桩，不伪称加载外网百度脚本），`abortedExternalOrigins: []`。
-   - **最新 `renderedPayloads`（`local-recompressed` 口径，`node:zlib` `gzip6`/`brQ5`）**：`/` `623,458 / 166,417 / 145,374 B`、`/topics` `121,870 / 19,865 / 13,579 B`、`/topics/free-bg-remover` `137,737 / 21,486 / 15,467 B`、`/site/synthesia` `148,835 / 28,528 / 19,819 B`、`/site/gitee` `153,449 / 28,856 / 20,187 B`、`/sitemap/topics.xml` `1,746 / 377 / 318 B`（当前离线构建 `/sitemap.xml` 为 200B 空壳兜底，原实测 `2,739 B` 留存于 `sitemap-index.xml`）。
+   - **2026-12-26 返修（`30433819c`）复核更新**：
+     - 还原 `docs/docs-index.json` 与 `docs/metrics.json` 至 `github/main@b8577b19d` 原版（相对 `main` 三件套零差异，`check-generated-not-in-pr.mjs` 通过，检查 48 路径）。
+     - 修复 `check-import-boundaries.mjs` 自有红灯：`apps/web-overlay/src/lib/longtail-topics-types.ts` 去除 `@navhub/core` 导入（改用 `@/types/navigation`），`apps/web-overlay/src/app/topics/[slug]/page.tsx` 通过已有缓存通道 `hubGet('/api/sites/<href>')` + `directSubLinks` 拉取官方直达子站（实测 `/topics/free-ai-writing` `hasSubLinksBlock=true`）。
+     - 修复 `route-state-coverage.test.ts` 自有红灯：新增 `apps/web-overlay/src/app/topics/error.tsx`（覆盖 `/topics` 与 `/topics/[slug]`），并在 `STATE_EXEMPT` 为两路由登记 `loading` 豁免避免软 404（复跑仅余 `main` 存量 `en`）。
+     - 新 head `30433819c` 实跑：`check-import-boundaries`（4149 文件 0 违规）、`check-client-node-imports`（1350 文件 0 违规）、`check-core-mirrors`、`check-generated-consistency --source-only`、`check-generated-not-in-pr`、`check-quarantine --strict`、官方后端 `typecheck`（6 包 0 错误 / 18.9s）、官方前端 `typecheck`（0 错误）、6 个 int11 定向 vitest 套件、`next build --webpack`（`BUILD_EXIT=0` / 214 页）全绿。
+     - 重采 16 张 1920/390 截图（`apiBridge=220`）：全量 `brokenWithSrc=0`、`pageErrors=0`、`hydration=0`、`overflowX=0`；`/topics`（1920/390）与 `/site/synthesia`（1920/390）均 `consoleErrors=0 / missingLocal=[]`；`/sitemap.xml` 完整恢复 `2,739 B`（19 子片），`/sitemap/topics.xml` `1,746 B`（21 `<loc>`）；`/topics/free-bg-remover` 已零 `/similar/photoroom.com` 404（注：留有 `nav-d94a251fcba0` 在 104158 DB 快照中缺失导致的 `/site/nav-d94a251fcba0?_rsc=...` 404，以及 A4 在途文件 `site-detail-view.tsx` 发射的 `/similar/gitee.com?_rsc=...` 404）。
+     - 视觉 QA 复核提示（存量/数据观察，本 PR 未越界修改）：`/topics/free-bg-remover` 首卡 `Adobe Express` 现用紫色 `Xd` 图标；页面右侧固定未框选 `<` 折叠按钮在 390px 下与卡片右下角轻微重叠；`/site/gitee` 琥珀色失效横幅位于 `划线批注` 下方（首屏 390px 未露出，整页图可见）。
 3. **真实库中无 `<3` 条新鲜核验的 `CURATED_TOOL_FACTS` 站点**：当前 6,760 站快照匹配到的 32 个精选站点均 `>=3` 条新鲜核验；`<3` 条「样本不足」分支由行为级 SSR 守卫 `int11-trust-gate-1226.test.ts` 直接覆测通过。
 4. **`main@ca479c871` 既有 3 处 `apps/web` 与 `apps/web-overlay` 跟踪漂移**：`next.config.js`、`src/app/page.tsx`、`src/lib/storage-adapter.ts`（源于 `#1414` 与 `#844`），本 PR 未触碰这 3 个文件；本地构建与 `typecheck:web` 前临时执行 `generate-web-mirror.mjs` 对齐，提交前已还原。
 5. **远端 `github/main` 已推进**：2026-12-26 远端 `main` 位于 `429b06da5`，本拆分基底为 `ca479c871`，正式合并前需按 CI 检查冲突并由主干 regen 作业统一重出 B2 文档生成物三件套。

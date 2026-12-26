@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url'
 import {
   STATIC_PATHS,
   categoryEntries,
+  cnDirectEntries,
   collectionEntries,
   countCategorySites,
+  parseDateOnly,
   sceneEntries,
   siteEntries,
   staticEntries,
@@ -322,5 +324,21 @@ describe('主 sitemap lastmod 真实来源（2026-12-23 缺口）', () => {
     )
     expect(byPath.get('/about')!.lastModified).toBeUndefined()
     expect(byPath.get('/privacy')!.lastModified).toBeUndefined()
+  })
+
+  it('字符串日期 lastmod 与数字时间戳同口径：未来/日历不合法省略，正常日期保留', () => {
+    expect(parseDateOnly('2026-12-23')!.toISOString()).toBe('2026-12-23T00:00:00.000Z')
+    expect(parseDateOnly('2099-01-01')).toBeUndefined()
+    expect(parseDateOnly('2026-02-31')).toBeUndefined()
+    expect(parseDateOnly('2026-13-01')).toBeUndefined()
+    expect(parseDateOnly('2026/12/23')).toBeUndefined()
+    expect(parseDateOnly(null)).toBeUndefined()
+    const entries = staticEntries(base, { '/changelog': '2099-01-01' })
+    const changelog = entries.find((e) => e.url === `${base}/changelog`)!
+    expect(changelog.lastModified).toBeUndefined()
+    const cn = cnDirectEntries(base, { indexable: true, newestVerifiedAt: '2099-01-01' })
+    expect(cn[0]!.lastModified).toBeUndefined()
+    const cnOk = cnDirectEntries(base, { indexable: true, newestVerifiedAt: '2026-12-23' })
+    expect(new Date(cnOk[0]!.lastModified!).toISOString()).toBe('2026-12-23T00:00:00.000Z')
   })
 })

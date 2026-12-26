@@ -45,6 +45,13 @@ const origin = (valueOf("base") ?? process.env.NAVHUB_SITE_URL ?? "").trim().rep
 const token = (process.env.NAVHUB_BAIDU_PUSH_TOKEN ?? "").trim();
 const push = flags.has("--push");
 const urlsFile = valueOf("urls-file");
+// 百度 API 日配额按站点质量评估（新站约 10 条量级）：--limit 小批量、
+// --daily-rotate 按 UTC 日轮转切片，避免每天重推同一批烧配额；
+// --main-only 只读主 sitemap（百度不支持索引型 sitemap，videos index 不交）。
+const limitRaw = Number(valueOf("limit") ?? 0);
+const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.floor(limitRaw) : 0;
+const dailyRotate = flags.has("--daily-rotate");
+const mainOnly = flags.has("--main-only");
 const endpoint = process.env.BAIDU_PUSH_ENDPOINT ?? undefined; // 测试注入用，生产勿设
 const timeoutMs = (() => {
   const raw = Number(process.env.BAIDU_PUSH_TIMEOUT_MS ?? 20_000);
@@ -96,7 +103,7 @@ if (urlsFile) {
   locs = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   console.log(`--urls-file 共 ${locs.length} 条`);
 } else {
-  const sitemaps = ["/sitemap.xml", "/videos/sitemap.xml"];
+  const sitemaps = mainOnly ? ["/sitemap.xml"] : ["/sitemap.xml", "/videos/sitemap.xml"];
   locs = [];
   for (const path of sitemaps) {
     const { status, ok, text } = await fetchText(`${origin}${path}`).catch((e) =>
@@ -109,7 +116,24 @@ if (urlsFile) {
   }
 }
 
-const { urls, droppedCrossHost, droppedInvalid, duplicates } = filterPushUrls(locs, origin);
+const filtered = filterPushUrls(locs, origin);
+const { droppedCrossHost, droppedInvalid, duplicates } = filtered;
+// 高价值页优先：枢纽/承接页排前，详情页随后；同级保持 sitemap 原序。
+const priority = (u) => {
+  const p = new URL(u).pathname;
+  if (p === "/" || p === "/cn-direct" || p === "/similar") return 0;
+  if (/^\/(category|tags|scenes|collections)\//.test(p)) return 1;
+  if (/^\/(category|tags|scenes|collections|hot|sites|videos|marketplace|en)$/.test(p)) return 1;
+  return 2;
+};
+const sorted = [...filtered.urls].sort((a, b) => priority(a) - priority(b));
+let urls = sorted;
+if (limit > 0 && sorted.length > limit) {
+  const day = Math.floor(Date.now() / 86_400_000);
+  const offset = dailyRotate ? (day * limit) % sorted.length : 0;
+  urls = Array.from({ length: limit }, (_, i) => sorted[(offset + i) % sorted.length]);
+  console.log(`小批量模式：limit=${limit} offset=${offset}（全量 ${sorted.length} 条轮转推送）`);
+}
 console.log(
   `待推 ${urls.length} 条（跨 host 丢弃 ${droppedCrossHost}、非法 ${droppedInvalid}、重复 ${duplicates}）`,
 );

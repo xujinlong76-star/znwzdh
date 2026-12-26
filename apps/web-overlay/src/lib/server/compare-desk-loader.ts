@@ -8,7 +8,7 @@
  *
  * 严格遵守：不灌外部包、不编造缺失字段。
  */
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { closeSync, fstatSync, openSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { hubGet, hubGetProbe } from '@/lib/server/hub'
 import { loadSiteDecision } from '@/lib/server/site-decision'
@@ -40,13 +40,12 @@ interface NavSeedCache {
 
 let navSeedCache: NavSeedCache | null = null
 
-function resolveNavigationSeedPath(): string | null {
-  const candidates = [
+function navigationSeedCandidates(): string[] {
+  return [
     join(process.cwd(), 'src', 'navsphere', 'content', 'navigation.json'),
     join(process.cwd(), 'apps', 'web-overlay', 'src', 'navsphere', 'content', 'navigation.json'),
     join(process.cwd(), 'apps', 'web', 'src', 'navsphere', 'content', 'navigation.json'),
   ]
-  return candidates.find((p) => existsSync(p)) ?? null
 }
 
 interface RawNavItem {
@@ -70,47 +69,59 @@ interface RawNavCategory {
 }
 
 function loadNavigationSeed(): NavSeedCache | null {
-  const filePath = resolveNavigationSeedPath()
-  if (!filePath) return null
-  try {
-    const mtimeMs = statSync(filePath).mtimeMs
-    if (navSeedCache && navSeedCache.path === filePath && navSeedCache.mtimeMs === mtimeMs) {
-      return navSeedCache
+  // CodeQL js/file-system-race：禁止 existsSync/statSync 检查后再按路径读取
+  // （检查与使用之间文件可被替换）。改为单 fd 打开后 fstat+读取同一文件描述符，
+  // 候选路径不存在时 openSync 直接抛错、逐个尝试下一个。
+  for (const filePath of navigationSeedCandidates()) {
+    let fd: number
+    try {
+      fd = openSync(filePath, 'r')
+    } catch {
+      continue
     }
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as { navigationItems?: RawNavCategory[] }
-    const entries: NavSeedEntry[] = []
-    const byKey = new Map<string, NavSeedEntry>()
-    const walk = (cat: RawNavCategory) => {
-      const catId = typeof cat.id === 'string' && cat.id.trim() ? cat.id.trim() : 'uncategorized'
-      const catTitle = typeof cat.title === 'string' && cat.title.trim() ? cat.title.trim() : null
-      for (const item of cat.items ?? []) {
-        if (!item?.id || !item.title || !item.href || item.enabled === false) continue
-        const site: CompareDeskInputSite = {
-          id: item.id,
-          ...(item.slug ? { slug: item.slug } : {}),
-          title: item.title,
-          url: item.href,
-          description: item.description ?? null,
-          iconKey: item.icon ?? null,
-          tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string') : [],
-          categoryId: catId,
-          // navigation.json 不含实时 status/health，故意不填 status，避免误导失效与存活判定
-          ...(item.health?.lastCheckedAt ? { health: item.health } : {}),
-        }
-        const entry: NavSeedEntry = { site, categoryTitle: catTitle }
-        entries.push(entry)
-        byKey.set(item.id, entry)
-        if (item.hubId) byKey.set(item.hubId, entry)
-        if (item.slug) byKey.set(item.slug.trim().toLowerCase(), entry)
+    try {
+      const mtimeMs = fstatSync(fd).mtimeMs
+      if (navSeedCache && navSeedCache.path === filePath && navSeedCache.mtimeMs === mtimeMs) {
+        return navSeedCache
       }
-      for (const sub of cat.subCategories ?? []) walk(sub)
+      const parsed = JSON.parse(readFileSync(fd, 'utf8')) as { navigationItems?: RawNavCategory[] }
+      const entries: NavSeedEntry[] = []
+      const byKey = new Map<string, NavSeedEntry>()
+      const walk = (cat: RawNavCategory) => {
+        const catId = typeof cat.id === 'string' && cat.id.trim() ? cat.id.trim() : 'uncategorized'
+        const catTitle = typeof cat.title === 'string' && cat.title.trim() ? cat.title.trim() : null
+        for (const item of cat.items ?? []) {
+          if (!item?.id || !item.title || !item.href || item.enabled === false) continue
+          const site: CompareDeskInputSite = {
+            id: item.id,
+            ...(item.slug ? { slug: item.slug } : {}),
+            title: item.title,
+            url: item.href,
+            description: item.description ?? null,
+            iconKey: item.icon ?? null,
+            tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string') : [],
+            categoryId: catId,
+            // navigation.json 不含实时 status/health，故意不填 status，避免误导失效与存活判定
+            ...(item.health?.lastCheckedAt ? { health: item.health } : {}),
+          }
+          const entry: NavSeedEntry = { site, categoryTitle: catTitle }
+          entries.push(entry)
+          byKey.set(item.id, entry)
+          if (item.hubId) byKey.set(item.hubId, entry)
+          if (item.slug) byKey.set(item.slug.trim().toLowerCase(), entry)
+        }
+        for (const sub of cat.subCategories ?? []) walk(sub)
+      }
+      for (const root of parsed.navigationItems ?? []) walk(root)
+      navSeedCache = { path: filePath, mtimeMs, entries, byKey }
+      return navSeedCache
+    } catch {
+      return null
+    } finally {
+      closeSync(fd)
     }
-    for (const root of parsed.navigationItems ?? []) walk(root)
-    navSeedCache = { path: filePath, mtimeMs, entries, byKey }
-    return navSeedCache
-  } catch {
-    return null
   }
+  return null
 }
 
 function seedRelatedFor(

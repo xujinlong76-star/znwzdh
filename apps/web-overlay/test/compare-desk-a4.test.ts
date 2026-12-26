@@ -595,7 +595,7 @@ describe('A4 路由 SSR、懒加载、详情最小接入与红线守卫', () => 
     expect(detailBtn).toContain('加入对比')
   })
 
-  it('视图遵循红线：零 winner/aggregateRating、零裸 /site/${、零硬编码色板、图片直角', () => {
+  it('视图遵循红线：零 winner/aggregateRating、零裸 /site/${、零硬编码色板、图片直角', async () => {
     const lib = stripComments(overlaySource('src/lib/compare-desk.ts'))
     const view = stripComments(overlaySource('src/components/compare-desk-view.tsx'))
     const controls = stripComments(overlaySource('src/components/compare-desk-controls.tsx'))
@@ -612,12 +612,142 @@ describe('A4 路由 SSR、懒加载、详情最小接入与红线守卫', () => 
     expect(view).not.toContain('text-emerald-')
     expect(view).not.toContain('text-amber-')
     expect(view).not.toContain('text-rose-')
+
+    // 真渲染（SSR renderToString）：失效平替横幅 + 种子降级 + 缺失/去重提示 +
+    // 桌面表与移动卡片同源输出，断言用户实际看到的文案而非仅源码字符串。
+    const React = await import('react')
+    const { renderToString } = await import('react-dom/server')
+    const { CompareDeskView } = await import('../src/components/compare-desk-view')
+    const broken = buildCompareDeskSite(
+      bareSite({
+        site: {
+          id: 'dead-render',
+          title: '渲染失效站',
+          url: 'https://dead-render.example',
+          tags: ['写作'],
+          categoryId: 'cat-write',
+          status: 'broken',
+          health: { ok: false, httpStatus: 404, lastCheckedAt: RECENT_CHECK_MS },
+        },
+        categorySites: [
+          {
+            id: 'alt-render',
+            slug: 'alt-render',
+            title: '渲染平替站',
+            url: 'https://alt-render.example',
+            tags: ['写作'],
+            categoryId: 'cat-write',
+            status: 'active',
+            health: { ok: true, httpStatus: 200, lastCheckedAt: RECENT_CHECK_MS },
+          },
+        ],
+      }),
+      NOW_MS,
+    )
+    const seedSite = buildCompareDeskSite(
+      bareSite({
+        site: {
+          id: 'seed-render',
+          title: '种子渲染站',
+          url: 'https://seed-render.example',
+          tags: [],
+          categoryId: 'cat-misc',
+        },
+        dataSource: 'navigation-seed',
+        statusKnown: false,
+        hubFallbackReason: 'hub-unreachable',
+      }),
+      NOW_MS,
+    )
+    const html = renderToString(
+      React.createElement(CompareDeskView, {
+        matrix: buildCompareDeskMatrix([broken, seedSite]),
+        missingRefs: ['no-such-ref'],
+        dedupedRefs: [{ ref: 'seed-render-id', canonicalRef: 'seed-render', title: '种子渲染站' }],
+        hubDegraded: true,
+      }),
+    )
+    expect(html).toContain('对比维度')
+    expect(html).toContain('暂无证据')
+    expect(html).toContain('渲染平替站')
+    expect(html).toContain('降级提示')
+    expect(html).toContain('未在站内找到以下站点引用')
+    expect(html).toContain('已合并指向同一站点的重复引用')
+    expect(html).toContain('前往收藏横向对比')
+    expect(html).not.toContain('aggregateRating')
+
+    const truncatedHtml = renderToString(
+      React.createElement(CompareDeskView, {
+        matrix: buildCompareDeskMatrix([broken, seedSite]),
+        missingRefs: [],
+        truncatedRefs: ['fifth-site'],
+      }),
+    )
+    expect(truncatedHtml).toContain('已拒绝渲染对比表')
+    expect(truncatedHtml).toContain('fifth-site')
+    expect(truncatedHtml).not.toContain('对比维度')
   })
 
-  it('详情页主操作栏最小接入 <CompareDeskDetailButton', () => {
+  it('详情页主操作栏最小接入 <CompareDeskDetailButton', async () => {
     const detail = stripComments(overlaySource('src/components/site-detail-view.tsx'))
     expect(detail).toContain("from '@/components/compare-desk-detail-button'")
     expect(detail).toContain('<CompareDeskDetailButton')
+
+    // 真渲染详情按钮与对比控件（mock router/托盘选择态）：断言用户可见文案与
+    // 分享链接，而非仅源码接线字符串。
+    vi.resetModules()
+    vi.doMock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }))
+    vi.doMock('@/components/compare-tray', () => ({
+      useCompareSelection: () => ({
+        selection: [{ id: 'seed-render', title: '种子渲染站', url: 'https://seed-render.example' }],
+        toggle: () => ({ blocked: false }),
+        blockedMessage: null,
+      }),
+    }))
+    try {
+      const React = await import('react')
+      const { renderToString } = await import('react-dom/server')
+      const { CompareDeskDetailButton } = await import('../src/components/compare-desk-detail-button')
+      const btnHtml = renderToString(
+        React.createElement(CompareDeskDetailButton, {
+          siteId: 'seed-render',
+          slug: 'seed-render',
+          title: '种子渲染站',
+          url: 'https://seed-render.example',
+        }),
+      )
+      expect(btnHtml).toContain('已加入对比')
+      expect(btnHtml).toContain('去对比台')
+      expect(btnHtml).toContain('/compare/desk?sites=seed-render')
+
+      const { CompareDeskControls } = await import('../src/components/compare-desk-controls')
+      const controlsHtml = renderToString(
+        React.createElement(CompareDeskControls, {
+          activeRefs: ['seed-render', 'alt-render'],
+          activeIds: ['seed-render', 'alt-render'],
+          activeSlugs: ['seed-render', 'alt-render'],
+          activeTitles: { 'seed-render': '种子渲染站', 'alt-render': '渲染平替站' },
+          suggestions: [
+            {
+              ref: 'peer-render',
+              id: 'peer-render',
+              slug: 'peer-render',
+              title: '推荐渲染站',
+              url: 'https://peer-render.example',
+              categoryTitle: '写作',
+            },
+          ],
+          validationMessage: null,
+        }),
+      )
+      expect(controlsHtml).toContain('种子渲染站')
+      expect(controlsHtml).toContain('推荐渲染站')
+      expect(controlsHtml).toContain('/compare/desk?sites=seed-render')
+    } finally {
+      vi.doUnmock('next/navigation')
+      vi.doUnmock('@/components/compare-tray')
+      vi.resetModules()
+    }
   })
 })
 
@@ -800,6 +930,14 @@ describe('A4 返修项：证据时间归属、种子回退降级与不伪造 sta
     const loader = stripComments(overlaySource('src/lib/server/compare-desk-loader.ts'))
     expect(loader).toContain('COMPARE_DESK_HUB_PROBE_TIMEOUT_MS')
     expect(loader).toContain('hubGetProbe<HubSite>(`/api/sites/${encodeURIComponent(ref)}`, 60, COMPARE_DESK_HUB_PROBE_TIMEOUT_MS)')
+    // CodeQL js/file-system-race（PR#1698 loader:80）：种子文件禁止
+    // existsSync/statSync 检查后按路径读取，必须单 fd 打开后 fstat+读同一 fd。
+    expect(loader).not.toContain('existsSync(')
+    expect(loader).not.toContain(' statSync(')
+    expect(loader).toContain('openSync(filePath')
+    expect(loader).toContain('fstatSync(fd)')
+    expect(loader).toContain('readFileSync(fd')
+    expect(loader).toContain('closeSync(fd)')
   })
 
   it('loader 真实契约：flat-shape 关系补查目标站状态并过滤失效；辅助 suggestions 走公开 /api/search 且失败不污染 hubDegraded', async () => {

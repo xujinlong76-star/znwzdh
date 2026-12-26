@@ -109,6 +109,21 @@ export function toDate(value: number | null | undefined): Date | undefined {
   return new Date(ms)
 }
 
+/**
+ * 日期字符串（YYYY-MM-DD）转 Date，与 toDate 同口径「宁缺勿错」：
+ * 形状不对、日历不合法（如 2026-02-31 会被 Date 静默滚到 03-03，
+ * 回读年月日不一致即拒）、未来日期（>now+24h）一律不写 lastModified。
+ * 字符串分支曾只验形状，笔误的未来日期会经 shardLastmod 取最大值
+ * 污染整个子片的 index lastmod。
+ */
+export function parseDateOnly(raw: string | null | undefined): Date | undefined {
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return undefined
+  const date = new Date(`${raw}T00:00:00Z`)
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) return undefined
+  if (date.getTime() > Date.now() + 24 * 3600 * 1000) return undefined
+  return date
+}
+
 /** 一组真实时间戳的最大值（毫秒归一后比较）；全非法返回 null。枢纽页聚合 lastmod 用。 */
 export function maxTimestamp(
   values: Iterable<number | null | undefined>,
@@ -136,9 +151,7 @@ export function staticEntries(
   return STATIC_PATHS.map((p) => {
     const raw = lastModifiedByPath?.[p]
     const lastModified =
-      typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
-        ? new Date(`${raw}T00:00:00Z`)
-        : toDate(typeof raw === 'number' ? raw : null)
+      typeof raw === 'string' ? parseDateOnly(raw) : toDate(typeof raw === 'number' ? raw : null)
     return {
       url: `${base}${p}`,
       ...(lastModified && !Number.isNaN(lastModified.getTime()) ? { lastModified } : {}),
@@ -357,10 +370,7 @@ export function cnDirectEntries(
   selection: { indexable: boolean; newestVerifiedAt: string | null },
 ): MetadataRoute.Sitemap {
   if (!selection.indexable) return []
-  const lastModified =
-    selection.newestVerifiedAt && /^\d{4}-\d{2}-\d{2}$/.test(selection.newestVerifiedAt)
-      ? new Date(`${selection.newestVerifiedAt}T00:00:00Z`)
-      : undefined
+  const lastModified = parseDateOnly(selection.newestVerifiedAt)
   return [
     {
       url: `${normOrigin(origin)}/cn-direct`,

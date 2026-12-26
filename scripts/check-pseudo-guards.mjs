@@ -122,17 +122,49 @@ function resolveSources(testFile, src) {
  * 取最近定义而非文件首定义：内层作用域同名遮蔽（如先读 .sh、后读 .tsx 再断言）
  * 必须按断言实际看到的定义判定，否则首定义是 .sh 即可给 .tsx 断言放行。
  */
+const DEF_CAP = 2000;
+/**
+ * 从 start 扫描定义右侧：括号配平、跳字符串；depth0 的分号结束；depth0 换行仅在
+ * 行尾运算符/下行行首续接符时跨行（无分号风格不吞后续语句）。上限 DEF_CAP，
+ * 触顶返回长度 == DEF_CAP，classifyC1 据此不放行（疑似截断藏混读，探针5）。
+ */
+function scanRhs(src, start) {
+  let depth = 0;
+  let quote = "";
+  for (let i = start; i < src.length && i - start < DEF_CAP; i++) {
+    const c = src[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") quote = c;
+    else if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") {
+      if (depth === 0) return src.slice(start, i);
+      depth--;
+    } else if (depth === 0 && c === ";") return src.slice(start, i);
+    else if (depth === 0 && c === "\n") {
+      const prev = src.slice(start, i).trimEnd().slice(-1);
+      const next = src.slice(i + 1).trimStart().slice(0, 1);
+      if (!"+.,?:|&<>=!*/%-".includes(prev) && !".+?:|&".includes(next)) return src.slice(start, i);
+    }
+  }
+  return src.slice(start, start + DEF_CAP);
+}
 function defOf(fileSrc, name, beforeLine = Infinity) {
   if (!name) return "";
   const pats = [
-    new RegExp("(?:const|let|var)\\s+" + name + "\\s+of\\s+([^)]{0,180})", "g"),
-    new RegExp("(?:const|let|var)\\s+" + name + "\\b[^=\\n]*=\\s*([^;\\n]{0,180})", "g"),
+    new RegExp("(?:const|let|var)\\s+" + name + "\\s+of\\s+", "g"),
+    new RegExp("(?:const|let|var)\\s+" + name + "\\b[^=\\n]*=\\s*", "g"),
   ];
   let best = null;
   for (const pat of pats) {
     for (const m of fileSrc.matchAll(pat)) {
       const line = fileSrc.slice(0, m.index).split("\n").length - 1;
-      if (line < beforeLine && (!best || m.index > best.index)) best = { index: m.index, rhs: m[1] };
+      if (line < beforeLine && (!best || m.index > best.index)) {
+        best = { index: m.index, rhs: scanRhs(fileSrc, m.index + m[0].length) };
+      }
     }
   }
   return best?.rhs ?? "";
@@ -242,6 +274,7 @@ export function classifyC1(lineText, fileSrc, lineIdx) {
   const targets = readTargets(defs);
   if (
     targets.length > 0 &&
+    !defs.some((d) => d.length >= DEF_CAP) &&
     targets.every(isShLiteralTarget) &&
     !defs.some(hasUnresolvedCall) &&
     !/\.(?:tsx|ts|jsx|css|scss|html|vue|mdx|mjs|cjs|mts|cts|js|json)['"`]/.test(lineage)

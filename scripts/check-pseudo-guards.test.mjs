@@ -142,6 +142,30 @@ describe("classifyC1：源码文本 vs 渲染 HTML", () => {
     ].join("\n");
     expect(classifyC1(l, srcLoad, 2).kind).not.toBe("scriptOrder");
   });
+  it("探针5：定义右侧长填充/换行藏 .tsx 混读 -> 不放行（截断藏混读）", () => {
+    const l = `expect(page.indexOf('a')).toBeLessThan(page.indexOf('b'))`;
+    // 填充把 .tsx 读推到旧 180 字符截断之外
+    const pad160 = "x".repeat(160);
+    const srcPad = [
+      `const page = readFileSync('./a.sh', 'utf8') + '${pad160}' + readFileSync('./page.tsx', 'utf8');`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, srcPad, 1).kind).not.toBe("scriptOrder");
+    // 填充超过放宽后上限：定义触顶疑似截断，同样不放行
+    const pad2100 = "x".repeat(2100);
+    const srcCap = [
+      `const page = readFileSync('./a.sh', 'utf8') + '${pad2100}' + readFileSync('./page.tsx', 'utf8');`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, srcCap, 1).kind).not.toBe("scriptOrder");
+    // 换行把 .tsx 读藏到定义首行之外
+    const srcNl = [
+      `const page = readFileSync('./a.sh', 'utf8') +`,
+      `  readFileSync('./page.tsx', 'utf8');`,
+      l,
+    ].join("\n");
+    expect(classifyC1(l, srcNl, 2).kind).not.toBe("scriptOrder");
+  });
   it("无来源线索 -> ambiguous（需人工变异）", () => {
     const l = `expect(html.indexOf('a')).toBeLessThan(html.indexOf('b'))`;
     expect(classifyC1(l, l, 0).kind).toBe("ambiguous");

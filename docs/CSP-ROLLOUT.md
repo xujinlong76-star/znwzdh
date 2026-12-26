@@ -250,3 +250,57 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
 - **降级页绝不入缓存 + 健康恢复自动失效**：多信号守卫（`degradedCatalog:true`、`HOME_DEGRADED_CATALOG_MESSAGE` 同源常量与 `navigation-content.tsx` 共用、体积下限 `NAVHUB_HOME_MIN_BYTES` 缺省 550KB、截断、超限、`Set-Cookie`、非 200、未知内联脚本、残留 nonce）任一命中即拒缓存；暖态保留未过期好模板至 TTL 到期（不续命），冷态透传降级页且 `private, no-store`，健康恢复后下一请求立即入缓存；`invalidateContentCache` 与 `/api/hub` 写成功后同步标 dirty 并递增 `generation` 防在途旧填充回写。
 - **逃生门**：运行时设 `NAVHUB_HOME_MICRO_CACHE=0` 即刻关闭微缓存并全量回落 per-request nonce 路线（不改 `Cache-Control`/`Vary`）。
 - **残余风险（如实声明）**：DOM 型注入（不在源 HTML 内）仍被完全拦截；服务端渲染期若被注入一段伪装 `self.__next_f.push([` 前缀且不含 `<script` 的脚本，填充期 hash 会一并放行（弱于 per-request nonce）。若复核不接受该残余风险，可改用 `feat/home-cache-arch-1225` 的模板 nonce 重签方案。
+
+### 8.1 零回环进程内守卫补证（2026-12-26）
+
+- 补证基点：`3c4af5fbb0dd57fcbc61bcc4a567a2e2fbc25ce5`（对比 `main@f8cbe58c700622f66399249bf2ea11f6a55214a9`，共同基点 `ca479c8719cf990e0c762f3421f5549592be78c4`，零文件重叠）。
+- 执行通道：**进程内 handler / 中间件直调 + 零回环 Playwright `page.route()`（不依赖 `127.0.0.1` 监听，不修改 Clash/防火墙，不修改产品代码）**。
+- 宿主阻塞背景：Windows 宿主 `127.0.0.1` / `::1` / `localhost` 监听建连全线 `ETIMEDOUT`（`curl.exe` exit `28`、`next build` Turbopack worker 29 处 `ETIMEDOUT`），WSL2 `Ubuntu-24.04` 虚拟磁盘缺失（`ERROR_FILE_NOT_FOUND`），无 Docker / 无 `gh`。
+
+#### 新增 CI 可跑零回环守卫（由 3 个补证脚本改造）
+
+| 文件 | 作用 | 依赖回环 TCP |
+| :--- | :--- | :--- |
+| `apps/web-overlay/test/csp-microcache-inprocess-guard.test.ts`（镜像至 gitignored `apps/web/test/`，SHA-256 `abcb96799b49a4bf574a333b5788025e64072f5a5988457f08c6752213276dff`） | 直调 `proxy(NextRequest)`、`home-micro-cache`、`csp-policy`、`degrade`，覆盖 CSP hash 一致性、15s 微缓存命中/失效/合并/旁路/逃生门/60s 熔断/载荷字节与延迟、降级页不缓存与 `STALE-GOOD` 恢复 | 否 |
+| `scripts/check-csp-microcache-inprocess.mjs` | 纯 Node 24 CI 运行器，串跑 Vitest 进程内守卫、`probe-home-microcache.mjs --self-test`、`check-csp-headers.mjs` 及可选 `--browser` | 否 |
+| `scripts/check-csp-browser-route-guard.mjs` | Playwright `page.route('https://www.58q8.com/', ...)` 在真实 Chromium（1920x1080 / 390x844）下发 hash 档 HTTP CSP 响应头，实测放行匹配 hash 脚本、拦截未授权内联脚本、无横向溢出 | 否 |
+
+#### 实跑命令、退出码与原始数字
+
+- `node scripts/check-csp-microcache-inprocess.mjs --browser --json` → exit `0`（`status: "PASS"`, `mode: "in-process-zero-loopback"`, `timestamp: "2026-12-26T03:50:00.920Z"`）
+  - `vitest-inprocess-guard`：exit `0`，`3804ms`
+  - `probe-self-test`：exit `0`，`161ms`
+  - `csp-headers-contract`：exit `0`，`167ms`（12/12 通过）
+  - `browser-route-csp-guard`：exit `0`，`4766ms`
+- **① CSP hash 一致性**（`[csp-inprocess-metrics]`）：
+  - `prepaintHashes=9`、`totalInline=14`、`execInlineCount=13`、`ldJsonCount=1`、`ldJsonInvalid=0`、`missingHashes=0`、`ldJsonLeakedIntoCsp=0`、`manifestPreflightFillCalls=0`、`cspBytes=1386`。
+  - 三档策略（`hash` / `nonce` / `transition`）除 `script-src` 外逐字一致；伪造 `x-csp-mode` / `x-home-fill-token` / `x-nonce` 在 `/sites` 被剥离；合法内部令牌通路保留 `x-csp-mode: hash` 并剥离 `cookie`/`authorization`/`x-home-fill-token`。
+  - Chromium `page.route`（`zero-loopback-route-intercept`）：`1920x1080` 与 `390x844` 均为 `status=200`、`xHomeCache="HIT"`、`cacheControl="private, no-store, max-age=0, must-revalidate"`、`allowed=1`、`blocked=null`、`cspErrorSeen=true`、`consoleErrorCount=1`、`overflow=false`。
+- **② 15s 微缓存命中 / 失效 / 熔断与载荷统计**：
+  - `ttlMs=15000`（`+14999ms` HIT，`+15000ms` MISS 重填，`ttlBoundaryFills=3`）、`cooldownMs=60000`。
+  - `fillCallsForColdWarmCoalHead10Hits7Bypasses=1`（冷 `MISS` + 热 `HIT` + 非敏感 query 合并 `coalesced` + `HEAD` 空体 + 10 次连续 `HIT` + 7 类个性化/敏感旁路均只触发 **1** 次填充）。
+  - `unknownScriptCircuitFills=2`（未知内联脚本首跳 `BYPASS-unknown-inline-script` + `x-home-cache-circuit: open` + 冷却期短路 `BYPASS-circuit-open` 零双渲染；60s 到期后自动恢复 `MISS` + `x-home-cache-circuit: recovered`）。
+  - 逃生门 `NAVHUB_HOME_MICRO_CACHE=0` 与 `NODE_ENV=development` 关闭态零侵入；`apps/web-overlay/src/app/api/hub/[...path]/route.ts` 与 `apps/web-overlay/src/lib/github.ts` 语义正则确认均 import 并调用 `invalidateHomeMicroCache()`；在途旧填充遇失效不回写、`dirty=true`。
+  - 载荷字节（模拟完整首页形态 HTML）：`identity=605235 B`、`gzip=2708 B`、`br=1528 B`。
+  - 进程内连续 10 次 `HIT` 延迟（ms）：`min=1.525`、`p50=2.923`、`p95=6.85`、`max=6.85`、`mean=3.148`。
+- **③ 降级页不缓存 + `STALE-GOOD` + 恢复**：
+  - `degraded-catalog` / `degraded-banner` / `low-volume` / `truncated` 连续两次均回 `BYPASS-<reason>` 且 `fills=2`（绝未入缓存）。
+  - 暖态好模板遇降级回 `STALE-GOOD`（不续命），满 15s 后再遇降级立即转为 `rejected`（`warmStaleGoodThenExpiredRejectFills=3`）；冷态降级后健康页立即 `MISS → HIT`。
+- **其余定向校验**：
+  - `pnpm exec vitest run apps/web/test/csp-microcache-inprocess-guard.test.ts apps/web/test/home-micro-cache-1226.test.ts apps/web/test/home-degraded-banner-guard.test.ts apps/web/test/csp-policy.test.ts apps/web/test/security-headers.test.ts scripts/probe-home-microcache.test.mjs` → exit `1`，`5 passed / 1 failed (6)`、`62 passed / 1 failed (63)`；唯一失败为既有镜像漂移 `apps/web/test/security-headers.test.ts:317`（见下）。
+  - `node scripts/check-frontend-typecheck.mjs` → exit `0`（`错误 0 个`）。
+
+#### 既有镜像漂移登记（未顺手修改）
+
+`node scripts/check-web-overlay.mjs`（于 `3c4af5fb` 基线执行，exit `1`，`3 个漂移，0 个缺失`）：
+
+1. `apps/web/next.config.js` vs `apps/web-overlay/next.config.js`（缺 `https://zz.bdstatic.com`，导致 `security-headers.test.ts:317` 单条失败；临时对齐时该套件 29/29 通过）。
+2. `apps/web/src/app/page.tsx` vs `apps/web-overlay/src/app/page.tsx`（合入前已有差异）。
+3. `apps/web/src/lib/storage-adapter.ts` vs `apps/web-overlay/src/lib/storage-adapter.ts`（合入前已有差异）。
+
+注：CI / Docker 的 `node scripts/vendor-web.mjs` 会以 `apps/web-overlay/` 覆盖 `apps/web/`；本次未修改以上 3 个文件。
+
+#### 证据边界说明（如实标注）
+
+- **已证（零回环，CI 可直接复跑）**：上述三项核心行为、全部 60s 熔断短路/恢复、`hub`/`github` 写失效接线、真实 Chromium 对 hash 档 HTTP `Content-Security-Policy` 响应头的放行/拦截与 1920/390 零溢出、前端 tsc 0 错。
+- **未在本宿主取得（待可回环 Linux CI runner 补齐）**：完整 `API + next build/start` HTTP 线协议响应头原文、真实生产构建首页 1920/390 全页截图、真实构建 HTML 字节数与网络 TTFB（现成探针 `scripts/probe-home-microcache.mjs` 可直接在 Linux runner 上执行）。

@@ -421,15 +421,13 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
    * 写回通道）；已有数据则整段跳过。基线结论决定下面 seed-data 站点循环
    * 还跑不跑：
    *  - imported / skipped_existing：部署带了内容文件且库已与之对齐——文件
-   *    就是事实源，143 站兜底循环必须跳过。否则每次重启都会把 49 个只在
+   *    就是事实源，145 站兜底循环必须跳过。否则每次重启都会把 49 个只在
    *    seed-data 里有的站重新塞回库（总数涨到 390 与文件对不上），还会用
    *    种子里的长描述覆盖运营在后台改过的短描述；
    *  - missing_file / failed / disabled：没有可用的基线（独立跑中枢包、
-   *    导入出错、显式关闭），落回 143 站兜底，保证站点不至于空着。
+   *    导入出错、显式关闭），落回 145 站兜底，保证站点不至于空着。
    * 基线失败本身不抛错（结论在 baseline 里、日志里有 error）。
-   * （数字口径 2026-11-15 重算：seed-data.json 143 站，导航文件 342 站，
-   *  按 canonicalizeUrl 比对后 seed-data 独有 49 站，342 + 49 = 391；
-   *  旧文案的 84/21/346 是导航 325 站时代的数。）
+   * （数字口径 2026-12-26 重算：seed-data.json 145 站，上文兜底循环按此计。）
    */
   const baseline = await runBaselineImport(ctx);
   const baselineNavigationCovered =

@@ -17580,6 +17580,21 @@
               "tags": [
                 "免费额度"
               ]
+            },
+            {
+              "id": "nav-998b569f90e4",
+              "hubId": "nav-998b569f90e4",
+              "title": "日历清单",
+              "href": "https://www.xdiarys.com/",
+              "description": "透明桌面日历与待办清单软件，支持农历节气、多端同步、便签、倒数纪念日与日程提醒",
+              "icon": "https://www.xdiarys.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "日历",
+                "待办"
+              ]
             }
           ]
         },
@@ -18190,6 +18205,20 @@
               "tags": [
                 "课程",
                 "进阶"
+              ]
+            },
+            {
+              "id": "nav-9cf81addc53e",
+              "hubId": "nav-9cf81addc53e",
+              "title": "巧手打字通",
+              "href": "https://laidazi.com/",
+              "description": "在线打字练习与测试平台，拼音、五笔、双拼与英文分级课程，含盲打指法训练与实时测速",
+              "icon": "https://laidazi.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "打字练习"
               ]
             }
           ]

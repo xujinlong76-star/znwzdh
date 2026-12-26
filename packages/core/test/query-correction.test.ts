@@ -103,6 +103,11 @@ describe("resolveQueryCorrection：编辑距离层", () => {
     expect(res?.corrected).toBe("简历模板");
   });
 
+  it("长查询里短标题子串窗口不纠：不存在词甲乙丙丁戊 不纠到在行（2026-12-27 公网过度纠错）", () => {
+    const zaih: CorrectionSiteKeys = { title: "在行", keys: ["在行", "zaih", "zh"] };
+    expect(resolveQueryCorrection("不存在词甲乙丙丁戊", [zaih])).toBeNull();
+  });
+
   it("歧义（两候选同距）→ null，不自动跑", () => {
     const ambiguous: CorrectionSiteKeys[] = [
       { title: "GitHub", keys: ["github"] },

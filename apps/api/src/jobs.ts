@@ -32,6 +32,7 @@ import { runPurgeTrash as runPurgeTrashTask } from "./jobs/tasks/purge-trash.tas
 import { scrubAuditDiffsOnce } from "./jobs/tasks/audit-scrub.task.ts";
 import { runCrawlModerateTask } from "./jobs/tasks/crawl-moderate.task.ts";
 import { runTokenAuditTask } from "./jobs/tasks/token-audit.task.ts";
+import { briefDateKey, briefRegenerateCutoffMs } from "./brief/brief.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest } from "./index-plugin.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "./notifications.ts";
@@ -338,6 +339,21 @@ const JOB_HEARTBEAT_DEFAULT_MS = 60_000;
  */
 const CRON_TICK_DEFAULT_MS = 60_000;
 const PG_LOCK_KEY = 728_501_001;
+
+/**
+ * daily_brief 当天缺期自愈（2026-12-25 缺期事故）：常规排期是「距上次入队
+ * 满 24h」，且水位在入队时就推进——任务入队后失败/超时/API 停机未消费，
+ * 当天内水位不再到期，整期永久缺失（恢复后也只生成新的一天）。
+ * 特判：上海当天已过宽限时刻（正点 05:00 + 1h = 06:00，给正点任务留
+ * 执行窗口）且 daily_briefs 当天无行时，不受 24h 水位限制补入队，
+ * 靠 enqueueJobIfAbsent 去重。只补「今天」——往期绝不补造（热榜缓存
+ * 只有当前快照，拿今天的榜单标往期日期违反简报数据诚实口径）。
+ * 补入队节流 30 分钟：生成持续失败时不每分钟重排一条新任务空转；
+ * 补入队不推进常规水位，明天仍按原 interval 到期、不漂移排期。
+ */
+export const BRIEF_BACKFILL_ATTEMPT_KEY = "cron:brief_backfill_last_attempt";
+export const BRIEF_BACKFILL_GRACE_MS = 3600_000;
+export const BRIEF_BACKFILL_RETRY_MS = 30 * 60_000;
 
 /** PG 独占连接（advisory lock 是会话级的：加锁与解锁必须在同一连接上） */
 interface PgLockClient {
@@ -1132,6 +1148,25 @@ export class JobRunner {
           await this.ctx.repo.setSystemState(stateKey, now);
         } catch {
           // 忽略入队冲突或瞬时错误
+        }
+      } else if (schedule.kind === "daily_brief") {
+        // 当天缺期自愈（见 BRIEF_BACKFILL_* 注释）：水位未到期也查当天行，
+        // 缺行且过宽限时刻就补入队，不让一次失败/停机变成整期永久缺失。
+        try {
+          const today = briefDateKey(now);
+          const pastGrace = now >= briefRegenerateCutoffMs(today) + BRIEF_BACKFILL_GRACE_MS;
+          if (pastGrace) {
+            const lastAttempt = await this.ctx.repo.getSystemState<number>(BRIEF_BACKFILL_ATTEMPT_KEY);
+            if (!lastAttempt || now - lastAttempt >= BRIEF_BACKFILL_RETRY_MS) {
+              const existing = await this.ctx.repo.getDailyBrief(today);
+              if (!existing) {
+                await this.ctx.repo.enqueueJobIfAbsent(schedule.kind, schedule.payload ?? {});
+                await this.ctx.repo.setSystemState(BRIEF_BACKFILL_ATTEMPT_KEY, now);
+              }
+            }
+          }
+        } catch {
+          // 忽略入队冲突或瞬时错误，下一周期（节流窗外）自然重试
         }
       }
     }

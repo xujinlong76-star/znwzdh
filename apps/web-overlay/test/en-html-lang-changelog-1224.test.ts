@@ -69,19 +69,24 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     // 2026-12-26 同日自动同步第二批：#1702-#1708 七条 + #1694 补录
     // 已合并未部署 +8，#1696 由进行中改实已合并未部署（进行中 -1），
     // 生产仍旧版未部署，计数改 58/24/34（R7 改写不删）。
-    expect(pending).toHaveLength(58)
-    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(24)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(34)
+    // 2026-12-27 整批部署上线（run 51972384524 · fc9b51f4ee，公网回读
+    // health sha fc9b51f4）：24 条已合并未部署全部改实已上线，Product Hunt
+    // 条目由进行中改实已上线，新增部署条目 1 条已上线，
+    // 计数改 33/0/33（R7 改写不删）。
+    expect(pending).toHaveLength(33)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(0)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(33)
   })
 })
 
 describe('changelog 诚实化守卫（2026-12-24 F1-F6）', () => {
   const all = CHANGELOG_DAYS.flatMap((d) => d.entries)
-  it('欠录已合并项六条存在且标已合并未部署', () => {
+  it('欠录已合并项六条存在且随整批部署标已上线', () => {
     for (const pr of ['#1516', '#1517', '#1518', '#1520', '#1522', '#1477']) {
       const hit = all.filter((e) => (e.evidence ?? '').includes(`PR ${pr}`))
       expect(hit.length, pr).toBeGreaterThanOrEqual(1)
-      expect(hit[0].status, pr).toBe('已合并未部署')
+      // 2026-12-27 整批部署上线后改实已上线（R7 改写不删）。
+      expect(hit[0].status, pr).toBe('已上线')
     }
   })
   it('每条已上线证据含至少 7 位十六进制 SHA（含纯数字 SHA 形态）', () => {

@@ -111,6 +111,20 @@ describe('A6 命令面板：搜任务 / 子站 / 场景包与键盘直达', () =
       expect(first.parentTitle).toBe('Google')
       expect(first.url).toBe('https://translate.google.com')
     }
+
+    // 查父站名（命中全部动作）：验证 {q} 模板与危险 scheme 均被 directSubLinks 剔除
+    const parentHits = extractSpotlightSubsites('Google', displayHits)
+    const parentTitles = parentHits.map((h) => h.title)
+    expect(parentTitles).toContain('Google 翻译')
+    expect(parentTitles).toContain('Google 学术')
+    expect(parentTitles).not.toContain('站内搜')
+    expect(parentTitles).not.toContain('危险入口')
+    for (const item of parentHits) {
+      if (item.kind === 'subsite') {
+        expect(item.url).not.toContain('{q}')
+        expect(item.url).not.toMatch(/javascript:|data:|vbscript:/i)
+      }
+    }
   })
 
   it('统一扁平数组聚合任务/场景包/子站，且空查询返回空数组', () => {

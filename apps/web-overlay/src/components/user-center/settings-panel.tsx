@@ -71,6 +71,8 @@ import {
   setXiaomaomaoEnabled,
 } from '@/lib/xiaomaomao-pref'
 import { getBrowserStorage, onStorageChange, writeRaw } from '@/lib/browser-storage'
+import { getModifierKey } from '@/lib/platform'
+import { spotlightHotkeyHint, topSearchHotkeyHint } from '@/lib/user-preferences'
 
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -791,6 +793,11 @@ function QuickDialSettingsSection({
  * @returns 设置面板
  */
 export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaults }: SettingsPanelProps) {
+  // 首绘固定 'Ctrl' 避免与 SSR 文本冲突，挂载后按平台校正（与 KeyboardShortcutsDialog 同款）
+  const [modKey, setModKey] = useState<'⌘' | 'Ctrl'>('Ctrl')
+  useEffect(() => {
+    setModKey(getModifierKey())
+  }, [])
   return (
     <section
       aria-label="全局导航与工作台偏好设置"
@@ -1049,7 +1056,15 @@ export function SettingsPanel({ value, busy, idPrefix, onChange, onRestoreDefaul
             <ul className="space-y-1 text-[11px] text-muted-foreground">
               <li className="flex items-center justify-between">
                 <span>唤醒全局搜索与命令</span>
-                <kbd className="rounded border border-border/70 bg-muted px-1.5 py-0.5 font-mono text-[10px]">⌘K 或 /</kbd>
+                <kbd className="rounded border border-border/70 bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                  {spotlightHotkeyHint(value.spotlightShortcut, modKey)}
+                </kbd>
+              </li>
+              <li className="flex items-center justify-between">
+                <span>聚焦顶栏搜索框</span>
+                <kbd className="rounded border border-border/70 bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                  {topSearchHotkeyHint(modKey)}
+                </kbd>
               </li>
               <li className="flex items-center justify-between">
                 <span>进入工作台 DIY 排版</span>

@@ -33,16 +33,12 @@ const BROWSER_CANDIDATES = [
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
 ].filter(Boolean)
 
-const executablePath = BROWSER_CANDIDATES.find((p) => existsSync(p))
-if (!executablePath) {
-  throw new Error('未找到本机 Chrome/Edge 可执行文件，请设置 CHROME_PATH')
-}
-
+const executablePath = BROWSER_CANDIDATES.find((p) => existsSync(p)) || undefined
 const results = {
   timestamp: new Date().toISOString(),
   baseUrl: BASE,
   apiUrl: API,
-  browserExecutable: executablePath,
+  browserExecutable: executablePath ?? 'playwright-bundled-chromium',
   endpoints: {},
   checks: [],
   screenshots: [],
@@ -98,6 +94,44 @@ function attachListeners(page, label) {
   page.on('requestfailed', (req) => {
     results.failedRequests.push({ label, url: req.url(), failure: req.failure()?.errorText })
   })
+}
+
+async function auditDomHealth(page, scopeSelector = 'body', isMobile = false) {
+  return page.evaluate(({ scopeSelector, isMobile }) => {
+    const scope = document.querySelector(scopeSelector) || document.body
+    const imgs = Array.from(scope.querySelectorAll('img'))
+    const brokenImages = imgs
+      .filter((img) => img.complete && img.naturalWidth === 0)
+      .map((img) => ({ src: img.getAttribute('src'), alt: img.getAttribute('alt') }))
+    const overflowX = document.documentElement.scrollWidth > document.documentElement.clientWidth
+    const smallButtons = []
+    if (isMobile) {
+      const interactives = Array.from(scope.querySelectorAll('button, a, [role="tab"], [role="option"]'))
+      for (const el of interactives) {
+        const style = getComputedStyle(el)
+        if (style.display === 'none' || style.visibility === 'hidden') continue
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0) continue
+        if (Math.round(r.height) < 44) {
+          smallButtons.push({
+            tag: el.tagName.toLowerCase(),
+            text: (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40),
+            testId: el.getAttribute('data-testid'),
+            height: Math.round(r.height),
+            width: Math.round(r.width),
+          })
+        }
+      }
+    }
+    return {
+      overflowX,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      imageCount: imgs.length,
+      brokenImages,
+      smallButtons,
+    }
+  }, { scopeSelector, isMobile })
 }
 
 async function waitForStablePaint(page) {
@@ -167,7 +201,7 @@ async function run() {
   })
 
   const browser = await chromium.launch({
-    executablePath,
+    ...(executablePath ? { executablePath } : {}),
     headless: true,
     args: ['--no-sandbox', '--disable-dev-shm-usage'],
   })
@@ -210,6 +244,8 @@ async function run() {
       }
     })
     recordCheck('desktop_home_g2_and_overflow', !desktopHomeStats.overflowX && desktopHomeStats.spotlightTriggerKbd === 'Ctrl+Shift+K 或 /', desktopHomeStats)
+    const desktopHomeAudit = await auditDomHealth(page, '[data-testid="home-task-capsule-hub"]', false)
+    recordCheck('desktop_home_audit_no_broken_img_no_overflow', !desktopHomeAudit.overflowX && desktopHomeAudit.brokenImages.length === 0, desktopHomeAudit)
     await saveShot(page, 'desktop-1920-home.png', { route: '/', state: 'initial' })
 
     // 2.2 G2 键位实测：Ctrl+K 聚焦顶栏搜索框（不开 Spotlight）；Ctrl+Shift+K 开 Spotlight；Esc 关
@@ -239,7 +275,7 @@ async function run() {
       activeRole: document.activeElement?.getAttribute('role') ?? null,
       activeLabel: document.activeElement?.getAttribute('aria-label') ?? null,
     }))
-    recordCheck('desktop_g2_slash_opens_spotlight', afterSlash.dialogOpen, afterSlash)
+    recordCheck('desktop_g2_slash_opens_spotlight_single_owner', afterSlash.dialogOpen && afterSlash.focusSearchEventsFired === 0, afterSlash)
 
     await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
@@ -365,6 +401,8 @@ async function run() {
       }
     })
     recordCheck('desktop_offline_home_guide', offRes?.status() === 200 && offStats.hasGuide && offStats.copyBtnHeight >= 44 && !offStats.overflowX, offStats)
+    const desktopOffAudit = await auditDomHealth(page, '[data-testid="pwa-home-guide"]', false)
+    recordCheck('desktop_offline_audit_no_broken_img_no_overflow', !desktopOffAudit.overflowX && desktopOffAudit.brokenImages.length === 0, desktopOffAudit)
     await saveShot(page, 'desktop-1920-offline-guide.png', { route: '/offline#home-guide', state: 'desktop-guide' })
 
     await desktopCtx.close()
@@ -397,6 +435,8 @@ async function run() {
       }
     })
     recordCheck('mobile_home_no_overflow_and_touch_targets', mHomeRes?.status() === 200 && !mHomeStats.overflowX && mHomeStats.minTabHeight >= 44, mHomeStats)
+    const mHomeAudit = await auditDomHealth(mPage, '[data-testid="home-task-capsule-hub"]', true)
+    recordCheck('mobile_home_audit_overflow_brokenimg_smallbtn', !mHomeAudit.overflowX && mHomeAudit.brokenImages.length === 0 && mHomeAudit.smallButtons.length === 0, mHomeAudit)
     await saveShot(mPage, 'mobile-390-home.png', { route: '/', state: 'initial' })
 
     // Open Spotlight on mobile via open-spotlight event (note: hero button is hidden sm:inline-flex)
@@ -420,6 +460,8 @@ async function run() {
       }
     })
     recordCheck('mobile_spotlight_baidu_no_overflow_and_touch44', !mSpotStats.overflowX && !mSpotStats.dialogOverflowX && mSpotStats.minOptionHeight >= 44 && mSpotStats.subsiteCount >= 1, mSpotStats)
+    const mSpotAudit = await auditDomHealth(mPage, '#spotlight-quickjump-listbox', true)
+    recordCheck('mobile_spotlight_audit_overflow_brokenimg_smallbtn', !mSpotAudit.overflowX && mSpotAudit.brokenImages.length === 0 && mSpotAudit.smallButtons.length === 0, mSpotAudit)
     await saveShot(mPage, 'mobile-390-spotlight-baidu.png', { route: '/', state: 'spotlight-query-baidu' })
     await mPage.keyboard.press('Escape')
 
@@ -438,6 +480,8 @@ async function run() {
       }
     })
     recordCheck('mobile_offline_guide_no_overflow_and_touch44', mOffRes?.status() === 200 && !mOffStats.overflowX && mOffStats.copyBtnHeight >= 44, mOffStats)
+    const mOffAudit = await auditDomHealth(mPage, '[data-testid="pwa-home-guide"]', true)
+    recordCheck('mobile_offline_audit_overflow_brokenimg_smallbtn', !mOffAudit.overflowX && mOffAudit.brokenImages.length === 0 && mOffAudit.smallButtons.length === 0, mOffAudit)
     await saveShot(mPage, 'mobile-390-offline-guide.png', { route: '/offline#home-guide', state: 'mobile-guide' })
 
     await mobileCtx.close()
@@ -455,7 +499,7 @@ async function run() {
     `# A6 Real-Stack E2E Summary (${results.timestamp})`,
     `BASE=${BASE}`,
     `API=${API}`,
-    `BROWSER=${executablePath}`,
+    `BROWSER=${results.browserExecutable}`,
     `CHECKS=${results.checks.length - failed.length}/${results.checks.length} PASSED`,
     `SCREENSHOTS=${results.screenshots.length}`,
     `CONSOLE_ERRORS=${results.consoleErrors.length}`,

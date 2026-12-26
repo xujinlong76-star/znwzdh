@@ -3,7 +3,7 @@
 > 结论口径：**PARTIAL / BLOCKED（待补真实栈截图与 Turbopack 运行时预算）**。代码层与行为守卫（红绿 8/8、定向 9/9 文件 100/100 用例、双端 typecheck 0 错误、6,671 站真实快照库 `app.inject()` 实测、webpack 编译+TS 通过且 A6 懒加载零泄漏首页初始 JS）全部实证通过；但当前 Windows 宿主环境阻断 `127.0.0.1` 回环 TCP（`SELF_LOOPBACK_ERR ETIMEDOUT`，见 [loopback-blocker.txt](logs/loopback-blocker.txt)），导致 **1920/390 真实栈截图**、**Turbopack `check-bundle-budget.mjs`** 与 **`html-budget.mjs --url`** 无法在本机实跑，未伪造任何 mock/静态截图。
 
 - 工作树：`C:\Users\88\Desktop\web\wt-command-pwa-a6-1226`（隔离 worktree，未触碰主树在途文件）
-- 分支：`feat/command-pwa-a6-1226`（基准 `ca479c871`，接续提交 `d86f6ad76c02c7559adaf57191b6e7879616ada5`）
+- 分支：`feat/command-pwa-a6-1226`（已合流 `main@429b06da5f81a144b1011eed96a7497167ca7d5b`，合并提交 `192d2f1f2`）
 - 边界核查：与 `github/feat/int11-split-1226` **0 重叠**；与 `github/feat/csp-hash-microcache-1226` **0 重叠**；14 个 A6 前端文件在 `apps/web-overlay` 与 `apps/web` 间 **逐字节 `SYNC`**（另 3 个非 A6 既有漂移 `next.config.js`、`src/app/page.tsx`、`src/lib/storage-adapter.ts` 未触碰）。详见 [boundary-and-mirror.txt](logs/boundary-and-mirror.txt)。
 - CI 状态：`gh` CLI 在本环境不可用（`GH_CLI_AVAILABLE: False`），远端 HEAD 核对为 `d86f6ad76c02c7559adaf57191b6e7879616ada5`。详见 [ci-status.txt](logs/ci-status.txt)。
 
@@ -124,4 +124,19 @@
 1. **1920x1080 & 390x844 真实栈截图（6 张 PNG）**：因本机 `127.0.0.1` 回环 TCP `ETIMEDOUT` 阻断，**未生成**。复现脚本已入仓：[capture-a6-evidence.mjs](capture-a6-evidence.mjs)（支持本机 Chrome/Edge，自动校验 HTTP 200、零控制台/水合报错、零横向溢出、`min-h-11` 44px 触控靶、`Ctrl+K`/`/`/`Ctrl+Shift+K` 键位、PPT 任务同页直达、百度子站展开、无 `actions` 诚实降格）。
 2. **Turbopack `check-bundle-budget.mjs` 与 `html-budget.mjs --url` 运行时载荷**：因回环 `ETIMEDOUT` 阻断，**待在 Linux CI 或回环正常机补跑**；运行时采集脚本已入仓：[measure-g4-payload.mjs](measure-g4-payload.mjs)。
 3. **GitHub Actions CI 日志**：本机未安装 `gh` CLI，无法直接读取远端 run 日志；本地等价门禁均已跑通并落盘 `.txt`。
-4. **遗留小缺陷（范围外，未动代码）**：`keyboard-shortcuts-dialog.tsx:153` 裸 `/` 派发 `navhub:focus-search` 与 Spotlight 冲突；`entry-groups.tsx:222,342` / `settings-panel.tsx:1052` / `bento-block-widgets.tsx:181` 过期 `⌘K` 文案；`command-pwa-a6.test.ts` 的 `'翻译'` 子站测试未覆盖 `{q}` 过滤。
+4. **A6 返修二轮（R2）已完成收口**（合流 `main@429b06da` 后）：
+   - **G2 裸 `/` 双触发修复**：`apps/web-overlay/src/components/keyboard-shortcuts-dialog.tsx` 移除裸 `/` 派发 `navhub:focus-search`（统一由 `GlobalSpotlightGateway` / `SpotlightModal` 经 `spotlightModalHotkeyMatches` 单源接管）。
+   - **三处过期 `⌘K` 文案同源化**：
+     - `apps/web-overlay/src/components/user-center/dashboard/entry-groups.tsx` → `spotlightHotkeyHint`（含 SSR 安全的 `defaultBadge: spotlightHotkeyHint('both', 'Ctrl')` 与 `getModifierKey()`）。
+     - `apps/web-overlay/src/components/user-center/settings-panel.tsx` → `spotlightHotkeyHint(value.spotlightShortcut, modKey)` + `topSearchHotkeyHint(modKey)`。
+     - `apps/web-overlay/src/components/diy/bento-block-widgets.tsx` → `badge={hotkeyLabel}` 与 `<kbd>{hotkeyLabel}</kbd>` 均取 `topSearchHotkeyHint(modKey)`（与其 `onTriggerSearch` 派发 `Ctrl+K` 对齐）。
+   - **`command-pwa-a6.test.ts` `{q}` 覆盖补强**：新增查 `'Google'` 断言，剔除 `'站内搜'`（`{q}`）与 `'危险入口'`（`javascript:`）。
+   - **镜像同步**：上述 6 文件均已逐字节同步至 `apps/web/`。
+   - **R2 验证**：
+     - 定向+关联测试 [targeted-tests-r2.txt](logs/targeted-tests-r2.txt)：`Test Files 13 passed (13) | Tests 198 passed (198)`，`EXIT_CODE=0`。
+     - ESLint [eslint-r2.txt](logs/eslint-r2.txt)：`ESLINT_R2_EXIT=0`。
+     - Typecheck（R2）：[typecheck-packages-r2.txt](logs/typecheck-packages-r2.txt)（6 包 TS 7.1.2 native，`EXIT_CODE=0`）+ [typecheck-web-r2.txt](logs/typecheck-web-r2.txt)（0 错误，`EXIT_CODE=0`）。
+     - R2 先红后绿（5/5）([run-red-green-guards-r2.mjs](run-red-green-guards-r2.mjs) / [red-green-guard-r2.txt](logs/red-green-guard-r2.txt))：`G3-fe-subsite-filter-unit`（`command-pwa-a6.test.ts -t 子站提取` 真红）、`G2-shortcuts-bare-slash`、`G2-bento-stale-badge`、`G2-entry-groups-stale`、`G2-settings-panel-stale` 全部 `RED_EXIT=1 CAUGHT=true` 并按 SHA-256 逐字节还原；复跑 4 核心文件 `Test Files 4 passed (4) | Tests 28 passed (28) | GREEN_EXIT=0`。
+     - 注：`G2-shortcuts-bare-slash` 首轮因 `-t "裸 /"` 含空格在 Windows `shell: true` 下拆分而扫到全仓 1,818 文件（仍准确捕获本用例红灯，且附带再次印证 `127.0.0.1:49994` 回环 `ETIMEDOUT`），脚本已改为无空格筛选词 `KeyboardShortcutsDialog`。
+   - **Linux CI 复现模板**：已补强 [capture-a6-evidence.mjs](capture-a6-evidence.mjs)（兼容 Linux Playwright Chromium、新增破图/`44px` 小按钮/裸 `/` 零双触发审计），并提供只读即用型 workflow 模板 [a6-evidence-ci.yml.example](a6-evidence-ci.yml.example)（避免因本机 PAT 无 `workflow` scope 被远端拒推）。
+   - **PR/CI 阻断说明**：本环境复测仍阻断 `127.0.0.1` 回环 TCP（`LOOPBACK_ERR ETIMEDOUT 127.0.0.1:62336`），且未安装 `gh` CLI、未设置 `GH_TOKEN`/`GITHUB_TOKEN`（遵守不碰 secrets 未读任何凭据），因此 **无法在本机创建 PR、触发远端 CI、拉取 Linux CI artifact 或生成 Turbopack 非空 `bundle-budget` 与 1920/390 PNG 截图**。

@@ -101,7 +101,12 @@ import { PwaHomeGuide } from '@/components/pwa-home-guide'
 import { SCENES_FAILURE_COOLDOWN_MS } from '@/lib/search/spotlight-quick-jumps'
 import { rankSearchHits } from '@/lib/search-rerank'
 import { getModifierKey } from '@/lib/platform'
-import { spotlightHotkeyHint } from '@/lib/user-preferences'
+import { spotlightHotkeyHint, topSearchHotkeyHint } from '@/lib/user-preferences'
+import { KeyboardShortcutsDialog } from '@/components/keyboard-shortcuts-dialog'
+import { BentoSearchBlock } from '@/components/diy/bento-block-widgets'
+import type { LayoutBlock } from '@/lib/modular/workspace-layout-v2'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { HubSearchHit } from '@/lib/navhub-api/types'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -432,5 +437,55 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     const view2Options = Array.from(view2.container.querySelectorAll<HTMLElement>('#spotlight-quickjump-listbox [role="option"]'))
     expect(view2Options.some((el) => (el.textContent ?? '').includes('子站'))).toBe(false)
     view2.unmount()
+  })
+
+  it('G2 同型收口：KeyboardShortcutsDialog 裸 / 不再派发 navhub:focus-search（单源归 Spotlight）', () => {
+    const onFocusSearch = vi.fn()
+    window.addEventListener('navhub:focus-search', onFocusSearch)
+
+    const view = mount(createElement(KeyboardShortcutsDialog, { open: false, onOpenChange: vi.fn() }))
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }))
+    })
+    expect(onFocusSearch).toHaveBeenCalledTimes(0)
+
+    window.removeEventListener('navhub:focus-search', onFocusSearch)
+    view.unmount()
+  })
+
+  it('G2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K', () => {
+    const block = { id: 'blk-search', type: 'search', x: 0, y: 0, w: 6, h: 2 } as LayoutBlock
+    const view = mount(
+      createElement(BentoSearchBlock, {
+        block,
+        isEditing: false,
+        isSelected: false,
+        isCompactOutline: false,
+        totalCols: 12,
+        onSelect: vi.fn(),
+        onTriggerSearch: vi.fn(),
+      }),
+    )
+    const expectedTopKey = topSearchHotkeyHint(getModifierKey())
+    const kbdText = view.container.querySelector('kbd')?.textContent?.trim()
+    expect(kbdText).toBe(expectedTopKey)
+    expect(view.container.textContent).toContain(expectedTopKey)
+    expect(view.container.textContent).not.toContain('⌘K')
+    view.unmount()
+
+    const overlayRoot = resolve(process.cwd(), 'apps/web-overlay/src/components')
+    const entryGroups = readFileSync(resolve(overlayRoot, 'user-center/dashboard/entry-groups.tsx'), 'utf8')
+    const settingsPanel = readFileSync(resolve(overlayRoot, 'user-center/settings-panel.tsx'), 'utf8')
+    const bentoWidgets = readFileSync(resolve(overlayRoot, 'diy/bento-block-widgets.tsx'), 'utf8')
+
+    expect(entryGroups).toContain('spotlightHotkeyHint(')
+    expect(entryGroups).not.toContain("'⌘K /'")
+    expect(entryGroups).not.toContain("'⌘K 或 /'")
+    expect(entryGroups).not.toContain("'⌘K'")
+    expect(settingsPanel).toContain('spotlightHotkeyHint(')
+    expect(settingsPanel).toContain('topSearchHotkeyHint(')
+    expect(settingsPanel).not.toContain('>⌘K 或 /<')
+    expect(bentoWidgets).toContain('topSearchHotkeyHint(')
+    expect(bentoWidgets).not.toContain('badge="⌘K"')
   })
 })

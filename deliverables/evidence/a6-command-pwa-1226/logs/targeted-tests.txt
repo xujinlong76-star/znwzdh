@@ -1,0 +1,147 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-command-pwa-a6-1226[39m
+
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m任务胶囊数据契约（真图标 / 零广告 / 真实入口）[2m > [22m覆盖 William 点名核心任务并支持安全回退默认精选[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m任务胶囊数据契约（真图标 / 零广告 / 真实入口）[2m > [22m所有条目指向真实存在站内站点、真实场景包或真实路由，且无重复 ID[32m 42[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m任务胶囊数据契约（真图标 / 零广告 / 真实入口）[2m > [22m真图标实存且非空，严格零广告与零虚假评分[32m 122[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m首页任务胶囊组件与多引擎复用[2m > [22m使用原生 GET /search 表单并复用 buildZeroResultEngines 单一来源[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m首页任务胶囊组件与多引擎复用[2m > [22mSSR 首帧直出搜索框、全部核心任务胶囊、精选入口与垂直频道链接[32m 234[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22mnavigation-content.tsx 最小挂载与旧分类降二级契约[2m > [22m挂载 HomeTaskCapsuleHub 且旧分类默认折叠、动态计数、自动展开分支齐全[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22mnavigation-content.tsx 最小挂载与旧分类降二级契约[2m > [22m保留 SEO 目录带顺序、插件精选与无快讯守卫[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightModal 壳[2m > [22minitialOpen=true 渲染弹窗骨架，false 不渲染[32m 76[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightHeader[2m > [22m三模式占位语与徽章[32m 15[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightHeader[2m > [22mactivedescendant 与清空/输入回调[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightCommandList[2m > [22m指令表渲染：分组文案、选中行、点击执行 handler[32m 126[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightCommandList[2m > [22m无匹配指令空态给出示例[32m 36[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightCommandList[2m > [22m极客工具态渲染微工具区[32m 36[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightAiPanel[2m > [22m有问题时回显分析文案，推荐提问回填带 ? 前缀[32m 16[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightAiPanel[2m > [22m无问题时给通用引导文案[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightEmptyState[2m > [22m常用站点、最近搜索与功能速览六入口[32m 46[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightZeroResults[2m > [22m站点通道失败：说「无法确认」并给重试，不说没有找到[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightZeroResults[2m > [22m插件通道失败：站点无匹配但插件无法确认[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightZeroResults[2m > [22m真空态：没有找到相关站点 + 纠错出口 + 全网聚合[32m 17[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightZeroResults[2m > [22mdidYouMean 与建议 chips 出口[32m 16[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightResults 三段结果[2m > [22m站点行：渠道徽标、相关推荐分隔、死链徽标、选中态[32m 63[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightResults 三段结果[2m > [22m点击站点行打开站点并关闭，复制/归档按钮独立动作[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightResults 三段结果[2m > [22m已复制态显示对勾，视频与插件段渲染并可跳转[32m 16[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightSearchContent[2m > [22mquicklink 直达行 + 结果 + 站外出口[32m 32[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightSearchContent[2m > [22m加载态与语义未就绪提示[32m 13[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightSearchContent[2m > [22m纠错横幅与关闭按钮[32m 14[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightFooter 与 OnDemandModals[2m > [22m底栏快捷键指南[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-presentation.test.ts[2m > [22mSpotlightFooter 与 OnDemandModals[2m > [22m四件套弹窗按开关挂载[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m任务匹配复用 HOME_TASK_CAPSULES，返回站内真实路由[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m场景包解析过滤空/0站条目，匹配仅命中真实数据，无源不造假[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m子站提取复用 directSubLinks，剔除 {q} 模板与危险 URL，保留所属父站信息[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m统一扁平数组聚合任务/场景包/子站，且空查询返回空数组[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22mSpotlight 接线保留懒加载、键盘上下选/回车/Esc 与 ARIA listbox 语义[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 PWA：manifest、图标、设为主页/新标签页引导与离线阅读[2m > [22mmanifest 具备稳定 id 与真实存在的图标文件（沿用既有 logo 资产）[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 PWA：manifest、图标、设为主页/新标签页引导与离线阅读[2m > [22m设为主页 / 新标签页引导覆盖主流浏览器、诚实说明不可静默修改、按钮 >=44px 且零裸色板类[32m 93[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 PWA：manifest、图标、设为主页/新标签页引导与离线阅读[2m > [22m离线阅读页复用本机收藏与最近访问（纯本地读取，不造假数据）[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 llms.txt 真实性与覆盖率[2m > [22m覆盖全部主要可索引静态路由且每条路由在 main 实存 page.tsx[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 llms.txt 真实性与覆盖率[2m > [22mllms.txt 仅写真实站内结构：无硬编码域名、无易过期计数、无 aggregateRating/广告词[32m 1[2mms[22m[39m
+(node:11204) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22misShellRoute：离线壳白名单/黑名单[2m > [22mSHELL 的 8 条 HTML 路由都在白名单内[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22misShellRoute：离线壳白名单/黑名单[2m > [22m/search 不进壳：无本地数据会给用户「能搜」的错觉[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22misShellRoute：离线壳白名单/黑名单[2m > [22m/me/* 子页不进壳，只留 /me[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22misShellRoute：离线壳白名单/黑名单[2m > [22m动态路由与接口不进壳[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22misShellRoute：离线壳白名单/黑名单[2m > [22m末尾斜杠归一[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22msortRecentVisits：最近访问候选排序与上限[2m > [22m按 visitedAt 新→旧排序[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22msortRecentVisits：最近访问候选排序与上限[2m > [22m50 条上限：超了丢最旧（与已有的 OFFLINE_RECENT_LIMIT 对齐）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22msortRecentVisits：最近访问候选排序与上限[2m > [22m不改动输入数组[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mtrimWatchLater：稍后再看淘汰[2m > [22m按 downloadedAt 新→旧排序[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mtrimWatchLater：稍后再看淘汰[2m > [22m上限 50：超了丢最旧，不是最新[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mtrimWatchLater：稍后再看淘汰[2m > [22mlimit 参数钉死小上限[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22msortResumeByRecency：续播候选排序[2m > [22m按 lastWatchedAt 新→旧排序，默认取前 10[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mreadLocalFavorites：收藏 corrupt 语义[2m > [22m没有数据时是空收藏、不是损坏[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mreadLocalFavorites：收藏 corrupt 语义[2m > [22m坏 JSON 时返回空 + corrupt: true（绝不把坏数据当空收藏）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mreadLocalFavorites：收藏 corrupt 语义[2m > [22m结构不是数组时 corrupt: true[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mreadLocalFavorites：收藏 corrupt 语义[2m > [22m正常数组读出条目[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mreadOfflineSnapshot：组合读不拖垮整份快照[2m > [22mNode 环境下四库皆空也不 reject[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mclearOfflineShellData：一键清空的顺序与失败语义[2m > [22m全部成功时 ok 为 true，且按 视频缓存 → 最近访问 → SHELL 缓存 → 重注册 的顺序执行[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mclearOfflineShellData：一键清空的顺序与失败语义[2m > [22m清视频缓存失败不阻断后续步骤，但 ok 为 false、不许谎报成功[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mclearOfflineShellData：一键清空的顺序与失败语义[2m > [22mcaches.delete 抛错时 shellCache 失败、重注册仍执行[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mclearOfflineShellData：一键清空的顺序与失败语义[2m > [22mcaches.delete 返回 false（缓存本来就不存在）不算失败：三处已是空[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22mclearOfflineShellData：一键清空的顺序与失败语义[2m > [22m重注册失败时 ok 为 false[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22m接线守卫：页面与管理面确实用了离线壳[2m > [22m/offline 页挂载快照分区（收藏 + 稍后再看 / 续播）[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/offline-shell.test.ts[2m > [22m接线守卫：页面与管理面确实用了离线壳[2m > [22m/me/data 的「离线壳」行接一键清空，失败时不谎报成功[32m 5[2mms[22m[39m
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] open-db 392ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] sites-vector 18ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] plugins-vector 13ms
+[navhub-boot] fts 18ms
+
+stderr | apps/api/test/search-actions-subsites.test.ts
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] linucb 2ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] refresh-llm 9ms
+
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签[33m 584[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 安装引导接线[2m > [22m根布局挂载 InstallPrompt[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 安装引导接线[2m > [22m安装引导只监听浏览器安装事件并复用纯判定[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22mService Worker 预缓存 /offline 并带构建产物[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22mSW v7 的 SHELL 覆盖 8 条 HTML 路由（与 OFFLINE_SHELL_ROUTES 一致，不含已删除的 /algorithms）[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22mprecache 循环解析 SHELL 里每个 HTML 的 _next/static，单页失败跳过[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22m导航失败回退 /offline（不是 /），并带上 ?from=<原路径> 只做展示[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22m红线不动：localhost 自毁、/api/ 与 RSC 直通、只缓存 200、SWR 只给静态产物[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22moverlay 与 apps/web 镜像的 sw.js 一致[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22m离线提示可以跳到离线阅读页[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/pwa-offline.test.ts[2m > [22mPWA: 离线阅读接线[2m > [22m普通点击卡片会记录最近访问，多选点击不记录[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG6/G7：Spotlight 键盘旅程（ArrowDown → ArrowUp → Enter 同页切换任务 → Esc）+ ARIA + scrollIntoView[33m 447[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：/api/hub/scenes 失败（503）后负缓存冷却，冷却期内重开不重复请求，到期后重试[32m 170[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：PwaHomeGuide 复制网址定时器在卸载时被清理[32m 29[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：Spotlight 系统指令提供常驻可达的 PWA 设主页/新标签页引导入口[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2：HomeTaskCapsuleHub 命令面板按钮派发 open-spotlight 且按键提示与真实生效键一致[32m 151[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG3：/api/search 命中经 rankSearchHits 保留 actions，Spotlight 仅展开安全直达子站，无父站时不编造[32m 132[2mms[22m[39m
+ [32m✓[39m apps/api/test/search-actions-subsites.test.ts[2m > [22mA6 G3：/api/search 命中透传 actions 供子站直达[2m > [22mECOSYSTEM_MAP 命中的父站返回真实 actions（含百度贴吧 / GitHub Trending）[32m 141[2mms[22m[39m
+ [32m✓[39m apps/api/test/search-actions-subsites.test.ts[2m > [22mA6 G3：/api/search 命中透传 actions 供子站直达[2m > [22m未登记 ECOSYSTEM_MAP 且无 metadata.actions 的普通站不下发虚构 actions[32m 22[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口 URL：等于配置引擎的地址 + 查询词[2m > [22mgoogle + 查询词 → Google 搜索地址，查询词正确编码[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口 URL：等于配置引擎的地址 + 查询词[2m > [22m换默认引擎后 href 跟着变：bing[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口 URL：等于配置引擎的地址 + 查询词[2m > [22m换默认引擎后 href 跟着变：baidu / sogou（与快捷搜索卡同一地址）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口 URL：等于配置引擎的地址 + 查询词[2m > [22m换默认引擎后 href 跟着变：duckduckgo / github / perplexity[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口 URL：等于配置引擎的地址 + 查询词[2m > [22m查询词前后空白不进 URL[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：无查询词 / 站内聚合时没有可点出口[2m > [22m空查询词 → null（渲染条件 externalSearchHref 为假，不出现出口）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：无查询词 / 站内聚合时没有可点出口[2m > [22m选「站内聚合」(internal) → null，且引擎名为 null（不被悄悄推给外部）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：无查询词 / 站内聚合时没有可点出口[2m > [22m未知引擎 id（旧页面读到新档位）→ null，不崩[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：Spotlight 弹窗里真的渲染了[2m > [22m计算出的两个值被 JSX 引用了（不再是只算不用）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：Spotlight 弹窗里真的渲染了[2m > [22m出口只在有 href 且有引擎名时出现[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：Spotlight 弹窗里真的渲染了[2m > [22m新标签打开：target=_blank + rel=noopener noreferrer，点按后关弹窗[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：Spotlight 弹窗里真的渲染了[2m > [22m键盘可达、有 aria-label：文案含引擎名与当前查询词[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/spotlight-external-search.test.ts[2m > [22m站外出口：Spotlight 弹窗里真的渲染了[2m > [22m出口不编造引擎 URL、不改默认引擎逻辑：只用已有的两个值[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-llms-txt.test.ts[2m > [22mllms.txt[2m > [22m每个入口路径在 main 都有对应 page（无死链）[32m 15[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-llms-txt.test.ts[2m > [22mllms.txt[2m > [22m链接全部使用传入 origin，不硬编码域名、不写收录计数[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-llms-txt.test.ts[2m > [22mllms.txt[2m > [22m路由文件存在（重部署不丢 /llms.txt）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-llms-txt.test.ts[2m > [22m/search 索引口径（#844 拍板留痕）[2m > [22m页面级 noindex,follow + 自指 canonical[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-llms-txt.test.ts[2m > [22m/search 索引口径（#844 拍板留痕）[2m > [22mrobots.txt 不 Disallow /search（禁抓会让爬虫读不到 noindex）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-llms-txt.test.ts[2m > [22m/search 索引口径（#844 拍板留痕）[2m > [22m/search 不进 sitemap 静态路径[32m 1[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m100 passed[39m[22m[90m (100)[39m
+[2m   Start at [22m 12:29:17
+[2m   Duration [22m 10.82s[2m (import 42%, environment 25%, tests 20%, transform 12%, worker 1%)[22m
+
+[2m    Isolate [22m [33m9 workers spawned[39m[2m · ~1.44s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~2.88s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+
+EXIT_CODE=0

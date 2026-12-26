@@ -23,7 +23,7 @@ interface KeyboardShortcutsDialogProps {
 }
 
 /**
- * 快捷键清单。Spotlight 那一条不写死平台键：macOS 是 ⌘K、Windows/Linux 是 Ctrl+K，
+ * 快捷键清单。Spotlight 那一条不写死平台键：macOS 是 ⌘⇧K、Windows/Linux 是 Ctrl+Shift+K，
  * 用户还可能把呼出键改成「仅 /」。文案由 spotlightHotkeyHint 与真实生效键同源生成，
  * 避免指南教一个按不出来的键。
  */
@@ -98,7 +98,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, onOpenTools }: Key
 
   const { density, setDensity } = useDensity()
 
-  // 指南里的呼出键必须与真正生效的一致：平台（⌘/Ctrl）与用户偏好（⌘K / 仅 /）都算数
+  // 指南里的呼出键必须与真正生效的一致：平台（⌘/Ctrl）与用户偏好（仅 Ctrl/⌘+Shift+K / 仅 / / 两者）都算数
   const spotlightMode = useSpotlightShortcutMode()
   const [modKey, setModKey] = useState<'⌘' | 'Ctrl'>('Ctrl')
   useEffect(() => {

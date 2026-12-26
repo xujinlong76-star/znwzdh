@@ -140,3 +140,64 @@
      - 注：`G2-shortcuts-bare-slash` 首轮因 `-t "裸 /"` 含空格在 Windows `shell: true` 下拆分而扫到全仓 1,818 文件（仍准确捕获本用例红灯，且附带再次印证 `127.0.0.1:49994` 回环 `ETIMEDOUT`），脚本已改为无空格筛选词 `KeyboardShortcutsDialog`。
    - **Linux CI 复现模板**：已补强 [capture-a6-evidence.mjs](capture-a6-evidence.mjs)（兼容 Linux Playwright Chromium、新增破图/`44px` 小按钮/裸 `/` 零双触发审计），并提供只读即用型 workflow 模板 [a6-evidence-ci.yml.example](a6-evidence-ci.yml.example)（避免因本机 PAT 无 `workflow` scope 被远端拒推）。
    - **PR/CI 阻断说明**：本环境复测仍阻断 `127.0.0.1` 回环 TCP（`LOOPBACK_ERR ETIMEDOUT 127.0.0.1:62336`），且未安装 `gh` CLI、未设置 `GH_TOKEN`/`GITHUB_TOKEN`（遵守不碰 secrets 未读任何凭据），因此 **无法在本机创建 PR、触发远端 CI、拉取 Linux CI artifact 或生成 Turbopack 非空 `bundle-budget` 与 1920/390 PNG 截图**。
+
+
+---
+
+## 7. A6 返修三轮（R3，合流 `github/main@fc9b51f4e` + 真实 Turbopack 预算 + 真实栈 1920/390 截图 + 分支红清零）
+
+> 结论口径：**ISSUES（A6 分支代码/守卫/双端 typecheck/真实 Turbopack 预算采集/1920+390 真实栈 8 图入仓/CodeQL 与棘轮分支红修复全部完成；存量预算超限 `/` +5.3 KB、`/vm/[mode]` +5.0 KB、`/site/[id]` +16.9 KB 与主干存量红灯逐项定性单列，不写整体通过）**。
+
+### 7.1 合流与边界
+- 已无冲突合流最新 `github/main@fc9b51f4e`（`spotlight-presentation.tsx` 与 `b6e9708b1` 零冲突合入；`docs/CODEBASE_FILE_INDEX.md`、`docs/docs-index.json`、`docs/metrics.json` 相对 `github/main` 零差异，`check-generated-not-in-pr.mjs` 58 路径通过）。
+- 与 `feat/compare-desk-a4-1226` **0 重叠**，与 `feat/int11-split-1226` **0 重叠**。
+- 38 个关联 `apps/web-overlay/` 文件已逐字节同步至 `apps/web/`（`A6_MIRROR_DRIFT=0`）。
+
+### 7.2 G2 同型收口与移动端 44px 修复
+- `apps/web-overlay/src/components/navigation-content.tsx`（并同步跟踪镜像 `apps/web/src/components/navigation-content.tsx`）：分类聚焦态改为 `topSearchHotkeyMatches(e, shortcutMode)` + `!e.isComposing`，移除裸 `/` 派发 `navhub:focus-search` 与漏判 `shiftKey` 劫持 `Ctrl/⌘+Shift+K` 的同型冲突（文件行数 `-10`）。
+- `apps/web-overlay/src/components/search/search-palette-presentation.tsx`：`<kbd>` 提示按 `preferences.spotlightShortcut` 条件渲染并使用 `topSearchHotkeyHint(modKey)`。
+- `apps/web-overlay/src/components/keyboard-shortcuts-dialog.tsx`：修正 2 处过期注释。
+- `apps/web-overlay/src/components/home-task-capsule-hub.tsx:253`：修复真实栈 390px 实测抓到的快捷外搜 5 枚链接高度 `32px` → `min-h-11 sm:min-h-7`（移动端 ≥44px，桌面不变）。
+- 关联守卫测试同步语义化：`global-undo-keys.test.ts`、`mobile-a11y-1216.test.ts`、`command-pwa-a6.test.ts`、`command-pwa-a6-behavior.test.ts`。
+
+### 7.3 分支红清零（CodeQL / `file-line-ratchet` / `no-raw-palette`）
+- **CodeQL 高危**（`capture-a6-evidence.mjs:159`）：`/baidu\.com/i.test(...)` 替换为严格 URL hostname 校验 `isHostOrSubdomain(h.site.url, 'baidu.com')`。
+- **CodeQL 中危**（`measure-g4-payload.mjs:264`）：`contentType` 白名单收敛、`script src` 正则+目录包含性校验且落盘仅写 `chunkIndex` 与数值字节。
+- **`file-line-ratchet`**：
+  - 拆出 `apps/web-overlay/src/components/search/spotlight-quick-jumps-view.tsx`（补 `tabIndex={-1}` + `Enter`/`Space` 键盘响应），`spotlight-presentation.tsx` 降至 **1008 行**（基线 1043，余量 35）；
+  - 拆出 `apps/web-overlay/src/components/user-center/settings-primitives.tsx` 与 `hibernation-settings-section.tsx`（`<Moon>` 改用 `text-muted-foreground`），`settings-panel.tsx` 降至 **1019 行**（基线 1125，余量 106）。
+- **`no-raw-palette`**：仅收紧 `scripts/no-raw-palette-baseline.json` 中已降基线的 `search-palette-presentation.tsx`（`138 → 111`），`settings-panel.tsx` 保持 `4`，门禁全量 `EXIT=0`。
+
+### 7.4 验证实跑（本次 R3）
+- 定向+关联+合流单测（[logs/targeted-tests-r3.txt](logs/targeted-tests-r3.txt)）：**`21/21 文件，311/311 用例通过`**（`EXIT=0`）。
+- 后端/核心包 `node scripts/typecheck.mjs`：**6/6 包通过**（79.2s，TS 7.1.2 native，`EXIT=0`）。
+- 前端 `node scripts/check-frontend-typecheck.mjs`：**错误 0**（阈值 0，`EXIT=0`）。
+- ESLint 目标 12 文件：**0 error / 37 warning（均为既有未用导入/变量告警）**（`EXIT=0`）。
+- `check-no-raw-palette.mjs`：`EXIT=0`；`check-no-explicit-any.mjs`：`EXIT=0`（269 处未超基线）；`check-pseudo-guards.mjs`：`EXIT=0`。
+
+### 7.5 真实 Next 16.5.3 Turbopack 预算实测（`.next-a6-turbo`，Node `v24.22.2` + 临时 `forceWorkerThreads`，两份配置均已按 SHA-256 还原）
+- 构建日志：[logs/turbopack-build-force-wt.txt](logs/turbopack-build-force-wt.txt)（`EXIT_CODE=0`；注：本机 Node 26.15.0 与 24.22.2 下 `workerThreads` 因 Node #65100 回退 `childProcesses` 触发 `127.0.0.1` `ETIMEDOUT`，仅临时启用 `forceWorkerThreads` 实跑取证）。
+- 预算结果（[logs/bundle-budget-turbopack.txt](logs/bundle-budget-turbopack.txt) / [json](logs/bundle-budget-turbopack.json) / [summary](logs/bundle-budget-summary-turbopack.txt)）：114 条路由中 111 条在预算内（`/offline` **771,780 B / 784,384 B**、`/scenes` **751,714 B / 760,832 B**、`/scenes/[id]` **739,880 B / 746,496 B**、`/search` **848,346 B / 867,328 B**、`/favorites` **1,172,852 B / 1,204,224 B** 全部通过）；3 条超限：
+  - `/`：1,587,541 B（1550 KB） vs 预算 1,582,080 B（1545 KB，**+5,461 B**）；
+  - `/vm/[mode]`：1,589,273 B（1552 KB） vs 预算 1,584,128 B（1547 KB，**+5,145 B**）；
+  - `/site/[id]`：1,106,887 B（1081 KB） vs 预算 1,089,536 B（1064 KB，**+17,351 B**，A6 零改动此路由且 `siteInitial=0`）。
+- 懒加载隔离实测（[logs/g4-turbopack-lazy-isolation.txt](logs/g4-turbopack-lazy-isolation.txt) / [json](logs/g4-turbopack-lazy-isolation.json)）：
+  - `spotlight-quickjump-listbox`、`\/api\/hub\/scenes`、`cmd-pwa-guide`、`pwa-home-guide-copy` 在 `/` 与 `/site/[id]` 初始 JS 命中均为 **0**；`pwa-home-guide-copy` 仅在 `/offline`（1）。
+- `check-sites-budget.mjs`（Turbopack）：PASS（`791,989 B / 800,768 B`）；`check-isr-routes.mjs`（Turbopack）：**9/9 PASS**；`html-budget.mjs --dist=apps/web/.next-a6-turbo/server/app`：`EXIT=0`（注：离线空数据源构建 0 站，不作满数据 HTML 体积验收依据）。
+
+### 7.6 真实栈 1920/390 截图入仓（基于真实 Turbopack `.next-a6-turbo` + Fastify `apiApp.inject()` + 6,520 站真实 SQLite 只读快照副本）
+- 探针脚本：[probe-a6-real-stack.mjs](probe-a6-real-stack.mjs)｜报告：[logs/real-stack-e2e.txt](logs/real-stack-e2e.txt) / [json](logs/real-stack-e2e.json)（**26/28 PASS**，零 JS 页面错误 `PAGE_ERRORS=0`，零水合告警 `HYDRATION_WARNINGS=0`；2 项 `FAIL` 全部为离线沙箱无法拉取 B 站外部封面的 9 次 `/api/media/proxy` `502` 与 4 次外链 `abort`）。
+- 入仓截图（`screenshots/`，共 8 张）：
+  - `desktop-1920-home.png`（`Ctrl+Shift+K 或 /`，无横向溢出）
+  - `desktop-1920-spotlight-ppt.png`（滚入 `#spotlight-quickjump-listbox`：任务 `做PPT`/`精选`/`找免费AI` + 真实场景包 `做 PPT`）
+  - `desktop-1920-task-switched-ppt.png`（`Enter` 同页切换至 `?task=ppt` 且激活 `做PPT` tab）
+  - `desktop-1920-spotlight-baidu-subsites.png`（滚入 `#spotlight-quickjump-listbox`：真实 `子站` 百度贴吧/知道/百科/网盘/地图/翻译）
+  - `desktop-1920-offline-guide.png`（`/offline#home-guide`，Chrome/Edge/Firefox/Safari + 44px 复制按钮）
+  - `mobile-390-home.png`（390px 零横向溢出、`smallButtons: []`、5 枚快捷外搜链接已修至 ≥44px）
+  - `mobile-390-spotlight-baidu.png`（390px 对话框零溢出、`minOptionHeight=56px`、6 条真实百度子站）
+  - `mobile-390-offline-guide.png`（390px 零溢出、`smallButtons: []`）
+- **独立视觉复核附带记录（A6 范围外/后续体验优化项，如实登记）**：
+  1. `#spotlight-quickjump-listbox` 当前渲染在站点/视频/插件结果下方（折叠屏外），后续可评估是否前置快捷直达条（本次保留现有 `spotlight-presentation.test.ts` 默认「回车打开站点」排序契约）；
+  2. 离线沙箱视频封面 `/api/media/proxy` 返回 `502` 显示破图，及 Video Hub 标题含未解码 HTML 实体（`&amp;` / `&quot;`）；
+  3. 390px 首页右侧小猫猫 `<` 悬浮切换箭头轻度压住黑色 `搜索` 按钮右缘；
+  4. 桌面顶栏搜索框右缘既有并列 `Ctrl+K` / `/` / `Ctrl+Shift+K 或 /` 三枚徽章略冗余。

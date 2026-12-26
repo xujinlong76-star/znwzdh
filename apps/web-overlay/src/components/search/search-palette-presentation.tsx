@@ -21,7 +21,7 @@ import { SearchPaletteSimilarTab } from '@/components/search/search-palette-simi
 import { relaxedPricingNotice, searchHref } from '@/lib/search-page'
 import { SiteFavicon } from '@/components/site-favicon'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
-import { spotlightHotkeyHint } from '@/lib/user-preferences'
+import { spotlightHotkeyHint, topSearchHotkeyHint } from '@/lib/user-preferences'
 import type { DiyPaletteActionId, DiyPaletteActionItem } from '@/lib/modular/diy-palette-actions'
 import { resolveAiModeInput, writeSearchAiMode } from '@/lib/search-ai-mode'
 import { resolveSimilarModeInput } from '@/lib/search-discovery-intent'
@@ -458,16 +458,16 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
           {/* 输入框右侧去重（search-command-panel-1130）：AI / 找相似的切换
               已有顶栏 Tab，输入框右侧不再重复放两个图标按钮；改放 ⌘K / /
               快捷键徽章（⌘K 聚焦本框，/ 呼出超级搜索，与全局网守一致）。 */}
-          {!query && !aiMode && !similarMode && (
+          {!query && !aiMode && !similarMode && preferences.spotlightShortcut !== 'slash' && (
             <kbd
               aria-hidden="true"
-              title="按 ⌘K / Ctrl+K 聚焦搜索框"
+              title={`按 ${topSearchHotkeyHint(modKey)} 聚焦搜索框`}
               className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden"
             >
-              {modKey}K
+              {topSearchHotkeyHint(modKey)}
             </kbd>
           )}
-          {!query && !aiMode && !similarMode && (
+          {!query && !aiMode && !similarMode && preferences.spotlightShortcut !== 'mod+k' && (
             <kbd
               aria-hidden="true"
               title="按 / 快速搜索"

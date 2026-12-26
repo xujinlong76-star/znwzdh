@@ -250,7 +250,7 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
               href={safeHref(engine.url)}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="inline-flex min-h-8 sm:min-h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-2.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 sm:min-h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-2.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>{engine.name}</span>
               <ExternalLink className="h-2.5 w-2.5 text-muted-foreground" aria-hidden />

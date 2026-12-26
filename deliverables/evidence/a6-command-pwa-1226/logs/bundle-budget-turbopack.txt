@@ -1,0 +1,23 @@
+[bundle] 构建目录：apps/web/.next-a6-turbo（打包器 turbopack，未压缩字节）
+  ✗  1552 KB  /vm/[mode]  (预算 1547 KB)
+  ✗  1550 KB  /  (预算 1545 KB)
+  ✓  1171 KB  /admin/videos  (预算 1186 KB)
+  ✓  1145 KB  /favorites  (预算 1176 KB)
+  ✓  1088 KB  /admin/videos/[id]/categories  (预算 1112 KB)
+  ✗  1081 KB  /site/[id]  (预算 1064 KB)
+  ✓  1046 KB  /admin/resources  (预算 1072 KB)
+  ✓  1009 KB  /me  (预算 1060 KB)
+  ✓   990 KB  /hot  (预算 1013 KB)
+  ✓   968 KB  /admin/sitelist  (预算 991 KB)
+  … 其余 104 条路由见 --json
+[bundle] ⚠ 未判定：脏树跳过硬门禁（超预算路由仍列在上方）
+
+
+[bundle] 3 条路由超出预算：
+  - /vm/[mode]: 1552 KB > 1547 KB
+  - /: 1550 KB > 1545 KB
+  - /site/[id]: 1081 KB > 1064 KB
+[bundle] ⚠ 首屏源码脏 11 个文件，产物包含未提交改动——跳过硬门禁（改为警告）。
+[bundle] 干净树上重跑即可获得真实预算判定：git stash && pnpm --filter navsphere build && node scripts/check-bundle-budget.mjs
+
+EXIT_CODE=0

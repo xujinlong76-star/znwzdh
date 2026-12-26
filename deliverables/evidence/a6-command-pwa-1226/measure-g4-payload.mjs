@@ -166,6 +166,29 @@ try {
   }
 }
 
+const ALLOWED_CONTENT_TYPES = [
+  'text/html',
+  'text/plain',
+  'application/json',
+  'application/manifest+json',
+  'application/javascript',
+  'text/css',
+  'application/octet-stream',
+]
+
+function sanitizeContentType(raw) {
+  const mime = String(raw ?? '').split(';')[0].trim().toLowerCase()
+  const matched = ALLOWED_CONTENT_TYPES.find((item) => item === mime)
+  return matched ?? 'other'
+}
+
+function sanitizeChunkSrc(raw) {
+  if (typeof raw !== 'string') return null
+  if (!/^\/_next\/static\/chunks\/[A-Za-z0-9_.\-/]+\.js$/.test(raw)) return null
+  if (raw.includes('..')) return null
+  return raw
+}
+
 // 4. 运行时关键路由字节实测（raw + gzip + elapsed）
 const routePaths = ['/', '/offline', '/llms.txt', '/manifest.webmanifest', '/api/hub/scenes']
 const runtimeRoutes = []
@@ -175,33 +198,37 @@ for (const p of routePaths) {
   const res = await fetch(url, { headers: { 'accept-encoding': 'identity' } })
   const buf = Buffer.from(await res.arrayBuffer())
   const elapsedMs = Date.now() - started
+  const rawBytes = buf.length
+  const gzipBytes = gzipSync(buf).length
   runtimeRoutes.push({
     path: p,
-    status: res.status,
-    contentType: res.headers.get('content-type'),
-    rawBytes: buf.length,
-    rawKb: Number((buf.length / 1024).toFixed(2)),
-    gzipBytes: gzipSync(buf).length,
-    gzipKb: Number((gzipSync(buf).length / 1024).toFixed(2)),
-    elapsedMs,
+    status: Number(res.status) || 0,
+    contentType: sanitizeContentType(res.headers.get('content-type')),
+    rawBytes,
+    rawKb: Number((rawBytes / 1024).toFixed(2)),
+    gzipBytes,
+    gzipKb: Number((gzipBytes / 1024).toFixed(2)),
+    elapsedMs: Number(elapsedMs) || 0,
   })
 }
 
 // 5. 实际首页 HTML 引用的 <script src="/_next/static/chunks/..."> 统计（与构建 manifest 交叉验证）
 const homeHtmlRes = await fetch(`${BASE}/`, { headers: { 'accept-encoding': 'identity' } })
 const homeHtml = await homeHtmlRes.text()
-const scriptSrcs = [...new Set([...homeHtml.matchAll(/src="(\/_next\/static\/chunks\/[^"]+\.js)"/g)].map((m) => m[1]))]
+const scriptSrcs = [...new Set([...homeHtml.matchAll(/src="(\/_next\/static\/chunks\/[^"]+\.js)"/g)].map((m) => sanitizeChunkSrc(m[1])).filter(Boolean))]
+const appDirResolved = resolve(APP_DIR)
 const htmlScriptCheck = { scriptCount: scriptSrcs.length, totalRawBytes: 0, totalGzipBytes: 0, markerHits: {} }
 for (const m of markers) htmlScriptCheck.markerHits[m.id] = []
 for (const src of scriptSrcs) {
-  const fp = join(APP_DIR, src.replace(/^\/_next\//, ''))
+  const fp = resolve(appDirResolved, src.replace(/^\/_next\//, ''))
+  if (!fp.startsWith(`${appDirResolved}\\`) && !fp.startsWith(`${appDirResolved}/`)) continue
   if (!existsSync(fp)) continue
   const buf = readFileSync(fp)
   htmlScriptCheck.totalRawBytes += buf.length
   htmlScriptCheck.totalGzipBytes += gzipSync(buf).length
   const text = buf.toString('utf8')
   for (const m of markers) {
-    if (text.includes(m.id)) htmlScriptCheck.markerHits[m.id].push({ src, bytes: buf.length })
+    if (text.includes(m.id)) htmlScriptCheck.markerHits[m.id].push({ chunkIndex: scriptSrcs.indexOf(src), bytes: buf.length })
   }
 }
 

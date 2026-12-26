@@ -26,20 +26,17 @@ import {
   type UserSettingsPatch,
 } from '@/lib/user-settings'
 import { useTriageSettings, writeTriageSettings } from '@/hooks/useTriageSettings'
-import { useHibernationSettings, writeHibernationSettings } from '@/hooks/useHibernationSettings'
 import {
   TRIAGE_INBOX_HOUR_OPTIONS,
   TRIAGE_READ_DAY_OPTIONS,
   type TriageInboxHours,
   type TriageReadDays,
 } from '@/lib/favorites-triage'
-import {
-  HIBERNATION_THRESHOLD_DAY_OPTIONS,
-  type HibernationThresholdDays,
-} from '@/lib/favorites-hibernation'
 import type { FeatureKey } from '@/lib/site-settings'
-import { Settings2, Zap, ChevronDown, Command, Inbox, Moon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
+import { Settings2, Zap, Command, Inbox } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SettingsSelect, ToggleRow } from './settings-primitives'
+import { HibernationSettingsSection } from './hibernation-settings-section'
 import { fetchInstalledPlugins, fetchPluginDetail, type HubPluginInstalledItem } from '@/lib/navhub-api/plugins'
 import { fetchSite } from '@/lib/navhub-api/catalog'
 import {
@@ -407,67 +404,12 @@ function OnboardingReplayField() {
  * （appearance-none + 自绘箭头 + focus ring）。原生灰盒控件在整套
  * 圆角卡片风格里会显得像漏网之鱼。
  */
-function SettingsSelect({ className, label, ...rest }: ComponentProps<'select'> & { label: string }) {
-  return (
-    <span className="relative block">
-      <select
-        {...rest}
-        aria-label={label}
-        className={`h-9 w-full appearance-none rounded-lg border border-border bg-background pl-2.5 pr-8 text-sm text-foreground shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${className ?? ''}`}
-      />
-      <ChevronDown
-        className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-        aria-hidden
-      />
-    </span>
-  )
-}
-
 interface SettingsPanelProps {
   value: UserSettingsModel
   busy: boolean
   idPrefix: string
   onChange: (patch: UserSettingsPatch, successTitle?: string) => void
   onRestoreDefaults: () => void
-}
-
-/** 双态开关：沿用仓库里「已开启 / 已关闭」的按钮文案，保持既有交互与测试稳定 */
-function ToggleRow({
-  title,
-  hint,
-  enabled,
-  busy,
-  onToggle,
-  icon,
-}: {
-  title: string
-  hint: string
-  enabled: boolean
-  busy: boolean
-  onToggle: () => void
-  icon?: React.ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-3">
-      <div className="min-w-0">
-        <p className="flex items-center gap-1 text-xs font-medium">
-          {icon}
-          {title}
-        </p>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>
-      </div>
-      <Button
-        size="sm"
-        variant={enabled ? 'outline' : 'default'}
-        className="h-7 shrink-0 text-[11px]"
-        disabled={busy}
-        onClick={onToggle}
-        aria-pressed={enabled}
-      >
-        {enabled ? '已开启' : '已关闭'}
-      </Button>
-    </div>
-  )
 }
 
 /**
@@ -547,69 +489,6 @@ function TriageSettingsSection({ busy, idPrefix }: { busy: boolean; idPrefix: st
           </SettingsSelect>
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             打开后进「已读」，超过这个天数没晋升，同样移到「已移出」。
-          </p>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/**
- * 冬眠收藏（本机设置）：与 TriageSettingsSection 同款纪律，只动本机 localStorage，
- * 不走服务端用户设置——服务端 settingsPatchSchema 不认识这两个键，
- * PATCH 会被剥掉，若放进模型，云端回读还会把本机值冲回默认。
- * 所以这一节不经过面板的 onChange（云端保存路径），而是直写冬眠偏好键；
- * 值来自 useHibernationSettings 的 live 快照，改完界面立刻同步。
- *
- * 冬眠不是删除：超过阈值本机没记录到打开的永久收藏，只沉到收藏页底部
- * 的折叠区，搜索 / 合集 / 公开页照常能找到；点标题打开一次就能唤醒。
- */
-function HibernationSettingsSection({ busy, idPrefix }: { busy: boolean; idPrefix: string }) {
-  const hibernation = useHibernationSettings()
-  return (
-    <div className="mt-4 rounded-xl border border-border/70 bg-background/50 p-4">
-      <h3 className="flex items-center gap-2 text-xs font-semibold">
-        <Moon className="h-4 w-4 text-slate-500" aria-hidden />
-        冬眠收藏
-      </h3>
-      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-        长期没打开的收藏自动沉到收藏页底部的折叠区，不删除、不移出，随时能唤醒。
-        只存这台设备，不会上传到云端；改阈值后，已有收藏的冬眠状态跟着变。
-        上面的「恢复默认偏好」只恢复云端偏好，不重置这里的冬眠设置。
-      </p>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <ToggleRow
-          title="冬眠收藏"
-          hint={
-            hibernation.enabled
-              ? '超过阈值没打开的收藏沉到底部折叠区'
-              : '已关闭：全部收藏按原来顺序显示，冬眠区不出现'
-          }
-          enabled={hibernation.enabled}
-          busy={busy}
-          onToggle={() => writeHibernationSettings({ enabled: !hibernation.enabled })}
-        />
-        <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-hibernation-threshold-days`} className="block text-xs font-medium text-foreground">
-            冬眠阈值
-          </label>
-          <SettingsSelect
-            id={`${idPrefix}-hibernation-threshold-days`}
-            label="冬眠阈值"
-            value={hibernation.thresholdDays}
-            disabled={busy || !hibernation.enabled}
-            onChange={(e) =>
-              writeHibernationSettings({ thresholdDays: Number(e.target.value) as HibernationThresholdDays })
-            }
-          >
-            {HIBERNATION_THRESHOLD_DAY_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </SettingsSelect>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
-            超过这个天数本机没记录到打开，就沉到冬眠区（待读箱 / 已读不参与）。
           </p>
         </div>
       </div>

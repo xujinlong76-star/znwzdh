@@ -22,6 +22,16 @@ function argVal(name, fallback) {
   return hit ? hit.slice(name.length + 3) : fallback
 }
 
+function isHostOrSubdomain(rawUrl, domain) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase()
+    const target = domain.toLowerCase()
+    return host === target || host.endsWith(`.${target}`)
+  } catch {
+    return false
+  }
+}
+
 const BASE = argVal('base', 'http://127.0.0.1:13111').replace(/\/+$/, '')
 const API = argVal('api', 'http://127.0.0.1:18787').replace(/\/+$/, '')
 
@@ -156,7 +166,7 @@ async function run() {
 
   const baidu = await probeEndpoint('api_search_baidu', `${API}/api/search?q=${encodeURIComponent('百度')}&limit=8`)
   const baiduJson = JSON.parse(baidu.body)
-  const baiduHit = (baiduJson.hits ?? []).find((h) => h.site?.url && /baidu\.com/i.test(h.site.url) && Array.isArray(h.site.actions) && h.site.actions.length > 0)
+  const baiduHit = (baiduJson.hits ?? []).find((h) => h.site?.url && isHostOrSubdomain(h.site.url, 'baidu.com') && Array.isArray(h.site.actions) && h.site.actions.length > 0)
   recordCheck('endpoint_api_search_baidu_actions', baidu.status === 200 && Boolean(baiduHit), {
     status: baidu.status,
     hitCount: baiduJson.hits?.length ?? 0,

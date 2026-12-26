@@ -101,7 +101,7 @@ import { PwaHomeGuide } from '@/components/pwa-home-guide'
 import { SCENES_FAILURE_COOLDOWN_MS } from '@/lib/search/spotlight-quick-jumps'
 import { rankSearchHits } from '@/lib/search-rerank'
 import { getModifierKey } from '@/lib/platform'
-import { spotlightHotkeyHint, topSearchHotkeyHint } from '@/lib/user-preferences'
+import { spotlightHotkeyHint, topSearchHotkeyHint, topSearchHotkeyMatches } from '@/lib/user-preferences'
 import { KeyboardShortcutsDialog } from '@/components/keyboard-shortcuts-dialog'
 import { BentoSearchBlock } from '@/components/diy/bento-block-widgets'
 import type { LayoutBlock } from '@/lib/modular/workspace-layout-v2'
@@ -487,5 +487,26 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     expect(settingsPanel).not.toContain('>⌘K 或 /<')
     expect(bentoWidgets).toContain('topSearchHotkeyHint(')
     expect(bentoWidgets).not.toContain('badge="⌘K"')
+  })
+
+  it('G2 同型收口：分类聚焦态与内联搜索徽章对齐单源偏好（排除 Ctrl+Shift+K 与裸 / 冲突）', () => {
+    const mk = (overrides: Partial<KeyboardEvent>): KeyboardEvent =>
+      ({ key: 'k', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...overrides }) as KeyboardEvent
+    expect(topSearchHotkeyMatches(mk({ ctrlKey: true, key: 'k' }), 'both')).toBe(true)
+    expect(topSearchHotkeyMatches(mk({ ctrlKey: true, key: 'k' }), 'mod+k')).toBe(true)
+    expect(topSearchHotkeyMatches(mk({ ctrlKey: true, key: 'k' }), 'slash')).toBe(false)
+    expect(topSearchHotkeyMatches(mk({ ctrlKey: true, shiftKey: true, key: 'K' }), 'both')).toBe(false)
+    expect(topSearchHotkeyMatches(mk({ key: '/' }), 'both')).toBe(false)
+
+    const componentsRoot = resolve(process.cwd(), 'apps/web-overlay/src/components')
+    const navContent = readFileSync(resolve(componentsRoot, 'navigation-content.tsx'), 'utf8')
+    expect(navContent).toContain('!e.isComposing && focusedCategoryId && !focusedQuickDrawerOpen && !inEditable && topSearchHotkeyMatches(e, shortcutMode)')
+    expect(navContent).not.toContain("e.key === '/' && !e.shiftKey")
+
+    const palettePres = readFileSync(resolve(componentsRoot, 'search/search-palette-presentation.tsx'), 'utf8')
+    expect(palettePres).toContain("preferences.spotlightShortcut !== 'slash'")
+    expect(palettePres).toContain("preferences.spotlightShortcut !== 'mod+k'")
+    expect(palettePres).toContain('topSearchHotkeyHint(modKey)')
+    expect(palettePres).not.toContain('title="按 ⌘K / Ctrl+K 聚焦搜索框"')
   })
 })

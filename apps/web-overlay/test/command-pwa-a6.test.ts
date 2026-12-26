@@ -168,11 +168,14 @@ describe('A6 命令面板：搜任务 / 子站 / 场景包与键盘直达', () =
     expect(controller).toContain('/api/hub/scenes')
 
     const presentation = overlayFile('src/components/search/spotlight-presentation.tsx')
+    const quickJumpsView = overlayFile('src/components/search/spotlight-quick-jumps-view.tsx')
     expect(presentation).toContain('role="combobox"')
     expect(presentation).toContain('aria-activedescendant')
-    expect(presentation).toContain('spotlight-quickjump-listbox')
     expect(presentation).toContain('SpotlightQuickJumps')
     expect(presentation).toContain('min-h-11')
+    expect(quickJumpsView).toContain('spotlight-quickjump-listbox')
+    expect(quickJumpsView).toContain('role="listbox"')
+    expect(quickJumpsView).toContain('min-h-11')
   })
 })
 

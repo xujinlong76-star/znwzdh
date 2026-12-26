@@ -1,0 +1,561 @@
+{
+  "timestamp": "2026-12-26T10:54:30.491Z",
+  "mode": "in-process-next-handler+fastify-app-inject+real-sqlite-snapshot",
+  "distDir": ".next-a6-turbo",
+  "webOrigin": "http://127.0.0.1:13111",
+  "apiOrigin": "http://127.0.0.1:18787",
+  "browserExecutable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "endpoints": {
+    "api_health": {
+      "status": 200,
+      "bytes": 476
+    },
+    "api_scenes": {
+      "status": 200,
+      "bytes": 12353,
+      "total": 24
+    },
+    "api_search_baidu": {
+      "status": 200,
+      "bytes": 16910,
+      "actionCount": 13
+    },
+    "web_manifest": {
+      "status": 200,
+      "bytes": 921
+    },
+    "web_llms_txt": {
+      "status": 200,
+      "bytes": 2548
+    },
+    "web_hub_scenes_proxy_inprocess_note": {
+      "directNextHandlerStatus": 502,
+      "note": "Next Route Handler internal undici bypasses globalThis.fetch under loopback block; browser /api/hub/scenes is bridged to apiApp.inject() below and verified HTTP 200."
+    }
+  },
+  "checks": [
+    {
+      "id": "endpoint_api_health",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "id": "endpoint_api_scenes",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "total": 24,
+        "degraded": null
+      }
+    },
+    {
+      "id": "endpoint_api_search_baidu_actions",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "hitCount": 10,
+        "actionCount": 13
+      }
+    },
+    {
+      "id": "endpoint_web_manifest",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "id": "/",
+        "display": "standalone"
+      }
+    },
+    {
+      "id": "endpoint_web_llms_txt",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "bytes": 2548,
+        "hasOffline": true,
+        "hasHotkey": true
+      }
+    },
+    {
+      "id": "endpoint_web_hub_scenes_proxy",
+      "ok": true,
+      "detail": {
+        "directNextHandlerStatus": 502,
+        "apiInjectStatus": 200,
+        "total": 24
+      }
+    },
+    {
+      "id": "desktop_home_http200",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "id": "desktop_zero_scenes_prefetch_before_open",
+      "ok": true,
+      "detail": {
+        "count": 0
+      }
+    },
+    {
+      "id": "desktop_home_g2_and_overflow",
+      "ok": true,
+      "detail": {
+        "overflowX": false,
+        "scrollWidth": 1910,
+        "clientWidth": 1920,
+        "spotlightTriggerKbd": "Ctrl+Shift+K 或 /"
+      }
+    },
+    {
+      "id": "desktop_home_audit_no_broken_img_no_overflow",
+      "ok": true,
+      "detail": {
+        "overflowX": false,
+        "scrollWidth": 1910,
+        "clientWidth": 1920,
+        "imageCount": 8,
+        "brokenImagesVisible": [],
+        "smallButtons": []
+      }
+    },
+    {
+      "id": "desktop_g2_ctrl_k_focuses_search_not_spotlight",
+      "ok": true,
+      "detail": {
+        "spotlightOpen": false,
+        "activeIsSearchInput": true
+      }
+    },
+    {
+      "id": "desktop_g2_slash_opens_spotlight_single_owner",
+      "ok": true,
+      "detail": {
+        "spotlightOpen": true,
+        "focusSearchEventsFired": 0
+      }
+    },
+    {
+      "id": "desktop_g6_esc_closes_spotlight",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "id": "desktop_scenes_lazy_loaded_on_open",
+      "ok": true,
+      "detail": {
+        "totalCallsAfterInitialLoad": 1,
+        "callsAfterHeroClick": 0
+      }
+    },
+    {
+      "id": "desktop_g6_ppt_quickjumps_rendered",
+      "ok": true,
+      "detail": {
+        "ariaExpanded": "true",
+        "ariaControls": "spotlight-site-listbox",
+        "ariaActiveDescendant": "spotlight-option-0",
+        "quickJumpCount": 4,
+        "quickJumps": [
+          "任务做PPT从大纲转幻灯片到模板美化，快速完成汇报与课程演示稿。",
+          "任务精选跨任务直达常用工具与官方入口，点上方胶囊按办事场景筛选。",
+          "任务找免费AI汇总开源、国产直连与办公 AI 入口，付费与免费额度以详情页核验及官网为准。",
+          "场景包做 PPT12 站 · 3 步 · 做一份 PPT 要连着用好几个网站：先找模板和灵感，再在线做稿件，最后配上图片与图标素材。这个场景按先后顺序，把每一步"
+        ]
+      }
+    },
+    {
+      "id": "desktop_g6_arrow_keys_sync_activedescendant",
+      "ok": true,
+      "detail": {
+        "beforeDown": "spotlight-option-0",
+        "afterDown": "spotlight-option-1",
+        "afterUp": "spotlight-option-0"
+      }
+    },
+    {
+      "id": "desktop_g1_enter_switches_home_task_inpage",
+      "ok": true,
+      "detail": {
+        "urlSearch": "?task=ppt",
+        "spotlightOpen": false,
+        "activeTab": "做PPT"
+      }
+    },
+    {
+      "id": "desktop_g3_baidu_subsites_real_stack",
+      "ok": true,
+      "detail": {
+        "siteRows": 8,
+        "subsiteCount": 6,
+        "sample": [
+          "任务翻译覆盖文本、文档、图片与网页的多语言互译常用入口。",
+          "子站百度贴吧百度搜索 · 兴趣主题社区与论坛",
+          "子站百度知道百度搜索 · 问答社区",
+          "子站百度百科百度搜索 · 中文百科全书"
+        ]
+      }
+    },
+    {
+      "id": "desktop_g3_no_actions_honest_degrade",
+      "ok": true,
+      "detail": {
+        "query": "Figma 插件文档",
+        "apiParentsWithActions": [],
+        "subsiteRows": [],
+        "subsiteCount": 0,
+        "siteRows": 1
+      }
+    },
+    {
+      "id": "desktop_offline_home_guide",
+      "ok": true,
+      "detail": {
+        "overflowX": false,
+        "hasGuide": true,
+        "copyBtnHeight": 44,
+        "browserCards": 4
+      }
+    },
+    {
+      "id": "mobile_home_no_overflow_and_touch_targets",
+      "ok": true,
+      "detail": {
+        "overflowX": false,
+        "heroSpotlightBtnVisibleOnMobile": false,
+        "tabCount": 11,
+        "minTabHeight": 44
+      }
+    },
+    {
+      "id": "mobile_home_audit_overflow_brokenimg_smallbtn",
+      "ok": true,
+      "detail": {
+        "overflowX": false,
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "imageCount": 8,
+        "brokenImagesVisible": [],
+        "smallButtons": []
+      }
+    },
+    {
+      "id": "mobile_spotlight_baidu_no_overflow_and_touch44",
+      "ok": true,
+      "detail": {
+        "overflowX": false,
+        "dialogOverflowX": false,
+        "quickJumpCount": 7,
+        "subsiteCount": 6,
+        "minOptionHeight": 56
+      }
+    },
+    {
+      "id": "mobile_offline_guide_audit",
+      "ok": true,
+      "detail": {
+        "overflowX": false,
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "imageCount": 0,
+        "brokenImagesVisible": [],
+        "smallButtons": []
+      }
+    },
+    {
+      "id": "zero_app_console_errors",
+      "ok": false,
+      "detail": {
+        "count": 13,
+        "swCount": 4,
+        "sample": [
+          {
+            "label": "desktop-1920",
+            "text": "Failed to load resource: net::ERR_FAILED"
+          },
+          {
+            "label": "desktop-1920",
+            "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+          },
+          {
+            "label": "desktop-1920",
+            "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+          },
+          {
+            "label": "desktop-1920",
+            "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+          },
+          {
+            "label": "desktop-1920",
+            "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "zero_page_errors",
+      "ok": true,
+      "detail": {
+        "count": 0,
+        "sample": []
+      }
+    },
+    {
+      "id": "zero_hydration_warnings",
+      "ok": true,
+      "detail": {
+        "count": 0,
+        "sample": []
+      }
+    },
+    {
+      "id": "zero_same_origin_http_errors",
+      "ok": false,
+      "detail": {
+        "count": 9,
+        "sample": [
+          {
+            "label": "desktop-1920",
+            "status": 502,
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=8ebc5f7f289e9c2aea4c371e04a5cb1eb14abb44591d8178fe61b98b76ccf141"
+          },
+          {
+            "label": "desktop-1920",
+            "status": 502,
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=45d4b78db352201dfcc968e99e39b25b56667e161c352cebea15a604515848d7"
+          },
+          {
+            "label": "desktop-1920",
+            "status": 502,
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=694cf4326e4b5fdf023a9d9c1512b5f1c71201abd09bed379b70a0dc573b20b7"
+          },
+          {
+            "label": "desktop-1920",
+            "status": 502,
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=e47829d308c7f218402c429f9bf9e4bf060147aa483706d390dac60703dc6223"
+          },
+          {
+            "label": "desktop-1920",
+            "status": 502,
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=3dc2c36f41a608346eaf37d2dfe0fd12d5d09739189d6dd53aad40ac134fcfea"
+          }
+        ]
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "screenshots/desktop-1920-home.png",
+      "bytes": 203499,
+      "sha256": "784d8a7eb092b27edb29d5ad07c4280decad03ec3064dcc3b2d6eb61031afcb5",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "route": "/",
+      "state": "initial"
+    },
+    {
+      "file": "screenshots/desktop-1920-spotlight-ppt.png",
+      "bytes": 223960,
+      "sha256": "aab6bb2c79f132ffa83a9a47431a831c39405fe20437315968518d1352289925",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "route": "/",
+      "state": "spotlight-query-PPT-quickjumps"
+    },
+    {
+      "file": "screenshots/desktop-1920-task-switched-ppt.png",
+      "bytes": 189835,
+      "sha256": "2e6297e4f8972532ee07e80750c99221d5f462e30311570ac7eea6ff7212cfca",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "route": "/?task=ppt",
+      "state": "inpage-task-switched"
+    },
+    {
+      "file": "screenshots/desktop-1920-spotlight-baidu-subsites.png",
+      "bytes": 188505,
+      "sha256": "3cd1b647c55b3b3f62c5055a77647dfdff41a1a4dbbc5260b8c8a4cc88aabd4f",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "route": "/",
+      "state": "spotlight-query-baidu-quickjumps"
+    },
+    {
+      "file": "screenshots/desktop-1920-offline-guide.png",
+      "bytes": 117044,
+      "sha256": "11c9e640eb83dda24eb714c76c9a725a9c83e1cb1737209b9211a35da7d90ce7",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "route": "/offline#home-guide",
+      "state": "desktop-guide"
+    },
+    {
+      "file": "screenshots/mobile-390-home.png",
+      "bytes": 58783,
+      "sha256": "a0ba2590094a6b32a697f12abd0543a51803b55e036676b56355e880045db2ab",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/",
+      "state": "initial"
+    },
+    {
+      "file": "screenshots/mobile-390-spotlight-baidu.png",
+      "bytes": 59353,
+      "sha256": "0f3d1144e3e0419ece54f188d76758a35c1798aa7ac0ca47f06d1bf08f4286a5",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/",
+      "state": "spotlight-query-baidu-quickjumps"
+    },
+    {
+      "file": "screenshots/mobile-390-offline-guide.png",
+      "bytes": 44175,
+      "sha256": "d79461596fe94f1087e2cc732a4ff292b8243876d2bf7a189bfcedbd20f0341d",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "route": "/offline#home-guide",
+      "state": "mobile-guide"
+    }
+  ],
+  "consoleErrors": [
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "desktop-1920",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "label": "mobile-390",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "label": "mobile-390",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "mobile-390",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "mobile-390",
+      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+    },
+    {
+      "label": "mobile-390",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    }
+  ],
+  "swConsoleErrors": [
+    {
+      "label": "desktop-1920",
+      "text": "An unknown error occurred when fetching the script."
+    },
+    {
+      "label": "desktop-1920",
+      "text": "An unknown error occurred when fetching the script."
+    },
+    {
+      "label": "mobile-390",
+      "text": "An unknown error occurred when fetching the script."
+    },
+    {
+      "label": "mobile-390",
+      "text": "An unknown error occurred when fetching the script."
+    }
+  ],
+  "pageErrors": [],
+  "hydrationWarnings": [],
+  "sameOriginHttpErrors": [
+    {
+      "label": "desktop-1920",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=8ebc5f7f289e9c2aea4c371e04a5cb1eb14abb44591d8178fe61b98b76ccf141"
+    },
+    {
+      "label": "desktop-1920",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=45d4b78db352201dfcc968e99e39b25b56667e161c352cebea15a604515848d7"
+    },
+    {
+      "label": "desktop-1920",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=694cf4326e4b5fdf023a9d9c1512b5f1c71201abd09bed379b70a0dc573b20b7"
+    },
+    {
+      "label": "desktop-1920",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=e47829d308c7f218402c429f9bf9e4bf060147aa483706d390dac60703dc6223"
+    },
+    {
+      "label": "desktop-1920",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=3dc2c36f41a608346eaf37d2dfe0fd12d5d09739189d6dd53aad40ac134fcfea"
+    },
+    {
+      "label": "desktop-1920",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F9f89a4f61ad890f18023ad9cb70af3a86569db3b.jpg&sig=a8b87ad959f8e045e0b56b082c2ced80ce980725769608022deecd74c502eee1"
+    },
+    {
+      "label": "mobile-390",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=e47829d308c7f218402c429f9bf9e4bf060147aa483706d390dac60703dc6223"
+    },
+    {
+      "label": "mobile-390",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F9f89a4f61ad890f18023ad9cb70af3a86569db3b.jpg&sig=a8b87ad959f8e045e0b56b082c2ced80ce980725769608022deecd74c502eee1"
+    },
+    {
+      "label": "mobile-390",
+      "status": 502,
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=3dc2c36f41a608346eaf37d2dfe0fd12d5d09739189d6dd53aad40ac134fcfea"
+    }
+  ]
+}

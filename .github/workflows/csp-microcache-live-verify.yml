@@ -1,16 +1,33 @@
-# CSP 微缓存真栈四旅程补证（手动入口，仅 workflow_dispatch，避免占用日常 PR 额度）。
+# CSP 微缓存真栈四旅程补证（合并前即可真跑：支持分支 push、受限路径 pull_request 与手动 workflow_dispatch）。
 #
 # 背景：Windows 宿主 127.0.0.1 / ::1 监听建连 ETIMEDOUT，无 WSL 发行版/Docker/gh，
 # 无法在本地完成真栈 HTTP 四旅程、真实 HTML 载荷与 1920/390 生产构建首页截图。
 # 本工作流在 ubuntu-latest 真回环 Linux runner 上跑完整 API + next build/start：
 #   Phase A（健康中枢）：匿名 MISS→HIT + query 合并 + HEAD 空体 + Cookie/Auth/敏感 query 旁路 +
-#                        伪造头剥离 + 真实 payload(identity/gzip/br/cspBytes) + 1920/390 截图；
-#   Phase B（中枢不可达）：降级页绝不入缓存（连续两次 BYPASS-degraded-* / low-volume 等）；
-#   Phase C（CSP 超 8192B 触发 unavailable）：熔断 circuit=open + 短路 BYPASS-circuit-open 零双渲染。
+#                        伪造头剥离 + 真实 payload(identity/gzip/br 本地重压缩口径 / cspBytes) +
+#                        1920/390 截图（断言 x-home-cache 为 HIT/MISS 且 CSP 为 hash 档）；
+#   Phase B（健康中枢 + 超 8192B report-uri 触发 unavailable）：熔断 circuit=open + 短路 BYPASS-circuit-open 零双渲染；
+#   Phase C（中枢不可达 + 清 .next/cache）：降级页绝不入缓存（连续两次 BYPASS-degraded-* / low-volume 等）。
 # 全部日志、JSON 报告、内联脚本未命中前缀与截图经 upload-artifact 保留（if: always()）。
 name: csp-microcache-live-verify
 
 on:
+  push:
+    branches:
+      - 'feat/csp-hash-microcache-*'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'apps/web-overlay/src/proxy.ts'
+      - 'apps/web-overlay/src/lib/home-micro-cache.ts'
+      - 'apps/web-overlay/src/lib/csp-*.ts'
+      - 'apps/web-overlay/src/lib/degrade.ts'
+      - 'apps/web-overlay/src/components/navigation-content.tsx'
+      - 'apps/web-overlay/src/app/api/hub/**'
+      - 'apps/web-overlay/src/lib/github.ts'
+      - 'scripts/probe-home-microcache.*'
+      - 'scripts/check-csp-*.mjs'
+      - '.github/workflows/csp-microcache-live-verify.yml'
   workflow_dispatch: {}
 
 concurrency:

@@ -22,7 +22,7 @@
 
 - [x] `apps/web-overlay`（前端事实源；含 `apps/web/src/components/navigation-content.tsx`、`apps/web/src/lib/github.ts`）
 - [x] `scripts/`（`probe-home-microcache.mjs`、`probe-home-microcache.test.mjs`、`check-csp-microcache-inprocess.mjs`、`check-csp-browser-route-guard.mjs`）
-- [x] `.github/workflows/csp-microcache-live-verify.yml`（仅 `workflow_dispatch`，不影响日常 PR 额度）
+- [x] `.github/workflows/csp-microcache-live-verify.yml`（支持 `push: feat/csp-hash-microcache-*`、`pull_request` 受限路径与 `workflow_dispatch`，合并前可真跑）
 - [x] `docs/CSP-ROLLOUT.md`、`deliverables/csp-hash-microcache-1226/pr-draft.md`
 - [ ] `GLOBAL_FILES`（未改动）
 
@@ -62,12 +62,13 @@ check-csp-microcache-inprocess.mjs --browser --json -> status: PASS (exit 0)
 
 ## 真栈补证执行方式（Linux runner / GitHub Actions）
 
-1. 在 GitHub 打开 Actions → `csp-microcache-live-verify` → Run workflow（选择分支 `feat/csp-hash-microcache-1226`）。
+1. 推送 `feat/csp-hash-microcache-1226` 分支（`push: branches: ['feat/csp-hash-microcache-*']`）或在 PR 命中受限路径时自动触发 `csp-microcache-live-verify`；亦可手动 Run workflow。
 2. 工作流串行执行：
-   - Phase A（健康中枢）：匿名 `MISS → HIT`、`coalesced`、`HEAD` 空体、Cookie/Auth/敏感 query 旁路、`/sites` 伪造头剥离、真实 `identity/gzip/br` 与 `HIT` 延迟分位、`home-1920.png` / `home-390.png` 截图；
+   - Phase A（健康中枢）：匿名 `MISS → HIT`、`coalesced`、`HEAD` 空体、Cookie/Auth/敏感 query 旁路、`/sites` 伪造头剥离、真实 `identity/gzip/br`（**本地重压缩口径**：`node:zlib` 对解码后响应体压缩，非 wire `Content-Encoding` 字节）与 `HIT` 延迟分位、`home-1920.png` / `home-390.png` 截图（断言 `x-home-cache` 为 `HIT`/`MISS`、`private, no-store` 且 CSP 为 hash 档）；
    - Phase B（健康中枢 + 超 8192B `NAVHUB_CSP_REPORT_URI`）：真实触发 `csp-too-large` → `circuit-open` → `BYPASS-circuit-open`；
    - Phase C（不可达中枢 `http://127.0.0.1:1` + 清 `.next/cache`）：连续两次降级 `BYPASS-*`（绝不入缓存）。
-3. 下载 artifact `csp-microcache-live-evidence`（`if: always()`，保留 14 天），将实跑 JSON 日志与 `home-1920.png` / `home-390.png` 入仓并补跑 PR 检查后再转 Ready。
+3. 探针单测 CI 覆盖确认：`vitest.config.ts:92` 已 `include: ["scripts/**/*.test.mjs"]`，`.github/workflows/ci.yml:240` 运行 `pnpm test --shard=${{ matrix.shard }}/3`，故 `scripts/probe-home-microcache.test.mjs` 已被主 CI 自动覆盖。
+4. 下载 artifact `csp-microcache-live-evidence`（`if: always()`，保留 14 天），将实跑 JSON 日志与 `home-1920.png` / `home-390.png` 入仓并补跑 PR 检查后再转 Ready。
 
 ## 本仓特别字段（6 项必答）
 

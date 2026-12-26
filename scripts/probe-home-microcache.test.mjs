@@ -52,6 +52,7 @@ describe('probe-home-microcache 四旅程/载荷/审计守卫（先红后绿）'
     expect(typeof mod.summarizeMs).toBe('function')
     expect(typeof mod.evaluateDegradedJourney).toBe('function')
     expect(typeof mod.captureHeaderSnapshot).toBe('function')
+    expect(typeof mod.evaluateScreenshotResponse).toBe('function')
   })
 
   it('parseArgs 支持 --expect-degraded / --dump-headers / --screenshot-dir / --out 且拒绝互斥参数', async () => {
@@ -104,18 +105,41 @@ describe('probe-home-microcache 四旅程/载荷/审计守卫（先红后绿）'
     expect(audit.ldJsonLeakedIntoCsp).toEqual([sha256Token(ldJson)])
   })
 
-  it('measurePayload 与 summarizeMs 给出真实压缩字节与延迟分位', async () => {
+  it('measurePayload 与 summarizeMs 给出真实压缩字节（标注本地重压缩口径）与延迟分位', async () => {
     const { measurePayload, summarizeMs } = await import('./probe-home-microcache.mjs')
     const html = '<html><body>' + 'hello world '.repeat(200) + '</body></html>'
-    const m = measurePayload(html, "script-src 'self'")
+    const m = measurePayload(html, "script-src 'self'", 'br')
     expect(m.identityBytes).toBe(Buffer.byteLength(html, 'utf8'))
     expect(m.gzipBytes).toBeGreaterThan(0)
     expect(m.gzipBytes).toBeLessThan(m.identityBytes)
     expect(m.brBytes).toBeGreaterThan(0)
     expect(m.brBytes).toBeLessThan(m.identityBytes)
     expect(m.cspHeaderBytes).toBe(Buffer.byteLength("script-src 'self'", 'utf8'))
+    expect(m.wireContentEncoding).toBe('br')
+    expect(m.compressionNote).toContain('local-recompressed')
+    expect(m.compressionNote).toContain('node:zlib')
     const s = summarizeMs([10, 2, 4, 8, 6])
     expect(s).toEqual({ count: 5, min: 2, p50: 6, p95: 10, max: 10, mean: 6 })
+  })
+
+  it('evaluateScreenshotResponse 强制校验 x-home-cache 为 HIT/MISS 且 CSP 为 hash 档与 private/no-store', async () => {
+    const { evaluateScreenshotResponse } = await import('./probe-home-microcache.mjs')
+    const hashHeaders = (cacheState, overrides = {}) =>
+      new Headers({
+        'cache-control': 'private, no-store, max-age=0, must-revalidate',
+        'content-security-policy': "default-src 'self'; script-src 'self' 'sha256-abc'",
+        'x-home-cache': cacheState,
+        ...overrides,
+      })
+    const okHit = evaluateScreenshotResponse(hashHeaders('HIT'), '1920')
+    expect(okHit.failures).toEqual([])
+    expect(okHit.cspMode).toBe('hash')
+    const okMiss = evaluateScreenshotResponse(hashHeaders('MISS'), '390')
+    expect(okMiss.failures).toEqual([])
+    expect(okMiss.cspMode).toBe('hash')
+    expect(evaluateScreenshotResponse(hashHeaders('BYPASS-unknown-inline-script'), '1920').failures.length).toBeGreaterThan(0)
+    expect(evaluateScreenshotResponse(hashHeaders('HIT', { 'content-security-policy': "script-src 'self' 'nonce-xyz'" }), '1920').failures.some((f) => f.includes('hash'))).toBe(true)
+    expect(evaluateScreenshotResponse(hashHeaders('HIT', { 'cache-control': 'public, s-maxage=15' }), '390').failures.some((f) => f.includes('Cache-Control'))).toBe(true)
   })
 
   it('evaluateDegradedJourney 接受双 BYPASS-degraded-* 且拒绝 HIT/circuit-open/弱 CSP/public', async () => {

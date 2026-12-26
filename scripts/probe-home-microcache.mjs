@@ -139,8 +139,12 @@ export function auditInlineScripts(html, scriptSrc) {
   return { totalInline, execInlineCount, ldJsonCount, ldJsonInvalid, missingHashes, ldJsonLeakedIntoCsp }
 }
 
-/** 计算真实 HTML 响应体 identity / gzip / br 字节数与 CSP 头字节数。 */
-export function measurePayload(html, cspHeaderValue) {
+/**
+ * 计算真实 HTML 响应体字节数与 CSP 头字节数。
+ * 注意：gzipBytes / brBytes 均为本地重压缩口径（node:zlib 对解码后响应文本重压缩，
+ * 非 HTTP 线协议 Content-Encoding 实收字节）；原始 wire Content-Encoding 头一并记录。
+ */
+export function measurePayload(html, cspHeaderValue, contentEncoding = null) {
   const rawBuf = Buffer.from(html, 'utf8')
   const gzipBuf = gzipSync(rawBuf)
   const brBuf = brotliCompressSync(rawBuf)
@@ -149,6 +153,8 @@ export function measurePayload(html, cspHeaderValue) {
     gzipBytes: gzipBuf.length,
     brBytes: brBuf.length,
     cspHeaderBytes: Buffer.byteLength(cspHeaderValue ?? '', 'utf8'),
+    wireContentEncoding: contentEncoding ?? null,
+    compressionNote: 'local-recompressed (node:zlib gzip/brotli on decoded response text; not wire Content-Encoding bytes)',
   }
 }
 
@@ -236,6 +242,30 @@ export function evaluateDegradedJourney(r1, r2) {
   return failures
 }
 
+/** 校验截图响应头的微缓存命中状态与 CSP hash 档（防止错截降级页/nonce 页）。 */
+export function evaluateScreenshotResponse(headers, vpName) {
+  const failures = []
+  const xHomeCache = headers.get('x-home-cache') ?? ''
+  const cacheControl = headers.get('cache-control') ?? ''
+  const scriptSrc = scriptSrcOf(headers)
+  if (xHomeCache !== 'HIT' && xHomeCache !== 'MISS') {
+    failures.push(`screenshot-${vpName}: 期望 x-home-cache 为 HIT/MISS，实得 "${xHomeCache}"`)
+  }
+  assertPrivateNoStore({ headers }, `screenshot-${vpName}`, failures)
+  assertNoWeakScriptSrc(scriptSrc, `screenshot-${vpName}`, failures)
+  const isHashMode = Boolean(scriptSrc && scriptSrc.includes('sha256-') && !scriptSrc.includes('nonce-'))
+  if (!isHashMode) {
+    failures.push(`screenshot-${vpName}: 期望 hash 档 CSP（含 sha256- 且无 nonce-），实得 "${scriptSrc}"`)
+  }
+  return {
+    xHomeCache: xHomeCache || null,
+    cacheControl: cacheControl || null,
+    cspMode: isHashMode ? 'hash' : 'other',
+    scriptSrc: scriptSrc || null,
+    failures,
+  }
+}
+
 /** 无网络自检：node scripts/probe-home-microcache.mjs --self-test */
 function selfTest() {
   const failures = []
@@ -270,13 +300,30 @@ function selfTest() {
   }
 
   // measurePayload / summarizeMs 检查
-  const pm = measurePayload('<html>ok</html>', "script-src 'self'")
-  if (pm.identityBytes <= 0 || pm.gzipBytes <= 0 || pm.brBytes <= 0) {
+  const pm = measurePayload('<html>ok</html>', "script-src 'self'", 'gzip')
+  if (pm.identityBytes <= 0 || pm.gzipBytes <= 0 || pm.brBytes <= 0 || pm.wireContentEncoding !== 'gzip' || !pm.compressionNote.includes('local-recompressed')) {
     failures.push(`measurePayload mismatch: ${JSON.stringify(pm)}`)
   }
   const sm = summarizeMs([10, 2, 4])
   if (sm.min !== 2 || sm.p50 !== 4 || sm.max !== 10) {
     failures.push(`summarizeMs mismatch: ${JSON.stringify(sm)}`)
+  }
+
+  // evaluateScreenshotResponse 检查
+  const sh = (state, csp = "default-src 'self'; script-src 'self' 'sha256-abc'") =>
+    new Headers({
+      'cache-control': 'private, no-store, max-age=0, must-revalidate',
+      'content-security-policy': csp,
+      'x-home-cache': state,
+    })
+  if (evaluateScreenshotResponse(sh('HIT'), '1920').failures.length !== 0) {
+    failures.push('evaluateScreenshotResponse rejected valid HIT+hash response')
+  }
+  if (evaluateScreenshotResponse(sh('BYPASS-degraded-catalog'), '1920').failures.length === 0) {
+    failures.push('evaluateScreenshotResponse failed to reject BYPASS state')
+  }
+  if (evaluateScreenshotResponse(sh('HIT', "script-src 'self' 'nonce-abc'"), '390').failures.length === 0) {
+    failures.push('evaluateScreenshotResponse failed to reject nonce CSP')
   }
 
   // evaluateDegradedJourney 检查
@@ -354,12 +401,15 @@ async function captureLiveScreenshots(baseUrl, screenshotDir, failures) {
       }))
       const outPath = resolve(absDir, vp.file)
       await page.screenshot({ path: outPath, fullPage: true })
-      const headers = resp ? resp.headers() : {}
+      const shotCheck = evaluateScreenshotResponse(new Headers(resp ? resp.headers() : {}), vp.name)
+      failures.push(...shotCheck.failures)
       shotReport[vp.name] = {
         file: outPath,
         status: resp?.status() ?? null,
-        xHomeCache: headers['x-home-cache'] ?? null,
-        cacheControl: headers['cache-control'] ?? null,
+        xHomeCache: shotCheck.xHomeCache,
+        cacheControl: shotCheck.cacheControl,
+        cspMode: shotCheck.cspMode,
+        scriptSrc: shotCheck.scriptSrc,
         ...layout,
         consoleErrorCount: consoleErrors.length,
         cspViolationCount: cspViolations.length,
@@ -472,7 +522,7 @@ async function main() {
       if (inlineAudit.ldJsonLeakedIntoCsp.length > 0) {
         failures.push(`inline-script-audit: ${inlineAudit.ldJsonLeakedIntoCsp.length} 段 ld+json 误入 script-src`)
       }
-      payloadMetrics = measurePayload(html1, csp1)
+      payloadMetrics = measurePayload(html1, csp1, r1.headers.get('content-encoding'))
       record('miss-to-hit-and-hash-csp', failures.length === 0, {
         c1,
         c2,

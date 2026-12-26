@@ -45,8 +45,35 @@ function parseArgs(argv) {
 }
 
 function scriptSrcOf(headers) {
+  // 防回归（2026-12-26 探针 bug）：调用方须传 res.headers，误传 Response 时
+  // 立即抛可定位的 TypeError，而不是 headers.get is not a function 掩盖真结果。
+  if (!headers || typeof headers.get !== 'function') {
+    throw new TypeError('scriptSrcOf expects Headers (pass res.headers, not the Response)')
+  }
   const csp = headers.get('content-security-policy') ?? headers.get('content-security-policy-report-only') ?? ''
   return csp.split(';').map((s) => s.trim()).find((s) => s.startsWith('script-src ')) ?? ''
+}
+
+/** 无网络自检：node scripts/probe-home-microcache.mjs --self-test */
+function selfTest() {
+  const failures = []
+  const h = new Headers({ 'content-security-policy': "default-src 'self'; script-src 'self' 'sha256-abc'" })
+  if (scriptSrcOf(h) !== "script-src 'self' 'sha256-abc'") failures.push('script-src extraction mismatch')
+  const ro = new Headers({ 'content-security-policy-report-only': "script-src 'nonce-xyz'" })
+  if (scriptSrcOf(ro) !== "script-src 'nonce-xyz'") failures.push('report-only fallback mismatch')
+  if (scriptSrcOf(new Headers()) !== '') failures.push('missing CSP must yield empty script-src')
+  let threw = false
+  try {
+    scriptSrcOf(new Response(null)) // probe-guard-allow: intentional misuse must throw
+  } catch (err) {
+    threw = err instanceof TypeError && /res\.headers/.test(err.message)
+  }
+  if (!threw) failures.push('passing a Response must throw TypeError naming res.headers')
+  if (failures.length > 0) {
+    for (const f of failures) console.error(`✗ self-test: ${f}`)
+    process.exit(1)
+  }
+  console.log('[probe-home-microcache] self-test PASS')
 }
 
 function assertPrivateNoStore(res, label, failures) {
@@ -102,8 +129,8 @@ async function main() {
       const reason2 = r2.headers.get('x-home-cache-circuit-reason') ?? ''
       assertPrivateNoStore(r1, 'unavailable-1', failures)
       assertPrivateNoStore(r2, 'unavailable-2', failures)
-      assertNoWeakScriptSrc(scriptSrcOf(r1), 'unavailable-1', failures)
-      assertNoWeakScriptSrc(scriptSrcOf(r2), 'unavailable-2', failures)
+      assertNoWeakScriptSrc(scriptSrcOf(r1.headers), 'unavailable-1', failures)
+      assertNoWeakScriptSrc(scriptSrcOf(r2.headers), 'unavailable-2', failures)
       if (!c1.startsWith('BYPASS-')) failures.push(`unavailable-1: 期望 BYPASS-*，实得 "${c1}"`)
       if (c2 !== 'BYPASS-circuit-open') failures.push(`unavailable-2: 期望 BYPASS-circuit-open，实得 "${c2}"`)
       if (circuit1 !== 'open' || circuit2 !== 'open') failures.push(`unavailable: 期望 x-home-cache-circuit=open，实得 "${circuit1}" / "${circuit2}"`)
@@ -134,7 +161,7 @@ async function main() {
       if (!vary1.includes('Cookie') || !vary1.includes('RSC')) {
         failures.push(`anonymous-home-1: Vary 缺 Cookie/RSC，实得 "${vary1}"`)
       }
-      const ss1 = scriptSrcOf(r1)
+      const ss1 = scriptSrcOf(r1.headers)
       assertNoWeakScriptSrc(ss1, 'anonymous-home-1', failures)
       if (!ss1.includes('sha256-') || ss1.includes('nonce-')) {
         failures.push(`anonymous-home-1: hash 档须含 sha256- 且不含 nonce-，实得 "${ss1}"`)
@@ -154,11 +181,11 @@ async function main() {
       const rc2 = await req(`${args.baseUrl}/`, { headers: { accept: 'text/html', cookie: 'better-auth.session_token=ci-probe-b' } }, args.timeoutMs)
       const ra = await req(`${args.baseUrl}/`, { headers: { accept: 'text/html', authorization: 'Bearer ci-probe' } }, args.timeoutMs)
       const rs = await req(`${args.baseUrl}/?preview=1`, { headers: { accept: 'text/html' } }, args.timeoutMs)
-      const n1 = NONCE_TOKEN_RE.exec(scriptSrcOf(rc1))?.[1] ?? ''
-      const n2 = NONCE_TOKEN_RE.exec(scriptSrcOf(rc2))?.[1] ?? ''
+      const n1 = NONCE_TOKEN_RE.exec(scriptSrcOf(rc1.headers))?.[1] ?? ''
+      const n2 = NONCE_TOKEN_RE.exec(scriptSrcOf(rc2.headers))?.[1] ?? ''
       for (const [label, res] of [['cookie-a', rc1], ['cookie-b', rc2], ['auth', ra], ['sensitive-query', rs]]) {
         assertPrivateNoStore(res, label, failures)
-        assertNoWeakScriptSrc(scriptSrcOf(res), label, failures)
+        assertNoWeakScriptSrc(scriptSrcOf(res.headers), label, failures)
         if (res.headers.get('x-home-cache') !== null) {
           failures.push(`${label}: 不应命中微缓存，实得 x-home-cache="${res.headers.get('x-home-cache')}"`)
         }
@@ -180,7 +207,7 @@ async function main() {
         },
         args.timeoutMs,
       )
-      const forgedNonce = NONCE_TOKEN_RE.exec(scriptSrcOf(rf))?.[1] ?? ''
+      const forgedNonce = NONCE_TOKEN_RE.exec(scriptSrcOf(rf.headers))?.[1] ?? ''
       if (!forgedNonce || forgedNonce === 'forged-nonce') {
         failures.push('forged-headers: 伪造头未被剥离或未生成随机 nonce')
       }
@@ -208,4 +235,8 @@ async function main() {
   process.exit(ok ? 0 : 1)
 }
 
-void main()
+if (process.argv.includes('--self-test')) {
+  selfTest()
+} else {
+  void main()
+}

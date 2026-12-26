@@ -12,7 +12,7 @@
  */
 import React from 'react'
 import dynamic from 'next/dynamic'
-import { Check, Download, Layers, Plus, Settings2, X } from 'lucide-react'
+import { Check, Layers, Plus, Settings2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
   DropdownMenu,
@@ -53,19 +53,11 @@ import {
   type UserSceneWorkspaceFilter,
   type UserScenesDoc,
 } from '@/lib/modular/user-scenes'
-import {
-  SCENE_SHARE_PARAM,
-  decodeSceneShare,
-  installSharedScene,
-} from '@/lib/modular/scene-share'
 
 const SceneManagerDialog = dynamic(
   () => import('@/components/scene-manager-dialog').then((m) => m.SceneManagerDialog),
   { ssr: false, loading: () => null },
 )
-
-/** 分享链接预览只由第一个挂载的 SceneSwitcher 承接（工具栏与半屏坞各有一份） */
-let sceneSharePreviewClaimed = false
 
 /** 当前首页状态 → 场景捕获（三件套 = 当前置顶 + 当前皮肤 + 当前 DIY 配置） */
 export function captureCurrentSceneState(
@@ -273,63 +265,6 @@ export function SceneSwitcher({
   const [applyingId, setApplyingId] = React.useState<string | null>(null)
   const [managerOpen, setManagerOpen] = React.useState(false)
   const [incompleteSwitch, setIncompleteSwitch] = React.useState(false)
-  const [sharedPreview, setSharedPreview] = React.useState<
-    | { kind: 'scene'; scene: UserScene; notes: string[] }
-    | { kind: 'error'; reason: string }
-    | null
-  >(null)
-
-  React.useEffect(() => {
-    // 打开分享链接（/?scene-share=…）：只预览不自动装入，装不装由用户点；
-    // 损坏/超长 payload 显示诚实报错。参数读完即从地址栏摘掉，刷新不重复弹。
-    if (sceneSharePreviewClaimed) return
-    const params = new URLSearchParams(window.location.search)
-    const payload = params.get(SCENE_SHARE_PARAM)
-    if (payload === null) return
-    sceneSharePreviewClaimed = true
-    params.delete(SCENE_SHARE_PARAM)
-    const rest = params.toString()
-    window.history.replaceState(
-      null,
-      '',
-      `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`,
-    )
-    const decoded = decodeSceneShare(payload)
-    if (decoded.ok) {
-      setSharedPreview({ kind: 'scene', scene: decoded.scene, notes: decoded.notes })
-    } else {
-      setSharedPreview({ kind: 'error', reason: decoded.reason })
-    }
-  }, [])
-
-  // 一键装入分享场景：只追加到本机场景，不自动切换；超限/写失败诚实报错
-  const handleInstallShared = () => {
-    if (!sharedPreview || sharedPreview.kind !== 'scene') return
-    const installed = installSharedScene(doc, sharedPreview.scene)
-    if (!installed.ok || !installed.doc || !installed.scene) {
-      toast({
-        title: '装入分享场景失败',
-        description: installed.reason ?? '请稍后再试。',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (!save(installed.doc)) {
-      toast({
-        title: '装入分享场景失败',
-        description: '本地存储写入失败，场景没有保存下来。',
-        variant: 'destructive',
-      })
-      return
-    }
-    setSharedPreview(null)
-    toast({
-      title: `已装入场景「${installed.scene.name}」`,
-      description: installed.duplicateName
-        ? '已有同名场景，请注意区分。在「场景」下拉里点它即可切换。'
-        : '在「场景」下拉里点它即可切换；装入不会改变你当前的页面。',
-    })
-  }
 
   React.useEffect(() => {
     // 监听场景切换未完成事件：显示未完成提示
@@ -495,57 +430,6 @@ export function SceneSwitcher({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {sharedPreview && (
-        <div
-          role="dialog"
-          aria-label="分享场景预览"
-          className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl border border-border bg-background p-4 shadow-lg"
-        >
-          {sharedPreview.kind === 'error' ? (
-            <>
-              <p className="text-sm font-medium">这个分享链接装不了</p>
-              <p className="mt-1 text-sm text-muted-foreground">{sharedPreview.reason}</p>
-              <div className="mt-3 flex justify-end">
-                <Button size="sm" variant="outline" onClick={() => setSharedPreview(null)}>
-                  <X className="mr-1 h-3.5 w-3.5" />
-                  关闭
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-sm font-medium">
-                有人分享了一个场景：{sharedPreview.scene.icon ? `${sharedPreview.scene.icon} ` : ''}
-                {sharedPreview.scene.name}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                置顶 {sharedPreview.scene.pinnedSiteIds.length} 个站点 ·{' '}
-                {sharedPreview.scene.theme.skinName ?? '系统默认皮肤'}
-                {sharedPreview.scene.theme.mode === 'dark'
-                  ? ' · 深色'
-                  : sharedPreview.scene.theme.mode === 'light'
-                    ? ' · 浅色'
-                    : ''}
-                。装入只存到本机场景列表，不会改变你当前的页面，也不需要登录。
-              </p>
-              {sharedPreview.notes.length > 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {sharedPreview.notes.join('；')}
-                </p>
-              )}
-              <div className="mt-3 flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setSharedPreview(null)}>
-                  不装了
-                </Button>
-                <Button size="sm" onClick={handleInstallShared}>
-                  <Download className="mr-1 h-3.5 w-3.5" />
-                  一键装入我的场景
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-      )}
       {managerOpen && (
         <SceneManagerDialog
           open={managerOpen}

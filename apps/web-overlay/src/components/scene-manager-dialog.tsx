@@ -199,11 +199,8 @@ export function SceneManagerDialog({
         description: '对方打开链接预览后可一键装入自己的场景，无需登录；链接里只有这个场景的置顶、皮肤与布局。',
       })
     } catch {
-      toast({
-        title: '复制失败，请手动复制分享链接',
-        description: built.url,
-        variant: 'destructive',
-      })
+      // toast 里长链接难以完整选中，改用 prompt 弹窗（文本可全选复制）
+      window.prompt('自动复制失败，请手动复制这条分享链接：', built.url)
     }
   }
 

@@ -6,6 +6,7 @@ import type { DragEndEvent } from '@dnd-kit/react'
 import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import { NavigationToolbar } from '@/components/navigation-toolbar'
 import { HalfScreenDock } from '@/components/half-screen-dock'
+import { SceneSharePreview } from '@/components/scene-share-preview'
 import { NavigationCategorySection } from '@/components/navigation-category-section'
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
@@ -1987,6 +1988,9 @@ export function NavigationContent({
             )}
           </div>
         )}
+
+        {/* 分享场景预览：根组件无条件挂载 + portal 到 body，全视口可见（勿移入半屏坞/向导等条件容器） */}
+        <SceneSharePreview />
 
         {/* 半屏下沉栏（Batch 3 第 12 项）：仅全景浏览态挂载，单分类聚焦时收起避免视觉干扰 */}
         {!isCategoryFocused && (

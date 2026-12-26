@@ -130,11 +130,17 @@ export function normalizeSceneName(raw: unknown): { name: string; truncated: boo
   return { name: name.slice(0, MAX_SCENE_NAME_LENGTH), truncated: true }
 }
 
+// 皮肤 slug 白名单：字母数字开头、只含字母数字与 -_、最长 64（分享 payload 不可信，防路径/注入形 slug）
+const SAFE_SKIN_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+const MAX_SKIN_NAME_LENGTH = 40
+
 // 清洗场景主题：只保留皮肤标识、皮肤名与亮/暗/跟随系统三档模式，非法值置 null
 function cleanSceneTheme(raw: unknown): UserSceneTheme {
   const t = (raw ?? {}) as Record<string, unknown>
-  const skinSlug = typeof t.skinSlug === 'string' && t.skinSlug.trim() ? t.skinSlug.trim() : null
-  const skinName = typeof t.skinName === 'string' && t.skinName.trim() ? t.skinName.trim() : null
+  const rawSlug = typeof t.skinSlug === 'string' ? t.skinSlug.trim() : ''
+  const skinSlug = SAFE_SKIN_SLUG_RE.test(rawSlug) ? rawSlug : null
+  const rawName = typeof t.skinName === 'string' ? t.skinName.trim() : ''
+  const skinName = rawName ? rawName.slice(0, MAX_SKIN_NAME_LENGTH) : null
   const mode =
     t.mode === 'light' || t.mode === 'dark' || t.mode === 'system' ? (t.mode as UserSceneMode) : null
   return { skinSlug, skinName, mode }

@@ -47,6 +47,8 @@ import {
   type BriefIslandSnapshot,
 } from '@/lib/brief-island'
 import { safeHref } from '@/lib/safe-url'
+import { siteDetailPath } from '@/lib/seo/site-url'
+import { setOwnRecordValue } from '@/lib/set-own-record-value'
 
 function TimestampBadge({
   sourceTs,
@@ -692,7 +694,7 @@ export function BriefIslandView({
                 {snapshot.domains['favorites-health'].data.items.map((item) => (
                   <li key={`${item.siteId}-${item.checkedAt}`} className="min-w-0">
                     <Link
-                      href={`/site/${encodeURIComponent(item.siteId)}`}
+                      href={siteDetailPath({ id: item.siteId })}
                       className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-md px-2 text-xs text-foreground hover:bg-accent"
                     >
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>
@@ -900,13 +902,13 @@ export function BriefIsland() {
         for (const meta of BRIEF_ISLAND_DOMAINS) {
           if (!next.enabledDomains[meta.id] && nextDomains[meta.id].status !== 'disabled') {
             changed = true
-            nextDomains[meta.id] = {
+            setOwnRecordValue(nextDomains, meta.id, {
               status: 'disabled',
               data: null,
               cachedAt: null,
               fromCache: false,
               degradedReason: null,
-            }
+            })
           }
         }
         return changed ? { ...updated, domains: nextDomains } : updated

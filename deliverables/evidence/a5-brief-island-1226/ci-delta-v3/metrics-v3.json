@@ -1,0 +1,209 @@
+{
+  "codeSha": "637bb1718931c60ca382b689226d723c89817bce",
+  "capturedAt": "2026-12-26T16:13:40.298Z",
+  "nodeVersion": "v26.15.0",
+  "webUrl": "https://192.168.1.2:13516",
+  "apiUrl": "http://192.168.1.2:18885",
+  "apiHealthStatus": 200,
+  "ssr": {
+    "status": 200,
+    "bytes": 967330,
+    "containsBriefIsland": false,
+    "hasCspHeader": true,
+    "cssCount": 0,
+    "cssAll200": true,
+    "cssChecks": []
+  },
+  "scenarios": {
+    "desktop1920Collapsed": {
+      "overflowX": -10,
+      "scrollWidth": 1910,
+      "innerWidth": 1920,
+      "imgCount": 19,
+      "brokenImages": [
+        "",
+        "",
+        ""
+      ],
+      "islandHeight": 62,
+      "islandWidth": 1590,
+      "ariaExpanded": "false",
+      "smallButtons": [],
+      "testIds": [
+        "brief-island-collapsed",
+        "brief-island-domain-toggle",
+        "brief-island-expand-toggle",
+        "brief-island-close"
+      ],
+      "pressedStates": {},
+      "briefRequests": [],
+      "consoleErrors": [
+        "An SSL certificate error occurred when fetching the script."
+      ],
+      "pageErrors": []
+    },
+    "desktop1920Picker": {
+      "overflowX": -10,
+      "scrollWidth": 1910,
+      "innerWidth": 1920,
+      "imgCount": 19,
+      "brokenImages": [
+        "",
+        "",
+        ""
+      ],
+      "islandHeight": 136,
+      "islandWidth": 1590,
+      "ariaExpanded": "false",
+      "smallButtons": [],
+      "testIds": [
+        "brief-island-collapsed",
+        "brief-island-domain-toggle",
+        "brief-island-expand-toggle",
+        "brief-island-close",
+        "brief-island-domain-picker",
+        "brief-island-toggle-hotlist",
+        "brief-island-toggle-drama",
+        "brief-island-toggle-favorites-health",
+        "brief-island-toggle-scenes"
+      ],
+      "pressedStates": {
+        "hotlist": "false",
+        "drama": "false",
+        "favorites-health": "false",
+        "scenes": "true"
+      },
+      "briefRequests": [],
+      "consoleErrors": [
+        "An SSL certificate error occurred when fetching the script."
+      ],
+      "pageErrors": []
+    },
+    "desktop1920Expanded": {
+      "overflowX": -10,
+      "scrollWidth": 1910,
+      "innerWidth": 1920,
+      "imgCount": 19,
+      "brokenImages": [
+        "",
+        "",
+        ""
+      ],
+      "islandHeight": 469.5,
+      "islandWidth": 1590,
+      "ariaExpanded": "true",
+      "smallButtons": [],
+      "testIds": [
+        "brief-island",
+        "brief-island-personalization-toggle",
+        "brief-island-domain-toggle",
+        "brief-island-expand-toggle",
+        "brief-island-close",
+        "brief-island-domain-picker",
+        "brief-island-toggle-hotlist",
+        "brief-island-toggle-drama",
+        "brief-island-toggle-favorites-health",
+        "brief-island-toggle-scenes",
+        "brief-island-domain-scenes"
+      ],
+      "pressedStates": {
+        "hotlist": "false",
+        "drama": "false",
+        "favorites-health": "false",
+        "scenes": "true"
+      },
+      "briefRequests": [
+        "https://192.168.1.2:13516/api/hub/scenes"
+      ],
+      "consoleErrors": [
+        "An SSL certificate error occurred when fetching the script."
+      ],
+      "pageErrors": []
+    },
+    "mobile390Collapsed": {
+      "overflowX": 0,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "imgCount": 19,
+      "brokenImages": [
+        "",
+        "",
+        ""
+      ],
+      "islandHeight": 106.5,
+      "islandWidth": 366,
+      "ariaExpanded": "false",
+      "smallButtons": [],
+      "testIds": [
+        "brief-island-collapsed",
+        "brief-island-domain-toggle",
+        "brief-island-expand-toggle",
+        "brief-island-close"
+      ],
+      "pressedStates": {},
+      "briefRequests": [],
+      "consoleErrors": [
+        "An SSL certificate error occurred when fetching the script."
+      ],
+      "pageErrors": []
+    },
+    "mobile390Expanded": {
+      "overflowX": 0,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "imgCount": 19,
+      "brokenImages": [
+        "",
+        "",
+        ""
+      ],
+      "islandHeight": 428,
+      "islandWidth": 366,
+      "ariaExpanded": "true",
+      "smallButtons": [],
+      "testIds": [
+        "brief-island",
+        "brief-island-personalization-toggle",
+        "brief-island-domain-toggle",
+        "brief-island-expand-toggle",
+        "brief-island-close",
+        "brief-island-domain-scenes"
+      ],
+      "pressedStates": {},
+      "briefRequests": [
+        "https://192.168.1.2:13516/api/hub/scenes"
+      ],
+      "consoleErrors": [
+        "An SSL certificate error occurred when fetching the script."
+      ],
+      "pageErrors": []
+    },
+    "desktop1366Collapsed": {
+      "overflowX": -10,
+      "scrollWidth": 1356,
+      "innerWidth": 1366,
+      "imgCount": 19,
+      "brokenImages": [
+        "",
+        "",
+        ""
+      ],
+      "islandHeight": 62,
+      "islandWidth": 1068,
+      "ariaExpanded": "false",
+      "smallButtons": [],
+      "testIds": [
+        "brief-island-collapsed",
+        "brief-island-domain-toggle",
+        "brief-island-expand-toggle",
+        "brief-island-close"
+      ],
+      "pressedStates": {},
+      "briefRequests": [],
+      "consoleErrors": [
+        "An SSL certificate error occurred when fetching the script."
+      ],
+      "pageErrors": []
+    }
+  }
+}

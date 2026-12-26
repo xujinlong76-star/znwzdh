@@ -201,3 +201,55 @@
   2. 离线沙箱视频封面 `/api/media/proxy` 返回 `502` 显示破图，及 Video Hub 标题含未解码 HTML 实体（`&amp;` / `&quot;`）；
   3. 390px 首页右侧小猫猫 `<` 悬浮切换箭头轻度压住黑色 `搜索` 按钮右缘；
   4. 桌面顶栏搜索框右缘既有并列 `Ctrl+K` / `/` / `Ctrl+Shift+K 或 /` 三枚徽章略冗余。
+
+---
+
+## 8. A6 预算归因收口（R4：同机同口径对照 `main@fc9b51f4e` + 真瘦身不抬基线 + 覆盖率死角补零 + 真数据 HTML 预算 + 1366 定性）
+
+> 结论口径：**ISSUES（`/` 与 `/vm/[mode]` 经真瘦身已双双低于预算与 `main`；`hibernation-settings-section.tsx` 与 `settings-primitives.tsx` 覆盖率死角已从 0% 补至 100%；真实 6,520+ 站 HTML/flight 预算全绿；唯一残留预算超限 `/site/[id]` +17,351 B 中 +17,010 B 为 `main` 存量、分支净增 +341 B；`file-line-ratchet`/`links-pr`/`a11y-contrast:408` 均实证为 `main` 存量红，不越界改动、不抬基线）**。
+
+### 8.1 同机同口径 Turbopack 对照归因表（Node `v24.22.2` + 临时 `forceWorkerThreads`，两份配置均已按 SHA-256 还原）
+- `main@fc9b51f4e`（隔离 worktree `.next-cmp-main`）与 `A6@66be5ba39`（`.next-cmp-a6`）及瘦身后 `A6`（`.next-cmp-a6-r4`）全部 114 路由完整取数，原始证据见 [r4-budget-attribution-main-vs-66be5ba3.md](logs/r4-budget-attribution-main-vs-66be5ba3.md) 与 [r4-budget-before-after-slimming.md](logs/r4-budget-before-after-slimming.md)。
+
+| 路由 | 预算 (B) | `main@fc9b51f4e` (B) | `main` vs 预算 | `66be5ba39` (B) | `66be5ba39` vs 预算 | Delta (`66be5ba39 - main`) | 瘦身后 R4 (B) | R4 vs `main` | R4 vs 预算 | 结论 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `/` | 1,582,080 | 1,586,036 | +3,956 | 1,587,541 | +5,461 | +1,505 | **1,573,338** | **-12,698** | **-8,742** | 存量超限+分支增量；真瘦身后低于预算与 `main` |
+| `/vm/[mode]` | 1,584,128 | 1,587,768 | +3,640 | 1,589,273 | +5,145 | +1,505 | **1,575,070** | **-12,698** | **-9,058** | 存量超限+分支增量；真瘦身后低于预算与 `main` |
+| `/site/[id]` | 1,089,536 | 1,106,546 | +17,010 | 1,106,887 | +17,351 | +341 | 1,106,887 | +341 | +17,351 | **98.0% 为 `main` 存量**（+90 B 全局 `InstallPrompt` + +251 B Turbopack 拆 `site-sub-links.ts` 包装开销） |
+| `/offline` | 784,384 | 765,522 | -18,862 | 771,780 | -12,604 | +6,258 | 771,780 | +6,258 | -12,604 | 预算内通过 |
+| `/me` | 1,085,440 | 1,032,648 | -52,792 | 1,033,408 | -52,032 | +760 | 1,033,408 | +760 | -52,032 | 预算内通过 |
+
+### 8.2 真瘦身动作（零撞车 `csp` / `int11` / `a5`，零抬基线，零数据重复）
+1. 拆出 `apps/web-overlay/src/lib/home-task-capsule-shell.ts`（5,512 B）：仅含默认 `featured` 胶囊、11 枚 tab 元数据与精选频道条，`home-task-capsules.ts` 复用并重导出（18,392 B → 690 行），`HOME_TASK_CAPSULES` 契约与 `spotlight-quick-jumps.ts` 零破坏。
+2. `apps/web-overlay/src/components/home-task-capsule-hub.tsx` 首屏仅静态引入轻壳，点击/URL `?task=`/`popstate`/`HOME_TASK_SELECT_EVENT` 切非默认胶囊时按需 `import('@/lib/home-task-capsules')`，`aria-selected` 保持同帧即时切换；为 `/` 与 `/vm/[mode]` 净减 **-14,203 B**。
+3. `apps/web-overlay/src/components/install-prompt.tsx` 移除 `next/link` 导入，尾链改为 `<a href="/offline#home-guide">设为主页引导</a>`。
+4. 明确未碰 `navigation-content.tsx`（与 `csp`/`a5` 重叠）、`layout.tsx`（与 `csp` 重叠）、`site-sub-links.ts`（与 `int11` 重叠）与 `scripts/bundle-budget.json`。
+
+### 8.3 真数据 HTML/Flight 预算（6,520+ 站 SQLite 快照，非 0 站离线构建）
+证据：[r4-html-budget-live.json](logs/r4-html-budget-live.json)（`.next-cmp-a6-r4` + 同进程 Fastify `apiApp.inject()`）
+- `/`：`HTTP 200`，**969,545 B (946.8 KB) / 4,096 KB**，RSC flight **703,417 B (686.9 KB) / 1,536 KB**，`complete=true`，`degraded=false`，`exit=0`。
+- `/offline`：`HTTP 200`，64,135 B (62.6 KB)，flight 34,780 B (34.0 KB)，`exit=0`。
+- `/hot`：`HTTP 200`，472,124 B (461.1 KB)，flight 256,031 B (250.0 KB)，`exit=0`。
+- `/tags`：`HTTP 200`，632,762 B (617.9 KB)，flight 141,593 B (138.3 KB)，`exit=0`。
+- `/scenes`：`HTTP 200`，228,560 B (223.2 KB)，flight 71,346 B (69.7 KB)，`exit=0`。
+- `/site/baidu-33`（由 `/site/nav-cbae192f7877` 301 跳转）：`HTTP 200`，149,743 B (146.2 KB)，flight 61,945 B (60.5 KB)，`exit=0`。
+
+### 8.4 覆盖率 `patch` / `requireCoveredNew` 与 `1366` 响应式定性
+- **覆盖率死角修复**：PR #1699 原提交 `66be5ba39` 拆出的 2 个新文件 `hibernation-settings-section.tsx`（`0/49 = 0.0%`）与 `settings-primitives.tsx`（`0/32 = 0.0%`）此前零测试引用，触发 `coverage-thresholds.json` `requireCoveredNew`（<50%）。新增 `apps/web-overlay/test/settings-primitives-hibernation.test.ts` 后复跑 v8 覆盖率：
+  - `hibernation-settings-section.tsx`：**100% (5/5 lines, 100% fn, 100% br)**（statement 级 49/49）；
+  - `settings-primitives.tsx`：**100% (2/2 lines, 100% fn, 100% br)**（statement 级 32/32）；
+  - `home-task-capsule-shell.ts`：**100% (9/9 lines, 100% fn, 100% br)**；
+  - `home-task-capsules.ts`：**100% (6/6 lines, 100% fn, 100% br)**；
+  - `spotlight-quick-jumps.ts`：**100% (65/65 lines, 100% fn, 82.71% br)**；
+  - `pwa-home-guide.tsx`：`73.17%`、`spotlight-quick-jumps-view.tsx`：`70%`、`home-task-capsule-hub.tsx`：`71.23%`；
+  - A6 总 patch 覆盖率：**`79.30% (429/541) → 94.27% (510/541)`**（远超 50% 阈值）。
+- **`1366x768` & `390x844` 响应式定性**（[r4-responsive-1366-390.json](logs/r4-responsive-1366-390.json) + `screenshots/desktop-1366-home.png`）：6 条 PR 档核心路由（`/`、`/hot`、`/tags`、`/graph`、`/favorites`、`/me`）在 `1366x768` 与 `390x844` 下全部 `overflow=-10`、`toolbarIssues=[]`、`touchIssues=[]`、`pageErrors=[]`；首页因 `HomeTaskCapsuleHub` 默认折叠传统分类网格（`navGridCount=0`），`e2e/responsive-matrix.spec.ts` `grid-metrics` 会按设计 `skip`。`main@fc9b51f4e` 上 `响应式矩阵全量（6 视口）` 已为存量 `failure`；PR #1699 `66be5ba39` 该 job 无公开测试断言注解（无 Actions logs 权限，不臆测未见行）。
+
+### 8.5 瘦身后验证与 `main` 存量红定性
+- 定向单测 11/11 文件、126/126 用例通过（`EXIT=0`）。
+- 后端/核心包 `node scripts/typecheck.mjs`：6/6 通过（83.7s，TS 7.1.2 native，`EXIT=0`）。
+- 前端 `node scripts/check-frontend-typecheck.mjs`：0 错误（阈值 0，`EXIT=0`）。
+- ESLint 改动 6 文件：0 error / 0 warning（`EXIT=0`）。
+- `check-web-overlay.mjs`：9,880 文件一致（`EXIT=0`）；`check-no-raw-palette`（`EXIT=0`）、`check-no-explicit-any`（`EXIT=0`）、`check-pseudo-guards`（`EXIT=0`）、`check-comment-only-assertions`（`EXIT=0`）、`check-sites-budget`（PASS，余量 8,779 B）、`check-isr-routes`（9/9 PASS）。
+- 真实栈 1920/390 截图基于 `.next-cmp-a6-r4` 全量刷新（`26/28 PASS`，`PAGE_ERRORS=0`，`HYDRATION_WARNINGS=0`，2 项 FAIL 仍为离线沙箱 B 站外链封面 `/api/media/proxy` 502），另补 `screenshots/desktop-1366-home.png`。
+- PR #1699 其余红项归因（[r4-pr1699-ci-delta-66be5ba3.md](logs/r4-pr1699-ci-delta-66be5ba3.md)）：`file-line-ratchet` 20 项违规均非本分支新增（A6 触碰的 4 个大文件全部变短）；`links-pr` 仅扫 `README.md`/`docs`/`wiki.md`（本分支零改动）；`a11y-contrast.test.ts:408` 在 `main` 上亦不存在目标串（存量红）。

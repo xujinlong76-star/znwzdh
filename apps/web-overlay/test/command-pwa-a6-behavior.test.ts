@@ -155,7 +155,7 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     document.body.innerHTML = ''
   })
 
-  it('G1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签', () => {
+  it('G1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签并按需加载入口', async () => {
     const view = mount(createElement(HomeTaskCapsuleHub, { totalCategories: 19 }))
     const tabByLabel = (label: string) =>
       Array.from(view.container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((el) =>
@@ -164,18 +164,22 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
 
     expect(tabByLabel('精选')?.getAttribute('aria-selected')).toBe('true')
 
-    act(() => {
+    await act(async () => {
       window.history.replaceState(null, '', '/?task=ppt')
       window.dispatchEvent(new CustomEvent(HOME_TASK_SELECT_EVENT, { detail: { taskId: 'ppt' } }))
+      await Promise.resolve()
     })
     expect(tabByLabel('做PPT')?.getAttribute('aria-selected')).toBe('true')
     expect(tabByLabel('精选')?.getAttribute('aria-selected')).toBe('false')
+    expect(view.container.querySelector('#home-task-capsule-panel')?.textContent).toContain('做PPT · 精选入口')
 
-    act(() => {
+    await act(async () => {
       window.history.replaceState(null, '', '/?task=express')
       window.dispatchEvent(new PopStateEvent('popstate'))
+      await Promise.resolve()
     })
     expect(tabByLabel('查快递')?.getAttribute('aria-selected')).toBe('true')
+    expect(view.container.querySelector('#home-task-capsule-panel')?.textContent).toContain('顺丰速运')
     view.unmount()
   })
 

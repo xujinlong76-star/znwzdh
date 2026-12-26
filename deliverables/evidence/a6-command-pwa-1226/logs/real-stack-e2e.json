@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-12-26T10:54:30.491Z",
+  "timestamp": "2026-12-26T15:59:42.102Z",
   "mode": "in-process-next-handler+fastify-app-inject+real-sqlite-snapshot",
-  "distDir": ".next-a6-turbo",
+  "distDir": ".next-cmp-a6-r4",
   "webOrigin": "http://127.0.0.1:13111",
   "apiOrigin": "http://127.0.0.1:18787",
   "browserExecutable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -17,12 +17,12 @@
     },
     "api_search_baidu": {
       "status": 200,
-      "bytes": 16910,
+      "bytes": 16914,
       "actionCount": 13
     },
     "web_manifest": {
       "status": 200,
-      "bytes": 921
+      "bytes": 942
     },
     "web_llms_txt": {
       "status": 200,
@@ -270,7 +270,7 @@
       "id": "zero_app_console_errors",
       "ok": false,
       "detail": {
-        "count": 13,
+        "count": 8,
         "swCount": 4,
         "sample": [
           {
@@ -290,8 +290,8 @@
             "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
           },
           {
-            "label": "desktop-1920",
-            "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+            "label": "mobile-390",
+            "text": "Failed to load resource: net::ERR_FAILED"
           }
         ]
       }
@@ -316,32 +316,32 @@
       "id": "zero_same_origin_http_errors",
       "ok": false,
       "detail": {
-        "count": 9,
+        "count": 6,
         "sample": [
           {
             "label": "desktop-1920",
             "status": 502,
-            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=8ebc5f7f289e9c2aea4c371e04a5cb1eb14abb44591d8178fe61b98b76ccf141"
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=d6454f6e57ce9c87f1834b23c530e42308431a8531c7219c2b8bee2f5c6ae7c4"
           },
           {
             "label": "desktop-1920",
             "status": 502,
-            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=45d4b78db352201dfcc968e99e39b25b56667e161c352cebea15a604515848d7"
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=c6fb28d13f7868064806c735938e59e028676c783ff6ae72667410c1284ae679"
           },
           {
             "label": "desktop-1920",
             "status": 502,
-            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=694cf4326e4b5fdf023a9d9c1512b5f1c71201abd09bed379b70a0dc573b20b7"
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=6e874c8e57c80fbc9ebd9387f9e9792831ab769d881a47c97f203f5bccfcf749"
           },
           {
-            "label": "desktop-1920",
+            "label": "mobile-390",
             "status": 502,
-            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=e47829d308c7f218402c429f9bf9e4bf060147aa483706d390dac60703dc6223"
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=d44bb4e1b1dc352a2503e96f88fcd0c46db5e284d3dfdc5cccfe54923da5d217"
           },
           {
-            "label": "desktop-1920",
+            "label": "mobile-390",
             "status": 502,
-            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=3dc2c36f41a608346eaf37d2dfe0fd12d5d09739189d6dd53aad40ac134fcfea"
+            "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=50d9dfb0ff80cf6bd1cbcd6e2d62bc7366f9fc486c4dabfde427ad572df61d2c"
           }
         ]
       }
@@ -350,8 +350,8 @@
   "screenshots": [
     {
       "file": "screenshots/desktop-1920-home.png",
-      "bytes": 203499,
-      "sha256": "784d8a7eb092b27edb29d5ad07c4280decad03ec3064dcc3b2d6eb61031afcb5",
+      "bytes": 203550,
+      "sha256": "cc7a249fa71c59730e47005463022e2a77636bc6c32f43d08a0cb553da61290d",
       "viewport": {
         "width": 1920,
         "height": 1080
@@ -361,8 +361,8 @@
     },
     {
       "file": "screenshots/desktop-1920-spotlight-ppt.png",
-      "bytes": 223960,
-      "sha256": "aab6bb2c79f132ffa83a9a47431a831c39405fe20437315968518d1352289925",
+      "bytes": 223312,
+      "sha256": "7b1099c571d14adfdfadb74853ee8d309d6918fcf1fea0bb36ea7d8199c8cd02",
       "viewport": {
         "width": 1920,
         "height": 1080
@@ -372,8 +372,8 @@
     },
     {
       "file": "screenshots/desktop-1920-task-switched-ppt.png",
-      "bytes": 189835,
-      "sha256": "2e6297e4f8972532ee07e80750c99221d5f462e30311570ac7eea6ff7212cfca",
+      "bytes": 189831,
+      "sha256": "f5534fe474d35a2ddfc6af08e0eae077a3c311e81cfda210008f3525647b8feb",
       "viewport": {
         "width": 1920,
         "height": 1080
@@ -383,8 +383,8 @@
     },
     {
       "file": "screenshots/desktop-1920-spotlight-baidu-subsites.png",
-      "bytes": 188505,
-      "sha256": "3cd1b647c55b3b3f62c5055a77647dfdff41a1a4dbbc5260b8c8a4cc88aabd4f",
+      "bytes": 188473,
+      "sha256": "a51fe99578c75dbe25ee79b216f4c427370d348ce420b14e2fc98b39a322eb1b",
       "viewport": {
         "width": 1920,
         "height": 1080
@@ -427,8 +427,8 @@
     },
     {
       "file": "screenshots/mobile-390-offline-guide.png",
-      "bytes": 44175,
-      "sha256": "d79461596fe94f1087e2cc732a4ff292b8243876d2bf7a189bfcedbd20f0341d",
+      "bytes": 43293,
+      "sha256": "fe31f2876e6b943a038d9c6e462702a6c98bc4ccb8f25e9b25b133df421a0360",
       "viewport": {
         "width": 390,
         "height": 844
@@ -455,22 +455,6 @@
       "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
     },
     {
-      "label": "desktop-1920",
-      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
-    },
-    {
-      "label": "desktop-1920",
-      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
-    },
-    {
-      "label": "desktop-1920",
-      "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
-    },
-    {
-      "label": "desktop-1920",
-      "text": "Failed to load resource: net::ERR_FAILED"
-    },
-    {
       "label": "mobile-390",
       "text": "Failed to load resource: net::ERR_FAILED"
     },
@@ -485,10 +469,6 @@
     {
       "label": "mobile-390",
       "text": "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
-    },
-    {
-      "label": "mobile-390",
-      "text": "Failed to load resource: net::ERR_FAILED"
     }
   ],
   "swConsoleErrors": [
@@ -515,47 +495,32 @@
     {
       "label": "desktop-1920",
       "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=8ebc5f7f289e9c2aea4c371e04a5cb1eb14abb44591d8178fe61b98b76ccf141"
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=d6454f6e57ce9c87f1834b23c530e42308431a8531c7219c2b8bee2f5c6ae7c4"
     },
     {
       "label": "desktop-1920",
       "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=45d4b78db352201dfcc968e99e39b25b56667e161c352cebea15a604515848d7"
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=c6fb28d13f7868064806c735938e59e028676c783ff6ae72667410c1284ae679"
     },
     {
       "label": "desktop-1920",
       "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=694cf4326e4b5fdf023a9d9c1512b5f1c71201abd09bed379b70a0dc573b20b7"
-    },
-    {
-      "label": "desktop-1920",
-      "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=e47829d308c7f218402c429f9bf9e4bf060147aa483706d390dac60703dc6223"
-    },
-    {
-      "label": "desktop-1920",
-      "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=3dc2c36f41a608346eaf37d2dfe0fd12d5d09739189d6dd53aad40ac134fcfea"
-    },
-    {
-      "label": "desktop-1920",
-      "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F9f89a4f61ad890f18023ad9cb70af3a86569db3b.jpg&sig=a8b87ad959f8e045e0b56b082c2ced80ce980725769608022deecd74c502eee1"
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=6e874c8e57c80fbc9ebd9387f9e9792831ab769d881a47c97f203f5bccfcf749"
     },
     {
       "label": "mobile-390",
       "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=e47829d308c7f218402c429f9bf9e4bf060147aa483706d390dac60703dc6223"
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=d44bb4e1b1dc352a2503e96f88fcd0c46db5e284d3dfdc5cccfe54923da5d217"
     },
     {
       "label": "mobile-390",
       "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F9f89a4f61ad890f18023ad9cb70af3a86569db3b.jpg&sig=a8b87ad959f8e045e0b56b082c2ced80ce980725769608022deecd74c502eee1"
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=50d9dfb0ff80cf6bd1cbcd6e2d62bc7366f9fc486c4dabfde427ad572df61d2c"
     },
     {
       "label": "mobile-390",
       "status": 502,
-      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=3dc2c36f41a608346eaf37d2dfe0fd12d5d09739189d6dd53aad40ac134fcfea"
+      "url": "http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F9f89a4f61ad890f18023ad9cb70af3a86569db3b.jpg&sig=63e7153ad0fbe80ac23ae1f7849de6acfe6769da30f10b6bae24fd84b902e8be"
     }
   ]
 }

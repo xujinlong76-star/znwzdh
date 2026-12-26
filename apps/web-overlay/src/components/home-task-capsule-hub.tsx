@@ -37,12 +37,14 @@ import {
 import { SiteFavicon } from '@/components/site-favicon'
 import {
   DEFAULT_TASK_CAPSULE_ID,
+  HOME_FEATURED_CAPSULE,
   HOME_FEATURED_HUB_LINKS,
-  HOME_TASK_CAPSULES,
+  HOME_TASK_CAPSULE_META,
   HOME_TASK_SELECT_EVENT,
-  getTaskCapsuleById,
+  isKnownTaskCapsuleId,
+  type HomeTaskCapsule,
   type HomeTaskCapsuleIconKey,
-} from '@/lib/home-task-capsules'
+} from '@/lib/home-task-capsule-shell'
 import { buildZeroResultEngines } from '@/lib/zero-result-engines'
 import { getModifierKey } from '@/lib/platform'
 import { safeHref } from '@/lib/safe-url'
@@ -76,6 +78,7 @@ export interface HomeTaskCapsuleHubProps {
 
 export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubProps) {
   const [activeId, setActiveId] = useState<string>(DEFAULT_TASK_CAPSULE_ID)
+  const [loadedCapsules, setLoadedCapsules] = useState<readonly HomeTaskCapsule[] | null>(null)
   const [query, setQuery] = useState('')
   const shortcutMode = useSpotlightShortcutMode()
   // 首绘固定 'Ctrl' 避免与 SSR 文本冲突（与 OnboardingCard / KeyboardShortcutsDialog 同款写法），挂载后按平台校正
@@ -87,14 +90,21 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
   const spotlightKeyLabel = spotlightHotkeyHint(shortcutMode, modKey)
 
   useEffect(() => {
+    if (activeId === DEFAULT_TASK_CAPSULE_ID || loadedCapsules !== null) return
+    let cancelled = false
+    void import('@/lib/home-task-capsules').then((mod) => {
+      if (!cancelled) setLoadedCapsules(mod.HOME_TASK_CAPSULES)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [activeId, loadedCapsules])
+
+  useEffect(() => {
     const syncFromUrl = () => {
       try {
         const task = new URLSearchParams(window.location.search).get('task')
-        if (task) {
-          setActiveId(getTaskCapsuleById(task).id)
-        } else {
-          setActiveId(DEFAULT_TASK_CAPSULE_ID)
-        }
+        setActiveId(isKnownTaskCapsuleId(task))
       } catch {
         // 忽略异常查询参数
       }
@@ -102,7 +112,7 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
     const onTaskSelect = (event: Event) => {
       const detail = (event as CustomEvent<{ taskId?: string }>).detail
       if (detail?.taskId) {
-        setActiveId(getTaskCapsuleById(detail.taskId).id)
+        setActiveId(isKnownTaskCapsuleId(detail.taskId))
         return
       }
       syncFromUrl()
@@ -116,21 +126,24 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
     }
   }, [])
 
-  const activeCapsule = useMemo(() => getTaskCapsuleById(activeId), [activeId])
+  const activeCapsule = useMemo(() => {
+    if (activeId === DEFAULT_TASK_CAPSULE_ID) return HOME_FEATURED_CAPSULE
+    return loadedCapsules?.find((capsule) => capsule.id === activeId) ?? HOME_FEATURED_CAPSULE
+  }, [activeId, loadedCapsules])
 
   const engineQuery = query.trim() || activeCapsule.searchQuery
   const quickEngines = useMemo(() => buildZeroResultEngines(engineQuery).slice(0, 5), [engineQuery])
 
   const handleSelectCapsule = (nextId: string) => {
-    const resolved = getTaskCapsuleById(nextId)
-    setActiveId(resolved.id)
+    const resolvedId = isKnownTaskCapsuleId(nextId)
+    setActiveId(resolvedId)
     if (typeof window !== 'undefined') {
       try {
         const url = new URL(window.location.href)
-        if (resolved.id === DEFAULT_TASK_CAPSULE_ID) {
+        if (resolvedId === DEFAULT_TASK_CAPSULE_ID) {
           url.searchParams.delete('task')
         } else {
-          url.searchParams.set('task', resolved.id)
+          url.searchParams.set('task', resolvedId)
         }
         window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
       } catch {
@@ -266,9 +279,9 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
         onKeyDown={handleTabKeyDown}
         className="flex flex-wrap items-center gap-1.5 sm:gap-2 border-t border-border/60 pt-3"
       >
-        {HOME_TASK_CAPSULES.map((capsule) => {
+        {HOME_TASK_CAPSULE_META.map((capsule) => {
           const Icon = TASK_ICON_MAP[capsule.iconKey]
-          const isActive = capsule.id === activeCapsule.id
+          const isActive = capsule.id === activeId
           return (
             <button
               key={capsule.id}

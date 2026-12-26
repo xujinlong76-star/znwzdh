@@ -1,14 +1,14 @@
-# A6 Real-Stack E2E Summary (2026-12-26T10:54:30.491Z)
+# A6 Real-Stack E2E Summary (2026-12-26T15:59:42.102Z)
 MODE=in-process-next-handler+fastify-app-inject+real-sqlite-snapshot
-DIST_DIR=.next-a6-turbo
+DIST_DIR=.next-cmp-a6-r4
 BROWSER=C:/Program Files/Google/Chrome/Application/chrome.exe
 CHECKS=26/28 PASSED
 SCREENSHOTS=8
-APP_CONSOLE_ERRORS=13
+APP_CONSOLE_ERRORS=8
 SW_CONSOLE_ERRORS=4
 PAGE_ERRORS=0
 HYDRATION_WARNINGS=0
-SAME_ORIGIN_HTTP_ERRORS=9
+SAME_ORIGIN_HTTP_ERRORS=6
 
 [PASS] endpoint_api_health: {"status":200}
 [PASS] endpoint_api_scenes: {"status":200,"total":24,"degraded":null}
@@ -34,7 +34,7 @@ SAME_ORIGIN_HTTP_ERRORS=9
 [PASS] mobile_home_audit_overflow_brokenimg_smallbtn: {"overflowX":false,"scrollWidth":390,"clientWidth":390,"imageCount":8,"brokenImagesVisible":[],"smallButtons":[]}
 [PASS] mobile_spotlight_baidu_no_overflow_and_touch44: {"overflowX":false,"dialogOverflowX":false,"quickJumpCount":7,"subsiteCount":6,"minOptionHeight":56}
 [PASS] mobile_offline_guide_audit: {"overflowX":false,"scrollWidth":390,"clientWidth":390,"imageCount":0,"brokenImagesVisible":[],"smallButtons":[]}
-[FAIL] zero_app_console_errors: {"count":13,"swCount":4,"sample":[{"label":"desktop-1920","text":"Failed to load resource: net::ERR_FAILED"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"}]}
+[FAIL] zero_app_console_errors: {"count":8,"swCount":4,"sample":[{"label":"desktop-1920","text":"Failed to load resource: net::ERR_FAILED"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"mobile-390","text":"Failed to load resource: net::ERR_FAILED"}]}
 [PASS] zero_page_errors: {"count":0,"sample":[]}
 [PASS] zero_hydration_warnings: {"count":0,"sample":[]}
-[FAIL] zero_same_origin_http_errors: {"count":9,"sample":[{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=8ebc5f7f289e9c2aea4c371e04a5cb1eb14abb44591d8178fe61b98b76ccf141"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=45d4b78db352201dfcc968e99e39b25b56667e161c352cebea15a604515848d7"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=694cf4326e4b5fdf023a9d9c1512b5f1c71201abd09bed379b70a0dc573b20b7"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=e47829d308c7f218402c429f9bf9e4bf060147aa483706d390dac60703dc6223"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=3dc2c36f41a608346eaf37d2dfe0fd12d5d09739189d6dd53aad40ac134fcfea"}]}
+[FAIL] zero_same_origin_http_errors: {"count":6,"sample":[{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=d6454f6e57ce9c87f1834b23c530e42308431a8531c7219c2b8bee2f5c6ae7c4"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=c6fb28d13f7868064806c735938e59e028676c783ff6ae72667410c1284ae679"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=6e874c8e57c80fbc9ebd9387f9e9792831ab769d881a47c97f203f5bccfcf749"},{"label":"mobile-390","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=d44bb4e1b1dc352a2503e96f88fcd0c46db5e284d3dfdc5cccfe54923da5d217"},{"label":"mobile-390","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=50d9dfb0ff80cf6bd1cbcd6e2d62bc7366f9fc486c4dabfde427ad572df61d2c"}]}

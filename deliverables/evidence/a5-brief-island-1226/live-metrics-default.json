@@ -1,0 +1,560 @@
+{
+  "phase": "default",
+  "timestamp": "2026-12-26T04:03:26.068Z",
+  "base": "https://192.168.1.2:13506",
+  "ssr": {
+    "status": 200,
+    "bytes": 444962,
+    "kb": 434.53,
+    "cspHeader": "default-src 'self'; script-src 'self' 'nonce-MDQzNDg5NDgtM2NjNy00ODhjLTkxZmItY2I2MmIyOTdhZjdj' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+    "cspReportOnlyHeader": null,
+    "xFrameOptions": "SAMEORIGIN",
+    "containsBriefIslandTestId": false,
+    "containsBriefIslandHeading": false,
+    "containsBriefIslandPrefsKey": false
+  },
+  "runs": [
+    {
+      "label": "01-default-1920",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "scrollWidth": 1910,
+      "overflow": false,
+      "scrollHeight": 1944,
+      "domNodes": 1445,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "brokenImgs": [],
+      "smallButtonsPage": {
+        "total": 184,
+        "smallCount": 133,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "button",
+            "testId": "sidebar-collapse-toggle",
+            "text": "收起侧边栏为仅显示图标",
+            "w": 24,
+            "h": 44
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "58q8导航AI-Native Hub",
+            "w": 96.9,
+            "h": 31.8
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "个人空间",
+            "w": 231,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "常用",
+            "w": 235,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 工具1019",
+            "w": 189,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "智能体与自动化16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 写作办公16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 编程助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "模型与数据集16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "对话助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音频语音16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 搜索知识16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 评测与学习16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频剪辑与编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音乐生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "提示词工程16",
+            "w": 208,
+            "h": 28
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 9,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 867,
+          "left": 288,
+          "width": 1590,
+          "height": 392
+        },
+        "domains": [
+          "brief-island-domain-scenes"
+        ],
+        "badges": [],
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化开选域场景包今日入口按 2026-12-26 轮换 · 更新 34 分钟前做表格12 站 · 3 步写小说12 站 · 3 步考公考研12 站 · 3 步做 PPT12 站 · 3 步查看全部场景包"
+      },
+      "briefResources": [
+        {
+          "name": "/scenes?_rsc=5CB68i4pnAekjehf",
+          "type": "fetch",
+          "transferSize": 519,
+          "encodedBodySize": 219,
+          "decodedBodySize": 313,
+          "durationMs": 89
+        },
+        {
+          "name": "/scenes?_rsc=3DCFVQA7TV6_ahgu",
+          "type": "fetch",
+          "transferSize": 8019,
+          "encodedBodySize": 7719,
+          "decodedBodySize": 29439,
+          "durationMs": 88
+        },
+        {
+          "name": "/api/hotlist",
+          "type": "fetch",
+          "transferSize": 1036,
+          "encodedBodySize": 736,
+          "decodedBodySize": 1548,
+          "durationMs": 84
+        },
+        {
+          "name": "/api/hub/drama/unified",
+          "type": "fetch",
+          "transferSize": 9046,
+          "encodedBodySize": 8746,
+          "decodedBodySize": 50766,
+          "durationMs": 99
+        },
+        {
+          "name": "/api/hub/scenes",
+          "type": "fetch",
+          "transferSize": 3890,
+          "encodedBodySize": 3590,
+          "decodedBodySize": 12352,
+          "durationMs": 96
+        },
+        {
+          "name": "/_next/static/chunks/app/scenes/error-d4aaebdfba5e3a77.js",
+          "type": "script",
+          "transferSize": 691,
+          "encodedBodySize": 391,
+          "decodedBodySize": 391,
+          "durationMs": 100
+        },
+        {
+          "name": "/_next/static/chunks/app/scenes/page-f059b20cb3f1ea89.js",
+          "type": "script",
+          "transferSize": 5420,
+          "encodedBodySize": 5120,
+          "decodedBodySize": 14976,
+          "durationMs": 147
+        },
+        {
+          "name": "/scenes/data-sheets?_rsc=5CB68i4pnAekjehf",
+          "type": "fetch",
+          "transferSize": 534,
+          "encodedBodySize": 234,
+          "decodedBodySize": 357,
+          "durationMs": 1293
+        },
+        {
+          "name": "/scenes/write-novel?_rsc=5CB68i4pnAekjehf",
+          "type": "fetch",
+          "transferSize": 534,
+          "encodedBodySize": 234,
+          "decodedBodySize": 357,
+          "durationMs": 1290
+        },
+        {
+          "name": "/scenes/exam-prep?_rsc=5CB68i4pnAekjehf",
+          "type": "fetch",
+          "transferSize": 534,
+          "encodedBodySize": 234,
+          "decodedBodySize": 357,
+          "durationMs": 1287
+        },
+        {
+          "name": "/scenes/make-ppt?_rsc=5CB68i4pnAekjehf",
+          "type": "fetch",
+          "transferSize": 534,
+          "encodedBodySize": 234,
+          "decodedBodySize": 357,
+          "durationMs": 1278
+        },
+        {
+          "name": "/scenes/write-novel?_rsc=eYKU5EQK1gTHySAF",
+          "type": "fetch",
+          "transferSize": 7769,
+          "encodedBodySize": 7469,
+          "decodedBodySize": 39983,
+          "durationMs": 189
+        },
+        {
+          "name": "/_next/static/chunks/app/scenes/%5Bid%5D/page-e10a75e563a5ad38.js",
+          "type": "script",
+          "transferSize": 1883,
+          "encodedBodySize": 1583,
+          "decodedBodySize": 3505,
+          "durationMs": 4
+        }
+      ],
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "apiResponses": [
+          {
+            "url": "/api/hotlist",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/scenes",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/drama/unified",
+            "status": 200
+          }
+        ],
+        "failedRequests": []
+      }
+    },
+    {
+      "label": "02-default-390",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "overflow": false,
+      "scrollHeight": 3265,
+      "domNodes": 1228,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "brokenImgs": [],
+      "smallButtonsPage": {
+        "total": 100,
+        "smallCount": 30,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "百度",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "必应 Bing",
+            "w": 83.6,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "Google",
+            "w": 72.2,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "搜狗",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "知乎",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部分类",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部站点",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "按标签浏览",
+            "w": 72,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "主页",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "热榜",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "今日简报",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "站点目录",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具分类总览",
+            "w": 92,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具合集",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "场景工作流",
+            "w": 80,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具平替图谱",
+            "w": 92,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "视频库",
+            "w": 56,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "找平替工具",
+            "w": 80,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "国内直连工具",
+            "w": 92,
+            "h": 36
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 9,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 1692,
+          "left": 12,
+          "width": 366,
+          "height": 428
+        },
+        "domains": [
+          "brief-island-domain-scenes"
+        ],
+        "badges": [],
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化开选域场景包今日入口按 2026-12-26 轮换 · 更新 34 分钟前做表格12 站 · 3 步写小说12 站 · 3 步考公考研12 站 · 3 步做 PPT12 站 · 3 步查看全部场景包"
+      },
+      "briefResources": [
+        {
+          "name": "/api/hotlist",
+          "type": "fetch",
+          "transferSize": 1036,
+          "encodedBodySize": 736,
+          "decodedBodySize": 1548,
+          "durationMs": 19
+        },
+        {
+          "name": "/api/hub/drama/unified",
+          "type": "fetch",
+          "transferSize": 9046,
+          "encodedBodySize": 8746,
+          "decodedBodySize": 50766,
+          "durationMs": 20
+        },
+        {
+          "name": "/api/hub/scenes",
+          "type": "fetch",
+          "transferSize": 3890,
+          "encodedBodySize": 3590,
+          "decodedBodySize": 12352,
+          "durationMs": 19
+        }
+      ],
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "apiResponses": [
+          {
+            "url": "/api/hotlist",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/drama/unified",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/scenes",
+            "status": 200
+          }
+        ],
+        "failedRequests": []
+      }
+    }
+  ]
+}

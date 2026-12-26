@@ -223,6 +223,16 @@ jobs:
           echo "summary: A_healthy_bypass=$PHASE_A_EXIT B_unavailable=$PHASE_B_EXIT C_degraded=$PHASE_C_EXIT" | tee "$EVIDENCE_DIR/summary.txt"
           test "$PHASE_A_EXIT" -eq 0 && test "$PHASE_B_EXIT" -eq 0 && test "$PHASE_C_EXIT" -eq 0
 
+      - name: Print failure diagnostic summary (no secrets)
+        if: failure()
+        run: |
+          EVIDENCE_DIR="$RUNNER_TEMP/csp-evidence"
+          [ -f "$EVIDENCE_DIR/summary.txt" ] && cat "$EVIDENCE_DIR/summary.txt" || true
+          node -e "const fs=require('fs'),p=require('path');const d='$EVIDENCE_DIR';for(const f of ['phase-a-healthy-and-bypass.json','phase-b-unavailable.json','phase-c-degraded.json']){const fp=p.join(d,f);if(!fs.existsSync(fp))continue;const j=JSON.parse(fs.readFileSync(fp,'utf8'));console.log('=== '+f+' status='+j.status+' ===');console.log('failures:',j.failures);if(j.payloadMetrics)console.log('payload:',j.payloadMetrics);if(j.inlineAudit)console.log('inlineAudit:',{total:j.inlineAudit.totalInline,exec:j.inlineAudit.execInlineCount,missing:j.inlineAudit.missingHashes?.slice(0,10)});if(j.wireLog)console.log('wire:',j.wireLog.slice(0,6).map(w=>({l:w.label,s:w.status,c:w.xHomeCache,q:w.xHomeCacheQuery,cir:w.xHomeCacheCircuit,r:w.xHomeCacheCircuitReason})));}" || true
+          for l in "$EVIDENCE_DIR"/web-phase-*.log; do
+            [ -f "$l" ] && echo "=== tail $l ===" && tail -n 20 "$l" || true
+          done
+
       - name: Upload live-stack evidence and screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

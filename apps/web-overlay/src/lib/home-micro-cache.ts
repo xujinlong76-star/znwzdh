@@ -210,6 +210,42 @@ const GA_CONFIG_RE =
   /^window\.dataLayer\s*=\s*window\.dataLayer\s*\|\|\s*\[\];\s*function gtag\(\)\{dataLayer\.push\(arguments\);\}\s*gtag\('js',\s*new Date\(\)\);\s*gtag\('config',\s*'G-[A-Z0-9]+'\);?\s*$/
 const NEXT_FLIGHT_PREFIX_RE = /^(?:\(self\.__next_f=self\.__next_f\|\|\[\]\)\.push\(\[|self\.__next_f\.push\(\[)/
 const NEXT_STREAM_HELPER_RE = /^(?:\$R[CBVM]\(|self\.__next_r\s*=|\(function\(\)\{.*\$R[CBVM]\()/
+const PREPAINT_SCRIPT_IDS = new Set([
+  'html-lang-prepaint',
+  'theme-prepaint',
+  'density-prepaint',
+  'font-size-prepaint',
+  'elder-mode-prepaint',
+  'high-contrast-prepaint',
+  'extension-shield',
+])
+const NEXT_S_PREPAINT_RE = /^\(self\.__next_s=self\.__next_s\|\|\[\]\)\.push\(\[0,(\{[\s\S]*\})\]\)$/
+const REACT_RT_BOOTSTRAP = 'requestAnimationFrame(function(){$RT=performance.now()});'
+const REACT_RB_RV_RC_PREFIX =
+  '$RB=[];$RV=function(a){$RT=performance.now();for(var b=0;b<a.length;b+=2){var c=a[b],e=a[b+1];null!==e.parentNode&&e.parentNode.removeChild(e);var f=c.parentNode;if(f){var g=c.previousSibling,h=0;do{if(c&&8===c.nodeType){var d=c.data;if("/$"===d||"/&"===d)if(0===h)break;else h--;else"$"!==d&&"$?"!==d&&"$~"!==d&&"$!"!==d&&"&"!==d||h++}d=c.nextSibling;f.removeChild(c);c=d}while(c);for(;e.firstChild;)f.insertBefore(e.firstChild,c);g.data="$";g._reactRetry&&requestAnimationFrame(g._reactRetry)}}a.length=0};\n$RC=function(a,b){if(b=document.getElementById(b))(a=document.getElementById(a))?(a.previousSibling.data="$~",$RB.push(a,b),2===$RB.length&&("number"!==typeof $RT?requestAnimationFrame($RV.bind(null,$RB)):(a=performance.now(),setTimeout($RV.bind(null,$RB),2300>a&&2E3<a?2300-a:$RT+300-a)))):b.parentNode.removeChild(b)};'
+const REACT_RC_CALLS_RE = /^(?:\$RC\("[A-Za-z]+:\d+","[A-Za-z]+:\d+"\);?)+$/
+
+/**
+ * 严格解包 Next.js 16 `<Script strategy="beforeInteractive">` 的 `self.__next_s` 封装：
+ * 仅允许恰好 `{ children, id }` 两键且 `id` 属于 7 个预绘脚本常量白名单；
+ * 调用方仍须实算 `sha256(children)` 并确认命中 `PREPAINT_SCRIPT_HASHES`（防伪造）。
+ */
+export function extractPrepaintScriptFromNextS(body: string): string | null {
+  const m = NEXT_S_PREPAINT_RE.exec(body.trim())
+  if (!m) return null
+  try {
+    const parsed = JSON.parse(m[1]!) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const rec = parsed as Record<string, unknown>
+    const keys = Object.keys(rec)
+    if (keys.length !== 2 || !keys.includes('children') || !keys.includes('id')) return null
+    if (typeof rec.id !== 'string' || !PREPAINT_SCRIPT_IDS.has(rec.id)) return null
+    if (typeof rec.children !== 'string' || /<script/i.test(rec.children)) return null
+    return rec.children
+  } catch {
+    return null
+  }
+}
 
 /** 校验脚本哈希清单：必须非空且每项均为标准 sha256-base64 令牌。 */
 export function validateScriptHashManifest(
@@ -292,6 +328,12 @@ export function isKnownInlineScriptShape(script: InlineScript, hash: string): bo
   if (!body) return false
   if (NEXT_FLIGHT_PREFIX_RE.test(body) && !/<script/i.test(body)) return true
   if (NEXT_STREAM_HELPER_RE.test(body) && !/<script/i.test(body)) return true
+  if (body === REACT_RT_BOOTSTRAP) return true
+  const normalizedBody = body.replace(/\r\n/g, '\n')
+  if (normalizedBody.startsWith(REACT_RB_RV_RC_PREFIX)) {
+    const tail = normalizedBody.slice(REACT_RB_RV_RC_PREFIX.length)
+    if (tail === '' || REACT_RC_CALLS_RE.test(tail)) return true
+  }
   if (GA_CONFIG_RE.test(body)) return true
   if (
     body.includes("window.location.hostname !== 'localhost'") &&
@@ -407,7 +449,19 @@ export async function inspectHomeHtml(
       partialHashInvalid = true
       continue
     }
-    const isKnown = manifestSet.has(hash) || isKnownInlineScriptShape(script, hash)
+    let isKnown = manifestSet.has(hash) || isKnownInlineScriptShape(script, hash)
+    if (!isKnown) {
+      const prepaintBody = extractPrepaintScriptFromNextS(script.body)
+      if (prepaintBody !== null) {
+        try {
+          const innerHash = (await hashFn(prepaintBody)).trim()
+          if (manifestSet.has(innerHash)) isKnown = true
+        } catch {
+          hashFailed = true
+          continue
+        }
+      }
+    }
     if (!isKnown) {
       unknownScriptCount += 1
     }

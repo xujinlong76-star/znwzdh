@@ -317,3 +317,17 @@ let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
   - PR 草稿：`deliverables/csp-hash-microcache-1226/pr-draft.md`。
 - **Next.js 16.5.3 静态审计风险（待 Linux CI 首轮实测核实，未盲改产品代码）**：
   - `apps/web/node_modules/next/dist/compiled/react-dom/cjs/react-dom-server-legacy.node.production.js` 含 `$RX=`（:6610）、`$RB=[];$RV=`（:6615）、`$RM=new Map;$RR=`（:6626），`react-dom-server.browser.production.js` 含 `requestAnimationFrame(function(){$RT=performance.now()});`（:2494），`create-server-inserted-metadata.js` 含 `document.querySelectorAll('body link[rel="icon"], body link[rel="apple-touch-icon"]')`（:17），而 `apps/web-overlay/src/lib/home-micro-cache.ts` 当前 `NEXT_STREAM_HELPER_RE` 未覆盖上述前缀；Linux CI Phase A 产出的 `missingHashes[].preview` 可直接定性。
+
+### 8.3 Actions run `51906443923` 根因定性与最小化白名单修复（2026-12-26）
+
+- **远端运行核查**：`https://github.com/xujinlong76-star/znwzdh/actions/runs/51906443923`（`f3564f0`，`push` 触发，`3m 1s`）状态 `Failure`：步 11 退出码 `1`，已产出 `5.03 MB` 的 `csp-microcache-live-evidence` artifact；GitHub 未登录态不可展开步 11 日志/下载 artifact，REST API 对匿名 IP 限流（403），且无关联 PR。
+- **本地真栈复现（`next build --webpack` + 进程内 Fastify 6,760 站快照 + 真实 `x-csp-mode: hash` `/` 内部填充）**：
+  - 旧实现实跑触发 `[home-micro-cache] circuit opened reason=unknown-inline-script cooldownMs=60000 unknown=9`（`CAPTURED_BYTES=960579`、`COLD_FILL_MS=2429.1`），`hasNonce=0` 正常生效；
+  - 9 段失配脚本确认为：7 段 Next.js 16 `<Script strategy="beforeInteractive">` 的 `(self.__next_s=self.__next_s||[]).push([0,{"children":"...","id":"<prepaint-id>"}])` 封装、1 段 `requestAnimationFrame(function(){$RT=performance.now()});`、1 段 `$RB=[];$RV=function(a){...};\n$RC=function(a,b){...};$RC("B:0","S:0")`。
+- **最小化密码学严格修复**：
+  - `apps/web-overlay/src/lib/home-micro-cache.ts`：新增 `extractPrepaintScriptFromNextS()`（严格限制 `{ children, id }` 双键且 `id` 属于 7 个预绘白名单，并在 `inspectHomeHtml()` 实算 `sha256(children)` 校验命中 `PREPAINT_SCRIPT_HASHES`）；`$RT` 与 `$RB=[];$RV=;$RC` 采用逐字精确匹配 + 受限 `$RC("X:n","Y:n")` 尾部；伪造内容/多余键/拼接代码一律拒缓存。
+  - `.github/workflows/csp-microcache-live-verify.yml`：新增 `if: failure()` 诊断摘要步（打印 `summary.txt`、`failures[]`、`payloadMetrics`、`inlineAudit` 与 `web-phase-*.log` 末尾 20 行，零 secrets）。
+- **验证证据（已合流 `github/main@aa1a9bef6`）**：
+  - 先红：`apps/web/test/home-micro-cache-1226.test.ts` → `1 failed | 16 passed (17)`；
+  - 绿灯：6 个定向套件 `71 passed (71)`（`4.65s`）；`check-frontend-typecheck` 错误 `0`；工作流 YAML 解析 `12 steps`；
+  - 真实 `real-hash-home.html` 复核：`totalInline=14`、`execInline=12`、`ldJson=2`、`hasNonce=0`、`unknown=0`、`identityBytes=960579`、`offlineGzip6Bytes=239869`、`offlineBrQ5Bytes=115008`（`local-recompressed` 口径）。

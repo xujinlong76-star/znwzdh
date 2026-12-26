@@ -47,18 +47,15 @@ MUTATIONS_CAUGHT=3/3
 check-csp-microcache-inprocess.mjs --browser --json -> status: PASS (exit 0)
 ```
 
-## 静态审计风险提示（须在 Linux CI 首轮实测核实）
+## 静态审计与真实复现修复（Actions run `51906443923`，2026-12-26）
 
-检查本分支 `apps/web/node_modules/next`（Next.js `16.5.3`）生产运行时源码发现，SSR 流式启动内联脚本可能包含以下形态：
-
-- `$RS=function(a,b){...}`（`react-dom-server-legacy.*.js`）
-- `$RX=function(b,c,d,e,f){...}`（`react-dom-server-legacy.node.production.js:6610`）
-- `$RB=[];$RV=function(a){...}`（`react-dom-server-legacy.node.production.js:6615`）
-- `$RM=new Map;$RR=function(n,w,p){...}`（`react-dom-server-legacy.node.production.js:6626`）
-- `requestAnimationFrame(function(){$RT=performance.now()});`（`react-dom-server.browser.production.js:2494`）
-- `document.querySelectorAll('body link[rel="icon"], body link[rel="apple-touch-icon"]').forEach(el => document.head.appendChild(el))`（`create-server-inserted-metadata.js:17`）
-
-当前 `apps/web-overlay/src/lib/home-micro-cache.ts:212` 的 `NEXT_STREAM_HELPER_RE` 仅匹配 `$R[CBVM](` / `self.__next_r =` / `(function(){...$R[CBVM](`。本次**未盲改安全白名单**；升级后的 `probe-home-microcache.mjs` 会在真栈 Phase A 对每一段未命中脚本输出 `missingHashes[].preview`（前 120 字符），供 Linux CI 首轮运行直接定性并按实测最小化补白名单。
+- 已通过本地 `next build --webpack` + 进程内 Fastify 6,760 站快照 + 真实 `x-csp-mode: hash` `/` 内部填充复现 `unknown-inline-script`（`unknown=9`，`CAPTURED_BYTES=960579`，`COLD_FILL_MS=2429.1`，`hasNonce=0`）：
+  - 7 段 `(self.__next_s=self.__next_s||[]).push([0,{"children":"...","id":"<prepaint-id>"}])`（Next 16 `beforeInteractive` 封装）；
+  - 1 段 `requestAnimationFrame(function(){$RT=performance.now()});`；
+  - 1 段 `$RB=[];$RV=function(a){...};\n$RC=function(a,b){...};$RC("B:0","S:0")`。
+- 已在 `apps/web-overlay/src/lib/home-micro-cache.ts` 做密码学严格最小修复：`self.__next_s` 仅解包双键 `{ children, id }` 且实算 `sha256(children)` 必须命中 `PREPAINT_SCRIPT_HASHES`；`$RT` 与 `$RB=[];$RV=;$RC` 采用逐字精确匹配 + 受限 `$RC("X:n","Y:n")` 尾部；伪造样本全部拒绝。
+- 对真实 `real-hash-home.html` 复核达成 `totalInline=14` / `execInline=12` / `ldJson=2` / `hasNonce=0` / `unknown=0`（`local-recompressed` 口径：`identity=960,579 B`、`gzip6=239,869 B`、`brQ5=115,008 B`）。
+- `.github/workflows/csp-microcache-live-verify.yml` 新增 `if: failure()` 诊断摘要步（不打印 secrets）；待推送重跑 Actions 验证三阶段真绿并回收 `csp-microcache-live-evidence`。
 
 ## 真栈补证执行方式（Linux runner / GitHub Actions）
 

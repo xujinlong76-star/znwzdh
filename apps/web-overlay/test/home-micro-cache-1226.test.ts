@@ -139,6 +139,45 @@ describe('CSP hash 档策略与防降级（先红后绿）', () => {
     expect(clean.cacheable).toBe(true)
     expect(clean.signals).toEqual([])
   })
+
+  it('Next 16.5.3 self.__next_s 预绘封装与 React 流式引导脚本放行，且伪造变体一律拒缓存（先红后绿）', async () => {
+    const mc = await import('../src/lib/home-micro-cache')
+    const { buildThemePrepaintScript } = await import('../src/lib/theme-bootstrap')
+    const { HTML_LANG_PREPAINT_SCRIPT } = await import('../src/lib/html-lang-prepaint')
+    mc.resetHomeMicroCacheForTest()
+
+    const escapedJson = (obj: unknown) =>
+      JSON.stringify(obj).replace(/&/g, '\\u0026').replace(/</g, '\\u003c').replace(/>/g, '\\u003e')
+    const wrappedLang = `<script>(self.__next_s=self.__next_s||[]).push([0,${escapedJson({ children: HTML_LANG_PREPAINT_SCRIPT, id: 'html-lang-prepaint' })}])</script>`
+    const wrappedTheme = `<script>(self.__next_s=self.__next_s||[]).push([0,${escapedJson({ children: buildThemePrepaintScript('system'), id: 'theme-prepaint' })}])</script>`
+    const rtScript = `<script>requestAnimationFrame(function(){$RT=performance.now()});</script>`
+    const rbScript = `<script>$RB=[];$RV=function(a){$RT=performance.now();for(var b=0;b<a.length;b+=2){var c=a[b],e=a[b+1];null!==e.parentNode&&e.parentNode.removeChild(e);var f=c.parentNode;if(f){var g=c.previousSibling,h=0;do{if(c&&8===c.nodeType){var d=c.data;if("/$"===d||"/&"===d)if(0===h)break;else h--;else"$"!==d&&"$?"!==d&&"$~"!==d&&"$!"!==d&&"&"!==d||h++}d=c.nextSibling;f.removeChild(c);c=d}while(c);for(;e.firstChild;)f.insertBefore(e.firstChild,c);g.data="$";g._reactRetry&&requestAnimationFrame(g._reactRetry)}}a.length=0};\n$RC=function(a,b){if(b=document.getElementById(b))(a=document.getElementById(a))?(a.previousSibling.data="$~",$RB.push(a,b),2===$RB.length&&("number"!==typeof $RT?requestAnimationFrame($RV.bind(null,$RB)):(a=performance.now(),setTimeout($RV.bind(null,$RB),2300>a&&2E3<a?2300-a:$RT+300-a)))):b.parentNode.removeChild(b)};$RC("B:0","S:0")</script>`
+
+    const ok = await mc.inspectHomeHtml(
+      makeValidHtml({ extraScripts: wrappedLang + wrappedTheme + rtScript + rbScript }),
+    )
+    expect(ok.cacheable).toBe(true)
+    expect(ok.signals).toEqual([])
+    expect(ok.unknownScriptCount).toBe(0)
+
+    // 伪造 self.__next_s 内容（id 合法但 children 哈希不在 PREPAINT_SCRIPT_HASHES）必须拒缓存
+    const spoofedNextS = `<script>(self.__next_s=self.__next_s||[]).push([0,${JSON.stringify({ children: 'alert(1)', id: 'theme-prepaint' })}])</script>`
+    const badNextS = await mc.inspectHomeHtml(makeValidHtml({ extraScripts: spoofedNextS }))
+    expect(badNextS.cacheable).toBe(false)
+    expect(badNextS.signals).toContain('unknown-inline-script')
+
+    // 伪造 self.__next_s 多余键（如 src/onLoad）必须拒缓存
+    const badExtraKey = `<script>(self.__next_s=self.__next_s||[]).push([0,${JSON.stringify({ children: HTML_LANG_PREPAINT_SCRIPT, id: 'html-lang-prepaint', src: 'https://evil.test/x.js' })}])</script>`
+    expect((await mc.inspectHomeHtml(makeValidHtml({ extraScripts: badExtraKey }))).cacheable).toBe(false)
+
+    // 伪造 $RB=[];$RV= 拼接任意代码必须拒缓存
+    const badRb = `<script>$RB=[];$RV=function(){};alert(1)</script>`
+    expect((await mc.inspectHomeHtml(makeValidHtml({ extraScripts: badRb }))).cacheable).toBe(false)
+
+    // 伪造 requestAnimationFrame($RT) 后夹带代码必须拒缓存
+    const badRt = `<script>requestAnimationFrame(function(){$RT=performance.now()});alert(1)</script>`
+    expect((await mc.inspectHomeHtml(makeValidHtml({ extraScripts: badRt }))).cacheable).toBe(false)
+  })
 })
 
 describe('串用户与个性化零串 + 分面机器人参数隔离（先红后绿）', () => {

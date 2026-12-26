@@ -8,8 +8,9 @@
 > 大而全目录扩张、信息流、站内社交、独立稍后读、新建课程、搬运星级、意向售卖、
 > 新标签页组件/CPS/搜索劫持、通用 MCP/agent 目录与托管网关、超级羊毛整包移植、llms.txt 专项。
 
-## 当前实测基线（2026-12-26 17:28 CST，轮次247；main fc9b51f4 未真部署、open PR 244、runner 1/4；线上旧 build 7ba899c0 flapping 恶化、首页/feed 25s 零字节超时；CodeQL open 增至 6；部署基底硬门不变，解锁包 v2 见 docs/strategy/server-unlock-pack-20261226.md）
+## 当前实测基线（2026-12-26 18:28 CST，轮次248；main fc9b51f4 未真部署、open PR 245、runner 1/4；线上旧 build 7ba899c0 flapping、首页 25s 零字节超时而 health 转 ok；CodeQL open 6；部署硬门不齐——基底 SHA 不一致+服务器根因未处置，阶段2 正文已订正，解锁包 v2 见 docs/strategy/server-unlock-pack-20261226.md）
 
+- 轮248 实测：main `fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec` 未前移、未真部署；open PR 245（draft 81，新增 #1712 changelog docs 2 文件、不进关键链）、issue 18、runner 1/4（Linux 全 offline）、main head 仅 CodeQL 两项 success、CodeQL open 6（#367/#368/#369 icons 竞态，fixall 18:17 认领后因执行风险检查暂停、未开 PR、待用户确认，#844 评论 8090680551）。线上 18:31–18:33 串行：health 200 ok 旧 build 7ba899c0（18:17 fixall 为 degraded，抖动未稳）、首页 25s 零字节超时、feed 200/24,290B 总 12.53s、robots 200/200B 静态影子、apex 301（TTFB 6.72s）；sitemap 用 fixall 18:17 实测 200/802,766B/23.2s 不重复压站。#844 无用户新指令。**本轮增量（线⑩）**：阶段2 正文原写「部署前硬门已清除/服务器解锁后先部署当前 main」，与轮246 新增部署基底硬门（`DEPLOY_BASE_SHA=aa2e2587`≠线上 7ba899c0）及冻结 SHA/回滚件/根因处置前置自相矛盾，照字面会误判可部署——本轮订正阶段2 标题与硬门段：#1662 代码面门已清≠部署硬门齐。验收序不变（#1557 并行关、#1674 绑部署窗口且 Vidu 12-28 到期、#1681 首部署基线后）；#1709 阶段4 跳级明确降序至真部署+收录回路后。流量/收录无数据源标无。
 - 轮247 实测：main `fc9b51f4ee52`（16:28 后 #1705/#1706/#1707/#1708 相继合入+regen，授权来源未核；最新 Deploy run 51925300811 部署 job skipped，未真部署）；open PR 244（draft 81）、issue 18、runner 1/4、main head 仅 CodeQL 两项 success、CI 未终局不算通过。**CodeQL open 3→6**：新增 #367/#368/#369 js/file-system-race，均在 #1708 引入的 `scripts/fetch-pending-icons.mjs:762/772/826`，挂账待下次 icons 触碰或部署后打包修，本轮不开新 PR 扩队列。线上 17:30–17:32 串行恶化：health 200 ok 旧 build 7ba899c0（TTFB 4.96s）、首页 25s 零字节超时、sitemap 25s 只传 130,297B 未完、feed 25s 零字节超时（16:28 为 200）、robots 200/200B 静态影子、apex 301。#844 最新 fixall 17:17 回链，无用户新指令。新开未认领三单不进关键链：#1709 longtail 52 文件 behind0/checks 17 failure（阶段4 跳级）、#1710 CSP+首页微缓存碰 workflows（high）behind10/checks 20 failure、#1711 brief island 功能单 dirty 冲突 behind10；请开单线补 #844 认领登记。#1674/#1681 behind 均 27、#1557 behind 50，验收序不变（#1557 并行关、#1674 绑部署窗口、#1681 首部署基线后）。流量/收录无数据源标无。
 - 轮246 实测：main `8eae6a66775f`（#1704 合入+regen，Deploy 51922045922 部署 job skipped 未真部署；15:28 后新开 #1700–#1708、新合并 #1702/#1703/#1704 授权来源未核）；open PR 245（draft 81）、issue 18、runner 1/4（Linux 全 offline）、main checks queued/in_progress 不算通过、CodeQL open 3；#844 最新 fixall 16:17 回链无用户新指令。线上串行：health 200 ok 旧 build、首页 25s 零字节超时、sitemap 25s 只传 48,386B、feed 200、robots 静态影子、apex 301。**新硬门**：`DEPLOY_BASE_SHA=aa2e2587` 与线上 build `7ba899c0` 不一致（基底旧 40 提交），部署前用户须核对/更新；真部署走手动 dispatch+production 审批、GitHub-hosted 构建，不依赖自托管 runner。解锁包 v2 修正：首部署载荷只记基线、#1674 绑部署窗口、#1557 并行关（残值已复核）、#1662 阳性对照、robots 备份同窗口删、GA 硬验、冻结 SHA+回滚件+根因处置前置。tool-facts 30/10 direct、141 verified 零缺源、即梦 promo 已 stale、Vidu 12-28 到期，#1674 精确覆盖。流量/收录无数据源标无。以下轮239 基线保留作沿革。
 
@@ -53,9 +54,9 @@
 - 验收：每单合前复测 behind/冲突/checks（基线红单独标注，不冒充全绿）；合后 main CI 复测再合下一单。CI 降级判据（轮218 预写死，六单验收已执行完毕，保留为历史判据；剩余单均为 behind 单，不得直接套用放行，须等 runner 恢复刷新分支后重判）：runner 全 offline 或 main CI 合后 2 小时仍 pending/零 job 时，不无限等——下一单放行证据=该单 checks 失败集 ⊆ 基线红集（以 #1491 失败集为基线、逐项 diff 留 #844；轮221 线⑩补：须下钻到失败测试/日志条目级 diff，只比检查名会放过同名检查内新增失败；每合一单后由谁更新下一单分支、更新后旧 checks 证据作废重跑，执行前定死）且 behind0/mergeable 且已有独立复核；任一新增红（非已证 flaky）即停。本判据只适用于 behind0 单（轮222 线⑩）：behind 单（#1416 behind93、#1452 behind77 等）旧 checks 与当前基线红集不可直接子集比较，Linux runner 全 offline 时无法重跑，须等 runner 恢复刷新分支后重判，不得套用降级判据放行。降级只放行「逐单验收顺序」，不改变合并须用户逐单验收、不自动合并的规则。
 - 预期指标：无流量指标；剩余单不是阶段2 部署前置（阶段2 只阻塞阶段0；#1662 硬门已于 2026-12-26 合入清除）。状态：方案完成，用户验收待。
 
-### 阶段2 真部署与部署后复测【阻塞：仅阶段0 服务器/真部署；#1662 硬门已清除；其余剩余验收单进下一批、不是部署前置】
+### 阶段2 真部署与部署后复测【阻塞：阶段0 服务器根因+部署基底核对+冻结 SHA/回滚件；#1662 代码面门已清≠部署硬门齐（轮248 订正）；其余剩余验收单进下一批、不是部署前置】
 
-- **部署前硬门已清除（2026-12-26 09:22）**：#1662 百度自动推送门控已合入 main（31bb3a23，regen 后 f8cbe58c），#1656 sitemap core- 缓存分档同批合入；部署当前 main 不再有私有页 URL 外发百度的已知回归。服务器解锁后先部署当前 main 并按清单复测（含 #1662 负向验证，合入≠线上生效）。
+- **部署硬门不齐（轮248 订正，覆盖此前「硬门已清除」表述）**：已清的只有代码面一门——#1662 百度自动推送门控已合入 main（31bb3a23），部署当前 main 不再有私有页 URL 外发百度的已知回归（部署后仍须负向验证，合入≠线上生效）。未齐：①`DEPLOY_BASE_SHA=aa2e2587`≠线上 build `7ba899c0`（基底旧 40 提交），用户须核对/更新；②服务器根因（容器/反代/boot 日志）未处置，线上 flapping 中部署失败无法归因；③冻结部署 SHA+回滚件未备（main 仍被并发合入推进）；④静态 robots.txt 未删（须同窗口备份后删并断言 Next 路由版）。GA_ID 未入服务器环境非部署硬门（未入标预期缺失、入了硬验）；runner 1/4 非部署门（真部署走手动 dispatch+production 审批+GitHub-hosted 构建），是 CI/验收刷新门。四项未齐不部署。
 - 复测清单（轮237 线⑧补判定项，骨架→可执行）：**首项核 #1662 已合入部署版本，并做负向验证**——`/search?q=`、`/admin/*`、`/me/*` 等私有/带参页不得出现百度自动推送脚本或外发（硬门验收证据，只核合入不够）；首页载荷 ≤600KB 预算且 `navigationData`/`NavigationContent` 各 1 份（现线上各 2 份/1,133,251B 为已知症状）、TTFB 多样本（间隔复测全过才定论，单样本不判恢复）；sitemap 分片冷 TTFB 与 loc 数（#1656 若随批部署另验 `core-` 分片 `Cache-Control` 落 300s 档，不随批标「本批不验」）；feed 200；health 与 main 一致（多端点交叉、不单看 SHA）；robots 须断言静态影子已除（无旧 `Disallow: /search` 影子文案、为 Next 路由版，不只看 200）；apex 301→www、hreflang。条件式预期：gtag 仅 GA_ID 已入服务器环境才必过、否则标预期缺失不判失败，百度 API 推送同理（等 Secret+#1415）；#1416 未合时旧 `/topic`、`/workspace` 仍 404 属预期不误报回归。失败判据：#1662 负向验证失败或 health/首页多样本仍超时/零字节→停推并回滚上一可用构建、保留日志待服务器侧根因，观察窗口至多样本全过为止。
 - 验收：清单全过且留实测记录；部署 job 须看 job 级（run success 可能是 skipped）。状态：方案完成。
 
@@ -100,6 +101,8 @@
 - clipboard.ts:86-99 异常泄漏 textarea、video-seo.ts:652-663 escapeXml 不剥 C0 控制符（对照 feed.ts 已有正确实现）：2026-12-25 18:28 维护线⑧已证实（克隆形态+台账 main 复核互证，修复须 web/web-overlay 双份镜像），待队列下降打包一单，不单独开 PR。
 
 ## 增量日志
+
+- 2026-12-26 18:28 CST 轮次248：方案口径矛盾订正（门槛②），零新 PR/零新切片。main fc9b51f4 未前移未真部署、open PR 245（新增 #1712 docs 不进关键链）、CodeQL 6（fixall 认领 #367–#369 后暂停待用户确认）；线上 flapping（health degraded→ok、首页 25s 零字节、feed 200 慢、robots 静态影子）。增量=线⑩抓阶段2 正文「硬门已清除」与轮246 部署基底硬门矛盾，订正为硬门不齐四项（基底核对/根因/冻结+回滚/删静态 robots），防误判可部署；#1709 明确降序。REA/克隆不过价值门不查、P0 五簇不改序、tool-facts #1674 待验收（Vidu 12-28 到期）。方案更新推 #1599 既有分支、#844 回链。下一项：用户服务器根因处置+DEPLOY_BASE_SHA 核对+冻结 SHA 后真部署阶段2 复测；或逐单验收/#1557 关闭。阻塞在：用户（服务器+部署+验收）。
 
 - 2026-12-26 17:28 CST 轮次247：基线刷新+新单分流，零新 PR/零新切片。main fc9b51f4（#1705–#1708 并发合入授权未核、部署 job skipped 未真部署）、open PR 244、CodeQL 3→6（#1708 icons 脚本竞态 #367–#369 挂账）；线上恶化（首页/feed 25s 零字节、sitemap 传不完、health 旧 build）。#1709/#1710/#1711 未认领且分别属阶段4 跳级/high workflows/dirty 功能单，明确不进关键链、验收序不变。方案+解锁包现状推 #1599 既有分支、#844 回链。下一项：用户服务器根因处置+DEPLOY_BASE_SHA 核对+真部署后阶段2 复测。阻塞在：用户（服务器+部署+验收）。
 

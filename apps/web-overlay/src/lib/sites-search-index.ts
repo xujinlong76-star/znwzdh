@@ -6,8 +6,10 @@ import type { HubSite } from '@/lib/navhub-api/types'
  * 此前全量七字段投影内嵌进 /sites 的 RSC flight（审计量测 262B/站、
  * 1,649 站约 423KB，随收录线性增长），99% 访问不用筛选却每页下发。
  * 改为专用只读端点 GET /api/sites-search-index：服务端复用目录页同一份
- * 60s 缓存全量（loadSitesPage），投影七字段后返回；grid 在 focus/首次
- * 输入（筛选意图）时才懒 fetch，single-flight，失败可重试不缓存。
+ * 60s 缓存全量（loadSitesPage），投影七字段后返回；grid 只在筛选条
+ * focus/hover 或首次输入（真筛选意图，卡片区浏览不触发）时懒 fetch，
+ * single-flight + 模块级缓存（同会话只拉一次），失败（含端点 502 与
+ * payload.failed）进 error 态可重试、绝不缓存成 ready 假 0。
  * 本文件是端点、目录页 initialSites 与 grid 共用的唯一投影与状态机，
  * 防两处投影漂移；纯函数形态是为 node 测试环境（仓库无 jsdom）。
  */
@@ -75,7 +77,12 @@ export function sitesIndexReducer(
       // 调用方据此不产生第二次 fetch。
       return shouldStartSitesIndexFetch(state) ? { status: 'loading' } : state
     case 'success':
-      return { status: 'ready', payload: event.payload }
+      // failed payload 绝不进 ready（2026-12-26 复核打回项 1）：取数失败
+      // 时 sites 为空/半截，进 ready 会显示「找到 0 个」假结果且
+      // shouldStart 恒 false 永不重试。走 error 态给重试 + /search 出口。
+      return event.payload.failed
+        ? { status: 'error' }
+        : { status: 'ready', payload: event.payload }
     case 'failure':
       return { status: 'error' }
   }
@@ -137,4 +144,90 @@ export function parseSitesSearchIndexPayload(
     }
   }
   return value as SitesSearchIndexPayload
+}
+
+/** fetch 的最小结构类型：grid 传全局 fetch，测试传假实现（无 jsdom）。 */
+export type SitesIndexFetch = (input: string) => Promise<{
+  ok: boolean
+  status: number
+  json: () => Promise<unknown>
+}>
+
+/**
+ * grid 消费端点的一次取数：HTTP 非 2xx（端点失败回 502）、payload 形状
+ * 不对、payload.failed 三者一律抛错走 error 态（重试 + /search 出口），
+ * 绝不把失败当 ready 渲染成「找到 0 个」假结果（复核打回项 1）。
+ */
+export async function fetchSitesSearchIndex(
+  fetchImpl: SitesIndexFetch = fetch,
+): Promise<SitesSearchIndexPayload> {
+  const res = await fetchImpl(SITES_SEARCH_INDEX_URL)
+  if (!res.ok) throw new Error(`sites-search-index ${res.status}`)
+  const payload = parseSitesSearchIndexPayload(await res.json())
+  if (!payload) throw new Error('sites-search-index payload shape')
+  if (payload.failed) throw new Error('sites-search-index payload failed')
+  return payload
+}
+
+/**
+ * 模块级缓存（移植 #1680 优点）：同会话只拉一次全量索引，翻页/组件
+ * 重挂载直接命中缓存 ready，不再靠 HTTP max-age 兜底重拉。只缓存成功
+ * payload；失败清 in-flight，下一次触发重新取数（失败不缓存）。
+ */
+let cachedIndexPayload: SitesSearchIndexPayload | null = null
+let inFlightIndexPromise: Promise<SitesSearchIndexPayload> | null = null
+
+/** 已缓存的成功 payload（grid 首帧初始化 ready 用），无则 null。 */
+export function getCachedSitesSearchIndex(): SitesSearchIndexPayload | null {
+  return cachedIndexPayload
+}
+
+export function loadSitesSearchIndex(
+  fetchImpl: SitesIndexFetch = fetch,
+): Promise<SitesSearchIndexPayload> {
+  if (cachedIndexPayload) return Promise.resolve(cachedIndexPayload)
+  if (inFlightIndexPromise) return inFlightIndexPromise
+  inFlightIndexPromise = fetchSitesSearchIndex(fetchImpl)
+    .then((payload) => {
+      cachedIndexPayload = payload
+      return payload
+    })
+    .finally(() => {
+      inFlightIndexPromise = null
+    })
+  return inFlightIndexPromise
+}
+
+/** 仅测试用：清模块缓存与 in-flight，隔离用例间状态。 */
+export function resetSitesSearchIndexCacheForTests(): void {
+  cachedIndexPayload = null
+  inFlightIndexPromise = null
+}
+
+/**
+ * 弱 ETag（移植 #1680）：FNV-1a 32 位哈希 payload JSON。索引内容不变
+ * 时 If-None-Match 命中回 304，省全量 JSON 重传；内容变（站数/字段）
+ * 哈希必变（碰撞概率对缓存校验可接受，弱校验语义）。
+ */
+export function sitesSearchIndexEtag(payload: SitesSearchIndexPayload): string {
+  const text = JSON.stringify(payload)
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return `W/"${(hash >>> 0).toString(16)}-${text.length}"`
+}
+
+/** If-None-Match 弱比较：剥 W/ 前缀逐项比，`*` 视为命中。 */
+export function sitesIndexEtagMatches(
+  ifNoneMatch: string | null,
+  etag: string,
+): boolean {
+  if (!ifNoneMatch) return false
+  const bare = etag.replace(/^W\//, '')
+  return ifNoneMatch
+    .split(',')
+    .map((part) => part.trim().replace(/^W\//, ''))
+    .some((part) => part === '*' || part === bare)
 }

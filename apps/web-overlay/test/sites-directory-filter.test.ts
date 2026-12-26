@@ -234,9 +234,16 @@ describe('源码守卫（接线与诚实文案）', () => {
     expect(dirSrc).toContain('failed={failed}')
     // 分页逻辑与 canonical 口径不动：只改网格这一个调用点。
     expect(dirSrc).toContain('SitesDirectoryFilterableGrid')
-    // grid 懒 fetch 接线：端点 URL、focus/首次输入触发、loading 诚实
+    // grid 懒 fetch 接线：模块缓存加载器（端点 URL 收在 lib 内，断言随
+    // 接线形态更新、意图不变）、focus/首次输入触发、loading 诚实
     // 文案、失败重试 + /search 出口，缺一即筛选体验退化为闪空态/死路。
-    expect(gridSrc).toContain('SITES_SEARCH_INDEX_URL')
+    expect(gridSrc).toContain('loadSitesSearchIndex()')
+    // 触发收窄（2026-12-26 复核打回项 2）：focus/hover 只挂筛选条
+    // 区域，整网格容器不得带触发器——卡片区浏览不付全量下载。
+    expect(gridSrc).toContain(
+      '<div onFocus={triggerIndexFetch} onMouseEnter={triggerIndexFetch}>',
+    )
+    expect(gridSrc).not.toMatch(/className="space-y-4"\s+onFocus=/)
     expect(gridSrc).toContain('正在加载全部站点索引')
     expect(gridSrc).toContain('重试加载索引')
     expect(gridSrc).toContain('/search?q=')

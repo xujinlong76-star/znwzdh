@@ -10,9 +10,9 @@ import { SiteCard } from '@/components/site-card'
 import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
-  SITES_SEARCH_INDEX_URL,
   canShowSitesNoMatch,
-  parseSitesSearchIndexPayload,
+  getCachedSitesSearchIndex,
+  loadSitesSearchIndex,
   shouldStartSitesIndexFetch,
   sitesIndexReducer,
   type SearchableSite,
@@ -67,7 +67,7 @@ interface SitesDirectoryFilterableGridProps {
   /** 当前页 60 条（七字段投影）：无查询时照常渲染分页 */
   initialSites: SearchableSite[]
   // 全量筛选索引不再由父级内嵌下发（flight 随收录线性膨胀，2026-12-26
-  // 方案 A）：focus/首次输入时懒 fetch /api/sites-search-index，见下方状态机。
+  // 方案 A）：筛选条 focus/hover 或首次输入时懒 fetch 索引端点，见下方状态机。
   /**
    * 当前页站点的决策信号种子（服务端算好下发，首帧即有信号行）。
    * 筛选模式下当前显示的站点由客户端批量取信号补齐（见 useSiteSignals）。
@@ -86,10 +86,11 @@ const EMPTY_SEARCHABLE_SITES: SearchableSite[] = []
 
 /**
  * 站点目录可筛选网格：支持搜索过滤的站点目录。
- * 全量索引懒 fetch（2026-12-26 方案 A）：focus/hover 预取或首次非空
- * 输入触发，single-flight；loading 期只显示加载文案不闪空态，失败给
- * 重试 + 全站搜索出口，truncated/failed 以端点返回为准（页面头部
- * 总数仍用父级 props，两处不互相冒充）。
+ * 全量索引懒 fetch（2026-12-26 方案 A）：只在筛选条 focus/hover 或
+ * 首次非空输入触发（卡片区浏览不触发，非筛选用户不付下载），
+ * single-flight + 模块级缓存同会话只拉一次；loading 期只显示加载
+ * 文案不闪空态，失败（含 payload.failed）进 error 态给重试 + 全站
+ * 搜索出口不假 0；筛选计数分母 ready 后统一认 payload.total。
  * @param initialSites 当前页站点
  * @param totalSites 站点总数
  * @param truncated 页面取数是否截断
@@ -104,7 +105,12 @@ export function SitesDirectoryFilterableGrid({
   failed,
 }: SitesDirectoryFilterableGridProps) {
   const [filterQuery, setFilterQuery] = useState('')
-  const [indexState, setIndexState] = useState<SitesIndexState>({ status: 'idle' })
+  // 模块级缓存命中（同会话已拉过索引，翻页重挂载）首帧直接 ready，
+  // 不再重复 fetch；未命中 idle 等筛选意图触发。
+  const [indexState, setIndexState] = useState<SitesIndexState>(() => {
+    const cached = getCachedSitesSearchIndex()
+    return cached ? { status: 'ready', payload: cached } : { status: 'idle' }
+  })
   const indexStateRef = useRef(indexState)
   indexStateRef.current = indexState
   const [pinyinState, setPinyinState] = useState<{
@@ -119,20 +125,30 @@ export function SitesDirectoryFilterableGrid({
   const fetchedOnly = indexReady
     ? indexState.payload.truncated || indexState.payload.failed
     : truncated || failed
+  /**
+   * 筛选计数分母：ready 后统一认 payload.total（被筛集合的真实大小），
+   * 不再用页面 props 的 totalSites——两次取数间站数变化（缓存错位）时
+   * 「在全部 N 个中找到 M 个」会为假（复核次要项 3）。ready 前无筛选
+   * 计数语义，工具条分母仍用页面 totalSites。
+   */
+  const indexTotal = indexReady ? indexState.payload.total : totalSites
 
   // 懒 fetch 触发：shouldStart 门控 single-flight（loading/ready 期重复
-  // 触发不重发），失败进 error 不缓存，下一次触发/重试重新取数。
+  // 触发不重发），同步写 ref 防同 tick 双触发竞态（focus+输入同批时
+  // 渲染期赋值还没更新）；loadSitesSearchIndex 模块缓存同会话只拉
+  // 一次；失败（含端点 502 / payload.failed）进 error 不缓存，下一次
+  // 触发/重试重新取数，绝不假 0。
   const triggerIndexFetch = useCallback(() => {
     if (!shouldStartSitesIndexFetch(indexStateRef.current)) return
+    indexStateRef.current = { status: 'loading' }
     setIndexState((s) => sitesIndexReducer(s, { type: 'start' }))
-    void fetch(SITES_SEARCH_INDEX_URL)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`sites-search-index ${res.status}`)
-        const payload = parseSitesSearchIndexPayload(await res.json())
-        if (!payload) throw new Error('sites-search-index payload shape')
+    void loadSitesSearchIndex()
+      .then((payload) => {
+        indexStateRef.current = { status: 'ready', payload }
         setIndexState((s) => sitesIndexReducer(s, { type: 'success', payload }))
       })
       .catch(() => {
+        indexStateRef.current = { status: 'error' }
         setIndexState((s) => sitesIndexReducer(s, { type: 'failure' }))
       })
   }, [])
@@ -195,37 +211,40 @@ export function SitesDirectoryFilterableGrid({
   const scopeWord = fetchedOnly ? '已取回' : '全站'
 
   return (
-    // focus/hover 即筛选意图：预取索引掩盖首次筛选往返（不筛选的用户
-    // 不付下载；onFocus 沿 React 冒泡自输入框，hover 覆盖桌面先移入）。
-    <div
-      className="space-y-4"
-      onFocus={triggerIndexFetch}
-      onMouseEnter={triggerIndexFetch}
-    >
-      {/* 0-RTT 客户端快速检索过滤条（FilterBar 原语） */}
-      <FilterBar
-        value={filterQuery}
-        onChange={handleFilterChange}
-        placeholder="在全部站点中筛选…"
-        aria-label="在全部站点中筛选"
-        meta={
-          <span className="font-mono">
-            显示 {visibleSites.length} / {scopeWord} {totalSites} 个站点
-          </span>
-        }
-        actions={
-          filterQuery ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFilterQuery('')}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              重置
-            </Button>
-          ) : null
-        }
-      />
+    <div className="space-y-4">
+      {/* 触发收窄（复核打回项 2）：focus/hover 预取只挂筛选条区域——
+          鼠标划过卡片、Tab 到卡片链接都不触发全量下载，非筛选用户
+          不付这一次；首次打字由 handleFilterChange 兜底触发。 */}
+      <div onFocus={triggerIndexFetch} onMouseEnter={triggerIndexFetch}>
+        {/* 0-RTT 客户端快速检索过滤条（FilterBar 原语） */}
+        <FilterBar
+          value={filterQuery}
+          onChange={handleFilterChange}
+          placeholder="在全部站点中筛选…"
+          aria-label="在全部站点中筛选"
+          meta={
+            <span className="font-mono">
+              {isFiltering && !indexReady
+                ? indexState.status === 'error'
+                  ? '索引加载失败，可重试'
+                  : '正在加载全部站点索引…'
+                : `显示 ${visibleSites.length} / ${scopeWord} ${indexTotal} 个站点`}
+            </span>
+          }
+          actions={
+            filterQuery ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFilterQuery('')}
+                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              >
+                重置
+              </Button>
+            ) : null
+          }
+        />
+      </div>
 
       {/* 筛选时结果平铺、不分页：顶部如实报找到几条（超 60 只展前 60 条）。
           顶部这行与工具条计数是同一事实的两种说法——工具条说「正在看几条」，
@@ -234,7 +253,7 @@ export function SitesDirectoryFilterableGrid({
         <p role="status" className="text-xs text-muted-foreground">
           {fetchedOnly
             ? `只在已取回站点里筛选，找到 ${matches.length} 个`
-            : `在全部 ${totalSites} 个站点中找到 ${matches.length} 个`}
+            : `在全部 ${indexTotal} 个站点中找到 ${matches.length} 个`}
           {capped ? '，显示前 60 个。输入更多关键字缩小范围' : ''}
         </p>
       ) : null}
@@ -278,12 +297,12 @@ export function SitesDirectoryFilterableGrid({
             title={
               fetchedOnly
                 ? `在已取回的 ${searchableSites.length} 个站点中未匹配到「${filterQuery}」`
-                : `在全部 ${totalSites} 个站点中未匹配到「${filterQuery}」`
+                : `在全部 ${indexTotal} 个站点中未匹配到「${filterQuery}」`
             }
             description={
               fetchedOnly
                 ? `已取回的 ${searchableSites.length} 个站点中暂未包含该关键词；本次目录数据没有取全，该站可能在未取到的部分里。您可以直接前往全站搜索引擎进行多路召回（拼音 / 语义 / 全文）。`
-                : `本站收录的 ${totalSites} 个站点中暂未包含该关键词。您可以直接前往全站搜索引擎进行多路召回（拼音 / 语义 / 全文）。`
+                : `本站收录的 ${indexTotal} 个站点中暂未包含该关键词。您可以直接前往全站搜索引擎进行多路召回（拼音 / 语义 / 全文）。`
             }
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
@@ -292,7 +311,7 @@ export function SitesDirectoryFilterableGrid({
                     <span>
                       {fetchedOnly
                         ? '在全站搜索引擎中深度搜索'
-                        : `在全站 ${totalSites} 个站点中深度搜索`}
+                        : `在全站 ${indexTotal} 个站点中深度搜索`}
                     </span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>

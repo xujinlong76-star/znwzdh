@@ -6,8 +6,9 @@
  * - 由 navigation-content-lazy.tsx 以 dynamic({ ssr: false }) 懒加载，首屏 SSR HTML 增量为 0；
  * - 复用现有公开数据源：热榜（/api/hotlist）、追剧快照（/api/hub/drama/unified）、
  *   本地收藏存活变化（/api/hub/sites/:id/health-history）、场景包今日入口（/api/hub/scenes）；
- * - 源失败/503 自动回落旧缓存并显式标出缓存时间；无真实源/空源/无变化的板块不显示，不造假；
- * - 总开关关闭、单域关闭或一键关闭本地个性化时立即中止在途请求并保证零后续请求。
+ * - 源失败/503 自动回落旧缓存并显式标出缓存时间；部分失败显式标注降级且不覆盖完整缓存；
+ * - 四域皆空保留最小控制条，使用户仍可关闭或重选域；
+ * - 总开关关闭、单域关闭或一键关闭本地个性化时清除对应缓存、中止在途请求并保证零后续请求。
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -28,64 +29,33 @@ import {
 import {
   BRIEF_ISLAND_DEFAULT_PREFS,
   BRIEF_ISLAND_DOMAINS,
+  areAllBriefIslandDomainsDisabled,
   buildBriefIslandVisibleDomains,
+  buildCachedSnapshot,
   formatIslandTimestamp,
-  isBriefIslandCacheEntryUsable,
   loadBriefIslandSnapshot,
   readBriefIslandCache,
   readBriefIslandPrefs,
+  resolveBriefIslandEmptyMessage,
+  sanitizeBriefIslandCacheForPrefs,
+  shanghaiDateKey,
   stripLocalPersonalizationFromSnapshot,
   writeBriefIslandCache,
   writeBriefIslandPrefs,
   type BriefIslandDomainId,
-  type BriefIslandDomainResult,
   type BriefIslandPrefs,
   type BriefIslandSnapshot,
 } from '@/lib/brief-island'
 import { safeHref } from '@/lib/safe-url'
-
-function buildCachedSnapshot(
-  prefs: BriefIslandPrefs,
-  cache: ReturnType<typeof readBriefIslandCache>,
-  now: number,
-): BriefIslandSnapshot {
-  const fromEntry = <T,>(
-    id: BriefIslandDomainId,
-    entry: { data: T; cachedAt: number; sourceTimestamp: number | null } | undefined,
-  ): BriefIslandDomainResult<T> => {
-    if (!prefs.enabled || !prefs.enabledDomains[id]) {
-      return { status: 'disabled', data: null, cachedAt: null, fromCache: false, degradedReason: null }
-    }
-    if (id === 'favorites-health' && !prefs.localPersonalization) {
-      return { status: 'disabled', data: null, cachedAt: null, fromCache: false, degradedReason: null }
-    }
-    if (!entry || !isBriefIslandCacheEntryUsable(id, entry, now)) {
-      return { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null }
-    }
-    return {
-      status: 'stale',
-      data: entry.data,
-      cachedAt: entry.cachedAt,
-      fromCache: true,
-      degradedReason: '正在核对更新，先展示上次缓存',
-    }
-  }
-  return {
-    updatedAt: now,
-    domains: {
-      hotlist: fromEntry('hotlist', cache.hotlist),
-      drama: fromEntry('drama', cache.drama),
-      'favorites-health': fromEntry('favorites-health', cache['favorites-health']),
-      scenes: fromEntry('scenes', cache.scenes),
-    },
-  }
-}
 
 function TimestampBadge({
   sourceTs,
   cachedAt,
   fromCache,
   sourceStale = false,
+  partialDegraded = false,
+  nonToday = false,
+  rotationDateKey,
   degradedReason,
   fallbackText,
   now,
@@ -94,28 +64,39 @@ function TimestampBadge({
   cachedAt: number | null
   fromCache: boolean
   sourceStale?: boolean
+  partialDegraded?: boolean
+  nonToday?: boolean
+  rotationDateKey?: string
   degradedReason: string | null
   fallbackText: string
   now: number
 }) {
+  const srcTime = sourceTs ? formatIslandTimestamp(sourceTs, now) : null
+  const todayKey = shanghaiDateKey(now)
+  const rotationNonToday = Boolean(rotationDateKey && rotationDateKey !== todayKey)
+
   if (fromCache && cachedAt) {
     const cacheTime = formatIslandTimestamp(cachedAt, now)
-    const srcTime = sourceTs ? formatIslandTimestamp(sourceTs, now) : null
     const tip = [degradedReason, srcTime?.full ? `源时间：${srcTime.full}（上海时间）` : null]
       .filter(Boolean)
       .join(' · ')
+    const rotationPrefix = rotationDateKey ? `按 ${rotationDateKey} 轮换 · ` : ''
+    const nonTodayPrefix = nonToday || rotationNonToday ? '非今日 · ' : ''
     return (
       <span
         data-testid="brief-island-cache-badge"
         title={tip || undefined}
         className="inline-flex max-w-full items-center gap-1 rounded-sm border border-pinned/30 bg-pinned/10 px-2 py-0.5 text-[11px] font-medium text-pinned-foreground"
       >
-        <span className="truncate">旧缓存 · {cacheTime.full ?? cacheTime.relative ?? '时间未知'}</span>
+        <span className="truncate">
+          旧缓存 · {rotationPrefix}
+          {nonTodayPrefix}
+          {cacheTime.full ?? cacheTime.relative ?? '时间未知'}
+        </span>
       </span>
     )
   }
   if (sourceStale) {
-    const srcTime = sourceTs ? formatIslandTimestamp(sourceTs, now) : null
     return (
       <span
         data-testid="brief-island-cache-badge"
@@ -126,14 +107,63 @@ function TimestampBadge({
       </span>
     )
   }
-  if (sourceTs) {
-    const srcTime = formatIslandTimestamp(sourceTs, now)
+  if (partialDegraded) {
+    const rotationPart = rotationDateKey ? `按 ${rotationDateKey} 轮换 · ` : ''
+    const agePart =
+      nonToday || rotationNonToday
+        ? `非今日${srcTime?.relative || srcTime?.full ? ` ${srcTime.relative ?? srcTime.full}` : ''}`
+        : srcTime?.relative ?? srcTime?.full ?? fallbackText
+    return (
+      <span
+        data-testid="brief-island-degraded-badge"
+        title={degradedReason ?? undefined}
+        className="inline-flex max-w-full items-center gap-1 rounded-sm border border-pinned/30 bg-pinned/10 px-2 py-0.5 text-[11px] font-medium text-pinned-foreground"
+      >
+        <span className="truncate">
+          部分降级 · {rotationPart}
+          {agePart}
+        </span>
+      </span>
+    )
+  }
+  if (rotationDateKey) {
+    const contentHint = rotationNonToday
+      ? '非今日轮换'
+      : srcTime?.relative || srcTime?.full
+        ? nonToday
+          ? `内容非今日 ${srcTime.relative ?? srcTime.full}`
+          : `更新 ${srcTime.relative ?? srcTime.full}`
+        : '非今日 · 更新时间未知'
+    return (
+      <span
+        title={srcTime?.full ? `内容时间：${srcTime.full}（上海时间）` : '按上海日期确定性轮换站内场景包'}
+        className="inline-flex max-w-full items-center rounded-sm border border-border bg-secondary/70 px-2 py-0.5 text-[11px] text-muted-foreground"
+      >
+        <span className="truncate">
+          {rotationNonToday ? `非今日 · 按 ${rotationDateKey} 轮换` : `按 ${rotationDateKey} 轮换 · ${contentHint}`}
+        </span>
+      </span>
+    )
+  }
+  if (nonToday) {
+    return (
+      <span
+        title={srcTime?.full ? `源时间：${srcTime.full}（上海时间）` : undefined}
+        className="inline-flex max-w-full items-center rounded-sm border border-pinned/30 bg-pinned/10 px-2 py-0.5 text-[11px] font-medium text-pinned-foreground"
+      >
+        <span className="truncate">
+          非今日 · {srcTime?.full ?? srcTime?.relative ?? fallbackText}
+        </span>
+      </span>
+    )
+  }
+  if (sourceTs && srcTime) {
     return (
       <span
         title={srcTime.full ? `源时间：${srcTime.full}（上海时间）` : undefined}
         className="inline-flex max-w-full items-center rounded-sm border border-border bg-secondary/70 px-2 py-0.5 text-[11px] text-muted-foreground"
       >
-        <span className="truncate">{srcTime.relative ? `${srcTime.relative}` : srcTime.full}</span>
+        <span className="truncate">{srcTime.relative ?? srcTime.full}</span>
       </span>
     )
   }
@@ -144,109 +174,67 @@ function TimestampBadge({
   )
 }
 
-export function BriefIsland() {
-  const [mounted, setMounted] = useState(false)
-  const [prefs, setPrefs] = useState<BriefIslandPrefs>(BRIEF_ISLAND_DEFAULT_PREFS)
-  const [snapshot, setSnapshot] = useState<BriefIslandSnapshot | null>(null)
-  const [showDomainPicker, setShowDomainPicker] = useState(false)
-  const [nowMs, setNowMs] = useState(0)
-  const abortRef = useRef<AbortController | null>(null)
+function DomainPickerPanel({
+  prefs,
+  onToggleDomain,
+}: {
+  prefs: BriefIslandPrefs
+  onToggleDomain: (domainId: BriefIslandDomainId) => void
+}) {
+  return (
+    <div
+      data-testid="brief-island-domain-picker"
+      className="flex flex-wrap gap-2 rounded-lg border border-border/80 bg-background/80 p-2.5"
+    >
+      {BRIEF_ISLAND_DOMAINS.map((meta) => {
+        const active = prefs.enabledDomains[meta.id]
+        return (
+          <button
+            key={meta.id}
+            type="button"
+            aria-pressed={active}
+            data-testid={`brief-island-toggle-${meta.id}`}
+            onClick={() => onToggleDomain(meta.id)}
+            className={
+              active
+                ? 'inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary cursor-pointer'
+                : 'inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs text-muted-foreground cursor-pointer'
+            }
+          >
+            <span>{meta.label}</span>
+            {meta.usesLocalData ? (
+              <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
+                本地
+              </span>
+            ) : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
-  useEffect(() => {
-    const loadedPrefs = readBriefIslandPrefs()
-    setPrefs(loadedPrefs)
-    setNowMs(Date.now())
-    setMounted(true)
-  }, [])
-
-  const domainsKey = `${prefs.enabled}|${prefs.localPersonalization}|${prefs.enabledDomains.hotlist}|${prefs.enabledDomains.drama}|${prefs.enabledDomains['favorites-health']}|${prefs.enabledDomains.scenes}`
-
-  useEffect(() => {
-    if (!mounted) return
-    abortRef.current?.abort()
-    abortRef.current = null
-
-    if (!prefs.enabled) {
-      setSnapshot(null)
-      return
-    }
-
-    const cache = readBriefIslandCache()
-    const now = Date.now()
-    const initialCached = buildCachedSnapshot(prefs, cache, now)
-    if (buildBriefIslandVisibleDomains(prefs, initialCached).length > 0) {
-      setSnapshot(initialCached)
-    }
-
-    const controller = new AbortController()
-    abortRef.current = controller
-    let timerId: ReturnType<typeof setTimeout> | null = null
-    let idleId: number | null = null
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-      cancelIdleCallback?: (id: number) => void
-    }
-
-    const runLoad = () => {
-      if (controller.signal.aborted) return
-      void loadBriefIslandSnapshot({
-        prefs,
-        cache,
-        signal: controller.signal,
-        now: Date.now(),
-      }).then((res) => {
-        if (controller.signal.aborted) return
-        writeBriefIslandCache(res.nextCache)
-        setNowMs(res.updatedAt)
-        setSnapshot({ updatedAt: res.updatedAt, domains: res.domains })
-      })
-    }
-
-    if (typeof win.requestIdleCallback === 'function') {
-      idleId = win.requestIdleCallback(runLoad, { timeout: 1500 })
-    } else {
-      timerId = setTimeout(runLoad, 120)
-    }
-
-    return () => {
-      controller.abort()
-      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
-        win.cancelIdleCallback(idleId)
-      }
-      if (timerId !== null) clearTimeout(timerId)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, domainsKey])
-
-  const updatePrefs = (next: BriefIslandPrefs) => {
-    setPrefs(next)
-    writeBriefIslandPrefs(next)
-    if (!next.enabled) {
-      abortRef.current?.abort()
-      abortRef.current = null
-      setShowDomainPicker(false)
-      setSnapshot(null)
-    } else if (!next.localPersonalization) {
-      setSnapshot((prev) => stripLocalPersonalizationFromSnapshot(prev))
-    }
-  }
-
-  const toggleDomain = (domainId: BriefIslandDomainId) => {
-    updatePrefs({
-      ...prefs,
-      enabledDomains: {
-        ...prefs.enabledDomains,
-        [domainId]: !prefs.enabledDomains[domainId],
-      },
-    })
-  }
-
+export function BriefIslandView({
+  prefs,
+  snapshot,
+  showDomainPicker,
+  nowMs,
+  onUpdatePrefs,
+  onToggleDomainPicker,
+  onToggleDomain,
+}: {
+  prefs: BriefIslandPrefs
+  snapshot: BriefIslandSnapshot | null
+  showDomainPicker: boolean
+  nowMs: number
+  onUpdatePrefs: (next: BriefIslandPrefs) => void
+  onToggleDomainPicker: () => void
+  onToggleDomain: (domainId: BriefIslandDomainId) => void
+}) {
   const visibleDomains = useMemo(
     () => buildBriefIslandVisibleDomains(prefs, snapshot),
     [prefs, snapshot],
   )
-
-  if (!mounted) return null
 
   if (!prefs.enabled) {
     return (
@@ -254,7 +242,7 @@ export function BriefIsland() {
         <button
           type="button"
           data-testid="brief-island-reopen"
-          onClick={() => updatePrefs({ ...prefs, enabled: true })}
+          onClick={() => onUpdatePrefs({ ...prefs, enabled: true })}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground cursor-pointer"
         >
           <Flame className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -264,13 +252,62 @@ export function BriefIsland() {
     )
   }
 
-  // 无任何真实源或有效旧缓存时不渲染假岛
-  if (!snapshot || visibleDomains.length === 0) return null
+  const allDomainsDisabled = areAllBriefIslandDomainsDisabled(prefs)
 
-  const anyStale = visibleDomains.some((id) => {
+  if (visibleDomains.length === 0) {
+    if (!snapshot && !allDomainsDisabled) return null
+    return (
+      <section
+        aria-label="今日简报活信息岛"
+        data-testid="brief-island-empty"
+        className="mb-3 min-w-0 rounded-xl border border-border bg-card px-3 py-2 space-y-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary/70 text-muted-foreground">
+              <Flame className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <p className="min-w-0 break-words text-xs leading-snug text-muted-foreground">
+              {resolveBriefIslandEmptyMessage(prefs, snapshot)}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="brief-island-domain-toggle"
+              aria-expanded={showDomainPicker}
+              onClick={onToggleDomainPicker}
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>选域</span>
+            </button>
+            <button
+              type="button"
+              data-testid="brief-island-close"
+              aria-label="关闭今日简报岛"
+              onClick={() => onUpdatePrefs({ ...prefs, enabled: false })}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {showDomainPicker ? (
+          <DomainPickerPanel prefs={prefs} onToggleDomain={onToggleDomain} />
+        ) : null}
+      </section>
+    )
+  }
+
+  if (!snapshot) return null
+
+  const anyDegraded = visibleDomains.some((id) => {
     const res = snapshot.domains[id]
-    if (res.status === 'stale' || res.fromCache) return true
-    return id === 'hotlist' && Boolean(snapshot.domains.hotlist.data?.isStale)
+    if (res.status === 'stale' || res.fromCache || Boolean(res.degradedReason)) return true
+    if (id === 'hotlist' && Boolean(snapshot.domains.hotlist.data?.isStale)) return true
+    return id === 'scenes' && Boolean(snapshot.domains.scenes.data?.isDegraded)
   })
 
   return (
@@ -287,7 +324,7 @@ export function BriefIsland() {
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-foreground">今日简报活信息岛</h2>
             <p className="truncate text-[11px] text-muted-foreground">
-              {anyStale ? '部分源降级为缓存展示 · 以标注时间为准' : '仅展示真实源与时间戳 · 无源板块自动隐藏'}
+              {anyDegraded ? '部分源降级或缓存展示 · 以标注时间为准' : '仅展示真实源与时间戳 · 无源板块自动隐藏'}
             </p>
           </div>
         </div>
@@ -297,7 +334,7 @@ export function BriefIsland() {
             type="button"
             data-testid="brief-island-personalization-toggle"
             aria-pressed={prefs.localPersonalization}
-            onClick={() => updatePrefs({ ...prefs, localPersonalization: !prefs.localPersonalization })}
+            onClick={() => onUpdatePrefs({ ...prefs, localPersonalization: !prefs.localPersonalization })}
             className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 cursor-pointer"
           >
             {prefs.localPersonalization ? (
@@ -317,7 +354,7 @@ export function BriefIsland() {
             type="button"
             data-testid="brief-island-domain-toggle"
             aria-expanded={showDomainPicker}
-            onClick={() => setShowDomainPicker((v) => !v)}
+            onClick={onToggleDomainPicker}
             className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 cursor-pointer"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
@@ -329,7 +366,7 @@ export function BriefIsland() {
             data-testid="brief-island-expand-toggle"
             aria-expanded={prefs.expanded}
             aria-label={prefs.expanded ? '收起今日简报岛' : '展开今日简报岛'}
-            onClick={() => updatePrefs({ ...prefs, expanded: !prefs.expanded })}
+            onClick={() => onUpdatePrefs({ ...prefs, expanded: !prefs.expanded })}
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
           >
             {prefs.expanded ? (
@@ -343,7 +380,7 @@ export function BriefIsland() {
             type="button"
             data-testid="brief-island-close"
             aria-label="关闭今日简报岛"
-            onClick={() => updatePrefs({ ...prefs, enabled: false })}
+            onClick={() => onUpdatePrefs({ ...prefs, enabled: false })}
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -351,37 +388,9 @@ export function BriefIsland() {
         </div>
       </div>
 
-      {showDomainPicker && (
-        <div
-          data-testid="brief-island-domain-picker"
-          className="flex flex-wrap gap-2 rounded-lg border border-border/80 bg-background/80 p-2.5"
-        >
-          {BRIEF_ISLAND_DOMAINS.map((meta) => {
-            const active = prefs.enabledDomains[meta.id]
-            return (
-              <button
-                key={meta.id}
-                type="button"
-                aria-pressed={active}
-                data-testid={`brief-island-toggle-${meta.id}`}
-                onClick={() => toggleDomain(meta.id)}
-                className={
-                  active
-                    ? 'inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary cursor-pointer'
-                    : 'inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs text-muted-foreground cursor-pointer'
-                }
-              >
-                <span>{meta.label}</span>
-                {meta.usesLocalData ? (
-                  <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[10px] text-secondary-foreground">
-                    本地
-                  </span>
-                ) : null}
-              </button>
-            )
-          })}
-        </div>
-      )}
+      {showDomainPicker ? (
+        <DomainPickerPanel prefs={prefs} onToggleDomain={onToggleDomain} />
+      ) : null}
 
       {prefs.expanded && (
         <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
@@ -413,11 +422,9 @@ export function BriefIsland() {
                         {src.name}
                         {src.status === 'stale' ? '（旧缓存）' : ''}
                       </span>
-                      {src.fetchedAt ? (
-                        <span className="shrink-0">
-                          {formatIslandTimestamp(src.fetchedAt, nowMs).relative ?? ''}
-                        </span>
-                      ) : null}
+                      <span className="shrink-0">
+                        {formatIslandTimestamp(src.fetchedAt, nowMs).relative ?? ''}
+                      </span>
                     </div>
                     <ul className="space-y-1">
                       {src.items.map((item) => (
@@ -477,11 +484,14 @@ export function BriefIsland() {
                   sourceTs={snapshot.domains.drama.data.sourceTimestamp}
                   cachedAt={snapshot.domains.drama.cachedAt}
                   fromCache={snapshot.domains.drama.fromCache}
+                  nonToday={Boolean(snapshot.domains.drama.data.isNonToday)}
                   degradedReason={snapshot.domains.drama.degradedReason}
                   fallbackText={
                     snapshot.domains.drama.data.snapshotDate
                       ? `快照 ${snapshot.domains.drama.data.snapshotDate}`
-                      : '本地追剧清单'
+                      : snapshot.domains.drama.data.items.length > 0
+                        ? '快照时间未知'
+                        : '本地追剧清单'
                   }
                   now={nowMs}
                 />
@@ -514,7 +524,7 @@ export function BriefIsland() {
                           >
                             <span className="min-w-0 flex-1 truncate">{w.title}</span>
                             <span className="shrink-0 text-[11px] text-muted-foreground">
-                              {w.reserved ? '预计今日开播 · 平台待确认' : `${w.platformTitle}`}
+                              {w.reserved ? '预计今日开播 · 平台待确认' : w.platformTitle}
                             </span>
                           </Link>
                         )}
@@ -531,7 +541,7 @@ export function BriefIsland() {
                       <>
                         <span className="min-w-0 flex-1 truncate font-medium">{item.title}</span>
                         <span className="shrink-0 text-[11px] text-muted-foreground">
-                          {item.rankLabel ? `${item.rankLabel}` : item.releaseDate ?? item.platform ?? ''}
+                          {item.rankLabel ?? item.releaseDate ?? item.platform ?? ''}
                           {item.metricText ? ` · ${item.metricText}` : ''}
                           {item.isPeakMetric ? ' · 历史峰值' : ''}
                         </span>
@@ -596,6 +606,11 @@ export function BriefIsland() {
                   sourceTs={snapshot.domains['favorites-health'].data.sourceTimestamp}
                   cachedAt={snapshot.domains['favorites-health'].cachedAt}
                   fromCache={snapshot.domains['favorites-health'].fromCache}
+                  partialDegraded={
+                    !snapshot.domains['favorites-health'].fromCache &&
+                    Boolean(snapshot.domains['favorites-health'].degradedReason)
+                  }
+                  nonToday={Boolean(snapshot.domains['favorites-health'].data.isNonToday)}
                   degradedReason={snapshot.domains['favorites-health'].degradedReason}
                   fallbackText="最近巡检"
                   now={nowMs}
@@ -623,7 +638,12 @@ export function BriefIsland() {
                 ))}
               </ul>
               <p className="text-[11px] text-muted-foreground">
-                仅基于本机最近 {snapshot.domains['favorites-health'].data.probedCount} 个收藏的巡检记录对比，以实际访问为准。
+                {(snapshot.domains['favorites-health'].data.failedCount ?? 0) > 0
+                  ? `仅基于本机成功返回巡检记录的 ${snapshot.domains['favorites-health'].data.probedCount} 个收藏对比（共尝试 ${
+                      snapshot.domains['favorites-health'].data.probedCount +
+                      (snapshot.domains['favorites-health'].data.failedCount ?? 0)
+                    } 个，${snapshot.domains['favorites-health'].data.failedCount} 个失败已降级），以实际访问为准。`
+                  : `仅基于本机最近 ${snapshot.domains['favorites-health'].data.probedCount} 个收藏的巡检记录对比，以实际访问为准。`}
               </p>
             </div>
           ) : null}
@@ -642,6 +662,17 @@ export function BriefIsland() {
                   sourceTs={snapshot.domains.scenes.data.sourceTimestamp}
                   cachedAt={snapshot.domains.scenes.cachedAt}
                   fromCache={snapshot.domains.scenes.fromCache}
+                  partialDegraded={
+                    !snapshot.domains.scenes.fromCache &&
+                    (snapshot.domains.scenes.data.isDegraded || Boolean(snapshot.domains.scenes.degradedReason))
+                  }
+                  nonToday={Boolean(
+                    snapshot.domains.scenes.data.isNonToday ||
+                      (snapshot.domains.scenes.data.sourceTimestamp !== null &&
+                        shanghaiDateKey(snapshot.domains.scenes.data.sourceTimestamp) !==
+                          snapshot.domains.scenes.data.dateKey),
+                  )}
+                  rotationDateKey={snapshot.domains.scenes.data.dateKey}
                   degradedReason={snapshot.domains.scenes.degradedReason}
                   fallbackText={`按 ${snapshot.domains.scenes.data.dateKey} 轮换`}
                   now={nowMs}
@@ -680,5 +711,136 @@ export function BriefIsland() {
         </div>
       )}
     </section>
+  )
+}
+
+export function BriefIsland() {
+  const [mounted, setMounted] = useState(false)
+  const [prefs, setPrefs] = useState<BriefIslandPrefs>(BRIEF_ISLAND_DEFAULT_PREFS)
+  const [snapshot, setSnapshot] = useState<BriefIslandSnapshot | null>(null)
+  const [showDomainPicker, setShowDomainPicker] = useState(false)
+  const [nowMs, setNowMs] = useState(0)
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    const loadedPrefs = readBriefIslandPrefs()
+    setPrefs(loadedPrefs)
+    setNowMs(Date.now())
+    setMounted(true)
+  }, [])
+
+  const domainsKey = `${prefs.enabled}|${prefs.localPersonalization}|${prefs.enabledDomains.hotlist}|${prefs.enabledDomains.drama}|${prefs.enabledDomains['favorites-health']}|${prefs.enabledDomains.scenes}`
+
+  useEffect(() => {
+    if (!mounted) return
+    abortRef.current?.abort()
+    abortRef.current = null
+
+    if (!prefs.enabled) {
+      setSnapshot(null)
+      return
+    }
+
+    const cache = sanitizeBriefIslandCacheForPrefs(readBriefIslandCache(), prefs)
+    const now = Date.now()
+    const initialCached = buildCachedSnapshot(prefs, cache, now)
+    if (buildBriefIslandVisibleDomains(prefs, initialCached).length > 0) {
+      setSnapshot(initialCached)
+    }
+
+    const controller = new AbortController()
+    abortRef.current = controller
+    let timerId: ReturnType<typeof setTimeout> | null = null
+    let idleId: number | null = null
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+
+    const runLoad = () => {
+      if (controller.signal.aborted) return
+      void loadBriefIslandSnapshot({
+        prefs,
+        cache,
+        signal: controller.signal,
+        now: Date.now(),
+      }).then((res) => {
+        if (controller.signal.aborted) return
+        writeBriefIslandCache(res.nextCache)
+        setNowMs(res.updatedAt)
+        setSnapshot({ updatedAt: res.updatedAt, domains: res.domains })
+      })
+    }
+
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(runLoad, { timeout: 1500 })
+    } else {
+      timerId = setTimeout(runLoad, 120)
+    }
+
+    return () => {
+      controller.abort()
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId)
+      }
+      if (timerId !== null) clearTimeout(timerId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, domainsKey])
+
+  const updatePrefs = (next: BriefIslandPrefs) => {
+    setPrefs(next)
+    writeBriefIslandPrefs(next)
+    writeBriefIslandCache(sanitizeBriefIslandCacheForPrefs(readBriefIslandCache(), next))
+    if (!next.enabled) {
+      abortRef.current?.abort()
+      abortRef.current = null
+      setShowDomainPicker(false)
+      setSnapshot(null)
+    } else {
+      setSnapshot((prev) => {
+        let updated = !next.localPersonalization ? stripLocalPersonalizationFromSnapshot(prev) : prev
+        if (!updated) return null
+        let changed = updated !== prev
+        const nextDomains = { ...updated.domains }
+        for (const meta of BRIEF_ISLAND_DOMAINS) {
+          if (!next.enabledDomains[meta.id] && nextDomains[meta.id].status !== 'disabled') {
+            changed = true
+            nextDomains[meta.id] = {
+              status: 'disabled',
+              data: null,
+              cachedAt: null,
+              fromCache: false,
+              degradedReason: null,
+            }
+          }
+        }
+        return changed ? { ...updated, domains: nextDomains } : updated
+      })
+    }
+  }
+
+  const toggleDomain = (domainId: BriefIslandDomainId) => {
+    updatePrefs({
+      ...prefs,
+      enabledDomains: {
+        ...prefs.enabledDomains,
+        [domainId]: !prefs.enabledDomains[domainId],
+      },
+    })
+  }
+
+  if (!mounted) return null
+
+  return (
+    <BriefIslandView
+      prefs={prefs}
+      snapshot={snapshot}
+      showDomainPicker={showDomainPicker}
+      nowMs={nowMs}
+      onUpdatePrefs={updatePrefs}
+      onToggleDomainPicker={() => setShowDomainPicker((v) => !v)}
+      onToggleDomain={toggleDomain}
+    />
   )
 }

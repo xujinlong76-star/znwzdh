@@ -5,8 +5,10 @@
  *  - 零服务端模块 import：只走公开只读接口与客户端纯函数；
  *  - 零假数据 / 零编热度 / 零编时间戳：空源、无变化、过期源一律返回 null 不渲染；
  *  - 源挂 / HTTP 503 / 网络异常 / 脏 JSON：降级回落本地旧缓存并保留真实缓存时间；
- *  - 热榜缓存严格遵守 48h 熔断（复用 isHotlistCacheExpired），超期不复活冒充今日；
- *  - 关闭总开关、关闭单域或一键关闭本地个性化时，对应请求与本地存储读取严格为零；
+ *  - 热榜严格执行 fetchedAt 非空且 <48h 门控（复用 HOTLIST_CACHE_EXPIRED_MS / isHotlistCacheExpired）；
+ *  - 追剧与收藏存活设 7 天年龄上限并对非今日数据显式标注，场景包显式标注上海日期轮换口径；
+ *  - 关闭总开关、关闭单域或一键关闭本地个性化时，清除对应缓存、立即中止在途请求，确保零泄漏与零多余请求；
+ *  - 缓存读写执行全字段深校验，拒绝脏形状、负数计数、非法 rank 与危险 URL；
  *  - 个性化仅读本机 navhub.favorites.v1 / navhub.watchlist.v1，不外传用户清单。
  */
 import { readRaw, writeRaw } from './browser-storage'
@@ -52,11 +54,20 @@ export const BRIEF_ISLAND_CACHE_KEY = 'navhub.brief-island.cache.v1'
 export const MAX_FAVORITE_PROBES = 5
 /** 非热榜域旧缓存本地保留上限：7 天（展示时仍如实标明缓存时间） */
 export const NON_HOTLIST_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60_000
+/** 追剧公开快照非今日告警阈值：48 小时 */
+export const DRAMA_STALE_MS = 48 * 60 * 60_000
+/** 追剧公开快照年龄上限：7 天（超期剥离公开榜单条目，仅保留今日到期本地追剧） */
+export const DRAMA_MAX_AGE_MS = 7 * 24 * 60 * 60_000
+/** 收藏站存活变化年龄上限：7 天（超期不冒充近期变化） */
+export const FAVORITES_HEALTH_MAX_AGE_MS = 7 * 24 * 60 * 60_000
+/** 场景包旧缓存保留上限：48 小时 */
+export const SCENES_CACHE_MAX_AGE_MS = 48 * 60 * 60_000
 
 const HOTLIST_MAX_SOURCES = 3
 const HOTLIST_MAX_ITEMS_PER_SOURCE = 2
 const DRAMA_MAX_ITEMS = 4
 const SCENES_MAX_ITEMS = 4
+const VALID_RANK_LABEL_RE = /^(?:热播|热搜) #[1-9]\d*$/
 
 export interface BriefIslandPrefs {
   enabled: boolean
@@ -92,7 +103,7 @@ export interface BriefIslandHotlistSource {
   name: string
   homeUrl: string
   status: 'ok' | 'stale'
-  fetchedAt: number | null
+  fetchedAt: number
   items: BriefIslandHotlistItem[]
 }
 
@@ -127,6 +138,7 @@ export interface BriefIslandLocalWatchItem {
 export interface BriefIslandDramaSection {
   sourceTimestamp: number | null
   snapshotDate: string | null
+  isNonToday?: boolean
   items: BriefIslandDramaItem[]
   localDue: BriefIslandLocalWatchItem[]
 }
@@ -143,6 +155,8 @@ export interface BriefIslandFavoritesHealthSection {
   sourceTimestamp: number | null
   items: FavoriteHealthChangeItem[]
   probedCount: number
+  failedCount?: number
+  isNonToday?: boolean
 }
 
 export interface BriefIslandSceneItem {
@@ -159,6 +173,7 @@ export interface BriefIslandScenesSection {
   sourceTimestamp: number | null
   dateKey: string
   isDegraded: boolean
+  isNonToday?: boolean
   items: BriefIslandSceneItem[]
 }
 
@@ -212,7 +227,7 @@ export interface HealthHistoryCheckPoint {
 export type BriefIslandFetchImpl = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
 export type BriefIslandReadStorage = (key: string) => string | null
 
-/* ----------------------------- 偏好与缓存读写 ----------------------------- */
+/* ----------------------------- 基础校验与时间工具 ----------------------------- */
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -221,6 +236,103 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function asPositiveTimestamp(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
 }
+
+function asPositiveInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
+}
+
+function asNonNegativeInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+}
+
+function asNullableString(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  return typeof value === 'string' ? value : null
+}
+
+function isRealDateKey(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!m) return false
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  const dt = new Date(Date.UTC(year, month - 1, day))
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day
+}
+
+function shanghaiDateEndMs(dateKey: string): number | null {
+  if (!isRealDateKey(dateKey)) return null
+  const parsed = Date.parse(`${dateKey}T23:59:59.999+08:00`)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+export function shanghaiDateKey(ts: number = Date.now()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(ts))
+}
+
+export function formatIslandTimestamp(ts: number | null | undefined, now: number = Date.now()): {
+  relative: string | null
+  full: string | null
+} {
+  return {
+    relative: formatFreshness(ts, now),
+    full: formatFullTimestamp(ts),
+  }
+}
+
+export function isHotlistSourceFresh(
+  status: HotlistSourceStatus,
+  fetchedAt: number | null | undefined,
+  now: number = Date.now(),
+): fetchedAt is number {
+  if (status !== 'ok' && status !== 'stale') return false
+  const ts = asPositiveTimestamp(fetchedAt)
+  if (ts === null) return false
+  if (isHotlistCacheExpired(status, ts, now)) return false
+  return now - ts < HOTLIST_CACHE_EXPIRED_MS
+}
+
+export function isDramaPublicExpired(
+  sourceTimestamp: number | null,
+  snapshotDate: string | null,
+  now: number = Date.now(),
+): boolean {
+  if (sourceTimestamp !== null) {
+    return now - sourceTimestamp >= DRAMA_MAX_AGE_MS
+  }
+  if (snapshotDate !== null) {
+    const endMs = shanghaiDateEndMs(snapshotDate)
+    if (endMs !== null) return now - endMs >= DRAMA_MAX_AGE_MS
+  }
+  return false
+}
+
+export function isDramaNonToday(
+  sourceTimestamp: number | null,
+  snapshotDate: string | null,
+  now: number = Date.now(),
+): boolean {
+  const todayKey = shanghaiDateKey(now)
+  if (snapshotDate !== null && snapshotDate !== todayKey) return true
+  if (sourceTimestamp !== null) {
+    if (shanghaiDateKey(sourceTimestamp) !== todayKey) return true
+    if (now - sourceTimestamp >= DRAMA_STALE_MS) return true
+  }
+  return sourceTimestamp === null && snapshotDate === null
+}
+
+function isTimestampNonToday(ts: number | null, now: number): boolean {
+  if (ts === null) return true
+  return shanghaiDateKey(ts) !== shanghaiDateKey(now)
+}
+
+/* ----------------------------- 偏好与缓存深校验读写 ----------------------------- */
 
 export function parseBriefIslandPrefs(raw: string | null | undefined): BriefIslandPrefs {
   if (!raw) {
@@ -261,6 +373,187 @@ export function writeBriefIslandPrefs(prefs: BriefIslandPrefs): void {
   writeRaw(BRIEF_ISLAND_PREFS_KEY, JSON.stringify(prefs))
 }
 
+function isDramaScheduleStatus(
+  value: unknown,
+): value is 'upcoming' | 'delayed' | 'suspected_live' | 'released' {
+  return value === 'upcoming' || value === 'delayed' || value === 'suspected_live' || value === 'released'
+}
+
+function validateHotlistCacheData(raw: Record<string, unknown>): BriefIslandHotlistSection | null {
+  if (!Array.isArray(raw.sources)) return null
+  const sources: BriefIslandHotlistSource[] = []
+  for (const src of raw.sources) {
+    if (!isRecord(src)) continue
+    const id = typeof src.id === 'string' ? src.id.trim() : ''
+    const name = typeof src.name === 'string' ? sanitizeUserCopy(src.name) : ''
+    const homeUrl = typeof src.homeUrl === 'string' ? safeHref(src.homeUrl, '') : ''
+    const status = src.status
+    const fetchedAt = asPositiveTimestamp(src.fetchedAt)
+    if (!id || !name || !homeUrl) continue
+    if (status !== 'ok' && status !== 'stale') continue
+    if (fetchedAt === null) continue
+    if (!Array.isArray(src.items) || src.items.length === 0) continue
+
+    const items: BriefIslandHotlistItem[] = []
+    for (const item of src.items) {
+      if (!isRecord(item)) continue
+      const title = typeof item.title === 'string' ? sanitizeUserCopy(item.title) : ''
+      const url = typeof item.url === 'string' ? safeHref(item.url, '') : ''
+      if (!title || !url) continue
+      const hotValue =
+        typeof item.hotValue === 'number' && Number.isFinite(item.hotValue) && item.hotValue > 0
+          ? item.hotValue
+          : null
+      const hotText = hotValue !== null ? asNullableString(item.hotText) ?? formatHotValue(hotValue) : null
+      const hotLabel = asNullableString(item.hotLabel)
+      items.push({ title, url, hotValue, hotText, hotLabel })
+      if (items.length >= HOTLIST_MAX_ITEMS_PER_SOURCE) break
+    }
+    if (items.length === 0) continue
+    sources.push({ id, name, homeUrl, status, fetchedAt, items })
+    if (sources.length >= HOTLIST_MAX_SOURCES) break
+  }
+  if (sources.length === 0) return null
+  const sourceTimestamp = Math.min(...sources.map((s) => s.fetchedAt))
+  const isStale = sources.some((s) => s.status === 'stale')
+  return { sourceTimestamp, isStale, sources }
+}
+
+function validateDramaCacheData(raw: Record<string, unknown>): BriefIslandDramaSection | null {
+  if (!Array.isArray(raw.items) || !Array.isArray(raw.localDue)) return null
+  const items: BriefIslandDramaItem[] = []
+  for (const item of raw.items) {
+    if (!isRecord(item)) continue
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    const title = typeof item.title === 'string' ? sanitizeUserCopy(item.title) : ''
+    if (!id || !title) continue
+    if (item.url !== null && item.url !== undefined && typeof item.url !== 'string') continue
+    const url = typeof item.url === 'string' ? safeHref(item.url, '') || null : null
+    if (typeof item.url === 'string' && item.url.trim() !== '' && url === null) continue
+    const rawRankLabel = asNullableString(item.rankLabel)
+    const rankLabel = rawRankLabel && VALID_RANK_LABEL_RE.test(rawRankLabel) ? rawRankLabel : null
+    const scheduleStatus = isDramaScheduleStatus(item.scheduleStatus) ? item.scheduleStatus : null
+    if (typeof item.isPeakMetric !== 'boolean') continue
+    items.push({
+      id,
+      title,
+      url,
+      releaseDate: asNullableString(item.releaseDate),
+      scheduleStatus,
+      rankLabel,
+      metricText: asNullableString(item.metricText),
+      isPeakMetric: item.isPeakMetric,
+      platform: asNullableString(item.platform) ? sanitizeUserCopy(item.platform as string) : null,
+    })
+    if (items.length >= DRAMA_MAX_ITEMS) break
+  }
+
+  const localDue: BriefIslandLocalWatchItem[] = []
+  for (const w of raw.localDue) {
+    if (!isRecord(w)) continue
+    const key = typeof w.key === 'string' ? w.key.trim() : ''
+    const title = typeof w.title === 'string' ? sanitizeUserCopy(w.title) : ''
+    const platformTitle = typeof w.platformTitle === 'string' ? sanitizeUserCopy(w.platformTitle) : ''
+    const episode = asNonNegativeInteger(w.episode)
+    if (!key || !title || !platformTitle || episode === null || typeof w.reserved !== 'boolean') continue
+    if (w.playUrl !== null && w.playUrl !== undefined && typeof w.playUrl !== 'string') continue
+    const playUrl = typeof w.playUrl === 'string' ? safeHref(w.playUrl, '') || null : null
+    if (typeof w.playUrl === 'string' && w.playUrl.trim() !== '' && playUrl === null) continue
+    localDue.push({
+      key,
+      title,
+      platformTitle,
+      playUrl,
+      episode,
+      reserved: w.reserved,
+      premiereDate: asNullableString(w.premiereDate),
+    })
+    if (localDue.length >= DRAMA_MAX_ITEMS) break
+  }
+
+  if (items.length === 0 && localDue.length === 0) return null
+  const rawSnapDate = typeof raw.snapshotDate === 'string' ? raw.snapshotDate.trim() : ''
+  const snapshotDate = rawSnapDate && isRealDateKey(rawSnapDate) ? rawSnapDate : null
+  const sourceTimestamp = asPositiveTimestamp(raw.sourceTimestamp)
+  return {
+    sourceTimestamp,
+    snapshotDate,
+    isNonToday: typeof raw.isNonToday === 'boolean' ? raw.isNonToday : undefined,
+    items,
+    localDue,
+  }
+}
+
+function validateFavoritesHealthCacheData(raw: Record<string, unknown>): BriefIslandFavoritesHealthSection | null {
+  if (!Array.isArray(raw.items)) return null
+  const probedCount = asNonNegativeInteger(raw.probedCount)
+  if (probedCount === null) return null
+  const failedCount = raw.failedCount === undefined ? 0 : asNonNegativeInteger(raw.failedCount)
+  if (failedCount === null) return null
+
+  const items: FavoriteHealthChangeItem[] = []
+  for (const item of raw.items) {
+    if (!isRecord(item)) continue
+    const siteId = typeof item.siteId === 'string' ? item.siteId.trim() : ''
+    const title = typeof item.title === 'string' ? sanitizeUserCopy(item.title) : ''
+    const kind = item.kind
+    const checkedAt = asPositiveTimestamp(item.checkedAt)
+    const previousCheckedAt = asPositiveTimestamp(item.previousCheckedAt)
+    if (!siteId || !title) continue
+    if (kind !== 'degraded' && kind !== 'recovered') continue
+    if (checkedAt === null || previousCheckedAt === null) continue
+    items.push({ siteId, title, kind, checkedAt, previousCheckedAt })
+  }
+  if (items.length === 0 || probedCount < items.length) return null
+  const sourceTimestamp = Math.max(...items.map((i) => i.checkedAt))
+  return {
+    sourceTimestamp,
+    items,
+    probedCount,
+    failedCount,
+    isNonToday: typeof raw.isNonToday === 'boolean' ? raw.isNonToday : undefined,
+  }
+}
+
+function validateScenesCacheData(raw: Record<string, unknown>): BriefIslandScenesSection | null {
+  if (typeof raw.dateKey !== 'string' || !isRealDateKey(raw.dateKey)) return null
+  if (typeof raw.isDegraded !== 'boolean') return null
+  if (!Array.isArray(raw.items)) return null
+
+  const items: BriefIslandSceneItem[] = []
+  for (const s of raw.items) {
+    if (!isRecord(s)) continue
+    const id = typeof s.id === 'string' ? s.id.trim() : ''
+    const title = typeof s.title === 'string' ? sanitizeUserCopy(s.title) : ''
+    const siteCount = asPositiveInteger(s.siteCount)
+    const resolvedStepCount = asNonNegativeInteger(s.resolvedStepCount)
+    const stepCount = asNonNegativeInteger(s.stepCount)
+    if (!id || !title || siteCount === null || resolvedStepCount === null || stepCount === null) continue
+    const updatedAt = s.updatedAt === null || s.updatedAt === undefined ? null : asPositiveTimestamp(s.updatedAt)
+    if (s.updatedAt !== null && s.updatedAt !== undefined && updatedAt === null) continue
+    items.push({
+      id,
+      title,
+      description: typeof s.description === 'string' ? sanitizeUserCopy(s.description) : '',
+      siteCount,
+      resolvedStepCount,
+      stepCount,
+      updatedAt,
+    })
+    if (items.length >= SCENES_MAX_ITEMS) break
+  }
+  if (items.length === 0) return null
+  const timestamps = items.map((s) => s.updatedAt).filter((t): t is number => t !== null)
+  const sourceTimestamp = timestamps.length > 0 ? Math.max(...timestamps) : null
+  return {
+    sourceTimestamp,
+    dateKey: raw.dateKey,
+    isDegraded: raw.isDegraded,
+    isNonToday: typeof raw.isNonToday === 'boolean' ? raw.isNonToday : undefined,
+    items,
+  }
+}
+
 export function parseBriefIslandCache(raw: string | null | undefined): BriefIslandCache {
   if (!raw) return {}
   try {
@@ -272,19 +565,18 @@ export function parseBriefIslandCache(raw: string | null | undefined): BriefIsla
       if (!isRecord(entry) || !isRecord(entry.data)) continue
       const cachedAt = asPositiveTimestamp(entry.cachedAt)
       if (cachedAt === null) continue
-      const sourceTimestamp = asPositiveTimestamp(entry.sourceTimestamp)
       if (meta.id === 'hotlist') {
-        out.hotlist = { data: entry.data as unknown as BriefIslandHotlistSection, cachedAt, sourceTimestamp }
+        const data = validateHotlistCacheData(entry.data)
+        if (data) out.hotlist = { data, cachedAt, sourceTimestamp: data.sourceTimestamp }
       } else if (meta.id === 'drama') {
-        out.drama = { data: entry.data as unknown as BriefIslandDramaSection, cachedAt, sourceTimestamp }
+        const data = validateDramaCacheData(entry.data)
+        if (data) out.drama = { data, cachedAt, sourceTimestamp: data.sourceTimestamp }
       } else if (meta.id === 'favorites-health') {
-        out['favorites-health'] = {
-          data: entry.data as unknown as BriefIslandFavoritesHealthSection,
-          cachedAt,
-          sourceTimestamp,
-        }
+        const data = validateFavoritesHealthCacheData(entry.data)
+        if (data) out['favorites-health'] = { data, cachedAt, sourceTimestamp: data.sourceTimestamp }
       } else if (meta.id === 'scenes') {
-        out.scenes = { data: entry.data as unknown as BriefIslandScenesSection, cachedAt, sourceTimestamp }
+        const data = validateScenesCacheData(entry.data)
+        if (data) out.scenes = { data, cachedAt, sourceTimestamp: data.sourceTimestamp }
       }
     }
     return out
@@ -301,23 +593,32 @@ export function writeBriefIslandCache(cache: BriefIslandCache): void {
   writeRaw(BRIEF_ISLAND_CACHE_KEY, JSON.stringify(cache))
 }
 
-export function shanghaiDateKey(ts: number = Date.now()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(ts))
-}
-
-export function formatIslandTimestamp(ts: number | null | undefined, now: number = Date.now()): {
-  relative: string | null
-  full: string | null
-} {
-  return {
-    relative: formatFreshness(ts, now),
-    full: formatFullTimestamp(ts),
+export function sanitizeBriefIslandCacheForPrefs(
+  cache: BriefIslandCache,
+  prefs: BriefIslandPrefs,
+): BriefIslandCache {
+  if (!prefs.enabled) return {}
+  const out: BriefIslandCache = {}
+  if (prefs.enabledDomains.hotlist && cache.hotlist) {
+    out.hotlist = cache.hotlist
   }
+  if (prefs.enabledDomains.drama && cache.drama) {
+    if (prefs.localPersonalization) {
+      out.drama = cache.drama
+    } else if (cache.drama.data.items.length > 0) {
+      out.drama = {
+        ...cache.drama,
+        data: { ...cache.drama.data, localDue: [] },
+      }
+    }
+  }
+  if (prefs.enabledDomains['favorites-health'] && prefs.localPersonalization && cache['favorites-health']) {
+    out['favorites-health'] = cache['favorites-health']
+  }
+  if (prefs.enabledDomains.scenes && cache.scenes) {
+    out.scenes = cache.scenes
+  }
+  return out
 }
 
 /* ----------------------------- 四域纯提取函数 ----------------------------- */
@@ -337,7 +638,7 @@ export function extractHotlistSection(raw: unknown, now: number = Date.now()): B
     if (!Array.isArray(src.items) || src.items.length === 0) continue
 
     const fetchedAt = asPositiveTimestamp(src.fetchedAt)
-    if (isHotlistCacheExpired(status, fetchedAt, now)) continue
+    if (!isHotlistSourceFresh(status, fetchedAt, now)) continue
 
     const items: BriefIslandHotlistItem[] = []
     for (const item of src.items) {
@@ -362,8 +663,7 @@ export function extractHotlistSection(raw: unknown, now: number = Date.now()): B
   // 健康源优先，同态保原顺序
   validSources.sort((a, b) => (a.status === b.status ? 0 : a.status === 'ok' ? -1 : 1))
   const picked = validSources.slice(0, HOTLIST_MAX_SOURCES)
-  const timestamps = picked.map((s) => s.fetchedAt).filter((t): t is number => t !== null)
-  const sourceTimestamp = timestamps.length > 0 ? Math.min(...timestamps) : null
+  const sourceTimestamp = Math.min(...picked.map((s) => s.fetchedAt))
   const isStale = picked.some((s) => s.status === 'stale')
   return { sourceTimestamp, isStale, sources: picked }
 }
@@ -412,12 +712,6 @@ function pickDramaTimestamp(raw: Record<string, unknown>): number | null {
   return null
 }
 
-function isDramaScheduleStatus(
-  value: unknown,
-): value is 'upcoming' | 'delayed' | 'suspected_live' | 'released' {
-  return value === 'upcoming' || value === 'delayed' || value === 'suspected_live' || value === 'released'
-}
-
 export function extractDramaSection(
   raw: unknown,
   localWatchlist: readonly WatchEntry[],
@@ -431,56 +725,67 @@ export function extractDramaSection(
   const items: BriefIslandDramaItem[] = []
 
   if (isRecord(raw) && raw.status === 'ok' && Array.isArray(raw.items) && raw.items.length > 0) {
-    snapshotDate = typeof raw.snapshotDate === 'string' && raw.snapshotDate.trim() ? raw.snapshotDate.trim() : null
+    const rawDate = typeof raw.snapshotDate === 'string' ? raw.snapshotDate.trim() : ''
+    snapshotDate = rawDate && isRealDateKey(rawDate) ? rawDate : null
     sourceTimestamp = pickDramaTimestamp(raw)
 
-    const candidates = raw.items
-      .filter((x): x is UnifiedDrama => isRecord(x) && typeof x.id === 'string' && typeof x.title === 'string')
-      .slice()
-      .sort((a, b) => {
-        const aRank = a.chart?.rank ?? Number.POSITIVE_INFINITY
-        const bRank = b.chart?.rank ?? Number.POSITIVE_INFINITY
-        if (aRank !== bRank) return aRank - bRank
-        const aHasDate = a.schedule?.releaseDate ? 0 : 1
-        const bHasDate = b.schedule?.releaseDate ? 0 : 1
-        return aHasDate - bHasDate
-      })
+    if (!isDramaPublicExpired(sourceTimestamp, snapshotDate, now)) {
+      const candidates = raw.items
+        .filter((x): x is UnifiedDrama => isRecord(x) && typeof x.id === 'string' && typeof x.title === 'string')
+        .slice()
+        .sort((a, b) => {
+          const aRank = asPositiveInteger(a.chart?.rank) ?? Number.POSITIVE_INFINITY
+          const bRank = asPositiveInteger(b.chart?.rank) ?? Number.POSITIVE_INFINITY
+          if (aRank !== bRank) return aRank - bRank
+          const aHasDate = a.schedule?.releaseDate ? 0 : 1
+          const bHasDate = b.schedule?.releaseDate ? 0 : 1
+          return aHasDate - bHasDate
+        })
 
-    for (const d of candidates) {
-      const title = sanitizeUserCopy(d.title)
-      if (!title) continue
-      const url = typeof d.externalUrl === 'string' ? safeHref(d.externalUrl, '') || null : null
-      const metricValue = d.chart?.metricValue
-      const hasMetric = typeof metricValue === 'number' && Number.isFinite(metricValue) && metricValue > 0
-      const rankLabel =
-        d.chart?.metricType === 'heat'
-          ? `热播 #${d.chart.rank}`
-          : d.chart?.metricType === 'search_index'
-            ? `热搜 #${d.chart.rank}`
-            : null
-      const scheduleStatus = isDramaScheduleStatus(d.schedule?.status) ? d.schedule.status : null
-      items.push({
-        id: d.id,
-        title,
-        url,
-        releaseDate: typeof d.schedule?.releaseDate === 'string' ? d.schedule.releaseDate : null,
-        scheduleStatus,
-        rankLabel,
-        metricText: hasMetric ? formatDramaMetricValue(metricValue) : null,
-        isPeakMetric: d.chart?.isPeakMetric === true,
-        platform: Array.isArray(d.platforms) && typeof d.platforms[0] === 'string' ? sanitizeUserCopy(d.platforms[0]) : null,
-      })
-      if (items.length >= DRAMA_MAX_ITEMS) break
+      for (const d of candidates) {
+        const title = sanitizeUserCopy(d.title)
+        if (!title) continue
+        const url = typeof d.externalUrl === 'string' ? safeHref(d.externalUrl, '') || null : null
+        const metricValue = d.chart?.metricValue
+        const hasMetric = typeof metricValue === 'number' && Number.isFinite(metricValue) && metricValue > 0
+        const positiveRank = asPositiveInteger(d.chart?.rank)
+        const rankLabel =
+          positiveRank === null
+            ? null
+            : d.chart?.metricType === 'heat'
+              ? `热播 #${positiveRank}`
+              : d.chart?.metricType === 'search_index'
+                ? `热搜 #${positiveRank}`
+                : null
+        const scheduleStatus = isDramaScheduleStatus(d.schedule?.status) ? d.schedule.status : null
+        items.push({
+          id: d.id,
+          title,
+          url,
+          releaseDate: typeof d.schedule?.releaseDate === 'string' ? d.schedule.releaseDate : null,
+          scheduleStatus,
+          rankLabel,
+          metricText: hasMetric ? formatDramaMetricValue(metricValue) : null,
+          isPeakMetric: d.chart?.isPeakMetric === true,
+          platform: Array.isArray(d.platforms) && typeof d.platforms[0] === 'string' ? sanitizeUserCopy(d.platforms[0]) : null,
+        })
+        if (items.length >= DRAMA_MAX_ITEMS) break
+      }
+    } else {
+      sourceTimestamp = null
+      snapshotDate = null
     }
   }
 
   if (items.length === 0 && localDue.length === 0) return null
-  return { sourceTimestamp, snapshotDate, items, localDue }
+  const isNonToday = items.length > 0 && isDramaNonToday(sourceTimestamp, snapshotDate, now)
+  return { sourceTimestamp, snapshotDate, isNonToday, items, localDue }
 }
 
 export function detectHealthChange(
   favorite: BriefIslandFavoriteLike,
   checks: readonly unknown[],
+  now: number = Date.now(),
 ): FavoriteHealthChangeItem | null {
   const valid: HealthHistoryCheckPoint[] = []
   for (const pt of checks) {
@@ -495,6 +800,7 @@ export function detectHealthChange(
   const prev = valid[valid.length - 2]!
   const latest = valid[valid.length - 1]!
   if (prev.ok === latest.ok) return null
+  if (now - latest.checkedAt >= FAVORITES_HEALTH_MAX_AGE_MS) return null
   return {
     siteId: favorite.siteId,
     title: sanitizeUserCopy(favorite.title || favorite.siteId),
@@ -519,13 +825,10 @@ export function extractScenesSection(raw: unknown, now: number = Date.now()): Br
     if (!isRecord(s)) continue
     const id = typeof s.id === 'string' ? s.id.trim() : ''
     const title = typeof s.title === 'string' ? sanitizeUserCopy(s.title) : ''
-    const siteCount = typeof s.siteCount === 'number' && Number.isFinite(s.siteCount) ? Math.trunc(s.siteCount) : 0
-    if (!id || !title || siteCount <= 0) continue
-    const stepCount = typeof s.stepCount === 'number' && Number.isFinite(s.stepCount) ? Math.trunc(s.stepCount) : 0
-    const resolvedStepCount =
-      typeof s.resolvedStepCount === 'number' && Number.isFinite(s.resolvedStepCount)
-        ? Math.trunc(s.resolvedStepCount)
-        : 0
+    const siteCount = asPositiveInteger(s.siteCount)
+    if (!id || !title || siteCount === null) continue
+    const stepCount = asNonNegativeInteger(s.stepCount) ?? 0
+    const resolvedStepCount = asNonNegativeInteger(s.resolvedStepCount) ?? 0
     valid.push({
       id,
       title,
@@ -551,6 +854,7 @@ export function extractScenesSection(raw: unknown, now: number = Date.now()): Br
     sourceTimestamp,
     dateKey,
     isDegraded: raw.degraded === 'error',
+    isNonToday: isTimestampNonToday(sourceTimestamp, now),
     items: picked,
   }
 }
@@ -562,12 +866,92 @@ export function isBriefIslandCacheEntryUsable(
   entry: BriefIslandCacheEntry<unknown> | null | undefined,
   now: number,
 ): boolean {
-  if (!entry || !entry.cachedAt) return false
+  if (!entry || asPositiveTimestamp(entry.cachedAt) === null) return false
   if (domain === 'hotlist') {
-    const refTs = entry.sourceTimestamp ?? entry.cachedAt
-    return now - refTs < HOTLIST_CACHE_EXPIRED_MS
+    const srcTs = asPositiveTimestamp(entry.sourceTimestamp)
+    return srcTs !== null && now - srcTs < HOTLIST_CACHE_EXPIRED_MS
   }
-  return now - entry.cachedAt < NON_HOTLIST_CACHE_MAX_AGE_MS
+  if (domain === 'scenes') {
+    return now - entry.cachedAt < SCENES_CACHE_MAX_AGE_MS
+  }
+  if (domain === 'favorites-health') {
+    const srcTs = asPositiveTimestamp(entry.sourceTimestamp)
+    return srcTs !== null && now - srcTs < FAVORITES_HEALTH_MAX_AGE_MS
+  }
+  if (now - entry.cachedAt >= NON_HOTLIST_CACHE_MAX_AGE_MS) return false
+  const srcTs = asPositiveTimestamp(entry.sourceTimestamp)
+  if (srcTs !== null && now - srcTs >= DRAMA_MAX_AGE_MS) return false
+  return true
+}
+
+function filterFreshCacheEntry<K extends BriefIslandDomainId>(
+  domain: K,
+  entry: BriefIslandCacheEntry<BriefIslandSectionMap[K]> | null | undefined,
+  prefs: BriefIslandPrefs,
+  now: number,
+): BriefIslandCacheEntry<BriefIslandSectionMap[K]> | null {
+  if (!entry || !prefs.enabled || !prefs.enabledDomains[domain]) return null
+  if (domain === 'favorites-health' && !prefs.localPersonalization) return null
+  if (asPositiveTimestamp(entry.cachedAt) === null) return null
+
+  if (domain === 'hotlist') {
+    if (!isBriefIslandCacheEntryUsable('hotlist', entry, now)) return null
+    const data = entry.data as BriefIslandHotlistSection
+    const freshSources = data.sources.filter((s) => isHotlistSourceFresh(s.status, s.fetchedAt, now))
+    if (freshSources.length === 0) return null
+    const sourceTimestamp = Math.min(...freshSources.map((s) => s.fetchedAt))
+    const nextData: BriefIslandHotlistSection = {
+      sourceTimestamp,
+      isStale: freshSources.some((s) => s.status === 'stale'),
+      sources: freshSources,
+    }
+    return { data: nextData as BriefIslandSectionMap[K], cachedAt: entry.cachedAt, sourceTimestamp }
+  }
+
+  if (domain === 'drama') {
+    if (now - entry.cachedAt >= NON_HOTLIST_CACHE_MAX_AGE_MS) return null
+    const data = entry.data as BriefIslandDramaSection
+    const localDue = prefs.localPersonalization ? data.localDue : []
+    const expiredPublic = isDramaPublicExpired(data.sourceTimestamp, data.snapshotDate, now)
+    const items = expiredPublic ? [] : data.items
+    if (items.length === 0 && localDue.length === 0) return null
+    const sourceTimestamp = items.length > 0 ? data.sourceTimestamp : null
+    const snapshotDate = items.length > 0 ? data.snapshotDate : null
+    const nextData: BriefIslandDramaSection = {
+      sourceTimestamp,
+      snapshotDate,
+      isNonToday: items.length > 0 && isDramaNonToday(sourceTimestamp, snapshotDate, now),
+      items,
+      localDue,
+    }
+    return { data: nextData as BriefIslandSectionMap[K], cachedAt: entry.cachedAt, sourceTimestamp }
+  }
+
+  if (domain === 'favorites-health') {
+    if (!isBriefIslandCacheEntryUsable('favorites-health', entry, now)) return null
+    const data = entry.data as BriefIslandFavoritesHealthSection
+    const freshItems = data.items.filter((i) => now - i.checkedAt < FAVORITES_HEALTH_MAX_AGE_MS)
+    if (freshItems.length === 0) return null
+    const sourceTimestamp = Math.max(...freshItems.map((i) => i.checkedAt))
+    const nextData: BriefIslandFavoritesHealthSection = {
+      ...data,
+      sourceTimestamp,
+      items: freshItems,
+      failedCount: data.failedCount ?? 0,
+      isNonToday: isTimestampNonToday(sourceTimestamp, now),
+    }
+    return { data: nextData as BriefIslandSectionMap[K], cachedAt: entry.cachedAt, sourceTimestamp }
+  }
+
+  // scenes
+  if (!isBriefIslandCacheEntryUsable('scenes', entry, now)) return null
+  const data = entry.data as BriefIslandScenesSection
+  const todayKey = shanghaiDateKey(now)
+  const nextData: BriefIslandScenesSection = {
+    ...data,
+    isNonToday: data.dateKey !== todayKey || isTimestampNonToday(data.sourceTimestamp, now),
+  }
+  return { data: nextData as BriefIslandSectionMap[K], cachedAt: entry.cachedAt, sourceTimestamp: data.sourceTimestamp }
 }
 
 function degradedResultFromCache<T>(
@@ -575,14 +959,22 @@ function degradedResultFromCache<T>(
   previousCache: BriefIslandCacheEntry<T> | null | undefined,
   reason: string,
   now: number,
+  sanitizeCache?: (entry: BriefIslandCacheEntry<T>, nowMs: number) => BriefIslandCacheEntry<T> | null,
 ): BriefIslandDomainResult<T> {
-  if (previousCache && isBriefIslandCacheEntryUsable(domain, previousCache, now)) {
-    return {
-      status: 'stale',
-      data: previousCache.data,
-      cachedAt: previousCache.cachedAt,
-      fromCache: true,
-      degradedReason: reason,
+  if (previousCache) {
+    const usable = sanitizeCache
+      ? sanitizeCache(previousCache, now)
+      : isBriefIslandCacheEntryUsable(domain, previousCache, now)
+        ? previousCache
+        : null
+    if (usable) {
+      return {
+        status: 'stale',
+        data: usable.data,
+        cachedAt: usable.cachedAt,
+        fromCache: true,
+        degradedReason: reason,
+      }
     }
   }
   return {
@@ -604,6 +996,8 @@ export async function fetchBriefIslandDomain<T extends { sourceTimestamp: number
   url,
   previousCache,
   parse,
+  sanitizeCache,
+  degradedMessage,
   fetchImpl = (input, init) => fetch(input, init),
   signal,
   now = Date.now(),
@@ -612,6 +1006,8 @@ export async function fetchBriefIslandDomain<T extends { sourceTimestamp: number
   url: string
   previousCache?: BriefIslandCacheEntry<T> | null
   parse: (raw: unknown, nowMs: number) => T | null
+  sanitizeCache?: (entry: BriefIslandCacheEntry<T>, nowMs: number) => BriefIslandCacheEntry<T> | null
+  degradedMessage?: (data: T) => string | null
   fetchImpl?: BriefIslandFetchImpl
   signal?: AbortSignal
   now?: number
@@ -626,23 +1022,33 @@ export async function fetchBriefIslandDomain<T extends { sourceTimestamp: number
     if (signal?.aborted) {
       return { status: 'aborted', data: null, cachedAt: null, fromCache: false, degradedReason: null }
     }
-    return degradedResultFromCache(domain, previousCache, '源请求失败，已降级显示旧缓存', now)
+    return degradedResultFromCache(domain, previousCache, '源请求失败，已降级显示旧缓存', now, sanitizeCache)
   }
 
   if (!response.ok) {
-    return degradedResultFromCache(domain, previousCache, formatHttpFallbackReason(response.status), now)
+    return degradedResultFromCache(domain, previousCache, formatHttpFallbackReason(response.status), now, sanitizeCache)
   }
 
   let parsedJson: unknown
   try {
     parsedJson = await response.json()
   } catch {
-    return degradedResultFromCache(domain, previousCache, '源响应格式异常，已降级显示旧缓存', now)
+    return degradedResultFromCache(domain, previousCache, '源响应格式异常，已降级显示旧缓存', now, sanitizeCache)
   }
 
   const data = parse(parsedJson, now)
   if (!data) {
     return { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null }
+  }
+  const partialReason = degradedMessage?.(data) ?? null
+  if (partialReason) {
+    return {
+      status: 'stale',
+      data,
+      cachedAt: now,
+      fromCache: false,
+      degradedReason: partialReason,
+    }
   }
   return {
     status: 'ok',
@@ -684,6 +1090,7 @@ async function loadFavoritesHealthDomain({
     return { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null }
   }
 
+  let succeededCount = 0
   let failureCount = 0
   let saw503 = false
   let aborted = false
@@ -702,8 +1109,12 @@ async function loadFavoritesHealthDomain({
           return
         }
         const json: unknown = await res.json()
-        const checks = isRecord(json) && Array.isArray(json.checks) ? json.checks : []
-        const change = detectHealthChange(fav, checks)
+        if (!isRecord(json) || !Array.isArray(json.checks)) {
+          failureCount += 1
+          return
+        }
+        succeededCount += 1
+        const change = detectHealthChange(fav, json.checks, now)
         if (change) changes.push(change)
       } catch {
         if (signal?.aborted) {
@@ -721,13 +1132,26 @@ async function loadFavoritesHealthDomain({
 
   if (changes.length > 0) {
     changes.sort((a, b) => b.checkedAt - a.checkedAt)
+    const sourceTimestamp = changes[0]!.checkedAt
+    const data: BriefIslandFavoritesHealthSection = {
+      sourceTimestamp,
+      items: changes,
+      probedCount: succeededCount,
+      failedCount: failureCount,
+      isNonToday: isTimestampNonToday(sourceTimestamp, now),
+    }
+    if (failureCount > 0) {
+      return {
+        status: 'stale',
+        data,
+        cachedAt: now,
+        fromCache: false,
+        degradedReason: `部分收藏巡检失败（${failureCount}/${candidates.length}），仅展示已成功返回的结果`,
+      }
+    }
     return {
       status: 'ok',
-      data: {
-        sourceTimestamp: changes[0]!.checkedAt,
-        items: changes,
-        probedCount: candidates.length,
-      },
+      data,
       cachedAt: now,
       fromCache: false,
       degradedReason: null,
@@ -740,14 +1164,56 @@ async function loadFavoritesHealthDomain({
       previousCache,
       saw503 ? '源服务暂不可用（503），已降级显示旧缓存' : '巡检历史暂不可用，已降级显示旧缓存',
       now,
+      (entry, ms) => filterFreshCacheEntry('favorites-health', entry, prefs, ms),
     )
   }
 
-  return { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null }
+  return {
+    status: 'empty',
+    data: null,
+    cachedAt: null,
+    fromCache: false,
+    degradedReason:
+      failureCount > 0 ? `部分收藏巡检失败（${failureCount}/${candidates.length}），其余未检测到状态变化` : null,
+  }
 }
 
 function disabledDomainResult<T>(): BriefIslandDomainResult<T> {
   return { status: 'disabled', data: null, cachedAt: null, fromCache: false, degradedReason: null }
+}
+
+export function buildCachedSnapshot(
+  prefs: BriefIslandPrefs,
+  cache: BriefIslandCache,
+  now: number = Date.now(),
+): BriefIslandSnapshot {
+  const fromEntry = <K extends BriefIslandDomainId>(
+    id: K,
+    entry: BriefIslandCacheEntry<BriefIslandSectionMap[K]> | undefined,
+  ): BriefIslandDomainResult<BriefIslandSectionMap[K]> => {
+    if (!prefs.enabled || !prefs.enabledDomains[id]) return disabledDomainResult()
+    if (id === 'favorites-health' && !prefs.localPersonalization) return disabledDomainResult()
+    const fresh = filterFreshCacheEntry(id, entry, prefs, now)
+    if (!fresh) {
+      return { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null }
+    }
+    return {
+      status: 'stale',
+      data: fresh.data,
+      cachedAt: fresh.cachedAt,
+      fromCache: true,
+      degradedReason: '正在核对更新，先展示上次缓存',
+    }
+  }
+  return {
+    updatedAt: now,
+    domains: {
+      hotlist: fromEntry('hotlist', cache.hotlist),
+      drama: fromEntry('drama', cache.drama),
+      'favorites-health': fromEntry('favorites-health', cache['favorites-health']),
+      scenes: fromEntry('scenes', cache.scenes),
+    },
+  }
 }
 
 export async function loadBriefIslandSnapshot({
@@ -772,7 +1238,7 @@ export async function loadBriefIslandSnapshot({
   if (!prefs.enabled) {
     return {
       updatedAt: now,
-      nextCache: cache,
+      nextCache: {},
       domains: {
         hotlist: disabledDomainResult(),
         drama: disabledDomainResult(),
@@ -782,6 +1248,7 @@ export async function loadBriefIslandSnapshot({
     }
   }
 
+  const sanitizedCache = sanitizeBriefIslandCacheForPrefs(cache, prefs)
   const localWatchlist =
     prefs.enabledDomains.drama && prefs.localPersonalization
       ? parseWatchlistRaw(readStorage(WATCHLIST_STORAGE_KEY))
@@ -792,8 +1259,9 @@ export async function loadBriefIslandSnapshot({
       ? fetchBriefIslandDomain({
           domain: 'hotlist',
           url: '/api/hotlist',
-          previousCache: cache.hotlist,
+          previousCache: sanitizedCache.hotlist,
           parse: extractHotlistSection,
+          sanitizeCache: (entry, ms) => filterFreshCacheEntry('hotlist', entry, prefs, ms),
           fetchImpl,
           signal,
           now,
@@ -803,9 +1271,10 @@ export async function loadBriefIslandSnapshot({
       ? fetchBriefIslandDomain({
           domain: 'drama',
           url: '/api/hub/drama/unified',
-          previousCache: cache.drama,
+          previousCache: sanitizedCache.drama,
           parse: (raw, ms) =>
             extractDramaSection(raw, localWatchlist, { localPersonalization: prefs.localPersonalization }, ms),
+          sanitizeCache: (entry, ms) => filterFreshCacheEntry('drama', entry, prefs, ms),
           fetchImpl,
           signal,
           now,
@@ -813,7 +1282,7 @@ export async function loadBriefIslandSnapshot({
       : Promise.resolve(disabledDomainResult<BriefIslandDramaSection>()),
     loadFavoritesHealthDomain({
       prefs,
-      previousCache: cache['favorites-health'],
+      previousCache: sanitizedCache['favorites-health'],
       fetchImpl,
       readStorage,
       signal,
@@ -823,8 +1292,10 @@ export async function loadBriefIslandSnapshot({
       ? fetchBriefIslandDomain({
           domain: 'scenes',
           url: '/api/hub/scenes',
-          previousCache: cache.scenes,
+          previousCache: sanitizedCache.scenes,
           parse: extractScenesSection,
+          sanitizeCache: (entry, ms) => filterFreshCacheEntry('scenes', entry, prefs, ms),
+          degradedMessage: (data) => (data.isDegraded ? '部分检索降级，仅展示已召回站点' : null),
           fetchImpl,
           signal,
           now,
@@ -832,7 +1303,7 @@ export async function loadBriefIslandSnapshot({
       : Promise.resolve(disabledDomainResult<BriefIslandScenesSection>()),
   ])
 
-  const nextCache: BriefIslandCache = { ...cache }
+  const nextCache: BriefIslandCache = { ...sanitizedCache }
   if (hotlist.status === 'ok' && hotlist.data && hotlist.cachedAt) {
     nextCache.hotlist = {
       data: hotlist.data,
@@ -864,7 +1335,7 @@ export async function loadBriefIslandSnapshot({
 
   return {
     updatedAt: now,
-    nextCache,
+    nextCache: sanitizeBriefIslandCacheForPrefs(nextCache, prefs),
     domains: {
       hotlist,
       drama,
@@ -888,14 +1359,34 @@ export function buildBriefIslandVisibleDomains(
   })
 }
 
+export function areAllBriefIslandDomainsDisabled(prefs: BriefIslandPrefs): boolean {
+  return BRIEF_ISLAND_DOMAINS.every(
+    (meta) => !prefs.enabledDomains[meta.id] || (meta.id === 'favorites-health' && !prefs.localPersonalization),
+  )
+}
+
+export function resolveBriefIslandEmptyMessage(
+  prefs: BriefIslandPrefs,
+  snapshot: BriefIslandSnapshot | null,
+): string {
+  if (areAllBriefIslandDomainsDisabled(prefs)) {
+    return '今日简报板块已全部关闭，可重新选域或关闭此入口'
+  }
+  if (snapshot) {
+    const anyUnavailable = BRIEF_ISLAND_DOMAINS.some((meta) => snapshot.domains[meta.id].status === 'unavailable')
+    if (anyUnavailable) return '今日简报暂不可用（无可用缓存），可随时关闭'
+    const anyDegraded = BRIEF_ISLAND_DOMAINS.some((meta) => Boolean(snapshot.domains[meta.id].degradedReason))
+    if (anyDegraded) return '部分源巡检失败且暂无可展示变化，可随时关闭'
+  }
+  return '今日简报暂无可展示内容，可随时关闭'
+}
+
 export function stripLocalPersonalizationFromSnapshot(
   snapshot: BriefIslandSnapshot | null,
 ): BriefIslandSnapshot | null {
   if (!snapshot) return null
   const dramaRes = snapshot.domains.drama
-  const strippedDramaData = dramaRes.data
-    ? { ...dramaRes.data, localDue: [] }
-    : null
+  const strippedDramaData = dramaRes.data ? { ...dramaRes.data, localDue: [] } : null
   const nextDrama: BriefIslandDomainResult<BriefIslandDramaSection> =
     strippedDramaData && strippedDramaData.items.length === 0
       ? { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null }

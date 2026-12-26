@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import * as briefIslandLib from '@/lib/brief-island'
 import {
   BRIEF_ISLAND_CACHE_KEY,
   BRIEF_ISLAND_DEFAULT_PREFS,
@@ -34,8 +35,10 @@ import {
   parseBriefIslandPrefs,
   type BriefIslandCache,
   type BriefIslandPrefs,
+  type BriefIslandSnapshot,
 } from '@/lib/brief-island'
 import { HOTLIST_CACHE_EXPIRED_MS } from '@/lib/relative-time'
+import * as briefIslandUi from '@/components/brief-island'
 import { BriefIsland } from '@/components/brief-island'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -506,7 +509,8 @@ describe('A5 活信息岛：懒加载接入、复用与红线守卫', () => {
     expect(ui).not.toMatch(/\b(?:bg|text|border|ring)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}/)
     expect(ui).not.toMatch(/: any\b|as any\b/)
     expect(ui).toContain('min-h-11')
-    expect(ui).toContain('isBriefIslandCacheEntryUsable')
+    expect(ui).toContain('buildCachedSnapshot')
+    expect(overlayFile('src/lib/brief-island.ts')).toContain('isBriefIslandCacheEntryUsable')
     expect(ui).toContain('sourceStale')
     if (ui.includes('<img')) {
       expect(ui).toContain('rounded-none')
@@ -525,5 +529,593 @@ describe('A5 活信息岛：懒加载接入、复用与红线守卫', () => {
       expect(src, `${route} 旧缓存应透传缓存时间`).toContain('x-feed-cached-at')
       expect(src, `${route} 无快照才 503`).toContain('status: 503')
     }
+  })
+})
+
+describe('A5 返修守卫：1) 个性化关剥离本地数据与关后清缓存', () => {
+  const sampleCacheWithLocal = (): BriefIslandCache => ({
+    hotlist: {
+      cachedAt: FIXED_NOW - 10 * 60_000,
+      sourceTimestamp: FIXED_NOW - 15 * 60_000,
+      data: {
+        sourceTimestamp: FIXED_NOW - 15 * 60_000,
+        isStale: false,
+        sources: [
+          {
+            id: 'zhihu',
+            name: '知乎',
+            homeUrl: 'https://www.zhihu.com/hot',
+            status: 'ok',
+            fetchedAt: FIXED_NOW - 15 * 60_000,
+            items: [{ title: '热榜', url: 'https://www.zhihu.com/question/1', hotValue: null, hotText: null, hotLabel: null }],
+          },
+        ],
+      },
+    },
+    drama: {
+      cachedAt: FIXED_NOW - 10 * 60_000,
+      sourceTimestamp: FIXED_NOW - 15 * 60_000,
+      data: {
+        sourceTimestamp: FIXED_NOW - 15 * 60_000,
+        snapshotDate: '2026-12-26',
+        items: [
+          {
+            id: 'dr_1',
+            title: '公开榜单剧',
+            url: 'https://example.com/drama/1',
+            releaseDate: '2026-12-26',
+            scheduleStatus: 'upcoming',
+            rankLabel: '热播 #1',
+            metricText: null,
+            isPeakMetric: false,
+            platform: '红果',
+          },
+        ],
+        localDue: [
+          {
+            key: 'plat::私密本地追剧',
+            title: '私密本地追剧',
+            platformTitle: '某平台',
+            playUrl: 'https://example.com/watch/1',
+            episode: 2,
+            reserved: false,
+            premiereDate: null,
+          },
+        ],
+      },
+    },
+    'favorites-health': {
+      cachedAt: FIXED_NOW - 10 * 60_000,
+      sourceTimestamp: FIXED_NOW - 15 * 60_000,
+      data: {
+        sourceTimestamp: FIXED_NOW - 15 * 60_000,
+        probedCount: 1,
+        items: [
+          {
+            siteId: 'nav-fav-1',
+            title: '私密收藏站',
+            kind: 'degraded',
+            checkedAt: FIXED_NOW - 15 * 60_000,
+            previousCheckedAt: FIXED_NOW - 60 * 60_000,
+          },
+        ],
+      },
+    },
+    scenes: {
+      cachedAt: FIXED_NOW - 10 * 60_000,
+      sourceTimestamp: FIXED_NOW - 15 * 60_000,
+      data: {
+        sourceTimestamp: FIXED_NOW - 15 * 60_000,
+        dateKey: '2026-12-26',
+        isDegraded: false,
+        items: [
+          { id: 's1', title: '场景一', description: '说明', siteCount: 3, resolvedStepCount: 2, stepCount: 2, updatedAt: FIXED_NOW - 15 * 60_000 },
+        ],
+      },
+    },
+  })
+
+  it('buildCachedSnapshot 在个性化关时剥离 drama.localDue 并门控 favorites-health；仅含 localDue 时整域置空', () => {
+    const fn = (briefIslandLib as Record<string, unknown>).buildCachedSnapshot as
+      | ((prefs: BriefIslandPrefs, cache: BriefIslandCache, now: number) => BriefIslandSnapshot)
+      | undefined
+    expect(typeof fn, '应从 lib/brief-island 导出 buildCachedSnapshot 以便单测直验').toBe('function')
+    const prefs: BriefIslandPrefs = { ...BRIEF_ISLAND_DEFAULT_PREFS, localPersonalization: false }
+    const snap = fn!(prefs, sampleCacheWithLocal(), FIXED_NOW)
+    expect(snap.domains['favorites-health'].status).toBe('disabled')
+    expect(snap.domains['favorites-health'].data).toBeNull()
+    expect(snap.domains.drama.data?.localDue).toEqual([])
+    expect(JSON.stringify(snap)).not.toContain('私密本地追剧')
+    expect(JSON.stringify(snap)).not.toContain('私密收藏站')
+
+    const localOnlyCache = sampleCacheWithLocal()
+    localOnlyCache.drama!.data.items = []
+    const snapLocalOnly = fn!(prefs, localOnlyCache, FIXED_NOW)
+    expect(snapLocalOnly.domains.drama.status).toBe('empty')
+    expect(snapLocalOnly.domains.drama.data).toBeNull()
+  })
+
+  it('503 回落路径在个性化关时剥离 drama.localDue、门控 favorites-health，且 nextCache 清除本地与已关域缓存', async () => {
+    const prefs: BriefIslandPrefs = {
+      enabled: true,
+      expanded: true,
+      localPersonalization: false,
+      enabledDomains: {
+        hotlist: false,
+        drama: true,
+        'favorites-health': true,
+        scenes: true,
+      },
+    }
+    const res = await loadBriefIslandSnapshot({
+      prefs,
+      cache: sampleCacheWithLocal(),
+      fetchImpl: () => Promise.resolve(makeResponse({ error: 'down' }, 503)),
+      readStorage: () => {
+        throw new Error('个性化关时不应读取本地存储')
+      },
+      now: FIXED_NOW,
+    })
+    expect(res.domains.drama.status).toBe('stale')
+    expect(res.domains.drama.data?.localDue).toEqual([])
+    expect(res.domains['favorites-health'].status).toBe('disabled')
+    expect(res.domains['favorites-health'].data).toBeNull()
+    expect(res.nextCache.hotlist).toBeUndefined()
+    expect(res.nextCache['favorites-health']).toBeUndefined()
+    expect(res.nextCache.drama?.data.localDue).toEqual([])
+    expect(JSON.stringify(res)).not.toContain('私密本地追剧')
+    expect(JSON.stringify(res)).not.toContain('私密收藏站')
+  })
+
+  it('sanitizeBriefIslandCacheForPrefs 在总开关关时清空全部缓存，关单域/关个性化时清除对应缓存', () => {
+    const fn = (briefIslandLib as Record<string, unknown>).sanitizeBriefIslandCacheForPrefs as
+      | ((cache: BriefIslandCache, prefs: BriefIslandPrefs) => BriefIslandCache)
+      | undefined
+    expect(typeof fn, '应导出 sanitizeBriefIslandCacheForPrefs').toBe('function')
+    expect(fn!(sampleCacheWithLocal(), { ...BRIEF_ISLAND_DEFAULT_PREFS, enabled: false })).toEqual({})
+
+    const domainOff = fn!(sampleCacheWithLocal(), {
+      ...BRIEF_ISLAND_DEFAULT_PREFS,
+      enabledDomains: { ...BRIEF_ISLAND_DEFAULT_PREFS.enabledDomains, hotlist: false, scenes: false },
+    })
+    expect(domainOff.hotlist).toBeUndefined()
+    expect(domainOff.scenes).toBeUndefined()
+    expect(domainOff.drama).toBeDefined()
+
+    const localOnly = sampleCacheWithLocal()
+    localOnly.drama!.data.items = []
+    const localOff = fn!(localOnly, { ...BRIEF_ISLAND_DEFAULT_PREFS, localPersonalization: false })
+    expect(localOff['favorites-health']).toBeUndefined()
+    expect(localOff.drama).toBeUndefined()
+    expect(JSON.stringify(localOff)).not.toContain('私密本地追剧')
+    expect(JSON.stringify(localOff)).not.toContain('私密收藏站')
+
+    const ui = overlayFile('src/components/brief-island.tsx')
+    expect(ui).toContain('sanitizeBriefIslandCacheForPrefs')
+  })
+})
+
+describe('A5 返修守卫：2) 四域皆空保留最小关闭入口且关后零请求', () => {
+  it('BriefIslandView 在四域皆空时渲染最小入口（含关闭与选域按钮），不返 null 也不造假卡片', async () => {
+    const View = (briefIslandUi as Record<string, unknown>).BriefIslandView as
+      | React.ComponentType<Record<string, unknown>>
+      | undefined
+    expect(typeof View, '应导出 BriefIslandView 以便断言空态最小入口 DOM').toBe('function')
+
+    const emptySnap = await loadBriefIslandSnapshot({
+      prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+      cache: {},
+      fetchImpl: () => Promise.resolve(makeResponse({ ok: true, sources: [], scenes: [], status: 'empty', items: [], checks: [] })),
+      readStorage: () => null,
+      now: FIXED_NOW,
+    })
+    expect(buildBriefIslandVisibleDomains(BRIEF_ISLAND_DEFAULT_PREFS, emptySnap)).toEqual([])
+
+    const html = renderToString(
+      createElement(View!, {
+        prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+        snapshot: emptySnap,
+        showDomainPicker: false,
+        nowMs: FIXED_NOW,
+        onUpdatePrefs: () => {},
+        onToggleDomainPicker: () => {},
+        onToggleDomain: () => {},
+      }),
+    )
+    expect(html).toContain('data-testid="brief-island-empty"')
+    expect(html).toContain('data-testid="brief-island-close"')
+    expect(html).toContain('data-testid="brief-island-domain-toggle"')
+    expect(html).not.toContain('data-testid="brief-island-domain-hotlist"')
+  })
+})
+
+describe('A5 返修守卫：3) 新鲜度门控与场景轮换口径', () => {
+  it('hotlist 源 fetchedAt 为 null 或 ≥48h（含 status=ok）一律不显示，缓存同理', () => {
+    const freshAt = FIXED_NOW - 30 * 60_000
+    const expiredAt = FIXED_NOW - HOTLIST_CACHE_EXPIRED_MS - 1000
+    const extracted = extractHotlistSection(
+      {
+        ok: true,
+        sources: [
+          {
+            id: 'null-ts',
+            name: '无时间源',
+            homeUrl: 'https://a.example',
+            status: 'ok',
+            fetchedAt: null,
+            items: [{ title: '无时间条目', url: 'https://a.example/1', hotValue: null }],
+          },
+          {
+            id: 'ok-expired',
+            name: '超期ok源',
+            homeUrl: 'https://b.example',
+            status: 'ok',
+            fetchedAt: expiredAt,
+            items: [{ title: '超期ok条目', url: 'https://b.example/1', hotValue: null }],
+          },
+          {
+            id: 'stale-null',
+            name: '无时间stale源',
+            homeUrl: 'https://c.example',
+            status: 'stale',
+            fetchedAt: null,
+            items: [{ title: '无时间stale条目', url: 'https://c.example/1', hotValue: null }],
+          },
+          {
+            id: 'fresh-ok',
+            name: '新鲜源',
+            homeUrl: 'https://d.example',
+            status: 'ok',
+            fetchedAt: freshAt,
+            items: [{ title: '新鲜条目', url: 'https://d.example/1', hotValue: null }],
+          },
+        ],
+      },
+      FIXED_NOW,
+    )
+    expect(extracted?.sources.map((s) => s.id)).toEqual(['fresh-ok'])
+
+    const onlyNull = extractHotlistSection(
+      {
+        ok: true,
+        sources: [
+          {
+            id: 'null-ts',
+            name: '无时间源',
+            homeUrl: 'https://a.example',
+            status: 'ok',
+            fetchedAt: null,
+            items: [{ title: '无时间条目', url: 'https://a.example/1', hotValue: null }],
+          },
+        ],
+      },
+      FIXED_NOW,
+    )
+    expect(onlyNull).toBeNull()
+
+    const cachedNullTs = parseBriefIslandCache(
+      JSON.stringify({
+        hotlist: {
+          cachedAt: FIXED_NOW - 1000,
+          sourceTimestamp: null,
+          data: {
+            sourceTimestamp: null,
+            isStale: false,
+            sources: [
+              {
+                id: 'bad',
+                name: '无时间缓存源',
+                homeUrl: 'https://a.example',
+                status: 'ok',
+                fetchedAt: null,
+                items: [{ title: '条目', url: 'https://a.example/1', hotValue: null, hotText: null, hotLabel: null }],
+              },
+            ],
+          },
+        },
+      }),
+    )
+    expect(cachedNullTs.hotlist).toBeUndefined()
+  })
+
+  it('drama 超 7 天源年龄上限剥离公开榜单条目；1~6 天前非今日快照标 isNonToday=true', () => {
+    const tenDaysAgo = FIXED_NOW - 10 * 24 * 60 * 60_000
+    const ancient = extractDramaSection(
+      {
+        status: 'ok',
+        snapshotDate: '2026-12-16',
+        rankingsFetchedAt: tenDaysAgo,
+        items: [{ id: 'dr_old', title: '十天前老剧', platforms: ['红果'], chart: { rank: 1, metricType: 'heat', metricValue: 1000 } }],
+      },
+      [],
+      { localPersonalization: false },
+      FIXED_NOW,
+    )
+    expect(ancient).toBeNull()
+
+    const baselineOld = extractDramaSection(
+      {
+        status: 'ok',
+        snapshotDate: '2026-11-30',
+        items: [{ id: 'dr_base', title: '基线老剧', platforms: ['红果'], chart: { rank: 1, metricType: 'heat', metricValue: 1000 } }],
+      },
+      [],
+      { localPersonalization: false },
+      FIXED_NOW,
+    )
+    expect(baselineOld).toBeNull()
+
+    const twoDaysAgo = FIXED_NOW - 2 * 24 * 60 * 60_000
+    const nonToday = extractDramaSection(
+      {
+        status: 'ok',
+        snapshotDate: '2026-12-24',
+        rankingsFetchedAt: twoDaysAgo,
+        items: [{ id: 'dr_2d', title: '前天剧', platforms: ['红果'], chart: { rank: 1, metricType: 'heat', metricValue: 1000 } }],
+      },
+      [],
+      { localPersonalization: false },
+      FIXED_NOW,
+    )
+    expect(nonToday).not.toBeNull()
+    expect((nonToday as { isNonToday?: boolean }).isNonToday).toBe(true)
+  })
+
+  it('favorites-health 超 7 天状态跳变不显示；scenes 徽标即使有 updatedAt 也显轮换口径与非今日标注', () => {
+    const fav = { siteId: 'nav-old', title: '旧收藏', href: 'https://old.example', createdAt: 1 }
+    const expiredChange = detectHealthChange(
+      fav,
+      [
+        { ok: true, checkedAt: FIXED_NOW - 10 * 24 * 60 * 60_000 },
+        { ok: false, checkedAt: FIXED_NOW - 8 * 24 * 60 * 60_000 },
+      ],
+      FIXED_NOW,
+    )
+    expect(expiredChange).toBeNull()
+
+    const View = (briefIslandUi as Record<string, unknown>).BriefIslandView as
+      | React.ComponentType<Record<string, unknown>>
+      | undefined
+    expect(typeof View).toBe('function')
+    const oldSceneTs = FIXED_NOW - 5 * 24 * 60 * 60_000
+    const html = renderToString(
+      createElement(View!, {
+        prefs: BRIEF_ISLAND_DEFAULT_PREFS,
+        snapshot: {
+          updatedAt: FIXED_NOW,
+          domains: {
+            hotlist: { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null },
+            drama: { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null },
+            'favorites-health': { status: 'empty', data: null, cachedAt: null, fromCache: false, degradedReason: null },
+            scenes: {
+              status: 'ok',
+              cachedAt: FIXED_NOW,
+              fromCache: false,
+              degradedReason: null,
+              data: {
+                sourceTimestamp: oldSceneTs,
+                dateKey: '2026-12-26',
+                isDegraded: false,
+                items: [{ id: 's1', title: '场景一', description: '说明', siteCount: 3, resolvedStepCount: 2, stepCount: 2, updatedAt: oldSceneTs }],
+              },
+            },
+          },
+        },
+        showDomainPicker: false,
+        nowMs: FIXED_NOW,
+        onUpdatePrefs: () => {},
+        onToggleDomainPicker: () => {},
+        onToggleDomain: () => {},
+      }),
+    )
+    expect(html).toContain('按 2026-12-26 轮换')
+    expect(html).toContain('非今日')
+  })
+})
+
+describe('A5 返修守卫：4) 部分失败标降级、probedCount 实数、缓存深校验、rank 正数校验', () => {
+  it('收藏巡检部分失败时标降级（不覆写好缓存），probedCount 仅计成功返回数且含 failedCount', async () => {
+    const favs = [
+      { siteId: 'nav-ok-change', title: '变化站', href: 'https://a.example', createdAt: 10 },
+      { siteId: 'nav-fail-1', title: '失败站1', href: 'https://b.example', createdAt: 9 },
+      { siteId: 'nav-fail-2', title: '失败站2', href: 'https://c.example', createdAt: 8 },
+    ]
+    const prevFavCache = {
+      cachedAt: FIXED_NOW - 30 * 60_000,
+      sourceTimestamp: FIXED_NOW - 30 * 60_000,
+      data: {
+        sourceTimestamp: FIXED_NOW - 30 * 60_000,
+        probedCount: 3,
+        failedCount: 0,
+        items: [
+          {
+            siteId: 'nav-prev',
+            title: '旧健康缓存站',
+            kind: 'recovered' as const,
+            checkedAt: FIXED_NOW - 30 * 60_000,
+            previousCheckedAt: FIXED_NOW - 60 * 60_000,
+          },
+        ],
+      },
+    }
+    const res = await loadBriefIslandSnapshot({
+      prefs: {
+        ...BRIEF_ISLAND_DEFAULT_PREFS,
+        enabledDomains: { hotlist: false, drama: false, 'favorites-health': true, scenes: false },
+      },
+      cache: { 'favorites-health': prevFavCache },
+      readStorage: (key) => (key === 'navhub.favorites.v1' ? JSON.stringify(favs) : null),
+      fetchImpl: (url) => {
+        if (url.includes('nav-ok-change')) {
+          return Promise.resolve(
+            makeResponse({
+              checks: [
+                { ok: true, checkedAt: FIXED_NOW - 3600_000 },
+                { ok: false, checkedAt: FIXED_NOW - 60_000 },
+              ],
+            }),
+          )
+        }
+        return Promise.resolve(makeResponse({ error: 'down' }, 503))
+      },
+      now: FIXED_NOW,
+    })
+    const favRes = res.domains['favorites-health']
+    expect(favRes.status).toBe('stale')
+    expect(favRes.fromCache).toBe(false)
+    expect(favRes.degradedReason).toBeTruthy()
+    expect(favRes.data?.probedCount).toBe(1)
+    expect((favRes.data as { failedCount?: number } | null)?.failedCount).toBe(2)
+    // 部分失败不得覆写此前完整缓存
+    expect(res.nextCache['favorites-health']).toEqual(prevFavCache)
+  })
+
+  it('scenes degraded=error 时结果标 stale + degradedReason 且不覆写此前健康缓存', async () => {
+    const prevScenesCache = {
+      cachedAt: FIXED_NOW - 20 * 60_000,
+      sourceTimestamp: FIXED_NOW - 20 * 60_000,
+      data: {
+        sourceTimestamp: FIXED_NOW - 20 * 60_000,
+        dateKey: '2026-12-26',
+        isDegraded: false,
+        items: [{ id: 'healthy', title: '健康场景', description: '', siteCount: 2, resolvedStepCount: 1, stepCount: 1, updatedAt: FIXED_NOW - 20 * 60_000 }],
+      },
+    }
+    const res = await loadBriefIslandSnapshot({
+      prefs: {
+        ...BRIEF_ISLAND_DEFAULT_PREFS,
+        enabledDomains: { hotlist: false, drama: false, 'favorites-health': false, scenes: true },
+      },
+      cache: { scenes: prevScenesCache },
+      fetchImpl: () =>
+        Promise.resolve(
+          makeResponse({
+            ok: true,
+            degraded: 'error',
+            scenes: [{ id: 'partial', title: '部分场景', description: '', siteCount: 1, stepCount: 2, resolvedStepCount: 1, updatedAt: FIXED_NOW }],
+          }),
+        ),
+      now: FIXED_NOW,
+    })
+    expect(res.domains.scenes.status).toBe('stale')
+    expect(res.domains.scenes.fromCache).toBe(false)
+    expect(res.domains.scenes.degradedReason).toBeTruthy()
+    expect(res.nextCache.scenes).toEqual(prevScenesCache)
+  })
+
+  it('parseBriefIslandCache 严格深校验各域结构，拒绝脏形状、负数计数、javascript: URL 与伪造时间戳', () => {
+    const dirty = JSON.stringify({
+      hotlist: { cachedAt: FIXED_NOW, sourceTimestamp: FIXED_NOW, data: { sources: 'not-an-array' } },
+      drama: { cachedAt: FIXED_NOW, sourceTimestamp: FIXED_NOW, data: { items: [{ id: 'x', title: 'x', rankLabel: '热播 #0' }], localDue: 'bad' } },
+      'favorites-health': { cachedAt: FIXED_NOW, sourceTimestamp: FIXED_NOW, data: { probedCount: -1, items: [{ siteId: 's', title: 't', kind: 'degraded', checkedAt: FIXED_NOW, previousCheckedAt: FIXED_NOW - 1000 }] } },
+      scenes: { cachedAt: FIXED_NOW, sourceTimestamp: FIXED_NOW, data: { dateKey: 'bad-date', isDegraded: false, items: [{ id: 's', title: 't', siteCount: 0, resolvedStepCount: 0, stepCount: 0, updatedAt: null }] } },
+    })
+    expect(parseBriefIslandCache(dirty)).toEqual({})
+
+    const xssCache = JSON.stringify({
+      hotlist: {
+        cachedAt: FIXED_NOW,
+        sourceTimestamp: FIXED_NOW,
+        data: {
+          sourceTimestamp: FIXED_NOW,
+          isStale: false,
+          sources: [
+            {
+              id: 's1',
+              name: '测试源',
+              homeUrl: 'https://ok.example',
+              status: 'ok',
+              fetchedAt: FIXED_NOW - 1000,
+              items: [{ title: '危险', url: 'javascript:alert(1)', hotValue: null, hotText: null, hotLabel: null }],
+            },
+          ],
+        },
+      },
+    })
+    expect(parseBriefIslandCache(xssCache)).toEqual({})
+  })
+
+  it('drama rank 正数校验：0 / -1 / NaN / 字符串不排到 #1 前，也不生成热播 #0 等脏标签', () => {
+    const section = extractDramaSection(
+      {
+        status: 'ok',
+        snapshotDate: '2026-12-26',
+        rankingsFetchedAt: FIXED_NOW - 60_000,
+        items: [
+          { id: 'zero', title: '零排名剧', platforms: ['红果'], chart: { rank: 0, metricType: 'heat', metricValue: 100 } },
+          { id: 'neg', title: '负排名剧', platforms: ['红果'], chart: { rank: -2, metricType: 'search_index', metricValue: 200 } },
+          { id: 'nan', title: 'NaN排名剧', platforms: ['红果'], chart: { rank: Number.NaN, metricType: 'heat', metricValue: 300 } },
+          { id: 'one', title: '真实第一名', platforms: ['红果'], chart: { rank: 1, metricType: 'heat', metricValue: 400 } },
+        ],
+      },
+      [],
+      { localPersonalization: false },
+      FIXED_NOW,
+    )
+    expect(section).not.toBeNull()
+    expect(section!.items[0]!.id).toBe('one')
+    expect(section!.items[0]!.rankLabel).toBe('热播 #1')
+    for (const id of ['zero', 'neg', 'nan']) {
+      expect(section!.items.find((x) => x.id === id)?.rankLabel).toBeNull()
+    }
+  })
+
+  it('伪造外层 sourceTimestamp 与 health-history 脏 JSON 均被严格拦下', async () => {
+    const expiredAt = FIXED_NOW - HOTLIST_CACHE_EXPIRED_MS - 60_000
+    const parsed = parseBriefIslandCache(
+      JSON.stringify({
+        hotlist: {
+          cachedAt: FIXED_NOW,
+          sourceTimestamp: FIXED_NOW,
+          data: {
+            sourceTimestamp: FIXED_NOW,
+            isStale: false,
+            sources: [
+              {
+                id: 'forged',
+                name: '伪造时间源',
+                homeUrl: 'https://ok.example',
+                status: 'ok',
+                fetchedAt: expiredAt,
+                items: [{ title: '旧闻', url: 'https://ok.example/1', hotValue: null, hotText: null, hotLabel: null }],
+              },
+            ],
+          },
+        },
+      }),
+    )
+    expect(parsed.hotlist?.sourceTimestamp).toBe(expiredAt)
+    const snap = briefIslandLib.buildCachedSnapshot(BRIEF_ISLAND_DEFAULT_PREFS, parsed, FIXED_NOW)
+    expect(snap.domains.hotlist.data).toBeNull()
+
+    const favs = [
+      { siteId: 'nav-ok', title: '变化站', href: 'https://a.example', createdAt: 10 },
+      { siteId: 'nav-bad-json', title: '脏响应站', href: 'https://b.example', createdAt: 9 },
+    ]
+    const res = await loadBriefIslandSnapshot({
+      prefs: {
+        ...BRIEF_ISLAND_DEFAULT_PREFS,
+        enabledDomains: { hotlist: false, drama: false, 'favorites-health': true, scenes: false },
+      },
+      cache: {},
+      readStorage: (key) => (key === 'navhub.favorites.v1' ? JSON.stringify(favs) : null),
+      fetchImpl: (url) => {
+        if (url.includes('nav-ok')) {
+          return Promise.resolve(
+            makeResponse({
+              checks: [
+                { ok: true, checkedAt: FIXED_NOW - 3600_000 },
+                { ok: false, checkedAt: FIXED_NOW - 60_000 },
+              ],
+            }),
+          )
+        }
+        return Promise.resolve(makeResponse({ notChecks: true }, 200))
+      },
+      now: FIXED_NOW,
+    })
+    expect(res.domains['favorites-health'].status).toBe('stale')
+    expect(res.domains['favorites-health'].data?.probedCount).toBe(1)
+    expect(res.domains['favorites-health'].data?.failedCount).toBe(1)
   })
 })

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-26T08:13:57.146Z（--check 比对时忽略本行）
+> 生成时间：2026-12-26T08:45:11.746Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 671 | 668 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9871 | 3309 | 6562 |
+| `apps/web-overlay` | 9873 | 3311 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 281 | 281 | 0 |
 | `scripts` | 425 | 425 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12684** | **6016** | **6667** |
+| **合计** | **12686** | **6018** | **6667** |
 
 ## `根级文件`
 
@@ -2033,7 +2033,7 @@
 | `apps/web-overlay/src/app/favorites/starred-plugins-section.tsx` | 192 |
 | `apps/web-overlay/src/app/favorites/trash/layout.tsx` | 31 |
 | `apps/web-overlay/src/app/favorites/trash/page.tsx` | 594 |
-| `apps/web-overlay/src/app/feed.xml/route.ts` | 120 |
+| `apps/web-overlay/src/app/feed.xml/route.ts` | 164 |
 | `apps/web-overlay/src/app/global-error.tsx` | 173 |
 | `apps/web-overlay/src/app/graph/error.tsx` | 18 |
 | `apps/web-overlay/src/app/graph/loading.tsx` | 9 |
@@ -2159,7 +2159,7 @@
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
 | `apps/web-overlay/src/app/sites/page.tsx` | 70 |
-| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 363 |
+| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 365 |
 | `apps/web-overlay/src/app/submit/error.tsx` | 17 |
 | `apps/web-overlay/src/app/submit/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/submit/page.tsx` | 148 |
@@ -2173,7 +2173,7 @@
 | `apps/web-overlay/src/app/terms/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/terms/page.tsx` | 76 |
 | `apps/web-overlay/src/app/videos/error.tsx` | 17 |
-| `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 86 |
+| `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 133 |
 | `apps/web-overlay/src/app/videos/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/videos/page.tsx` | 145 |
 | `apps/web-overlay/src/app/videos/player/page.tsx` | 170 |
@@ -2958,7 +2958,8 @@
 | `apps/web-overlay/src/lib/seo/category-totals.ts` | 79 |
 | `apps/web-overlay/src/lib/seo/category-url.ts` | 86 |
 | `apps/web-overlay/src/lib/seo/doc-category.ts` | 96 |
-| `apps/web-overlay/src/lib/seo/feed-last-good.ts` | 34 |
+| `apps/web-overlay/src/lib/seo/feed-last-good.ts` | 40 |
+| `apps/web-overlay/src/lib/seo/feed-log.ts` | 61 |
 | `apps/web-overlay/src/lib/seo/feed.ts` | 113 |
 | `apps/web-overlay/src/lib/seo/json-ld.ts` | 410 |
 | `apps/web-overlay/src/lib/seo/llms-txt.ts` | 58 |
@@ -2988,7 +2989,7 @@
 | `apps/web-overlay/src/lib/server/html-metadata.ts` | 327 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 133 |
-| `apps/web-overlay/src/lib/server/hub.ts` | 270 |
+| `apps/web-overlay/src/lib/server/hub.ts` | 338 |
 | `apps/web-overlay/src/lib/server/me-overview.ts` | 94 |
 | `apps/web-overlay/src/lib/server/plugin-author.ts` | 21 |
 | `apps/web-overlay/src/lib/server/plugin-detail.ts` | 48 |
@@ -3438,8 +3439,9 @@
 | `apps/web-overlay/test/favorites-vault.test.ts` | 316 |
 | `apps/web-overlay/test/feature-mask-store.test.ts` | 222 |
 | `apps/web-overlay/test/featured-collections.test.ts` | 406 |
-| `apps/web-overlay/test/feed-empty-guard.test.ts` | 74 |
-| `apps/web-overlay/test/feed-last-good.test.ts` | 64 |
+| `apps/web-overlay/test/feed-empty-guard.test.ts` | 79 |
+| `apps/web-overlay/test/feed-last-good.test.ts` | 65 |
+| `apps/web-overlay/test/feed-observability.test.ts` | 204 |
 | `apps/web-overlay/test/feed-parse.test.ts` | 215 |
 | `apps/web-overlay/test/feed.test.ts` | 121 |
 | `apps/web-overlay/test/field-names.test.ts` | 251 |
@@ -3965,7 +3967,7 @@
 | `apps/web-overlay/test/sitemap-sharding.test.ts` | 173 |
 | `apps/web-overlay/test/sitemap.test.ts` | 106 |
 | `apps/web-overlay/test/sites-catalog.test.ts` | 142 |
-| `apps/web-overlay/test/sites-directory-filter.test.ts` | 220 |
+| `apps/web-overlay/test/sites-directory-filter.test.ts` | 231 |
 | `apps/web-overlay/test/skin-picker.test.ts` | 390 |
 | `apps/web-overlay/test/smart-collections.test.ts` | 319 |
 | `apps/web-overlay/test/snapshot-before-write.test.ts` | 140 |

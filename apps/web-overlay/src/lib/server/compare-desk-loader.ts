@@ -40,12 +40,20 @@ interface NavSeedCache {
 
 let navSeedCache: NavSeedCache | null = null
 
-function navigationSeedCandidates(): string[] {
-  return [
+function openNavigationSeedFile(): { path: string; fd: number } | null {
+  const candidates = [
     join(process.cwd(), 'src', 'navsphere', 'content', 'navigation.json'),
     join(process.cwd(), 'apps', 'web-overlay', 'src', 'navsphere', 'content', 'navigation.json'),
     join(process.cwd(), 'apps', 'web', 'src', 'navsphere', 'content', 'navigation.json'),
   ]
+  for (const filePath of candidates) {
+    try {
+      return { path: filePath, fd: openSync(filePath, 'r') }
+    } catch {
+      // 候选路径不存在或不可读时继续尝试下一个
+    }
+  }
+  return null
 }
 
 interface RawNavItem {
@@ -69,59 +77,55 @@ interface RawNavCategory {
 }
 
 function loadNavigationSeed(): NavSeedCache | null {
-  // CodeQL js/file-system-race：禁止 existsSync/statSync 检查后再按路径读取
-  // （检查与使用之间文件可被替换）。改为单 fd 打开后 fstat+读取同一文件描述符，
-  // 候选路径不存在时 openSync 直接抛错、逐个尝试下一个。
-  for (const filePath of navigationSeedCandidates()) {
-    let fd: number
-    try {
-      fd = openSync(filePath, 'r')
-    } catch {
-      continue
-    }
-    try {
-      const mtimeMs = fstatSync(fd).mtimeMs
-      if (navSeedCache && navSeedCache.path === filePath && navSeedCache.mtimeMs === mtimeMs) {
-        return navSeedCache
-      }
-      const parsed = JSON.parse(readFileSync(fd, 'utf8')) as { navigationItems?: RawNavCategory[] }
-      const entries: NavSeedEntry[] = []
-      const byKey = new Map<string, NavSeedEntry>()
-      const walk = (cat: RawNavCategory) => {
-        const catId = typeof cat.id === 'string' && cat.id.trim() ? cat.id.trim() : 'uncategorized'
-        const catTitle = typeof cat.title === 'string' && cat.title.trim() ? cat.title.trim() : null
-        for (const item of cat.items ?? []) {
-          if (!item?.id || !item.title || !item.href || item.enabled === false) continue
-          const site: CompareDeskInputSite = {
-            id: item.id,
-            ...(item.slug ? { slug: item.slug } : {}),
-            title: item.title,
-            url: item.href,
-            description: item.description ?? null,
-            iconKey: item.icon ?? null,
-            tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string') : [],
-            categoryId: catId,
-            // navigation.json 不含实时 status/health，故意不填 status，避免误导失效与存活判定
-            ...(item.health?.lastCheckedAt ? { health: item.health } : {}),
-          }
-          const entry: NavSeedEntry = { site, categoryTitle: catTitle }
-          entries.push(entry)
-          byKey.set(item.id, entry)
-          if (item.hubId) byKey.set(item.hubId, entry)
-          if (item.slug) byKey.set(item.slug.trim().toLowerCase(), entry)
-        }
-        for (const sub of cat.subCategories ?? []) walk(sub)
-      }
-      for (const root of parsed.navigationItems ?? []) walk(root)
-      navSeedCache = { path: filePath, mtimeMs, entries, byKey }
+  const opened = openNavigationSeedFile()
+  if (!opened) return null
+  const { path: filePath, fd } = opened
+  try {
+    // 统一在单个已打开文件描述符上 fstat + read，消除 existsSync/statSync/readFileSync 路径竞态（TOCTOU）
+    const mtimeMs = fstatSync(fd).mtimeMs
+    if (navSeedCache && navSeedCache.path === filePath && navSeedCache.mtimeMs === mtimeMs) {
       return navSeedCache
-    } catch {
-      return null
-    } finally {
+    }
+    const parsed = JSON.parse(readFileSync(fd, 'utf8')) as { navigationItems?: RawNavCategory[] }
+    const entries: NavSeedEntry[] = []
+    const byKey = new Map<string, NavSeedEntry>()
+    const walk = (cat: RawNavCategory) => {
+      const catId = typeof cat.id === 'string' && cat.id.trim() ? cat.id.trim() : 'uncategorized'
+      const catTitle = typeof cat.title === 'string' && cat.title.trim() ? cat.title.trim() : null
+      for (const item of cat.items ?? []) {
+        if (!item?.id || !item.title || !item.href || item.enabled === false) continue
+        const site: CompareDeskInputSite = {
+          id: item.id,
+          ...(item.slug ? { slug: item.slug } : {}),
+          title: item.title,
+          url: item.href,
+          description: item.description ?? null,
+          iconKey: item.icon ?? null,
+          tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string') : [],
+          categoryId: catId,
+          // navigation.json 不含实时 status/health，故意不填 status，避免误导失效与存活判定
+          ...(item.health?.lastCheckedAt ? { health: item.health } : {}),
+        }
+        const entry: NavSeedEntry = { site, categoryTitle: catTitle }
+        entries.push(entry)
+        byKey.set(item.id, entry)
+        if (item.hubId) byKey.set(item.hubId, entry)
+        if (item.slug) byKey.set(item.slug.trim().toLowerCase(), entry)
+      }
+      for (const sub of cat.subCategories ?? []) walk(sub)
+    }
+    for (const root of parsed.navigationItems ?? []) walk(root)
+    navSeedCache = { path: filePath, mtimeMs, entries, byKey }
+    return navSeedCache
+  } catch {
+    return null
+  } finally {
+    try {
       closeSync(fd)
+    } catch {
+      // 关闭失败不影响已解析结果
     }
   }
-  return null
 }
 
 function seedRelatedFor(

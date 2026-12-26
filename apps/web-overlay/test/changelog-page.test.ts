@@ -195,12 +195,25 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       const robots = 'apps/web-overlay/src/app/robots.ts'
       if (!exists(robots)) return
       const src = stripComments(read(robots))
-      // 只看 disallow 数组里的路径（allow: '/' 是放行根路径，不是禁止项）
-      const disallowBlock = /disallow\s*:\s*\[([\s\S]*?)\]/.exec(src)?.[1] ?? ''
+      // 只看 disallow 数组里的路径（allow: '/' 是放行根路径，不是禁止项）。
+      // 2026-12-24 分引擎后 disallow 抽为共享常量 DISALLOW、各分组写
+      // `disallow: DISALLOW`（与 facet-crawl-defense 守卫同口径），旧锚点
+      // `disallow: [...]` 不再命中、disallowBlock 恒空致本守卫假红；
+      // robots 实际输出未回归（DISALLOW 不含 /changelog 与 /）。
+      // 故锚点改钉常量数组，内联数组形态保留兜底，断言口径不变。
+      const disallowBlock =
+        /const DISALLOW\s*=\s*\[([\s\S]*?)\]/.exec(src)?.[1] ??
+        /disallow\s*:\s*\[([\s\S]*?)\]/.exec(src)?.[1] ??
+        ''
       expect(disallowBlock.length).toBeGreaterThan(0)
       const disallow = [...disallowBlock.matchAll(/['"](\/[^'"]*)['"]/g)].map((m) => m[1])
+      expect(disallow.length).toBeGreaterThan(0)
       expect(disallow).not.toContain('/changelog')
       expect(disallow).not.toContain('/')
+      // robots 按前缀匹配：任一 Disallow 是 /changelog 的前缀即命中（如 /change）
+      for (const path of disallow) {
+        expect('/changelog'.startsWith(path.replace(/\?\*$/, ''))).toBe(false)
+      }
     })
   })
 

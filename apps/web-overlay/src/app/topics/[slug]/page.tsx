@@ -166,14 +166,14 @@ export default async function LongtailTopicDetailPage({
 
           <nav aria-label="本页锚点" className="flex flex-wrap gap-2 pt-1 text-xs">
             {[
-              ['#entries', `精选入口 (${resolved.length})`],
-              ['#compare', '对比表'],
-              ['#faq', '常见问题 (3)'],
-              ['#related-topics', '相关专题'],
-            ].map(([href, label]) => (
+              ['entries', `精选入口 (${resolved.length})`],
+              ['compare', '对比表'],
+              ['faq', '常见问题 (3)'],
+              ['related-topics', '相关专题'],
+            ].map(([anchorId, label]) => (
               <a
-                key={href}
-                href={href}
+                key={anchorId}
+                href={`#${anchorId}`}
                 className="inline-flex min-h-11 sm:min-h-8 items-center border border-border/70 bg-background px-3 py-1 font-medium text-foreground hover:border-primary hover:text-primary"
               >
                 {label}
@@ -245,15 +245,17 @@ export default async function LongtailTopicDetailPage({
                     <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-2 text-[11px]">
                       <span className="text-muted-foreground">官方子站：</span>
                       {item.subLinks.map((sl) => (
-                        <a
+                        <SiteOutboundLink
                           key={sl.id}
+                          siteId={item.site.id}
                           href={safeHref(sl.urlTemplate)}
-                          target="_blank"
+                          title={`${item.site.title} - ${sl.label}`}
+                          icon={item.site.icon}
                           rel={externalRel}
                           className="border border-border/60 bg-muted/30 px-1.5 py-0.5 text-foreground hover:border-primary hover:text-primary"
                         >
                           {sl.label}
-                        </a>
+                        </SiteOutboundLink>
                       ))}
                     </div>
                   ) : null}

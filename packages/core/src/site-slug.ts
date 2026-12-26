@@ -62,6 +62,14 @@ function cnFunctionSuffix(title: string, asciiTokens: ReadonlySet<string>): stri
     while (changed && segment && !PROTECTED_CN_COMPOUNDS.has(segment)) {
       changed = false;
       for (const affix of GENERIC_CN_AFFIXES) {
+        // 保护词位于段首/段尾时，不得用其词头/词尾通用词切入复合词：
+        // 工具箱软件中「工具」排在「软件」前，只靠剥后复查仍先剥成箱软件
+        const cutsProtected = [...PROTECTED_CN_COMPOUNDS].some(
+          (compound) =>
+            (segment.startsWith(compound) && compound.startsWith(affix) && affix.length < compound.length) ||
+            (segment.endsWith(compound) && compound.endsWith(affix) && affix.length < compound.length),
+        );
+        if (cutsProtected) continue;
         // >=：通用词独立成段（官网/官方网站/免费…）整段丢弃，
         // 品牌+官网拿裸品牌 slug（2026-12-26 复核 ISSUE-1）
         if (segment.length >= affix.length && segment.startsWith(affix)) {
@@ -71,6 +79,9 @@ function cnFunctionSuffix(title: string, asciiTokens: ReadonlySet<string>): stri
           segment = segment.slice(0, -affix.length);
           changed = true;
         }
+        // 每剥一次复查保护词：工具箱官网剥掉官网后即停，不得在同一轮
+        // 继续用工具/应用剥复合词词头成残字（2026-12-26 复核 ISSUE-3）
+        if (PROTECTED_CN_COMPOUNDS.has(segment)) break;
       }
     }
     if (!segment || GENERIC_CN_WHOLE_SEGMENT.has(segment)) continue;

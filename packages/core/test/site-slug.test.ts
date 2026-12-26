@@ -67,6 +67,21 @@ describe("siteSlugBase", () => {
     expect(siteSlugBase({ title: "Microsoft 应用商店", url: "https://apps.microsoft.com/" })).toBe(
       "microsoft-yingyongshangdian",
     );
+    // 实义复合词带通用后缀（最高频「功能名+官网」形态）仍不得剥成残字：
+    // 内层剥掉尾缀后须复查保护词（2026-12-26 复核 ISSUE-3）
+    expect(siteSlugBase({ title: "XXX 工具箱官网", url: "https://xxx.example.com/" })).toBe("xxx-gongjuxiang");
+    expect(siteSlugBase({ title: "XXX 工具箱软件", url: "https://xxx.example.com/" })).toBe("xxx-gongjuxiang");
+    expect(siteSlugBase({ title: "XXX 工具箱平台", url: "https://xxx.example.com/" })).toBe("xxx-gongjuxiang");
+    expect(siteSlugBase({ title: "XXX 工具箱免费", url: "https://xxx.example.com/" })).toBe("xxx-gongjuxiang");
+    expect(siteSlugBase({ title: "Microsoft 应用商店官网", url: "https://apps.microsoft.com/" })).toBe(
+      "microsoft-yingyongshangdian",
+    );
+    expect(siteSlugBase({ title: "Microsoft 应用商店软件", url: "https://apps.microsoft.com/" })).toBe(
+      "microsoft-yingyongshangdian",
+    );
+    expect(siteSlugBase({ title: "Microsoft 应用商店免费", url: "https://apps.microsoft.com/" })).toBe(
+      "microsoft-yingyongshangdian",
+    );
     // 「免费版」整段通用：版只作后缀剥离，版权等实义词不吃
     expect(siteSlugBase({ title: "DeepL 免费版", url: "https://www.deepl.com/" })).toBe("deepl");
     expect(siteSlugBase({ title: "XXX 版权", url: "https://xxx.example.com/" })).toBe("xxx-banquan");

@@ -16,7 +16,6 @@ import {
 import type { DedupReport, ExecutionPlan } from '@/lib/import-dedup-report'
 import type { StagingItem } from '@/lib/import-workbench'
 import type {
-  ImportResult,
   VaultLockPhase,
   WizardStep,
 } from './bookmark-importer-meta'

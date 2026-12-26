@@ -5,7 +5,7 @@
  *  1. 排期不再依赖 worker tick —— 不调用 tick() 也能按时入队；
  *  2. 去重入队 —— 同 kind 已有没跑完的任务时不再排第二条（旧实现会）。
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,6 +40,7 @@ async function makeCtx(): Promise<AppContext> {
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const ctx of contexts.splice(0)) await ctx.close();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -97,6 +98,69 @@ describe("cron 独立定时器", () => {
     }
   });
 
+});
+
+describe("daily_brief 当天缺期自愈（2026-12-25 缺期防再发）", () => {
+  // 上海 2026-12-26 10:00 = UTC 02:00；水位停在当天 05:30（入队时已推进、
+  // 任务随后失败/未消费），24h interval 未到期——旧实现整天不再入队。
+  const NOW = Date.UTC(2026, 11, 26, 2, 0, 0);
+  const WATERMARK_TODAY = Date.UTC(2026, 11, 25, 21, 30, 0); // 上海 12-26 05:30
+
+  async function tickAt(now: number, ctx: AppContext): Promise<void> {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+    const runner = new JobRunner(ctx, { enableCron: true, maxPerTick: 0 });
+    await runner.tick();
+    vi.useRealTimers();
+  }
+
+  it("水位为今天但当天无简报行、已过宽限时刻：仍补入队 daily_brief", async () => {
+    const ctx = await makeCtx();
+    await ctx.repo.setSystemState("cron:last_run:daily_brief", WATERMARK_TODAY);
+    await tickAt(NOW, ctx);
+    const pending = await ctx.repo.pendingJobsByKind();
+    expect(pending.get("daily_brief")).toBe(1);
+    // 补入队不推进常规水位：明天仍按原 interval 到期，不因自愈漂移排期
+    expect(await ctx.repo.getSystemState<number>("cron:last_run:daily_brief")).toBe(WATERMARK_TODAY);
+  });
+
+  it("当天已有简报行时不重复入队，往期缺失也不补造行", async () => {
+    const ctx = await makeCtx();
+    await ctx.repo.setSystemState("cron:last_run:daily_brief", WATERMARK_TODAY);
+    await ctx.repo.upsertDailyBrief({
+      date: "2026-12-26",
+      generatedAt: NOW,
+      opening: "开场白",
+      openingMode: "template",
+      payload: JSON.stringify({ date: "2026-12-26", hotPicks: [], newSitesScope: "recent", newSites: [] }),
+    });
+    await tickAt(NOW, ctx);
+    const pending = await ctx.repo.pendingJobsByKind();
+    expect(pending.get("daily_brief") ?? 0).toBe(0);
+    // 诚实口径：12-25 缺期保持缺失，绝不用今天的榜单补造往期
+    expect(await ctx.repo.getDailyBrief("2026-12-25")).toBeNull();
+  });
+
+  it("宽限时刻（上海 06:00）之前当天无行也不补入队", async () => {
+    const ctx = await makeCtx();
+    // 上海 05:30，水位 05:10——正点任务可能还在跑，不抢跑补入队
+    await ctx.repo.setSystemState("cron:last_run:daily_brief", Date.UTC(2026, 11, 25, 21, 10, 0));
+    await tickAt(WATERMARK_TODAY, ctx);
+    const pending = await ctx.repo.pendingJobsByKind();
+    expect(pending.get("daily_brief") ?? 0).toBe(0);
+  });
+
+  it("补入队节流：上次补入队不足 30 分钟不重复补，超过则再补", async () => {
+    const ctx = await makeCtx();
+    await ctx.repo.setSystemState("cron:last_run:daily_brief", WATERMARK_TODAY);
+    await ctx.repo.setSystemState("cron:brief_backfill_last_attempt", NOW - 5 * 60_000);
+    await tickAt(NOW, ctx);
+    expect((await ctx.repo.pendingJobsByKind()).get("daily_brief") ?? 0).toBe(0);
+
+    await ctx.repo.setSystemState("cron:brief_backfill_last_attempt", NOW - 31 * 60_000);
+    await tickAt(NOW, ctx);
+    expect((await ctx.repo.pendingJobsByKind()).get("daily_brief")).toBe(1);
+  });
 });
 
 describe("planJobLanes（PG 按 kind 并发）", () => {

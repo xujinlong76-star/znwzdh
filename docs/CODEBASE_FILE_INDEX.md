@@ -1997,7 +1997,7 @@
 | `apps/web-overlay/src/app/changelog/changelog-data.ts` | 162 |
 | `apps/web-overlay/src/app/changelog/error.tsx` | 14 |
 | `apps/web-overlay/src/app/changelog/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/changelog/page.tsx` | 604 |
+| `apps/web-overlay/src/app/changelog/page.tsx` | 610 |
 | `apps/web-overlay/src/app/cn-direct/error.tsx` | 17 |
 | `apps/web-overlay/src/app/cn-direct/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/cn-direct/page.tsx` | 299 |
@@ -3657,7 +3657,7 @@
 | `apps/web-overlay/test/offline-recent.test.ts` | 337 |
 | `apps/web-overlay/test/offline-shell.test.ts` | 280 |
 | `apps/web-overlay/test/offline-video-unify.test.ts` | 66 |
-| `apps/web-overlay/test/og-metadata.test.ts` | 222 |
+| `apps/web-overlay/test/og-metadata.test.ts` | 225 |
 | `apps/web-overlay/test/og-share-image.test.ts` | 162 |
 | `apps/web-overlay/test/omni-command-router.test.ts` | 128 |
 | `apps/web-overlay/test/omnibar-extensions.test.ts` | 247 |

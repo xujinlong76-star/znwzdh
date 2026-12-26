@@ -16,7 +16,7 @@ import {
   type ToolFactRecord,
 } from "../src/tool-facts.ts";
 
-const NOW = new Date("2026-12-21T12:00:00Z");
+const NOW = new Date("2026-12-26T12:00:00Z");
 
 function clone(r: ToolFactRecord): ToolFactRecord {
   return JSON.parse(JSON.stringify(r)) as ToolFactRecord;
@@ -161,7 +161,7 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
     const promo = CURATED_TOOL_FACTS.filter((r) => r.startingPrice.value?.promo);
     expect(promo.map((r) => r.key).sort()).toEqual(["jimeng.jianying.com", "vidu.com"]);
     for (const r of promo) {
-      // 各条 verifiedAt 不同（vidu 2026-12-21 续核、jimeng 2026-12-16），按各自核验日推导：
+      // 各条 verifiedAt 不同（vidu/jimeng 2026-12-26 促销价续核），按各自核验日推导：
       // +6 天未过期，+8 天 stale（常规价 30 天此时仍新鲜）
       const base = new Date(`${r.startingPrice.verifiedAt}T00:00:00Z`).getTime();
       expect(isToolFactStale("startingPrice", r.startingPrice, new Date(base + 6 * 86400000))).toBe(false);
@@ -196,7 +196,7 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     for (const f of sum.fields)
       expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(30);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
-    expect(sum.newestVerifiedAt).toBe("2026-12-21");
+    expect(sum.newestVerifiedAt).toBe("2026-12-26");
     expect(sum.staleRecordKeys).toEqual([]);
   });
 

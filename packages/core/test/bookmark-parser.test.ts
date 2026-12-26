@@ -110,6 +110,29 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     expect(items[2]?.href).not.toContain('&page=2')
   })
 
+  it('Netscape icon 解实体 + 大写 &AMP;：http 图标多参数不损坏，危险图标仍拒收', () => {
+    const mockHtml = `
+      <!DOCTYPE NETSCAPE-Bookmark-file-1>
+      <DL><p>
+        <DT><A HREF="https://example.com/search?q=a&AMP;page=2" ICON="https://example.com/favicon.ico?a=1&amp;b=2&AMP;c=3">大写实体</A>
+        <DT><A HREF="https://example.com/b" ICON="https://example.com/favicon.ico?a=1&amp;amp;b=2">双重转义只解一层</A>
+        <DT><A HREF="https://example.com/c" ICON="&nbsp;javascript:alert(1)">空格前缀危险图标</A>
+        <DT><A HREF="https://example.com/d" ICON="java&nbsp;script:alert(1)">内嵌空格危险图标</A>
+      </DL><p>
+    `
+    const folders = parseNetscapeBookmarksHtml(mockHtml)
+    const items = folders[0]?.items ?? []
+    expect(items).toHaveLength(4)
+    // 判别项：旧实现 icon 未解实体，参数名变成 amp;b/AMP;c；href 大写 &AMP; 亦不解
+    expect(items[0]?.href).toBe('https://example.com/search?page=2&q=a')
+    expect(items[0]?.icon).toBe('https://example.com/favicon.ico?a=1&b=2&c=3')
+    // 单遍：&amp;amp; 只解成字面 &amp;，不再解成 &
+    expect(items[1]?.icon).toBe('https://example.com/favicon.ico?a=1&amp;b=2')
+    // 解码在 sanitizeBookmarkIcon 之前，空格混淆的 javascript: 图标仍被拒收
+    expect(items[2]?.icon).toBeUndefined()
+    expect(items[3]?.icon).toBeUndefined()
+  })
+
   it('OneTab 文本解析：正确提取 URL | 标题格式与纯 URL 格式', () => {
     const rawOneTab = `
       https://nextjs.org | Next.js 应用框架

@@ -137,7 +137,15 @@ type CompareSiteIdsValidation =
  * xl（1280px+）展开、每卡仍有足够宽度，2–4 列并排可读，故上限回到 4）。
  */
 export function validateCompareSiteIds(ids: readonly string[]): CompareSiteIdsValidation {
-  const siteIds = parseCompareSiteIds(ids.join(','))
+  // 逐个 trim/去重，绝不 join(',') 再 split：分享链接解码出的标识可能含逗号，
+  // 拼拆会把一个站拆成两个（站数与对象都变）。旧 ?siteIds=a,b 的切分只在
+  // parseCompareSiteIds 入口做一次。
+  const seen = new Set<string>()
+  for (const raw of ids) {
+    const id = raw.trim()
+    if (id && !seen.has(id)) seen.add(id)
+  }
+  const siteIds = [...seen]
   if (siteIds.length < MIN_COMPARE_SITES) {
     return { ok: false, error: `请勾选 2–4 个站点进行对比（当前只有 ${siteIds.length} 个）。` }
   }
@@ -147,10 +155,29 @@ export function validateCompareSiteIds(ids: readonly string[]): CompareSiteIdsVa
   return { ok: true, siteIds }
 }
 
+/**
+ * 解析全部 `siteIds` 查询参数：重复参数（?siteIds=a,b&siteIds=c）时每个
+ * 参数值就是一个完整标识、不再按逗号切（含逗号标识靠此无损往返）；
+ * 单个参数走旧逗号切分兼容历史链接。
+ */
+export function parseCompareSiteIdParams(values: readonly string[]): string[] {
+  if (values.length <= 1) return parseCompareSiteIds(values[0])
+  const seen = new Set<string>()
+  for (const raw of values) {
+    const id = raw.trim()
+    if (id && !seen.has(id)) seen.add(id)
+  }
+  return [...seen]
+}
+
 /** 对照页跳转链接（选中态是页内 state，切页即丢，必须走 URL 传参）。 */
 export function buildCompareHref(siteIds: readonly string[]): string {
   const validated = validateCompareSiteIds(siteIds)
   if (!validated.ok) throw new Error(validated.error)
+  // 含逗号标识改走重复参数，避免页面逗号切分串位；普通标识保持旧格式。
+  if (validated.siteIds.some((id) => id.includes(','))) {
+    return '/compare?' + validated.siteIds.map((id) => 'siteIds=' + encodeURIComponent(id)).join('&')
+  }
   return '/compare?siteIds=' + validated.siteIds.map(encodeURIComponent).join(',')
 }
 

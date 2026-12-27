@@ -50,9 +50,14 @@ export const compareRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       // 匿名直接走 public 模式，不再 401。
       const identity = await optionalAskIdentity(ctx, req);
 
-      // 查询串逗号切分、trim、去重后喂 schema（schema 只收数组，不做 transform）。
+      // 单参数走旧逗号切分；重复参数（?siteIds=a,b&siteIds=c）每个值就是
+      // 一个完整标识、不再切分，含逗号标识靠此无损到达。trim、去重后喂 schema。
       const raw = (req.query as Record<string, unknown> | undefined)?.siteIds;
-      const ids = typeof raw === "string" ? raw.split(",").map((s) => s.trim()).filter(Boolean) : [];
+      const ids = Array.isArray(raw)
+        ? raw.filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean)
+        : typeof raw === "string"
+          ? raw.split(",").map((s) => s.trim()).filter(Boolean)
+          : [];
       const parsed = CompareSitesInput.safeParse({ siteIds: [...new Set(ids)] });
       if (!parsed.success) {
         return sendError(reply, 400, "BAD_REQUEST", "请勾选 2–4 个站点进行对比。");

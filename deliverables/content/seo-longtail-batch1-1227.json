@@ -1,0 +1,240 @@
+{
+  "_meta": {
+    "work": "W1089",
+    "source": "W1077 同行SEO长尾第一批落地清单-1226.md（10条标题与meta description建议）",
+    "note": "仅可直接录入的落地页数据稿，不改组件/源码/数据库/已推数据稿与生产；slug 为新增长尾落地页标识，与既有 categories.slug 零碰撞；分类与标签全部命中既有词表",
+    "base": "github/main 898b606c44315106f16eafa3007243bb60aba5d5"
+  },
+  "items": [
+    {
+      "rank": 1,
+      "slug": "longtail-free-ai-ppt",
+      "keyword": "免费 AI PPT 生成器",
+      "priority": "P0",
+      "title": "免费 AI PPT 生成器与演示文稿工具导航 - 山羊胡导航",
+      "metaDescription": "AI 写作办公分类收录 104 个在架网站，涵盖演示文稿生成、文案写作、会议纪要与表格处理等场景；可按「AI 写作」「免费额度」标签筛选，代表站点包括 Grammarly、百度作家平台、DeepL Write。具体免费额度以各站实时页面为准。",
+      "categorySlug": "ai-writing-office",
+      "tagSlugs": [
+        "ai-写作",
+        "免费额度"
+      ],
+      "internalLinks": [
+        "/category/ai-writing-office",
+        "/tags/ai-%E5%86%99%E4%BD%9C",
+        "/tags/%E5%85%8D%E8%B4%B9%E9%A2%9D%E5%BA%A6",
+        "/scenes/make-ppt"
+      ],
+      "landingPath": "/category/ai-writing-office + /tags/免费额度",
+      "source": "GitCode 实战文章（同行内容与SEO关键词研究-1215.md:15）；AIGC导航分类「AIGC智慧办公」20 条、「AI办公工具」27 条",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 2,
+      "slug": "longtail-stable-diffusion-cn-alt",
+      "keyword": "Stable Diffusion 国内平替",
+      "priority": "P0",
+      "title": "AI 图像生成与国内直连平替工具导航 - 山羊胡导航",
+      "metaDescription": "AI 图像生成分类收录 83 个在架网站，覆盖文生图、图生图与风格创作等方向；可通过平替发现入口按相似维度查找替代方案，并按「AI 绘图」「开源」标签筛选。各站可用性、导出格式与许可条件以站内实时说明为准，使用前请核对适用范围。",
+      "categorySlug": "ai-image-generation",
+      "tagSlugs": [
+        "ai-绘图",
+        "开源"
+      ],
+      "internalLinks": [
+        "/category/ai-image-generation",
+        "/tags/ai-%E7%BB%98%E5%9B%BE",
+        "/tags/%E5%BC%80%E6%BA%90",
+        "/similar"
+      ],
+      "landingPath": "/category/ai-image-generation + /similar",
+      "source": "GitCode 实战文章（同行内容与SEO关键词研究-1215.md:15）；AIGC导航「AIGC图像生成」21 条、AI工具集「AI图像工具」29 条",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 3,
+      "slug": "longtail-paper-ai-rewrite",
+      "keyword": "论文 AI 降重网站推荐",
+      "priority": "P1",
+      "title": "论文写作与文本润色 AI 工具导航 - 山羊胡导航",
+      "metaDescription": "论文写作相关站点可按「论文写作」「AI 写作」标签聚合浏览，AI 写作办公分类当前收录 104 个在架网站，覆盖文稿润色、摘要提炼与参考资料整理。学术诚信与查重规则请以所在机构要求为准，本页仅作工具导航。",
+      "categorySlug": "ai-writing-office",
+      "tagSlugs": [
+        "论文写作",
+        "ai-写作"
+      ],
+      "internalLinks": [
+        "/category/ai-writing-office",
+        "/tags/%E8%AE%BA%E6%96%87%E5%86%99%E4%BD%9C",
+        "/tags/ai-%E5%86%99%E4%BD%9C",
+        "/scenes/write-paper"
+      ],
+      "landingPath": "/category/ai-writing-office + /tags/论文写作",
+      "source": "GitCode 实战文章（同行内容与SEO关键词研究-1215.md:15）；AI工具集「AI写作工具」28 条、AIGC导航「AIGC写作平台」22 条",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 4,
+      "slug": "longtail-ai-content-detection",
+      "keyword": "AI 内容检测工具",
+      "priority": "P1",
+      "title": "AI 评测、内容检测与学习资源导航 - 山羊胡导航",
+      "metaDescription": "AI 评测与学习分类收录 62 个在架网站，覆盖模型评测榜单、论文资讯、公开课与实战教程，可按「模型评测」标签进一步筛选。内容检测结果受样本与模型版本影响，请结合人工复核，不把单一工具输出当作结论；榜单信息以各页面当期口径为准。",
+      "categorySlug": "ai-eval-and-learning",
+      "tagSlugs": [
+        "模型评测"
+      ],
+      "internalLinks": [
+        "/category/ai-eval-and-learning",
+        "/tags/%E6%A8%A1%E5%9E%8B%E8%AF%84%E6%B5%8B"
+      ],
+      "landingPath": "/category/ai-eval-and-learning + /tags/模型评测",
+      "source": "AIGC导航分类「AI内容检测」15 条（同行收录站点清单-1215.json）",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 5,
+      "slug": "longtail-aigc-healthcare",
+      "keyword": "AIGC 医疗健康工具",
+      "priority": "P2",
+      "title": "医疗健康信息与工具导航 - 山羊胡导航",
+      "metaDescription": "医疗健康分类收录 48 个在架网站，提供健康科普、医学文献与公共卫生机构入口，便于按主题查阅资料并了解相关机构职能。本页仅作信息导航，不提供诊断或治疗建议；涉及健康决策请以正规医疗机构与专业医师意见为准，并留意资料发布时间。",
+      "categorySlug": "healthcare",
+      "tagSlugs": [
+        "健康"
+      ],
+      "internalLinks": [
+        "/category/healthcare",
+        "/tags/%E5%81%A5%E5%BA%B7",
+        "/tags/%E5%81%A5%E5%BA%B7"
+      ],
+      "landingPath": "/category/healthcare",
+      "source": "AIGC导航分类「AIGC医疗健康」24 条（同行收录站点清单-1215.json）",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 6,
+      "slug": "longtail-ai-prompt-engineering",
+      "keyword": "AI 提示词工程入门",
+      "priority": "P1",
+      "title": "提示词工程与指令模板工具导航 - 山羊胡导航",
+      "metaDescription": "提示词工程分类收录 32 个在架网站，围绕指令编写、模板管理与效果对比提供工具与学习入口，可按「提示词」标签聚合浏览。不同模型的指令兼容性存在差异，建议按目标模型版本核对示例与参数说明，并结合实际任务做小样本验证后再批量使用。",
+      "categorySlug": "prompt-engineering",
+      "tagSlugs": [
+        "提示词"
+      ],
+      "internalLinks": [
+        "/category/prompt-engineering",
+        "/tags/%E6%8F%90%E7%A4%BA%E8%AF%8D"
+      ],
+      "landingPath": "/category/prompt-engineering + /tags/提示词",
+      "source": "AIGC导航分类「AI提示指令」23 条（同行收录站点清单-1215.json）",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 7,
+      "slug": "longtail-ai-search-knowledge",
+      "keyword": "AI 搜索引擎与知识库",
+      "priority": "P0",
+      "title": "AI 搜索与知识库工具导航 - 山羊胡导航",
+      "metaDescription": "AI 搜索知识分类收录 47 个在架网站，覆盖联网问答、文献检索与知识库管理等方向，可按「搜索」标签继续筛选，也支持从详情页查看同类推荐。检索结果的时效性与来源各不相同，引用数据或事实时建议回到原始出处核对，避免把摘要当作定论。",
+      "categorySlug": "ai-search-knowledge",
+      "tagSlugs": [
+        "搜索"
+      ],
+      "internalLinks": [
+        "/category/ai-search-knowledge",
+        "/tags/%E6%90%9C%E7%B4%A2"
+      ],
+      "landingPath": "/category/ai-search-knowledge + /tags/搜索",
+      "source": "AI工具集分类「AI搜索引擎」30 条（同行收录站点清单-1215.json）",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 8,
+      "slug": "longtail-ai-side-income",
+      "keyword": "AI 副业与变现工具",
+      "priority": "P2",
+      "title": "SEO 与增长工具导航 - 山羊胡导航",
+      "metaDescription": "SEO 与增长分类收录 24 个在架网站，覆盖内容优化、社媒运营与站点数据分析等场景，可按「社媒运营」标签继续浏览，并结合站内对比入口挑选工具。各工具功能与收费方式随版本变化，使用前请核对服务条款与平台规则，不把单一指标当作效果保证。",
+      "categorySlug": "seo-and-growth",
+      "tagSlugs": [
+        "社媒运营"
+      ],
+      "internalLinks": [
+        "/category/seo-and-growth",
+        "/tags/%E7%A4%BE%E5%AA%92%E8%BF%90%E8%90%A5"
+      ],
+      "landingPath": "/category/seo-and-growth + /tags/社媒运营",
+      "source": "AI工具集分类「AI副业工具」19 条（同行收录站点清单-1215.json）",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 9,
+      "slug": "longtail-ai-skills-certification",
+      "keyword": "AI 技能认证与学习资源",
+      "priority": "P1",
+      "title": "AI 评测、学习课程与认证资源导航 - 山羊胡导航",
+      "metaDescription": "AI 评测与学习分类收录 62 个在架网站，可按「课程」等标签查找公开课、实战教程与学习资料，也提供评测榜单与论文资讯入口。课程大纲、证书认可度与更新频率由各主办方决定，报名前请查看官方说明与适用人群，并注意资料是否仍处有效版本。",
+      "categorySlug": "ai-eval-and-learning",
+      "tagSlugs": [
+        "课程"
+      ],
+      "internalLinks": [
+        "/category/ai-eval-and-learning",
+        "/tags/%E8%AF%BE%E7%A8%8B"
+      ],
+      "landingPath": "/category/ai-eval-and-learning + /tags/课程",
+      "source": "AIGC导航「AIGC技能认证」16 条、「AIGC学习资源」23 条；AI工具集「AI学习网站」30 条",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    },
+    {
+      "rank": 10,
+      "slug": "longtail-aigc-token-inference",
+      "keyword": "AIGC 词元算力与推理部署",
+      "priority": "P1",
+      "title": "推理部署与端侧框架工具导航 - 山羊胡导航",
+      "metaDescription": "推理部署与端侧框架分类收录 29 个在架网站，覆盖模型推理服务、本地运行框架与部署工具，可按「开源」标签筛选并查看同类推荐。硬件要求、许可证与计费口径因项目而异，选型时请对照官方文档与自身环境，先在测试环境验证再用于正式服务。",
+      "categorySlug": "inference-and-deployment",
+      "tagSlugs": [
+        "开源"
+      ],
+      "internalLinks": [
+        "/category/inference-and-deployment",
+        "/tags/%E5%BC%80%E6%BA%90"
+      ],
+      "landingPath": "/category/inference-and-deployment + /tags/开源",
+      "source": "AIGC导航分类「AIGC词元算力」22 条（同行收录站点清单-1215.json）",
+      "dedupCheck": {
+        "pushedCopyTexts": 193,
+        "collision": 0
+      }
+    }
+  ]
+}

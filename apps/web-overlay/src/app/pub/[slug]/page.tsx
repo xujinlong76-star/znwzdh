@@ -160,7 +160,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
           <JsonLd
             data={itemListLd(
               origin,
-              items.map((item) => ({ id: item.siteId, title: item.title })),
+              items.map((item) => ({ id: item.siteId, slug: item.siteSlug, title: item.title })),
               `「${name}」站点`,
             )}
           />

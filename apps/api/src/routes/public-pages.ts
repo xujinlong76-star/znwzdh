@@ -96,6 +96,8 @@ export async function allocatePublicSlug(ctx: AppContext, title: string, wanted?
 
 export interface PublicPageItem {
   siteId: string;
+  /** 站点详情 slug（/site/{slug} 内链用；缺失为 null，前端退 siteId） */
+  siteSlug: string | null;
   title: string;
   url: string;
   description: string | null;
@@ -118,6 +120,7 @@ export async function resolvePublicPageItems(ctx: AppContext, page: PublicPage):
     if (site.enabled === false || site.status !== "active") continue;
     items.push({
       siteId: site.id,
+      siteSlug: site.slug ?? null,
       title: site.title,
       url: site.url,
       description: site.description ?? null,

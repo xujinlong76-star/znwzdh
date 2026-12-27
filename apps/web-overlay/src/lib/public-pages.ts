@@ -34,6 +34,8 @@ export interface PublicPageView {
 
 export interface PublicPageItem {
   siteId: string
+  /** 站点详情 slug（中枢透传；缺失/null 时详情内链退 siteId） */
+  siteSlug?: string | null
   title: string
   url: string
   description: string | null

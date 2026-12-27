@@ -1518,7 +1518,33 @@ const INITIAL_VISIBLE_CATEGORIES = 2
 
                                     {category.subCategories && category.subCategories.length > 0 ? (
                                         <div className="space-y-8">
-                                            {category.items && category.items.length > 0 && (
+                                            {category.items && category.items.length > 0 && (() => {
+                                                const fullDirectItems = fullCatalogRef.current
+                                                    ? fullCatalogRef.current.navigationItems.find(c => c.id === category.id)?.items
+                                                    : undefined
+                                                let allDirectItems = fullDirectItems && fullDirectItems.length > 0 ? fullDirectItems : category.items
+                                                if (durationFilter !== 'all') {
+                                                    allDirectItems = allDirectItems.filter(it => matchesDuration(it.videoConfig?.durationSec))
+                                                }
+                                                if (platformFilter !== 'all') {
+                                                    allDirectItems = allDirectItems.filter(matchesPlatform)
+                                                }
+                                                if (sortOrder !== 'default') {
+                                                    allDirectItems = sortVideoItems(allDirectItems)
+                                                }
+                                                // category.totalCount = 直属 + 全部子分类（video-count 口径），
+                                                // 直属真实总数 = totalCount − Σ子分类 totalCount；首屏直属
+                                                // 只下发 6 条，计数与展开判定都不能看切片后 length
+                                                // （2026-12-27 复核同源小项，与无子分类 hasMore 同修）。
+                                                const directTotalCount = category.totalCount !== undefined
+                                                    ? Math.max(allDirectItems.length, category.totalCount - (category.subCategories ?? []).reduce((n, s) => n + (s.totalCount ?? 0), 0))
+                                                    : allDirectItems.length
+                                                const isDirectExpanded = !!(Object.hasOwn(expandedSubCats, `${category.id}-direct`) && expandedSubCats[`${category.id}-direct`])
+                                                const displayedDirectItems = isDirectExpanded || allDirectItems.length <= INITIAL_VISIBLE_PER_SUBCAT
+                                                    ? allDirectItems
+                                                    : allDirectItems.slice(0, INITIAL_VISIBLE_PER_SUBCAT)
+                                                const directHasMore = directTotalCount > INITIAL_VISIBLE_PER_SUBCAT || allDirectItems.length > INITIAL_VISIBLE_PER_SUBCAT
+                                                return (
                                                 <div id={`${category.id}-direct`} className="space-y-3.5">
                                                     <div className="flex items-center justify-between">
                                                         <h3 className="text-sm font-semibold tracking-tight text-foreground/90 flex items-center gap-2">
@@ -1526,19 +1552,57 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                             <span>精选推荐</span>
                                                         </h3>
                                                         <span className="text-[11px] font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-md border border-border/30">
-                                                            {category.items.length} 个视频
+                                                            {directTotalCount} 个视频
                                                         </span>
                                                     </div>
                                                     <div
                                                         className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
                                                         style={{ gap: 'var(--density-grid-gap, 1rem)' }}
                                                     >
-                                                        {category.items.slice(0, INITIAL_VISIBLE_PER_SUBCAT).map((item) => (
+                                                        {displayedDirectItems.map((item) => (
                                                             <VideoCard key={item.id} item={item} siteConfig={siteData} priority={eagerItemIds.has(item.id)} />
                                                         ))}
                                                     </div>
+                                                    {directHasMore && (
+                                                        <div className="flex items-center justify-center pt-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    toggleSubCatExpand(`${category.id}-direct`)
+                                                                    if (!isDirectExpanded) void loadCategory(category.id)
+                                                                }}
+                                                                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border/70 bg-card/60 hover:bg-accent text-xs font-medium text-muted-foreground hover:text-foreground transition-all duration-200 group/expand shadow-2xs hover:border-primary/40 hover:shadow-xs"
+                                                                aria-expanded={isDirectExpanded}
+                                                            >
+                                                                {isDirectExpanded ? (
+                                                                    <>
+                                                                        <ChevronUp className="w-3.5 h-3.5 text-muted-foreground group-hover/expand:text-primary transition-transform" />
+                                                                        <span>收起多余教程</span>
+                                                                        <span className="font-mono text-[10px] text-muted-foreground">
+                                                                            （保留前 {INITIAL_VISIBLE_PER_SUBCAT} 部）
+                                                                        </span>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <ChevronDown className="w-3.5 h-3.5 text-primary group-hover/expand:translate-y-0.5 transition-transform" />
+                                                                        <span>展开精选推荐全部教程</span>
+                                                                        <span className="font-mono text-[11px] px-1.5 py-0.2 rounded-full bg-primary/10 text-primary font-semibold">
+                                                                            +{Math.max(1, directTotalCount - INITIAL_VISIBLE_PER_SUBCAT)} 部
+                                                                        </span>
+                                                                    </>
+                                                                )}
+                                                            </button>
+                                                            {categoryLoadState[category.id] === 'loading' && (
+                                                                <span role="status" className="text-xs text-muted-foreground">加载中…</span>
+                                                            )}
+                                                            {categoryLoadState[category.id] === 'error' && (
+                                                                <button type="button" onClick={() => void loadCategory(category.id)} className="text-xs text-destructive-text underline">加载失败，重试</button>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                            )}
+                                                )
+                                            })()}
                                             {category.subCategories.map((subCategory) => {
                                                 const fullSubItems = fullCatalogRef.current
                                                     ? fullCatalogRef.current.navigationItems.flatMap(c => c.subCategories || []).find(s => s.id === subCategory.id)?.items
@@ -1645,7 +1709,12 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                             const displayedCatItems = isCatExpanded || allCatItems.length <= INITIAL_VISIBLE_PER_SUBCAT
                                                 ? allCatItems
                                                 : allCatItems.slice(0, INITIAL_VISIBLE_PER_SUBCAT)
-                                            const hasMore = allCatItems.length > INITIAL_VISIBLE_PER_SUBCAT
+                                            // 首屏每组只下发 6 条，allCatItems.length 恒 ≤6，只看 length
+                                            // 会让直属条目 >6 的分类展开按钮恒消失（2026-12-27 复核回归）。
+                                            // 无子分类时 totalCount 即直属可见数（video-count 口径），
+                                            // 与子分类 totalSubCount 同路判定，展开走 loadCategory 拉全量。
+                                            const totalCatCount = category.totalCount ?? allCatItems.length
+                                            const hasMore = totalCatCount > INITIAL_VISIBLE_PER_SUBCAT || allCatItems.length > INITIAL_VISIBLE_PER_SUBCAT
 
                                             return (
                                                 <div className="space-y-3.5">
@@ -1678,11 +1747,17 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                                         <ChevronDown className="w-3.5 h-3.5 text-primary group-hover/expand:translate-y-0.5 transition-transform" />
                                                                         <span>展开此分类全部教程</span>
                                                                         <span className="font-mono text-[11px] px-1.5 py-0.2 rounded-full bg-primary/10 text-primary font-semibold">
-                                                                            +{allCatItems.length - INITIAL_VISIBLE_PER_SUBCAT} 部
+                                                                            +{Math.max(1, totalCatCount - INITIAL_VISIBLE_PER_SUBCAT)} 部
                                                                         </span>
                                                                     </>
                                                                 )}
                                                             </button>
+                                                            {categoryLoadState[category.id] === 'loading' && (
+                                                                <span role="status" className="text-xs text-muted-foreground">加载中…</span>
+                                                            )}
+                                                            {categoryLoadState[category.id] === 'error' && (
+                                                                <button type="button" onClick={() => void loadCategory(category.id)} className="text-xs text-destructive-text underline">加载失败，重试</button>
+                                                            )}
                                                         </div>
                                                     )}
                                                 </div>

@@ -2301,7 +2301,7 @@
               "title": "Gemini Notebook",
               "href": "https://notebook.google.com",
               "description": "Google 的 AI 研究笔记本（曾用名 NotebookLM），基于自有资料问答、摘要与生成音频概览",
-              "icon": "https://notebook.google.com/favicon.ico",
+              "icon": "/brand-icons/notebooklm-google.svg",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -6615,7 +6615,7 @@
               "title": "Pixlr Remove BG",
               "href": "https://pixlr.com/remove-background",
               "description": "免费在线 AI 抠图去背景",
-              "icon": "https://pixlr.com/favicon.ico",
+              "icon": "/brand-icons/pixlr.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -7536,7 +7536,7 @@
               "title": "DALL-E 3",
               "href": "https://openai.com/index/dall-e-3/",
               "description": "OpenAI 推出的强大 AI 绘图工具",
-              "icon": "https://openai.com/favicon.ico",
+              "icon": "/brand-icons/openai-2.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -8774,7 +8774,7 @@
               "title": "Mistral AI",
               "href": "https://mistral.ai/",
               "description": "欧洲领先开源LLM公司，发布Mistral系列模型。",
-              "icon": "https://mistral.ai/favicon.ico",
+              "icon": "/brand-icons/mistral.svg",
               "enabled": true,
               "tags": [
                 "开源",
@@ -11001,7 +11001,7 @@
               "title": "元宝搜索",
               "href": "https://so.qq.com",
               "description": "腾讯旗下新一代 AI 搜索：用 AI 直接给答案并标注出处，广告与答案明确区分",
-              "icon": "https://so.qq.com/favicon.ico",
+              "icon": "/brand-icons/yuanbao.png",
               "enabled": true,
               "tags": [
                 "免费",
@@ -12150,7 +12150,7 @@
               "title": "网易天音",
               "href": "https://tianyin.163.com/",
               "description": "网易旗下AI音乐创作平台，支持音频生成。",
-              "icon": "https://tianyin.163.com/favicon.ico",
+              "icon": "/brand-icons/tianyin.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -12178,7 +12178,7 @@
               "title": "Soundraw",
               "href": "https://soundraw.io",
               "description": "AI 配乐生成工具，为视频与播客生成免版税背景音乐",
-              "icon": "https://soundraw.io/favicon.ico",
+              "icon": "/brand-icons/soundraw.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -12206,7 +12206,7 @@
               "title": "Mubert",
               "href": "https://mubert.com",
               "description": "AI 音乐生成平台，为创作者与品牌提供免版税配乐",
-              "icon": "https://mubert.com/favicon.ico",
+              "icon": "/brand-icons/mubert.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -12244,7 +12244,7 @@
               "title": "Boomy",
               "href": "https://boomy.com",
               "description": "生成式 AI 音乐平台，几秒生成原创歌曲并支持发行到流媒体",
-              "icon": "https://boomy.com/favicon.ico",
+              "icon": "/brand-icons/boomy.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -12831,7 +12831,7 @@
               "title": "Topview",
               "href": "https://www.topview.ai",
               "description": "AI 视频创作 Agent：可从剧本生成短剧与短片，也支持商品链接一键转营销带货视频",
-              "icon": "https://www.topview.ai/favicon.ico",
+              "icon": "/brand-icons/topview.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -12910,7 +12910,7 @@
               "title": "SkyReels",
               "href": "https://www.skyreels.ai/",
               "description": "昆仑万维 AI 短剧创作平台：剧本生成、智能分镜、视频合成一站式成剧",
-              "icon": "https://www.skyreels.ai/favicon.ico",
+              "icon": "/brand-icons/skyreels.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -13133,7 +13133,7 @@
               "title": "Cloudflare Pages",
               "href": "https://www.cloudflare.com/products/pages/",
               "description": "Cloudflare 的静态站与全栈前端托管：Git 推送即部署，全球边缘网络分发，免费额度覆盖多数个人项目。",
-              "icon": "https://www.cloudflare.com/favicon.ico",
+              "icon": "/brand-icons/cloudflare.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -13418,7 +13418,7 @@
               "title": "Rancher",
               "href": "https://www.rancher.com",
               "description": "企业级 Kubernetes 集群管理平台，开源免费（Rancher Prime 商业支持付费）",
-              "icon": "https://www.rancher.com/assets/img/favicon.png",
+              "icon": "/brand-icons/rancher.svg",
               "enabled": true,
               "tags": [
                 "开源",
@@ -13764,7 +13764,7 @@
               "title": "Bun",
               "href": "https://bun.sh",
               "description": "全功能超高速 JavaScript/TypeScript 运行时、打包器与测试套件",
-              "icon": "https://bun.sh/favicon.ico",
+              "icon": "/brand-icons/bun.svg",
               "enabled": true,
               "tags": [
                 "开源",
@@ -13892,7 +13892,7 @@
               "title": "AWS WAF",
               "href": "https://aws.amazon.com/waf/",
               "description": "亚马逊云服务的Web应用防火墙",
-              "icon": "https://aws.amazon.com/favicon.ico",
+              "icon": "/brand-icons/aws-waf.svg",
               "enabled": true,
               "tags": [
                 "AWS",
@@ -13920,7 +13920,7 @@
               "title": "Imperva",
               "href": "https://www.imperva.com/",
               "description": "专业的Web应用防火墙服务商",
-              "icon": "https://www.imperva.com/favicon.ico",
+              "icon": "/brand-icons/imperva.png",
               "enabled": true,
               "tags": [
                 "WAF",

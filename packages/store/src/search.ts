@@ -28,6 +28,8 @@ import {
   resolveSiteAliasesPerToken,
   findDidYouMeanSuggestion,
   parseFacetedQuery,
+  extractQueryTerms,
+  termCoveredBySite,
   FACET_MISSING_VALUE,
   FACET_UNKNOWN_VALUE,
   isFacetMissingBucketValue,
@@ -169,6 +171,8 @@ interface SiteRow {
   pinyininitials: string;
   status: string;
   tags: string | null;
+  /** 仅 channelFts 取回（覆盖门控用），其余通道不选此列。 */
+  ftstokens?: string | null;
 }
 
 export class SearchEngine {
@@ -1413,7 +1417,9 @@ export class SearchEngine {
       // D1#3 带筛选放大召回窗 4 倍（封顶 2000）再 postFilter 截回。
       const window = hasSearchFilter(opt) ? Math.min(limit * 4, 2000) : limit;
       const searchQueries = [q, ...extraTerms.filter((t) => t !== q.toLowerCase())];
-      const allHits: Array<{ siteId: string; rank: number }> = [];
+      // sourceQuery 记录命中来自哪条检索串（原查询或同义词扩展），
+      // 下面的覆盖门控按来源串算词元覆盖，同义词命中不被原查询误杀。
+      const allHits: Array<{ siteId: string; rank: number; sourceQuery: string }> = [];
       const seen = new Set<string>();
 
       for (const query of searchQueries) {
@@ -1421,7 +1427,7 @@ export class SearchEngine {
         for (const h of hits) {
           if (!seen.has(h.siteId)) {
             seen.add(h.siteId);
-            allHits.push(h);
+            allHits.push({ ...h, sourceQuery: query });
           }
         }
         if (allHits.length >= window) break;
@@ -1433,15 +1439,50 @@ export class SearchEngine {
         // PG 的 fts-pg 已在 SQL 内过滤，SQLite 的 Fts5Store 也已补上，这里是
         // 「通道取回后二次筛选」这层的兜底（防其它 FullTextStore 实现漏过滤）。
         `SELECT id, url, title, description, category_id AS categoryid,
-                pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags
+                pinyin_full AS pinyinfull, pinyin_initials AS pinyininitials, status, NULL AS tags,
+                fts_tokens AS ftstokens
            FROM sites WHERE id IN (${allHits.map(() => "?").join(",")})
              AND deleted_at IS NULL AND enabled = ${this.enabled}`,
         allHits.map((h) => h.siteId),
       );
       const allowed = await this.postFilter(rows, opt, cache);
-      const allowedIds = new Set(allowed.map((r) => r.id));
+      const allowedById = new Map(allowed.map((r) => [r.id, r]));
+      /**
+       * 弱覆盖门控（2026-12-27 公网实证）：FTS 查询是二元组/拉丁前缀的
+       * OR，任一词元命中即召回——长 gibberish 查询只凭一个词元
+       * （「xyzabc不存在站12345」靠数字前缀 12345 命中天天基金域名）
+       * 就能拿到一条不相关结果，零结果态与多引擎入口被假阳性挡住。
+       * 来源串词元 ≥4 且站点只覆盖 ≤1 个的命中丢弃；短查询与多词元
+       * 覆盖的真长查询不受影响，exact/pinyin 通道命中也不经此门。
+       * 覆盖口径与索引一致：fts_tokens（标题/描述/url/标签分词）+
+       * 拼音两列，拉丁词元按 FTS 前缀语义判定。
+       */
+      const termsByQuery = new Map<string, string[]>();
+      const passesCoverage = (h: (typeof allHits)[number]): boolean => {
+        let terms = termsByQuery.get(h.sourceQuery);
+        if (!terms) {
+          terms = extractQueryTerms(h.sourceQuery);
+          termsByQuery.set(h.sourceQuery, terms);
+        }
+        if (terms.length < 4) return true;
+        const row = allowedById.get(h.siteId);
+        if (!row) return false;
+        const tokens = new Set(
+          `${row.ftstokens ?? ""} ${row.pinyinfull ?? ""} ${row.pinyininitials ?? ""}`
+            .toLowerCase()
+            .split(/\s+/)
+            .filter(Boolean),
+        );
+        let covered = 0;
+        for (const term of terms) {
+          if (termCoveredBySite(term, tokens)) covered += 1;
+          else if (/^[a-z0-9]/.test(term) && [...tokens].some((tok) => tok.startsWith(term))) covered += 1;
+          if (covered > 1) return true;
+        }
+        return false;
+      };
       return allHits
-        .filter((h) => allowedIds.has(h.siteId))
+        .filter((h) => allowedById.has(h.siteId) && passesCoverage(h))
         .slice(0, limit)
         .map((h, i) => ({ siteId: h.siteId, channel: "fts" as const, rank: i + 1 }));
     } catch {

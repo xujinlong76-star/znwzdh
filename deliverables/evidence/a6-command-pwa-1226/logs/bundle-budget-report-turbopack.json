@@ -1,0 +1,701 @@
+{
+  "distDir": ".next-a6-turbo",
+  "bundler": "turbopack",
+  "mode": "report",
+  "provenance": {
+    "sha": "f5a58dc9d",
+    "dirty": 27,
+    "bundleDirty": 11,
+    "bundleDirtyPaths": [
+      "apps/web-overlay/src/components/home-task-capsule-hub.tsx",
+      "apps/web-overlay/src/components/keyboard-shortcuts-dialog.tsx",
+      "apps/web-overlay/src/components/navigation-content.tsx",
+      "apps/web-overlay/src/components/search/search-palette-presentation.tsx",
+      "apps/web-overlay/src/components/search/spotlight-presentation.tsx",
+      "apps/web-overlay/src/components/user-center/settings-panel.tsx",
+      "apps/web/next.config.js",
+      "apps/web-overlay/src/components/search/spotlight-quick-jumps-view.tsx",
+      "apps/web-overlay/src/components/user-center/hibernation-settings-section.tsx",
+      "apps/web-overlay/src/components/user-center/settings-primitives.tsx",
+      "apps/web/src/components/navigation-content.tsx"
+    ],
+    "mirrorNeutral": 0,
+    "mirrorNeutralPaths": [],
+    "builtAt": 1798281906411.9087,
+    "newestSourceAt": 1798281822004.2053,
+    "stale": false
+  },
+  "routes": [
+    {
+      "route": "/vm/[mode]",
+      "bytes": 1589273
+    },
+    {
+      "route": "/",
+      "bytes": 1587541
+    },
+    {
+      "route": "/admin/videos",
+      "bytes": 1199392
+    },
+    {
+      "route": "/favorites",
+      "bytes": 1172852
+    },
+    {
+      "route": "/admin/videos/[id]/categories",
+      "bytes": 1113756
+    },
+    {
+      "route": "/site/[id]",
+      "bytes": 1106887
+    },
+    {
+      "route": "/admin/resources",
+      "bytes": 1070924
+    },
+    {
+      "route": "/me",
+      "bytes": 1033408
+    },
+    {
+      "route": "/hot",
+      "bytes": 1013950
+    },
+    {
+      "route": "/admin/sitelist",
+      "bytes": 990805
+    },
+    {
+      "route": "/admin/plugins",
+      "bytes": 973943
+    },
+    {
+      "route": "/import",
+      "bytes": 964453
+    },
+    {
+      "route": "/admin/ai",
+      "bytes": 960072
+    },
+    {
+      "route": "/admin/videos/[id]/items",
+      "bytes": 957905
+    },
+    {
+      "route": "/admin",
+      "bytes": 953808
+    },
+    {
+      "route": "/admin/videos/[id]/categories/[categoryId]/items",
+      "bytes": 953122
+    },
+    {
+      "route": "/custom",
+      "bytes": 938570
+    },
+    {
+      "route": "/similar",
+      "bytes": 933130
+    },
+    {
+      "route": "/similar/[domain]",
+      "bytes": 933130
+    },
+    {
+      "route": "/admin/navigation/[id]/categories/[categoryId]/items",
+      "bytes": 929157
+    },
+    {
+      "route": "/admin/navigation/[id]/items",
+      "bytes": 928181
+    },
+    {
+      "route": "/collections/[slug]",
+      "bytes": 920523
+    },
+    {
+      "route": "/admin/jobs",
+      "bytes": 917047
+    },
+    {
+      "route": "/admin/navigation/[id]/categories",
+      "bytes": 911678
+    },
+    {
+      "route": "/admin/crawl-ops",
+      "bytes": 909204
+    },
+    {
+      "route": "/admin/navigation",
+      "bytes": 902720
+    },
+    {
+      "route": "/admin/tokens",
+      "bytes": 898419
+    },
+    {
+      "route": "/admin/navigation/[id]",
+      "bytes": 894797
+    },
+    {
+      "route": "/admin/taxonomy",
+      "bytes": 893949
+    },
+    {
+      "route": "/admin/submissions",
+      "bytes": 891827
+    },
+    {
+      "route": "/admin/data",
+      "bytes": 891514
+    },
+    {
+      "route": "/admin/collections",
+      "bytes": 891070
+    },
+    {
+      "route": "/admin/stats",
+      "bytes": 891040
+    },
+    {
+      "route": "/admin/facets",
+      "bytes": 889435
+    },
+    {
+      "route": "/admin/data/link-health",
+      "bytes": 886604
+    },
+    {
+      "route": "/admin/categories",
+      "bytes": 886553
+    },
+    {
+      "route": "/admin/plugin-health/jobs/[id]",
+      "bytes": 880953
+    },
+    {
+      "route": "/admin/tags",
+      "bytes": 880931
+    },
+    {
+      "route": "/admin/plugin-health/jobs",
+      "bytes": 880415
+    },
+    {
+      "route": "/admin/audit",
+      "bytes": 878111
+    },
+    {
+      "route": "/admin/site-reports",
+      "bytes": 877699
+    },
+    {
+      "route": "/admin/visual/jobs",
+      "bytes": 876719
+    },
+    {
+      "route": "/admin/plugin-health",
+      "bytes": 875933
+    },
+    {
+      "route": "/admin/visual/health",
+      "bytes": 874921
+    },
+    {
+      "route": "/admin/trash",
+      "bytes": 874045
+    },
+    {
+      "route": "/admin/resources/download",
+      "bytes": 869472
+    },
+    {
+      "route": "/admin/navigation/[id]/subcategory/[subId]",
+      "bytes": 867559
+    },
+    {
+      "route": "/admin/site",
+      "bytes": 867521
+    },
+    {
+      "route": "/admin/data/restore",
+      "bytes": 867161
+    },
+    {
+      "route": "/brief",
+      "bytes": 866027
+    },
+    {
+      "route": "/tags/[slug]",
+      "bytes": 862289
+    },
+    {
+      "route": "/pack",
+      "bytes": 855643
+    },
+    {
+      "route": "/search",
+      "bytes": 848346
+    },
+    {
+      "route": "/submit",
+      "bytes": 843472
+    },
+    {
+      "route": "/favorites/stale",
+      "bytes": 838465
+    },
+    {
+      "route": "/marketplace/installed",
+      "bytes": 815670
+    },
+    {
+      "route": "/favorites/shelved",
+      "bytes": 811759
+    },
+    {
+      "route": "/favorites/trash",
+      "bytes": 808548
+    },
+    {
+      "route": "/me/history",
+      "bytes": 804582
+    },
+    {
+      "route": "/marketplace",
+      "bytes": 794901
+    },
+    {
+      "route": "/sites",
+      "bytes": 791989
+    },
+    {
+      "route": "/sites/p/[n]",
+      "bytes": 791989
+    },
+    {
+      "route": "/auth/signin",
+      "bytes": 791969
+    },
+    {
+      "route": "/marketplace/[slug]",
+      "bytes": 789754
+    },
+    {
+      "route": "/marketplace/[slug]/preview",
+      "bytes": 789754
+    },
+    {
+      "route": "/graph",
+      "bytes": 788728
+    },
+    {
+      "route": "/me/watchlist",
+      "bytes": 788014
+    },
+    {
+      "route": "/marketplace/author/[key]",
+      "bytes": 777081
+    },
+    {
+      "route": "/me/annotations",
+      "bytes": 775565
+    },
+    {
+      "route": "/collections",
+      "bytes": 773554
+    },
+    {
+      "route": "/offline",
+      "bytes": 771780
+    },
+    {
+      "route": "/category/[slug]",
+      "bytes": 769564
+    },
+    {
+      "route": "/category/[slug]/p/[n]",
+      "bytes": 769564
+    },
+    {
+      "route": "/me/vault",
+      "bytes": 769102
+    },
+    {
+      "route": "/me/account",
+      "bytes": 764336
+    },
+    {
+      "route": "/marketplace/publish",
+      "bytes": 763771
+    },
+    {
+      "route": "/me/data",
+      "bytes": 759822
+    },
+    {
+      "route": "/pub/[slug]",
+      "bytes": 755894
+    },
+    {
+      "route": "/scenes",
+      "bytes": 751714
+    },
+    {
+      "route": "/me/notifications",
+      "bytes": 746951
+    },
+    {
+      "route": "/tags",
+      "bytes": 743653
+    },
+    {
+      "route": "/marketplace/import",
+      "bytes": 742005
+    },
+    {
+      "route": "/marketplace/mine",
+      "bytes": 741645
+    },
+    {
+      "route": "/ask",
+      "bytes": 741360
+    },
+    {
+      "route": "/scenes/[id]",
+      "bytes": 739880
+    },
+    {
+      "route": "/me/plugins",
+      "bytes": 737843
+    },
+    {
+      "route": "/me/workspaces",
+      "bytes": 737456
+    },
+    {
+      "route": "/compare",
+      "bytes": 735859
+    },
+    {
+      "route": "/me/wanted",
+      "bytes": 735184
+    },
+    {
+      "route": "/category",
+      "bytes": 730812
+    },
+    {
+      "route": "/weather",
+      "bytes": 729848
+    },
+    {
+      "route": "/me/feedback",
+      "bytes": 726744
+    },
+    {
+      "route": "/me/sites",
+      "bytes": 726470
+    },
+    {
+      "route": "/pub/compare/[slug]",
+      "bytes": 725072
+    },
+    {
+      "route": "/auth/signup",
+      "bytes": 724301
+    },
+    {
+      "route": "/auth/reset-password",
+      "bytes": 720957
+    },
+    {
+      "route": "/auth/forgot-password",
+      "bytes": 719840
+    },
+    {
+      "route": "/changelog",
+      "bytes": 711971
+    },
+    {
+      "route": "/drama",
+      "bytes": 710919
+    },
+    {
+      "route": "/cn-direct",
+      "bytes": 710292
+    },
+    {
+      "route": "/brief/[date]",
+      "bytes": 710286
+    },
+    {
+      "route": "/videos/v/[id]",
+      "bytes": 709405
+    },
+    {
+      "route": "/me/settings",
+      "bytes": 708055
+    },
+    {
+      "route": "/privacy",
+      "bytes": 707427
+    },
+    {
+      "route": "/terms",
+      "bytes": 707427
+    },
+    {
+      "route": "/about",
+      "bytes": 707421
+    },
+    {
+      "route": "/marketplace/categories",
+      "bytes": 702541
+    },
+    {
+      "route": "/auth/verify-email",
+      "bytes": 693379
+    },
+    {
+      "route": "/videos",
+      "bytes": 692998
+    },
+    {
+      "route": "/videos/player",
+      "bytes": 692694
+    },
+    {
+      "route": "/marketplace/(catalog)/categories/all/[page]",
+      "bytes": 691547
+    },
+    {
+      "route": "/en",
+      "bytes": 680340
+    },
+    {
+      "route": "/_not-found",
+      "bytes": 664450
+    },
+    {
+      "route": "/_global-error",
+      "bytes": 469497
+    }
+  ],
+  "violations": [
+    {
+      "route": "/vm/[mode]",
+      "bytes": 1589273,
+      "limit": 1584128
+    },
+    {
+      "route": "/",
+      "bytes": 1587541,
+      "limit": 1582080
+    },
+    {
+      "route": "/site/[id]",
+      "bytes": 1106887,
+      "limit": 1089536
+    }
+  ],
+  "report": {
+    "raise": [
+      {
+        "route": "/vm/[mode]",
+        "bytes": 1589273,
+        "limit": 1584128,
+        "proposed": 1669120,
+        "listed": true
+      },
+      {
+        "route": "/",
+        "bytes": 1587541,
+        "limit": 1582080,
+        "proposed": 1667072,
+        "listed": true
+      },
+      {
+        "route": "/site/[id]",
+        "bytes": 1106887,
+        "limit": 1089536,
+        "proposed": 1162240,
+        "listed": true
+      }
+    ],
+    "addMissing": [
+      {
+        "route": "/admin/visual/jobs",
+        "bytes": 876719,
+        "limit": 1270784,
+        "proposed": 920576
+      },
+      {
+        "route": "/admin/visual/health",
+        "bytes": 874921,
+        "limit": 1270784,
+        "proposed": 919552
+      },
+      {
+        "route": "/changelog",
+        "bytes": 711971,
+        "limit": 1270784,
+        "proposed": 748544
+      },
+      {
+        "route": "/cn-direct",
+        "bytes": 710292,
+        "limit": 1270784,
+        "proposed": 746496
+      },
+      {
+        "route": "/brief/[date]",
+        "bytes": 710286,
+        "limit": 1270784,
+        "proposed": 746496
+      },
+      {
+        "route": "/privacy",
+        "bytes": 707427,
+        "limit": 1270784,
+        "proposed": 743424
+      },
+      {
+        "route": "/terms",
+        "bytes": 707427,
+        "limit": 1270784,
+        "proposed": 743424
+      },
+      {
+        "route": "/about",
+        "bytes": 707421,
+        "limit": 1270784,
+        "proposed": 743424
+      },
+      {
+        "route": "/marketplace/(catalog)/categories/all/[page]",
+        "bytes": 691547,
+        "limit": 1270784,
+        "proposed": 727040
+      },
+      {
+        "route": "/en",
+        "bytes": 680340,
+        "limit": 1270784,
+        "proposed": 714752
+      }
+    ],
+    "tighten": [
+      {
+        "route": "/tags/[slug]",
+        "bytes": 862289,
+        "limit": 914432,
+        "proposed": 906240
+      },
+      {
+        "route": "/me/history",
+        "bytes": 804582,
+        "limit": 873472,
+        "proposed": 845824
+      },
+      {
+        "route": "/marketplace",
+        "bytes": 794901,
+        "limit": 872448,
+        "proposed": 835584
+      },
+      {
+        "route": "/marketplace/[slug]",
+        "bytes": 789754,
+        "limit": 862208,
+        "proposed": 829440
+      },
+      {
+        "route": "/marketplace/[slug]/preview",
+        "bytes": 789754,
+        "limit": 862208,
+        "proposed": 829440
+      },
+      {
+        "route": "/me/watchlist",
+        "bytes": 788014,
+        "limit": 867328,
+        "proposed": 828416
+      },
+      {
+        "route": "/marketplace/author/[key]",
+        "bytes": 777081,
+        "limit": 852992,
+        "proposed": 816128
+      },
+      {
+        "route": "/me/annotations",
+        "bytes": 775565,
+        "limit": 854016,
+        "proposed": 815104
+      },
+      {
+        "route": "/me/vault",
+        "bytes": 769102,
+        "limit": 847872,
+        "proposed": 807936
+      },
+      {
+        "route": "/me/account",
+        "bytes": 764336,
+        "limit": 837632,
+        "proposed": 802816
+      },
+      {
+        "route": "/me/data",
+        "bytes": 759822,
+        "limit": 840704,
+        "proposed": 798720
+      },
+      {
+        "route": "/me/notifications",
+        "bytes": 746951,
+        "limit": 822272,
+        "proposed": 784384
+      },
+      {
+        "route": "/me/plugins",
+        "bytes": 737843,
+        "limit": 814080,
+        "proposed": 775168
+      },
+      {
+        "route": "/me/workspaces",
+        "bytes": 737456,
+        "limit": 816128,
+        "proposed": 775168
+      },
+      {
+        "route": "/me/wanted",
+        "bytes": 735184,
+        "limit": 812032,
+        "proposed": 772096
+      },
+      {
+        "route": "/me/feedback",
+        "bytes": 726744,
+        "limit": 794624,
+        "proposed": 763904
+      },
+      {
+        "route": "/me/sites",
+        "bytes": 726470,
+        "limit": 802816,
+        "proposed": 762880
+      },
+      {
+        "route": "/me/settings",
+        "bytes": 708055,
+        "limit": 782336,
+        "proposed": 744448
+      }
+    ]
+  },
+  "headroom": 1.05
+}

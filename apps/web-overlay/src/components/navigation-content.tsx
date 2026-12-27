@@ -105,7 +105,7 @@ import {
   customCategoriesToNavigation,
 } from '@/lib/modular/category-combine'
 import { useSiteSelection } from '@/lib/modular/use-site-selection'
-import { useExternalLinkTarget, useUserPreference } from '@/lib/user-preferences'
+import { topSearchHotkeyMatches, useExternalLinkTarget, useSpotlightShortcutMode, useUserPreference } from '@/lib/user-preferences'
 import { readOfflineVisits, type RecentVisit } from '@/lib/offline-recent'
 import { buildDialMap } from '@/lib/number-dial'
 import { batchExportSitesToMarkdown } from '@/lib/batch-operations'
@@ -164,6 +164,7 @@ export function NavigationContent({
   const [focusedCategoryId, setFocusedCategoryId] = useState<string | null>(null)
   const [focusedSubCategoryId, setFocusedSubCategoryId] = useState<string | null>(null)
   const [focusedQuickDrawerOpen, setFocusedQuickDrawerOpen] = useState(false)
+  const shortcutMode = useSpotlightShortcutMode()
   const focusedQuickDrawerTriggerRef = useRef<HTMLButtonElement | null>(null)
   // P1-5：移动抽屉闭合时不挂载 Sidebar（省一份完整分类树）。
   // 抽屉容器本身常驻 DOM（useOverlayBehavior 需要稳定节点做焦点圈养），
@@ -790,34 +791,23 @@ export function NavigationContent({
   }, [focusedQuickDrawerOpen])
 
   useEffect(() => {
-    // 分类聚焦态按键：Esc 关闭快捷抽屉，/ 或 Ctrl/Cmd+K 展开顶栏并聚焦搜索
+    // 分类聚焦态按键：Esc 关闭快捷抽屉，topSearchHotkeyMatches（Ctrl/⌘+K，排除 Shift 与 slash 档）展开顶栏并聚焦搜索；裸 / 由 Spotlight 单源接管。
     const onKeyDown = (e: KeyboardEvent) => {
       const active = document.activeElement as HTMLElement | null
-      const inEditable = Boolean(
-        active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable),
-      )
+      const inEditable = Boolean(active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable))
       if (e.key === 'Escape' && focusedQuickDrawerOpen && !inEditable) {
         setFocusedQuickDrawerOpen(false)
         return
       }
-      // 分类聚焦态顶栏收起时，按 / 或 Ctrl/Cmd+K 自动下拉展开顶栏并聚焦搜索框
-      if (
-        focusedCategoryId &&
-        !focusedQuickDrawerOpen &&
-        !inEditable &&
-        ((e.key === '/' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) ||
-          ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'))
-      ) {
+      if (!e.isComposing && focusedCategoryId && !focusedQuickDrawerOpen && !inEditable && topSearchHotkeyMatches(e, shortcutMode)) {
         e.preventDefault()
         setFocusedQuickDrawerOpen(true)
-        window.setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('navhub:focus-search'))
-        }, 90)
+        window.setTimeout(() => { window.dispatchEvent(new CustomEvent('navhub:focus-search')) }, 90)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [focusedCategoryId, focusedQuickDrawerOpen])
+  }, [focusedCategoryId, focusedQuickDrawerOpen, shortcutMode])
 
   // U-362：工作区选择持久化 + `?workspace=` 深链。
   // 挂载时恢复一次：URL 参数（有效时）> localStorage > 'all'；非法值回落默认，

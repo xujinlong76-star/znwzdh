@@ -19,6 +19,7 @@ import { invalidateContentCache } from "@/lib/github";
 import {
   loadNavigationCatalog,
   loadNavigationCategoryById,
+  navigationReadBudgetMs,
   navigationReadMode,
   repairCatalogWithDoc,
   type NavigationCatalogLoad,
@@ -41,6 +42,7 @@ vi.mock("@/lib/auth", () => ({
 
 const store = new Map<string, unknown>();
 const seenPaths: string[] = [];
+const delayMsByPath = new Map<string, number>();
 
 const server: Server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -50,8 +52,13 @@ const server: Server = createServer((req, res) => {
   }
   const path = url.searchParams.get("path") ?? "";
   seenPaths.push(path);
-  res.writeHead(200, { "Content-Type": "application/json" });
-  res.end(store.has(path) ? JSON.stringify(store.get(path)) : "null");
+  const respond = () => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(store.has(path) ? JSON.stringify(store.get(path)) : "null");
+  };
+  const delay = delayMsByPath.get(path) ?? 0;
+  if (delay > 0) setTimeout(respond, delay);
+  else respond();
 });
 
 /* ---------------- 夹具 ---------------- */
@@ -164,7 +171,9 @@ afterAll(async () => {
 beforeEach(() => {
   store.clear();
   seenPaths.length = 0;
+  delayMsByPath.clear();
   delete process.env.NAVHUB_NAVIGATION_READ_MODE;
+  delete process.env.NAVHUB_NAVIGATION_READ_BUDGET_MS;
   invalidateContentCache();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -515,5 +524,43 @@ describe("loadNavigationCatalog fresh 实时读（首页 'use cache' 再生成�
     expect(seenPaths).toEqual([NAVIGATION_DOC_PATH]);
     await loadNavigationCatalog({ fresh: true });
     expect(seenPaths).toEqual([NAVIGATION_DOC_PATH, NAVIGATION_DOC_PATH]);
+  });
+});
+
+describe("navigationReadBudgetMs 与总预算封顶（2026-12-27 首页 TTFB 57.6s）", () => {
+  it("预算解析：默认 10s、0 关闭、脏值/负数回默认、上限 60s", () => {
+    expect(navigationReadBudgetMs({})).toBe(10_000);
+    expect(navigationReadBudgetMs({ NAVHUB_NAVIGATION_READ_BUDGET_MS: "0" })).toBe(0);
+    expect(navigationReadBudgetMs({ NAVHUB_NAVIGATION_READ_BUDGET_MS: "2500" })).toBe(2500);
+    expect(navigationReadBudgetMs({ NAVHUB_NAVIGATION_READ_BUDGET_MS: "abc" })).toBe(10_000);
+    expect(navigationReadBudgetMs({ NAVHUB_NAVIGATION_READ_BUDGET_MS: "-5" })).toBe(10_000);
+    expect(navigationReadBudgetMs({ NAVHUB_NAVIGATION_READ_BUDGET_MS: "999999" })).toBe(60_000);
+  });
+
+  it("中枢慢（index 300ms）+ 预算 50ms → 不等三段串行，降级基线 degraded", async () => {
+    seedShards();
+    seedWholeDoc();
+    delayMsByPath.set(NAVIGATION_INDEX_PATH, 300);
+    process.env.NAVHUB_NAVIGATION_READ_BUDGET_MS = "50";
+    const started = Date.now();
+    const load = await loadNavigationCatalog({ fresh: true });
+    expect(Date.now() - started).toBeLessThan(250);
+    expect(load.mode).toBe("doc");
+    expect(load.degraded).toBe(true);
+    expect(load.data.navigationItems.length).toBeGreaterThan(0);
+    // 降级直读构建期基线，不再追加整包请求排在慢中枢后面
+    expect(seenPaths).not.toContain(NAVIGATION_DOC_PATH);
+    // 等被放弃的内层读在后台跑完，避免污染下一用例的 seenPaths/store
+    await new Promise((r) => setTimeout(r, 500));
+  });
+
+  it("预算内健康路径不变：分片拼装照常、degraded=false", async () => {
+    seedShards();
+    seedWholeDoc();
+    process.env.NAVHUB_NAVIGATION_READ_BUDGET_MS = "5000";
+    const load = await loadNavigationCatalog({ fresh: true });
+    expect(load.mode).toBe("shard");
+    expect(load.degraded).toBe(false);
+    expect(seenPaths).not.toContain(NAVIGATION_DOC_PATH);
   });
 });

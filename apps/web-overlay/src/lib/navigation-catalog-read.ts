@@ -79,6 +79,25 @@ export function navigationReadMode(env: Record<string, string | undefined> = pro
   return "doc";
 }
 
+/**
+ * 导航目录读总预算（毫秒）：分片三段串行（fresh 分片 → 缓存分片重试 →
+ * 整包回落）每段内部 index 与分片各吃满 storage 15s 超时，理论上界约
+ * 75s——2026-12-27 线上首页 TTFB 实测 57.6s 落在该区间，中枢慢时首页
+ * 再生被整条链拖死。预算封顶后超时直接降级构建期基线（degraded=true，
+ * 首页据此走短命缓存、横幅口径不变），健康路径零行为变化。
+ * NAVHUB_NAVIGATION_READ_BUDGET_MS 可调；0 = 关闭封顶（回旧行为）；
+ * 脏值/负数回默认 10s，不因配置打错字抛错（与 navigationReadMode 同纪律）。
+ */
+export function navigationReadBudgetMs(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = (env.NAVHUB_NAVIGATION_READ_BUDGET_MS ?? "").trim();
+  if (raw === "") return 10_000;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return 10_000;
+  return Math.min(Math.floor(n), 60_000);
+}
+
 /** 分片体积预警线（字符数）：与 video 同款，2MB 硬上限的 75% */
 const NAVIGATION_SHARD_WARN_CHARS = 1_500_000;
 
@@ -260,6 +279,38 @@ export async function loadNavigationCatalog(
 ): Promise<NavigationCatalogLoad> {
   const fresh = opts.fresh === true;
   if (navigationReadMode() === "doc") return loadWholeDoc(fresh);
+  const budgetMs = navigationReadBudgetMs();
+  if (budgetMs === 0) return loadNavigationCatalogShards(fresh);
+  // 总预算封顶：超时不等三段串行跑完，直接降级构建期基线。被放弃的
+  // 内层读仍在后台跑完（可能顺带回填 Data Cache），不取消、不抛错；
+  // Promise.race 已订阅其结果，后台失败不会变成 unhandled rejection。
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<NavigationCatalogLoad>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(
+        "[navigation-read] 导航目录读超过总预算 " + budgetMs + "ms，降级构建期基线",
+      );
+      void loadNavigationDoc().then((doc) =>
+        resolve({
+          data: doc ?? ({ navigationItems: [] } as unknown as NavigationData),
+          mode: "doc",
+          sourceVersion: null,
+          degraded: true,
+        }),
+      );
+    }, budgetMs);
+  });
+  try {
+    return await Promise.race([loadNavigationCatalogShards(fresh), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+// 分片三段串行读（fresh 分片 → 缓存分片重试 → 整包回落），预算封顶在外层
+async function loadNavigationCatalogShards(
+  fresh: boolean,
+): Promise<NavigationCatalogLoad> {
 
   const first = await tryLoadShards(fresh);
   if (first.load) return first.load;

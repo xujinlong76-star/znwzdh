@@ -1,18 +1,19 @@
-# int11 补证产物索引（2026-12-26，绑定代码 head `0925adaa4`，合流 `main@fc9b51f4e`）
+# int11 补证产物索引（2026-12-27，合并头 `2a1358c91`，截图/API `br` 绑定 `0925adaa4`，合流 `main@1ef2bcecb`）
 
-- PR：[#1709](https://github.com/xujinlong76-star/znwzdh/pull/1709)（`NOT VERIFIED`——存在 CI 存量红，不写通过）
-- 分支：`feat/int11-split-1226`（已合流 `github/main@fc9b51f4e`，`0	11`：落后 0 / 领先 11）
-- 代码 head（所有日志/截图/构建/SSR/API `br` 绑定此 SHA）：`0925adaa495e5062907d02c981f1ec1f467dc8f9`
+- PR：[#1709](https://github.com/xujinlong76-star/znwzdh/pull/1709)（`NOT VERIFIED`——待新推送 CI 终局核验，不写通过）
+- 分支：`feat/int11-split-1226`（已合流 `github/main@1ef2bcecb`，`0	13`：落后 0 / 领先 13）
+- 合并头（15/15 定向测试 + 双端 `typecheck` + 静态门禁绑定此 SHA）：`2a1358c91d61985842ae5b7bd9a9f4e5f25aadd0`
+- 截图/构建/SSR/API `br` 代码 head：`0925adaa495e5062907d02c981f1ec1f467dc8f9`
 - 生成物状态：`docs/docs-index.json`、`docs/metrics.json`、`docs/CODEBASE_FILE_INDEX.md` 相对 `github/main` 零差异
 - PR 草稿：[PR-DRAFT-int11-split-1226.md](./PR-DRAFT-int11-split-1226.md)
-- 文件数：24 个数据/日志/截图/草稿文件（合计 4.62 MiB，远低于 50 MiB 限制；另加本索引共 25 个；文本文件全部强制 LF 行尾，工作树与 Git blob 逐字节一致）
+- 文件数：24 个数据/日志/截图/草稿文件（合计 4.63 MiB，远低于 50 MiB 限制；另加本索引共 25 个；文本文件全部强制 LF 行尾，工作树与 Git blob 逐字节一致）
 
 | 文件 | 字节 | SHA-256（前 16 位） |
 | --- | ---: | --- |
-| `PR-DRAFT-int11-split-1226.md` | 16,726 | `a68a6f641cda20f7` |
+| `PR-DRAFT-int11-split-1226.md` | 18,210 | `065c41b138142288` |
 | `api-payload-metrics.json` | 17,463 | `bf1c7f2134b2a1ca` |
 | `br-endpoint-raw.txt` | 12,867 | `800e1a9f583141dd` |
-| `guard-red-to-green.txt` | 22,527 | `638de171f3e26961` |
+| `guard-red-to-green.txt` | 26,104 | `a1a09c72fd8ee128` |
 | `next-build-webpack-summary.txt` | 956 | `0338ecb34192a808` |
 | `site-broken-gitee-1920-full.png` | 738,506 | `bc5671572e6c2a63` |
 | `site-broken-gitee-1920.png` | 187,639 | `964ccbb07d876360` |

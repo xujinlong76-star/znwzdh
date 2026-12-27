@@ -11,7 +11,8 @@
 
 - **PR**: [#1709](https://github.com/xujinlong76-star/znwzdh/pull/1709)
 - **Source branch**: `feat/int11-split-1226`
-- **Base branch**: `github/main@fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec`（`0	11`：落后 0 / 领先 11 个提交）
+- **Base branch**: `github/main@1ef2bcecb2c2a291410c19fe3c8cee1609d53f9c`（`0	13`：落后 0 / 领先 13 个提交）
+- **最新合并 head（已合流 `main@1ef2bcecb`，零冲突）**: `2a1358c91d61985842ae5b7bd9a9f4e5f25aadd0`
 - **代码 head（本轮全部测试、构建、API `br`、SSR 与 16 张截图均绑定此 SHA）**: `0925adaa495e5062907d02c981f1ec1f467dc8f9`
 - **Commit chain（相对 `github/main@fc9b51f4e`）**:
   - `f3bf02b85` — 21 个纯净增量文件（自 `feat/integration11-1225@b9671f27a` 剥离 PR #1652 历史）
@@ -25,7 +26,9 @@
   - `384d7dec0` — 清零 PR #1709 全部 5 项自身 CI 红并合流 `main@fc9b51f4e`（#1706/#1707/#1708）
   - `724f287d6` — 绑定 `384d7dec0` 的旧版补证提交（存在 E2 CRLF 哈希失配与 `/site/gitee` 404 控制台红）
   - `0925adaa4` — **本轮收口代码提交**：修复 `site-detail-view.tsx:473` 非 `active` 站 `/similar/<domain>` 死链发射（与同文件 `822` 行 `/tags/` 门控同口径，零增行保持 1784 行）、修复 E2 `guard-red-to-green.txt` CRLF→LF 哈希失配、在 `int11-trust-gate-1226.test.ts` 补两条 RED→GREEN 守卫
-  - 本证据提交（紧接 `0925adaa4`，**仅更新 `deliverables/qa/int11-evidence-1226/`**，零业务代码改动，全部文本证据强制 LF 行尾）
+  - `677e3003e` — 绑定 `0925adaa4` 的全量 LF 证据、API `br` 日志与 16 张截图检查点
+  - `2a1358c91` — 无冲突自动合流最新 `github/main@1ef2bcecb`（41 个提交，`sitemap-server.ts` 保留双方 `topicEntries` 与 `startShardGeneration`，生成物三件套零差异）
+  - 本证据提交（紧接 `2a1358c91`，补记合并后 15/15 定向测试、静态门禁与双端 `typecheck` 实跑结果及精确 LF 哈希索引）
 - **Draft status**: Pending CI terminal verification & human review（**不合并不部署**）
 
 ---
@@ -128,3 +131,10 @@
   - **对 `main` 逐名 delta 局限**：`coverage-summary` artifact（52.5 KB）需登录下载，且 `github/main@fc9b51f4e` 的 CI run `51925352208` 仍处于 `queued` 状态（前两提交 `e5db4f443`/`cbe6839d0` 无公开覆盖率明细），因此无法从公开面读取 `main` 基线逐名 delta；待 CI 终局且产物可下载后补齐。
   - **分支可归因红定性**：`test-sqlite`（3 分片）中已确认 `og-metadata`（3 项：`locale`/ `changelog` / `en`）、`route-state-coverage`（2 项：`en`）、`fullscan-a8`（7 处非 int11）、`content-json-strict`（`changelog.json` 短转义 `\\u`）等多项属 `main` 存量；`test-web` 拦在 `no-raw-palette`（`search-palette-presentation.tsx 138→111`）；`verify-gates` 拦在 `file-line-ratchet`（20 项违规，`site-detail-view.tsx` 本轮零增行）；`test-e2e` 8 分片全部因 `config.webServer` 启动失败（`changelog.json` Turbopack 报错）；`links-pr` 为 `lychee` exit 2（本分支 3 个 `.md` 共 25 条站内相对链接实测 0 死链）。
 - **推送后新 head CI 状态**：本证据提交推送后将单次低频回读新 head 状态（若仍在排队/运行，如实标注 `NOT VERIFIED`）。
+
+### 合并 `main@1ef2bcecb` 复验（`2a1358c91`）
+
+- **15 个定向 vitest 套件**：**15 passed (15) · 187 passed (187)**（exit 0，含 `sitemap-deadline.test.ts` 与 `int11-trust-gate-1226.test.ts`）。
+- **静态门禁**：9/12 PASS（含 `check-generated-not-in-pr` 检查 53 路径 0 生成物与 `check-comment-only-assertions`）；其余 3 项均系 `main@1ef2bcecb` 存量/新引入（`check-generated-consistency` 因 `main` 改 `driver.ts`、`check-no-raw-palette` 因 `main` `sites-directory-filterable-grid.tsx` +4、`check-file-line-ratchet` 20 项且 `site-detail-view.tsx` 零增行）。
+- **双端官方 `typecheck` 与定向 `eslint`**：后端 6 包 0 错（143.5s）、前端 0 错、4 文件 `eslint` 0 错 / 2 既有警告。
+- **证据绑定说明**：16 张 1920/390 截图、API `br`、隔离 webpack 构建与 SSR JSON 采集于 `0925adaa4`；`fc9b51f4e..1ef2bcec` 未改 `topics` / `site-detail-view` / `site-decision-kit` / `footer` / `http-compression` / `archive` / `collections`（`navigation.json` 仅本地化 17 站外链 favicon）。

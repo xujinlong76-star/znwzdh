@@ -301,3 +301,49 @@ TYPECHECK_AND_ESLINT_EXIT=0
 [BUILD_EXIT=0]
 [bundle] 全部路由在预算内 (check-bundle-budget.mjs exit 0)
 ✓ 9 条收录型路由的产物与源码门禁都通过 (check-isr-routes.mjs exit 0)
+
+=== [POST-MERGE VERIFY: 合并 github/main@1ef2bcecb -> 2a1358c91（0	13，零冲突）] ===
+# verifiedAt: 2026-12-27T14:16:02.323Z
+# mergedHead: 2a1358c91d61985842ae5b7bd9a9f4e5f25aadd0
+# baseMain: 1ef2bcecb2c2a291410c19fe3c8cee1609d53f9c
+# sitemap-server.ts: auto-merged cleanly (keeps both topicEntries and startShardGeneration/sitemapGraceMs)
+# apps/web mirror: synced 63 files from fc9b51f4e..1ef2bcec (0 deleted)
+
+--- 15 targeted vitest suites (MERGED_TESTS_EXIT=0) ---
+[32m✓[39m apps/web/test/similar-soft404.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 200[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-touch-targets.test.ts [2m([22m[2m37 tests[22m[2m)[22m[32m 123[2mms[22m[39m
+ [32m✓[39m apps/api/test/archive-anon-guard.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 3256[2mms[22m[39m
+ [32m✓[39m apps/web/test/broken-detail-notice.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 86[2mms[22m[39m
+ [32m✓[39m scripts/precompress-static.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-similar-topic-link.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m apps/web/test/homepage-slim-1212.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m apps/web/test/sitemap-deadline.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 5102[2mms[22m[39m
+   [32m✓[39m last-good 宽限 sitemapGraceMs [2m(4)[22m
+     [33m[2m✓[22m[39m 行为级：5s 假延迟生成在宽限档 2s 内判超时，同生成 19s 档判 ok[33m 5023[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m      Tests [22m [1m[32m187 passed[39m[22m[90m (187)[39m
+[2m   Start at [22m 22:10:59
+[2m   Duration [22m 65.52s[2m (tests 47%, transform 31%, import 21%)[22m
+
+[2m    Isolate [22m [33m15 workers spawned[39m[2m · ~1.99s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~7.97s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+--- Static governance gates on merged head ---
+- [PASS] check-import-boundaries.mjs (exit 0)
+- [PASS] check-client-node-imports.mjs (exit 0; 1362 files, 591 use client, 0 node imports)
+- [PASS] check-core-mirrors.mjs (exit 0; 14 verbatim mirrors identical)
+- [PASS] check-generated-not-in-pr.mjs (exit 0; 53 PR paths checked, 0 generated artifacts)
+- [PASS] check-quarantine.mjs --strict (exit 0)
+- [PASS] check-no-explicit-any.mjs (exit 0; 1890 files / 269 any, 0 regressions)
+- [PASS] check-public-asset-size.mjs (exit 0)
+- [PASS] check-pseudo-guards.mjs (exit 0)
+- [PASS] check-comment-only-assertions.mjs (exit 0; 1844 files, 0 new)
+- [FAIL main@1ef2bcec] check-generated-consistency.mjs --source-only (exit 1; packages/store/src/driver.ts changed on main causing migration manifest drift)
+- [FAIL main@1ef2bcec] check-no-raw-palette.mjs (exit 1; sites-directory-filterable-grid.tsx +4 raw palette from main #1751)
+- [FAIL main@1ef2bcec] check-file-line-ratchet.mjs (exit 1; 20 violations on main; site-detail-view.tsx stayed 1784 -> 1784, +0 lines)
+
+--- Official typecheck & targeted eslint (exit 0) ---
+[typecheck] 通过：6 个包（143.5s，TypeScript 7.1.2 native）
+[frontend-typecheck] ✅ 前端 tsc 通过：错误 0 个（阈值 0）
+eslint src/lib/seo/sitemap-server.ts src/components/site-detail-view.tsx src/components/site-decision-kit.tsx test/int11-trust-gate-1226.test.ts --max-warnings 5 -> 0 errors, 2 pre-existing warnings

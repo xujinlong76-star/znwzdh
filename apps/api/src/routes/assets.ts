@@ -273,7 +273,9 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
       if (memoryCached) {
         return reply
           .header("Content-Type", memoryCached.contentType)
-          .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+          // 与 304/首响应同口径：兜底 SVG 只给 1 小时，无条件 7 天会让
+          // 浏览器/CDN 把字母图钉一周，绕过 ICON_FALLBACK_TTL_MS
+          .header("Cache-Control", `public, max-age=${Math.floor(iconCacheTtlMs(memoryCached.contentType) / 1000)}, stale-while-revalidate=86400`)
           .header("Content-Security-Policy", ICON_CSP_HEADER)
           .header("X-Content-Type-Options", "nosniff")
           .header("ETag", memoryCached.etag)
@@ -313,13 +315,13 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         if (clientEtag && clientEtag === meta.etag) {
           return reply
             .code(304)
-            .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+            .header("Cache-Control", `public, max-age=${Math.floor(iconCacheTtlMs(normalizedMetaType) / 1000)}, stale-while-revalidate=86400`)
             .header("ETag", meta.etag)
             .send();
         }
         return reply
           .header("Content-Type", normalizedMetaType)
-          .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+          .header("Cache-Control", `public, max-age=${Math.floor(iconCacheTtlMs(normalizedMetaType) / 1000)}, stale-while-revalidate=86400`)
           .header("Content-Security-Policy", ICON_CSP_HEADER)
           .header("X-Content-Type-Options", "nosniff")
           .header("ETag", meta.etag)
@@ -337,7 +339,7 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
             const fallbackSvg = generateFallbackSvg(monogram, hostname);
             return reply
               .header("Content-Type", "image/svg+xml")
-              .header("Cache-Control", "public, max-age=86400")
+              .header("Cache-Control", "public, max-age=3600")
               .header("Content-Security-Policy", ICON_CSP_HEADER)
               .header("X-Content-Type-Options", "nosniff")
               .send(fallbackSvg);
@@ -348,7 +350,7 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         const fallbackSvg = generateFallbackSvg(monogram, hostname);
         return reply
           .header("Content-Type", "image/svg+xml")
-          .header("Cache-Control", "public, max-age=86400")
+          .header("Cache-Control", "public, max-age=3600")
           .header("Content-Security-Policy", ICON_CSP_HEADER)
           .header("X-Content-Type-Options", "nosniff")
           .send(fallbackSvg);

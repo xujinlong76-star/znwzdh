@@ -81,7 +81,17 @@ if (!existsSync(buildIdPath)) {
     cwd: rootDir,
     stdio: 'inherit',
     shell: isWin,
-    env: { ...process.env, NEXT_DIST_DIR: distDir },
+    env: {
+      ...process.env,
+      NEXT_DIST_DIR: distDir,
+      // 构建期堆与运行期分离：process.env 的 NODE_OPTIONS=2048 是
+      // playwright.config 给服务端运行期的封顶（round10 防 OOM killer
+      // 静默杀 next-server），next build type check 需 4096（同
+      // ci-build-release.mjs/verify.mjs 构建口径）；继承 2048 必 heap
+      // OOM（2026-12-27 #1700/#1691 分片日志实证，webServer 起不来）。
+      // 直接覆盖不追加：多值 --max-old-space-size 的 V8 取值不值得赌。
+      NODE_OPTIONS: '--max-old-space-size=4096',
+    },
   })
   if (build.status !== 0) {
     console.error('[e2e-prod] 生产构建失败，E2E 无法启动')

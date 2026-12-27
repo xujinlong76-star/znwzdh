@@ -99,6 +99,7 @@ const NAV_DATA = {
 
 vi.doMock('@/lib/github', () => ({
   getFileContent: vi.fn(async () => NAV_DATA),
+  getFileContentWithStatus: vi.fn(async () => ({ data: NAV_DATA, degraded: false })),
 }))
 vi.mock('@/lib/auth', () => ({
   auth: () => Promise.resolve(null),

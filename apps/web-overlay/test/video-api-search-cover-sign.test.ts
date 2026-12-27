@@ -46,6 +46,7 @@ const NAV_DATA = {
 
 vi.doMock('@/lib/github', () => ({
   getFileContent: vi.fn(async () => NAV_DATA),
+  getFileContentWithStatus: vi.fn(async () => ({ data: NAV_DATA, degraded: false })),
 }))
 
 // 同 github-hub.test.ts：路由顶层 import 了 @/lib/auth（next-auth v5 beta），

@@ -1,7 +1,7 @@
 import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
-import { getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
 import {
     decodeVideoCursor,
     encodeVideoCursor,
@@ -161,18 +161,32 @@ function etagOf(text: string): string {
 }
 
 /** 带 ETag/Cache-Control 的 JSON 响应；If-None-Match 命中回 304 空体。 */
-function cachedJson(request: Request, body: unknown, headers: Record<string, string> = {}): Response {
+function cachedJson(
+  request: Request,
+  body: unknown,
+  headers: Record<string, string> = {},
+  degraded = false,
+): Response {
   const text = JSON.stringify(body)
   const etag = etagOf(text)
   // Vary: Accept-Encoding 与 Cache-Control/ETag 同批声明（200/304 一致）：
   // 表示随下游压缩编码变化，共享缓存必须按编码分键，不能只靠 Next
   // 压缩中间件在部分变体上补声明。
-  const all = { ...headers, 'Cache-Control': PUBLIC_CACHE_CONTROL, ETag: etag, Vary: 'Accept-Encoding' }
+  // 降级基线一律 no-store（与 home/navigation、sites-search-index 同口径）：
+  // 中枢不可达时回落构建期基线，若进 public 缓存，中枢恢复后浏览器/CDN
+  // 仍按 max-age+SWR 下发旧目录最长约 6 分钟。
+  const all = {
+    ...headers,
+    'Cache-Control': degraded ? 'no-store' : PUBLIC_CACHE_CONTROL,
+    ETag: etag,
+    Vary: 'Accept-Encoding',
+  }
   // 弱比较：存量客户端手里的旧强 ETag（无 W/）同样命中 304。
   const inm = request.headers.get('if-none-match') ?? ''
   const opaque = etag.replace(/^W\//, '')
   const matched = inm.split(',').some((v) => v.trim() === '*' || v.trim().replace(/^W\//, '') === opaque)
-  if (matched) {
+  // 降级时跳过 304：no-store 的 304 仍会让客户端复用手里的旧基线体。
+  if (matched && !degraded) {
     return new Response(null, { status: 304, headers: all })
   }
   return new Response(text, { headers: { ...all, 'Content-Type': 'application/json' } })
@@ -203,7 +217,11 @@ function cachedJson(request: Request, body: unknown, headers: Record<string, str
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url)
-        const data = (await getFileContent(VIDEOS_FILE_PATH)) as NavigationData
+        const { data: rawData, degraded } = await getFileContentWithStatus(VIDEOS_FILE_PATH)
+        const data = rawData as NavigationData
+        const degradedHeaders: Record<string, string> = degraded
+            ? { 'Cache-Control': 'no-store' }
+            : {}
         const categories: NavigationItem[] = Array.isArray(data?.navigationItems)
             ? data.navigationItems
             : []
@@ -217,10 +235,10 @@ export async function GET(request: Request) {
             if (!item) {
                 return NextResponse.json({ error: 'video not found', id: videoId }, { status: 404 })
             }
-            return NextResponse.json({ item })
+            return NextResponse.json({ item }, { headers: degradedHeaders })
         }
         if (searchParams.get('view') === 'index') {
-            return cachedJson(request, { navigationItems: toPlaylistIndex(categories) })
+            return cachedJson(request, { navigationItems: toPlaylistIndex(categories) }, {}, degraded)
         }
 
         // 分类卡片按需视图：只下发一个分类的卡片渲染字段，wire 从 1.7MB 级压到 ~110KB。
@@ -254,7 +272,7 @@ export async function GET(request: Request) {
             return cachedJson(request, { navigationItems: [paged] }, {
                 'X-Total-Items': String(countCategoryItems([projected])),
                 'X-Returned-Items': String(countCategoryItems([paged])),
-            })
+            }, degraded)
         }
 
         const summary = searchParams.get('summary') === '1'
@@ -326,6 +344,7 @@ export async function GET(request: Request) {
                     'X-Returned-Items': String(pagedMatches.length),
                     'X-Has-More': String(offset + pagedMatches.length < matches.length),
                 },
+                degraded,
             )
         }
 
@@ -369,9 +388,9 @@ export async function GET(request: Request) {
         }
         // summary/full 是管理/导出面，不进公开缓存；其余公开只读面带 ETag 短缓存。
         if (summary || full) {
-            return NextResponse.json({ navigationItems: selected }, { headers: pageHeaders })
+            return NextResponse.json({ navigationItems: selected }, { headers: { ...pageHeaders, ...degradedHeaders } })
         }
-        return cachedJson(request, { navigationItems: selected }, pageHeaders)
+        return cachedJson(request, { navigationItems: selected }, pageHeaders, degraded)
     } catch (error) {
         console.error('Failed to fetch videos data:', error)
         // 故障与空库必须可区分（fullscan-1211 M6）：此前 catch 返回 200 +

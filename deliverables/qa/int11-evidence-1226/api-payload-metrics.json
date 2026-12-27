@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-26T10:20:20.652Z",
-  "headCommit": "384d7dec07a8ad5ff871a500840bebcbdbfe297b",
+  "generatedAt": "2026-12-26T15:48:00.509Z",
+  "headCommit": "0925adaa495e5062907d02c981f1ec1f467dc8f9",
   "mergedMain": "fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec",
-  "behindAheadVsMain": "0\t9",
+  "behindAheadVsMain": "0\t11",
   "node": "v26.15.0",
   "sourceDb": "navhub-20261226-104158.db",
   "dbCounts": {
@@ -27,36 +27,36 @@
         "identity": {
           "status": 200,
           "contentEncoding": "identity",
-          "wireBytes": 476,
-          "decodedBytes": 476,
+          "wireBytes": 622,
+          "decodedBytes": 622,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=15",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 2.91,
+          "medianMs": 4.05,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
         "gzip": {
           "status": 200,
           "contentEncoding": "identity",
-          "wireBytes": 476,
-          "decodedBytes": 476,
+          "wireBytes": 622,
+          "decodedBytes": 622,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=15",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 14.59,
+          "medianMs": 1.63,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         },
         "br": {
           "status": 200,
           "contentEncoding": "identity",
-          "wireBytes": 476,
-          "decodedBytes": 476,
+          "wireBytes": 622,
+          "decodedBytes": 622,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=15",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 2.24,
+          "medianMs": 0.8,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         }
@@ -78,7 +78,7 @@
           "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
           "cacheControl": "private, no-cache",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 10.09,
+          "medianMs": 3.41,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
@@ -90,7 +90,7 @@
           "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
           "cacheControl": "private, no-cache",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 120.35,
+          "medianMs": 6.54,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         },
@@ -102,14 +102,14 @@
           "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
           "cacheControl": "private, no-cache",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 39.02,
+          "medianMs": 9.03,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": true
         }
       }
     },
     {
-      "label": "plugins_limit100",
+      "label": "plugins_100",
       "url": "/api/plugins?limit=100",
       "status": 200,
       "contentType": "application/json; charset=utf-8",
@@ -124,7 +124,7 @@
           "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
           "cacheControl": "private, no-cache",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 134.24,
+          "medianMs": 48.94,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
@@ -136,7 +136,7 @@
           "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
           "cacheControl": "private, no-cache",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 171.38,
+          "medianMs": 50.34,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         },
@@ -148,7 +148,7 @@
           "vary": "Origin, x-navhub-anon-id, x-navhub-user-id, authorization, cookie, accept-encoding",
           "cacheControl": "private, no-cache",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 142.14,
+          "medianMs": 64.92,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": true
         }
@@ -160,7 +160,7 @@
       "status": 200,
       "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": -82.84,
-      "brVsGzipPct": -18.92,
+      "brVsGzipPct": -18.89,
       "encodings": {
         "identity": {
           "status": 200,
@@ -170,43 +170,43 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 16.63,
+          "medianMs": 19.91,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
         "gzip": {
           "status": 200,
           "contentEncoding": "gzip",
-          "wireBytes": 28633,
+          "wireBytes": 28627,
           "decodedBytes": 135309,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 63.47,
+          "medianMs": 13.1,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         },
         "br": {
           "status": 200,
           "contentEncoding": "br",
-          "wireBytes": 23217,
+          "wireBytes": 23219,
           "decodedBytes": 135309,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 23.1,
+          "medianMs": 13.48,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": true
         }
       }
     },
     {
-      "label": "sites_limit200",
+      "label": "sites_200",
       "url": "/api/sites?limit=200",
       "status": 200,
       "contentType": "application/json; charset=utf-8",
       "brVsIdentityPct": -84.23,
-      "brVsGzipPct": -22.29,
+      "brVsGzipPct": -22.28,
       "encodings": {
         "identity": {
           "status": 200,
@@ -216,43 +216,43 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 35.79,
+          "medianMs": 11.23,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
         "gzip": {
           "status": 200,
           "contentEncoding": "gzip",
-          "wireBytes": 53151,
+          "wireBytes": 53135,
           "decodedBytes": 261924,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 35.3,
+          "medianMs": 19.38,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         },
         "br": {
           "status": 200,
           "contentEncoding": "br",
-          "wireBytes": 41302,
+          "wireBytes": 41298,
           "decodedBytes": 261924,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 43.73,
+          "medianMs": 19.7,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": true
         }
       }
     },
     {
-      "label": "sites_sitemap_1000",
+      "label": "sites_sitemap",
       "url": "/api/sites?status=active&limit=1000&offset=0&view=sitemap",
       "status": 200,
       "contentType": "application/json; charset=utf-8",
-      "brVsIdentityPct": -79.88,
-      "brVsGzipPct": -6.65,
+      "brVsIdentityPct": -79.9,
+      "brVsGzipPct": -6.53,
       "encodings": {
         "identity": {
           "status": 200,
@@ -262,31 +262,31 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 130.05,
+          "medianMs": 43.72,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
         "gzip": {
           "status": 200,
           "contentEncoding": "gzip",
-          "wireBytes": 40873,
+          "wireBytes": 40785,
           "decodedBytes": 189627,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 132.8,
+          "medianMs": 56.01,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         },
         "br": {
           "status": 200,
           "contentEncoding": "br",
-          "wireBytes": 38156,
+          "wireBytes": 38123,
           "decodedBytes": 189627,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 128.68,
+          "medianMs": 95.33,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": true
         }
@@ -308,7 +308,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 5.21,
+          "medianMs": 6.06,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
@@ -320,7 +320,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 26.11,
+          "medianMs": 14.47,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": null
         },
@@ -332,7 +332,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "public, max-age=60, s-maxage=60, stale-while-revalidate=30",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 24.29,
+          "medianMs": 21.27,
           "matchStatus": "exact-byte-match",
           "localBrQ5MatchesWire": true
         }
@@ -343,8 +343,8 @@
       "url": "/api/sites/7c1062f1-4bb8-4d30-b670-de5e1d5cfacd/decision",
       "status": 200,
       "contentType": "application/json; charset=utf-8",
-      "brVsIdentityPct": -59.43,
-      "brVsGzipPct": -15.92,
+      "brVsIdentityPct": -59.47,
+      "brVsGzipPct": -16,
       "encodings": {
         "identity": {
           "status": 200,
@@ -354,7 +354,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 9.36,
+          "medianMs": 15.31,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
@@ -366,31 +366,31 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 46.65,
+          "medianMs": 13.61,
           "matchStatus": "struct-match-ignoring-dynamic-ts",
           "localBrQ5MatchesWire": null
         },
         "br": {
           "status": 200,
           "contentEncoding": "br",
-          "wireBytes": 1035,
+          "wireBytes": 1034,
           "decodedBytes": 2551,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 33.84,
+          "medianMs": 12.91,
           "matchStatus": "struct-match-ignoring-dynamic-ts",
           "localBrQ5MatchesWire": true
         }
       }
     },
     {
-      "label": "decision_jianying",
+      "label": "decision_capcut",
       "url": "/api/sites/2397a854-7b38-4379-bf11-72e0a7248110/decision",
       "status": 200,
       "contentType": "application/json; charset=utf-8",
-      "brVsIdentityPct": -56.61,
-      "brVsGzipPct": -16.46,
+      "brVsIdentityPct": -56.47,
+      "brVsGzipPct": -16.19,
       "encodings": {
         "identity": {
           "status": 200,
@@ -400,7 +400,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 9.05,
+          "medianMs": 10.59,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
@@ -412,26 +412,26 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 16.67,
+          "medianMs": 11.39,
           "matchStatus": "struct-match-ignoring-dynamic-ts",
           "localBrQ5MatchesWire": null
         },
         "br": {
           "status": 200,
           "contentEncoding": "br",
-          "wireBytes": 1254,
+          "wireBytes": 1258,
           "decodedBytes": 2890,
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 16.67,
+          "medianMs": 11.79,
           "matchStatus": "struct-match-ignoring-dynamic-ts",
           "localBrQ5MatchesWire": true
         }
       }
     },
     {
-      "label": "decision_gitee_broken",
+      "label": "decision_gitee",
       "url": "/api/sites/dbafb24c-0089-4c72-a337-466439b7410b/decision",
       "status": 200,
       "contentType": "application/json; charset=utf-8",
@@ -446,7 +446,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 4,
+          "medianMs": 2.78,
           "matchStatus": "baseline",
           "localBrQ5MatchesWire": null
         },
@@ -458,7 +458,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 2.11,
+          "medianMs": 1.69,
           "matchStatus": "struct-match-ignoring-dynamic-ts",
           "localBrQ5MatchesWire": null
         },
@@ -470,7 +470,7 @@
           "vary": "Origin, accept-encoding",
           "cacheControl": "private, max-age=60",
           "contentType": "application/json; charset=utf-8",
-          "medianMs": 1.93,
+          "medianMs": 2.1,
           "matchStatus": "struct-match-ignoring-dynamic-ts",
           "localBrQ5MatchesWire": null
         }

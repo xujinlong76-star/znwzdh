@@ -290,14 +290,25 @@ export async function loadNavigationCatalog(
       console.warn(
         "[navigation-read] 导航目录读超过总预算 " + budgetMs + "ms，降级构建期基线",
       );
-      void loadNavigationDoc().then((doc) =>
-        resolve({
-          data: doc ?? ({ navigationItems: [] } as unknown as NavigationData),
-          mode: "doc",
-          sourceVersion: null,
-          degraded: true,
-        }),
-      );
+      // 基线读失败也不能让 timeout 永不 resolve：兜底空目录 degraded，
+      // 封顶语义不破、不产生 unhandled rejection。
+      void loadNavigationDoc()
+        .then((doc) =>
+          resolve({
+            data: doc ?? ({ navigationItems: [] } as unknown as NavigationData),
+            mode: "doc",
+            sourceVersion: null,
+            degraded: true,
+          }),
+        )
+        .catch(() =>
+          resolve({
+            data: { navigationItems: [] } as unknown as NavigationData,
+            mode: "doc",
+            sourceVersion: null,
+            degraded: true,
+          }),
+        );
     }, budgetMs);
   });
   try {

@@ -581,7 +581,7 @@ export async function CategoryBoard({
               <JsonLd
                 data={itemListLd(
                   origin,
-                  sites.map((site) => ({ id: site.id, title: site.title })),
+                  sites.map((site) => ({ id: site.id, slug: site.slug, title: site.title })),
                   `${name}站点`,
                 )}
               />

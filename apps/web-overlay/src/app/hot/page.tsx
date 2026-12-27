@@ -273,7 +273,7 @@ async function HotBody({
         <JsonLd
           data={itemListLd(
             origin,
-            trending.map((s) => ({ id: s.id, title: s.title })),
+            trending.map((s) => ({ id: s.id, slug: s.slug, title: s.title })),
             '今日热榜',
           )}
         />

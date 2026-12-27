@@ -147,7 +147,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
           <JsonLd
             data={itemListLd(
               origin,
-              allSites.map((site) => ({ id: site.siteId, title: site.title })),
+              allSites.map((site) => ({ id: site.siteId, slug: site.slug, title: site.title })),
               `「${scene.title}」配套网站`,
             )}
           />

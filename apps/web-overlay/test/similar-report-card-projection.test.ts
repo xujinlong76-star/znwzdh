@@ -9,6 +9,7 @@ import type { HubSite } from '../src/lib/navhub-api/types'
 const fullSite = (id: string): HubSite =>
   ({
     id,
+    slug: `slug-${id}`,
     url: `https://${id}.example.com`,
     title: `站点${id}`,
     titleEn: `Site ${id}`,
@@ -92,6 +93,7 @@ describe('projectSimilarReport（相似报告首屏投影）', () => {
           'iconKey',
           'id',
           'liveMetrics',
+          'slug',
           'tags',
           'title',
           'titleEn',
@@ -99,6 +101,7 @@ describe('projectSimilarReport（相似报告首屏投影）', () => {
           'url',
         ].sort(),
       )
+      expect(site.slug).toMatch(/^slug-/)
       expect(site.health).toEqual({ ok: true, latencyMs: 123 })
       expect(site.liveMetrics).toEqual({ openSource: true })
     }

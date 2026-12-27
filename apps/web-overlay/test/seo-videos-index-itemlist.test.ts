@@ -52,8 +52,16 @@ describe('/videos 索引页 ItemList 接线', () => {
   })
 
   it('只列首屏可见集并按 id 去重', () => {
-    expect(page).toContain('initialNavigationData.navigationItems')
+    // 2026-12-27 A 方案改写：首屏 prop 改为卡片投影（丢 indexable/
+    // healthStatus），visibleVideos 改从投影前的 slicedCategories 构建，
+    // 语义不变（首屏可见集+去重），且顺序必须在投影之前，否则
+    // indexable=false/broken 过滤失效。原断言 initialNavigationData
+    // .navigationItems 已不成立，按新形态改写、不删除。
+    expect(page).toContain('const visibleVideos = slicedCategories')
     expect(page).toContain('seenVideoIds')
+    const visibleAt = page.indexOf('const visibleVideos')
+    const projectAt = page.indexOf('slicedCategories.map(projectCardCategory)')
+    expect(projectAt).toBeGreaterThan(visibleAt)
   })
 
   it('门控：origin 缺失/空集不输出；禁用 siteOrigin 与假 rating', () => {

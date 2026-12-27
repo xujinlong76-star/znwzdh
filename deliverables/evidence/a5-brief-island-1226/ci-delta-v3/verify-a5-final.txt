@@ -1,0 +1,74 @@
+[check] 内容漂移: src/lib/brief-island-storage.ts（文本内容漂移（已做 CRLF 归一，仍不一致））
+  diff 定位：diff "apps/web-overlay/src/lib/brief-island-storage.ts" "apps/web/src/lib/brief-island-storage.ts"
+  修复（方向二选一，先判断这次改动在哪一侧）：
+    · 改动在 overlay 侧：node scripts/check-web-overlay.mjs --fix（overlay -> apps/web 定点同步）
+    · 改动在 apps/web 侧：把该文件的内容合回 apps/web-overlay/src/lib/brief-island-storage.ts 同路径
+[check] 内容漂移: src/lib/brief-island.ts（文本内容漂移（已做 CRLF 归一，仍不一致））
+  diff 定位：diff "apps/web-overlay/src/lib/brief-island.ts" "apps/web/src/lib/brief-island.ts"
+  修复（方向二选一，先判断这次改动在哪一侧）：
+    · 改动在 overlay 侧：node scripts/check-web-overlay.mjs --fix（overlay -> apps/web 定点同步）
+    · 改动在 apps/web 侧：把该文件的内容合回 apps/web-overlay/src/lib/brief-island.ts 同路径
+[check] OK：24 个 git 跟踪的自研文件全部在 overlay 中
+[check] OK：关键路径无新增未登记文件（基线 6 条）
+[check] 失败：2 个漂移，0 个缺失。
+[check] 修复：node scripts/check-web-overlay.mjs --fix（overlay -> apps/web 定点同步）；若改动本在 apps/web 侧，请先合回 overlay
+[check] --fix：调用 scripts/sync-overlay-drift.mjs（只写差异/缺失文件，方向 overlay -> apps/web）
+overlay -> apps/web 定点同步：内容漂移 2 个，缺失 0 个
+  差异: src/lib/brief-island-storage.ts（文本内容漂移（已做 CRLF 归一，仍不一致））
+  差异: src/lib/brief-island.ts（文本内容漂移（已做 CRLF 归一，仍不一致））
+  已覆盖: src/lib/brief-island-storage.ts
+  已覆盖: src/lib/brief-island.ts
+
+共写入 2 个文件。
+[check] OK（--fix 已修复）：9875 个覆盖层文件与 apps/web 一致
+OVERLAY_EXIT=0
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-a5-ci-delta-1226[39m
+
+ [32m✓[39m apps/web/test/changelog-page.test.ts [2m([22m[2m30 tests[22m[2m)[22m[32m 139[2mms[22m[39m
+ [32m✓[39m apps/web/test/feed-observability.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 339[2mms[22m[39m
+ [32m✓[39m apps/web/test/en-html-lang-changelog-1224.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m apps/web/test/brief-island-a5.test.ts [2m([22m[2m32 tests[22m[2m)[22m[33m 426[2mms[22m[39m
+ [32m✓[39m apps/web/test/public-alias-redirects.test.ts [2m([22m[2m60 tests[22m[2m)[22m[32m 54[2mms[22m[39m
+ [32m✓[39m apps/web/test/videos-sitemap-cache.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m apps/web/test/feed.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m apps/web/test/feed-empty-guard.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m apps/web/test/feed-last-good.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m apps/web/test/video-sitemap-origin-guard.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m10 passed[39m[22m[90m (10)[39m
+[2m      Tests [22m [1m[32m171 passed[39m[22m[90m (171)[39m
+[2m   Start at [22m 23:51:20
+[2m   Duration [22m 5.69s[2m (import 41%, tests 28%, transform 28%, worker 3%)[22m
+
+[2m    Isolate [22m [33m10 workers spawned[39m[2m · ~1.11s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~2.59s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+VITEST_EXIT=0
+[frontend-typecheck] ✅ 前端 tsc 通过：错误 0 个（阈值 0）
+FRONTEND_TSC_EXIT=0
+ESLINT_EXIT=0
+[file-line-ratchet] ↓ 已变短：apps/web-overlay/src/components/search/search-palette-presentation.tsx 基线 2091 → 实际 2045（建议跑 --update-baseline 收紧）
+[file-line-ratchet] ↓ 已变短：apps/web-overlay/src/components/search/spotlight-presentation.tsx 基线 1043 → 实际 1004（建议跑 --update-baseline 收紧）
+[file-line-ratchet] ❌ 20 项违规，合计超 1763 行：
+    apps/api/src/jobs.ts：基线 2779 行 → 实际 2781 行（+2，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/api/src/routes/backup.ts：基线 1182 行 → 实际 1184 行（+2，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/api/src/routes/recipes.ts：基线 1200 行 → 实际 1202 行（+2，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/api/src/routes/sites.ts：1011 行超过阈值 1000（+11）且未登记基线（请拆分；确属合理须在基线登记批次并在提交说明给理由）
+    apps/api/src/storage.ts：基线 1909 行 → 实际 1915 行（+6，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/app/search/search-results.tsx：基线 1179 行 → 实际 1183 行（+4，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/navigation-card.tsx：基线 1704 行 → 实际 1707 行（+3，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/navigation-category-section.tsx：基线 2017 行 → 实际 2039 行（+22，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/navigation-content.tsx：基线 2643 行 → 实际 2696 行（+53，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/plugin-market-board.tsx：基线 1153 行 → 实际 1162 行（+9，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/similar-hub-client.tsx：基线 1009 行 → 实际 1010 行（+1，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/similar-sites-explorer.tsx：基线 1997 行 → 实际 1998 行（+1，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/components/site-detail-view.tsx：基线 1769 行 → 实际 1784 行（+15，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/lib/ssrf-guard.ts：基线 1209 行 → 实际 1365 行（+156，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    apps/web-overlay/src/lib/task-intel/catalog.ts：2381 行超过阈值 1000（+1381）且未登记基线（请拆分；确属合理须在基线登记批次并在提交说明给理由）
+    packages/store/src/driver.ts：基线 2077 行 → 实际 2091 行（+14，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/migrate.ts：基线 2265 行 → 实际 2296 行（+31，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/repository.ts：基线 2769 行 → 实际 2774 行（+5，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/repository/sites.ts：基线 1870 行 → 实际 1909 行（+39，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+    packages/store/src/schema.ts：基线 1152 行 → 实际 1158 行（+6，巨型文件只降不升，请拆分或把新增逻辑放进新模块）
+RATCHET_EXIT=1

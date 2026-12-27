@@ -1,0 +1,101 @@
+# Turnkey Linux CI template for A6 evidence recovery (store outside .github/workflows/
+# to avoid PAT workflow-scope push rejection; copy to .github/workflows/a6-evidence-ci.yml
+# on a runner/account with workflow scope or run the same steps directly on a Linux host).
+name: a6-evidence-ci
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  a6-evidence:
+    name: A6 Linux CI (Turbopack budget + 1920/390 screenshots + behavior guards)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
+      - run: node scripts/vendor-web.mjs
+      - name: Run A6 + G2 behavior guards
+        run: |
+          mkdir -p "$RUNNER_TEMP/a6-ci"
+          pnpm exec vitest run \
+            apps/web/test/command-pwa-a6.test.ts \
+            apps/web/test/command-pwa-a6-behavior.test.ts \
+            apps/web/test/home-task-capsule-hub.test.ts \
+            apps/web/test/navigation-efficiency-enhancements.test.ts \
+            apps/web/test/command-palette-gaps.test.ts \
+            apps/web/test/me-pages.test.ts \
+            apps/web/test/me-redesign-guard.test.ts \
+            apps/web/test/batch-keyboard.test.ts \
+            apps/web/test/touch-keyboard-hints.test.ts \
+            apps/web/test/user-preferences.test.ts \
+            apps/api/test/search-actions-subsites.test.ts \
+            --reporter=verbose 2>&1 | tee "$RUNNER_TEMP/a6-ci/a6-behavior-ci.txt"
+      - name: Reserve isolated ports
+        run: |
+          node --input-type=module <<'NODE'
+          import net from 'node:net';
+          import { appendFileSync } from 'node:fs';
+          const reserve = () => new Promise((resolve, reject) => {
+            const s = net.createServer();
+            s.once('error', reject);
+            s.listen(0, '127.0.0.1', () => resolve({ s, port: s.address().port }));
+          });
+          const api = await reserve();
+          const web = await reserve();
+          await Promise.all([api, web].map(({ s }) => new Promise((r) => s.close(r))));
+          appendFileSync(process.env.GITHUB_ENV, `A6_API_PORT=${api.port}\nA6_WEB_PORT=${web.port}\nNAVHUB_API_URL=http://127.0.0.1:${api.port}\nNAVHUB_SITE_URL=http://127.0.0.1:${web.port}\nNAVHUB_E2E_PROD=1\n`);
+          NODE
+      - name: Migrate & seed isolated DB + start API
+        run: |
+          node apps/api/src/migrate.ts
+          pnpm seed
+          auth_secret="$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")"
+          echo "::add-mask::$auth_secret"
+          echo "AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
+          PORT="$A6_API_PORT" NAVHUB_HOST=127.0.0.1 NAVHUB_JOBS_ENABLED=0 nohup node apps/api/src/main.ts > "$RUNNER_TEMP/a6-ci/api.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/a6-ci/api.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:${A6_API_PORT}/api/health" >/dev/null; then break; fi
+            sleep 2
+          done
+      - name: Turbopack build + non-empty bundle-budget gate
+        run: |
+          pnpm --filter navsphere build
+          node scripts/check-bundle-budget.mjs 2>&1 | tee "$RUNNER_TEMP/a6-ci/bundle-budget-gate.txt"
+          node scripts/check-bundle-budget.mjs --json > "$RUNNER_TEMP/a6-ci/bundle-budget-turbopack.json"
+          node scripts/bundle-budget-summary.mjs --out-json "$RUNNER_TEMP/a6-ci/bundle-budget-report.json"
+      - name: Start web + Playwright 1920/390 screenshots & G4 runtime payload
+        run: |
+          pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
+          PORT="$A6_WEB_PORT" HOSTNAME=127.0.0.1 nohup pnpm --filter navsphere exec next start -H 127.0.0.1 -p "$A6_WEB_PORT" > "$RUNNER_TEMP/a6-ci/web.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/a6-ci/web.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:${A6_WEB_PORT}/" >/dev/null; then break; fi
+            sleep 2
+          done
+          node deliverables/evidence/a6-command-pwa-1226/measure-g4-payload.mjs --base="http://127.0.0.1:${A6_WEB_PORT}"
+          node deliverables/evidence/a6-command-pwa-1226/capture-a6-evidence.mjs --base="http://127.0.0.1:${A6_WEB_PORT}" --api="http://127.0.0.1:${A6_API_PORT}"
+          cp -r deliverables/evidence/a6-command-pwa-1226/screenshots "$RUNNER_TEMP/a6-ci/" || true
+          cp -r deliverables/evidence/a6-command-pwa-1226/logs/* "$RUNNER_TEMP/a6-ci/" || true
+          kill "$(cat "$RUNNER_TEMP/a6-ci/web.pid")" "$(cat "$RUNNER_TEMP/a6-ci/api.pid")" 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: a6-evidence-linux-ci
+          path: ${{ runner.temp }}/a6-ci
+          if-no-files-found: warn
+          retention-days: 14

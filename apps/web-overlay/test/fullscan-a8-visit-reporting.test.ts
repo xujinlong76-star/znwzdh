@@ -93,6 +93,8 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/app/brief/brief-watch.tsx", snippet: "playUrl", reason: "短剧播放链接，追剧面有自身记录" },
     { file: "src/app/brief/page.tsx", snippet: "item.url", reason: "简报热榜与来源主页链接无收录 siteId" },
     { file: "src/components/home-brief-strip.tsx", snippet: "item.url", reason: "简报精选外链无收录 siteId" },
+    { file: "src/components/brief-island.tsx", snippet: "safeHref(item.url)", reason: "简报热榜与短剧公开快照外链无收录 siteId" },
+    { file: "src/components/brief-island.tsx", snippet: "safeHref(w.playUrl)", reason: "本地追剧清单播放链接，追剧面有自身记录，无收录 siteId" },
     { file: "src/app/me/watchlist/page.tsx", snippet: "playUrl", reason: "短剧播放链接，追剧面有自身记录" },
     { file: "src/app/exam/guokao-checklist/page.tsx", snippet: "safeHref", reason: "国考官方入口固定 URL，无收录 siteId" },
     { file: "src/app/exam/my-exam-tracker.tsx", snippet: "safeHref", reason: "考试日历节点官方入口，无收录 siteId" },

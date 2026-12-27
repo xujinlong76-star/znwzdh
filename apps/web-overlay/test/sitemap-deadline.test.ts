@@ -1,9 +1,15 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   SITEMAP_DEADLINE_MS,
+  SITEMAP_LAST_GOOD_FRESH_MS,
+  SITEMAP_LAST_GOOD_GRACE_MS,
   SITEMAP_REQUEST_RESERVE_MS,
   createLastGoodStore,
   raceSitemapDeadline,
+  sitemapGraceMs,
   sitemapRequestTimeoutMs,
 } from '../src/lib/seo/sitemap-deadline'
 
@@ -84,5 +90,75 @@ describe('last-good 快照兜底', () => {
     store.set('https://www.58q8.com', ['a'])
     store.set('https://www.58q8.com', [])
     expect(store.get('https://www.58q8.com')).toEqual(['a'])
+  })
+})
+
+/**
+ * last-good 宽限 S1（2026-12-26）：有新鲜快照时生成等待上限 19s→1.5s，
+ * 超时回旧清单；无快照/超龄与现状逐字一致（19s 有界）。
+ * 行为级守卫：假延迟生成 5s，宽限档必须在 2s 内判超时（旧代码无宽限、
+ * 行为上会等满，双红）；同生成在 19s 档判 ok。
+ */
+describe('last-good 宽限 sitemapGraceMs', () => {
+  it('宽限四档边界：无快照/新鲜/临界/超龄', () => {
+    expect(SITEMAP_LAST_GOOD_GRACE_MS).toBe(1_500)
+    expect(SITEMAP_LAST_GOOD_FRESH_MS).toBe(3_600_000)
+    expect(sitemapGraceMs(null)).toBe(SITEMAP_DEADLINE_MS + 1_000)
+    expect(sitemapGraceMs(null)).toBe(19_000)
+    expect(sitemapGraceMs(0)).toBe(1_500)
+    expect(sitemapGraceMs(3_600_000)).toBe(1_500)
+    expect(sitemapGraceMs(3_600_001)).toBe(19_000)
+  })
+
+  it(
+    '行为级：5s 假延迟生成在宽限档 2s 内判超时，同生成 19s 档判 ok',
+    async () => {
+      const generation = new Promise<string>((resolve) =>
+        setTimeout(() => resolve('fresh'), 5_000),
+      )
+      const started = Date.now()
+      const graceOutcome = await raceSitemapDeadline(generation, sitemapGraceMs(0))
+      expect(graceOutcome.status).toBe('timeout')
+      expect(Date.now() - started).toBeLessThan(2_000)
+      const fullOutcome = await raceSitemapDeadline(generation, sitemapGraceMs(null))
+      expect(fullOutcome).toEqual({ status: 'ok', value: 'fresh' })
+    },
+    15_000,
+  )
+
+  it('store 时间戳：getWithAge 年龄随假时钟推进，空清单不刷新 savedAt', () => {
+    const store = createLastGoodStore<string[]>()
+    expect(store.getWithAge('https://www.58q8.com', 1_000)).toBeNull()
+    store.set('https://www.58q8.com', ['a', 'b'], 1_000)
+    expect(store.getWithAge('https://www.58q8.com', 1_000)).toEqual({
+      entries: ['a', 'b'],
+      ageMs: 0,
+    })
+    expect(store.getWithAge('https://www.58q8.com', 61_000)?.ageMs).toBe(60_000)
+    // 空清单 set 不覆盖 entries，也不刷新 savedAt（年龄仍从 1_000 起算）
+    store.set('https://www.58q8.com', [], 999_999)
+    const after = store.getWithAge('https://www.58q8.com', 61_000)
+    expect(after?.entries).toEqual(['a', 'b'])
+    expect(after?.ageMs).toBe(60_000)
+    // get 旧签名不变
+    expect(store.get('https://www.58q8.com')).toEqual(['a', 'b'])
+    expect(store.get('https://other.example')).toBeNull()
+  })
+
+  it('接线：wrapper 用 grace 时限 + in-flight 单飞 + 后台回填', () => {
+    const serverSrc = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../src/lib/seo/sitemap-server.ts'),
+      'utf8',
+    )
+    // race 时限由快照年龄决定，不再写死 19s 档
+    expect(serverSrc).toContain('sitemapGraceMs(snapshot?.ageMs ?? null)')
+    expect(serverSrc).toContain('getWithAge(origin)')
+    // 同 origin 在途生成单飞复用、结算删除
+    expect(serverSrc).toContain('inFlightShards')
+    expect(serverSrc).toContain('inFlightShards.delete(origin)')
+    // 后台回填挂在生成 promise 上（宽限提前返回也刷新快照），构建期除外
+    expect(serverSrc).toContain('generation.then(')
+    expect(serverSrc).toContain('lastGoodShards.set(origin, value)')
+    expect(serverSrc).toContain("process.env.NEXT_PHASE !== 'phase-production-build'")
   })
 })

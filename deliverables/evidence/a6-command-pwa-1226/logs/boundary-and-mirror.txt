@@ -1,0 +1,46 @@
+# A6 Branch Boundary & Mirror Check (2026-12-26T12:42:11.0141734+08:00)
+BASE=ca479c871 HEAD=d86f6ad76c02c7559adaf57191b6e7879616ada5
+
+## A6 Changed Files (15)
+apps/api/test/search-actions-subsites.test.ts
+apps/web-overlay/src/app/manifest.ts
+apps/web-overlay/src/app/offline/page.tsx
+apps/web-overlay/src/components/home-task-capsule-hub.tsx
+apps/web-overlay/src/components/install-prompt.tsx
+apps/web-overlay/src/components/pwa-home-guide.tsx
+apps/web-overlay/src/components/search/omnibar-extensions.tsx
+apps/web-overlay/src/components/search/spotlight-presentation.tsx
+apps/web-overlay/src/hooks/use-spotlight-controller.ts
+apps/web-overlay/src/lib/home-task-capsules.ts
+apps/web-overlay/src/lib/search/spotlight-quick-jumps.ts
+apps/web-overlay/src/lib/seo/llms-txt.ts
+apps/web-overlay/test/command-pwa-a6-behavior.test.ts
+apps/web-overlay/test/command-pwa-a6.test.ts
+apps/web-overlay/test/home-task-capsule-hub.test.ts
+
+## Overlap with feat/int11-split-1226 (0)
+(none)
+
+## Overlap with feat/csp-hash-microcache-1226 (0)
+(none)
+
+## A6 Overlay->Web Mirror Parity (14 frontend files)
+src/app/manifest.ts SYNC
+src/app/offline/page.tsx SYNC
+src/components/home-task-capsule-hub.tsx SYNC
+src/components/install-prompt.tsx SYNC
+src/components/pwa-home-guide.tsx SYNC
+src/components/search/omnibar-extensions.tsx SYNC
+src/components/search/spotlight-presentation.tsx SYNC
+src/hooks/use-spotlight-controller.ts SYNC
+src/lib/home-task-capsules.ts SYNC
+src/lib/search/spotlight-quick-jumps.ts SYNC
+src/lib/seo/llms-txt.ts SYNC
+test/command-pwa-a6-behavior.test.ts SYNC
+test/command-pwa-a6.test.ts SYNC
+test/home-task-capsule-hub.test.ts SYNC
+
+## Pre-existing Non-A6 Overlay Drifts (untouched)
+next.config.js
+src/app/page.tsx
+src/lib/storage-adapter.ts

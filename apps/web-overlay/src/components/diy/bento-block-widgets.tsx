@@ -1,6 +1,8 @@
 'use client'
 
-import { memo, type ComponentProps, type ReactNode } from 'react'
+import { memo, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { getModifierKey } from '@/lib/platform'
+import { topSearchHotkeyHint } from '@/lib/user-preferences'
 import { getIdentity } from '@/lib/identity'
 import { reportClick } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
@@ -161,7 +163,7 @@ interface BentoSearchBlockProps {
 }
 
 /**
- * 聚合搜索区块：一点即触发全局搜索（⌘K）。
+ * 聚合搜索区块：一点即聚焦顶栏搜索框（Ctrl/⌘+K，与 onTriggerSearch 同源）。
  * @returns 搜索区块
  */
 export const BentoSearchBlock = memo(function BentoSearchBlock({
@@ -173,12 +175,17 @@ export const BentoSearchBlock = memo(function BentoSearchBlock({
   onSelect,
   onTriggerSearch,
 }: BentoSearchBlockProps) {
+  const [modKey, setModKey] = useState<'⌘' | 'Ctrl'>('Ctrl')
+  useEffect(() => {
+    setModKey(getModifierKey())
+  }, [])
+  const hotkeyLabel = topSearchHotkeyHint(modKey)
   return (
     <UnifiedWidgetChrome
       block={block}
       title="聚合搜索"
       icon={<Search className="h-3.5 w-3.5" />}
-      badge="⌘K"
+      badge={hotkeyLabel}
       isEditing={isEditing}
       isSelected={isSelected}
       isCompactOutline={isCompactOutline}
@@ -195,7 +202,7 @@ export const BentoSearchBlock = memo(function BentoSearchBlock({
           <span className="truncate">搜索 4,500+ 站点、标签或拼音…</span>
         </span>
         <kbd className="hidden @sm:inline-flex rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-          Ctrl+K
+          {hotkeyLabel}
         </kbd>
       </button>
     </UnifiedWidgetChrome>

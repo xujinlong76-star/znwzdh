@@ -67,6 +67,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
       { title: 'sitemap 来源收敛与 /en 语言标注修复', status: '已上线', evidence: 'PR #1665 · 389ae9ae0a' },
       { title: '守卫脚本顺序白名单锚定，封五类误放行', status: '已上线', evidence: 'PR #1693 · 6e1203f8aa30', scope: '内部' },
       { title: '生产降级恢复：补齐缺失迁移文件，首页完整页与备案号公网回读可见（整批新功能 12-27 已随 fc9b51f4 部署）', status: '已上线', evidence: '公网回读 1,133,251B · health sha 7ba899c0' },
+      { title: '今日简报岛 A5 合流最新 main 解冲突（保守默认收起不变），已合并未部署', status: '已合并未部署', evidence: 'PR #1711 · 已合并 main 486dbf6e · 未部署' },
       { title: '生产慢止血：AI 爬虫与伪装浏览器集群限速，负载回落中', status: '进行中', evidence: 'iptables 临时规则 · 未持久化', scope: '内部' },
       { title: '生产内存预算修复（api/web 堆与 SQLite 缓存档位）', status: '已上线', evidence: 'PR #1691 · fb2d749c · 已上线 2026-12-27 21:57 部署 run 52115931118 · main 1ef2bcec', scope: '内部' },
       { title: '登录页 SSR 静态壳修复，消除 auth 四页空壳', status: '已上线', evidence: 'PR #1696 · ec9da76ed7' },

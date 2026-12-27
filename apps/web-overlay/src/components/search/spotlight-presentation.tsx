@@ -61,6 +61,8 @@ import { safeHref } from '@/lib/safe-url'
 import { buildZeroResultEngines } from '@/lib/zero-result-engines'
 import { OmnibarIntentCards } from '@/components/search/omnibar-extensions'
 import { SpotlightResults } from '@/components/search/spotlight-results'
+import { SpotlightQuickJumps } from '@/components/search/spotlight-quick-jumps-view'
+export { SpotlightQuickJumps }
 import { SiteFavicon } from '@/components/site-favicon'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { reportClick } from '@/lib/navhub-api/search'
@@ -880,6 +882,8 @@ export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
                 onNavigate={(href) => router.push(href)}
                 onClose={() => setOpen(false)}
               />
+
+              <SpotlightQuickJumps c={c} />
 
               <SpotlightZeroResults c={c} />
               {/* 插件通道挂了但站点有结果：不能让「插件市场没有匹配」冒充事实 */}

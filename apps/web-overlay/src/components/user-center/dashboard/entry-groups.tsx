@@ -33,6 +33,8 @@ import { FAVORITES_STORAGE_KEY, parseFavorites } from '@/lib/favorites-storage'
 import { WATCHLIST_STORAGE_KEY, sanitizeWatchEntry } from '@/lib/watchlist'
 import { fetchPlugins } from '@/lib/navhub-api/plugins'
 import { readRaw } from '@/lib/browser-storage'
+import { getModifierKey } from '@/lib/platform'
+import { spotlightHotkeyHint } from '@/lib/user-preferences'
 
 /** U-92：插件徽章中性文案。失败 / total<=0 / 未取到数时都落这里，永不回落硬编码总数。 */
 export const PLUGIN_CATALOG_NEUTRAL_BADGE = '插件生态'
@@ -216,10 +218,10 @@ const GROUPS: readonly GroupDefinition[] = [
       {
         href: '/me/settings#shortcuts',
         label: '快捷键与命令面板',
-        hint: 'Ctrl+K / 键盘微动作',
+        hint: '命令面板与搜索快捷键',
         icon: Command,
         badgeKey: 'shortcuts',
-        defaultBadge: '⌘K /',
+        defaultBadge: spotlightHotkeyHint('both', 'Ctrl'),
       },
     ],
   },
@@ -339,7 +341,7 @@ export function EntryGroups({
       history: typeof searchesCount === 'number' && searchesCount > 0
         ? `${searchesCount} 条记录`
         : (s.searchHistoryEnabled ? '已开启记录' : '已暂停记录'),
-      shortcuts: s.spotlightShortcut === 'slash' ? '仅 / 键' : s.spotlightShortcut === 'mod+k' ? '⌘K' : '⌘K 或 /',
+      shortcuts: spotlightHotkeyHint(s.spotlightShortcut, getModifierKey()),
       account: anonymous ? '未登录(临时)' : (profileReady ? '已同步' : 'Local-First'),
       vault: vaultExists ? '已初始化' : 'AES-GCM',
       preferences: profileReady ? '画像已就绪' : '本地偏好',

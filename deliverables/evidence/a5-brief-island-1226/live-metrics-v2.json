@@ -1,0 +1,1814 @@
+{
+  "timestamp": "2026-12-26T07:34:47.325Z",
+  "base": "https://192.168.1.2:13506",
+  "ssr": {
+    "status": 200,
+    "bytes": 444962,
+    "kb": 434.53,
+    "xFrameOptions": "SAMEORIGIN",
+    "cspNonce": true,
+    "cspReportOnly": false,
+    "containsBriefIsland": false
+  },
+  "runs": [
+    {
+      "label": "01-default-1920-collapsed",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "scrollWidth": 1910,
+      "overflow": false,
+      "scrollHeight": 1614,
+      "domNodes": 1433,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 178,
+        "smallCount": 133,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "button",
+            "testId": "sidebar-collapse-toggle",
+            "text": "收起侧边栏为仅显示图标",
+            "w": 24,
+            "h": 44
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "58q8导航AI-Native Hub",
+            "w": 96.9,
+            "h": 31.8
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "个人空间",
+            "w": 231,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "常用",
+            "w": 235,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 工具1019",
+            "w": 189,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "智能体与自动化16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 写作办公16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 编程助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "模型与数据集16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "对话助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音频语音16",
+            "w": 208,
+            "h": 28
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 3,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island-collapsed",
+        "rect": {
+          "top": 867,
+          "left": 288,
+          "width": 1590,
+          "height": 62
+        },
+        "domains": [],
+        "domainWidths": [],
+        "badges": [],
+        "hasWatchlistLink": false,
+        "textPreview": "今日简报活信息岛默认收起 · 热榜与追剧默认关闭，展开后按所选域加载选域展开"
+      },
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "apiResponses": [],
+        "failedRequests": []
+      }
+    },
+    {
+      "label": "01-default-1920-expanded-default",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "scrollWidth": 1910,
+      "overflow": false,
+      "scrollHeight": 1942,
+      "domNodes": 1472,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 184,
+        "smallCount": 133,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "button",
+            "testId": "sidebar-collapse-toggle",
+            "text": "收起侧边栏为仅显示图标",
+            "w": 24,
+            "h": 44
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "58q8导航AI-Native Hub",
+            "w": 96.9,
+            "h": 31.8
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "个人空间",
+            "w": 231,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "常用",
+            "w": 235,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 工具1019",
+            "w": 189,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "智能体与自动化16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 写作办公16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 编程助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "模型与数据集16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "对话助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音频语音16",
+            "w": 208,
+            "h": 28
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 9,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 865,
+          "left": 288,
+          "width": 1590,
+          "height": 392
+        },
+        "domains": [
+          "brief-island-domain-scenes"
+        ],
+        "domainWidths": [
+          {
+            "id": "brief-island-domain-scenes",
+            "w": 1556
+          }
+        ],
+        "badges": [],
+        "hasWatchlistLink": false,
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化关选域场景包今日入口按 2026-12-26 轮换 · 更新 4 小时前做表格12 站 · 3 步写小说12 站 · 3 步考公考研12 站 · 3 步做 PPT12 站 · 3 步查看全部场景包"
+      },
+      "apisAfterExpand": [
+        {
+          "url": "/api/hub/scenes",
+          "status": 200
+        }
+      ],
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "failedRequests": []
+      }
+    },
+    {
+      "label": "02-default-390-collapsed",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "overflow": false,
+      "scrollHeight": 2944,
+      "domNodes": 1189,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 94,
+        "smallCount": 30,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "百度",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "必应 Bing",
+            "w": 83.6,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "Google",
+            "w": 72.2,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "搜狗",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "知乎",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部分类",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部站点",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "按标签浏览",
+            "w": 72,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "主页",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "热榜",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "今日简报",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "站点目录",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具分类总览",
+            "w": 92,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具合集",
+            "w": 68,
+            "h": 36
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 3,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island-collapsed",
+        "rect": {
+          "top": 1692,
+          "left": 12,
+          "width": 366,
+          "height": 107
+        },
+        "domains": [],
+        "domainWidths": [],
+        "badges": [],
+        "hasWatchlistLink": false,
+        "textPreview": "今日简报活信息岛默认收起 · 热榜与追剧默认关闭，展开后按所选域加载选域展开"
+      },
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "apiResponses": [],
+        "failedRequests": []
+      }
+    },
+    {
+      "label": "02-default-390-expanded-default",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "overflow": false,
+      "scrollHeight": 3265,
+      "domNodes": 1233,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 101,
+        "smallCount": 30,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "百度",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "必应 Bing",
+            "w": 83.6,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "Google",
+            "w": 72.2,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "搜狗",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "知乎",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部分类",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部站点",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "按标签浏览",
+            "w": 72,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "主页",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "热榜",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "今日简报",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "站点目录",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具分类总览",
+            "w": 92,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具合集",
+            "w": 68,
+            "h": 36
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 9,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 1692,
+          "left": 12,
+          "width": 366,
+          "height": 428
+        },
+        "domains": [
+          "brief-island-domain-scenes"
+        ],
+        "domainWidths": [
+          {
+            "id": "brief-island-domain-scenes",
+            "w": 340
+          }
+        ],
+        "badges": [],
+        "hasWatchlistLink": false,
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化关选域场景包今日入口按 2026-12-26 轮换 · 更新 4 小时前做表格12 站 · 3 步写小说12 站 · 3 步考公考研12 站 · 3 步做 PPT12 站 · 3 步查看全部场景包"
+      },
+      "apisAfterExpand": [
+        {
+          "url": "/api/hub/scenes",
+          "status": 200
+        }
+      ],
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "failedRequests": []
+      }
+    },
+    {
+      "label": "03-optin-4domains-1920",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "scrollWidth": 1910,
+      "overflow": false,
+      "scrollHeight": 2423,
+      "domNodes": 1609,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 200,
+        "smallCount": 133,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "button",
+            "testId": "sidebar-collapse-toggle",
+            "text": "收起侧边栏为仅显示图标",
+            "w": 24,
+            "h": 44
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "58q8导航AI-Native Hub",
+            "w": 96.9,
+            "h": 31.8
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "个人空间",
+            "w": 231,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "常用",
+            "w": 235,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 工具1019",
+            "w": 189,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "智能体与自动化16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 写作办公16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 编程助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "模型与数据集16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "对话助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音频语音16",
+            "w": 208,
+            "h": 28
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 25,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 867,
+          "left": 288,
+          "width": 1590,
+          "height": 871
+        },
+        "domains": [
+          "brief-island-domain-hotlist",
+          "brief-island-domain-drama",
+          "brief-island-domain-favorites-health",
+          "brief-island-domain-scenes"
+        ],
+        "domainWidths": [
+          {
+            "id": "brief-island-domain-hotlist",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-drama",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-favorites-health",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-scenes",
+            "w": 772
+          }
+        ],
+        "badges": [],
+        "hasWatchlistLink": true,
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化开选域热榜缓存精选3 小时前微博热搜3 小时前[隔离实测] AI 搜索工具年末体验盘点热185.4万[隔离实测] 前端性能优化实践讨论新96.3万百度热搜3 小时前[隔离实测] 年度开源项目关注度上升74.2万[隔离实测] 浏览器隐私与本地存储设置指南51.8万知乎热榜3 小时前[隔离实测] 如何评价多端同步的轻量化导航工作台热41.2万[隔离实测] 网页信息聚合卡片如何避免信息噪音28.9万查看完整简报站内热度榜追剧更新4 小时前候鸟南渡热搜 #1 · 178万悬榜求医，治好了嫌我是乞丐热搜 #2 · 166万消失的十五年热搜 #3 · 160万我的车想要我的命热"
+      },
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "apiResponses": [
+          {
+            "url": "/api/hotlist",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/drama/unified",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/sites/nav-00594940b277/health-history?limit=6",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/sites/nav-0040b04719f7/health-history?limit=6",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/scenes",
+            "status": 200
+          }
+        ],
+        "failedRequests": []
+      }
+    },
+    {
+      "label": "03-optin-4domains-1920-pers-off",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "scrollWidth": 1910,
+      "overflow": false,
+      "scrollHeight": 2397,
+      "domNodes": 1589,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 197,
+        "smallCount": 133,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "button",
+            "testId": "sidebar-collapse-toggle",
+            "text": "收起侧边栏为仅显示图标",
+            "w": 24,
+            "h": 44
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "58q8导航AI-Native Hub",
+            "w": 96.9,
+            "h": 31.8
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "个人空间",
+            "w": 231,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "常用",
+            "w": 235,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 工具1019",
+            "w": 189,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "智能体与自动化16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 写作办公16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 编程助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "模型与数据集16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "对话助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音频语音16",
+            "w": 208,
+            "h": 28
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 22,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 841,
+          "left": 288,
+          "width": 1590,
+          "height": 871
+        },
+        "domains": [
+          "brief-island-domain-hotlist",
+          "brief-island-domain-drama",
+          "brief-island-domain-scenes"
+        ],
+        "domainWidths": [
+          {
+            "id": "brief-island-domain-hotlist",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-drama",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-scenes",
+            "w": 1556
+          }
+        ],
+        "badges": [],
+        "hasWatchlistLink": false,
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化关选域热榜缓存精选3 小时前微博热搜3 小时前[隔离实测] AI 搜索工具年末体验盘点热185.4万[隔离实测] 前端性能优化实践讨论新96.3万百度热搜3 小时前[隔离实测] 年度开源项目关注度上升74.2万[隔离实测] 浏览器隐私与本地存储设置指南51.8万知乎热榜3 小时前[隔离实测] 如何评价多端同步的轻量化导航工作台热41.2万[隔离实测] 网页信息聚合卡片如何避免信息噪音28.9万查看完整简报站内热度榜追剧更新4 小时前候鸟南渡热搜 #1 · 178万悬榜求医，治好了嫌我是乞丐热搜 #2 · 166万消失的十五年热搜 #3 · 160万我的车想要我的命热"
+      },
+      "immediateBadges": [],
+      "apisAfterToggle": [
+        {
+          "url": "/api/hotlist",
+          "status": 200
+        },
+        {
+          "url": "/api/hub/drama/unified",
+          "status": 200
+        },
+        {
+          "url": "/api/hub/scenes",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "label": "03-optin-4domains-1920-closed-after-reload",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "scrollWidth": 1910,
+      "overflow": false,
+      "scrollHeight": 1570,
+      "domNodes": 1399,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 175,
+        "smallCount": 132,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "button",
+            "testId": "sidebar-collapse-toggle",
+            "text": "收起侧边栏为仅显示图标",
+            "w": 24,
+            "h": 44
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "58q8导航AI-Native Hub",
+            "w": 96.9,
+            "h": 31.8
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "常用",
+            "w": 235,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 工具1019",
+            "w": 189,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "智能体与自动化16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 写作办公16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 编程助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "模型与数据集16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "对话助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音频语音16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 搜索知识16",
+            "w": 208,
+            "h": 28
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 1,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island-closed",
+        "rect": {
+          "top": 841,
+          "left": 288,
+          "width": 1590,
+          "height": 44
+        },
+        "domains": [],
+        "domainWidths": [],
+        "badges": [],
+        "hasWatchlistLink": false,
+        "textPreview": "今日简报岛已关闭 · 开启"
+      },
+      "apisAfterClosedReload": []
+    },
+    {
+      "label": "04-optin-4domains-390-picker",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "overflow": false,
+      "scrollHeight": 4373,
+      "domNodes": 1381,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 121,
+        "smallCount": 30,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "百度",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "必应 Bing",
+            "w": 83.6,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "Google",
+            "w": 72.2,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "搜狗",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "知乎",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部分类",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部站点",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "按标签浏览",
+            "w": 72,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "主页",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "热榜",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "今日简报",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "站点目录",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具分类总览",
+            "w": 92,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具合集",
+            "w": 68,
+            "h": 36
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 29,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 1692,
+          "left": 12,
+          "width": 366,
+          "height": 1536
+        },
+        "domains": [
+          "brief-island-domain-hotlist",
+          "brief-island-domain-drama",
+          "brief-island-domain-favorites-health",
+          "brief-island-domain-scenes"
+        ],
+        "domainWidths": [
+          {
+            "id": "brief-island-domain-hotlist",
+            "w": 340
+          },
+          {
+            "id": "brief-island-domain-drama",
+            "w": 340
+          },
+          {
+            "id": "brief-island-domain-favorites-health",
+            "w": 340
+          },
+          {
+            "id": "brief-island-domain-scenes",
+            "w": 340
+          }
+        ],
+        "badges": [],
+        "hasWatchlistLink": true,
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化开选域热榜追剧更新本地收藏存活变化本地场景包今日入口热榜缓存精选3 小时前微博热搜3 小时前[隔离实测] AI 搜索工具年末体验盘点热185.4万[隔离实测] 前端性能优化实践讨论新96.3万百度热搜3 小时前[隔离实测] 年度开源项目关注度上升74.2万[隔离实测] 浏览器隐私与本地存储设置指南51.8万知乎热榜3 小时前[隔离实测] 如何评价多端同步的轻量化导航工作台热41.2万[隔离实测] 网页信息聚合卡片如何避免信息噪音28.9万查看完整简报站内热度榜追剧更新4 小时前候鸟南渡热搜 #1 · 178万悬榜求医，治好了嫌我是乞丐热搜 #2 · 166万消失的十"
+      },
+      "logs": {
+        "cspViolations": []
+      }
+    },
+    {
+      "label": "04-optin-4domains-390",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollWidth": 390,
+      "overflow": false,
+      "scrollHeight": 4243,
+      "domNodes": 1365,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 116,
+        "smallCount": 30,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "百度",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "必应 Bing",
+            "w": 83.6,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "Google",
+            "w": 72.2,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "搜狗",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "知乎",
+            "w": 58,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部分类",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "全部站点",
+            "w": 60,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "按标签浏览",
+            "w": 72,
+            "h": 24
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "主页",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "热榜",
+            "w": 44,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "今日简报",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "站点目录",
+            "w": 68,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具分类总览",
+            "w": 92,
+            "h": 36
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "工具合集",
+            "w": 68,
+            "h": 36
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 25,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 1692,
+          "left": 12,
+          "width": 366,
+          "height": 1406
+        },
+        "domains": [
+          "brief-island-domain-hotlist",
+          "brief-island-domain-drama",
+          "brief-island-domain-favorites-health",
+          "brief-island-domain-scenes"
+        ],
+        "domainWidths": [
+          {
+            "id": "brief-island-domain-hotlist",
+            "w": 340
+          },
+          {
+            "id": "brief-island-domain-drama",
+            "w": 340
+          },
+          {
+            "id": "brief-island-domain-favorites-health",
+            "w": 340
+          },
+          {
+            "id": "brief-island-domain-scenes",
+            "w": 340
+          }
+        ],
+        "badges": [],
+        "hasWatchlistLink": true,
+        "textPreview": "今日简报活信息岛仅展示真实源与时间戳 · 无源板块自动隐藏本地个性化开选域热榜缓存精选3 小时前微博热搜3 小时前[隔离实测] AI 搜索工具年末体验盘点热185.4万[隔离实测] 前端性能优化实践讨论新96.3万百度热搜3 小时前[隔离实测] 年度开源项目关注度上升74.2万[隔离实测] 浏览器隐私与本地存储设置指南51.8万知乎热榜3 小时前[隔离实测] 如何评价多端同步的轻量化导航工作台热41.2万[隔离实测] 网页信息聚合卡片如何避免信息噪音28.9万查看完整简报站内热度榜追剧更新4 小时前候鸟南渡热搜 #1 · 178万悬榜求医，治好了嫌我是乞丐热搜 #2 · 166万消失的十五年热搜 #3 · 160万我的车想要我的命热"
+      },
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script."
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "apiResponses": [
+          {
+            "url": "/api/hotlist",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/drama/unified",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/sites/nav-00594940b277/health-history?limit=6",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/sites/nav-0040b04719f7/health-history?limit=6",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/scenes",
+            "status": 200
+          }
+        ],
+        "failedRequests": []
+      }
+    },
+    {
+      "label": "05-optin-503-stale-1920",
+      "url": "https://192.168.1.2:13506/",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "scrollWidth": 1910,
+      "overflow": false,
+      "scrollHeight": 2397,
+      "domNodes": 1583,
+      "imgCount": 19,
+      "brokenCount": 0,
+      "brokenLocalCount": 0,
+      "smallButtonsPage": {
+        "total": 200,
+        "smallCount": 133,
+        "samples": [
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "跳到主要内容",
+            "w": 1,
+            "h": 1
+          },
+          {
+            "tag": "button",
+            "testId": "sidebar-collapse-toggle",
+            "text": "收起侧边栏为仅显示图标",
+            "w": 24,
+            "h": 44
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "58q8导航AI-Native Hub",
+            "w": 96.9,
+            "h": 31.8
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "个人空间",
+            "w": 231,
+            "h": 32
+          },
+          {
+            "tag": "a",
+            "testId": null,
+            "text": "常用",
+            "w": 235,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 工具1019",
+            "w": 189,
+            "h": 32
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "智能体与自动化16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 写作办公16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 视频生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 编程助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像编辑16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 图像生成16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "模型与数据集16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "对话助手16",
+            "w": 208,
+            "h": 28
+          },
+          {
+            "tag": "button",
+            "testId": null,
+            "text": "AI 音频语音16",
+            "w": 208,
+            "h": 28
+          }
+        ]
+      },
+      "smallButtonsIsland": {
+        "total": 25,
+        "smallCount": 0,
+        "samples": []
+      },
+      "island": {
+        "present": true,
+        "testId": "brief-island",
+        "rect": {
+          "top": 841,
+          "left": 288,
+          "width": 1590,
+          "height": 871
+        },
+        "domains": [
+          "brief-island-domain-hotlist",
+          "brief-island-domain-drama",
+          "brief-island-domain-favorites-health",
+          "brief-island-domain-scenes"
+        ],
+        "domainWidths": [
+          {
+            "id": "brief-island-domain-hotlist",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-drama",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-favorites-health",
+            "w": 772
+          },
+          {
+            "id": "brief-island-domain-scenes",
+            "w": 772
+          }
+        ],
+        "badges": [
+          "旧缓存 · 2026-12-26 15:35",
+          "旧缓存 · 2026-12-26 15:35",
+          "旧缓存 · 2026-12-26 15:35",
+          "旧缓存 · 轮换 · 2026-12-26 15:35"
+        ],
+        "hasWatchlistLink": true,
+        "textPreview": "今日简报活信息岛部分源降级或缓存展示 · 以标注时间为准本地个性化开选域热榜缓存精选旧缓存 · 2026-12-26 15:35微博热搜3 小时前[隔离实测] AI 搜索工具年末体验盘点热185.4万[隔离实测] 前端性能优化实践讨论新96.3万百度热搜3 小时前[隔离实测] 年度开源项目关注度上升74.2万[隔离实测] 浏览器隐私与本地存储设置指南51.8万知乎热榜3 小时前[隔离实测] 如何评价多端同步的轻量化导航工作台热41.2万[隔离实测] 网页信息聚合卡片如何避免信息噪音28.9万查看完整简报站内热度榜追剧更新旧缓存 · 2026-12-26 15:35候鸟南渡热搜 #1 · 178万悬榜求医，治好了嫌我是乞丐热搜 #2 "
+      },
+      "cachePrimed": true,
+      "logs": {
+        "consoleErrors": [
+          "An SSL certificate error occurred when fetching the script.",
+          "An SSL certificate error occurred when fetching the script.",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+        ],
+        "hydrationWarnings": [],
+        "cspViolations": [],
+        "pageErrors": [],
+        "apiResponses": [
+          {
+            "url": "/api/hotlist",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/drama/unified",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/sites/nav-00594940b277/health-history?limit=6",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/sites/nav-0040b04719f7/health-history?limit=6",
+            "status": 200
+          },
+          {
+            "url": "/api/hub/scenes",
+            "status": 200
+          },
+          {
+            "url": "/api/hotlist",
+            "status": 503
+          },
+          {
+            "url": "/api/hub/drama/unified",
+            "status": 503
+          },
+          {
+            "url": "/api/hub/sites/nav-00594940b277/health-history?limit=6",
+            "status": 503
+          },
+          {
+            "url": "/api/hub/sites/nav-0040b04719f7/health-history?limit=6",
+            "status": 503
+          },
+          {
+            "url": "/api/hub/scenes",
+            "status": 503
+          }
+        ],
+        "failedRequests": [
+          {
+            "url": "/api/hotlist",
+            "status": 503,
+            "type": "fetch"
+          },
+          {
+            "url": "/api/hub/drama/unified",
+            "status": 503,
+            "type": "fetch"
+          },
+          {
+            "url": "/api/hub/sites/nav-00594940b277/health-history?limit=6",
+            "status": 503,
+            "type": "fetch"
+          },
+          {
+            "url": "/api/hub/sites/nav-0040b04719f7/health-history?limit=6",
+            "status": 503,
+            "type": "fetch"
+          },
+          {
+            "url": "/api/hub/scenes",
+            "status": 503,
+            "type": "fetch"
+          }
+        ]
+      }
+    }
+  ]
+}

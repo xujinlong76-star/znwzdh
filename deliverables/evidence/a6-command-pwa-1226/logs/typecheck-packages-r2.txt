@@ -1,0 +1,9 @@
+[typecheck] @navhub/ai（packages\ai）
+[typecheck] @navhub/api（apps\api）
+[typecheck] @navhub/core（packages\core）
+[typecheck] @navhub/mcp（packages\mcp）
+[typecheck] @navhub/mcp-app（apps\mcp）
+[typecheck] @navhub/store（packages\store）
+[typecheck] 通过：6 个包（49.4s，TypeScript 7.1.2 native）
+
+EXIT_CODE=0

@@ -1,0 +1,10 @@
+
+ RUN  v5.1.0 /home/hatch/workspace/znwzdh-brief-island-a5-1226
+
+ ✓ apps/web/test/brief-island-a5.test.ts (32 tests) 799ms
+
+ Test Files  1 passed (1)
+      Tests  32 passed (32)
+   Start at  08:23:52
+   Duration  4.99s (transform 51%, import 29%, tests 19%, worker 1%)
+

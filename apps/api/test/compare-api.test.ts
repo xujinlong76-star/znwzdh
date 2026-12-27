@@ -261,6 +261,16 @@ describe("正常：2 个、3 个与 4 个，6 维齐全、来源与日期齐全"
     }
   });
 
+  it("重复 siteIds 参数：每值一个完整标识（不逗号切分），顺序保留 → 200", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/compare?siteIds=${encodeURIComponent(siteBId)}&siteIds=${encodeURIComponent(siteAId)}`,
+      headers: userHeaders,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(itemsOf(res.json()).map((i) => i.siteId)).toEqual([siteBId, siteAId]);
+  });
+
   it("重复去重后仍够 2 个 → 200", async () => {
     const res = await app.inject({
       method: "GET",

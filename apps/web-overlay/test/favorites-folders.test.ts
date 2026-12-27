@@ -77,6 +77,14 @@ describe('增删改', () => {
     expect(addLocalFolder(first.folders, '   ', NOW)).toEqual({ ok: false, error: '收藏夹名称不能为空' })
   })
 
+  it('新建重名判定大小写不敏感（与改名/云端同口径）', () => {
+    const first = addLocalFolder([], 'AI', NOW)
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    expect(addLocalFolder(first.folders, 'ai', NOW)).toEqual({ ok: false, error: '已存在同名收藏夹' })
+    expect(addLocalFolder(first.folders, ' Ai ', NOW)).toEqual({ ok: false, error: '已存在同名收藏夹' })
+  })
+
   it('改名走同一套归一化（空白与长度）', () => {
     const created = addLocalFolder([], '工作', NOW)
     if (!created.ok) throw new Error('setup')

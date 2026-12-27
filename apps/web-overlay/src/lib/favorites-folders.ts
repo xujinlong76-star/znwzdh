@@ -99,7 +99,8 @@ export function addLocalFolder(
 ): { ok: true; folders: LocalFolder[]; folder: LocalFolder } | { ok: false; error: string } {
   const normalized = normalizeFolderName(name)
   if (!normalized) return { ok: false, error: '收藏夹名称不能为空' }
-  if (folders.some((f) => f.name === normalized)) return { ok: false, error: '已存在同名收藏夹' }
+  // 与本地改名/云端新建改名同口径：大小写不敏感，防建出 AI/ai 双夹
+  if (folders.some((f) => f.name.trim().toLowerCase() === normalized.toLowerCase())) return { ok: false, error: '已存在同名收藏夹' }
   const folder: LocalFolder = {
     id: newLocalFolderId(),
     name: normalized,

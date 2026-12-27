@@ -628,6 +628,17 @@ describe('wanted-searches：匿名本地回退', () => {
     expect(listLocalWanted()).toEqual([])
   })
 
+  it('401 且本地写失败 → 抛错不报假成功', async () => {
+    const storage = memoryStorage()
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError')
+    }
+    installFakeWindow(storage)
+    g.fetch = vi.fn(async () => new Response(JSON.stringify({ error: 'UNAUTHORIZED' }), { status: 401 }))
+    await expect(saveWantedSearch('存不下')).rejects.toThrow('本地待找保存失败')
+    expect(listLocalWanted()).toEqual([])
+  })
+
   it('空查询抛错；非 401 错误上抛不吞', async () => {
     installFakeWindow(memoryStorage())
     await expect(saveWantedSearch('   ')).rejects.toThrow('查询词为空')

@@ -8,6 +8,7 @@ import {
   SITEMAP_DEADLINE_MS,
   createLastGoodStore,
   raceSitemapDeadline,
+  sitemapGraceMs,
   sitemapRequestTimeoutMs,
 } from '@/lib/seo/sitemap-deadline'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
@@ -53,7 +54,10 @@ import {
  *   后代聚合（站点只挂叶子，原始计数根恒为 0）；
  * - 活跃站点是主清单：任一必需站点页取数失败抛错，不缓存不完整快照，
  *   路由回 503 让旧片靠 SWR 继续服务；构建期无中枢保留静态占位；
- * - 附属族容错，真实空库是合法状态。
+ * - 附属族单族失败容错、真实空库是合法状态；但 tags+categories
+ *   双核心同时失败且站点非空是中枢降级形态（2026-12-24 线上实测
+ *   sitemap 只剩 2,670 loc、附属族全缺），同样抛错保旧快照，
+ *   不缓存残缺清单（#1499 守卫，分片改造后移植至此）。
  */
 
 const PAGE_SIZE = 100
@@ -185,6 +189,21 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
     throw new Error('sitemap: 活跃站点清单不完整，不提交本次快照')
   }
 
+  // 双核心附属族同时失败（null=取数失败、非数组=畸形响应）且站点非空：
+  // 站点挂在分类树上、标签与站点同源，两族不可能合法地同时不存在——
+  // 这是中枢降级，不是空库。抛错让 'use cache' 不缓存残缺清单，
+  // wrapper 回 last-good 旧快照继续服务（无旧快照则路由 503），
+  // 不把缺了分类/标签整族的残缺清单当「完整版」喂爬虫。
+  // 单族失败仍走下方容错；站点为空（真实空库/构建占位）不触发。
+  if (
+    sites.length > 0 &&
+    !Array.isArray(tagsRaw) &&
+    !Array.isArray(categoriesRaw) &&
+    process.env.NEXT_PHASE !== 'phase-production-build'
+  ) {
+    throw new Error('sitemap: tags/categories 双核心取数失败，不提交残缺快照')
+  }
+
   const tags = Array.isArray(tagsRaw) ? tagsRaw : []
   const categories = Array.isArray(categoriesRaw) ? categoriesRaw : []
   const collections = Array.isArray(collectionsRaw) ? collectionsRaw : []
@@ -247,23 +266,55 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
  */
 const lastGoodShards = createLastGoodStore<ShardGroup[]>()
 
+/**
+ * 同 origin 在途生成单飞（S1）：宽限模式下请求提前返回旧快照，
+ * 若每请求各触发一次重建，爬虫并发会把生成打爆；不依赖
+ * 'use cache' 是否自带单飞（未证实），这里显式复用同一 promise，
+ * 结算后删除。后台回填同样挂在生成 promise 上：宽限返回的请求
+ * 不等生成完成，只在「等到完成」时更新快照会让快照永不刷新、
+ * age 跌出 1h 新鲜窗口退回 19s，自愈链断裂——成功即回填
+ * （构建期除外，沿用原判断），与请求是否等到无关。
+ */
+const inFlightShards = new Map<string, Promise<ShardGroup[]>>()
+
+function startShardGeneration(origin: string): Promise<ShardGroup[]> {
+  const existing = inFlightShards.get(origin)
+  if (existing) return existing
+  const generation = buildSitemapShardsCached(origin)
+  inFlightShards.set(origin, generation)
+  generation.then(
+    (value) => {
+      if (process.env.NEXT_PHASE !== 'phase-production-build') {
+        lastGoodShards.set(origin, value)
+      }
+    },
+    () => {
+      // 生成失败不回填、不吞错：等待方各自走 last-good/抛错路径，
+      // 这里只防无人等待时变成 unhandled rejection。
+    },
+  )
+  const cleanup = () => {
+    if (inFlightShards.get(origin) === generation) inFlightShards.delete(origin)
+  }
+  generation.then(cleanup, cleanup)
+  return generation
+}
+
 export async function buildSitemapShards(origin: string): Promise<ShardGroup[]> {
+  const snapshot = lastGoodShards.getWithAge(origin)
   try {
     const outcome = await raceSitemapDeadline(
-      buildSitemapShardsCached(origin),
-      SITEMAP_DEADLINE_MS + 1_000,
+      startShardGeneration(origin),
+      sitemapGraceMs(snapshot?.ageMs ?? null),
     )
     if (outcome.status === 'timeout') {
-      const stale = lastGoodShards.get(origin)
+      const stale = snapshot?.entries ?? lastGoodShards.get(origin)
       if (stale) return stale
       throw new Error(`sitemap: 生成超过 ${SITEMAP_DEADLINE_MS}ms deadline 且无 last-good 快照`)
     }
-    if (process.env.NEXT_PHASE !== 'phase-production-build') {
-      lastGoodShards.set(origin, outcome.value)
-    }
     return outcome.value
   } catch (error) {
-    const stale = lastGoodShards.get(origin)
+    const stale = snapshot?.entries ?? lastGoodShards.get(origin)
     if (stale) return stale
     throw error
   }

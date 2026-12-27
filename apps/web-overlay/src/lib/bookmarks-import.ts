@@ -10,6 +10,7 @@
 
 import { fingerprintUrl } from './import-workbench'
 import { stripHtmlTags } from './html-text'
+import { decodeHtmlEntities } from './favorites-export-import'
 
 interface ParsedBookmark {
   title: string
@@ -39,19 +40,11 @@ export function bookmarkId(href: string): string {
  * 结果。链式 `.replace(/&amp;/g, '&').replace(/&lt;/g, '<')…` 会双重解码
  * （`&amp;lt;` 先变 `&lt;` 再变 `<`，CodeQL「双重解实体」），所以不要拆开写。
  */
-const HTML_ENTITIES: Record<string, string> = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&#39;': "'",
-}
-
-// 去掉文本里的 HTML 标签并还原常见实体（&amp; 等），再去掉首尾空白
+// 去掉文本里的 HTML 标签并还原常见实体（&amp; 等），再去掉首尾空白。
+// 解实体走 favorites-export-import 的 decodeHtmlEntities（单遍查表，
+// 含自家导出写的 &#039;），与通用导入同一口径，不再各维护一份实体表。
 function stripTags(text: string): string {
-  return stripHtmlTags(text)
-    .replace(/&(amp|lt|gt|quot|#39);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
-    .trim()
+  return decodeHtmlEntities(stripHtmlTags(text)).trim()
 }
 
 /** 单次上限与 parseUniversalBookmarks 对齐（总协调人决策 1：5000） */
@@ -67,7 +60,7 @@ export function parseNetscapeBookmarks(html: string, limit = 5000): { items: Par
   let match: RegExpExecArray | null
   ANCHOR_RE.lastIndex = 0
   while ((match = ANCHOR_RE.exec(html)) !== null) {
-    const href = match[1]!.trim()
+    const href = decodeHtmlEntities(match[1]!.trim())
     // javascript:/data: 等非网页锚点没有收藏价值；只收 http(s)
     if (!/^https?:\/\//i.test(href)) continue
     const fp = fingerprintUrl(href)

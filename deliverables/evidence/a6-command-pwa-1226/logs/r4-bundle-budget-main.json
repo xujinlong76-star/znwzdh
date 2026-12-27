@@ -1,0 +1,479 @@
+{
+  "distDir": ".next-cmp-main",
+  "bundler": "turbopack",
+  "routes": [
+    {
+      "route": "/vm/[mode]",
+      "bytes": 1587768
+    },
+    {
+      "route": "/",
+      "bytes": 1586036
+    },
+    {
+      "route": "/admin/videos",
+      "bytes": 1199302
+    },
+    {
+      "route": "/favorites",
+      "bytes": 1172762
+    },
+    {
+      "route": "/admin/videos/[id]/categories",
+      "bytes": 1113666
+    },
+    {
+      "route": "/site/[id]",
+      "bytes": 1106546
+    },
+    {
+      "route": "/admin/resources",
+      "bytes": 1070834
+    },
+    {
+      "route": "/me",
+      "bytes": 1032648
+    },
+    {
+      "route": "/hot",
+      "bytes": 1013860
+    },
+    {
+      "route": "/admin/sitelist",
+      "bytes": 990715
+    },
+    {
+      "route": "/admin/plugins",
+      "bytes": 973853
+    },
+    {
+      "route": "/import",
+      "bytes": 964363
+    },
+    {
+      "route": "/admin/ai",
+      "bytes": 959982
+    },
+    {
+      "route": "/admin/videos/[id]/items",
+      "bytes": 957815
+    },
+    {
+      "route": "/admin",
+      "bytes": 953718
+    },
+    {
+      "route": "/admin/videos/[id]/categories/[categoryId]/items",
+      "bytes": 953032
+    },
+    {
+      "route": "/custom",
+      "bytes": 938480
+    },
+    {
+      "route": "/similar",
+      "bytes": 933040
+    },
+    {
+      "route": "/similar/[domain]",
+      "bytes": 933040
+    },
+    {
+      "route": "/admin/navigation/[id]/categories/[categoryId]/items",
+      "bytes": 929067
+    },
+    {
+      "route": "/admin/navigation/[id]/items",
+      "bytes": 928091
+    },
+    {
+      "route": "/collections/[slug]",
+      "bytes": 920433
+    },
+    {
+      "route": "/admin/jobs",
+      "bytes": 916957
+    },
+    {
+      "route": "/admin/navigation/[id]/categories",
+      "bytes": 911588
+    },
+    {
+      "route": "/admin/crawl-ops",
+      "bytes": 909114
+    },
+    {
+      "route": "/admin/navigation",
+      "bytes": 902630
+    },
+    {
+      "route": "/admin/tokens",
+      "bytes": 898329
+    },
+    {
+      "route": "/admin/navigation/[id]",
+      "bytes": 894707
+    },
+    {
+      "route": "/admin/taxonomy",
+      "bytes": 893859
+    },
+    {
+      "route": "/admin/submissions",
+      "bytes": 891737
+    },
+    {
+      "route": "/admin/data",
+      "bytes": 891424
+    },
+    {
+      "route": "/admin/collections",
+      "bytes": 890980
+    },
+    {
+      "route": "/admin/stats",
+      "bytes": 890950
+    },
+    {
+      "route": "/admin/facets",
+      "bytes": 889345
+    },
+    {
+      "route": "/admin/data/link-health",
+      "bytes": 886514
+    },
+    {
+      "route": "/admin/categories",
+      "bytes": 886463
+    },
+    {
+      "route": "/admin/plugin-health/jobs/[id]",
+      "bytes": 880863
+    },
+    {
+      "route": "/admin/tags",
+      "bytes": 880841
+    },
+    {
+      "route": "/admin/plugin-health/jobs",
+      "bytes": 880325
+    },
+    {
+      "route": "/admin/audit",
+      "bytes": 878021
+    },
+    {
+      "route": "/admin/site-reports",
+      "bytes": 877609
+    },
+    {
+      "route": "/admin/visual/jobs",
+      "bytes": 876629
+    },
+    {
+      "route": "/admin/plugin-health",
+      "bytes": 875843
+    },
+    {
+      "route": "/admin/visual/health",
+      "bytes": 874831
+    },
+    {
+      "route": "/admin/trash",
+      "bytes": 873955
+    },
+    {
+      "route": "/admin/resources/download",
+      "bytes": 869382
+    },
+    {
+      "route": "/admin/navigation/[id]/subcategory/[subId]",
+      "bytes": 867469
+    },
+    {
+      "route": "/admin/site",
+      "bytes": 867431
+    },
+    {
+      "route": "/admin/data/restore",
+      "bytes": 867071
+    },
+    {
+      "route": "/brief",
+      "bytes": 865937
+    },
+    {
+      "route": "/tags/[slug]",
+      "bytes": 862199
+    },
+    {
+      "route": "/pack",
+      "bytes": 855553
+    },
+    {
+      "route": "/search",
+      "bytes": 848256
+    },
+    {
+      "route": "/submit",
+      "bytes": 843382
+    },
+    {
+      "route": "/favorites/stale",
+      "bytes": 838375
+    },
+    {
+      "route": "/marketplace/installed",
+      "bytes": 815580
+    },
+    {
+      "route": "/favorites/shelved",
+      "bytes": 811669
+    },
+    {
+      "route": "/favorites/trash",
+      "bytes": 808458
+    },
+    {
+      "route": "/me/history",
+      "bytes": 804492
+    },
+    {
+      "route": "/marketplace",
+      "bytes": 794948
+    },
+    {
+      "route": "/sites",
+      "bytes": 791899
+    },
+    {
+      "route": "/sites/p/[n]",
+      "bytes": 791899
+    },
+    {
+      "route": "/auth/signin",
+      "bytes": 791879
+    },
+    {
+      "route": "/marketplace/[slug]",
+      "bytes": 789664
+    },
+    {
+      "route": "/marketplace/[slug]/preview",
+      "bytes": 789664
+    },
+    {
+      "route": "/graph",
+      "bytes": 788638
+    },
+    {
+      "route": "/me/watchlist",
+      "bytes": 787924
+    },
+    {
+      "route": "/marketplace/author/[key]",
+      "bytes": 776991
+    },
+    {
+      "route": "/me/annotations",
+      "bytes": 775475
+    },
+    {
+      "route": "/collections",
+      "bytes": 773464
+    },
+    {
+      "route": "/category/[slug]",
+      "bytes": 769507
+    },
+    {
+      "route": "/category/[slug]/p/[n]",
+      "bytes": 769507
+    },
+    {
+      "route": "/me/vault",
+      "bytes": 769012
+    },
+    {
+      "route": "/offline",
+      "bytes": 765522
+    },
+    {
+      "route": "/me/account",
+      "bytes": 764246
+    },
+    {
+      "route": "/marketplace/publish",
+      "bytes": 763681
+    },
+    {
+      "route": "/me/data",
+      "bytes": 759732
+    },
+    {
+      "route": "/pub/[slug]",
+      "bytes": 755804
+    },
+    {
+      "route": "/scenes",
+      "bytes": 751624
+    },
+    {
+      "route": "/me/notifications",
+      "bytes": 746861
+    },
+    {
+      "route": "/tags",
+      "bytes": 743563
+    },
+    {
+      "route": "/marketplace/import",
+      "bytes": 741915
+    },
+    {
+      "route": "/marketplace/mine",
+      "bytes": 741555
+    },
+    {
+      "route": "/ask",
+      "bytes": 741270
+    },
+    {
+      "route": "/scenes/[id]",
+      "bytes": 739790
+    },
+    {
+      "route": "/me/plugins",
+      "bytes": 737753
+    },
+    {
+      "route": "/me/workspaces",
+      "bytes": 737366
+    },
+    {
+      "route": "/compare",
+      "bytes": 735769
+    },
+    {
+      "route": "/me/wanted",
+      "bytes": 735094
+    },
+    {
+      "route": "/category",
+      "bytes": 730722
+    },
+    {
+      "route": "/weather",
+      "bytes": 729758
+    },
+    {
+      "route": "/me/feedback",
+      "bytes": 726654
+    },
+    {
+      "route": "/me/sites",
+      "bytes": 726380
+    },
+    {
+      "route": "/pub/compare/[slug]",
+      "bytes": 724982
+    },
+    {
+      "route": "/auth/signup",
+      "bytes": 724211
+    },
+    {
+      "route": "/auth/reset-password",
+      "bytes": 720867
+    },
+    {
+      "route": "/auth/forgot-password",
+      "bytes": 719750
+    },
+    {
+      "route": "/changelog",
+      "bytes": 711881
+    },
+    {
+      "route": "/drama",
+      "bytes": 710829
+    },
+    {
+      "route": "/cn-direct",
+      "bytes": 710202
+    },
+    {
+      "route": "/brief/[date]",
+      "bytes": 710196
+    },
+    {
+      "route": "/videos/v/[id]",
+      "bytes": 709315
+    },
+    {
+      "route": "/me/settings",
+      "bytes": 707965
+    },
+    {
+      "route": "/privacy",
+      "bytes": 707337
+    },
+    {
+      "route": "/terms",
+      "bytes": 707337
+    },
+    {
+      "route": "/about",
+      "bytes": 707331
+    },
+    {
+      "route": "/marketplace/categories",
+      "bytes": 702451
+    },
+    {
+      "route": "/auth/verify-email",
+      "bytes": 693289
+    },
+    {
+      "route": "/videos",
+      "bytes": 692908
+    },
+    {
+      "route": "/videos/player",
+      "bytes": 692604
+    },
+    {
+      "route": "/marketplace/(catalog)/categories/all/[page]",
+      "bytes": 691457
+    },
+    {
+      "route": "/en",
+      "bytes": 680250
+    },
+    {
+      "route": "/_not-found",
+      "bytes": 664360
+    },
+    {
+      "route": "/_global-error",
+      "bytes": 469497
+    }
+  ],
+  "violations": [
+    {
+      "route": "/vm/[mode]",
+      "bytes": 1587768,
+      "limit": 1584128
+    },
+    {
+      "route": "/",
+      "bytes": 1586036,
+      "limit": 1582080
+    },
+    {
+      "route": "/site/[id]",
+      "bytes": 1106546,
+      "limit": 1089536
+    }
+  ]
+}

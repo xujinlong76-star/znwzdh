@@ -38,7 +38,10 @@ function before(src: string, anchor: string): string {
 describe("feed 空降级守卫", () => {
   it("顶层 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/feed.xml/route.ts");
-    expect(src).toContain("if (sites.length === 0) throw new Error(");
+    // 2026-12-26 F1：空集改抛带 reason 的 feedBuildError（empty_result），
+    // 断言随新形态改写，意图不变（缓存作用域内抛错、空结果不进缓存）
+    expect(src).toMatch(/if \(sites\.length === 0\) \{?\s*throw feedBuildError\(/);
+    expect(src).toContain("'empty_result'");
     expect(src).toContain("feed temporarily unavailable");
     // 抛错点必须在 buildFeedXml（'use cache'）内，空结果才不进缓存
     expect(after(src, "'use cache'")).toContain("sites.length === 0");
@@ -66,7 +69,9 @@ describe("feed 空降级守卫", () => {
 
   it("视频 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/videos/feed.xml/route.ts");
-    expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
+    // 2026-12-26 F1：同上，空目录改抛 feedBuildError（empty_catalog）
+    expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw feedBuildError\(/);
+    expect(src).toContain("'empty_catalog'");
     expect(src).toContain("video catalog temporarily unavailable");
     expect(before(after(src, "'use cache'"), "return generateVideoRssFeed")).toContain("items.length === 0");
     expect(src).toContain("'retry-after': '300'");

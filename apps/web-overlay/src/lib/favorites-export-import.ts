@@ -87,6 +87,29 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;')
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&apos;': "'",
+  '&#39;': "'",
+  '&#039;': "'",
+}
+
+/**
+ * 还原 HTML 实体（escapeHtml 的逆操作），只在 HTML 解析层用：
+ * 导出与浏览器原生 bookmarks.html 的属性值/标题里 `&` 都是 `&amp;`、
+ * 单引号是 `&#039;`，不解码多参数 URL 往返后参数名会变 `amp;page`。
+ * 单遍查表替换（正则不回扫替换结果），`&amp;lt;` 只解一层为 `&lt;`，
+ * 不双重解码。JSON/Markdown/纯文本路径的 href 是字面值，不走这里；
+ * href 解码后仍须过 sanitizeBookmarkUrl 的 http(s) 协议校验。
+ */
+export function decodeHtmlEntities(str: string): string {
+  if (!str) return ''
+  return str.replace(/&(amp|lt|gt|quot|apos|#0?39);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
+}
+
 /** 生成确定性稳定 short ID */
 export function generateBookmarkId(href: string): string {
   let h = 5381
@@ -390,7 +413,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
       // 检查文件夹名 <H3 ...>FolderName</H3>
       const folderMatch = line.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i)
       if (folderMatch) {
-        const fName = stripHtmlTags(folderMatch[1]).trim()
+        const fName = decodeHtmlEntities(stripHtmlTags(folderMatch[1])).trim()
         if (fName && fName !== 'Bookmarks' && fName !== '书签栏') {
           currentFolder = fName
           folders.add(fName)
@@ -400,16 +423,16 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
       // 提取链接 <A HREF="..." ...>Title</A>
       const aMatches = line.matchAll(/<a\s+([^>]*?)href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/gi)
       for (const m of aMatches) {
-        const rawHref = m[2]
+        const rawHref = decodeHtmlEntities(m[2])
         const href = sanitizeBookmarkUrl(rawHref)
         const fp = fingerprintUrl(href)
-        const rawTitle = stripHtmlTags(m[4]).trim()
+        const rawTitle = decodeHtmlEntities(stripHtmlTags(m[4])).trim()
         const title = rawTitle || href
 
         // 提取 TAGS="..."
         const attrs = (m[1] + ' ' + m[3])
         const tagsMatch = attrs.match(/TAGS="([^"]+)"/i)
-        const tags = tagsMatch ? tagsMatch[1].split(',').map((t) => t.trim()).filter(Boolean) : undefined
+        const tags = tagsMatch ? decodeHtmlEntities(tagsMatch[1]).split(',').map((t) => t.trim()).filter(Boolean) : undefined
 
         if (!href || !fp) {
           skipped++

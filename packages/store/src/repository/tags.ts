@@ -6,6 +6,7 @@ import type {
 } from "./records.ts";
 import {
   buildIndexFields,
+  normalizeCreatedAt,
   slugify,
 } from "./dialect.ts";
 
@@ -37,13 +38,26 @@ export async function listTagsWithCounts(
   const where: string[] = ["COALESCE(c.cnt, 0) >= ?"];
   if (group && group.trim()) where.push("t.group_name = ?");
 
+  // 存量 SQLite sites.updated_at 存在 TEXT ISO 串与 INTEGER 混存（实测 1,139 行），
+  // SQLite 单列 MAX() 按存储类排序会把所有 TEXT 排在 INTEGER 之上，继而 Number()
+  // 得 NaN 静默退回 tag_created_at。SQLite 分开聚合数值与文本后再按毫秒比较。
+  const isSqlite = repo.db.dialect === "sqlite";
+  const latestSelect = isSqlite
+    ? "c.latest_num AS latest_num, c.latest_txt AS latest_txt "
+    : "c.latest AS latest ";
+  const latestAgg = isSqlite
+    ? "MAX(CASE WHEN typeof(s.updated_at) IN ('integer','real') AND s.updated_at > 0 THEN s.updated_at ELSE s.created_at END) AS latest_num, " +
+      "MAX(CASE WHEN typeof(s.updated_at) = 'text' AND s.updated_at <> '' THEN s.updated_at ELSE NULL END) AS latest_txt "
+    : "MAX(CASE WHEN s.updated_at > 0 THEN s.updated_at ELSE s.created_at END) AS latest ";
+
   let sql =
-    "SELECT t.id, t.name, t.slug, t.group_name, t.color, t.description, t.created_at AS tag_created_at, COALESCE(c.cnt, 0) AS cnt, c.latest AS latest " +
+    "SELECT t.id, t.name, t.slug, t.group_name, t.color, t.description, t.created_at AS tag_created_at, COALESCE(c.cnt, 0) AS cnt, " +
+    latestSelect +
     "FROM tags t " +
     "LEFT JOIN (" +
     // latest：标签页真实 lastmod——存活站点 updated_at（>0）否则 created_at 的最大值；
     // 种子行 updated_at 常为 0，只取 updated_at 会把 471 条标签页继续留空。
-    "SELECT st.tag_id AS tag_id, COUNT(*) AS cnt, MAX(CASE WHEN s.updated_at > 0 THEN s.updated_at ELSE s.created_at END) AS latest FROM site_tags st " +
+    `SELECT st.tag_id AS tag_id, COUNT(*) AS cnt, ${latestAgg}FROM site_tags st ` +
     "JOIN sites s ON s.id = st.site_id AND s.deleted_at IS NULL AND s.enabled = ? AND s.status = 'active' " +
     "GROUP BY st.tag_id" +
     ") c ON c.tag_id = t.id " +
@@ -82,10 +96,15 @@ export async function listTagsWithCounts(
     count: Number(r.cnt ?? 0),
     // 无存活站点时回退标签自身真实 created_at；皆无/为 0 给 null（不造假日期）
     updatedAt: (() => {
-      const latest = Number(r.latest ?? 0);
-      if (Number.isFinite(latest) && latest > 0) return latest;
-      const created = Number(r.tag_created_at ?? 0);
-      return Number.isFinite(created) && created > 0 ? created : null;
+      const toMs = (raw: unknown): number => {
+        const v = normalizeCreatedAt(raw, 0);
+        if (v <= 0) return 0;
+        return v > 1e12 ? v : v * 1000;
+      };
+      const latest = Math.max(toMs(r.latest), toMs(r.latest_num), toMs(r.latest_txt));
+      if (latest > 0) return latest;
+      const created = toMs(r.tag_created_at);
+      return created > 0 ? created : null;
     })(),
     group: String(r.group_name || "topic"),
     color: r.color ? String(r.color) : null,

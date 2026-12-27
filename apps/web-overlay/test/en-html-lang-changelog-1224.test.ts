@@ -63,9 +63,12 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     expect(closing?.status).toBe('已上线')
     expect(closing?.evidence ?? '').toContain('PR #1460')
     const pending = all.filter((e) => e.status !== '已上线')
-    expect(pending).toHaveLength(31)
-    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(8)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(23)
+    // 2026-12-26 changelog 自动同步核补：补录 12-25/12-26 共 22 条
+    // （已合并未部署 +7：#1663/#1664/#1665/#1666/#1693/#1656/#1662 等，
+    // 生产仍旧版未部署；进行中 +12），计数改 50/15/35（R7 改写不删）。
+    expect(pending).toHaveLength(50)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(15)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(35)
   })
 })
 

@@ -1,13 +1,13 @@
 'use client'
 
 import { getCurrentSession, signInWithGithub, signInWithPassword } from '@/lib/auth-client'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Icons } from "@/components/icons"
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect } from 'react'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { useCurrentYear } from '@/lib/use-current-year'
 import Link from 'next/link'
@@ -21,19 +21,23 @@ import {
 import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User } from 'lucide-react'
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { signinGithubPresentation } from '@/lib/signin-github-presentation'
-import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { DEFAULT_CALLBACK_URL, normalizeCallbackUrl } from '@/lib/safe-callback'
 import { validateSignInForm } from '@/lib/auth-form-validation'
 
-// 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
+// 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示。
+// query 挂载后读 window.location.search 入 state（2026-12-26）：不用
+// useSearchParams，避免 CSR bailout 把 SSR 首帧打成转圈空壳；初值均为
+// SSR 安全值，首帧即完整表单。
 function SignInContent() {
   const currentYear = useCurrentYear(useSiteViewModel()?.currentYear)
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const callbackUrl = normalizeCallbackUrl(
-    searchParams?.get('callbackUrl'),
-    typeof window === 'undefined' ? 'http://localhost' : window.location.origin,
-  )
-  const urlError = searchParams?.get('error')
+  const [callbackUrl, setCallbackUrl] = useState(DEFAULT_CALLBACK_URL)
+  const [urlError, setUrlError] = useState<string | null>(null)
+  const [justRegistered, setJustRegistered] = useState(false)
+  const [registeredEmail, setRegisteredEmail] = useState('')
+  // 静态外壳先于水合出现：慢速移动端抢先输入会被受控空状态盖掉，
+  // 等挂载读参完成再开放输入与提交（与 signup 同款 isReady 门）。
+  const [isReady, setIsReady] = useState(false)
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -45,19 +49,28 @@ function SignInContent() {
   // null = providers 探针未返回：先预留标签栏高度，返回后不跳版（2026-12-18）
   const [availableProviders, setAvailableProviders] = useState<string[] | null>(null)
 
+  // 挂载后读 query 并探会话：必须先读参再探——否则已登录回跳会用初值
+  // /me 误跳、丢掉 callbackUrl，指向 auth 页的防循环判断也会失效。
   // 已登录用户进登录页直接回跳（2026-12-18：此前已登录仍停在登录表单）。
   // callbackUrl 已过同源白名单；若它本身指向 auth 页则回首页防循环。
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const nextCallbackUrl = normalizeCallbackUrl(params.get('callbackUrl'), window.location.origin)
+    setCallbackUrl(nextCallbackUrl)
+    setUrlError(params.get('error'))
+    setJustRegistered(params.get('registered') === '1')
+    setRegisteredEmail(params.get('email') ?? '')
+    setIsReady(true)
     let cancelled = false
     getCurrentSession()
       .then((session) => {
         if (cancelled || !session) return
-        const target = callbackUrl.startsWith('/auth/') ? '/' : callbackUrl
+        const target = nextCallbackUrl.startsWith('/auth/') ? '/' : nextCallbackUrl
         router.replace(target)
       })
       .catch(() => { /* 会话探测失败即按未登录处理，留在登录页即可 */ })
     return () => { cancelled = true }
-    // 只在挂载时探一次会话
+    // 只在挂载时读一次参、探一次会话
   }, [])
 
   // 检测可用的登录方式
@@ -82,8 +95,6 @@ function SignInContent() {
   }, [urlError])
 
   // 注册成功后跳回登录页：给出「已注册，请验证邮箱」的提示
-  const justRegistered = searchParams?.get('registered') === '1'
-  const registeredEmail = searchParams?.get('email') ?? ''
   useEffect(() => {
     if (!justRegistered) return
     setErrorMessage(null)
@@ -336,7 +347,7 @@ function SignInContent() {
                         autoComplete="email"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
-                        disabled={isLoading}
+                        disabled={!isReady || isLoading}
                         className="h-11 text-xs"
                       />
                     </div>
@@ -359,7 +370,7 @@ function SignInContent() {
                         autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        disabled={isLoading}
+                        disabled={!isReady || isLoading}
                         className="h-11 text-xs"
                       />
                     </div>
@@ -367,7 +378,7 @@ function SignInContent() {
                     <Button
                       type="submit"
                       className="w-full h-11 text-xs font-medium"
-                      disabled={isLoading}
+                      disabled={!isReady || isLoading}
                     >
                       {isLoading ? (
                         <>
@@ -395,7 +406,7 @@ function SignInContent() {
                       <Button
                         onClick={handleGithubSignIn}
                         className="w-full h-11 bg-[#24292F] hover:bg-[#24292F]/90 text-white text-xs font-medium"
-                        disabled={isLoading}
+                        disabled={!isReady || isLoading}
                       >
                         {isLoading ? (
                           <>
@@ -447,21 +458,8 @@ function SignInContent() {
 }
 
 /**
- * 登录页入口：Suspense 包裹登录表单，加载时显示转圈。
+ * 登录页入口：直接渲染登录表单（无 Suspense 空壳，SSR 首帧即完整表单）。
  */
 export default function SignInPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="flex flex-col items-center gap-3 text-muted-foreground">
-            <Icons.spinner className="h-6 w-6 animate-spin text-primary" />
-            <span className="text-xs font-medium">加载登录页面...</span>
-          </div>
-        </div>
-      }
-    >
-      <SignInContent />
-    </Suspense>
-  )
+  return <SignInContent />
 }

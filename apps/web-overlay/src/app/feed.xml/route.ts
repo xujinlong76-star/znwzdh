@@ -1,10 +1,12 @@
 import { cacheLife, cacheTag } from 'next/cache'
 import { getFileContent } from '@/lib/github'
-import { hubGet } from '@/lib/server/hub'
+import { hubGetDetailed } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { siteOrigin } from '@/lib/seo/origin'
+import { configuredSiteOrigin, siteOrigin } from '@/lib/seo/origin'
 import { normalizeBrandName } from '@/lib/seo/metadata'
 import { buildSiteFeedXml } from '@/lib/seo/feed'
+import { feedLastGood } from '@/lib/seo/feed-last-good'
+import { feedBuildError, feedErrorReason, logFeedDegraded, logFeedOriginFromHeader } from '@/lib/seo/feed-log'
 import type { HubSite } from '@/lib/navhub-api/types';
 
 /**
@@ -32,8 +34,29 @@ type SiteConfig = { basic?: { title?: string; description?: string } }
  * 无 origin 时返回 503 可重试。
  */
 export async function GET() {
-  const origin = await siteOrigin()
+  // origin 解析必须在 try 内：生产环境 NAVHUB_SITE_URL 非法/非公网时
+  // siteOrigin() 会抛错，裸奔在 try 外会把可重试的 503 变成 500
+  // （2026-12-25 代码审计，#844）。
+  let origin: string | null
+  let originInvalid = false
+  try {
+    origin = await siteOrigin()
+  } catch (err) {
+    originInvalid = true
+    // 降级日志（F1）：env 配了但非法/非公网与请求头推导失败必须可分辨；
+    // detail 只带 err.name，env 值本身不进日志。
+    logFeedDegraded({
+      route: '/feed.xml',
+      reason: 'origin_invalid',
+      served: '503',
+      detail: err instanceof Error ? err.name : typeof err,
+    })
+    origin = null
+  }
   if (!origin) {
+    if (!originInvalid) {
+      logFeedDegraded({ route: '/feed.xml', reason: 'origin_unavailable', served: '503' })
+    }
     // 没有 origin 就拼不出绝对链接；给聚合器一个可重试的明确信号
     return new Response('feed origin unavailable', {
       status: 503,
@@ -41,12 +64,42 @@ export async function GET() {
     })
   }
 
+  // origin 口径统一到 configured-only 有硬门（须先确认生产 NAVHUB_SITE_URL
+  // 已配，F1 方案 §五.2）；未确认前保留请求头兜底，只留 warn 让运维发现
+  // env 未配。configuredSiteOrigin 抛错说明 env 配了但非法——此时 siteOrigin
+  // 已在上方抛错转 503，走不到这里，catch 只是防御。
+  try {
+    if (!configuredSiteOrigin()) logFeedOriginFromHeader('/feed.xml')
+  } catch {
+    // 防御分支：不因 warn 判定失败影响 feed 本身
+  }
+
   let xml: string
   try {
     xml = await buildFeedXml(origin)
-  } catch {
-    // 取数失败/空集：503 可重试，绝不把「全站无内容」版 feed 交给聚合器
-    // 并被 s-maxage 缓存一小时（与主 sitemap 四路全失败抛错保旧版同纪律）
+    feedLastGood.set(origin, xml)
+  } catch (err) {
+    // 取数失败/空集：先回 last-good 旧版 200（与主 sitemap 同纪律），
+    // 绝不把「全站无内容」版 feed 交给聚合器；无快照才 503 可重试。
+    // 旧版只给 300s s-maxage，中枢恢复后下一轮轮询即换新版。
+    // 降级每请求一行结构化日志（F1）：reason 区分超时/限流/5xx/空集，
+    // 回旧版时带 snapshot_age_ms 看得出快照多旧。
+    const stale = feedLastGood.get(origin)
+    logFeedDegraded({
+      route: '/feed.xml',
+      ...feedErrorReason(err),
+      served: stale ? 'last_good' : '503',
+      ...(stale ? { snapshot_age_ms: Date.now() - stale.storedAt } : {}),
+      origin,
+    })
+    if (stale) {
+      return new Response(stale.xml, {
+        headers: {
+          'content-type': 'application/rss+xml; charset=utf-8',
+          'cache-control': 'public, s-maxage=300, stale-while-revalidate=86400',
+        },
+      })
+    }
     return new Response('feed temporarily unavailable', {
       status: 503,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
@@ -71,20 +124,31 @@ async function buildFeedXml(origin: string): Promise<string> {
   cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   cacheTag(HUB_CACHE_TAG)
   const [rankRes, siteConfig] = await Promise.all([
-    hubGet<{ hits: Array<{ site: HubSite }> }>('/api/rank/new?limit=' + FEED_LIMIT, 0),
+    hubGetDetailed<{ hits: Array<{ site: HubSite }> }>('/api/rank/new?limit=' + FEED_LIMIT, 0),
     getFileContent<SiteConfig>(SITE_PATH).catch(() => {
       // 站点配置只影响 feed 标题与描述，读不到时退回默认值，不该阻断订阅
       return null
     }),
   ])
 
-  const sites = (rankRes?.hits ?? [])
+  // 取数失败把分类原因带到 GET 层日志（F1）：'use cache' 内不打日志
+  // （缓存命中不执行、时机漂移），只抛带 reason 的 Error。
+  if (!rankRes.ok) {
+    throw feedBuildError('feed: 最新收录取数失败', rankRes.reason, {
+      ...(rankRes.status !== undefined ? { status: rankRes.status } : {}),
+      ...(rankRes.detail !== undefined ? { detail: rankRes.detail } : {}),
+    })
+  }
+
+  const sites = (rankRes.data?.hits ?? [])
     .map((hit) => hit.site)
     .filter((site): site is HubSite => Boolean(site) && site.status === 'active')
 
-  // 空集必然是上游取数失败（最新收录榜不可能为空）：在 'use cache' 内抛错，
-  // 空结果不进缓存、GET 层转 503，下一次轮询即可自愈
-  if (sites.length === 0) throw new Error('feed: 最新收录取数为空，拒绝生成空 feed')
+  // 空集与取数失败分开记（empty_result 是数据问题、不是中枢问题）：
+  // 在 'use cache' 内抛错，空结果不进缓存、GET 层转降级，下一次轮询自愈
+  if (sites.length === 0) {
+    throw feedBuildError('feed: 最新收录取数为空，拒绝生成空 feed', 'empty_result')
+  }
 
   return buildSiteFeedXml({
     origin,

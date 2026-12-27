@@ -56,13 +56,28 @@ async function execSql(db: MigrationDb, sqlText: string): Promise<void> {
  *
  * @returns 本次补齐的行数
  */
-export async function migrateSiteSlugs(db: MigrationDb): Promise<number> {
-  
-  
-
-  const pending = await readRows(db, 
-    "SELECT id, title, title_en, url FROM sites WHERE slug IS NULL ORDER BY created_at ASC, id ASC",
+async function hasSiteColumn(db: MigrationDb, column: string): Promise<boolean> {
+  if (db.dialect !== "pg" && db.sqlite) {
+    const cols = await readRows(db, "PRAGMA table_info(sites)");
+    return cols.some((c) => String(c.name) === column);
+  }
+  if (!db.pg) throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接");
+  const rows = await readRows(
+    db,
+    "SELECT 1 FROM information_schema.columns WHERE table_name = 'sites' AND column_name = ? LIMIT 1",
+    [column],
   );
+  return rows.length > 0;
+}
+
+export async function migrateSiteSlugs(db: MigrationDb): Promise<number> {
+  // 旧库（无 title_en 列）启动保护：DDL 只在新建库带 title_en，存量老表
+  // 缺该列时直查会抛 "no such column: title_en" 阻断迁移与 openDb（store.test.ts:1134）。
+  const hasTitleEn = await hasSiteColumn(db, "title_en");
+  const selectSql = hasTitleEn
+    ? "SELECT id, title, title_en, url FROM sites WHERE slug IS NULL ORDER BY created_at ASC, id ASC"
+    : "SELECT id, title, NULL AS title_en, url FROM sites WHERE slug IS NULL ORDER BY created_at ASC, id ASC";
+  const pending = await readRows(db, selectSql);
   let written = 0;
   if (pending.length > 0) {
     const used = new Set<string>(

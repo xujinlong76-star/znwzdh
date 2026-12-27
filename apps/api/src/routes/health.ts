@@ -24,6 +24,35 @@ function buildInfo(): { sha: string | null; version: string | null } {
   return { sha, version };
 }
 
+/**
+ * /api/health 两处 DB 探测的单项时限。
+ *
+ * 旧实现对 cachedSiteStats 与 navVersionProbe 无界 await：DB 连接池耗尽或
+ * 查询挂死时，探针本身无限挂住——web 层探针（3s 上限）只能报 degraded，
+ * 且分不清「中枢进程挂死」与「中枢只是慢」，存活探针在唯一的用途上失效。
+ * 同文件 /api/ready 早已有 2s race、stats-cache 的 metrics 面有 250ms race，
+ * 这里补齐同口径：两项串行最坏 2s，仍在 web 层 3s 探针预算内留出余量。
+ * 超时不改存活语义：ok 恒 true，超时如实进 db.ok=false / warnings /
+ * navSnapshot 缺失，绝不用旧值冒充实时值。
+ */
+export const HEALTH_STATS_TIMEOUT_MS = 1_000;
+export const HEALTH_PROBE_TIMEOUT_MS = 1_000;
+
+/** 给一个探测 Promise 加有界时限；超时以带「超时」字样的错误拒绝，调用方按失败如实上报 */
+async function boundedProbe<T>(probe: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      probe,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label}探测超时（${timeoutMs}ms）`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 // 注册健康路由：/api/health、/api/ready 与 /api/metrics（存活探针不依赖数据库）
 export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -35,15 +64,20 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     // 而重启解决不了数据库问题，只会放大抖动。DB 状态交给 /ready 与 db 字段。
     let dbOk = true;
     let stats: Awaited<ReturnType<typeof ctx.repo.stats>> | null = null;
+    let statsTimedOut = false;
     try {
       // 走缓存（P1-5）：探针可能被 5s 一次地轮询，COUNT 不能跟着探针走
-      stats = await cachedSiteStats(ctx);
-    } catch {
+      stats = await boundedProbe(cachedSiteStats(ctx), HEALTH_STATS_TIMEOUT_MS, "stats");
+    } catch (err) {
       dbOk = false;
+      statsTimedOut = err instanceof Error && err.message.includes("超时");
     }
     // 空库必须在探针里可见：ok 保持 true（存活语义不动），但 warnings 要说实话——
     // 否则 sites=0 的站会在监控里看起来完全健康（2026-11-22 :8787 空库 4 天无告警）。
     const warnings: string[] = [];
+    if (statsTimedOut) {
+      warnings.push(`stats 探测超时（${HEALTH_STATS_TIMEOUT_MS}ms）：DB 可能挂死或连接池耗尽，stats 如实给 null`);
+    }
     if (stats?.sites === 0) {
       warnings.push("sites=0：库为空，/hot 与搜索将无结果（需跑种子）");
     }
@@ -57,7 +91,7 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
      */
     let navSnapshot: { version: number | null; triggersMissing: number; cached: boolean; ttlMs: number } | undefined;
     try {
-      const probe = await ctx.repo.navVersionProbe();
+      const probe = await boundedProbe(ctx.repo.navVersionProbe(), HEALTH_PROBE_TIMEOUT_MS, "navSnapshot");
       const cache = snapshotCacheInfo();
       navSnapshot = {
         version: probe.version,

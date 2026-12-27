@@ -236,8 +236,8 @@ export function rowToSite(row: DbRow): Site {
       }
       return f;
     })(),
-    createdAt: Number(row.created_at ?? 0),
-    updatedAt: Number(row.updated_at ?? 0),
+    createdAt: normalizeCreatedAt(row.created_at, 0),
+    updatedAt: normalizeCreatedAt(row.updated_at, 0),
   };
 }
 

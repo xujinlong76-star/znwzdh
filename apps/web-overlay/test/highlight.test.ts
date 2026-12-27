@@ -170,8 +170,8 @@ describe("search-bar.tsx：高亮实现必须走安全路径", () => {
   });
 });
 
-describe("search-results.tsx（SSR /search 命中高亮，item ③）", () => {
-  const source = readFileSync(overlaySource("src/app/search/search-results.tsx"), "utf8");
+describe("search-results-support.tsx（SSR /search 命中高亮，item ③）", () => {
+  const source = readFileSync(overlaySource("src/app/search/search-results-support.tsx"), "utf8");
 
   it("复用 @/lib/highlight 的 highlightParts 做服务端高亮", () => {
     expect(source).toContain("import { highlightParts } from '@/lib/highlight'");

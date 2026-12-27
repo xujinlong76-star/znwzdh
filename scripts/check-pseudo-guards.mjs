@@ -10,7 +10,12 @@
  *   C1 indexOf 相对顺序：断言两个字面量在文本里的先后。对源码文本做这种断言是
  *      伪守卫——CSS 层叠只认样式表内规则顺序，与 class 属性里的字面量先后无关；
  *      正确等价重写会误红，删掉真规则也能靠换位置假绿（W121 实证）。
- *      其中断言对象是 renderToString 产物的，是 DOM 兄弟顺序契约，属合法，不算高危。
+ *      其中断言对象是 renderToString 产物的，是 DOM 兄弟顺序契约，属合法，不算高危；
+ *      断言对象源自读命令式脚本（.sh）的，是执行顺序契约（文本顺序即执行顺序，
+ *      如回滚须先恢复 env 指纹再 docker compose up），同属合法（scriptOrder），不算高危。
+ *      scriptOrder 白名单锚定：派生链上每一处 readFileSync 目标须为字面量 .sh 路径、
+ *      派生定义不得含未解析函数调用、变量取断言前最近定义；同文件另读 .sh、混读
+ *      声明式源码、变量遮蔽或辅助函数包装都不能给源自 .tsx/CSS 的断言放行。
  *   C2 剥注释后标识符只在注释里：expect(stripComments(x)).toContain("lit")，但 lit
  *      在被测源码里只出现在注释中 → 恒红（或断言原文则恒绿）。掩码器必须保留字符串
  *      与 JSX 文本，只去注释，否则会把正常文案误报（W135 实证）。
@@ -112,11 +117,170 @@ function resolveSources(testFile, src) {
   return out;
 }
 
-/** 判定某条 C1 断言的断言对象性质：sourceText（高危）/ renderedHtml（合法）/ ambiguous */
+/**
+ * 取某变量在断言行之前最近一处定义的右侧（for-of 派生取迭代对象），无定义返回空串。
+ * 取最近定义而非文件首定义：内层作用域同名遮蔽（如先读 .sh、后读 .tsx 再断言）
+ * 必须按断言实际看到的定义判定，否则首定义是 .sh 即可给 .tsx 断言放行。
+ */
+const DEF_CAP = 2000;
+/**
+ * 从 start 扫描定义右侧：括号配平、跳字符串；depth0 的分号结束；depth0 换行仅在
+ * 行尾运算符/下行行首续接符时跨行（无分号风格不吞后续语句）。上限 DEF_CAP，
+ * 触顶返回长度 == DEF_CAP，classifyC1 据此不放行（疑似截断藏混读，探针5）。
+ */
+function scanRhs(src, start) {
+  let depth = 0;
+  let quote = "";
+  for (let i = start; i < src.length && i - start < DEF_CAP; i++) {
+    const c = src[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") quote = c;
+    else if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") {
+      if (depth === 0) return src.slice(start, i);
+      depth--;
+    } else if (depth === 0 && c === ";") return src.slice(start, i);
+    else if (depth === 0 && c === "\n") {
+      const prev = src.slice(start, i).trimEnd().slice(-1);
+      const next = src.slice(i + 1).trimStart().slice(0, 1);
+      if (!"+.,?:|&<>=!*/%-".includes(prev) && !".+?:|&".includes(next)) return src.slice(start, i);
+    }
+  }
+  return src.slice(start, start + DEF_CAP);
+}
+function defOf(fileSrc, name, beforeLine = Infinity) {
+  if (!name) return "";
+  const pats = [
+    new RegExp("(?:const|let|var)\\s+" + name + "\\s+of\\s+", "g"),
+    new RegExp("(?:const|let|var)\\s+" + name + "\\b[^=\\n]*=\\s*", "g"),
+  ];
+  let best = null;
+  for (const pat of pats) {
+    for (const m of fileSrc.matchAll(pat)) {
+      const line = fileSrc.slice(0, m.index).split("\n").length - 1;
+      if (line < beforeLine && (!best || m.index > best.index)) {
+        best = { index: m.index, rhs: scanRhs(fileSrc, m.index + m[0].length) };
+      }
+    }
+  }
+  return best?.rhs ?? "";
+}
+
+/** 沿标识符引用回溯断言变量的派生链定义（有界，防环），供 scriptOrder 锚定来源文件 */
+function lineageDefs(fileSrc, varName, beforeLine = Infinity) {
+  const seen = new Set();
+  const defs = [];
+  const queue = [varName];
+  while (queue.length && seen.size < 24) {
+    const name = queue.shift();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const def = defOf(fileSrc, name, beforeLine);
+    if (!def) continue;
+    defs.push(def);
+    for (const id of def.matchAll(/[A-Za-z_$][\w$]*/g)) {
+      // 只追有定义的标识符，方法名/字面量词不占派生链预算
+      if (!seen.has(id[0]) && !queue.includes(id[0]) && defOf(fileSrc, id[0], beforeLine)) queue.push(id[0]);
+    }
+  }
+  return defs;
+}
+
+/** 收集派生链内全部 readFileSync 调用的首参文本（括号配平，跳过字符串内括号） */
+function readTargets(defs) {
+  const out = [];
+  for (const def of defs) {
+    for (const m of def.matchAll(/readFileSync\s*\(/g)) {
+      let i = m.index + m[0].length;
+      let depth = 1;
+      let quote = "";
+      const start = i;
+      for (; i < def.length && depth > 0; i++) {
+        const c = def[i];
+        if (quote) {
+          if (c === "\\") i++;
+          else if (c === quote) quote = "";
+        } else if (c === "'" || c === '"' || c === "`") quote = c;
+        else if (c === "(") depth++;
+        else if (c === ")") depth--;
+      }
+      const inner = def.slice(start, depth === 0 ? i - 1 : i);
+      // 首参 = 顶层第一个逗号之前
+      let d = 0;
+      let q = "";
+      let cut = inner.length;
+      for (let j = 0; j < inner.length; j++) {
+        const c = inner[j];
+        if (q) {
+          if (c === "\\") j++;
+          else if (c === q) q = "";
+        } else if (c === "'" || c === '"' || c === "`") q = c;
+        else if (c === "(" || c === "[" || c === "{") d++;
+        else if (c === ")" || c === "]" || c === "}") d--;
+        else if (c === "," && d === 0) { cut = j; break; }
+      }
+      out.push(inner.slice(0, cut).trim());
+    }
+  }
+  return out;
+}
+
+/**
+ * readFileSync 首参是否为字面量 .sh 路径（白名单）：纯字面量、new URL(字面量)、
+ * join/resolve 拼字面量段均可；变量、函数返回值、模板插值一律不算——目标不可
+ * 静态确认是 .sh 时不放行（pick(fallback) 之类包装由此封死）。
+ */
+function isShLiteralTarget(arg) {
+  const lits = [...arg.matchAll(/(['"`])((?:(?!\1|\\).|\\.)*)\1/g)].map((x) => x[2]);
+  if (!lits.length || lits.some((s) => s.includes("${"))) return false;
+  const isSh = (s) => /\.sh$/.test(s);
+  const noExt = (s) => !/\.[A-Za-z0-9]+$/.test(s.split("/").pop() ?? "");
+  if (/^(['"`])/.test(arg)) return lits.length === 1 && isSh(lits[0]) && arg.replace(/(['"`])(?:(?!\1|\\).|\\.)*\1/, "").trim() === "";
+  if (/^new\s+URL\s*\(/.test(arg)) return isSh(lits[0]);
+  if (/^(?:path\s*\.\s*)?(?:join|resolve)\s*\(/.test(arg)) {
+    return lits.some(isSh) && lits.every((s) => isSh(s) || noExt(s));
+  }
+  return false;
+}
+
+/**
+ * 派生定义是否含未解析的裸函数调用（loadPage(sh) 之类）：方法调用（.slice 等）
+ * 与 readFileSync/new URL/join/resolve/dirname/basename 合法，其余裸调用意味着
+ * 断言对象来源不可静态确认，不放行 scriptOrder。
+ */
+function hasUnresolvedCall(def) {
+  const allowed = new Set(["readFileSync", "URL", "join", "resolve", "dirname", "basename"]);
+  for (const m of def.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+    if (!allowed.has(m[1])) return true;
+  }
+  return false;
+}
+
+/** 判定某条 C1 断言的断言对象性质：sourceText（高危）/ renderedHtml、scriptOrder（合法）/ ambiguous */
 export function classifyC1(lineText, fileSrc, lineIdx) {
   const varName = lineText.match(/([A-Za-z_$][\w$]*)\.indexOf/)?.[1] ?? "";
-  const def = fileSrc.match(new RegExp("(?:const|let|var)\\s+" + varName + "\\b[^=]*=\\s*([^;\\n]{0,180})"))?.[1] ?? "";
+  const def = defOf(fileSrc, varName, lineIdx);
   if (/renderToString|createElement|\.html\b|res\.body|response\.body/.test(def)) return { kind: "renderedHtml", def };
+  // 命令式脚本执行顺序合法类（白名单锚定，任一不满足即回落原判定）：
+  // 派生链上至少一处 readFileSync 且每一处目标均为字面量 .sh 路径、派生定义无
+  // 未解析函数调用、派生链未混入声明式源码字面量（黑名单纵深防御）。
+  // 只认派生链、不认同文件其他位置的 .sh，避免误放行 .tsx/CSS 断言。
+  const defs = lineageDefs(fileSrc, varName, lineIdx);
+  const lineage = defs.join("\n");
+  const targets = readTargets(defs);
+  if (
+    targets.length > 0 &&
+    !defs.some((d) => d.length >= DEF_CAP) &&
+    targets.every(isShLiteralTarget) &&
+    !defs.some(hasUnresolvedCall) &&
+    !/\.(?:tsx|ts|jsx|css|scss|html|vue|mdx|mjs|cjs|mts|cts|js|json)['"`]/.test(lineage)
+  ) {
+    return { kind: "scriptOrder", def };
+  }
   if (/readFileSync|overlayFile|overlaySource|\bread\s*\(|\bsrc\s*\(|code\s*\(|\.tsx['"]|\.ts['"]/.test(def)) return { kind: "sourceText", def };
   const lines = fileSrc.split(/\r?\n/);
   const before = lines.slice(Math.max(0, lineIdx - 40), lineIdx).join("\n");
@@ -185,7 +349,7 @@ export function scan() {
 
   return {
     targetFiles: files.length,
-    c1: { total: c1.length, high: c1.filter((x) => x.kind === "sourceText"), html: c1.filter((x) => x.kind === "renderedHtml"), ambiguous: c1.filter((x) => x.kind === "ambiguous") },
+    c1: { total: c1.length, high: c1.filter((x) => x.kind === "sourceText"), html: c1.filter((x) => x.kind === "renderedHtml"), script: c1.filter((x) => x.kind === "scriptOrder"), ambiguous: c1.filter((x) => x.kind === "ambiguous") },
     c2,
     c3,
   };
@@ -241,6 +405,7 @@ function main() {
     c1Total: r.c1.total,
     c1High: r.c1.high.length,
     c1RenderedHtml: r.c1.html.length,
+    c1ScriptOrder: r.c1.script.length,
     c1Ambiguous: r.c1.ambiguous.length,
     c2: r.c2.length,
     c3: r.c3.length,
@@ -249,7 +414,7 @@ function main() {
   if (AS_JSON) {
     console.log(JSON.stringify({ ...summary, high: r.c1.high.map((x) => `${x.file}:${x.line}`) }, null, 2));
   } else {
-    console.log(`[pseudo-guard] 扫描 ${r.targetFiles} 个文件：C1 候选 ${r.c1.total}（高危 ${r.c1.high.length} / DOM顺序 ${r.c1.html.length} / 待判 ${r.c1.ambiguous.length}），C2 ${r.c2.length}，C3 ${r.c3.length}`);
+    console.log(`[pseudo-guard] 扫描 ${r.targetFiles} 个文件：C1 候选 ${r.c1.total}（高危 ${r.c1.high.length} / DOM顺序 ${r.c1.html.length} / 脚本顺序 ${r.c1.script.length} / 待判 ${r.c1.ambiguous.length}），C2 ${r.c2.length}，C3 ${r.c3.length}`);
     for (const p of problems) console.error("[pseudo-guard] FAIL: " + p);
     console.log(problems.length === 0 ? "[pseudo-guard] OK 伪守卫棘轮未恶化" : `[pseudo-guard] FAIL ${problems.length} 项`);
   }

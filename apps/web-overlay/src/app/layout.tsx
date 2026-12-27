@@ -23,6 +23,7 @@ import {
   XiaomaomaoLoader,
 } from '@/components/shell-background'
 import { cacheLife, cacheTag } from 'next/cache'
+import { headers } from 'next/headers'
 import { connection } from 'next/server'
 
 // Cache Components 下 connection()（RootLayout 内，nonce 档才调用）
@@ -40,9 +41,15 @@ import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
+import { BAIDU_AUTO_PUSH_SCRIPT } from '@/lib/baidu-auto-push'
 import { cspNonceEnabled } from '@/lib/csp-policy'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
-import { HTML_LANG_PREPAINT_SCRIPT } from '@/lib/html-lang-prepaint'
+import {
+  HTML_LANG_HEADER,
+  HTML_LANG_PREPAINT_SCRIPT,
+  resolveHtmlLangHeader,
+} from '@/lib/html-lang-prepaint'
+import { HtmlLangSync } from '@/components/html-lang-sync'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -138,6 +145,8 @@ export async function generateMetadata(): Promise<Metadata> {
       card: 'summary_large_image',
       ...(origin ? { images: [{ url: shareImage ?? DEFAULT_OG_IMAGE.url, alt: siteName }] } : {}),
     },
+    // 百度移动适配声明：本站响应式同 URL 服务 pc/mobile（闪电算法口径）。
+    other: { 'applicable-device': 'pc,mobile' },
     // PWA：manifest 由 app/manifest.ts 自动注入
     manifest: '/manifest.webmanifest',
     appleWebApp: {
@@ -230,6 +239,16 @@ async function CspNonceScripts({ gaId }: { gaId: string | null }) {
             `,
         }}
       />
+      {/* 百度自动推送（普通收录 JS 推送，不占 API 配额）：push.js 外发完整
+          URL+查询串，必须门控加载——noindex/私有前缀/带查询串或 hash 时
+          不加载（见 lib/baidu-auto-push.ts），防私有页 URL 与搜索词外发。
+          lazyOnload 不阻塞首屏；CSP script-src 已放行 zz.bdstatic.com。 */}
+      <Script
+        id="baidu-auto-push"
+        nonce={nonce}
+        strategy="lazyOnload"
+        dangerouslySetInnerHTML={{ __html: BAIDU_AUTO_PUSH_SCRIPT }}
+      />
       {gaId ? (
         <>
           <Script
@@ -267,7 +286,11 @@ export default async function RootLayout({
   // #419）。nonce 档下用 connection() 把路由切到按请求动态渲染，框架
   // 才能给自身内联脚本盖 nonce——这是 §7 已写明的代价（整页 HTML
   // 静态缓存让位于脚本信任收紧），只在 nonce 档付出，非 nonce 档零影响。
-  if (cspNonceEnabled(process.env)) await connection()
+  let htmlLang: 'zh-CN' | 'en' = 'zh-CN'
+  if (cspNonceEnabled(process.env)) {
+    await connection()
+    htmlLang = resolveHtmlLangHeader((await headers()).get(HTML_LANG_HEADER))
+  }
   // 站点设置里两个「以前能存不能生效」的字段：默认主题与链接打开方式。
   // generateMetadata 已经读同一份配置（进程内 2.5s 缓存 + Next Data Cache），
   // 这里不会多打一次中枢。
@@ -297,7 +320,7 @@ export default async function RootLayout({
   // Components 下被判 blocking 预渲染（2026-12-07 隔离栈实测）。
 
   return (
-    <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang={htmlLang} suppressHydrationWarning data-scroll-behavior="smooth">
       <body suppressHydrationWarning>
         {/* PPR 槽位一致性：不再手写 head 元素——Cache Components 下手动 head 与 Next 的元数据/脚本槽位管理冲突，
             是「Expected the resume to render <script>」类槽位不匹配的已知诱因（2026-12-12 首页截断事故：
@@ -305,7 +328,7 @@ export default async function RootLayout({
             beforeInteractive（Next 注入 head 且保证水合前执行），link 由 React 自动提升到 head。 */}
         {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
             脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
-        {/* 英文路由首绘前改 html lang=en（根布局恒 zh-CN，见 lib/html-lang-prepaint） */}
+        {/* 英文路由 lang 双档：nonce 档 SSR 首字节直出 en，非 nonce 档靠此预绘脚本首绘前改 en（见 lib/html-lang-prepaint） */}
         <Script id="html-lang-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: HTML_LANG_PREPAINT_SCRIPT }} />
         <Script id="theme-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
@@ -337,7 +360,7 @@ export default async function RootLayout({
             锚点 #main-content 由各页面的主内容地标提供（Container as="main" 或页面自带的 <main>），
             样式在 styles/skip-link.css —— 默认不可见，聚焦后出现在左上角。 */}
         <a href="#main-content" className="skip-to-content">
-          跳到主要内容
+          {htmlLang === 'en' ? 'Skip to main content' : '跳到主要内容'}
         </a>
         {/* GA/dev 清理脚本的 nonce 动态洞（见 CspNonceScripts 注释） */}
         <Suspense fallback={null}>
@@ -350,6 +373,7 @@ export default async function RootLayout({
         <AnnouncementGate settings={settings} />
         {/* 登录后把会话身份同步到用户中心，并合并本机匿名数据（幂等） */}
         <SessionSync />
+        <HtmlLangSync />
         <PwaRegister />
         <InstallPrompt />
         {/* RUM：NEXT_PUBLIC_RUM=1 时采集 LCP/INP/CLS/TTFB，默认关闭 */}

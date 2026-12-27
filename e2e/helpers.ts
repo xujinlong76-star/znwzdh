@@ -409,11 +409,15 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
   for (;;) {
     const home = await req.get(`http://127.0.0.1:${webPort}/`);
     homeHtml = await home.text();
-    if (
-      home.status() === 200 &&
-      homeHtml.includes(`id="${baseline.navigationItems[0].id}"`) &&
-      !homeHtml.includes('导航数据暂时取不到')
-    ) {
+    // 首页胶囊改版后旧分类默认折叠、section 不进 SSR；基线证据改为
+    // 「胶囊区 + 传统分类折叠条大类数与基线一致」，旧 section 在场亦认。
+    const legacyCount = homeHtml.match(/传统分类浏览（(?:<!-- -->)?(\d+)(?:<!-- -->)? 个大类）/);
+    const baselineEvidence =
+      homeHtml.includes(`id="${baseline.navigationItems[0].id}"`) ||
+      (homeHtml.includes('data-testid="home-task-capsule-hub"') &&
+        legacyCount !== null &&
+        Number(legacyCount[1]) === baseline.navigationItems.length);
+    if (home.status() === 200 && baselineEvidence && !homeHtml.includes('导航数据暂时取不到')) {
       break;
     }
     if (Date.now() >= deadline) break;
@@ -423,9 +427,13 @@ export async function seedFullBaselineNavigation(req: APIRequestContext): Promis
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
+  const finalLegacyCount = homeHtml.match(/传统分类浏览（(?:<!-- -->)?(\d+)(?:<!-- -->)? 个大类）/);
   expect(
-    homeHtml.includes(`id="${baseline.navigationItems[0].id}"`),
-    '恢复基线后 120 秒内首页仍未出现基线分类 section',
+    homeHtml.includes(`id="${baseline.navigationItems[0].id}"`) ||
+      (homeHtml.includes('data-testid="home-task-capsule-hub"') &&
+        finalLegacyCount !== null &&
+        Number(finalLegacyCount[1]) === baseline.navigationItems.length),
+    '恢复基线后 120 秒内首页仍未出现基线分类 section 或胶囊折叠条基线大类数',
   ).toBe(true);
 }
 
@@ -440,8 +448,14 @@ export async function ensureBaselineHome(req: APIRequestContext): Promise<void> 
   const home = await req.get(`http://127.0.0.1:${webPort}/`);
   const html = await home.text();
   const sectionCount = (html.match(/id="reg-/g) || []).length;
+  // 胶囊改版后旧分类折叠不进 SSR：胶囊区 + 折叠条大类数>=10 同为完整基线证据
+  const legacyCount = html.match(/传统分类浏览（(?:<!-- -->)?(\d+)(?:<!-- -->)? 个大类）/);
+  const capsuleBaseline =
+    html.includes('data-testid="home-task-capsule-hub"') && legacyCount !== null && Number(legacyCount[1]) >= 10;
   const isBaseline =
-    home.status() === 200 && html.includes('id="reg-ai-tools"') && sectionCount >= 10 && !html.includes('导航数据暂时取不到');
+    home.status() === 200 &&
+    ((html.includes('id="reg-ai-tools"') && sectionCount >= 10) || capsuleBaseline) &&
+    !html.includes('导航数据暂时取不到');
   if (!isBaseline) {
     await seedFullBaselineNavigation(req);
   }

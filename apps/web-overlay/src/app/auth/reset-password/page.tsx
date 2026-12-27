@@ -1,7 +1,7 @@
 'use client'
 
-import { Suspense, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,21 +24,20 @@ import { describeAuthFailure } from '@/lib/auth-error-message'
  * 从 query 读 token，填写新密码后调用 /api/hub/account/reset-password。
  * 令牌一次性消费，成功后引导登录。
  */
-// 契约级补缺（主理人 2026-11-01 23:5x）：useSearchParams 必须包在 Suspense 边界内，否则构建期
-// CSR bailout 报错阻断全仓 next build；仅加边界，不改页面逻辑，未随本会话提交。
-export default function ResetPasswordPage() {
-  return (
-    <Suspense fallback={null}>
-      <ResetPasswordInner />
-    </Suspense>
-  )
-}
-
-// 重置密码表单：校验 8 位以上与两次一致后提交 token 与新密码
+// 重置密码表单：校验 8 位以上与两次一致后提交 token 与新密码。
+// query 挂载后读 window.location.search 入 state（2026-12-26）：不用
+// useSearchParams，避免 CSR bailout 把 SSR 首帧打成空白空壳。
 function ResetPasswordInner() {
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const token = searchParams?.get('token') ?? ''
+  const [token, setToken] = useState('')
+  // tokenReady 前不判「缺少令牌」：带 token 的链接首帧 token 尚为 ''，
+  // 直接判缺会闪无效提示。
+  const [tokenReady, setTokenReady] = useState(false)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setToken(params.get('token') ?? '')
+    setTokenReady(true)
+  }, [])
 
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -108,7 +107,7 @@ function ResetPasswordInner() {
     </div>
             </div>
           )}
-          {!token && !successMessage && (
+          {tokenReady && !token && !successMessage && (
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs leading-snug">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="flex-1">缺少重置令牌，请通过邮件中的链接进入本页面</div>
@@ -175,4 +174,9 @@ function ResetPasswordInner() {
       </Card>
     </main>
   )
+}
+
+// 页面入口：直接渲染表单（无 Suspense 空壳，SSR 首帧即完整表单）。
+export default function ResetPasswordPage() {
+  return <ResetPasswordInner />
 }

@@ -170,8 +170,9 @@ describe('接线守卫：三处旧监听收敛为一处分发', () => {
     expect(listener).not.toContain("e.key.toLowerCase() === 'z'")
     expect(listener).not.toContain("e.key.toLowerCase() === 'y'")
     expect(listener).toContain("e.key === 'Escape'")
-    expect(listener).toContain("e.key === '/'")
-    expect(listener).toContain("e.key.toLowerCase() === 'k'")
+    expect(listener).toContain('topSearchHotkeyMatches(e, shortcutMode)')
+    expect(listener).not.toContain("e.key === '/'")
+    expect(listener).not.toContain("e.key.toLowerCase() === 'k'")
   })
 
   it('聚焦快捷抽屉 Escape 关闭后等一帧把焦点还给触发按钮', () => {

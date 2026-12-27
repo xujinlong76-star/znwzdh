@@ -23,9 +23,27 @@ export async function GET(
   }
   const shardName = match[1]!
 
-  // origin 只认 NAVHUB_SITE_URL 配置，与 index 路由同纪律（防 Host 投毒）。
-  const origin = configuredSiteOrigin()
+  // origin 只认 NAVHUB_SITE_URL 配置，与 index 路由同纪律（防 Host 投毒）；
+  // 非法/非公网统一收敛 503，日志只记原因类别，绝不打印 env 原值。
+  let origin: string | null = null
+  try {
+    origin = configuredSiteOrigin()
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : ''
+    const reason = msg.includes('非公网') ? 'non-public NAVHUB_SITE_URL' : 'invalid NAVHUB_SITE_URL'
+    console.error(`[sitemap] shard "${shardName}" origin rejected: ${reason}`)
+    return new Response('sitemap origin unavailable', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
+    })
+  }
   if (!origin) {
+    const hasRaw = Boolean(process.env.NAVHUB_SITE_URL?.trim())
+    console.error(
+      hasRaw
+        ? `[sitemap] shard "${shardName}" origin rejected: invalid NAVHUB_SITE_URL format`
+        : `[sitemap] shard "${shardName}" origin unavailable: NAVHUB_SITE_URL unset`,
+    )
     return new Response('sitemap origin unavailable', {
       status: 503,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
@@ -35,7 +53,8 @@ export async function GET(
   let xml: string | null
   try {
     xml = await buildSitemapShardXml(origin, shardName)
-  } catch {
+  } catch (err) {
+    console.error(`[sitemap] shard "${shardName}" generation failed:`, err instanceof Error ? err.message : String(err))
     return new Response('sitemap temporarily unavailable', {
       status: 503,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
@@ -52,7 +71,10 @@ export async function GET(
   // 缓存须与生成层 300s 同频，不得长缓存持续提交死链；
   // sites/plugins 内容型变化慢，s-maxage=3600 与视频子片同档。
   const cacheControl =
-    shardName === 'core' || shardName === 'taxonomy' || shardName.startsWith('taxonomy-')
+    shardName === 'core' ||
+    shardName.startsWith('core-') ||
+    shardName === 'taxonomy' ||
+    shardName.startsWith('taxonomy-')
       ? 'public, s-maxage=300, stale-while-revalidate=86400'
       : 'public, s-maxage=3600, stale-while-revalidate=86400'
 

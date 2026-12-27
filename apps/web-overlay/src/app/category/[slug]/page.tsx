@@ -121,6 +121,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
+    keywords: [name, `${name}网站大全`, ...childNames.slice(0, 5)].join(','),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,

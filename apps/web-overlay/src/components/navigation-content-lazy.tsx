@@ -163,3 +163,9 @@ export const PluginSpotlightContent = dynamic(
   () => import('@/components/home-plugin-spotlight').then((m) => m.HomePluginSpotlight),
   { ssr: false, loading: () => null },
 )
+
+// A1 任务智能 2.0：懒加载，不进首页初始 SSR/JS 关键路径
+export const TaskIntelBar = dynamic(
+  () => import('@/components/task-intel-bar').then((m) => m.TaskIntelBar),
+  { ssr: false, loading: () => null },
+)

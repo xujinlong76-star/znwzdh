@@ -66,21 +66,43 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     // 2026-12-26 changelog 自动同步核补：补录 12-25/12-26 共 22 条
     // （已合并未部署 +7：#1663/#1664/#1665/#1666/#1693/#1656/#1662 等，
     // 生产仍旧版未部署；进行中 +12），计数改 50/15/35（R7 改写不删）。
-    // 2026-12-26 PR #1711（A5 e871303ec）：合流 main 后新增「进行中」1 条，
-    // 计数同步为 51/15/36（R7 改写不删）。
-    expect(pending).toHaveLength(51)
-    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(15)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(36)
-  })
+    // 2026-12-26 同日自动同步第二批：#1702-#1708 七条 + #1694 补录
+    // 已合并未部署 +8，#1696 由进行中改实已合并未部署（进行中 -1），
+    // 生产仍旧版未部署，计数改 58/24/34（R7 改写不删）。
+    // 2026-12-27 整批部署上线（run 51972384524 · fc9b51f4ee，公网回读
+    // health sha fc9b51f4）：24 条已合并未部署全部改实已上线，Product Hunt
+    // 条目由进行中改实已上线，新增部署条目 1 条已上线，
+    // 计数改 33/0/33（R7 改写不删）。
+    // 2026-12-27 同日补录进行中 7 条（icon 86e7cb03 / search ddf4402a /
+    // double-h1 18e0f594 / home-slug 0144edd0 / signin 3d7fe730 已验证
+    // 未合并，videos 4bfc7bcb 未过复核待修，凌晨内存尖峰内部），
+    // 均未合并未部署不得写已上线，计数改 40/0/40（R7 改写不删）。
+    // 2026-12-27 同日再更新：videos 改 VERIFIED 9847e51e（原地改实，
+    // 不新增），double-h1/home-slug/signin 证据改 VERIFIED 口径，
+    // 新增 auth-alias 6e606f9a VERIFIED、#1691 代码 VERIFIED fb2d749c、
+    // compare e36cbf01 NOT VERIFIED 修复中，共 +3 条进行中，
+    // 均未合并未部署不得写已上线，计数改 43/0/43（R7 改写不删）。
+    // 2026-12-27 21:57 第二批部署上线（run 52115931118 · main 1ef2bcec，
+    // 公网回读 health sha 1ef2bcec、首页 981,336B 单 h1、/signin 308、
+    // /sites 333,901B）：上午合并 14 项改实已上线（#1717/#1699/#1691/
+    // #1720/#1718/#1700/#1735/#1736/#1738/#1740/#1741/#1751/#1754/#1737），
+    // 其中 9 条原进行中条目原地改实、新增 5 条已上线，auth-alias 等
+    // 未合并项仍进行中，计数改 34/0/34（R7 改写不删）。
+    expect(pending).toHaveLength(35)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(1)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(34)
+    // 2026-12-28 合流 main：A5 PR #1711 已合并 main 486dbf6e、未部署，条目改实已合并未部署，计数改 35/1/34（R7 改写不删）。
+    
 })
 
 describe('changelog 诚实化守卫（2026-12-24 F1-F6）', () => {
   const all = CHANGELOG_DAYS.flatMap((d) => d.entries)
-  it('欠录已合并项六条存在且标已合并未部署', () => {
+  it('欠录已合并项六条存在且随整批部署标已上线', () => {
     for (const pr of ['#1516', '#1517', '#1518', '#1520', '#1522', '#1477']) {
       const hit = all.filter((e) => (e.evidence ?? '').includes(`PR ${pr}`))
       expect(hit.length, pr).toBeGreaterThanOrEqual(1)
-      expect(hit[0].status, pr).toBe('已合并未部署')
+      // 2026-12-27 整批部署上线后改实已上线（R7 改写不删）。
+      expect(hit[0].status, pr).toBe('已上线')
     }
   })
   it('每条已上线证据含至少 7 位十六进制 SHA（含纯数字 SHA 形态）', () => {

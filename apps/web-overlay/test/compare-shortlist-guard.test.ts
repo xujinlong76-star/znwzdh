@@ -22,7 +22,8 @@ import {
 
 function item(overrides: Record<string, unknown> = {}): ComparisonItem {
   const base = normalizeComparisonItem({
-    siteId: 'chatgpt',
+    siteId: '3f8a1c2e-0000-4000-8000-000000000001',
+    slug: 'chatgpt',
     title: 'ChatGPT',
     url: 'https://chatgpt.com/',
     pricing: { value: '免费增值', source: '站点分面', verified: true, verifiedAt: 1766534400000 },

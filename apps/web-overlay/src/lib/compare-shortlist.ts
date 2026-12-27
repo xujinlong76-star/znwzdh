@@ -218,7 +218,7 @@ export function buildCompareShortlistMarkdown(
   )
 
   const header = items
-    .map((item) => `[${escapeMarkdownText(item.title)}](${origin}${siteDetailPath({ id: item.siteId })})`)
+    .map((item) => `[${escapeMarkdownText(item.title)}](${origin}${siteDetailPath({ id: item.siteId, slug: item.slug })})`)
     .join(' | ')
   const rows: Array<[string, (item: ComparisonItem) => string]> = [
     ['官网', (item) => {

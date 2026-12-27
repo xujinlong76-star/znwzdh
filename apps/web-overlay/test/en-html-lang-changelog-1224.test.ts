@@ -77,9 +77,14 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     // double-h1 18e0f594 / home-slug 0144edd0 / signin 3d7fe730 已验证
     // 未合并，videos 4bfc7bcb 未过复核待修，凌晨内存尖峰内部），
     // 均未合并未部署不得写已上线，计数改 40/0/40（R7 改写不删）。
-    expect(pending).toHaveLength(40)
+    // 2026-12-27 同日再更新：videos 改 VERIFIED 9847e51e（原地改实，
+    // 不新增），double-h1/home-slug/signin 证据改 VERIFIED 口径，
+    // 新增 auth-alias 6e606f9a VERIFIED、#1691 代码 VERIFIED fb2d749c、
+    // compare e36cbf01 NOT VERIFIED 修复中，共 +3 条进行中，
+    // 均未合并未部署不得写已上线，计数改 43/0/43（R7 改写不删）。
+    expect(pending).toHaveLength(43)
     expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(0)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(40)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(43)
   })
 })
 

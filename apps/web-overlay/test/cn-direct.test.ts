@@ -297,6 +297,15 @@ describe("cn-direct 页面守卫", () => {
     expect(page).toContain("selection.indexable");
   });
 
+  it("TTL 判定时刻在缓存内取并透传，缓存外不读当前时间（预渲染 unstable value 守卫）", () => {
+    expect(page).toContain("nowIso");
+    expect(page).toContain("<DirectCard key={entry.key} entry={entry} now={now} />");
+    // 呈现层调用必须显式传 now，禁止回退到默认参数 new Date()
+    expect(page).not.toMatch(/verifiedText\(entry\.\w+\)/);
+    expect(page).not.toMatch(/startingPriceLabel\(entry\)/);
+    expect(page).not.toMatch(/verifiedText\(entry\.\w+, CN_FACT_TTL_DAYS\.\w+\)/);
+  });
+
   it("内链：场景/对比/目录/首页齐全", () => {
     for (const href of ['"/scenes"', '"/compare"', '"/sites"', '"/"']) {
       expect(page).toContain(`href=${href}`);

@@ -43,15 +43,17 @@ import {
  */
 
 // Cache Components：选择结果按小时缓存，TTL 过期降级最迟 1 小时内生效，
-// 不把构建时刻的「新鲜」结论钉死到下次部署。
-async function loadSelection(): Promise<CnDirectSelection> {
+// 不把构建时刻的「新鲜」结论钉死到下次部署。判定时刻 now 必须在缓存内
+// 取并透传呈现层：缓存外读 new Date() 会触发预渲染 unstable value 构建失败。
+async function loadSelection(): Promise<{ selection: CnDirectSelection; nowIso: string }> {
   'use cache'
   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
-  return selectCnDirect()
+  const now = new Date()
+  return { selection: selectCnDirect(undefined, now), nowIso: now.toISOString() }
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const selection = await loadSelection()
+  const { selection } = await loadSelection()
   const title = cnDirectTitle(selection)
   const description = cnDirectDescription(selection)
   return {
@@ -73,13 +75,13 @@ function FactRow({ label, children }: { label: string; children: React.ReactNode
   )
 }
 
-function DirectCard({ entry }: { entry: CnDirectSnapshotEntry }) {
+function DirectCard({ entry, now }: { entry: CnDirectSnapshotEntry; now: Date }) {
   const cn = entry.cnAvailability
-  const pricing = verifiedText(entry.pricingModel)
-  const free = verifiedText(entry.freeQuota)
-  const price = startingPriceLabel(entry)
-  const commercial = verifiedText(entry.commercialUse)
-  const chinese = verifiedText(entry.chineseSupport, CN_FACT_TTL_DAYS.chineseSupport)
+  const pricing = verifiedText(entry.pricingModel, CN_FACT_TTL_DAYS.pricingModel, now)
+  const free = verifiedText(entry.freeQuota, CN_FACT_TTL_DAYS.freeQuota, now)
+  const price = startingPriceLabel(entry, now)
+  const commercial = verifiedText(entry.commercialUse, CN_FACT_TTL_DAYS.commercialUse, now)
+  const chinese = verifiedText(entry.chineseSupport, CN_FACT_TTL_DAYS.chineseSupport, now)
   return (
     <article className="rounded-2xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -137,7 +139,8 @@ function DirectCard({ entry }: { entry: CnDirectSnapshotEntry }) {
 }
 
 export default async function CnDirectPage() {
-  const selection = await loadSelection()
+  const { selection, nowIso } = await loadSelection()
+  const now = new Date(nowIso)
   const origin = configuredSiteOrigin()
 
   return (
@@ -186,7 +189,7 @@ export default async function CnDirectPage() {
             </h2>
             <div className="grid gap-4 lg:grid-cols-2">
               {selection.direct.map((entry) => (
-                <DirectCard key={entry.key} entry={entry} />
+                <DirectCard key={entry.key} entry={entry} now={now} />
               ))}
             </div>
           </section>

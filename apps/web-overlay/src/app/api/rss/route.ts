@@ -112,12 +112,16 @@ export async function GET(request: Request) {
     return fail('blocked', '订阅地址被 SSRF 防护拒绝（仅允许公网 http(s)，且不允许内网地址）', 400)
   }
   const key = url.toString()
+  // 缓存键必须含 limit：缓存体是按 limit 截断后的条目，小 limit 先入缓存
+  // 会让随后大 limit 请求在 TTL 内只拿到截断条数（stale 最长 24h 跨用户串扰）。
+  // key 本身同时作 fetch URL，不能直接改，故另设 cacheKey。
+  const cacheKey = `${key}#limit=${limit}`
 
   if (rateLimited(clientKey(request))) {
     return fail('rate_limited', '订阅刷新过于频繁，请稍后再试', 429)
   }
 
-  const hit = cacheGet(key)
+  const hit = cacheGet(cacheKey)
   // fresh=1 只跳过「命中即返回」，仍然写缓存：刷新按钮要真取一次，
   // 但不能变成任意绕过缓存的免费抓取代理（限流仍在上面拦着）。
   const wantFresh = sp.get('fresh') === '1'
@@ -148,7 +152,14 @@ export async function GET(request: Request) {
     })
   }
 
-  const { text, truncated: bodyTruncated } = await readTextLimited(response, MAX_BYTES)
+  let text: string
+  let bodyTruncated: boolean
+  try {
+    ;({ text, truncated: bodyTruncated } = await readTextLimited(response, MAX_BYTES))
+  } catch (err) {
+    // 读体中途断流与连接失败同口径：走 fail/stale，不直穿成无结构 500。
+    return fail(staleReason(err), staleFailedMessage(err), statusForStale(hit), staleExtra(hit))
+  }
   if (!looksLikeFeed(response.headers.get('content-type') ?? '', text)) {
     return fail('not_a_feed', '该地址返回的不是 RSS/Atom 订阅内容（可能是普通网页或需要登录）', 415, staleExtra(hit))
   }
@@ -171,7 +182,7 @@ export async function GET(request: Request) {
   }
   // 与 /api/weather 同一条口径：缓存时刻就是 body.fetchedAt 那一瞬间。再取一次
   // Date.now() 会让 staleAt 报出一个什么都没取过的时刻，且 TTL 比展示的时间新。
-  cachePut(key, { at: body.fetchedAt, body })
+  cachePut(cacheKey, { at: body.fetchedAt, body })
   return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })
 }
 

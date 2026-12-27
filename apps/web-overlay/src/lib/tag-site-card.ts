@@ -8,7 +8,8 @@ import type { HubSite } from './navhub-api/types'
  * source/facets/createdAt/updatedAt 等）原样经 props 进 RSC flight，
  * 与 SSR 卡片 HTML 内容重复下发；线上实测 /tags/开源 764,749B、
  * /tags/免费额度 748,493B（2026-12-24 05:55 CST）。TagResultsBoard
- * 实际只读 id/title/url/description/iconKey/tags（筛选+卡片+收藏）
+ * 实际只读 id/slug/title/url/description/iconKey/tags（筛选+卡片+收藏，
+ * slug 供卡片详情链出规范 /site/{slug}、免 UUID 一跳 301）
  * 与 status（重试回填时过滤 active），其余字段首屏不可见、不该付费。
  *
  * 客户端重试（searchSites 回填）同样过本投影，岛内 state 只有一种
@@ -16,13 +17,14 @@ import type { HubSite } from './navhub-api/types'
  */
 export type TagSiteCard = Pick<
   HubSite,
-  'id' | 'url' | 'title' | 'description' | 'iconKey' | 'tags' | 'status'
+  'id' | 'slug' | 'url' | 'title' | 'description' | 'iconKey' | 'tags' | 'status'
 >
 
 /** 单站投影：只保留标签卡片与筛选真正消费的字段 */
 export function projectTagSiteCard(site: HubSite): TagSiteCard {
   return {
     id: site.id,
+    slug: site.slug,
     url: site.url,
     title: site.title,
     description: site.description,

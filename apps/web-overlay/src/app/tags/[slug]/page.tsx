@@ -209,7 +209,7 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
           <JsonLd
             data={itemListLd(
               origin,
-              sites.map((site) => ({ id: site.id, title: site.title })),
+              sites.map((site) => ({ id: site.id, slug: site.slug, title: site.title })),
               `「${name}」相关站点`,
             )}
           />

@@ -43,9 +43,20 @@ describe('全测修复 fix/fulltest-1223', () => {
       expect(read(f)).not.toMatch(/Google\s*(账号|登录|注册)|使用 Google/)
     }
   })
-  it('详情元数据取数重试，/favorites 有 SSR h1', () => {
+  it('详情元数据取数重试，/favorites 恰一个可见 h1（无 layout 冗余 sr-only）', () => {
     expect(read('app/site/[id]/page.tsx')).toContain('hubGetWithRetry<HubSite>')
-    expect(read('app/favorites/layout.tsx')).toContain('<h1 className="sr-only">我的收藏</h1>')
+    // 2026-12-27 公网复测：各子页可见 h1 本就 SSR，layout 补的 sr-only h1
+    // 使 /favorites 及 shelved/stale/trash 全成双 h1；守卫改断言单一源
+    // （旧断言要求 sr-only h1 存在，正是双 h1 来源，按新行为改写不删）。
+    expect(read('app/favorites/layout.tsx')).not.toContain('<h1')
+    for (const f of [
+      'app/favorites/page.tsx',
+      'app/favorites/shelved/page.tsx',
+      'app/favorites/stale/page.tsx',
+      'app/favorites/trash/page.tsx',
+    ]) {
+      expect((read(f).match(/<h1[\s>]/g) ?? []).length, f).toBe(1)
+    }
   })
   it('changelog 状态如实：both 部署 #340 后 api 项改已上线', () => {
     const data = read('app/changelog/changelog-data.ts')

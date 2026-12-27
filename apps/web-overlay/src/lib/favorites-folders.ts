@@ -178,3 +178,16 @@ export function planFolderUpload(
   }
   return { mapping, toCreate }
 }
+
+/**
+ * 上云后仍须留在本机的本地夹子：只移除已成功映射到云端 id 的夹子。
+ *
+ * 部分新建失败时未映射夹子必须保留——整表清空会让它们的分组连同
+ * 条目 folderId 指向一起丢失，且下次登录无从重试。
+ */
+export function remainingLocalFoldersAfterUpload(
+  local: LocalFolder[],
+  mapping: ReadonlyMap<string, string>,
+): LocalFolder[] {
+  return local.filter((folder) => !mapping.has(folder.id))
+}

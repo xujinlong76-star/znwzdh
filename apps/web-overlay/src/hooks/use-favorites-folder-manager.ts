@@ -344,8 +344,19 @@ export function useFavoritesFolderManager(opts: {
           remapped += 1
         }
       }
+      const remaining = remainingLocalFoldersAfterUpload(localFolders, mapping)
       if (mapping.size > 0) {
-        setLocalFolders([])
+        // 只移除已上云的夹子：部分新建失败时未映射夹子保留本机，下次登录重试，
+        // 整表清空会把它们的分组弄丢（条目 folderId 指向已删的本地 id）
+        setLocalFolders(remaining)
+      }
+      if (remaining.length > 0) {
+        report(
+          (mapping.size > 0 ? `已把 ${mapping.size} 个本机收藏夹合并到云端，` : '') +
+            `${remaining.length} 个收藏夹未能上云，已保留在本机，下次登录会重试`,
+          'error',
+        )
+      } else if (mapping.size > 0) {
         report(`已把 ${mapping.size} 个本机收藏夹合并到云端` + (remapped > 0 ? `，${remapped} 条收藏的分组已更新` : ''), 'success')
       }
     },
@@ -371,4 +382,4 @@ export function useFavoritesFolderManager(opts: {
 }
 
 // planFolderUpload 是纯函数，从页面原本的 import 处复用
-import { planFolderUpload } from '@/lib/favorites-folders'
+import { planFolderUpload, remainingLocalFoldersAfterUpload } from '@/lib/favorites-folders'

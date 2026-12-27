@@ -8,6 +8,7 @@ import {
   normalizeFolderName,
   parseLocalFolders,
   planFolderUpload,
+  remainingLocalFoldersAfterUpload,
   removeLocalFolder,
   renameLocalFolder,
   serializeLocalFolders,
@@ -130,5 +131,19 @@ describe('计数与上传计划', () => {
     const plan = planFolderUpload(created.folders, [])
     expect(plan.mapping.size).toBe(0)
     expect(plan.toCreate).toHaveLength(1)
+  })
+
+  it('部分上云失败时未映射夹子保留本机，不整表清空', () => {
+    const first = addLocalFolder([], '工作', NOW)
+    if (!first.ok) throw new Error('setup')
+    const second = addLocalFolder(first.folders, '生活', NOW + 1)
+    if (!second.ok) throw new Error('setup')
+    // 只有「工作」成功映射（同名复用或新建成功），「生活」新建失败
+    const mapping = new Map([[second.folders[0].id, 'uuid-cloud-1']])
+    expect(remainingLocalFoldersAfterUpload(second.folders, mapping).map((f) => f.name)).toEqual(['生活'])
+    // 全部映射才清空；一个都没映射则全部保留
+    const all = new Map(second.folders.map((f) => [f.id, 'uuid-' + f.name]))
+    expect(remainingLocalFoldersAfterUpload(second.folders, all)).toEqual([])
+    expect(remainingLocalFoldersAfterUpload(second.folders, new Map())).toHaveLength(2)
   })
 })

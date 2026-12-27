@@ -360,6 +360,9 @@ const nextConfig = {
       // 必然撞墙。配置层永久跳到真实路由，不留 404；真实路由改名时同步
       // 改这里，守卫 test/public-alias-redirects.test.ts 盯着不丢。
       { source: "/login", destination: "/auth/signin", permanent: true },
+      // 真实段名就叫 signin，去掉 /auth 前缀是最自然拼法（2026-12-27 公网实测均 404）
+      { source: "/signin", destination: "/auth/signin", permanent: true },
+      { source: "/sign-in", destination: "/auth/signin", permanent: true },
       { source: "/diy", destination: "/custom", permanent: true },
       { source: "/categories", destination: "/category", permanent: true },
       // 旧复数子路径同理（2026-12-12 多平台实测 #641）：`:slug` 单段

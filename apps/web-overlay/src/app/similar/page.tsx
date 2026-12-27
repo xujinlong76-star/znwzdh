@@ -94,7 +94,9 @@ export default function SimilarSitesPage() {
             <div className="h-64 rounded-3xl border border-border/70 bg-card/50 animate-pulse" />
           }
         >
-          <SimilarHubClient />
+          {/* 本页已有 SSR h1（上方 header），Hero 标题降 h2 避免双 h1；
+              /similar/[domain] 无 SSR h1，不传此 prop 仍为 h1。 */}
+          <SimilarHubClient headingAs="h2" />
         </Suspense>
       </div>
       <Footer />

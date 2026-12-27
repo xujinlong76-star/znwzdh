@@ -1,0 +1,354 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-command-pwa-a6-1226[39m
+
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/search-bar.tsx 的提示位带 pointer-coarse:hidden[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/search/search-palette-presentation.tsx 的提示位带 pointer-coarse:hidden[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/search/SearchCommandPanel.tsx 的提示位带 pointer-coarse:hidden[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/search/spotlight-presentation.tsx 的提示位带 pointer-coarse:hidden[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/search/spotlight-presentation.tsx 的提示位带 pointer-coarse:hidden[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/home-diy-toolbar.tsx 的提示位带 pointer-coarse:hidden[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/ai/ai-copilot-drawer.tsx 的提示位带 pointer-coarse:hidden[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/ai/ai-copilot-drawer.tsx 的提示位带 pointer-coarse:hidden[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22msrc/components/onboarding-card.tsx 的提示位带 pointer-coarse:hidden[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m键盘提示的触屏降噪[2m > [22m引导第 2 步不再假定用户有键盘[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m豁免前提仍然成立[2m > [22m卡片的 Space 提示只活在 tooltip 里（触屏不会触发）[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m豁免前提仍然成立[2m > [22m指南弹窗与图谱页照常讲键盘（它们就是键盘文档）[32m 14[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m任务胶囊数据契约（真图标 / 零广告 / 真实入口）[2m > [22m覆盖 William 点名核心任务并支持安全回退默认精选[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m任务胶囊数据契约（真图标 / 零广告 / 真实入口）[2m > [22m所有条目指向真实存在站内站点、真实场景包或真实路由，且无重复 ID[32m 48[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m任务胶囊数据契约（真图标 / 零广告 / 真实入口）[2m > [22m真图标实存且非空，严格零广告与零虚假评分[32m 155[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m首页任务胶囊组件与多引擎复用[2m > [22m使用原生 GET /search 表单并复用 buildZeroResultEngines 单一来源[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22m首页任务胶囊组件与多引擎复用[2m > [22mSSR 首帧直出搜索框、全部核心任务胶囊、精选入口与垂直频道链接[32m 119[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22mnavigation-content.tsx 最小挂载与旧分类降二级契约[2m > [22m挂载 HomeTaskCapsuleHub 且旧分类默认折叠、动态计数、自动展开分支齐全[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts[2m > [22mnavigation-content.tsx 最小挂载与旧分类降二级契约[2m > [22m保留 SEO 目录带顺序、插件精选与无快讯守卫[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m打开方式：站点配置是默认值，用户开关是最终决定[2m > [22m这台设备从未保存过偏好 → 跟随后台站点配置（保住站内导航型部署的行为）[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m打开方式：站点配置是默认值，用户开关是最终决定[2m > [22m保存过之后，用户开关说话才算数[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m打开方式：站点配置是默认值，用户开关是最终决定[2m > [22m站点配置里除 _self 外的任何取值（含脏值）都只当 _blank，不原样透传[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m卡片密度：偏好枚举与 CSS 的三档同源，映射只在一处[2m > [22m三档往返还原值[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m卡片密度：偏好枚举与 CSS 的三档同源，映射只在一处[2m > [22m钉住反直觉的那两条：compact→dense（更密）、minimal→spacious（更疏）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m卡片密度：偏好枚举与 CSS 的三档同源，映射只在一处[2m > [22m认不出的取值回落到默认档，而不是留下 undefined[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m卡片密度：偏好枚举与 CSS 的三档同源，映射只在一处[2m > [22misContentDensity 只认 CSS 真正有定义的那三档[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22mCtrl/⌘+K 聚焦顶栏搜索框（不分偏好档），Ctrl/⌘+Shift+K 不聚焦[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22mslash 档：mod+K 不命中顶栏（不被截获，也不 preventDefault）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22mmod+k 档：mod+K 仍命中顶栏[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22m缺省（不传 mode）等价于 both：mod+K 仍命中顶栏[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22mmod+k 档：超级搜索只认 Ctrl/⌘+Shift+K，裸 Ctrl/⌘+K 不再开弹窗[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22mslash 档：只认非输入态的「/」，Ctrl/⌘+Shift+K 不再呼出[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22mboth 档：Ctrl/⌘+Shift+K 与 / 都行[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22m输入态里的「/」是正文，任何档都不算呼出[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22m组合键不受输入态限制（不会和打字冲突）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22m缺修饰键的裸 k、以及别的关键字都不算[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m呼出键分流：Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K（或 /）开超级搜索[2m > [22m事件里没有 key 字段（老浏览器 / 伪造事件）时不炸[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m界面那枚按键提示与真实呼出键逐字一致[2m > [22mmac 用连写 ⌘⇧K，Windows / Linux 必须写成 Ctrl+Shift+K[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m界面那枚按键提示与真实呼出键逐字一致[2m > [22m选了「仅 /」就只写 /，不许再显示 ⌘⇧K[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m界面那枚按键提示与真实呼出键逐字一致[2m > [22m顶栏搜索框的聚焦键提示仍是 ⌘K / Ctrl+K[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m站外引擎：设置里的每个选项都能真的跳出去[2m > [22m选「站内聚合」时不给站外出口（不把用户的选择当没发生）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m站外引擎：设置里的每个选项都能真的跳出去[2m > [22m七个站外引擎都有 https 地址，且带编码后的查询词[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m站外引擎：设置里的每个选项都能真的跳出去[2m > [22m空 / 纯空白查询不给出口（否则会跳出一个空搜索结果页）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m站外引擎：设置里的每个选项都能真的跳出去[2m > [22m查询词里的 URL 语义字符被编码，不能拼出可劫持的额外参数[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m站外引擎：设置里的每个选项都能真的跳出去[2m > [22m认不出的引擎 id 不抛异常，按站内处理[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m零结果出口：站外直达只在用户选了外部引擎时出现[2m > [22m没传引擎（其它调用点）时：真零结果先给两个站内真出口，站外动作绝不出现[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m零结果出口：站外直达只在用户选了外部引擎时出现[2m > [22m选了 google：真零结果给出「用 Google 搜索…」，并标成站外动作[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m零结果出口：站外直达只在用户选了外部引擎时出现[2m > [22m降级态更需要出口：重试之后紧跟站外直达[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m零结果出口：站外直达只在用户选了外部引擎时出现[2m > [22m选内引擎 / 空查询都不追加站外动作[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m零结果出口：站外直达只在用户选了外部引擎时出现[2m > [22m站外动作一律带 external 标记（渲染成 <a target>，绝不交给 <Link> 做客户端路由）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m水合安全：服务端只看得见默认值[2m > [22m没有 window 时 readUserPreferences 返回默认档且不抛[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m水合安全：服务端只看得见默认值[2m > [22m默认档本身是一套自洽的值（密度回环、内引擎、both 呼出）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22mopenLinksInNewTab → 卡片 / 内联搜索 / 检索面板 / 超级控制台都取同一个 target[32m 15[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22mcardDensity → DensityProvider 写同一份偏好，并驱动 [data-density]；旧独立键不再被读[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22mspotlightShortcut → 呼出与徽标都走同一判据[32m 12[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22m冷启动聚焦兜底上限是 5000ms（AC-2.1 · SPEC B-4）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22mspeculativeZeroRttEnabled → 检索面板与工作台终端都听它[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22mdaypartSceneEnabled → 筛选行确实按开关换文案；默认引擎接进零结果出口[32m 9[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22m呼出键只有一个主人：内联搜索框不再自己抢 ⌘K（同一次按键既开弹窗又抢焦点）[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m接线守卫：这五项偏好各自都有真实消费者[2m > [22m超级控制台打开站点也过安全闸，并写离线「最近访问」快照[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m设置页文案不许承诺没实现的行为[2m > [22m时段推荐写的是「只建议、不会自动换整屏」[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m设置页文案不许承诺没实现的行为[2m > [22m密度档位名称与真实效果一致（minimal 是更多留白，不是「极简」）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/user-preferences.test.ts[2m > [22m设置页文案不许承诺没实现的行为[2m > [22m默认引擎的说明会随取值变化，而不是一句万能话术[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mCategoryQuickJumpBar 具备吸顶、平滑定位、技术视频入口与指示器[32m 26[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mHomeQuickDock 具备足迹聚合、多态筛选与持久化兜底（D-07 自 QuickAccessTray 改靶）[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mNavigationContent 成功装配吸顶快速直达与常用托盘[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mNavigationCard 遵循单 Tab 停留点规范与安全跳转[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mSpotlightModal (⌘K) 集成并行视频召回与全局核心生产力指令[32m 20[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mNavigationCategorySection 具备类目内 0-RTT 极速关键词筛选与热门标签筛选[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m视频 API 解耦 readStorageFresh，GET 查询走内存单飞缓存保障毫秒级响应[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m管理后台视频条目与分类列表缩略图具备防盗链 no-referrer 与代理自愈降级[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m视频 API 统一鉴权失败响应为结构化 JSON 杜绝客户端 SyntaxError[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mNavigationCategorySection 具备二级分类快速筛选导航轨与即时视图隔离[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m全站搜索页 /search 具备跨模态技术视频库引流与零结果智能建议[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mVideoContent 具备 URL ?q= 深度联动、?dur= 时长精细筛选与历史同步[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m分类 Hub 详情页具备 0-RTT 客户端即时筛选、独立官网直达与视频课程联动[32m 11[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m全部站点目录页具备 SitesDirectoryFilterableGrid 与精选技术视频库联动[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m站点详情页集成跨生态实战视频教程与优雅回退[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m标签结果页具备跨生态技术视频联动横幅与空态直达[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mSpotlightModal 具备完整的全景核心路由快捷系统指令[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m专题合集详情页具备专题内 0-RTT 即时筛选与跨生态视频教程联动[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m榜单页 HotView 具备榜内即时筛选、ExternalLink 官网直达与热门技术视频联动[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m标签云 TagCloud 具备跨生态技术视频联动横幅与直达入口[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m视频中心 VideoContent 具备来源平台、时长偏好、智能排序多维控制台与空态重置[32m 23[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m站点详情页 SiteDetailView 具备一键复制 Markdown 引用格式能力[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m站点速览弹窗 SitePeekDialog 具备本地实时测速探针、延迟反馈与死链失效原位上报能力[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m搜索面板 SearchPalette 具备空查询时即时聚合「常用与最近常去」站点秒开体验[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m全局 Spotlight 控制台具备空输入时展示常用与最近常去站点并支持一键秒开[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mNavigationCategorySection 具备分类直达锚点链接复制与进入时 Hash 自愈展开能力[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m回顶遵循 preferredScrollBehavior（首屏瘦身后由命令面板指令覆盖）[32m 14[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mNavigationContent 与 KeyboardShortcutsDialog 协同：悬浮工具栏已移除，微工具抽屉与规范快捷键文案仍在[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mSiteDetailView 具备死链/超时自愈引导横幅、Wayback Machine 快照链接与平替锚点直达[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22mLocalDataManager 具备设备端离线数据资产清点、JSON 全量快照导出、备份还原与足迹清空[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/navigation-efficiency-enhancements.test.ts[2m > [22m导航效率增强与用户体验治理[2m > [22m/me/data 数据主权中心成功挂载 LocalDataManager 为匿名与登录用户提供离线数据主权[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式外：只认裸 M，其余一律放行[2m > [22m裸 m / 大写 M（Shift/大写锁定）进入模式，两面都认[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式外：只认裸 M，其余一律放行[2m > [22m带修饰键的 M 不是模式入口[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式外：只认裸 M，其余一律放行[2m > [22m模式外 Esc / E / Ctrl+A / Space / Delete 全部放行[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内 Esc：两段式，M 再按一次退出[2m > [22m有选中 → 清空选中（留在模式内）；无选中 → 退出模式[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内 Esc：两段式，M 再按一次退出[2m > [22m模式内再按 M 退出（toggle-mode）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内 Esc：两段式，M 再按一次退出[2m > [22m带修饰键的 Esc 不归批量管[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内：全选与焦点卡切换[2m > [22mCtrl+A / Cmd+A 全选可见；Ctrl+Shift+A 不是全选[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内：全选与焦点卡切换[2m > [22mSpace / Enter 有焦点卡 → 切换该卡；无焦点卡 → 放行[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内 Delete：首页与收藏页都批量删除[2m > [22m首页 Delete / Backspace 有选中 → batch-remove；无选中 → 放行（11b：撤销已补）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内 Delete：首页与收藏页都批量删除[2m > [22m收藏页 Delete / Backspace 有选中 → batch-remove；无选中 → 放行[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内裸字母键：各面只接自己已有的批量能力[2m > [22m首页：P 固定、E 复制 MD、Shift+E 下载 MD、F 聚焦收录；L 不存在[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m模式内裸字母键：各面只接自己已有的批量能力[2m > [22m收藏页：E 导出 MD、Shift+E 导出 HTML、F 聚焦移夹、L 打包；P 不存在[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m守卫：组字 / 输入态 / 弹窗 / 菜单 / 编排态 / 拖拽手柄下全部放行[2m > [22m组字中：M / Esc / Ctrl+A / Delete / E 全部返回 null[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m守卫：组字 / 输入态 / 弹窗 / 菜单 / 编排态 / 拖拽手柄下全部放行[2m > [22m输入态：M / Esc / Ctrl+A / Delete / E 全部返回 null[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m守卫：组字 / 输入态 / 弹窗 / 菜单 / 编排态 / 拖拽手柄下全部放行[2m > [22m弹窗打开：M / Esc / Ctrl+A / Delete / E 全部返回 null[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m守卫：组字 / 输入态 / 弹窗 / 菜单 / 编排态 / 拖拽手柄下全部放行[2m > [22m菜单打开：M / Esc / Ctrl+A / Delete / E 全部返回 null[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m守卫：组字 / 输入态 / 弹窗 / 菜单 / 编排态 / 拖拽手柄下全部放行[2m > [22mDIY 编排态：M / Esc / Ctrl+A / Delete / E 全部返回 null[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m守卫：组字 / 输入态 / 弹窗 / 菜单 / 编排态 / 拖拽手柄下全部放行[2m > [22m拖拽手柄聚焦：M / Esc / Ctrl+A / Delete / E 全部返回 null[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m永不认领：全局键与他人地盘上的键[2m > [22m模式内与模式外都不认领、不吞键[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22mexecuteBatchKeyboardAction：分发到宿主回调[2m > [22m每个动作只调自己对应的回调[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22mexecuteBatchKeyboardAction：分发到宿主回调[2m > [22mignore 不调任何回调；缺失的可选回调不抛错[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22misAnyDialogOpen / isAnyMenuOpen：display:none 的关闭态节点不算打开[2m > [22m显示中的 dialog/menu 算打开[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22misAnyDialogOpen / isAnyMenuOpen：display:none 的关闭态节点不算打开[2m > [22mdisplay:none 自身 / 祖先 display:none 都不算打开（小猫猫挂件关闭态面板）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22misAnyDialogOpen / isAnyMenuOpen：display:none 的关闭态节点不算打开[2m > [22m无 defaultView 时退回「存在即打开」，不静默失效[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22misAnyDialogOpen / isAnyMenuOpen：display:none 的关闭态节点不算打开[2m > [22m没有节点 / 没有 doc 时返回 false[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m源码守卫：只挂首页与收藏页，别处不动[2m > [22mhook 只在首页与收藏页挂载（不在视频页、不在快捷键指南对话框内）[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m源码守卫：只挂首页与收藏页，别处不动[2m > [22mnumber-dial 与全局撤销的决策函数未被改动，batch-operations 引擎未被改动[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m源码守卫：只挂首页与收藏页，别处不动[2m > [22m菜单守卫进了共享守卫库（不再只活在 home-diy-toolbar 自己的 Esc 处理里），且 display:none 的关闭态 dialog 不算打开[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m源码守卫：只挂首页与收藏页，别处不动[2m > [22m首页卡片：多选态 Space/Enter 切选中、Delete 走批量移除（11b 带撤销，不再吞掉 toast）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m源码守卫：只挂首页与收藏页，别处不动[2m > [22m收藏页：剪枝、卡片 onKeyDown、移夹 Enter 确认、syncNote 可读、提示行与标题齐全[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m源码守卫：只挂首页与收藏页，别处不动[2m > [22m帮助与发现：指南加「批量整理」分组，工具栏多选按钮补快捷键，坞收录按钮可聚焦[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m源码守卫：只挂首页与收藏页，别处不动[2m > [22m两处 stale 注释已修正（坞「从未被挂载」的说法过期）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m11b 回归守卫（§6.6）：分发零改动 + 单提交 + 首页 Delete 已接撤销[2m > [22mbatch-operations.ts 引擎未被改动：不认识撤销栈与批量键盘[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m11b 回归守卫（§6.6）：分发零改动 + 单提交 + 首页 Delete 已接撤销[2m > [22muse-global-undo.ts 的 decideGlobalUndoKey 未被改动：diy → canvas → mask → favorites 的优先级原样，分发零改动[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m11b 回归守卫（§6.6）：分发零改动 + 单提交 + 首页 Delete 已接撤销[2m > [22mresolveBatchKeyboardAction 的首页 Delete 分支返回 batch-remove（不再是 ignore）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m11b 回归守卫（§6.6）：分发零改动 + 单提交 + 首页 Delete 已接撤销[2m > [22m批量路径是单提交：逐站提交的循环不再出现在 navigation-content.tsx 的批量处理器里[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/batch-keyboard.test.ts[2m > [22m11b 回归守卫（§6.6）：分发零改动 + 单提交 + 首页 Delete 已接撤销[2m > [22m已被上层浮层认领（defaultPrevented）的按键不二次消费[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/touch-keyboard-hints.test.ts[2m > [22m编译产物里触屏变体确实覆盖了宽度变体[2m > [22msm:pointer-coarse:hidden 进产物，且排在 sm:flex 之后[33m 6616[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22m首页顶栏搜索框使用精简 placeholder，`/` 快捷键改由 SearchPalette 内独立 <kbd>/</kbd> 徽标提示（防中窄屏被 [AI] 劈断）[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22m/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字链提供出口[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22mSearchPalette 默认 placeholder 带后缀[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22msrc/app/category/[slug]/category-board.tsx 的显式 placeholder 带后缀[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22msrc/app/collections/[slug]/collection-detail-view.tsx 的显式 placeholder 带后缀[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22msrc/components/tag-results-board.tsx 的显式 placeholder 带后缀[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22msrc/components/not-found-view.tsx 的显式 placeholder 带后缀[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22mAI 模式 placeholder 不动：仍是问 AI 的那句，不加后缀[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达[2m > [22m<kbd> 徽标不动：仍由 spotlightHotkeyHint 派生，且是可点击按钮（开超级搜索）[32m 21[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三功能由顶栏与命令面板覆盖[2m > [22mFloatingQuickNav 组件文件已删除[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三功能由顶栏与命令面板覆盖[2m > [22m两处挂载已撤：providers.tsx 与 navigation-content.tsx 均无 FloatingQuickNav[32m 38[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三功能由顶栏与命令面板覆盖[2m > [22m搜索可达：顶栏仍有搜索框，超级搜索改走 ⌘⇧K / / 呼出（⌘K 改为聚焦顶栏）[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三功能由顶栏与命令面板覆盖[2m > [22m回到顶部可达：命令面板新增「回到页面顶部」指令（cmd-scroll-top）[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口 ②（退役）：FloatingQuickNav 已移除，三功能由顶栏与命令面板覆盖[2m > [22m微工具可达：首页仍有 QuickToolsDrawer 与 T 键接线[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-palette-gaps.test.ts[2m > [22m命令面板缺口补齐：底栏仍为 5 项，不加搜索[2m > [22mMobileNav 仍是 5 项且无 /search 入口[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m任务匹配复用 HOME_TASK_CAPSULES，返回站内真实路由[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m场景包解析过滤空/0站条目，匹配仅命中真实数据，无源不造假[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m子站提取复用 directSubLinks，剔除 {q} 模板与危险 URL，保留所属父站信息[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m统一扁平数组聚合任务/场景包/子站，且空查询返回空数组[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22mSpotlight 接线保留懒加载、键盘上下选/回车/Esc 与 ARIA listbox 语义[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 PWA：manifest、图标、设为主页/新标签页引导与离线阅读[2m > [22mmanifest 具备稳定 id 与真实存在的图标文件（沿用既有 logo 资产）[32m 12[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 PWA：manifest、图标、设为主页/新标签页引导与离线阅读[2m > [22m设为主页 / 新标签页引导覆盖主流浏览器、诚实说明不可静默修改、按钮 >=44px 且零裸色板类[32m 26[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 PWA：manifest、图标、设为主页/新标签页引导与离线阅读[2m > [22m离线阅读页复用本机收藏与最近访问（纯本地读取，不造假数据）[32m 67[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 llms.txt 真实性与覆盖率[2m > [22m覆盖全部主要可索引静态路由且每条路由在 main 实存 page.tsx[32m 30[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 llms.txt 真实性与覆盖率[2m > [22mllms.txt 仅写真实站内结构：无硬编码域名、无易过期计数、无 aggregateRating/广告词[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22m统一子导航覆盖全部管理分区并挂在相关页面[32m 21[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22mBFF 同时覆盖 /api/me 本身与子路径（可选 catch-all）[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22m搜索历史页有地标、分页与删除接线[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22m数据页有导出与二次确认删除[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22m用户中心子页保持 noindex[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22m概览页接个性化开关与信号清理，设置/资料/自检分别落在独立页面[32m 8[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22m画像分区接入身份变更监听且搜索历史入口指向 /me/history[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心第二批页面[2m > [22m收藏页接入文件夹和备注管理[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m金库版本前置条件（客户端）[2m > [22msaveCloudVault 支持 expectedVersion 并识别 409[32m 9[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m金库版本前置条件（客户端）[2m > [22m首页 DIY 同步会先取云端版本并在冲突时提示[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心与插件市场 V5 回归守卫[2m > [22maccount-card 与 entry-groups 遵循存储契约，不出现裸键名[32m 13[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心与插件市场 V5 回归守卫[2m > [22msettings-panel 提供 #shortcuts 锚点与键盘矩阵[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-pages.test.ts[2m > [22m用户中心与插件市场 V5 回归守卫[2m > [22mplugin-market-board 专题激活态由纯函数派生[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22mpage.tsx 是服务端组件（不出现 .tsx 内的 use client 指令）[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m根节点含唯一 main 地标 id="main-content"（main-landmark.test.ts 扫描要求）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m含 h1「更新日志」[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m标题层级 h1 → h2 → h3 单调（不出现 h2 之外的跳跃）[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m数据来自 changelog.json，不在页面里硬编码快照数字[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m不出现 dangerouslySetInnerHTML（转义输出，AC-C21）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m每日日期用 <time datetime> 渲染（AC-C16 / AC-C22）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22mother 组使用原生 <details> 折叠（零 JS，§3.9）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m默认视图切片、月视图不切片（不一次 SSR 全量 days）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22m空态有「暂无更新记录」文案（AC-C22）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页面结构（AC-C15 / AC-C22）[2m > [22mmetadata 含 title/description/canonical（§3.9）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页脚入口（AC-C18）[2m > [22m页脚含 href="/changelog" 入口[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页脚入口（AC-C18）[2m > [22m页脚入口在「页脚导航」nav 内（入口不裸挂）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m页脚入口（AC-C18）[2m > [22m页脚入口保留 min-h-9 触达区与文案「更新日志」[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22mSTATIC_PATHS 与收录闭环（AC-C19）[2m > [22mSTATIC_PATHS 含 '/changelog'（现 19 条）[32m 13[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22mSTATIC_PATHS 与收录闭环（AC-C19）[2m > [22m每条 STATIC_PATH 都有对应 page.tsx[32m 29[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22mSTATIC_PATHS 与收录闭环（AC-C19）[2m > [22mrobots Disallow 不命中 /changelog[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m数据与镜像一致（AC-C1 / AC-C14）[2m > [22mschemaVersion === 1[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m数据与镜像一致（AC-C1 / AC-C14）[2m > [22mstats 与 days 不变量一致[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m数据与镜像一致（AC-C1 / AC-C14）[2m > [22mdays 日期严格倒序且唯一，每日 count === commits.length[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m数据与镜像一致（AC-C1 / AC-C14）[2m > [22m每个 day 的 version 匹配 SemVer 且等于 currentVersion 或某个 release 版本[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m数据与镜像一致（AC-C1 / AC-C14）[2m > [22moverlay 与 apps/web 镜像 changelog.json 逐字节一致[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m数据与镜像一致（AC-C1 / AC-C14）[2m > [22m镜像页 page.tsx 存在且与 overlay 一致（禁手改 apps/web）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m数据与镜像一致（AC-C1 / AC-C14）[2m > [22moverrides 人类源存在且 schemaVersion === 1（只读源，§3.4）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m中英文切换按钮（2026-12-15 用户需求）[2m > [22m页面提供 全部/中文/英文 三个筛选入口，并用 ?lang= 保留选择[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m中英文切换按钮（2026-12-15 用户需求）[2m > [22m默认不隐藏任何提交（lang 缺省归一化为 all）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m中英文切换按钮（2026-12-15 用户需求）[2m > [22m月视图与月份链接保留当前语言筛选（不丢参数）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m中英文切换按钮（2026-12-15 用户需求）[2m > [22m纯函数 classifyCommitLang / filterDayByLang / normalizeChangelogLang 语义正确[33m 316[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m按行分页瘦身（2026-12-24）[2m > [22m页面统一走 paginateChangelogDays 且分页导航保留筛选参数[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/changelog-page.test.ts[2m > [22m更新日志页面与入口（SPEC-更新日志 §3.9）[2m > [22m按行分页瘦身（2026-12-24）[2m > [22mpaginateChangelogDays 按行切分、跨天不丢条、页码钳制[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22mNumberDialBadge 本体[2m > [22maria-hidden + pointer-events-none + sm 以下隐藏[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22mNumberDialBadge 本体[2m > [22mdigit 为空时不渲染[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22mNumberDialBadge 本体[2m > [22m16×16 kbd 芯片[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m卡片三形态 + 坞芯片渲染点[2m > [22m三形态各有一处 NumberDialBadge（紧凑图标角、标准与丰富卡片右上角）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m卡片三形态 + 坞芯片渲染点[2m > [22m坞芯片有一处 NumberDialBadge，数字只取透传映射（无映射不渲染，不回退本列表下标）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m卡片三形态 + 坞芯片渲染点[2m > [22m角标定位：紧凑行在图标右下角，标准与富卡在卡片右上角星标左侧（top-2 right-11）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m卡片三形态 + 坞芯片渲染点[2m > [22m角标父级是 relative 的图标盒，不碰右上操作药丸（z-20）与左上置顶徽标[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m卡片三形态 + 坞芯片渲染点[2m > [22m主锚点 aria-keyshortcuts 按有无快拨位动态拼接[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m卡片三形态 + 坞芯片渲染点[2m > [22m卡片 ⋯ 菜单拿到 siteId 与标题索引（绑定覆盖时报被顶掉的站名）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m映射唯一口径：navigation-content 算一次，处处透传[2m > [22m上限是 9（SPEED_DIAL_LIMIT），映射共用 computeSpeedDialSites（坞不再重算）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m映射唯一口径：navigation-content 算一次，处处透传[2m > [22mnavigation-content 一个 useMemo 算映射，透传给分类区与坞；挂载前不传[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m映射唯一口径：navigation-content 算一次，处处透传[2m > [22m键盘提示追加数字直达说明（修饰键文案是 Ctrl+Shift，不是 Alt）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m视图切换迁到 Alt+1/2/3，裸数字全给开站[2m > [22m指南里 1/2/3 写成 Alt+1/2/3，处理分支用 e.code + altKey[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m视图切换迁到 Alt+1/2/3，裸数字全给开站[2m > [22m指南新增数字直达行（1–9 / Shift+1–9 / Ctrl+Shift+1–0）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m设置面板：数字快拨区与过期文案修复[2m > [22m过期文案「进入工作台 DIY 排版 E」已改成 Ctrl/Cmd+E[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m设置面板：数字快拨区与过期文案修复[2m > [22m#shortcuts 矩阵新增数字快拨卡片（三行：1–9 / Shift+1–9 / Ctrl+Shift+1–0）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22m设置面板：数字快拨区与过期文案修复[2m > [22m矩阵下方有数字快拨总览区：总开关 + 十行绑定 + 清除[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22mDIY 配置接线：setQuickDialSlot 与白名单[2m > [22museHomeDIY 透出 quickDialSlots 与 setQuickDialSlot（persistConfig + updatedAt）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/number-dial-badge.test.ts[2m > [22mDIY 配置接线：setQuickDialSlot 与白名单[2m > [22m卡片菜单有「绑定到快拨位」子组：十项 Ctrl+Shift+数字，已绑打勾[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/signin 不含 useSearchParams 标识符（直引与 as 别名形）[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/signin 不含 <Suspense JSX 与 fallback={ 空壳[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/signup 不含 useSearchParams 标识符（直引与 as 别名形）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/signup 不含 <Suspense JSX 与 fallback={ 空壳[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/reset-password 不含 useSearchParams 标识符（直引与 as 别名形）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/reset-password 不含 <Suspense JSX 与 fallback={ 空壳[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/verify-email 不含 useSearchParams 标识符（直引与 as 别名形）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/verify-email 不含 <Suspense JSX 与 fallback={ 空壳[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/forgot-password 不含 useSearchParams 标识符（直引与 as 别名形）[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mauth/forgot-password 不含 <Suspense JSX 与 fallback={ 空壳[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG1/G2：auth 五页无 useSearchParams CSR bailout、无 Suspense 空壳[2m > [22mG3：signin 不含「加载登录页面」转圈文案[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG4/G5：四页挂载后读 query 且不绕过 callback 白名单[2m > [22mauth/signin 含 window.location.search 且读本页 query 键[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG4/G5：四页挂载后读 query 且不绕过 callback 白名单[2m > [22mauth/signup 含 window.location.search 且读本页 query 键[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG4/G5：四页挂载后读 query 且不绕过 callback 白名单[2m > [22mauth/reset-password 含 window.location.search 且读本页 query 键[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG4/G5：四页挂载后读 query 且不绕过 callback 白名单[2m > [22mauth/verify-email 含 window.location.search 且读本页 query 键[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG4/G5：四页挂载后读 query 且不绕过 callback 白名单[2m > [22mauth/signin 仍调用 normalizeCallbackUrl（白名单不许绕过）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG4/G5：四页挂载后读 query 且不绕过 callback 白名单[2m > [22mauth/signup 仍调用 normalizeCallbackUrl（白名单不许绕过）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/auth-ssr-shell-guard.test.ts[2m > [22mG6：route-state-coverage 四条 auth loading 豁免理由写实况机制[2m > [22m四条理由各含「挂载后读」与「无 useSearchParams」（forgot 不要求）[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-redesign-guard.test.ts[2m > [22m用户中心（/me）重新设计守卫[2m > [22m顶部导航采用高不透明吸顶防透字，且移动端滚动蒙版收口在内层防止按钮被铃铛分割线裁切[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-redesign-guard.test.ts[2m > [22m用户中心（/me）重新设计守卫[2m > [22m/me 概览使用紧凑氛围页头 + 顶部快捷主题切换，且全部功能入口优先展示（成长横幅已删）[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-redesign-guard.test.ts[2m > [22m用户中心（/me）重新设计守卫[2m > [22m最近操作接近视口才下载，并提供键盘与读屏可用的显式加载入口[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-redesign-guard.test.ts[2m > [22m用户中心（/me）重新设计守卫[2m > [22m匿名身份卡采用实线 Bento 样式并融合本机资产速览，不重复打印两遍匿名 ID[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-redesign-guard.test.ts[2m > [22m用户中心（/me）重新设计守卫[2m > [22m全部入口采用 2×2 平衡象限卡片组，消除 4-3-3-3 尾部留白[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签[33m 664[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG6/G7：Spotlight 键盘旅程（ArrowDown → ArrowUp → Enter 同页切换任务 → Esc）+ ARIA + scrollIntoView[33m 515[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：/api/hub/scenes 失败（503）后负缓存冷却，冷却期内重开不重复请求，到期后重试[33m 314[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：PwaHomeGuide 复制网址定时器在卸载时被清理[32m 101[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：Spotlight 系统指令提供常驻可达的 PWA 设主页/新标签页引导入口[32m 14[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2：HomeTaskCapsuleHub 命令面板按钮派发 open-spotlight 且按键提示与真实生效键一致[32m 252[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG3：/api/search 命中经 rankSearchHits 保留 actions，Spotlight 仅展开安全直达子站，无父站时不编造[32m 167[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2 同型收口：KeyboardShortcutsDialog 裸 / 不再派发 navhub:focus-search（单源归 Spotlight）[32m 96[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K[32m 18[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2 同型收口：分类聚焦态与内联搜索徽章对齐单源偏好（排除 Ctrl+Shift+K 与裸 / 冲突）[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-a11y-1216.test.ts[2m > [22mShift+/ 不得被 Spotlight 抢走（? 是快捷键指南的键）[2m > [22mkey=/ 且 shiftKey=true 时任何档都不呼出超级搜索[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-a11y-1216.test.ts[2m > [22mShift+/ 不得被 Spotlight 抢走（? 是快捷键指南的键）[2m > [22m裸 / 照常呼出（对照组，修法不能误伤）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-a11y-1216.test.ts[2m > [22mShift+/ 不得被 Spotlight 抢走（? 是快捷键指南的键）[2m > [22m同型 slash 处理都排除 Shift 且分类聚焦态不再抢裸 /（单源归 Spotlight）[32m 4[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-a11y-1216.test.ts[2m > [22m分类头小图标按钮触控扩区 ≥44px[2m > [22m复制链接 / 生态图谱 / 快速筛选三钮带 before:-inset-2 扩区[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-a11y-1216.test.ts[2m > [22m分类头小图标按钮触控扩区 ≥44px[2m > [22m排序胶囊（高 24px）带纵向扩区 before:-inset-y-2.5[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：放行条件[2m > [22m无修饰键 → ignore（裸按 Z 不是撤销）[32m 11[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：放行条件[2m > [22mIME 输入中（isComposing）→ 放行，不吞按键[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：放行条件[2m > [22m焦点在可编辑元素时 Ctrl+Z 不触发全局撤销（INPUT/TEXTAREA/SELECT/contentEditable 统一判定）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：放行条件[2m > [22mDialog / 搜索面板打开时不跨层撤销[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：放行条件[2m > [22m同一任务内 claimHomeDiyHistoryStep 被认领后只撤一步[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：放行条件[2m > [22m无可撤销时不 preventDefault（返回 ignore，调用方不拦截）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：放行条件[2m > [22m按的不是 Z/Y → ignore[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：优先级（一次按键只做一件事）[2m > [22mDIY 编排态优先于画布、回收站、收藏栈[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：优先级（一次按键只做一件事）[2m > [22mDIY 不可撤时画布其次[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：优先级（一次按键只做一件事）[2m > [22m画布不可撤时 feature-mask 再次[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：优先级（一次按键只做一件事）[2m > [22m最后才轮到收藏栈[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：优先级（一次按键只做一件事）[2m > [22mDIY 未编排态时不抢：编排态才认 DIY 历史[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：重做只走 DIY/画布，不重做收藏删除[2m > [22mCmd+Z（Mac）与 Ctrl+Z 都触发（modifier 由调用方按平台换算）[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：重做只走 DIY/画布，不重做收藏删除[2m > [22mCtrl+Shift+Z 只重做 DIY，不重做收藏删除[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22mdecideGlobalUndoKey：重做只走 DIY/画布，不重做收藏删除[2m > [22mCtrl+Y（非 Mac）只重做 DIY/画布；Mac 上 Ctrl+Y 不是重做[32m 0[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22m接线守卫：三处旧监听收敛为一处分发[2m > [22muse-home-diy / modular-canvas 不再有旧撤销监听，navigation-content 只处理聚焦搜索热键[32m 14[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22m接线守卫：三处旧监听收敛为一处分发[2m > [22m聚焦快捷抽屉 Escape 关闭后等一帧把焦点还给触发按钮[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22m接线守卫：三处旧监听收敛为一处分发[2m > [22muse-global-undo 是唯一真源：统一用 keyboard-guards 判定输入框/对话框[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22m接线守卫：三处旧监听收敛为一处分发[2m > [22mProviders 里只挂一次全局撤销运行时；layout 旁挂 UndoBar[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22m接线守卫：三处旧监听收敛为一处分发[2m > [22m删看板确认已去掉（删板有快照撤销，确认是重复设防）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/global-undo-keys.test.ts[2m > [22m接线守卫：三处旧监听收敛为一处分发[2m > [22museNumberDial 监听没动（数字键与 Ctrl+Z 无交集，收敛时不碰它）[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/font-size-mobile-entry.test.ts[2m > [22mA13 移动端字号入口[2m > [22m工具栏字号按钮不再被 hidden lg: 藏起来[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/font-size-mobile-entry.test.ts[2m > [22mA13 移动端字号入口[2m > [22m设置页有带标签的「字号大小」入口且共用同一份本机存储[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/font-size-mobile-entry.test.ts[2m > [22mA13 移动端字号入口[2m > [22m桌面端原有入口不回归：FontSizeToggle 组件与水合前脚本仍在[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/font-size-mobile-entry.test.ts[2m > [22mA13 移动端字号入口[2m > [22m字号档位行为：解析与应用口径不变（16/18/20）[32m 17[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings-keyboard.test.ts[2m > [22m桌面小猫猫本机存储：禁用存储时读写均降级[2m > [22mwindow.localStorage getter 抛 SecurityError 时读取与写入都不抛[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings-keyboard.test.ts[2m > [22m桌面小猫猫本机存储：禁用存储时读写均降级[2m > [22mStorage 方法自身抛错时也保持默认开启与本次会话开关[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings-keyboard.test.ts[2m > [22m桌面小猫猫本机存储：禁用存储时读写均降级[2m > [22m两个调用点不在 helper 外求值 localStorage[32m 3[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings-keyboard.test.ts[2m > [22m用户中心设置摘要：单选 pill 可见焦点 + 方向键[2m > [22m两组单选 pill 与两个「知道了」按钮都有可见焦点环[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings-keyboard.test.ts[2m > [22m用户中心设置摘要：单选 pill 可见焦点 + 方向键[2m > [22m桌面小猫猫 switch 是原生按钮、有状态语义与真实可见焦点环[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings-keyboard.test.ts[2m > [22m用户中心设置摘要：单选 pill 可见焦点 + 方向键[2m > [22m两组 radiogroup 都是 roving tabindex，整组只有一个 Tab 停靠点[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings-keyboard.test.ts[2m > [22m用户中心设置摘要：单选 pill 可见焦点 + 方向键[2m > [22m两组 radiogroup 都支持方向键 / Home / End 移动并选中[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/zero-result-privacy-a11y.test.ts[2m > [22m零结果多引擎隐私与无障碍残余[2m > [22m隐私近场提示：两入口均常驻小字明示搜索词发送给第三方引擎[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/zero-result-privacy-a11y.test.ts[2m > [22m零结果多引擎隐私与无障碍残余[2m > [22maria-label：两入口每条引擎链接说明在新窗口打开[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/zero-result-privacy-a11y.test.ts[2m > [22m零结果多引擎隐私与无障碍残余[2m > [22mSpotlight 触控高：两处引擎链接 min-h-11（44px）[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/zero-result-privacy-a11y.test.ts[2m > [22m零结果多引擎隐私与无障碍残余[2m > [22m防回归：不预取引擎域，八引擎集合与 https 单插值模板锁死[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings.test.ts[2m > [22m/me/settings 设置页[2m > [22m页面、客户端岛与设置钩子都存在[32m 12[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings.test.ts[2m > [22m/me/settings 设置页[2m > [22m保存走 PATCH /api/me/settings 并做一致性回读[32m 42[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings.test.ts[2m > [22m/me/settings 设置页[2m > [22m匿名与登录分开落盘：匿名写本机，登录才写云端[32m 10[2mms[22m[39m
+ [32m✓[39m apps/web/test/me-settings.test.ts[2m > [22m/me/settings 设置页[2m > [22m导航包含设置入口[32m 7[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22mfilterSitesByQuery（纯函数：筛全部已取回站点）[2m > [22m命中第 3 页的站：旧逻辑只筛当前页时它永远搜不到[32m 6[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22mfilterSitesByQuery（纯函数：筛全部已取回站点）[2m > [22m标题 / 链接 / 描述 / tags 四路同一匹配，大小写不敏感、去空白[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22mfilterSitesByQuery（纯函数：筛全部已取回站点）[2m > [22m无命中返回空数组；空查询返回原数组（不过滤）[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22mfilterSitesByQuery（纯函数：筛全部已取回站点）[2m > [22m宽泛查询命中超过上限：上限常量为 60，组件只展前 60 条[32m 2[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m网格 SSR（无查询时仍是当前页）[2m > [22m占位与计数行是新文案：筛全部站点，计数按全站总数[33m 483[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m网格 SSR（无查询时仍是当前页）[2m > [22m无查询只渲染当前页：第 1 页的站在，第 3 页专属站不在（清空即恢复当前页）[32m 226[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m网格 SSR（无查询时仍是当前页）[2m > [22m卡片详情链用 slug：投影带 slug 时 href 是 /site/{slug} 而非 id[32m 226[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m网格 SSR（无查询时仍是当前页）[2m > [22m取数不完整时计数行如实写「已取回」，不谎称全站[32m 144[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m源码守卫（接线与诚实文案）[2m > [22m网格把 searchableSites 交给过滤函数，而不是 initialSites[32m 5[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m源码守卫（接线与诚实文案）[2m > [22m超 60 条只展前 60 条并提示缩小范围；截断/失败文案写「只在已取回站点里筛选」[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m源码守卫（接线与诚实文案）[2m > [22m旧文案已清干净[32m 1[2mms[22m[39m
+ [32m✓[39m apps/web/test/sites-directory-filter.test.ts[2m > [22m源码守卫（接线与诚实文案）[2m > [22m父级把全量 all 当 searchableSites 传下来，并传 truncated/failed[32m 1[2mms[22m[39m
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] open-db 377ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] sites-vector 32ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] plugins-vector 9ms
+[navhub-boot] fts 17ms
+
+stderr | apps/api/test/search-actions-subsites.test.ts
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] linucb 2ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] refresh-llm 1ms
+
+ [32m✓[39m apps/api/test/search-actions-subsites.test.ts[2m > [22mA6 G3：/api/search 命中透传 actions 供子站直达[2m > [22mECOSYSTEM_MAP 命中的父站返回真实 actions（含百度贴吧 / GitHub Trending）[32m 253[2mms[22m[39m
+ [32m✓[39m apps/api/test/search-actions-subsites.test.ts[2m > [22mA6 G3：/api/search 命中透传 actions 供子站直达[2m > [22m未登记 ECOSYSTEM_MAP 且无 metadata.actions 的普通站不下发虚构 actions[32m 18[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m21 passed[39m[22m[90m (21)[39m
+[2m      Tests [22m [1m[32m311 passed[39m[22m[90m (311)[39m
+[2m   Start at [22m 18:22:49
+[2m   Duration [22m 29.76s[2m (import 35%, tests 31%, transform 18%, environment 15%, worker 1%)[22m
+
+[2m    Isolate [22m [33m21 workers spawned[39m[2m · ~1.57s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~9.42s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+

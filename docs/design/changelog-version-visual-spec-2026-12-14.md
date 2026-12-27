@@ -26,7 +26,7 @@
 
 相关 token 定义位置（[globals.css](../../apps/web-overlay/src/styles/globals.css)）：浅色 `--background/--foreground/--card` :306-308、`--primary/--primary-foreground` :312-313、`--muted` :320、`--muted-foreground` :323、`--success` :336、`--success-foreground` :337、`--border` :361、`--border-strong` :365、`--ring` :367；深色 :460-474、:484、:497、:501-502。`glass-surface` :781（`background-color: hsl(var(--card) / 0.88)`、`backdrop-filter: blur(14px)`、`border-color: hsl(var(--border) / 0.6)`）。
 
-对比度实测（独立脚本 [contrast-check.mjs](../../.workbuddy/ui-review/changelog/contrast-check.mjs)，HC 相对亮度公式；运行：`node .workbuddy/ui-review/changelog/contrast-check.mjs` → **28 组，FAIL=0，exit 0**）：
+对比度实测（独立脚本 `.workbuddy/ui-review/changelog/contrast-check.mjs`，HC 相对亮度公式；运行：`node .workbuddy/ui-review/changelog/contrast-check.mjs` → **28 组，FAIL=0，exit 0**）：
 
 | 用途（本页） | 前景 / 底色（语义类） | 浅色 | 深色 | 判定 |
 |---|---|---|---|---|
@@ -242,7 +242,7 @@
    RESULT: 28 组，FAIL=0
    EXIT=0
    ```
-   脚本内 token 值与行号注释见 [contrast-check.mjs](../../.workbuddy/ui-review/changelog/contrast-check.mjs)；装饰分隔线两项标 `EXEMPT`，未计入 FAIL（依据 DESIGN-SYSTEM §7「装饰性卡片边框继续 `--border`，不要为『看得见』一律加重」）；
+   脚本内 token 值与行号注释见 `.workbuddy/ui-review/changelog/contrast-check.mjs`；装饰分隔线两项标 `EXEMPT`，未计入 FAIL（依据 DESIGN-SYSTEM §7「装饰性卡片边框继续 `--border`，不要为『看得见』一律加重」）；
 3. **截图取证受阻**：本机 `http://127.0.0.1:3000/algorithms` 探测返回超时（此前同端口返回 500），且沙箱下 Playwright 启动 Chrome 报 `spawn EPERM`；**无可用运行页面 → 截图待页面实施后补**。实施落地后必须按 §十二 D4–D6 补 1440/390/360/320 浅/深色截图，存 `.workbuddy/ui-review/changelog/`，不得以本文字规范冒充实测走查。
 
 ## 十四、不做清单（设计边界）
@@ -259,4 +259,4 @@
 - [ ] 版本号来源 = 根 `package.json.version`（SPEC §3.6 方案 A，已冻结；非本稿拍板）
 - [ ] 落地后补截图与 §十二 D1–D12 实测证据
 - [ ] 页脚 36px（`min-h-9`）触控目标低于 44px 是既有守卫口径，若未来统一提升到 44px 需同步改 `mobile-touch-targets.test.ts` 与 `plugin-market-touch-footer.test.ts`（另开单）
-- [ ] `docs/specs/README.md` 登记 `SPEC-更新日志-2026-12-14.md`（架构师/文档职责，本稿不越界改）
+- [x] `docs/specs/README.md` 登记 `SPEC-更新日志-2026-12-14.md`（架构师/文档职责，本稿不越界改）

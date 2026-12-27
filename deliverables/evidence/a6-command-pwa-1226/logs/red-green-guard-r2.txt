@@ -1,0 +1,120 @@
+# A6 R2 Red-Green Guard Verification (2026-12-26T05:47:52.144Z)
+ROOT=C:\Users\88\Desktop\web\wt-command-pwa-a6-1226
+
+## [MUTATION] G3-fe-subsite-filter-unit — 绕过 directSubLinks，验证补强后的 command-pwa-a6.test.ts 查 Google 能够真红捕获 {q} 泄漏
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6.test.ts -t 子站提取
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m 子站提取复用 directSubLinks，剔除 {q} 模板与危险 URL，保留所属父站信息[39m[32m 19[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6.test.ts[2m > [22mA6 命令面板：搜任务 / 子站 / 场景包与键盘直达[2m > [22m子站提取复用 directSubLinks，剔除 {q} 模板与危险 URL，保留所属父站信息
+[31m[1mAssertionError[22m: expected [ '站内搜', 'Google 翻译', 'Google 学术' ] to not include '站内搜'[39m
+RESTORED_SHA256_OK: dbf2806ae9ec, dbf2806ae9ec
+
+## [MUTATION] G2-shortcuts-bare-slash — 恢复 KeyboardShortcutsDialog 裸 / 派发 navhub:focus-search
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t 裸 /
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m 裸 --rotate（不带值）也启用轮换，用当天日期当 key[39m[33m 1314[2mms[22m[39m
+[31m     [31m×[31m G2 同型收口：KeyboardShortcutsDialog 裸 / 不再派发 navhub:focus-search（单源归 Spotlight）[39m[32m 161[2mms[22m[39m
+     [2m[90m↓[39m[22m 默认分享图真实存在，PNG 头宽高为 1200×630
+[31m     [31m×[31m 已迁移页面全部走 pageShareMetadata，不再裸写 openGraph 对象[39m[32m 179[2mms[22m[39m
+     [2m[90m↓[39m[22m 根布局默认 OG 是 1200×630 大图卡，Twitter 升级为 summary_large_image
+[31m     [31m×[31m 小数/Infinity limit 取整钳制，不裸抛 SQL datatype mismatch 500[39m[32m 155[2mms[22m[39m
+[31m     [31m×[31m 生产默认路径不调用裸 fetch，显式私网放行后图像/视频/轮询均成功[39m[33m 446[2mms[22m[39m
+[31m     [31m×[31m counts 段：转发到中枢同路径，200 原样回传，查询串透传[39m[33m 436[2mms[22m[39m
+[31m     [31m×[31m tags 段：转发到中枢同路径，200 原样回传，查询串透传[39m[33m 363[2mms[22m[39m
+[31m     [31m×[31m 不转发 Authorization[39m[33m 440[2mms[22m[39m
+[2m Test Files [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m131 passed[39m[22m[2m | [22m[33m1681 skipped[39m[90m (1818)[39m
+[22m[39m[hub-read-proxy] upstream unavailable: Error: connect ETIMEDOUT 127.0.0.1:49994
+[22m[39m[hub-read-proxy] upstream unavailable: Error: connect ETIMEDOUT 127.0.0.1:49994
+[22m[39m[hub-read-proxy] upstream unavailable: Error: connect ETIMEDOUT 127.0.0.1:49994
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 8 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m scripts/check-isr-routes.test.ts[2m > [22mcheck-isr-routes.mjs --live 抽查[2m > [22m裸 --rotate（不带值）也启用轮换，用当天日期当 key
+RESTORED_SHA256_OK: 23a9e0de5552, 23a9e0de5552
+
+## [MUTATION] G2-bento-stale-badge — 将 BentoSearchBlock 徽标退回硬编码 badge="⌘K"
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t BentoSearchBlock
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K[39m[32m 159[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K
+[31m[1mAssertionError[22m: expected '聚合搜索⌘K搜索 4,500+ 站点、标签或拼音…Ctrl+K' not to contain '⌘K'[39m
+Expected: [32m"[7m⌘[27mK"[39m
+Received: [31m"[7m聚合搜索⌘K搜索 4,500+ 站点、标签或拼音…Ctrl+[27mK"[39m
+RESTORED_SHA256_OK: 1404d8fc5857, 1404d8fc5857
+
+## [MUTATION] G2-entry-groups-stale — 将 entry-groups.tsx defaultBadge 退回 '⌘K /'
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t BentoSearchBlock
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K[39m[32m 265[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K
+[31m[1mAssertionError[22m: expected '\'use client\'\n\n/**\n * 分组入口：替代原「更多…' not to contain '\'⌘K /\''[39m
+[32m- Expected[39m
+[31m+ Received[39m
+[31m+       {/* 2×2 象限平衡卡片组：彻底消除原先 4-3-3-3 四列排布右侧底部留空不齐的问题 */}[39m
+[31m+                 标题与描述完整展示、杜绝截断；外层仍是 2×2 大卡片网格。 */}[39m
+RESTORED_SHA256_OK: 1e6fd0a21f05, 1e6fd0a21f05
+
+## [MUTATION] G2-settings-panel-stale — 将 settings-panel.tsx 快捷键文本退回 >⌘K 或 /<
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t BentoSearchBlock
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K[39m[32m 117[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2 同型收口：BentoSearchBlock 与用户中心快捷键文案统一同源，无硬编码旧 ⌘K
+[31m[1mAssertionError[22m: expected '\'use client\'\n\n/**\n * 用户中心「全局设置」表…' to contain 'spotlightHotkeyHint('[39m
+[32m- Expected[39m
+[31m+ Received[39m
+[31m+       // 10 个快拨位互不依赖，并发取详情（与 /pack 页同口径），省去 10×RTT。[39m
+RESTORED_SHA256_OK: e34abbfe76b0, e34abbfe76b0
+
+## [GREEN] Full A6 Core Guard Suite After Byte-Exact Restore
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6.test.ts apps/web/test/command-pwa-a6-behavior.test.ts apps/web/test/home-task-capsule-hub.test.ts apps/api/test/search-actions-subsites.test.ts
+GREEN_EXIT=0
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-command-pwa-a6-1226[39m
+
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 75[2mms[22m[39m
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 304[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 1625[2mms[22m[39m
+   [32m✓[39m A6 返修行为级守卫（G1 / G6 / G7） [2m(9)[22m
+     [33m[2m✓[22m[39m G1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签[33m 503[2mms[22m[39m
+     [33m[2m✓[22m[39m G6/G7：Spotlight 键盘旅程（ArrowDown → ArrowUp → Enter 同页切换任务 → Esc）+ ARIA + scrollIntoView[33m 511[2mms[22m[39m
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] open-db 249ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] sites-vector 17ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] plugins-vector 5ms
+[navhub-boot] fts 7ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] linucb 1ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] refresh-llm 1ms
+
+ [32m✓[39m apps/api/test/search-actions-subsites.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 1606[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m28 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 14:15:54
+[2m   Duration [22m 10.60s[2m (import 51%, tests 17%, environment 17%, transform 15%)[22m
+
+SUMMARY: red_caught=5/5, green_exit=0

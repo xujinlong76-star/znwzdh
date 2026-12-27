@@ -81,7 +81,7 @@ export async function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promi
  * 同键并发调用方共享同一解析结果对象（只读使用，与 Data Cache 命中同口径）。
  * 登记只存 promise、不读请求数据，不影响 'use cache' 可缓存性。
  */
-const inflightHubGets = new Map<string, Promise<unknown>>()
+const inflightHubGets = new Map<string, Promise<HubResult<unknown>>>()
 const inflightHubProbes = new Map<string, Promise<HubProbe<unknown>>>()
 
 function hubGetInflightKey(
@@ -97,6 +97,39 @@ function hubGetInflightKey(
 }
 
 /**
+ * hubGetDetailed 的失败原因分类（2026-12-26 F1 feed 可观测）。
+ *
+ * hubGet 把所有失败折叠成 null，调用方降级够用、排障不够：/feed.xml 503 时
+ * 线上分不清超时/限流/5xx/404。hubGetDetailed 是纯加法——同一取数路径、
+ * 同一单飞登记，只把折叠点的原因透传出来；hubGet 语义逐字不变（27 个
+ * 调用方文件零改动）。detail 只带 err.name / cause code，绝不带 URL 全串、
+ * headers 或 token。
+ */
+export type HubFailureReason =
+  | 'timeout'
+  | 'rate_limited'
+  | 'upstream_5xx'
+  | 'not_found'
+  | 'http_other'
+  | 'network'
+  | 'invalid_json'
+  | 'body_too_large'
+  | 'invalid_path'
+
+export type HubResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; reason: HubFailureReason; status?: number; detail?: string }
+
+function classifyHubError(err: unknown): { reason: HubFailureReason; detail?: string } {
+  const name = err instanceof Error ? err.name : ''
+  if (name === 'TimeoutError' || name === 'AbortError') return { reason: 'timeout' }
+  if (name === 'UpstreamBodyTooLargeError') return { reason: 'body_too_large' }
+  const cause = (err as { cause?: { code?: unknown } } | null)?.cause
+  const code = typeof cause?.code === 'string' ? cause.code : undefined
+  return { reason: 'network', detail: code ? `${name || 'Error'}:${code}` : name || 'Error' }
+}
+
+/**
  * 失败一律返回 null，由调用方降级：sitemap / 页面元信息不该因为一次上游抖动
  * 把整站爬虫体验打穿。
  *
@@ -106,12 +139,12 @@ function hubGetInflightKey(
  * 时代的坑，两个 loading 已随 Batch B 删除，缓存与 SSR 直出不再冲突。
  * admin 系列继续用默认 0（后台要实时）。
  */
-export async function hubGet<T>(
+export async function hubGetDetailed<T>(
   path: string,
   revalidate = 0,
   timeoutMs = DEFAULT_READ_TIMEOUT_MS,
   extraHeaders?: Record<string, string>,
-): Promise<T | null> {
+): Promise<HubResult<T>> {
   try {
     const init: RequestInit & { next?: { revalidate: number; tags: string[] } } = {
       headers: { ...BASE_HEADERS, ...(extraHeaders ?? {}) },
@@ -132,23 +165,45 @@ export async function hubGet<T>(
     // 拼之前先校验并钉死 host。故意不用 guardedFetch：这里依赖 Next Data Cache
     //（next.revalidate/tags），守卫的 redirect 循环不透传 next 选项，改走它会改 ISR 语义；
     // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
-    const load = async (): Promise<T | null> => {
-      const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-      if (!res.ok) { void res.body?.cancel().catch(() => {}); return null }
+    const load = async (): Promise<HubResult<T>> => {
+      let url: string
+      try {
+        url = buildHubUrl(HUB_BASE, path).toString()
+      } catch (err) {
+        return { ok: false, reason: 'invalid_path', detail: err instanceof Error ? err.name : 'Error' }
+      }
+      const res = await fetch(url, init)
+      if (!res.ok) {
+        void res.body?.cancel().catch(() => {})
+        const reason: HubFailureReason =
+          res.status === 429
+            ? 'rate_limited'
+            : res.status >= 500
+              ? 'upstream_5xx'
+              : res.status === 404
+                ? 'not_found'
+                : 'http_other'
+        return { ok: false, reason, status: res.status }
+      }
       // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
-      // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
+      // UpstreamBodyTooLargeError，被单飞 catch 分类为 body_too_large；
+      // JSON.parse 单独包住，非法 JSON 分类为 invalid_json（与网络错分开）。
       const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
-      return JSON.parse(decodeBody(bytes)) as T
+      try {
+        return { ok: true, data: JSON.parse(decodeBody(bytes)) as T }
+      } catch {
+        return { ok: false, reason: 'invalid_json' }
+      }
     }
     // 单飞：同键已有在途（含 race 已超时、底层未结算的孤儿）直接复用，
     // 不新发 fetch。共享 promise 永不 reject（失败收敛 null，与既有降级
     // 口径一致），race 放弃等待后也不会有 unhandled rejection；
     // 底层结算即清登记（只清自己这一条，防误删后发登记）。
     const key = hubGetInflightKey(path, revalidate, timeoutMs, extraHeaders)
-    let shared = inflightHubGets.get(key) as Promise<T | null> | undefined
+    let shared = inflightHubGets.get(key) as Promise<HubResult<T>> | undefined
     if (!shared) {
-      shared = load().catch(() => null)
-      inflightHubGets.set(key, shared)
+      shared = load().catch((err): HubResult<T> => ({ ok: false, ...classifyHubError(err) }))
+      inflightHubGets.set(key, shared as Promise<HubResult<unknown>>)
       const clear = () => {
         if (inflightHubGets.get(key) === shared) inflightHubGets.delete(key)
       }
@@ -162,12 +217,25 @@ export async function hubGet<T>(
     // Data Cache 填充继续在后台完成，下一次请求即自愈。单飞后「下一次
     // 请求」在底层结算前复用同一孤儿（等自己的界），不再叠加新孤儿。
     if (timeoutMs > 0 && revalidate > 0) {
-      return await raceWithTimeout(shared, timeoutMs)
+      // shared 永不结算为 null，race 返回 null 只可能是等待超时——
+      // 与底层失败（HubResult ok:false）可分辨，不再混同。
+      return (await raceWithTimeout(shared, timeoutMs)) ?? { ok: false, reason: 'timeout' }
     }
     return await shared
-  } catch {
-    return null
+  } catch (err) {
+    return { ok: false, reason: 'invalid_path', detail: err instanceof Error ? err.name : 'Error' }
   }
+}
+
+/** hubGetDetailed 的折叠版：失败一律 null，语义与历史逐字一致。 */
+export async function hubGet<T>(
+  path: string,
+  revalidate = 0,
+  timeoutMs = DEFAULT_READ_TIMEOUT_MS,
+  extraHeaders?: Record<string, string>,
+): Promise<T | null> {
+  const result = await hubGetDetailed<T>(path, revalidate, timeoutMs, extraHeaders)
+  return result.ok ? result.data : null
 }
 
 /**

@@ -1,0 +1,6 @@
+{
+  "distDir": ".next",
+  "bundler": "turbopack",
+  "routes": [],
+  "violations": []
+}

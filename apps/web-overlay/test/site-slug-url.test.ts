@@ -121,6 +121,19 @@ function walk(dir: string, base: string, out: string[] = []): string[] {
 }
 
 describe('内链构造不绕过 siteDetailPath', () => {
+  it('src 内无 /site/nav-<hex> 与 /site/<uuid> 字面量（静态数据也须写 slug）', () => {
+    // 2026-12-27 首页胶囊/task-intel 目录硬编码旧 nav- id 靠 301 跳 slug，
+    // 模板扫描抓不到字面量；此断言在修复前对 136 处命中变红（R7 证伪）。
+    const srcDir = join(process.cwd(), 'apps/web-overlay/src')
+    const literalRe = /\/site\/(?:nav-[0-9a-f]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
+    const offenders: string[] = []
+    for (const rel of walk(srcDir, join(process.cwd(), 'apps/web-overlay'))) {
+      const text = readFileSync(join(process.cwd(), 'apps/web-overlay', rel), 'utf8')
+      if (literalRe.test(text)) offenders.push(rel)
+    }
+    expect(offenders).toEqual([])
+  })
+
   it('src 内 /site/${ 构造只出现在 helper 与登记的 id-only 处', () => {
     const srcDir = join(process.cwd(), 'apps/web-overlay/src')
     const offenders: string[] = []

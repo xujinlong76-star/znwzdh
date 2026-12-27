@@ -137,12 +137,20 @@ describe('A1 任务智能 2.0：真实证据、图标实存与零广告红线', 
     const fakeRe = /(4\.\d分|5\.0分|5星|10万\+|全网最全|全网第一|最强神器)/i
     expect(TASK_INTEL_CATALOG.length).toBeGreaterThanOrEqual(40)
     const seen = new Set<string>()
+    const seenHrefs = new Set<string>()
 
     for (const site of TASK_INTEL_CATALOG) {
       expect(seen.has(site.id), `重复 id ${site.id}`).toBe(false)
       seen.add(site.id)
       expect(navIds.has(site.id), `虚构或不在 navigation.json 的站点: ${site.id} ${site.title}`).toBe(true)
-      expect(site.href).toBe(`/site/${site.id}`)
+      // 2026-12-27 slug 化：id 仍是 navigation.json 的 nav- 锚点，href 须直写
+      // 生产 slug（旧 nav- id 在生产已 404/靠 301），不再断言 href === /site/<id>。
+      expect(site.href, `${site.id} href 须为 /site/<slug>: ${site.href}`).toMatch(
+        /^\/site\/[a-z0-9][a-z0-9-]*$/,
+      )
+      expect(site.href).not.toMatch(/^\/site\/(?:nav-[0-9a-f]+|[0-9a-f-]{36})$/i)
+      expect(seenHrefs.has(site.href), `重复 href slug ${site.href}`).toBe(false)
+      seenHrefs.add(site.href)
       expect(`${site.title} ${site.summary} ${site.evidence.pricingNote ?? ''}`).not.toMatch(adRe)
       expect(`${site.title} ${site.summary} ${site.evidence.pricingNote ?? ''}`).not.toMatch(fakeRe)
       if (site.icon) {

@@ -28,6 +28,10 @@ function loadSource(rel: string): string {
 }
 const routeSource = loadSource('src/app/api/videos/route.ts')
 const contentSource = loadSource('src/components/video-content.tsx')
+const pageSource = loadSource('src/app/videos/page.tsx')
+// 投影单一来源（2026-12-27 A 方案）：白名单与投影函数住 lib，route 与首屏共用。
+// 改前代码无此文件，loadSource 会抛——守卫先红后绿的红段即由此（+ page 仍 slice 10）。
+const projectionSource = loadSource('src/lib/video-card-projection.ts')
 
 const ROUTE = '@/app/api/videos/route'
 
@@ -220,8 +224,8 @@ describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
   })
 
   it('投影不做 Date.parse、不给 publishedAt 默认值、stats 只取 views', () => {
-    const body = routeSource.slice(routeSource.indexOf('function projectCardItem'), routeSource.indexOf('function projectCardCategory'))
-    const whitelist = routeSource.slice(routeSource.indexOf('const CARD_VC_KEYS'), routeSource.indexOf('const CARD_CAT_TOP'))
+    const body = projectionSource.slice(projectionSource.indexOf('function projectCardItem'), projectionSource.indexOf('function projectCardCategory'))
+    const whitelist = projectionSource.slice(projectionSource.indexOf('const CARD_VC_KEYS'), projectionSource.indexOf('const CARD_CAT_TOP'))
     expect(body).not.toContain('Date.parse')
     expect(whitelist).toContain("'publishedAt'")
     expect(body).toContain('stats?.views')
@@ -256,5 +260,136 @@ describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
     expect(contentSource).toContain("fullCatalogLoadedRef.current && fullCatalogRef.current")
     expect(contentSource).toContain('加载中…')
     expect(contentSource).toContain('加载失败，重试')
+  })
+})
+
+describe('首屏投影与体积守卫（2026-12-27 A 方案：切片 10→6 + 投影共用）', () => {
+  it('投影单一来源：route 与 page 共用 lib/video-card-projection，无第二份白名单', () => {
+    expect(routeSource).toContain("from '@/lib/video-card-projection'")
+    expect(pageSource).toContain("from '@/lib/video-card-projection'")
+    expect(routeSource).not.toContain('CARD_ITEM_TOP')
+    expect(routeSource).not.toContain('CARD_VC_KEYS')
+    expect(pageSource).not.toContain('CARD_ITEM_TOP')
+    expect(projectionSource).toContain('CARD_ITEM_TOP')
+  })
+
+  it('首屏切片与 INITIAL_VISIBLE_PER_SUBCAT=6 对齐，且 ItemList 在投影前构建', () => {
+    expect(contentSource).toContain('INITIAL_VISIBLE_PER_SUBCAT = 6')
+    expect(pageSource).not.toContain('slice(0, 10)')
+    expect(pageSource.match(/slice\(0, 6\)/g)?.length).toBeGreaterThanOrEqual(2)
+    // 顺序红线：visibleVideos（ItemList，靠 indexable/healthStatus 过滤）必须
+    // 从投影前的切片构建；投影只作用于传给 VideoContentLazy 的 prop。
+    const visibleAt = pageSource.indexOf('const visibleVideos')
+    const projectAt = pageSource.indexOf('slicedCategories.map(projectCardCategory)')
+    expect(visibleAt).toBeGreaterThan(-1)
+    expect(projectAt).toBeGreaterThan(visibleAt)
+  })
+
+  it('首屏投影运行时：重字段不进 prop，totalCount 与 mediaProxyIconUrl 保留', async () => {
+    const { projectCardCategory } = await import('@/lib/video-card-projection')
+    const heavy = {
+      ...makeItem('vheavy'),
+      slug: 'should_be_dropped',
+      hoverDescription: 'should_be_dropped',
+      mediaProxyIconUrl: '/api/media-proxy?url=x&sig=y',
+      videoConfig: {
+        ...makeItem('vheavy').videoConfig,
+        danmaku: [{ text: '弹幕' }],
+        mirrors: ['https://mirror.example/v'],
+        authorUrl: 'https://space.bilibili.com/1',
+        healthStatus: 'ok',
+        indexable: true,
+      },
+    }
+    const cat = projectCardCategory({
+      id: 'cat1', title: '分类', description: 'd', icon: 'Folder', enabled: true,
+      totalCount: 99, items: [heavy],
+      subCategories: [{ id: 'sub1', title: '子', description: 'sd', totalCount: 42, items: [heavy] }],
+    } as never) as any
+    expect(cat.totalCount).toBe(99)
+    expect(cat.subCategories[0].totalCount).toBe(42)
+    for (const it of allItems(cat)) {
+      expect(it.mediaProxyIconUrl).toBe('/api/media-proxy?url=x&sig=y')
+      expect(it.slug).toBeUndefined()
+      expect(it.hoverDescription).toBeUndefined()
+      expect(it.hubId).toBeUndefined()
+      expect(it.videoConfig.chapters).toBeUndefined()
+      expect(it.videoConfig.transcript).toBeUndefined()
+      expect(it.videoConfig.danmaku).toBeUndefined()
+      expect(it.videoConfig.mirrors).toBeUndefined()
+      expect(it.videoConfig.authorUrl).toBeUndefined()
+      expect(it.videoConfig.healthStatus).toBeUndefined()
+      expect(it.videoConfig.stats).toEqual({ views: 12345 })
+    }
+  })
+
+  it('体积守卫：40 组 × 切片 6 + 投影的序列化预算（基线 2026-12-27 公网 1,706,087B）', async () => {
+    // 夹具按公网实况量级：约 40 个（子）分类组；每条带重字段模拟全字段下发。
+    // 预算：条目 ≤250（改前 slice10 为 ~394）、序列化 ≤220KB（单份 flight
+    // 改前 ~640KB；DOM+双份 flight 不在本夹具内，公网验收另测 ≤1.05MB）。
+    // 分类再增长撑破预算时本守卫先红，迫使重议切片/投影，而非静默膨胀。
+    const { projectCardCategory } = await import('@/lib/video-card-projection')
+    const mk = (id: string) => ({
+      ...makeItem(id),
+      description: '这是一段典型的视频简介文字，用于模拟真实条目的描述长度与序列化体积。'.repeat(2),
+      mediaProxyIconUrl: '/api/media-proxy?url=https%3A%2F%2Fi0.hdslb.com%2Fbfs%2Farchive%2F' + id + '.jpg&sig=0123456789abcdef0123456789abcdef',
+      videoConfig: {
+        ...makeItem(id).videoConfig,
+        chapters: Array.from({ length: 8 }, (_, i) => ({ title: '章节' + i, start: i * 60 })),
+        transcript: Array.from({ length: 20 }, (_, i) => ({ text: '逐句字幕第' + i + '句，内容长度模拟真实转录。', start: i * 5 })),
+      },
+    })
+    const cats = Array.from({ length: 8 }, (_, c) => ({
+      id: 'cat' + c, title: '分类' + c, description: '分类描述', icon: 'Folder', enabled: true,
+      totalCount: 500,
+      items: Array.from({ length: 30 }, (_, i) => mk(`c${c}v${i}`)),
+      subCategories: Array.from({ length: 4 }, (_, s) => ({
+        id: `cat${c}sub${s}`, title: '子分类' + s, description: '子描述', totalCount: 120,
+        items: Array.from({ length: 30 }, (_, i) => mk(`c${c}s${s}v${i}`)),
+      })),
+    }))
+    const initial = cats.map((cat: any) => projectCardCategory({
+      ...cat,
+      items: cat.items.slice(0, 6),
+      subCategories: cat.subCategories.map((sub: any) => ({ ...sub, items: sub.items.slice(0, 6) })),
+    }))
+    const itemCount = initial.reduce((n: number, c: any) => n + allItems(c).length, 0)
+    const bytes = Buffer.byteLength(JSON.stringify(initial), 'utf8')
+    // 改前形态同夹具对照：切片 10 + 全字段（无投影）。新形态须不到其一半，
+    // 证明守卫在改前代码形态上必然失败（先红后绿的量化对照）。
+    const oldStyle = cats.map((cat: any) => ({
+      ...cat,
+      items: cat.items.slice(0, 10),
+      subCategories: cat.subCategories.map((sub: any) => ({ ...sub, items: sub.items.slice(0, 10) })),
+    }))
+    const oldBytes = Buffer.byteLength(JSON.stringify(oldStyle), 'utf8')
+    expect(itemCount).toBeLessThanOrEqual(250)
+    // 预算 220KB：本夹具 2026-12-27 实测 201,705B，留约 9% 余量；
+    // 超出即分类/字段膨胀，须重议而非抬预算。
+    expect(bytes).toBeLessThanOrEqual(220_000)
+    expect(bytes).toBeLessThan(oldBytes / 2)
+  })
+})
+
+describe('切片 6 后展开入口守卫（2026-12-27 复核回归：hasMore 不得只看切片后 length）', () => {
+  it('无子分类直属分类：hasMore 与 +N 用 totalCount 口径，切片 6 不杀展开按钮', () => {
+    // 首屏每组只下发 6 条，allCatItems.length 恒 ≤6；只看 length 则
+    // 直属条目 >6 的分类展开按钮恒消失、第 7 部起浏览路径无入口。
+    // totalCount 由服务端 video-count 口径补齐（无子分类时即直属可见数）。
+    expect(contentSource).toContain('const totalCatCount = category.totalCount ?? allCatItems.length')
+    expect(contentSource).toContain('const hasMore = totalCatCount > INITIAL_VISIBLE_PER_SUBCAT || allCatItems.length > INITIAL_VISIBLE_PER_SUBCAT')
+    expect(contentSource).not.toContain('const hasMore = allCatItems.length > INITIAL_VISIBLE_PER_SUBCAT')
+    expect(contentSource).toContain('+{Math.max(1, totalCatCount - INITIAL_VISIBLE_PER_SUBCAT)} 部')
+  })
+
+  it('有子分类的精选推荐直属区：计数显真实直属总数且有展开入口', () => {
+    // category.totalCount = 直属 + 全部子分类（video-count 口径），
+    // 直属总数 = totalCount − Σ子分类 totalCount；计数不得显切片后 length，
+    // 直属 >6 时须有展开入口走 loadCategory 拉全量（与子分类同路）。
+    expect(contentSource).toContain('const directTotalCount = category.totalCount !== undefined')
+    expect(contentSource).toContain('{directTotalCount} 个视频')
+    expect(contentSource).not.toContain('{category.items.length} 个视频')
+    expect(contentSource).toContain('const directHasMore = directTotalCount > INITIAL_VISIBLE_PER_SUBCAT')
+    expect(contentSource).toContain("toggleSubCatExpand(`${category.id}-direct`)")
   })
 })

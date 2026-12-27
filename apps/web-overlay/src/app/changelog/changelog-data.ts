@@ -30,6 +30,38 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-26',
+    entries: [
+      { title: '首页任务胶囊局部重构：说任务直达入口，旧分类降二级保留', status: '已合并未部署', evidence: 'PR #1666 · ad6315c944' },
+      { title: '任务智能 2.0 A1：一句话任务入口与场景绑定', status: '已合并未部署', evidence: 'PR #1663 · 42f68e6cd9' },
+      { title: '迁移 manifest 解锁，解除部署生成物阻塞', status: '已合并未部署', evidence: 'PR #1664 · 5e004a5158', scope: '内部' },
+      { title: 'sitemap 来源收敛与 /en 语言标注修复', status: '已合并未部署', evidence: 'PR #1665 · 389ae9ae0a' },
+      { title: '守卫脚本顺序白名单锚定，封五类误放行', status: '已合并未部署', evidence: 'PR #1693 · 6e1203f8aa30', scope: '内部' },
+      { title: '生产降级恢复：补齐缺失迁移文件，首页完整页与备案号公网回读可见（整批新功能仍未部署）', status: '已上线', evidence: '公网回读 1,133,251B · health sha 7ba899c0' },
+      { title: '生产慢止血：AI 爬虫与伪装浏览器集群限速，负载回落中', status: '进行中', evidence: 'iptables 临时规则 · 未持久化', scope: '内部' },
+      { title: '生产内存预算修复（api/web 堆与 SQLite 缓存档位）', status: '进行中', evidence: 'PR #1691 · d2d0733536 · 复核 INCONCLUSIVE 未合并' },
+      { title: '登录页 SSR 静态壳修复，消除 auth 四页空壳', status: '进行中', evidence: 'PR #1696 · 2ef86261 · 未合并' },
+      { title: '同类推荐池收窄、slug 防抢占、简报缺期自愈、首页 RSC 瘦身四项复核通过待合并', status: '进行中', evidence: 'PR #1684/#1686/#1685/#1681 · 未合并未部署' },
+      { title: '登录跳转、个人起始页、/sites 瘦身、研究入库闸门待合并', status: '进行中', evidence: 'PR #1678/#1670/#1680/#1667 · 未合并未部署' },
+      { title: 'CSP 改 hash + 首页 15 秒微缓存真栈补证返修中', status: '进行中', evidence: 'feat/csp-hash-microcache-1226 · 未合并未部署' },
+      { title: '决策对比台、命令面板 PWA、今日简报岛、集成拆分补证返修中', status: '进行中', evidence: 'A4/A6/A5/int11 · 未合并未部署' },
+      { title: '千问/Gemini 站点数据多批审核通过，待去重抽检后入库', status: '进行中', evidence: 'expand 851-925 · 未入库未上线', scope: '内部' },
+      { title: 'Product Hunt 今日 16:01 上线筹备完成，Maker 首评待发布', status: '进行中', evidence: 'producthunt.com/products/58q8', scope: '内部' },
+      { title: 'TinyLaunch 免费发布已提交待人工复核', status: '进行中', evidence: 'tinylaunch.com/launch/44714-58q8', scope: '内部' },
+    ],
+  },
+  {
+    date: '2026-12-25',
+    entries: [
+      { title: '更新日记丰富排版上线：统计卡、里程碑、时间线、标签与筛选搜索，全量历史展示', status: '已上线', evidence: '公网回读 6878 条 · health sha 7ba899c0' },
+      { title: 'SEO sitemap 核心分片缓存与百度自动推送闸门', status: '已合并未部署', evidence: 'PR #1656 · 84b12faf7b · PR #1662 · 31bb3a231d' },
+      { title: '详情页 slug 化、sitemap 分片、lastmod/description、robots、/en JSON-LD、分面防御整批', status: '已合并未部署', evidence: 'PR #1476/#1547/#1550/#1551/#1558/#1559/#1516-#1520' },
+      { title: 'logo 高清成套包产出（图案不变，多平台尺寸），待确认后替换线上', status: '进行中', evidence: 'logo-hd-1225 · 线上未替换', scope: '内部' },
+      { title: '全球宣传多渠道发布：DEV、Medium、Hashnode、WordPress、Blogger 干货文上线', status: '已上线', evidence: 'promo-1225/REGISTRY.md · sha256 bcd8c8615', scope: '内部' },
+      { title: 'CSP 改 hash 开首页微缓存方案点选，实施补证中', status: '进行中', evidence: '2026-12-25 22:41 点选', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-24',
     entries: [
       { title: '点击访问不再顶 updated_at，避免 sitemap 虚假新鲜', status: '进行中', evidence: '分支 fix/bumpvisit-updated-at-1224 · af65fae222 · 已推未合并' },

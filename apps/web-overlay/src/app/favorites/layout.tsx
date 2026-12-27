@@ -36,8 +36,8 @@ export default function FavoritesLayout({ children }: { children: React.ReactNod
   // 各页内原先自带的 <UserCenterNav /> 已随接入移除，见各 page.tsx。
   return (
     <AppUserCenterShell>
-      {/* SSR 标题（2026-12-23 全测：/favorites 首字节无 h1，正文 h1 在客户端组件里） */}
-      <h1 className="sr-only">我的收藏</h1>
+      {/* 不在此补 h1：各子页可见 h1 均 SSR 进首字节（2026-12-27 公网复测），
+          layout 再补 sr-only h1 会让 /favorites 及 shelved/stale/trash 全成双 h1。 */}
       {children}
     </AppUserCenterShell>
   )

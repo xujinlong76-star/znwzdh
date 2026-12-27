@@ -8,6 +8,7 @@ import {
   SITEMAP_DEADLINE_MS,
   createLastGoodStore,
   raceSitemapDeadline,
+  sitemapGraceMs,
   sitemapRequestTimeoutMs,
 } from '@/lib/seo/sitemap-deadline'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
@@ -265,23 +266,55 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
  */
 const lastGoodShards = createLastGoodStore<ShardGroup[]>()
 
+/**
+ * 同 origin 在途生成单飞（S1）：宽限模式下请求提前返回旧快照，
+ * 若每请求各触发一次重建，爬虫并发会把生成打爆；不依赖
+ * 'use cache' 是否自带单飞（未证实），这里显式复用同一 promise，
+ * 结算后删除。后台回填同样挂在生成 promise 上：宽限返回的请求
+ * 不等生成完成，只在「等到完成」时更新快照会让快照永不刷新、
+ * age 跌出 1h 新鲜窗口退回 19s，自愈链断裂——成功即回填
+ * （构建期除外，沿用原判断），与请求是否等到无关。
+ */
+const inFlightShards = new Map<string, Promise<ShardGroup[]>>()
+
+function startShardGeneration(origin: string): Promise<ShardGroup[]> {
+  const existing = inFlightShards.get(origin)
+  if (existing) return existing
+  const generation = buildSitemapShardsCached(origin)
+  inFlightShards.set(origin, generation)
+  generation.then(
+    (value) => {
+      if (process.env.NEXT_PHASE !== 'phase-production-build') {
+        lastGoodShards.set(origin, value)
+      }
+    },
+    () => {
+      // 生成失败不回填、不吞错：等待方各自走 last-good/抛错路径，
+      // 这里只防无人等待时变成 unhandled rejection。
+    },
+  )
+  const cleanup = () => {
+    if (inFlightShards.get(origin) === generation) inFlightShards.delete(origin)
+  }
+  generation.then(cleanup, cleanup)
+  return generation
+}
+
 export async function buildSitemapShards(origin: string): Promise<ShardGroup[]> {
+  const snapshot = lastGoodShards.getWithAge(origin)
   try {
     const outcome = await raceSitemapDeadline(
-      buildSitemapShardsCached(origin),
-      SITEMAP_DEADLINE_MS + 1_000,
+      startShardGeneration(origin),
+      sitemapGraceMs(snapshot?.ageMs ?? null),
     )
     if (outcome.status === 'timeout') {
-      const stale = lastGoodShards.get(origin)
+      const stale = snapshot?.entries ?? lastGoodShards.get(origin)
       if (stale) return stale
       throw new Error(`sitemap: 生成超过 ${SITEMAP_DEADLINE_MS}ms deadline 且无 last-good 快照`)
     }
-    if (process.env.NEXT_PHASE !== 'phase-production-build') {
-      lastGoodShards.set(origin, outcome.value)
-    }
     return outcome.value
   } catch (error) {
-    const stale = lastGoodShards.get(origin)
+    const stale = snapshot?.entries ?? lastGoodShards.get(origin)
     if (stale) return stale
     throw error
   }

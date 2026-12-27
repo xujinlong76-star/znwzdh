@@ -156,6 +156,13 @@ function correctChineseSubstring(
   const q = query.toLowerCase();
   const t = title.toLowerCase();
   if (q.length <= t.length) return null;
+  // 覆盖门控（2026-12-27 公网过度纠错实证）：查询远长于标题时，任意
+  // 等长窗口距离 1 几乎必然出现（「不存在词甲乙丙丁戊」里窗口「在词」
+  // 对 2 字标题「在行」距离 1），纠正后整串仍是 gibberish、只凭被改
+  // 出的标题词命中不相关站。子串纠正只适用于查询至多比标题长一倍多
+  // 一点（「简厉模板」4 字对 2 字标题仍纠）；更长的查询宁可零结果
+  // 交给 didYouMean / 多引擎入口，也不自动改写。
+  if (q.length > t.length * 2 + 2) return null;
   const max = maxDistanceFor(t.length);
   let best: { dist: number; at: number } | null = null;
   for (let i = 0; i + t.length <= q.length; i += 1) {

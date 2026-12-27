@@ -71,7 +71,10 @@ export async function GET(
   // 缓存须与生成层 300s 同频，不得长缓存持续提交死链；
   // sites/plugins 内容型变化慢，s-maxage=3600 与视频子片同档。
   const cacheControl =
-    shardName === 'core' || shardName === 'taxonomy' || shardName.startsWith('taxonomy-')
+    shardName === 'core' ||
+    shardName.startsWith('core-') ||
+    shardName === 'taxonomy' ||
+    shardName.startsWith('taxonomy-')
       ? 'public, s-maxage=300, stale-while-revalidate=86400'
       : 'public, s-maxage=3600, stale-while-revalidate=86400'
 

@@ -6,6 +6,7 @@ import { getProcessedData } from '@/lib/data-loader'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
+import { projectCardCategory } from '@/lib/video-card-projection'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { JsonLd } from '@/components/json-ld'
@@ -88,41 +89,51 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * 视频教程中心服务端页：首屏每子方向只下发前 10 部精选视频。
+ * 视频教程中心服务端页：首屏每子方向只下发前 6 部精选视频（卡片投影）。
  *
  * 数据来源：getData（视频导航树 + 站点配置）。
  */
 export default async function VideosPage() {
   const { navigationData, siteData } = await getData()
 
-  // 首屏极致性能优化：保留全量分类树结构与精准 totalCount，
-  // 仅在首屏下发各子方向前 10 部精选视频，将 Next.js 服务端 RSC 序列化流
-  // 从 7.1MB 压缩到 ~220KB，将流式传输从 7 秒压降到毫秒级，实现秒开。
+  // 首屏瘦身（2026-12-27 A 方案）：保留全量分类树结构与精准 totalCount，
+  // 每（子）分类只下发前 6 部——与客户端 INITIAL_VISIBLE_PER_SUBCAT=6
+  // 对齐，首屏实际只渲染前 2 分类 × 每组 6 张，展开子分类走
+  // loadCategory→/api/videos?view=card 按需拉全量，不丢功能（view=card
+  // 失败时展开只剩 6 条，现有 error 重试条兜底）。
+  // 条目再过 view=card 同款卡片投影（lib/video-card-projection，与
+  // /api/videos 共用单一白名单）：此前全字段下发，公网实测 /videos
+  // 1,706,087B、单份 RSC flight ~640KB/~394 条（旧注释「~220KB」已
+  // 随分类增长过期）；切片 10→6 + 投影后条目 ~236、单份 flight 目标
+  // 200KB 量级，验收以部署后公网复测 ≤1.05MB 为准（守卫见
+  // test/video-card-on-demand.test.ts 体积预算）。
   // totalCount 走 lib/video-count 的可见口径（58q8 ③）：与 /api/videos
-  // 响应头、客户端概览计数同源，先补计数再切片，切片不影响总数。
+  // 响应头、客户端概览计数同源，先补计数再切片再投影，总数不漂移。
+  // 签名顺序：getData 已 withSignedVideoIcons 生成 mediaProxyIconUrl，
+  // 投影在签名之后，白名单保留该字段，封面不破图。
   const counted = applyVideoTotalCounts(navigationData)
-  const initialNavigationData: NavigationData = {
-    ...counted,
-    navigationItems: counted.navigationItems.map(category => ({
-      ...category,
-      items: (category.items || []).slice(0, 10),
-      subCategories: (category.subCategories || []).map(sub => ({
-        ...sub,
-        items: (sub.items || []).slice(0, 10),
-      })),
+  const slicedCategories = counted.navigationItems.map(category => ({
+    ...category,
+    items: (category.items || []).slice(0, 6),
+    subCategories: (category.subCategories || []).map(sub => ({
+      ...sub,
+      items: (sub.items || []).slice(0, 6),
     })),
-  }
+  }))
 
   // ItemList JSON-LD（2026-12-18，#844 SEO 切片）：索引页此前无任何
   // 结构化数据，视频详情的发现链在总览层断一截。只列首屏可见集
-  // （initialNavigationData，每组前 10）展平去重后的条目，helper 内
+  // （slicedCategories，每组前 6）展平去重后的条目，helper 内
   // 再按详情页 robots 口径过滤 indexable=false/broken/disabled 并截 50。
+  // 顺序红线：visibleVideos 必须在投影之前从切片构建——投影丢
+  // indexable/healthStatus，helper 靠它们过滤；投影只作用于下方
+  // 传给 VideoContentLazy 的 prop。
   // origin 只认 configuredSiteOrigin()（NAVHUB_SITE_URL 口径），禁用
   // 读 headers 的 siteOrigin 防静态路由变动态；origin 缺失或可见集
   // 为空不输出，绝不落 helper 的假域默认值。
   const origin = configuredSiteOrigin()
   const seenVideoIds = new Set<string>()
-  const visibleVideos = initialNavigationData.navigationItems
+  const visibleVideos = slicedCategories
     .flatMap(category => [
       ...(category.items || []),
       ...(category.subCategories || []).flatMap(sub => sub.items || []),
@@ -132,6 +143,11 @@ export default async function VideosPage() {
       seenVideoIds.add(item.id)
       return true
     })
+
+  const initialNavigationData: NavigationData = {
+    ...counted,
+    navigationItems: slicedCategories.map(projectCardCategory),
+  }
 
   return (
     <>

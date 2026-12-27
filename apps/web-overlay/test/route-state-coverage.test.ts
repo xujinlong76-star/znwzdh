@@ -235,22 +235,22 @@ const STATE_EXEMPT: Record<string, { loading?: string; error?: string }> = {
       "忘记密码的失败态（邮箱不存在等）在表单内展示；渲染抛错面极小，落全局 error.tsx 可接受（F2 范围是内容浏览主路径）",
   },
   "auth/reset-password": {
-    loading: "静态客户端表单：SSR 首字节即出完整表单，无服务端取数，不存在慢网白屏窗口",
+    loading: "静态客户端表单：SSR 首字节即出完整表单，query 挂载后读、无 useSearchParams CSR bailout，无服务端取数，不存在慢网白屏窗口",
     error:
       "重置密码的失败态在表单内展示；渲染抛错面极小，落全局 error.tsx 可接受（F2 范围是内容浏览主路径）",
   },
   "auth/signin": {
-    loading: "静态客户端表单：SSR 首字节即出完整表单，无服务端取数，不存在慢网白屏窗口",
+    loading: "静态客户端表单：SSR 首字节即出完整表单，query 挂载后读、无 useSearchParams CSR bailout，无服务端取数，不存在慢网白屏窗口",
     error:
       "登录失败（凭证错误等）由 next-auth 回调在表单内提示；渲染抛错面极小，落全局 error.tsx 可接受（F2 范围是内容浏览主路径）",
   },
   "auth/signup": {
-    loading: "静态客户端表单：SSR 首字节即出完整表单，无服务端取数，不存在慢网白屏窗口",
+    loading: "静态客户端表单：SSR 首字节即出完整表单，query 挂载后读、无 useSearchParams CSR bailout，无服务端取数，不存在慢网白屏窗口",
     error:
       "注册失败态在表单内提示；渲染抛错面极小，落全局 error.tsx 可接受（F2 范围是内容浏览主路径）",
   },
   "auth/verify-email": {
-    loading: "静态客户端表单：SSR 首字节即出完整表单，无服务端取数，不存在慢网白屏窗口",
+    loading: "静态客户端表单：SSR 首字节即出完整表单，query 挂载后读、无 useSearchParams CSR bailout，无服务端取数，不存在慢网白屏窗口",
     error:
       "邮箱验证结果页为静态渲染；渲染抛错面极小，落全局 error.tsx 可接受（F2 范围是内容浏览主路径）",
   },

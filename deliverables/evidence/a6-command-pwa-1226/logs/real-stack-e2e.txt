@@ -1,0 +1,40 @@
+# A6 Real-Stack E2E Summary (2026-12-26T15:59:42.102Z)
+MODE=in-process-next-handler+fastify-app-inject+real-sqlite-snapshot
+DIST_DIR=.next-cmp-a6-r4
+BROWSER=C:/Program Files/Google/Chrome/Application/chrome.exe
+CHECKS=26/28 PASSED
+SCREENSHOTS=8
+APP_CONSOLE_ERRORS=8
+SW_CONSOLE_ERRORS=4
+PAGE_ERRORS=0
+HYDRATION_WARNINGS=0
+SAME_ORIGIN_HTTP_ERRORS=6
+
+[PASS] endpoint_api_health: {"status":200}
+[PASS] endpoint_api_scenes: {"status":200,"total":24,"degraded":null}
+[PASS] endpoint_api_search_baidu_actions: {"status":200,"hitCount":10,"actionCount":13}
+[PASS] endpoint_web_manifest: {"status":200,"id":"/","display":"standalone"}
+[PASS] endpoint_web_llms_txt: {"status":200,"bytes":2548,"hasOffline":true,"hasHotkey":true}
+[PASS] endpoint_web_hub_scenes_proxy: {"directNextHandlerStatus":502,"apiInjectStatus":200,"total":24}
+[PASS] desktop_home_http200: {"status":200}
+[PASS] desktop_zero_scenes_prefetch_before_open: {"count":0}
+[PASS] desktop_home_g2_and_overflow: {"overflowX":false,"scrollWidth":1910,"clientWidth":1920,"spotlightTriggerKbd":"Ctrl+Shift+K 或 /"}
+[PASS] desktop_home_audit_no_broken_img_no_overflow: {"overflowX":false,"scrollWidth":1910,"clientWidth":1920,"imageCount":8,"brokenImagesVisible":[],"smallButtons":[]}
+[PASS] desktop_g2_ctrl_k_focuses_search_not_spotlight: {"spotlightOpen":false,"activeIsSearchInput":true}
+[PASS] desktop_g2_slash_opens_spotlight_single_owner: {"spotlightOpen":true,"focusSearchEventsFired":0}
+[PASS] desktop_g6_esc_closes_spotlight: {}
+[PASS] desktop_scenes_lazy_loaded_on_open: {"totalCallsAfterInitialLoad":1,"callsAfterHeroClick":0}
+[PASS] desktop_g6_ppt_quickjumps_rendered: {"ariaExpanded":"true","ariaControls":"spotlight-site-listbox","ariaActiveDescendant":"spotlight-option-0","quickJumpCount":4,"quickJumps":["任务做PPT从大纲转幻灯片到模板美化，快速完成汇报与课程演示稿。","任务精选跨任务直达常用工具与官方入口，点上方胶囊按办事场景筛选。","任务找免费AI汇总开源、国产直连与办公 AI 入口，付费与免费额度以详情页核验及官网为准。","场景包做 PPT12 站 · 3 步 · 做一份 PPT 要连着用好几个网站：先找模板和灵感，再在线做稿件，最后配上图片与图标素材。这个场景按先后顺序，把每一步"]}
+[PASS] desktop_g6_arrow_keys_sync_activedescendant: {"beforeDown":"spotlight-option-0","afterDown":"spotlight-option-1","afterUp":"spotlight-option-0"}
+[PASS] desktop_g1_enter_switches_home_task_inpage: {"urlSearch":"?task=ppt","spotlightOpen":false,"activeTab":"做PPT"}
+[PASS] desktop_g3_baidu_subsites_real_stack: {"siteRows":8,"subsiteCount":6,"sample":["任务翻译覆盖文本、文档、图片与网页的多语言互译常用入口。","子站百度贴吧百度搜索 · 兴趣主题社区与论坛","子站百度知道百度搜索 · 问答社区","子站百度百科百度搜索 · 中文百科全书"]}
+[PASS] desktop_g3_no_actions_honest_degrade: {"query":"Figma 插件文档","apiParentsWithActions":[],"subsiteRows":[],"subsiteCount":0,"siteRows":1}
+[PASS] desktop_offline_home_guide: {"overflowX":false,"hasGuide":true,"copyBtnHeight":44,"browserCards":4}
+[PASS] mobile_home_no_overflow_and_touch_targets: {"overflowX":false,"heroSpotlightBtnVisibleOnMobile":false,"tabCount":11,"minTabHeight":44}
+[PASS] mobile_home_audit_overflow_brokenimg_smallbtn: {"overflowX":false,"scrollWidth":390,"clientWidth":390,"imageCount":8,"brokenImagesVisible":[],"smallButtons":[]}
+[PASS] mobile_spotlight_baidu_no_overflow_and_touch44: {"overflowX":false,"dialogOverflowX":false,"quickJumpCount":7,"subsiteCount":6,"minOptionHeight":56}
+[PASS] mobile_offline_guide_audit: {"overflowX":false,"scrollWidth":390,"clientWidth":390,"imageCount":0,"brokenImagesVisible":[],"smallButtons":[]}
+[FAIL] zero_app_console_errors: {"count":8,"swCount":4,"sample":[{"label":"desktop-1920","text":"Failed to load resource: net::ERR_FAILED"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"desktop-1920","text":"Failed to load resource: the server responded with a status of 502 (Bad Gateway)"},{"label":"mobile-390","text":"Failed to load resource: net::ERR_FAILED"}]}
+[PASS] zero_page_errors: {"count":0,"sample":[]}
+[PASS] zero_hydration_warnings: {"count":0,"sample":[]}
+[FAIL] zero_same_origin_http_errors: {"count":6,"sample":[{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F86779378b0bd35a4c3361ee062cb6998418f4fa1.jpg&sig=d6454f6e57ce9c87f1834b23c530e42308431a8531c7219c2b8bee2f5c6ae7c4"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F4c1359515db520c1f62027976e2346bd71503950.jpg&sig=c6fb28d13f7868064806c735938e59e028676c783ff6ae72667410c1284ae679"},{"label":"desktop-1920","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fd0d274a7018253105fd3fe917ff5819c24cf686c.jpg&sig=6e874c8e57c80fbc9ebd9387f9e9792831ab769d881a47c97f203f5bccfcf749"},{"label":"mobile-390","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2F41afc30f4012e2a0a1a8b2309ba43160cae865d0.jpg&sig=d44bb4e1b1dc352a2503e96f88fcd0c46db5e284d3dfdc5cccfe54923da5d217"},{"label":"mobile-390","status":502,"url":"http://127.0.0.1:13111/api/media/proxy?url=https%3A%2F%2Fi1.hdslb.com%2Fbfs%2Farchive%2Fffe15a59f01e51b27a957c41feb02015419f2158.png&sig=50d9dfb0ff80cf6bd1cbcd6e2d62bc7366f9fc486c4dabfde427ad572df61d2c"}]}

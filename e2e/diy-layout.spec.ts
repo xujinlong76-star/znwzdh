@@ -528,6 +528,12 @@ async function expandAllSubgroups(page: Page, block: Locator) {
   // 上限放宽到 60：源块真实成员约 175 张、子分组数可能超过旧上限 12，
   // 旧上限本身就可能在展开未完成时截断。超限仍有按钮则抛错带剩余数，
   // 让失败指向展开环节而不是计数断言。
+  // 渐进揭示由可见性驱动（enterDiyMode 注释实证：静态轮询不滚动卡数恒定）：
+  // 刷新后 CI 实测 fail-closed 版仍红——拖拽前快照 16、拖拽后 174，展开按钮
+  // 已清零但卡片未揭示完。故展开前先把区块滚入视口触发揭示，展开后再等
+  // 卡数连续稳定（见函数尾），计数口径才归一。断言不动。
+  await block.scrollIntoViewIfNeeded().catch(() => undefined);
+  await page.waitForTimeout(300);
   for (let i = 0; i < 60; i++) {
     const expandBtns = block.getByRole('button', { name: /展开全部/ });
     const beforeCount = await expandBtns.count();
@@ -561,6 +567,24 @@ async function expandAllSubgroups(page: Page, block: Locator) {
   const remaining = await block.getByRole('button', { name: /展开全部/ }).count();
   if (remaining > 0) {
     throw new Error(`expandAllSubgroups: 展开 60 次后仍剩 ${remaining} 个「展开全部」按钮，计数口径未归一化`);
+  }
+  // 等渐进揭示补齐：区块滚入视口后卡数按帧增长，连续 3 次采样（间隔
+  // 400ms）不变才算揭示完成；增长中途的快照会少读（16 vs 真实 175）。
+  // 超时不抛错——后续计数断言仍按原口径判定，不掩盖真实失败。
+  let prevCount = -1;
+  let stableRounds = 0;
+  for (let i = 0; i < 50 && stableRounds < 3; i++) {
+    const curCount = await block.getByTestId('site-card').count();
+    if (curCount === prevCount) {
+      stableRounds++;
+    } else {
+      prevCount = curCount;
+      stableRounds = 0;
+      await block
+        .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }))
+        .catch(() => undefined);
+    }
+    await page.waitForTimeout(400);
   }
 }
 

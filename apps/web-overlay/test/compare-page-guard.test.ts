@@ -51,7 +51,7 @@ describe('对照页壳：懒加载 + searchParams 传参', () => {
   it('读 searchParams.siteIds 并校验 2–4 个，不合规不取数', () => {
     const code = stripComments(page)
     expect(code).toContain('useSearchParams')
-    expect(code).toContain("searchParams.get('siteIds')")
+    expect(code).toContain("searchParams.getAll('siteIds')")
     expect(code).toContain('validateCompareSiteIds')
     expect(code).toContain('Suspense')
   })
@@ -247,7 +247,8 @@ describe('U-7：对照页去门槛（匿名直达公开对比，无登录墙）'
 
   it('登录引导按 callbackUrl 回到这次对比（siteIds 原样带回），空态引导去目录勾选', () => {
     const code = stripComments(page)
-    expect(code).toContain("encodeURIComponent(`/compare?siteIds=${validated.siteIds.join(',')}`)")
+    // callback 走 buildCompareHref（含逗号标识重复参数无损往返），不再 join(',') 拼串
+    expect(code).toContain('encodeURIComponent(buildCompareHref(validated.siteIds))')
     expect(code).toContain('/auth/signin?callbackUrl=${callbackUrl}')
     expect(code).toContain('去目录勾选 2–4 个站点')
     expect(code).toContain('去收藏夹勾选 2–4 个站点')

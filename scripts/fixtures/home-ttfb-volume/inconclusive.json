@@ -1,0 +1,21 @@
+{
+  "hit1": {
+    "status": 200,
+    "bytes": 498326,
+    "chars": 498326,
+    "ttfbMs": 300,
+    "totalMs": 1200,
+    "xcache": "MISS"
+  },
+  "hit2": {
+    "fetchError": true
+  },
+  "hit3": {
+    "status": 200,
+    "bytes": 498326,
+    "chars": 498326,
+    "ttfbMs": 101,
+    "totalMs": 1066,
+    "xcache": "MISS"
+  }
+}

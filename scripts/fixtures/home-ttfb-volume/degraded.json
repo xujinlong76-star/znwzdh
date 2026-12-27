@@ -1,0 +1,29 @@
+{
+  "hit1": {
+    "status": 200,
+    "bytes": 529057,
+    "chars": 529057,
+    "ttfbMs": 27443,
+    "totalMs": 28251,
+    "xcache": "MISS",
+    "marker": "{\"degradedCatalog\":true} 导航数据暂时取不到"
+  },
+  "hit2": {
+    "status": 200,
+    "bytes": 529057,
+    "chars": 529057,
+    "ttfbMs": 2100,
+    "totalMs": 3100,
+    "xcache": "MISS",
+    "marker": "{\"degradedCatalog\":true} 导航数据暂时取不到"
+  },
+  "hit3": {
+    "status": 200,
+    "bytes": 529057,
+    "chars": 529057,
+    "ttfbMs": 2300,
+    "totalMs": 3300,
+    "xcache": "MISS",
+    "marker": "{\"degradedCatalog\":true} 导航数据暂时取不到"
+  }
+}

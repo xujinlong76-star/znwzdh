@@ -19,6 +19,7 @@ import {
   type ComparisonCell,
   type ComparisonItem,
 } from './compare'
+import { siteDetailPath } from './seo/site-url'
 
 const SHARE_PREFIX = 'v1.'
 /** 分享参数长度上限：4 个标识编码后远小于此，过长即视为损坏/滥用。 */
@@ -217,7 +218,7 @@ export function buildCompareShortlistMarkdown(
   )
 
   const header = items
-    .map((item) => `[${escapeMarkdownText(item.title)}](${origin}/site/${encodeURIComponent(item.siteId)})`)
+    .map((item) => `[${escapeMarkdownText(item.title)}](${origin}${siteDetailPath({ id: item.siteId })})`)
     .join(' | ')
   const rows: Array<[string, (item: ComparisonItem) => string]> = [
     ['官网', (item) => {

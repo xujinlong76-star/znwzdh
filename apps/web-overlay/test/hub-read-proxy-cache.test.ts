@@ -23,6 +23,11 @@ const server: Server = createServer((req, res) => {
     res.end(JSON.stringify({ error: "boom" }));
     return;
   }
+  if (url.pathname === "/api/sites/x") {
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "max-age=60" });
+    res.end(JSON.stringify({ site: "x" }));
+    return;
+  }
   if (url.pathname === "/api/sites") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "max-age=60", ETag: '"v' + version + '"' });
     res.end(JSON.stringify({ sites: [{ id: "s" + version }] }));
@@ -72,6 +77,24 @@ describe("proxyHubRead 缓存与有界等待", () => {
     const other = await proxyHubRead(req("?limit=6"), ["sites"]);
     expect(await other.json()).toEqual({ sites: [{ id: "s2" }] });
     expect(hits).toBe(2);
+  });
+
+  it("缓存键段边界无歧义：含 ? 的段不命中查询串缓存、走段校验 403", async () => {
+    const first = await proxyHubRead(
+      new Request("http://localhost:3000/api/sites/x?y=1"),
+      ["sites", "x"],
+    );
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ site: "x" });
+    // 段 'x?y=1' 无查询串：旧键与上条同为 sites/x?y=1 会误命中缓存；
+    // 新键不撞，必须回源并被段校验拒绝，不得供出上条载荷。
+    const forged = await proxyHubRead(
+      new Request("http://localhost:3000/api/sites/x%3Fy%3D1"),
+      ["sites", "x?y=1"],
+    );
+    expect(forged.status).toBe(403);
+    expect(forged.headers.get("x-hub-cache")).toBeNull();
+    expect(hits).toBe(1);
   });
 
   it("过期后上游黑洞：有界等待内供 stale，不等满上游超时", async () => {

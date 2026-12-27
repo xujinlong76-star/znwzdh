@@ -222,7 +222,9 @@ export function buildCompareShortlistMarkdown(
   const rows: Array<[string, (item: ComparisonItem) => string]> = [
     ['官网', (item) => {
       const url = safeHttpUrl(item.url)
-      return url ? `[${escapeMarkdownText(url)}](${url})` : '暂无（未核验）'
+      // 链接目标里的括号（维基类 URL）须百分号编码，否则 ](url) 被提前截断。
+      const target = url?.replace(/\(/g, '%28').replace(/\)/g, '%29')
+      return url && target ? `[${escapeMarkdownText(url)}](${target})` : '暂无（未核验）'
     }],
     ['计费方式', (item) => cellText(item.pricing)],
     ['价格（数值）', (item) => cellText(item.price)],

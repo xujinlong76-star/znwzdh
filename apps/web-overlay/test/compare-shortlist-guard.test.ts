@@ -12,7 +12,13 @@ import {
   encodeCompareShareParam,
   escapeMarkdownText,
 } from '../src/lib/compare-shortlist'
-import { normalizeComparisonItem, type ComparisonItem } from '../src/lib/compare'
+import {
+  buildCompareHref,
+  normalizeComparisonItem,
+  parseCompareSiteIdParams,
+  validateCompareSiteIds,
+  type ComparisonItem,
+} from '../src/lib/compare'
 
 function item(overrides: Record<string, unknown> = {}): ComparisonItem {
   const base = normalizeComparisonItem({
@@ -50,6 +56,20 @@ describe('分享链接编码往返', () => {
     expect(buildCompareShareHref(ids, 'https://www.58q8.com')).toBe(
       `https://www.58q8.com/compare?list=${encoded}`,
     )
+  })
+
+  it('含逗号标识端到端不串位：解码→页面校验→跳转链接→参数解析全程保真', () => {
+    const decoded = decodeCompareShareParam(encodeCompareShareParam(['a,b', 'c']))
+    expect(decoded.ok).toBe(true)
+    if (!decoded.ok) return
+    // 页面层校验不得 join(',') 再 split 把 'a,b' 拆成两站
+    expect(validateCompareSiteIds(decoded.siteIds)).toEqual({ ok: true, siteIds: ['a,b', 'c'] })
+    const href = buildCompareHref(decoded.siteIds)
+    expect(href).toBe('/compare?siteIds=a%2Cb&siteIds=c')
+    const params = new URLSearchParams(href.split('?')[1])
+    expect(parseCompareSiteIdParams(params.getAll('siteIds'))).toEqual(['a,b', 'c'])
+    // 旧单参数逗号切分兼容不变
+    expect(parseCompareSiteIdParams(['a,b,c'])).toEqual(['a', 'b', 'c'])
   })
 
   it('编码端拒绝少于 2 站与多于 4 站', () => {
@@ -123,6 +143,15 @@ describe('Markdown 候选清单', () => {
     })
     expect(md).not.toContain('](https://evil.example)')
     expect(md).toContain('Evil\\|\\]')
+  })
+
+  it('官网 URL 含括号时链接目标百分号编码，不被 ](url) 截断', () => {
+    const md = buildCompareShortlistMarkdown(
+      [item({ url: 'https://zh.wikipedia.org/wiki/X_(disambiguation)' }), item({ siteId: 'b', title: 'B' })],
+      { origin: 'https://www.58q8.com', exportedAt: 1766707200000 },
+    )
+    expect(md).toContain('](https://zh.wikipedia.org/wiki/X_%28disambiguation%29)')
+    expect(md).not.toContain('](https://zh.wikipedia.org/wiki/X_(disambiguation))')
   })
 
   it('非 http(s) 官网不做成链接；站数不在 2–4 拒绝生成', () => {

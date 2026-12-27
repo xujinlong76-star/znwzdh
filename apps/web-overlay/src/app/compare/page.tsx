@@ -23,7 +23,7 @@ import { useSearchParams } from 'next/navigation'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
-import { parseCompareSiteIds, validateCompareSiteIds, type CompareMode } from '@/lib/compare'
+import { buildCompareHref, parseCompareSiteIdParams, validateCompareSiteIds, type CompareMode } from '@/lib/compare'
 import { decodeCompareShareParam } from '@/lib/compare-shortlist'
 import { CompareTray } from '@/components/compare-tray'
 
@@ -63,7 +63,7 @@ function ComparePageBody() {
   const decodedShare = listParam !== null ? decodeCompareShareParam(listParam) : null
   const siteIds = decodedShare?.ok
     ? decodedShare.siteIds
-    : parseCompareSiteIds(searchParams.get('siteIds'))
+    : parseCompareSiteIdParams(searchParams.getAll('siteIds'))
   const validated =
     decodedShare && !decodedShare.ok
       ? { ok: false as const, error: decodedShare.error }
@@ -109,7 +109,7 @@ function ComparePageBody() {
     )
   }
 
-  const callbackUrl = encodeURIComponent(`/compare?siteIds=${validated.siteIds.join(',')}`)
+  const callbackUrl = encodeURIComponent(buildCompareHref(validated.siteIds))
 
   return (
     <Container as="main" id="main-content">
@@ -118,8 +118,8 @@ function ComparePageBody() {
 
         {shareWarnings.length > 0 ? (
           <div role="status" className="rounded-xl border border-border/70 bg-card p-4 space-y-1">
-            {shareWarnings.map((warning) => (
-              <p key={warning} className="text-xs leading-relaxed text-muted-foreground">
+            {shareWarnings.map((warning, index) => (
+              <p key={`${index}-${warning}`} className="text-xs leading-relaxed text-muted-foreground">
                 {warning}
               </p>
             ))}

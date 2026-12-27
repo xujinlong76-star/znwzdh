@@ -96,7 +96,7 @@ async function fetchCompareItems(
 ): Promise<{ items: ComparisonItem[]; mode: CompareMode }> {
   const token = getApiToken()
   const res = await fetch(
-    hubUrl('/api/compare?siteIds=' + siteIds.map(encodeURIComponent).join(',')),
+    hubUrl('/api/compare?siteIds=' + siteIds.map(encodeURIComponent).join('&siteIds=')),
     {
       headers: {
         Accept: 'application/json',
@@ -273,7 +273,7 @@ export function CompareView({
         setError(err instanceof CompareFetchError ? err.message : '网络出了问题，请检查连接后重试。')
       })
     return () => ctrl.abort()
-  }, [siteIds.join(','), reloadToken])
+  }, [JSON.stringify(siteIds), reloadToken])
 
   const siteTitles = useMemo(() => {
     const map: Record<string, string> = {}
@@ -330,8 +330,18 @@ export function CompareView({
 
   // 候选清单导出与分享：复制 Markdown / 下载 .md / 复制分享链接。
   // 成功与否都如实回显（剪贴板走 copyText 的真实结果，不假报已复制）。
-  const shortlistMarkdown = () =>
-    items ? buildCompareShortlistMarkdown(items, { origin: window.location.origin }) : null
+  // 接口只返回 1 站（所选一站已下线/未返回）时导出区禁用并说明，
+  // handler 再兜底捕获，绝不抛未捕获异常让用户无回显。
+  const shortlistReady = items !== null && items.length >= 2 && items.length <= 4
+  const shortlistMarkdown = () => {
+    if (!items) return null
+    try {
+      return buildCompareShortlistMarkdown(items, { origin: window.location.origin })
+    } catch (error) {
+      setShortlistMessage(error instanceof Error ? error.message : '候选清单生成失败，请重新勾选 2–4 个站点。')
+      return null
+    }
+  }
 
   const handleCopyShortlist = async () => {
     const markdown = shortlistMarkdown()
@@ -357,10 +367,16 @@ export function CompareView({
 
   const handleCopyShareLink = async () => {
     if (!items) return
-    const href = buildCompareShareHref(
-      items.map((item) => item.siteId),
-      window.location.origin,
-    )
+    let href: string
+    try {
+      href = buildCompareShareHref(
+        items.map((item) => item.siteId),
+        window.location.origin,
+      )
+    } catch (error) {
+      setShortlistMessage(error instanceof Error ? error.message : '分享链接生成失败，请重新勾选 2–4 个站点。')
+      return
+    }
     const result = await copyText(href)
     setShortlistMessage(result.ok ? '分享链接已复制，打开即可还原这次对比（不用登录）。' : `复制失败：${result.reason}。链接是 ${href}`)
   }
@@ -740,14 +756,19 @@ export function CompareView({
         <p className="text-xs leading-relaxed text-muted-foreground">
           复制或下载 Markdown 候选清单（含详情链接、真实字段与核验/巡检日期），或复制分享链接发给同事，打开即可还原这次对比，不用登录。
         </p>
+        {!shortlistReady ? (
+          <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+            当前只返回了 {items.length} 个站点（所选站点可能已下线），凑齐 2–4 个站点后才能导出候选清单与分享链接，请重新勾选。
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" className="min-h-11 text-xs" onClick={() => void handleCopyShortlist()}>
+          <Button size="sm" className="min-h-11 text-xs" disabled={!shortlistReady} onClick={() => void handleCopyShortlist()}>
             复制 Markdown 清单
           </Button>
-          <Button size="sm" variant="outline" className="min-h-11 text-xs" onClick={handleDownloadShortlist}>
+          <Button size="sm" variant="outline" className="min-h-11 text-xs" disabled={!shortlistReady} onClick={handleDownloadShortlist}>
             下载 .md
           </Button>
-          <Button size="sm" variant="outline" className="min-h-11 text-xs" onClick={() => void handleCopyShareLink()}>
+          <Button size="sm" variant="outline" className="min-h-11 text-xs" disabled={!shortlistReady} onClick={() => void handleCopyShareLink()}>
             复制分享链接
           </Button>
         </div>

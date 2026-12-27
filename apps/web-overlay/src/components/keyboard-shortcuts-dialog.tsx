@@ -23,7 +23,7 @@ interface KeyboardShortcutsDialogProps {
 }
 
 /**
- * 快捷键清单。Spotlight 那一条不写死平台键：macOS 是 ⌘K、Windows/Linux 是 Ctrl+K，
+ * 快捷键清单。Spotlight 那一条不写死平台键：macOS 是 ⌘⇧K、Windows/Linux 是 Ctrl+Shift+K，
  * 用户还可能把呼出键改成「仅 /」。文案由 spotlightHotkeyHint 与真实生效键同源生成，
  * 避免指南教一个按不出来的键。
  */
@@ -98,7 +98,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, onOpenTools }: Key
 
   const { density, setDensity } = useDensity()
 
-  // 指南里的呼出键必须与真正生效的一致：平台（⌘/Ctrl）与用户偏好（⌘K / 仅 /）都算数
+  // 指南里的呼出键必须与真正生效的一致：平台（⌘/Ctrl）与用户偏好（仅 Ctrl/⌘+Shift+K / 仅 / / 两者）都算数
   const spotlightMode = useSpotlightShortcutMode()
   const [modKey, setModKey] = useState<'⌘' | 'Ctrl'>('Ctrl')
   useEffect(() => {
@@ -138,24 +138,11 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, onOpenTools }: Key
       }
 
       /**
-       * 裸 / 聚焦顶栏搜索框（2026-11-21）。
-       *
-       * 为什么补：搜索框占位符、空态文案、快捷键指南都在承诺「按 / 快速搜索」，
-       * 但代码里 / 只出现在上面「Shift+/ 呼出帮助」那一支——裸 / 从来没被接管过。
-       * 文案与行为对不上，属于最伤信任的那类缺陷（用户按了没反应，只会以为站点卡）。
-       *
-       * 实现走 navhub:focus-search 事件而不是在这里摸 DOM：搜索框是
-       * dynamic({ ssr:false }) 挂载的，本组件拿不到它的 ref；该事件由
-       * SearchPalette 自己监听并 focus。
-       *
-       * 只在裸按（无 ctrl/meta/alt）时生效：Shift+/ 已被上面「?」分支吃掉，
-       * 不会与帮助面板冲突；带修饰键的组合照旧放行给浏览器（WCAG 2.1.4）。
+       * 裸 / 统一由 GlobalSpotlightGateway / SpotlightModal 通过
+       * spotlightModalHotkeyMatches(e, shortcutMode) 单源接管（2026-12-26 G2 同型收口）。
+       * 此处若再派发 navhub:focus-search，会与 Spotlight 双触发，并在用户选择「仅 Ctrl/⌘+Shift+K」
+       * 时仍劫持裸 /；顶栏搜索框聚焦由 Ctrl/⌘+K（topSearchHotkeyMatches）负责。
        */
-      if (e.key === '/' && bare) {
-        e.preventDefault()
-        window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { ai: false } }))
-        return
-      }
 
       // 按 Alt + 1 / 2 / 3 切换视图。裸 1/2/3 已让给数字直达（开站），
       // 这里只认 Alt 修饰；解析用 e.code 不用 e.key——Alt+1 在 macOS 上

@@ -9,7 +9,7 @@
  * - 原生 <form action="/search" method="GET">：无 JS 亦可提交检索；
  * - 快捷/零结果多引擎跳转统一复用 @/lib/zero-result-engines 的 buildZeroResultEngines；
  * - 本地品牌图标容器统一 rounded-none 直角 + 白底兜底（深色模式下深色透明标仍清晰可读）；
- * - 键盘友好：任务胶囊支持 role="tablist" + 左右/Home/End 漫游，支持 / 与 ⌘K 唤起全局搜索面板。
+ * - 键盘友好：任务胶囊支持 role="tablist" + 左右/Home/End 漫游，命令面板按钮与 Ctrl/⌘+Shift+K 或 / 同源（Ctrl/⌘+K 聚焦顶栏搜索框）。
  */
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
@@ -37,13 +37,18 @@ import {
 import { SiteFavicon } from '@/components/site-favicon'
 import {
   DEFAULT_TASK_CAPSULE_ID,
+  HOME_FEATURED_CAPSULE,
   HOME_FEATURED_HUB_LINKS,
-  HOME_TASK_CAPSULES,
-  getTaskCapsuleById,
+  HOME_TASK_CAPSULE_META,
+  HOME_TASK_SELECT_EVENT,
+  isKnownTaskCapsuleId,
+  type HomeTaskCapsule,
   type HomeTaskCapsuleIconKey,
-} from '@/lib/home-task-capsules'
+} from '@/lib/home-task-capsule-shell'
 import { buildZeroResultEngines } from '@/lib/zero-result-engines'
+import { getModifierKey } from '@/lib/platform'
 import { safeHref } from '@/lib/safe-url'
+import { spotlightHotkeyHint, useSpotlightShortcutMode } from '@/lib/user-preferences'
 import { cn } from '@/lib/utils'
 
 const TASK_ICON_MAP: Record<HomeTaskCapsuleIconKey, LucideIcon> = {
@@ -73,35 +78,72 @@ export interface HomeTaskCapsuleHubProps {
 
 export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubProps) {
   const [activeId, setActiveId] = useState<string>(DEFAULT_TASK_CAPSULE_ID)
+  const [loadedCapsules, setLoadedCapsules] = useState<readonly HomeTaskCapsule[] | null>(null)
   const [query, setQuery] = useState('')
+  const shortcutMode = useSpotlightShortcutMode()
+  // 首绘固定 'Ctrl' 避免与 SSR 文本冲突（与 OnboardingCard / KeyboardShortcutsDialog 同款写法），挂载后按平台校正
+  const [modKey, setModKey] = useState<'⌘' | 'Ctrl'>('Ctrl')
 
   useEffect(() => {
-    try {
-      const task = new URLSearchParams(window.location.search).get('task')
-      if (task) {
-        const resolved = getTaskCapsuleById(task)
-        setActiveId(resolved.id)
+    setModKey(getModifierKey())
+  }, [])
+  const spotlightKeyLabel = spotlightHotkeyHint(shortcutMode, modKey)
+
+  useEffect(() => {
+    if (activeId === DEFAULT_TASK_CAPSULE_ID || loadedCapsules !== null) return
+    let cancelled = false
+    void import('@/lib/home-task-capsules').then((mod) => {
+      if (!cancelled) setLoadedCapsules(mod.HOME_TASK_CAPSULES)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [activeId, loadedCapsules])
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      try {
+        const task = new URLSearchParams(window.location.search).get('task')
+        setActiveId(isKnownTaskCapsuleId(task))
+      } catch {
+        // 忽略异常查询参数
       }
-    } catch {
-      // 忽略异常查询参数
+    }
+    const onTaskSelect = (event: Event) => {
+      const detail = (event as CustomEvent<{ taskId?: string }>).detail
+      if (detail?.taskId) {
+        setActiveId(isKnownTaskCapsuleId(detail.taskId))
+        return
+      }
+      syncFromUrl()
+    }
+    syncFromUrl()
+    window.addEventListener('popstate', syncFromUrl)
+    window.addEventListener(HOME_TASK_SELECT_EVENT, onTaskSelect)
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl)
+      window.removeEventListener(HOME_TASK_SELECT_EVENT, onTaskSelect)
     }
   }, [])
 
-  const activeCapsule = useMemo(() => getTaskCapsuleById(activeId), [activeId])
+  const activeCapsule = useMemo(() => {
+    if (activeId === DEFAULT_TASK_CAPSULE_ID) return HOME_FEATURED_CAPSULE
+    return loadedCapsules?.find((capsule) => capsule.id === activeId) ?? HOME_FEATURED_CAPSULE
+  }, [activeId, loadedCapsules])
 
   const engineQuery = query.trim() || activeCapsule.searchQuery
   const quickEngines = useMemo(() => buildZeroResultEngines(engineQuery).slice(0, 5), [engineQuery])
 
   const handleSelectCapsule = (nextId: string) => {
-    const resolved = getTaskCapsuleById(nextId)
-    setActiveId(resolved.id)
+    const resolvedId = isKnownTaskCapsuleId(nextId)
+    setActiveId(resolvedId)
     if (typeof window !== 'undefined') {
       try {
         const url = new URL(window.location.href)
-        if (resolved.id === DEFAULT_TASK_CAPSULE_ID) {
+        if (resolvedId === DEFAULT_TASK_CAPSULE_ID) {
           url.searchParams.delete('task')
         } else {
-          url.searchParams.set('task', resolved.id)
+          url.searchParams.set('task', resolvedId)
         }
         window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
       } catch {
@@ -131,7 +173,7 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
 
   const openSpotlight = () => {
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('navhub:focus-search'))
+      window.dispatchEvent(new CustomEvent('open-spotlight'))
     }
   }
 
@@ -159,11 +201,13 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
             type="button"
             onClick={openSpotlight}
             data-testid="hero-spotlight-trigger"
+            title={`按 ${spotlightKeyLabel} 打开命令面板`}
+            aria-label={`打开命令面板（${spotlightKeyLabel}）`}
             className="hidden sm:inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border-strong bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span>命令面板</span>
             <kbd className="rounded-sm border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-              ⌘K
+              {spotlightKeyLabel}
             </kbd>
           </button>
         </div>
@@ -219,7 +263,7 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
               href={safeHref(engine.url)}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="inline-flex min-h-8 sm:min-h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-2.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 sm:min-h-7 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/50 px-2.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>{engine.name}</span>
               <ExternalLink className="h-2.5 w-2.5 text-muted-foreground" aria-hidden />
@@ -235,9 +279,9 @@ export function HomeTaskCapsuleHub({ totalCategories = 0 }: HomeTaskCapsuleHubPr
         onKeyDown={handleTabKeyDown}
         className="flex flex-wrap items-center gap-1.5 sm:gap-2 border-t border-border/60 pt-3"
       >
-        {HOME_TASK_CAPSULES.map((capsule) => {
+        {HOME_TASK_CAPSULE_META.map((capsule) => {
           const Icon = TASK_ICON_MAP[capsule.iconKey]
-          const isActive = capsule.id === activeCapsule.id
+          const isActive = capsule.id === activeId
           return (
             <button
               key={capsule.id}

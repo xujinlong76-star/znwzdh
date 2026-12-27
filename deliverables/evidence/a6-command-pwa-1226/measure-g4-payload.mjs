@@ -34,7 +34,7 @@ function loopbackBase(raw) {
     throw new Error(`--base 不是合法 URL: ${raw}`)
   }
   const host = url.hostname.toLowerCase()
-  if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) {
     throw new Error(`--base 只允许 loopback（127.0.0.1/localhost/::1），收到 host=${host}`)
   }
   if (url.protocol !== 'http:' || url.username || url.password || url.search || url.hash) {
@@ -44,7 +44,7 @@ function loopbackBase(raw) {
     throw new Error(`--base 不允许带路径，收到 pathname=${url.pathname}`)
   }
   const port = url.port ? `:${url.port}` : ''
-  return host === '::1' ? `http://[::1]${port}` : `http://${host}${port}`
+  return host === '[::1]' ? `http://[::1]${port}` : `http://${host}${port}`
 }
 
 const BASE = loopbackBase(argVal('base', 'http://127.0.0.1:13111'))

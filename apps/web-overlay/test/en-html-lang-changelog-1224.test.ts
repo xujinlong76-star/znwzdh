@@ -82,9 +82,15 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     // 新增 auth-alias 6e606f9a VERIFIED、#1691 代码 VERIFIED fb2d749c、
     // compare e36cbf01 NOT VERIFIED 修复中，共 +3 条进行中，
     // 均未合并未部署不得写已上线，计数改 43/0/43（R7 改写不删）。
-    expect(pending).toHaveLength(43)
+    // 2026-12-27 21:57 第二批部署上线（run 52115931118 · main 1ef2bcec，
+    // 公网回读 health sha 1ef2bcec、首页 981,336B 单 h1、/signin 308、
+    // /sites 333,901B）：上午合并 14 项改实已上线（#1717/#1699/#1691/
+    // #1720/#1718/#1700/#1735/#1736/#1738/#1740/#1741/#1751/#1754/#1737），
+    // 其中 9 条原进行中条目原地改实、新增 5 条已上线，auth-alias 等
+    // 未合并项仍进行中，计数改 34/0/34（R7 改写不删）。
+    expect(pending).toHaveLength(34)
     expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(0)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(43)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(34)
   })
 })
 

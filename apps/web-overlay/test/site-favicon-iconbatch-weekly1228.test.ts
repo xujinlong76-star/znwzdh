@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolveSiteIcon } from '../src/components/site-favicon'
 
@@ -64,9 +64,12 @@ describe('resolveSiteIcon（图标周检 2026-12-28 本地接线 5 站）', () =
     for (const { expected } of CASES) {
       const name = expected.replace('/brand-icons/', '')
       const file = `${dir}${name}`
-      expect(existsSync(file), name).toBe(true)
-      expect(statSync(file).size, name).toBeGreaterThan(32)
-      const head = readFileSync(file).subarray(0, 8)
+      // 单次读取同时验存在/大小/magic，避免 existsSync 后再读的
+      // TOCTOU 模式（CodeQL js/file-system-race）；缺文件时 readFileSync
+      // 直接抛错使本用例失败，断言强度不降。
+      const buf = readFileSync(file)
+      expect(buf.length, name).toBeGreaterThan(32)
+      const head = buf.subarray(0, 8)
       expect(
         [...head],
         `${name} PNG magic`

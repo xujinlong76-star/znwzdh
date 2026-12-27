@@ -97,14 +97,21 @@ export async function GET(request: Request) {
   if (categoryId) {
     try {
       let raw = (await loadNavigationCategoryById(categoryId))?.category ?? null
+      // 分片未命中回落整包时，整包可能已降级到构建期基线：degraded 必须
+      // 透传到缓存头——此前被丢弃，基线分类与实时分类同享 s-maxage=60
+      // 进共享缓存，上游恢复后仍被陈旧基线粘住（与整包档 no-store 口径对齐）。
+      let degraded = false
       if (!raw) {
         const whole = await loadNavigationCatalog()
+        degraded = whole.degraded
         raw = whole.data.navigationItems.find((c) => c.id === categoryId) ?? null
       }
       if (!raw) {
+        // 404 一律 no-store：降级基线里查不到不等于分类不存在，
+        // 不能把这次 404 缓存给上游恢复后的请求。
         return NextResponse.json(
           { error: '分类不存在' },
-          { status: 404, headers: JSON_HEADERS },
+          { status: 404, headers: { 'Cache-Control': 'no-store', ...JSON_HEADERS } },
         )
       }
       const processed = filterNavigationData(
@@ -117,14 +124,14 @@ export async function GET(request: Request) {
       if (!category) {
         return NextResponse.json(
           { error: '分类不存在' },
-          { status: 404, headers: JSON_HEADERS },
+          { status: 404, headers: { 'Cache-Control': 'no-store', ...JSON_HEADERS } },
         )
       }
       return NextResponse.json(
         { category },
         {
           headers: {
-            'Cache-Control': 's-maxage=60, stale-while-revalidate',
+            'Cache-Control': degraded ? 'no-store' : 's-maxage=60, stale-while-revalidate',
             ...JSON_HEADERS,
           },
         },
@@ -133,7 +140,7 @@ export async function GET(request: Request) {
       console.error('Error in navigation category API:', error)
       return NextResponse.json(
         { error: '获取分类数据失败' },
-        { status: 500, headers: JSON_HEADERS },
+        { status: 500, headers: { 'Cache-Control': 'no-store', ...JSON_HEADERS } },
       )
     }
   }

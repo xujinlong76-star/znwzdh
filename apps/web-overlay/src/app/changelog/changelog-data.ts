@@ -30,6 +30,13 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-28',
+    entries: [
+      { title: '更新日记 changelog 部署合流 PR #1727，已合并 main 未部署', status: '已合并未部署', evidence: 'PR #1727 · 77842418d14bd314084c783721e74c1385042a37 · 已合并 main 1926c86c · 未部署（生产 health sha 1ef2bcec）' },
+      { title: '390 任务胶囊 44px 触控与说明自然换行不截断', status: '进行中', evidence: 'W1278 · fix/dsh-capsule-mobile-touch-1228 @ acfa6f4c0911ccdecd5dd9162247fb74a910d8a1 · 已推未合并未部署' },
+    ],
+  },
+  {
     date: '2026-12-27',
     entries: [
       { title: '命令面板直达与 PWA 主页引导、llms.txt', status: '已上线', evidence: 'PR #1699 · d59660d5 · 已上线 2026-12-27 21:57 部署 run 52115931118 · main 1ef2bcec' },
@@ -74,7 +81,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
       { title: '同类推荐池收窄、slug 防抢占、简报缺期自愈、首页 RSC 瘦身四项复核通过待合并', status: '进行中', evidence: 'PR #1684/#1686/#1685/#1681 · 未合并未部署' },
       { title: '登录跳转、个人起始页、/sites 瘦身、研究入库闸门待合并', status: '进行中', evidence: 'PR #1678/#1670/#1680/#1667 · 未合并未部署' },
       { title: 'CSP 改 hash + 首页 15 秒微缓存真栈补证返修中', status: '进行中', evidence: 'feat/csp-hash-microcache-1226 · 未合并未部署' },
-      { title: '决策对比台、命令面板 PWA、今日简报岛、集成拆分补证返修中', status: '进行中', evidence: 'A4/A6/A5/int11 · 未合并未部署' },
+      { title: '决策对比台、命令面板 PWA、集成拆分补证返修中', status: '进行中', evidence: 'A4/A6/int11 · 未合并未部署' },
       { title: '千问/Gemini 站点数据多批审核通过，待去重抽检后入库', status: '进行中', evidence: 'expand 851-925 · 未入库未上线', scope: '内部' },
       { title: 'Product Hunt 12-26 16:01 上线，Maker 首评已发布', status: '已上线', evidence: 'producthunt.com/products/58q8 · comment 6198821', scope: '内部' },
       { title: 'TinyLaunch 免费发布已提交待人工复核', status: '进行中', evidence: 'tinylaunch.com/launch/44714-58q8', scope: '内部' },

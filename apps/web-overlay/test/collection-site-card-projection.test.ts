@@ -6,7 +6,7 @@
  * 变异证明：把 projectCollectionSiteCard 改回透传（如 return site /
  * {...site}）会红：
  *  - 结构断言：输出字段集合严格等于
- *    id/url/title/description/iconKey/collectionNote；
+ *    id/slug/url/title/description/iconKey/collectionNote；
  *  - 体积断言：50 条投影体积远小于完整对象序列化；
  *  - 源码断言：page 传 projectCollectionSiteCards(sites)、岛的
  *    state 与重试回填都走 CollectionSiteCard 投影，不再把
@@ -28,6 +28,7 @@ const read = (rel: string) => readFileSync(join(here, '..', rel), 'utf8')
 function makeSite(i: number): HubCollectionDetailSite {
   return {
     id: `site-${i}`,
+    slug: `site-slug-${i}`,
     url: `https://example-${i}.com`,
     title: `站点${i}`,
     titleEn: `Site ${i}`,
@@ -56,13 +57,14 @@ function makeSite(i: number): HubCollectionDetailSite {
 }
 
 describe('projectCollectionSiteCard', () => {
-  it('只保留卡片与筛选消费的 6 个字段', () => {
+  it('只保留卡片与筛选消费的 7 个字段（含 slug 规范内链）', () => {
     const out = projectCollectionSiteCard(makeSite(1))
     expect(Object.keys(out).sort()).toEqual(
-      ['collectionNote', 'description', 'iconKey', 'id', 'title', 'url'].sort(),
+      ['collectionNote', 'description', 'iconKey', 'id', 'slug', 'title', 'url'].sort(),
     )
     expect(out).toEqual({
       id: 'site-1',
+      slug: 'site-slug-1',
       url: 'https://example-1.com',
       title: '站点1',
       description: '站点1的简介，介绍核心功能与适用人群。',
@@ -81,6 +83,8 @@ describe('projectCollectionSiteCard', () => {
   it('page 与岛都走投影，不整包下发 HubCollectionDetailSite', () => {
     const page = read('src/app/collections/[slug]/page.tsx')
     expect(page).toContain('initialSites={projectCollectionSiteCards(sites)}')
+    // ItemList JSON-LD 同样须传 slug，否则结构化数据 URL 退回 uuid 形态
+    expect(page).toContain('slug: site.slug')
     const view = read('src/app/collections/[slug]/collection-detail-view.tsx')
     expect(view).toContain('initialSites?: CollectionSiteCard[]')
     expect(view).toContain('useState<CollectionSiteCard[]>(initialSites)')

@@ -109,6 +109,8 @@ const ID_ONLY_ALLOWLIST = new Set([
   'src/lib/seo/feed.ts',
   'src/lib/seo/json-ld.ts',
   'src/lib/seo/sitemap-entries.ts',
+  // slug 规范重定向目标构造（canonical 本身即 slug，非内链）
+  'src/lib/detail-gate.ts',
 ])
 
 function walk(dir: string, base: string, out: string[] = []): string[] {
@@ -134,13 +136,13 @@ describe('内链构造不绕过 siteDetailPath', () => {
     expect(offenders).toEqual([])
   })
 
-  it('src 内 /site/${ 构造只出现在 helper 与登记的 id-only 处', () => {
+  it('src 内 /site/${ 与拼接构造只出现在 helper 与登记的 id-only 处', () => {
     const srcDir = join(process.cwd(), 'apps/web-overlay/src')
     const offenders: string[] = []
     for (const rel of walk(srcDir, join(process.cwd(), 'apps/web-overlay'))) {
       if (ID_ONLY_ALLOWLIST.has(rel)) continue
       const text = readFileSync(join(process.cwd(), 'apps/web-overlay', rel), 'utf8')
-      if (text.includes('/site/${')) offenders.push(rel)
+      if (text.includes('/site/${') || text.includes('"/site/" +') || text.includes("'/site/' +")) offenders.push(rel)
     }
     expect(offenders).toEqual([])
   })

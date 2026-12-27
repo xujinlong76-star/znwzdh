@@ -31,6 +31,7 @@ describe('公开别名重定向', () => {
   it.each([
     ['/plugins', '/marketplace'],
     ['/login', '/auth/signin'],
+    ['/signin', '/auth/signin'],
     ['/diy', '/custom'],
     ['/categories', '/category'],
     // 单数/直觉别名配置层双保险（轮次51，与 proxy 运行时同口径）
@@ -63,6 +64,7 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/plugins', '/marketplace'],
     ['/plugins/some-slug', '/marketplace/some-slug'],
     ['/login', '/auth/signin'],
+    ['/signin', '/auth/signin'],
     ['/diy', '/custom'],
     ['/categories', '/category'],
     ['/categories/ai-tools', '/category/ai-tools'],

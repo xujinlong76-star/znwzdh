@@ -25,6 +25,7 @@ import { resolveCategoryAliasRef } from './seo/category-match'
 const EXACT_ALIASES: Record<string, string> = {
   '/plugins': '/marketplace',
   '/login': '/auth/signin',
+  '/signin': '/auth/signin',
   '/diy': '/custom',
   '/categories': '/category',
   '/register': '/auth/signup',

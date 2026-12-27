@@ -1,0 +1,3134 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-a5-ci-delta-1226[39m
+
+ [31m❯[39m apps/web/test/field-names.test.ts [2m([22m[2m7 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 687[2mms[22m[39m
+   [32m✓[39m 扫描器本身是对的（否则守卫只是空跑） [2m(4)[22m
+     [32m✓[39m 抓得住：只有 placeholder 的输入框[32m 9[2mms[22m[39m
+     [32m✓[39m 抓得住：没有名字的下拉与文本域[32m 2[2mms[22m[39m
+     [32m✓[39m 不误报：aria-label / aria-labelledby / aria-hidden[32m 3[2mms[22m[39m
+     [32m✓[39m 不误报：被 label 包着 / id 与 htmlFor 配对 / FormField 上下文[32m 2[2mms[22m[39m
+   [31m❯[39m 全仓库的表单控件都得有可访问名 [2m(3)[22m
+     [32m✓[39m 确实扫到了源码（不是扫了空目录）[32m 4[2mms[22m[39m
+     [33m[2m✓[22m[39m 规则确实被大量使用（防止有人删控件来「通过」测试）[33m 305[2mms[22m[39m
+[31m     [31m×[31m 0 处没有可访问名的控件[39m[33m 354[2mms[22m[39m
+ [31m❯[39m apps/web/test/fullscan-a8-visit-reporting.test.ts [2m([22m[2m11 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 1165[2mms[22m[39m
+   [32m✓[39m A8 访问历史：出站点击上报组件 [2m(1)[22m
+     [32m✓[39m SiteOutboundLink 同时写本机最近访问与服务端点击事件[32m 5[2mms[22m[39m
+   [32m✓[39m A8 访问历史：六个出站面接线 [2m(6)[22m
+     [32m✓[39m 站点目录网格（src/components/sites-directory-filterable-grid.tsx）的出站锚点经 SiteOutboundLink 上报[32m 3[2mms[22m[39m
+     [32m✓[39m 分类板（src/app/category/[slug]/category-board.tsx）的出站锚点经 SiteOutboundLink 上报[32m 1[2mms[22m[39m
+     [32m✓[39m 合集详情（src/app/collections/[slug]/collection-detail-view.tsx）的出站锚点经 SiteOutboundLink 上报[32m 1[2mms[22m[39m
+     [32m✓[39m 场景详情（src/app/scenes/[id]/page.tsx）的出站锚点经 SiteOutboundLink 上报[32m 1[2mms[22m[39m
+     [32m✓[39m 搜索结果（src/app/search/search-results.tsx）的出站锚点经 SiteOutboundLink 上报[32m 1[2mms[22m[39m
+     [32m✓[39m 站点详情主出站与替代链接上报（替代链接仅 targetSiteId 存在时报）[32m 1[2mms[22m[39m
+   [31m❯[39m A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级） [2m(4)[22m
+[31m     [31m×[31m 每个出站锚点与程序化出站要么 handler 级上报、要么在 snippet 白名单内[39m[33m 1140[2mms[22m[39m
+     [32m✓[39m SiteCard overlay 调用方逐个接线：标签板与导航卡都传上报 onClick[32m 2[2mms[22m[39m
+     [32m✓[39m 公开分享页出站走 SiteOutboundLink[32m 1[2mms[22m[39m
+     [32m✓[39m 第 36 轮 F-N5 点名面逐个接线[32m 4[2mms[22m[39m
+ [31m❯[39m apps/web/test/site-detail-404.test.ts [2m([22m[2m11 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 82[2mms[22m[39m
+   [31m❯[39m 站点详情页软 404 判定（/site/<无效 id> 必须真 404） [2m(7)[22m
+     [32m✓[39m page 是服务端组件：含 hubGetProbe 存在性探针（/api/sites/:id，带 60s 缓存）[32m 11[2mms[22m[39m
+     [32m✓[39m 只有 'miss'（中枢确认 404）才 notFound()，'failed' 降级渲染不误伤[32m 2[2mms[22m[39m
+     [32m✓[39m 判定落在 page 渲染体（方案铁律）；标题改由 page 级 generateMetadata 逐站产出[32m 2[2mms[22m[39m
+     [32m✓[39m 每站独立 title/description/canonical；取数失败只降级标题，不编造站点名[32m 1[2mms[22m[39m
+     [32m✓[39m layout 不再保有静态 metadata（页面级元信息才是唯一来源）[32m 1[2mms[22m[39m
+     [32m✓[39m 本路由不得有 loading.tsx——骨架屏边界会先流式刷 200，notFound 就改不了状态码（实测根因）[32m 1[2mms[22m[39m
+[31m     [31m×[31m 客户端岛承接交互，并由壳下发 id + 首屏 initialSite（SSR 直出 h1 与正文）[39m[32m 13[2mms[22m[39m
+   [31m❯[39m 站点详情页内链闭环（F2） [2m(4)[22m
+     [32m✓[39m 服务端壳取同分类站点并下发，不依赖客户端 useEffect[32m 1[2mms[22m[39m
+     [32m✓[39m 面包屑用服务端 Breadcrumbs（可见 DOM 与 BreadcrumbList 同源）[32m 1[2mms[22m[39m
+     [32m✓[39m 分类入口只链达标分类（低于分类门槛的页面是 404）[32m 2[2mms[22m[39m
+[31m     [31m×[31m 岛内把同分类站点渲染成站内 /site 链接，分类入口按 canLinkCategory 门控[39m[32m 43[2mms[22m[39m
+ [31m❯[39m apps/web/test/list-degrade.test.ts [2m([22m[2m19 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 122[2mms[22m[39m
+   [31m❯[39m /hot：榜单取不回来时要说出来 [2m(4)[22m
+[31m     [31m×[31m 页面壳把 HotView 挂上 SSR（壳不能空挂）[39m[32m 26[2mms[22m[39m
+     [32m✓[39m 把降级原因接回页面（两个榜单都要挂回调）[32m 1[2mms[22m[39m
+     [32m✓[39m 渲染统一提示条并提供重试[32m 1[2mms[22m[39m
+     [32m✓[39m 空状态区分「取不回来」与「暂无数据」[32m 0[2mms[22m[39m
+   [32m✓[39m /tags：标签云的「0 个标签」不能说成事实 [2m(5)[22m
+     [32m✓[39m 页面壳把 TagCloud 挂上 SSR（RSC 化后壳不能空挂）[32m 0[2mms[22m[39m
+     [32m✓[39m 非数组/坏行标签不进渲染（部署错位时降级而不是整页崩）[32m 0[2mms[22m[39m
+     [32m✓[39m 接上降级回调与重试[32m 0[2mms[22m[39m
+     [32m✓[39m 标题里的数量在降级时换成「取不回来」的说法[32m 0[2mms[22m[39m
+     [32m✓[39m 空状态不再用「没匹配」掩盖取数失败（搜索框为空时尤其荒唐）[32m 1[2mms[22m[39m
+   [32m✓[39m /collections：别把故障甩锅给站长 [2m(4)[22m
+     [32m✓[39m 页面壳把 CollectionBoard 挂上 SSR（RSC 化后壳不能空挂）[32m 0[2mms[22m[39m
+     [32m✓[39m 接上降级回调与重试[32m 0[2mms[22m[39m
+     [32m✓[39m 空状态区分「取不回来」与「暂无专题」[32m 0[2mms[22m[39m
+     [32m✓[39m 服务端没取到时岛自动重取（不逼用户点按钮）[32m 0[2mms[22m[39m
+   [32m✓[39m /tags/[slug]：降级横幅统一成可重试的提示条 [2m(4)[22m
+     [32m✓[39m 页面壳把 TagResultsBoard 挂上 SSR（RSC 化后壳不能空挂）[32m 0[2mms[22m[39m
+     [32m✓[39m 复用 HubDegradedNotice 并带重试[32m 0[2mms[22m[39m
+     [32m✓[39m 不再使用页面私有的 ⚠️ 横幅样式[32m 0[2mms[22m[39m
+     [32m✓[39m 请求回调带取消守卫，重试不会写入已卸载的组件[32m 0[2mms[22m[39m
+   [32m✓[39m /tags 标签云 SSR 真渲染（#641 移动端防挤压类名在首帧 HTML 里） [2m(2)[22m
+     [32m✓[39m 有服务端标签时 hero 统计徽章与 chip 直接进 SSR HTML，徽章不换行、chip 触高 ≥40px[32m 82[2mms[22m[39m
+     [32m✓[39m 懒挂载分区未挂载时占位带 8 格骨架屏（#641 懒加载骨架），真实内容不进首帧[32m 4[2mms[22m[39m
+ [31m❯[39m apps/web/test/video-sitemap-honesty.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 27[2mms[22m[39m
+   [31m❯[39m 视频 sitemap 诚实性 [2m(6)[22m
+     [32m✓[39m enrich 不覆写显式 indexable=false[32m 6[2mms[22m[39m
+     [32m✓[39m indexable=false 的视频不进 sitemap / RSS，audit 不计为可索引[32m 4[2mms[22m[39m
+     [32m✓[39m sitemap 不输出假 rating 与硬编码 family_friendly[32m 1[2mms[22m[39m
+     [32m✓[39m VideoObject 不硬编码 isFamilyFriendly[32m 2[2mms[22m[39m
+     [32m✓[39m 详情页 JSON-LD 不回退假域名[32m 1[2mms[22m[39m
+[31m     [31m×[31m route 无语义合并残留：origin 只认配置、空目录守卫在生成层[39m[32m 11[2mms[22m[39m
+ [31m❯[39m apps/api/test/copilot-grounding.test.ts [2m([22m[2m9 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 24[2mms[22m[39m
+   [32m✓[39m citationUrlKey：只回答「是不是同一个站内站点」 [2m(3)[22m
+     [32m✓[39m 忽略协议、hash 与路径尾部斜杠（模型常把 http 写回 https）[32m 4[2mms[22m[39m
+     [32m✓[39m query 保留：不同查询参数的页面不当作同一引用[32m 1[2mms[22m[39m
+     [32m✓[39m 伪协议 / 无效 URL / 协议相对 URL 一律不可引用[32m 1[2mms[22m[39m
+   [32m✓[39m groundCopilotReply：外链必须映射回本次候选集 [2m(5)[22m
+     [32m✓[39m 候选站点的链接原样保留，并生成去重后的引用[32m 1[2mms[22m[39m
+     [32m✓[39m 协议/斜杠变体也算命中，但返回库里的原始 URL（不把模型写的 URL 当来源）[32m 2[2mms[22m[39m
+     [32m✓[39m 编造的外链被降级成纯文本标题，不进 citations[32m 1[2mms[22m[39m
+     [32m✓[39m javascript: / 协议相对外链同样降级；站内相对路径保留给 UI[32m 1[2mms[22m[39m
+     [32m✓[39m 引用按回复中的首次出现顺序排列，不相干的候选不会混进来[32m 1[2mms[22m[39m
+   [31m❯[39m citationOfSite：只暴露引用所需字段 [2m(1)[22m
+[31m     [31m×[31m 把 null description 归一化，避免前端渲染出 undefined 文本[39m[32m 11[2mms[22m[39m
+ [31m❯[39m apps/web/test/brand-58q8-guard.test.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 7056[2mms[22m[39m
+   [31m❯[39m 品牌词统一 58q8 [2m(1)[22m
+[31m     [31m×[31m 运行时代码/OG/alt/邮件/扩展无旧品牌词残留[39m[33m 7054[2mms[22m[39m
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[navhub-boot] open-db 279ms
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[navhub-boot] open-db 279ms
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[navhub-boot] sites-vector 16ms
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[navhub-boot] sites-vector 14ms
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[navhub-boot] plugins-vector 4ms
+[navhub-boot] fts 8ms
+
+stderr | apps/api/test/copilot-stream.test.ts
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[navhub-boot] linucb 1ms
+
+[90mstdout[2m | apps/api/test/copilot-stream.test.ts
+[22m[39m[navhub-boot] refresh-llm 2ms
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[navhub-boot] plugins-vector 4ms
+[navhub-boot] fts 14ms
+
+stderr | apps/api/test/jobs-audit-atomicity.test.ts
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[navhub-boot] linucb 1ms
+
+[90mstdout[2m | apps/api/test/jobs-audit-atomicity.test.ts
+[22m[39m[navhub-boot] refresh-llm 1ms
+
+ [31m❯[39m apps/api/test/jobs-audit-atomicity.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 1402[2mms[22m[39m
+   [31m❯[39m Jobs auditStrict 失败回滚 [2m(5)[22m
+     [32m✓[39m enqueue：审计失败时不留下 pending job[32m 117[2mms[22m[39m
+[31m     [31m×[31m cancel：审计失败回滚状态，不触发 AbortSignal 或 SSE[39m[32m 110[2mms[22m[39m
+     [32m✓[39m retry：审计失败时 CAS 状态和 attempts 一并回滚[32m 6[2mms[22m[39m
+     [32m✓[39m retry：两个并发请求只有一个 CAS 成功、一个审计和一个事件[32m 15[2mms[22m[39m
+     [32m✓[39m prune：审计失败时删除操作回滚[32m 51[2mms[22m[39m
+ [31m❯[39m apps/api/test/copilot-stream.test.ts [2m([22m[2m20 tests[22m[2m | [22m[31m9 failed[39m[2m)[22m[33m 11795[2mms[22m[39m
+   [32m✓[39m stream:true 但模型不可用：不许开流，回与旧版一致的 JSON 降级体 [2m(1)[22m
+     [33m[2m✓[22m[39m 未配置密钥 ⇒ content-type 仍是 JSON、没有 data: 帧、degraded=unconfigured[33m 751[2mms[22m[39m
+   [31m❯[39m SSE 出口：逐段增量 + 权威终稿 [2m(11)[22m
+[31m     [31m×[31m 正文分块抵达，URL 被拆在两块里也能拼回候选；done 是改写后的终稿[39m[33m 1243[2mms[22m[39m
+[31m     [31m×[31m 真实 SSE 响应逐帧通过共享 schema：类型全在白名单，且恰好一个 done[39m[33m 1164[2mms[22m[39m
+     [32m✓[39m 额度用尽 ⇒ 即使 stream:true 也不开流：JSON 降级 + Retry-After + quota 明细[32m 11[2mms[22m[39m
+     [32m✓[39m 取消发生在准备阶段（检索未完成）⇒ copilot_cancel(stage=pre_llm)，零用量、零网关命中[32m 61[2mms[22m[39m
+     [32m✓[39m 候选池可用性：主模型未就绪但备用池有密钥 ⇒ 仍视为可跑（不再误报 unconfigured）[32m 1[2mms[22m[39m
+[31m     [31m×[31m 流式正文整段等于「用户已取消」⇒ done 标记 upstream_cancelled，并记取消事件[39m[33m 1191[2mms[22m[39m
+[31m     [31m×[31m 端点不给 usage ⇒ 记 0，不按字符数估算冒充真实成本[39m[33m 475[2mms[22m[39m
+[31m     [31m×[31m 思维链走独立 reasoning 事件，不混进正文；done 里给完整 reasoningContent[39m[33m 325[2mms[22m[39m
+[31m     [31m×[31m 开了流之后上游掐线：done 用同一份兜底正文，绝不把半截原文当完成[39m[33m 468[2mms[22m[39m
+[31m     [31m×[31m 流在飞时用户挂断：不产出终稿、不打备用池、不记失败用量，只记 copilot_cancel(stage=llm)[39m[33m 3014[2mms[22m[39m
+[31m     [31m×[31m 每次流式请求都带全库召回的候选，并显式要 usage[39m[32m 1[2mms[22m[39m
+   [31m❯[39m callLlmStream：取消即停、开流前可轮换、开流后不轮换 [2m(7)[22m
+     [32m✓[39m 取消：只试 1 个 provider、零用量行、抛「被取消」[32m 25[2mms[22m[39m
+[31m     [31m×[31m 对照：首个 delta 之前失败 ⇒ 允许轮换备用池，两跳各记一行（ok=0 再 ok=1）[39m[32m 8[2mms[22m[39m
+     [32m✓[39m 已经开流 ⇒ 不再轮换：一次请求、一行失败用量，错误原样抛出[32m 48[2mms[22m[39m
+     [32m✓[39m 只吐了 reasoning 也算已开流：不换模型拼接两段思考[32m 47[2mms[22m[39m
+     [32m✓[39m 第一跳失败后总预算已耗尽 ⇒ 第二跳一个请求都不发[32m 123[2mms[22m[39m
+     [33m[2m✓[22m[39m 单跳超时归 timeout，且不再尝试备用池[33m 818[2mms[22m[39m
+     [32m✓[39m 总预算已经耗尽 ⇒ 一个请求都不发（备用池是等待时间的乘法）[32m 1[2mms[22m[39m
+   [32m✓[39m 额度边界：到上限才拒，档位之间不串 [2m(1)[22m
+     [32m✓[39m anonymous 合池：used = limit-1 放行，used = limit 拒；有身份时不命中该档[32m 3[2mms[22m[39m
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 18 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/api/test/copilot-grounding.test.ts > citationOfSite：只暴露引用所需字段 > 把 null description 归一化，避免前端渲染出 undefined 文本
+AssertionError: expected { siteId: 's1', slug: null, …(3) } to deeply equal { siteId: 's1', title: '示例', …(2) }
+
+- Expected
++ Received
+
+  {
+    "description": null,
+    "siteId": "s1",
++   "slug": null,
+    "title": "示例",
+    "url": "https://example.com",
+  }
+
+ ❯ apps/api/test/copilot-grounding.test.ts:96:22
+     94|       description: null,
+     95|     } as never);
+     96|     expect(citation).toEqual({
+       |                      ^
+     97|       siteId: "s1",
+     98|       title: "示例",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 正文分块抵达，URL 被拆在两块里也能拼回候选；done 是改写后的终稿
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/api/test/copilot-stream.test.ts:311:28
+    309|
+    310|     expect(res.statusCode).toBe(200);
+    311|     expect(hub.state.hits).toBe(hitsBefore + 1);
+       |                            ^
+    312|     expect(res.headers["content-type"]).toContain("text/event-stream");
+    313|     // 首 token 之前先把注释头推出去：中间层（代理/nginx）不能把空闲连接掐掉
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 真实 SSE 响应逐帧通过共享 schema：类型全在白名单，且恰好一个 done
+AssertionError: expected [ 'done' ] to include 'reasoning'
+ ❯ apps/api/test/copilot-stream.test.ts:386:19
+    384|     expect(parsed.every((frame) => frame !== null)).toBe(true);
+    385|     const types = parsed.map((frame) => frame!.type) as string[];
+    386|     expect(types).toContain("reasoning");
+       |                   ^
+    387|     expect(types).toContain("delta");
+    388|     expect(types.filter((type) => type === "done")).toHaveLength(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 流式正文整段等于「用户已取消」⇒ done 标记 upstream_cancelled，并记取消事件
+AssertionError: expected { type: 'done', ok: true, …(6) } to match object { type: 'done', ok: false, …(1) }
+(9 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "code": "upstream_cancelled",
+-   "ok": false,
++   "ok": true,
+    "type": "done",
+  }
+
+ ❯ apps/api/test/copilot-stream.test.ts:509:18
+    507|
+    508|     const done = framesOf(res.body).at(-1);
+    509|     expect(done).toMatchObject({ type: "done", ok: false, code: "upstr…
+       |                  ^
+    510|     expect(String(done?.error)).toContain("上游模型中断");
+    511|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 端点不给 usage ⇒ 记 0，不按字符数估算冒充真实成本
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ apps/api/test/copilot-stream.test.ts:536:25
+    534|     const added = (await usageRows()).slice(before);
+    535|     expect(added).toHaveLength(1);
+    536|     expect(added[0].ok).toBe(1);
+       |                         ^
+    537|     expect(added[0].prompt_tokens).toBe(0);
+    538|     expect(added[0].completion_tokens).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 思维链走独立 reasoning 事件，不混进正文；done 里给完整 reasoningContent
+AssertionError: expected '' to be '先看候选里有没有 Markdown 工具，再决定推荐谁。' // Object.is equality
+
+- Expected
++ Received
+
+- 先看候选里有没有 Markdown 工具，再决定推荐谁。
+
+ ❯ apps/api/test/copilot-stream.test.ts:559:86
+    557|     });
+    558|     const frames = framesOf(res.body);
+    559|     expect(frames.filter((f) => f.type === "reasoning").map((f) => f.t…
+       |                                                                                      ^
+    560|     expect(frames.filter((f) => f.type === "delta").map((f) => f.text)…
+    561|     expect(frames.at(-1)?.reasoningContent).toBe("先看候选里有没有 Markdown 工具…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 开了流之后上游掐线：done 用同一份兜底正文，绝不把半截原文当完成
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ apps/api/test/copilot-stream.test.ts:581:52
+    579|     expect(res.headers["content-type"]).toContain("text/event-stream");
+    580|     const frames = framesOf(res.body);
+    581|     expect(frames.some((f) => f.type === "delta")).toBe(true);
+       |                                                    ^
+    582|     const done = frames.at(-1);
+    583|     expect(done?.type).toBe("done");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 流在飞时用户挂断：不产出终稿、不打备用池、不记失败用量，只记 copilot_cancel(stage=llm)
+Error: 网关开始推流 超时 3000ms，现场：{"hits":0,"firstChunkAt":0,"bodies":[]}
+ ❯ until apps/api/test/copilot-stream.test.ts:229:34
+    227|   for (;;) {
+    228|     if (await cond()) return Date.now();
+    229|     if (Date.now() >= end) throw new Error(label + " 超时 " + ms + "ms，现…
+       |                                  ^
+    230|     await sleep(15);
+    231|   }
+ ❯ apps/api/test/copilot-stream.test.ts:623:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > SSE 出口：逐段增量 + 权威终稿 > 每次流式请求都带全库召回的候选，并显式要 usage
+AssertionError: expected 0 to be greater than or equal to 5
+ ❯ apps/api/test/copilot-stream.test.ts:648:33
+    646|   it("每次流式请求都带全库召回的候选，并显式要 usage", async () => {
+    647|     const streamBodies = hub.state.bodies.filter((b) => b.includes('"s…
+    648|     expect(streamBodies.length).toBeGreaterThanOrEqual(5);
+       |                                 ^
+    649|     const last = streamBodies.at(-1) ?? "";
+    650|     expect(last).toContain("Obsidian 离线 Markdown 编辑器");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/18]⎯
+
+ FAIL  apps/api/test/copilot-stream.test.ts > callLlmStream：取消即停、开流前可轮换、开流后不轮换 > 对照：首个 delta 之前失败 ⇒ 允许轮换备用池，两跳各记一行（ok=0 再 ok=1）
+LlmError: 模型返回 HTTP 500
+ ❯ httpError packages/ai/src/llm/http.ts:376:10
+    374|   if (status === 401 || status === 403) return new LlmError("auth", "模…
+    375|   if (status === 429) return new LlmError("rate_limit", "模型限流（HTTP 429…
+    376|   return new LlmError("http", "模型返回 HTTP " + status, status, detail, r…
+       |          ^
+    377| }
+    378|
+ ❯ chatStream packages/ai/src/llm/stream.ts:213:15
+ ❯ callLlmStream apps/api/src/llm-usage.ts:681:24
+ ❯ apps/api/test/copilot-stream.test.ts:757:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/18]⎯
+
+ FAIL  apps/api/test/jobs-audit-atomicity.test.ts > Jobs auditStrict 失败回滚 > cancel：审计失败回滚状态，不触发 AbortSignal 或 SSE
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ apps/api/test/jobs-audit-atomicity.test.ts:129:26
+    127|       expect(await statusOf(id)).toBe("running");
+    128|       expect(inFlightRunsSnapshot().some((run) => run.jobId === id && …
+    129|       expect(eventCount).toBe(0);
+       |                          ^
+    130|
+    131|       const committed = await app.inject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/18]⎯
+
+ FAIL  apps/web/test/brand-58q8-guard.test.ts > 品牌词统一 58q8 > 运行时代码/OG/alt/邮件/扩展无旧品牌词残留
+AssertionError: expected [ …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "apps\\api\\src\\popularity-data.json:10231",
++   "apps\\web-overlay\\src\\navsphere\\content\\changelog.json:1",
++   "scripts\\links-workflows.test.ts:153",
++ ]
+
+ ❯ apps/web/test/brand-58q8-guard.test.ts:60:18
+     58|       });
+     59|     }
+     60|     expect(hits).toEqual([]);
+       |                  ^
+     61|   });
+     62| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/18]⎯
+
+ FAIL  apps/web/test/field-names.test.ts > 全仓库的表单控件都得有可访问名 > 0 处没有可访问名的控件
+AssertionError: 这些控件没有可访问名（placeholder 不算），请补 aria-label 或与 <label> 关联：
+src/app/changelog/page.tsx:386  <input>
+src/app/changelog/page.tsx:387  <input>
+src/app/changelog/page.tsx:388  <input>
+src/app/changelog/page.tsx:389  <input>: expected [ …(4) ] to have a length of +0 but got 4
+
+- Expected
++ Received
+
+- 0
++ 4
+
+ ❯ apps/web/test/field-names.test.ts:249:7
+    247|       problems,
+    248|       "这些控件没有可访问名（placeholder 不算），请补 aria-label 或与 <label> 关联：\n" + pr…
+    249|     ).toHaveLength(0);
+       |       ^
+    250|   });
+    251| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/18]⎯
+
+ FAIL  apps/web/test/fullscan-a8-visit-reporting.test.ts > A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级） > 每个出站锚点与程序化出站要么 handler 级上报、要么在 snippet 白名单内
+AssertionError: expected [ …(10) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "src/components/brief-island.tsx:504 <a href={safeHref(item.url)}>",
++   "src/components/brief-island.tsx:581 <a href={safeHref(w.playUrl)}>",
++   "src/components/brief-island.tsx:625 <a href={safeHref(item.url)}>",
++   "src/components/home-task-capsule-hub.tsx:217 <a href={safeHref(engine.url)}>",
++   "src/components/search/search-palette-presentation.tsx:1746 <a href={safeHref(engine.url)}>",
++   "src/components/search/search-palette-presentation.tsx:1981 <a href={safeHref(engine.url)}>",
++   "src/components/search/spotlight-presentation.tsx:693 <a href={safeHref(engine.url)}>",
++   "src/components/search/spotlight-presentation.tsx:903 <a href={safeHref(engine.url)}>",
++   "src/components/site-sub-links.tsx:543 <a href={safeHref(popup.link.urlTemplate)}>",
++   "src/components/task-intel-bar.tsx:281 <a href={safeHref(engine.url)}>",
++ ]
+
+ ❯ apps/web/test/fullscan-a8-visit-reporting.test.ts:358:24
+    356|       }
+    357|     }
+    358|     expect(violations).toEqual([]);
+       |                        ^
+    359|   });
+    360|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/18]⎯
+
+ FAIL  apps/web/test/list-degrade.test.ts > /hot：榜单取不回来时要说出来 > 页面壳把 HotView 挂上 SSR（壳不能空挂）
+AssertionError: expected 'import { Suspense } from \'react\'\ni…' to contain 'initialTrending={trending}'
+
+- Expected
++ Received
+
+- initialTrending={trending}
++ import { Suspense } from 'react'
++ import type { Metadata } from 'next'
++ import { cacheLife, cacheTag } from 'next/cache'
++ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
++ import { homeCacheLife } from '@/lib/server/home-cache-life'
++ import { Skeleton } from '@/components/ui/skeleton'
++ import { PageShell } from '@/components/page-shell'
++ import { Footer } from '@/components/footer'
++ import { Breadcrumbs } from '@/components/breadcrumbs'
++ import { JsonLd } from '@/components/json-ld'
++ import { configuredSiteOrigin } from '@/lib/seo/origin'
++ import { itemListLd } from '@/lib/seo/json-ld'
++ import { hubGetWithRetry } from '@/lib/server/hub'
++ import type { HubPluginItem } from '@/lib/navhub-api/plugins'
++ import type { HubSite } from '@/lib/navhub-api/types'
++ import type { PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
++ import { pageShareMetadata } from '@/lib/seo/metadata'
++ import { normalizeSearchQuery } from '@/lib/search-page'
++ import { parseDomain } from '@/lib/rank-mode'
++ import { hotMetaDescription } from '@/lib/seo/site-description'
++ import HotView from './hot-view'
++ import { projectHotSites } from '@/lib/hot-site-projection'
++
++ /**
++  * 榜单页（服务端取数 + 客户端岛）。
++  *
++  * 为什么服务端化：站点卡片的 `/site/{id}` 内链要进 SSR HTML；改版前整页
++  * useEffect 取数，爬虫首轮只看到骨架屏。取数顺带把 metadata 从 layout
++  * 收回 page（layout 只剩骨架，已删除）。
++  *
++  * revalidate=60：与中枢 /api/rank/* 的 maxAge 对齐；/hot 是爬虫面，
++  * 缓存让重复抓取不再每次打穿中枢排序查询。
++  */
++
++ /** 榜单条目数实算（use cache 60s，与页面 loadHot 同源同缓存）：数字只来自真实返回长度 */
++ async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: number } | null> {
++   'use cache'
++   cacheTag(HUB_CACHE_TAG)
++   const [trending, plugins] = await Promise.all([
++     hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 0, 3000, 0),
++     hubGetWithRetry<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 0, 3000, 0),
++   ])
++   // 失败结果短命（与首页 homeCacheLife 同口径）：null 被 30/60/600 缓存时
++   // 正文榜单已恢复、metadata 仍 noindex+兜底描述（2026-12-24 线上实测）。
++   const failed = !trending || !Array.isArray(trending.hits)
++   cacheLife(homeCacheLife(failed))
++   if (failed) return null
++   return {
++     siteEntries: trending.hits.length,
++     pluginEntries: plugins && Array.isArray(plugins.items) ? plugins.items.length : 0,
++   }
++ }
++
++ // 热榜页元信息：描述含实时站点数（取自 getHotCounts）。
++ export async function generateMetadata(): Promise<Metadata> {
++   const counts = await getHotCounts()
++   const description = counts
++     ? hotMetaDescription(counts)
++     : '按热度排序的热门站点与插件排行'
++   return {
++     title: '今日热榜',
++     description,
++     alternates: { canonical: '/hot' },
++     // 降级壳不收录（与 /brief、/scenes 同口径）：榜单取不到或两榜皆空时
++     // 页面只剩降级提示，仍可索引会把空壳喂给搜索引擎（soft 404）。
++     ...(!counts || counts.siteEntries + counts.pluginEntries === 0
++       ? { robots: { index: false, follow: true } }
++       : {}),
++     ...(await pageShareMetadata({
++       url: '/hot',
++       title: '今日热榜',
++       description,
++     })),
++   }
++ }
++
++ // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
++
++ type RankHit = { site: HubSite }
++
++ type HubPluginsResponse = { items: HubPluginItem[]; total: number }
++
++ /**
++  * 插件排行取数口径与市场首页三榜 + 默认排序完全一致（P2-10）：
++  * trending = 市场默认排序「7 天飙升榜」，popular / rating / fresh
++  * 与市场页同 endpoint、同 limit=5；失败各自降级为空数组，不拖垮站点榜。
++  */
++ const PLUGIN_RANK_LIMIT = 5
++
++ /**
++  * Cache Components 分档取数（试点）：
++  * - 榜单段（站点榜 + 插件四榜）：'use cache' 60s，与中枢 /api/rank/* maxAge 对齐；
++  * - 分类名段：'use cache' 3600s（低频变更，独立分档不被榜单刷新连带）；
++  * 两段都打 HUB_CACHE_TAG，写侧 revalidateTag 主动失效；内部 hubGet 传 0
++  * 不叠 fetch Data Cache，避免双轨不一致。失败各自降级为空数组（口径不变）。
++  */
++ /** 榜单段原始取数（不缓存）：每路 3s 超时、失败重试一次（单路最坏 6s）。
++  * 2026-12-12 手机端实测骨架 >10s：原 10s 超时 + 重试 + catch 整组重取，
++  * 最坏约 40s。榜单是可降级面，有界失败进降级态比无限骨架好。 */
++ async function fetchHotRanks() {
++   const [trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes] =
++     await Promise.all([
++       hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0, 3000, 0),
++       hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/new?limit=30', 0, 3000, 0),
++       hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
++       hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
++       hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
++       hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
++     ])
++   return { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes }
++ }
++
++ async function loadHotRanksCached() {
++   'use cache'
++   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
++   cacheTag(HUB_CACHE_TAG)
++   const ranks = await fetchHotRanks()
++   // 首开可用（58q8 ①）：核心榜（trending）失败时抛错——Next 不缓存抛错的
++   // 'use cache' 结果，降级榜不会被缓存 60s 钉住首访用户；外层 catch 后
++   // 不缓存直取再试。插件榜单路失败仍按旧口径降级为空组（不拖垮站点榜）。
++   if (!ranks.trendingRes) throw new Error('hot-ranks-unavailable')
++   return ranks
++ }
++
++ async function loadHotRanks() {
++   try {
++     return await loadHotRanksCached()
++   } catch {
++     // 核心榜失败不再整组重取（那会把骨架再拖一轮最坏 6s+）：直接降级空组，
++     // HotView 已有降级提示 + 重试按钮承接；抛错结果不进 'use cache'，
++     // 下一次请求仍会重新取数自愈。
++     return {
++       trendingRes: null,
++       freshRes: null,
++       pluginTrendingRes: null,
++       pluginPopularRes: null,
++       pluginRatingRes: null,
++       pluginFreshRes: null,
++     }
++   }
++ }
++
++ async function loadCategoryNames() {
++   'use cache'
++   cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
++   cacheTag(HUB_CACHE_TAG)
++   // 2026-11-21：取分类表用于卡片标签清洗——/hot 的站点卡此前直接渲染
++   // site.tags 原始值，于是 # ai-编程 / # 对话ai / # ai赋能 这类分类 slug
++   // 和大小写失范标签直接漏到界面。清洗需要"分类名集合"做重复判定。
++   const categoriesRes = await hubGetWithRetry<
++     Array<{ title?: string; name?: string; subcategories?: Array<{ title?: string; name?: string }> }>
++   >('/api/categories', 0)
++   return categoriesRes
++ }
++
++ /** 两个榜单共用一次服务端取数；失败各自降级为空数组 */
++ async function loadHot() {
++   const [
++     { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes },
++     categoriesRes,
++   ] = await Promise.all([loadHotRanks(), loadCategoryNames()])
++   /**
++    * 收集全部分类名（一级 + 二级）供卡片标签清洗使用。
++    *
++    * /api/categories 返回的是树：一级带 subcategories。这里展开成扁平集合，
++    * 供 tag-hygiene 的 isPollutedTag 判断「这个标签是否只是分类名的复读」。
++    * 取不到（中枢降级）时返回空集——清洗退化为只做 slug/大小写规范化，
++    * 不会因为拿不到分类表而让标签全部消失。
++    */
++   const categoryNames: string[] = []
++   for (const c of categoriesRes ?? []) {
++     const top = String(c?.title ?? c?.name ?? '').trim()
++     if (top) categoryNames.push(top)
++     for (const sub of c?.subcategories ?? []) {
++       const s2 = String(sub?.title ?? sub?.name ?? '').trim()
++       if (s2) categoryNames.push(s2)
++     }
++   }
++
++   const pick = (res: { hits: RankHit[] } | null): HubSite[] =>
++     (res?.hits ?? []).map((h) => h.site).filter((s): s is HubSite => Boolean(s))
++   const pickPlugins = (res: HubPluginsResponse | null): HubPluginItem[] => res?.items ?? []
++   return {
++     trending: pick(trendingRes),
++     fresh: pick(freshRes),
++     // 上次热度重算时刻：无事件行时 null，前端不显示、不编造
++     recomputedAt: trendingRes?.recomputedAt ?? null,
++     degraded: trendingRes === null || freshRes === null,
++     pluginRankings: {
++       trending: pickPlugins(pluginTrendingRes),
++       popular: pickPlugins(pluginPopularRes),
++       rating: pickPlugins(pluginRatingRes),
++       fresh: pickPlugins(pluginFreshRes),
++     } satisfies PluginRankGroups,
++     categoryNames,
++     pluginDegraded:
++       pluginTrendingRes === null ||
++       pluginPopularRes === null ||
++       pluginRatingRes === null ||
++       pluginFreshRes === null,
++   }
++ }
++
++ /**
++  * 热榜服务端页：读 ?tab=/?fq=/?domain= 作首帧初值，loadHot 取榜。
++  *
++  * 数据来源：服务端 loadHot（趋势/新站/插件排行）。
++  */
++ export default function HotPage({
++   searchParams,
++ }: {
++   searchParams: Promise<Record<string, string | string[] | undefined>>
++ }) {
++   return (
++     <>
++       <PageShell as="main" id="main-content" width="list">
++         <Breadcrumbs
++           items={[
++             { label: '首页', path: '/' },
++             { label: '热榜', path: '/hot' },
++           ]}
++         />
++         <Suspense fallback={<HotBodySkeleton />}>
++           <HotBody searchParams={searchParams} />
++         </Suspense>
++       </PageShell>
++       <Footer />
++     </>
++   )
++ }
++
++ function HotBodySkeleton() {
++   return (
++     <div role="status" aria-label="正在加载热榜" className="space-y-4">
++       <p className="text-sm text-muted-foreground">正在加载热榜…</p>
++       <Skeleton className="h-10 rounded-xl" />
++       <div className="grid gap-4 sm:grid-cols-2">
++         <Skeleton className="h-56 rounded-xl" />
++         <Skeleton className="h-56 rounded-xl" />
++       </div>
++     </div>
++   )
++ }
++
++ async function HotBody({
++   searchParams,
++ }: {
++   searchParams: Promise<Record<string, string | string[] | undefined>>
++ }) {
++   const sp = await searchParams
++   // U-239 + U-240：深链首帧初值——?tab= 决定首帧页签、?fq= 决定首帧筛选词，
++   // 服务端直出，不再等挂载 effect 才恢复（消掉深链先 trending/全量再闪切）。
++   // 非法 tab 回落 trending；fq 走 normalizeSearchQuery 口径（截断 256）。
++   // canonical 仍固定 /hot，?fq=/?tab= 变体由 canonical 收敛，无需新增 robots 规则。
++   const tabParam = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab
++   const initialTab = tabParam === 'new' ? 'new' : tabParam === 'plugins' ? 'plugins' : 'trending'
++   const initialFilterQuery = normalizeSearchQuery(sp.fq)
++   // 2026-11-21：?domain= 领域分榜的首帧值（非法值由 parseDomain 归一到 all）
++   const domainParam = Array.isArray(sp.domain) ? sp.domain[0] : sp.domain
++   const initialDomain = parseDomain(domainParam)
++   const { trending, fresh, recomputedAt, degraded, pluginRankings, pluginDegraded, categoryNames } =
++     await loadHot()
++   // ItemList 只列默认视图可见集（trending 且无 fq/domain 筛选）：canonical
++   // 收敛的变体视图不输出，避免结构化数据与可见列表不一致。origin 只认
++   // 配置口径（NAVHUB_SITE_URL，生产为 www），缺失/空榜不输出空清单；
++   // 不读请求头取 origin——那会把静态路由拖成动态渲染。
++   const origin = configuredSiteOrigin()
++   const isDefaultView =
++     initialTab === 'trending' && !initialFilterQuery && initialDomain === 'all'
++   return (
++     <>
++       {origin && isDefaultView && trending.length > 0 ? (
++         <JsonLd
++           data={itemListLd(
++             origin,
++             trending.map((s) => ({ id: s.id, title: s.title })),
++             '今日热榜',
++           )}
++         />
++       ) : null}
++       <HotView
++         initialTrending={projectHotSites(trending)}
++         initialFresh={projectHotSites(fresh)}
++         recomputedAt={recomputedAt}
++         degraded={degraded}
++         initialPluginRankings={pluginRankings}
++         pluginDegraded={pluginDegraded}
++         initialTab={initialTab}
++         initialFilterQuery={initialFilterQuery}
++         initialDomain={initialDomain}
++         categoryNames={categoryNames}
++       />
++     </>
++   )
++ }
++
+
+ ❯ apps/web/test/list-degrade.test.ts:55:21
+     53|   it("页面壳把 HotView 挂上 SSR（壳不能空挂）", () => {
+     54|     expect(hotPage).toContain("<HotView");
+     55|     expect(hotPage).toContain("initialTrending={trending}");
+       |                     ^
+     56|     expect(hotPage).toContain("initialFresh={fresh}");
+     57|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/18]⎯
+
+ FAIL  apps/web/test/site-detail-404.test.ts > 站点详情页软 404 判定（/site/<无效 id> 必须真 404） > 客户端岛承接交互，并由壳下发 id + 首屏 initialSite（SSR 直出 h1 与正文）
+AssertionError: expected 'import type { Metadata } from \'next\…' to match /<SiteDetailView\s+key=\{safeId\}\s+id…/
+
+- Expected:
+/<SiteDetailView\s+key=\{safeId\}\s+id=\{safeId\}\s+initialSite=\{site\}/
+
++ Received:
+"import type { Metadata } from 'next'
+import { notFound, permanentRedirect } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
+import { cacheLife, cacheTag } from 'next/cache'
+import { hubGetProbe } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { hubGet, hubGetWithRetry } from '@/lib/server/hub'
+import { safeDecodeParam } from '@/lib/server/route-params'
+import { SiteDetailView } from '@/components/site-detail-view'
+import { loadSiteDecision } from '@/lib/server/site-decision'
+import { loadSiteRelations } from '@/lib/server/site-relations'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { siteDetailWebPageLd, subLinksItemListLd, type Crumb } from '@/lib/seo/json-ld'
+import {
+  directSubLinks,
+  resolveSubLinkTemplate,
+  sortSubLinks,
+  SUB_LINK_TEMPLATE_TITLES,
+} from '@/lib/site-sub-links'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { JsonLd } from '@/components/json-ld'
+import { loadNowMs, pageShareMetadata } from '@/lib/seo/metadata'
+import { ogImageUrl } from '@/lib/seo/og-text'
+import { siteMetaDescription } from '@/lib/seo/site-description'
+import { brokenSiteNotice } from '@/lib/dead-link'
+import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
+import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import { categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
+import type { HubSite } from '@/lib/navhub-api/types';
+import {
+  categoryDisplayName,
+  loadActiveCategoryCounts,
+  loadCategories,
+  loadCategorySites,
+  mergeRelatedCandidates,
+  type HubCategory,
+} from '@/lib/server/categories'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
+import { siteDetailKey, siteDetailPath } from '@/lib/seo/site-url'
+
+/**
+ * 站点详情页服务端壳：存在性判定 + 首屏数据 + 页面级元信息。
+ *
+ * 软 404（2026-10-21）：只有 hubGetProbe 返回 'miss'（中枢 API 确认 404）
+ * 才 notFound()；'failed'（网络/中枢抖动）必须降级正常渲染，绝不把上游
+ * 故障误判成 404。判定留在 page 渲染体——layout 级 notFound 实测会被回退
+ * 成 200（见 docs/seo 7.7 的生产实测）。
+ *
+ * 实测铁律：**本路由不能有 loading.tsx**。有骨架屏边界时 Next 会先流式
+ * 刷出 HTTP 200 壳，之后 notFound() 再抛也改不了状态码。岛内自带骨架屏
+ * （SiteDetailView 的 loading 态），加载体验不受影响。
+ *
+ * SEO（2026-10-21 补）：此前标题/描述由 layout 静态给出，1013 个详情页
+ * 共享「站点详情」；正文也因为客户端取数不进 SSR HTML，`<h1>` 为 0。
+ * 现在 page 产出每站独立 title/description/canonical，并把首屏站点数据
+ * 下发给岛——h1 与正文直出，同时首屏少一次客户端往返。
+ */
+
+/**
+ * ISR（2026-10-22）：详情页此前每个请求都要重新渲染，并重复向中枢取
+ * 「详情 + 同分类 + 分类表 + 计数」四路数据。页面与 fetch 同为 60s，
+ * 让 HTML 也进增量缓存：首请求生成，后续 60s 内直接命中，重复抓取
+ * 不再打穿中枢。notFound() 的 404 同样随缓存过期，站点删除后最多
+ * 多存活一个窗口，与下方软 404 判定口径一致。
+ *
+ * 本路由不能加 loading.tsx（见头部说明）——ISR 也不例外：骨架屏边界
+ * 会让 404 变成流式 200。
+ */
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
+
+/**
+ * Next 16 的硬性前提：动态段只有在存在 `generateStaticParams`（哪怕返回
+ * 空数组）或 `dynamic = 'force-static'` 时，运行时生成的结果才会进 ISR。
+ * 只写 `revalidate` 实测仍是逐请求渲染（Cache-Control: no-store）。
+ *
+ * 空数组 = 构建期不预生成任何详情页，首个请求按需生成并缓存；站点数量
+ * 千级且持续增删，全量列举既拖慢构建又会把新站漏成动态页。
+ */
+export async function generateStaticParams() {
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  const sites = await hubGet<Array<{ id: string; slug?: string | null }>>('/api/sites?status=active&limit=1', 3600)
+  const first = sites?.find((s) => s?.id)
+  return [{ id: first ? siteDetailKey(first) : '__cc-prerender__' }]
+}
+
+const RELATED_LIMIT = 6
+
+/**
+ * 取单个站点详情（60s 缓存），附带安全解码后的 id。
+ *
+ * @param id 路由 id
+ * @returns 安全 id 与中枢探测结果（ok/miss/failed）
+ */
+async function loadSite(id: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const safeId = safeDecodeParam(id)
+  if (!safeId) return { safeId, probe: { status: 'failed' as const } }
+  // revalidate 必须 >0：与 loadPluginDetailCached 同款——'use cache' 内探针 fetch
+  // 不进 Data Cache 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存
+  // （线上抽查 no-store）。60s 与外层 cacheLife 一致。
+  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
+  // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
+  // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
+  // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
+  // 和「缺 NAVHUB_SITE_URL 时读 headers()」是同一个失败形态，比坏快照更糟
+  // （降级壳至少是 200，且带 noindex，见 generateMetadata 的 failed 分支）。
+  return { safeId, probe }
+}
+
+/** 「同分类」区块的取数来源：本分类 → 父分类子树 → 全站兜底 */
+export type RelatedScope = 'similar' | 'category' | 'parent' | 'more'
+
+/**
+ * 同分类 / 同类目 / 兜底站点与分类入口（服务端取数，进 SSR HTML）。
+ *
+ * 为什么只信 `counts`：分类页对 < 门槛的分类直接 404，详情页若按 API 返回的
+ * 站点数链接，薄分类会变成一条站内死链。counts 取数失败（null）时宁可不链，也不赌。
+ * 计数走 `descendantSiteCounts`：站点归属的类目在新树里是叶子（自身计数就够），
+ * 但存量数据里还有一批直接挂在一级根上的站点，原始计数读它们是 0，
+ * 分类页（按子树展开取站点）却明显可达——口径不一致会让详情页少一条内链。
+ *
+ * 三级兜底（2026-10-23）：分类只有当前站点 1 条时，同分类区块会整体消失，
+ * HTML 里一条 `/site/` 内链都不剩（seo-audit 的「站点详情缺少相关 /site/ 内链」
+ * 命中的正是这 9 个页）。父分类子树能覆盖其中 7 个；剩下 2 个（父分类也只有
+ * 自己）退回全站清单，保证任何详情页都有可爬的下一层。兜底只补内链，
+ * 「浏览全部」入口仍按分类门槛门控——薄分类页是 404。
+ */
+/**
+ * 基于共享标签发现相似站点（优选相关性最高的站点推荐）。
+ */
+async function loadSimilarSitesByTags(siteId: string): Promise<HubSite[]> {
+  const sites = await hubGet<HubSite[]>(`/api/sites/${encodeURIComponent(siteId)}/similar?limit=${RELATED_LIMIT}`, 300)
+  if (!Array.isArray(sites)) return []
+  return sites.filter((s): s is HubSite => s !== null && s.id !== siteId && s.status === 'active')
+}
+
+// 取同分类相关站点：排除自身与非活跃站，截断到 RELATED_LIMIT。
+async function loadRelatedFromCategory(categoryId: string, excludeId: string): Promise<HubSite[]> {
+  const res = await loadCategorySites(categoryId, RELATED_LIMIT + 1, 0, 300)
+  // search 结果保持中枢相关度排序；只做自站/非活跃过滤与截断
+  return (res?.hits ?? [])
+    .map((h) => h.site)
+    .filter((s): s is HubSite => s !== null && s.id !== excludeId && s.status === 'active')
+    .slice(0, RELATED_LIMIT)
+}
+
+/**
+ * 全站兜底清单。用 /api/sites（不是 search）：没有查询词时 search 的相关度
+ * 排序没有意义，而 /api/sites 的 sort/weight 顺序稳定，同一份快照可缓存。
+ */
+async function loadFallbackSites(excludeId: string): Promise<HubSite[]> {
+  const sites = await hubGet<HubSite[]>(`/api/sites?status=active&limit=${RELATED_LIMIT + 4}`, 300)
+  if (!Array.isArray(sites)) return []
+  return sites
+    .filter((s) => s !== null && s.id !== excludeId && s.status === 'active')
+    .slice(0, RELATED_LIMIT)
+}
+
+/**
+ * 加载站点详情上下文：相关站点、分类、分类计数与相关范围。
+ *
+ * @param site 当前站点
+ * @returns 相关站点列表、分类信息与相关范围标签
+ */
+async function loadSiteContext(site: HubSite) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+  const categoryId = (site.categoryId ?? '').trim()
+  const empty = {
+    related: [] as HubSite[],
+    category: null,
+    canLinkCategory: false,
+    categoryCount: 0,
+    relatedScope: 'more' as RelatedScope,
+    relatedLabel: null as string | null,
+    relatedCategory: null as { slug: string; title: string; count: number } | null,
+  }
+  if (!categoryId) {
+    // 未分类站点没有分类可展开，直接走全站兜底，否则这里会是内链死胡同
+    return { ...empty, related: await loadFallbackSites(site.id) }
+  }
+
+  const [similarSites, res, categories, rawCounts] = await Promise.all([
+    loadSimilarSitesByTags(site.id),
+    loadCategorySites(categoryId, RELATED_LIMIT + 1, 0, 300),
+    loadCategories(3600),
+    loadActiveCategoryCounts(60),
+  ])
+  const counts = descendantSiteCounts(categories ?? [], rawCounts)
+  // 隐藏类目（未分类）没有公开详情页：站点详情不能链过去，否则就是一条 404 内链
+  const category =
+    categories?.find(
+      (c) => c.id === categoryId && c.enabled !== false && !isHiddenCategory(c),
+    ) ?? null
+  const categoryCount = counts?.get(categoryId) ?? 0
+  const canLinkCategory = Boolean(category) && counts !== null && categoryCount >= MIN_SITES_FOR_CATEGORY_INDEX
+  const defaultCategoryLabel = category && categories ? categoryDisplayName(category, categories) : null
+  let relatedCategory = canLinkCategory && category && defaultCategoryLabel
+    ? { slug: categoryUrlKey(category), title: defaultCategoryLabel, count: categoryCount }
+    : null
+
+  let finalRelated: HubSite[] = []
+  let relatedScope: RelatedScope = 'category'
+  let relatedLabel: string | null = defaultCategoryLabel
+
+  // 同分类优先排满，共享标签相似只补位（2026-12-12 手机端复测：标签多为
+  // 「AI」宽标签，整表优先会把视频工具混进对话助手的同类推荐）。
+  const fromCat = (res?.hits ?? [])
+    .map((h) => h.site)
+    .filter((s): s is HubSite => s !== null && s.id !== site.id && s.status === 'active')
+  finalRelated = mergeRelatedCandidates(site.id, fromCat, similarSites, RELATED_LIMIT)
+  if (fromCat.length > 0) {
+    relatedScope = 'category'
+    relatedLabel = defaultCategoryLabel
+  } else if (finalRelated.length > 0) {
+    relatedScope = 'similar'
+    relatedLabel = '基于主题标签'
+  }
+
+  if (finalRelated.length === 0 && category?.parentId && categories) {
+    const parent =
+      categories.find((c) => c.id === category.parentId && c.enabled !== false && !isHiddenCategory(c)) ?? null
+    if (parent) {
+      finalRelated = await loadRelatedFromCategory(parent.id, site.id)
+      relatedScope = 'parent'
+      relatedLabel = categoryDisplayName(parent, categories)
+      const parentCount = counts?.get(parent.id) ?? 0
+      relatedCategory =
+        counts !== null && parentCount >= MIN_SITES_FOR_CATEGORY_INDEX
+          ? { slug: categoryUrlKey(parent), title: relatedLabel, count: parentCount }
+          : null
+    }
+  }
+
+  if (finalRelated.length === 0) {
+    finalRelated = await loadFallbackSites(site.id)
+    relatedScope = 'more'
+    relatedLabel = null
+    relatedCategory = null
+  }
+
+  return {
+    related: finalRelated,
+    category:
+      category && categories
+        ? { id: category.id, slug: categoryUrlKey(category), title: categoryDisplayName(category, categories) }
+        : null,
+    canLinkCategory,
+    categoryCount,
+    relatedScope,
+    relatedLabel,
+    relatedCategory,
+  }
+}
+
+/**
+ * 标题后缀用的分类名（纯函数：分类表由调用方并发取好，不再串行等第二个 RTT）。
+ *
+ * 取不到（无分类 / 分类被停用 / 分类表降级）一律返回 null，调用方退回「站点详情」，
+ * 绝不编造分类名。
+ */
+function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId: string | null | undefined): string | null {
+  const id = (categoryId ?? '').trim()
+  if (!id || !categories) return null
+  const category = categories.find((c) => c.id === id && c.enabled !== false)
+  return category ? categoryDisplayName(category, categories) : null
+}
+
+/**
+ * 元数据取数（'use cache' 一档）：generateMetadata 在 Cache Components 的
+ * __cc-prerender__ 校验里不能直接碰未缓存取数——哪怕底层是 Data Cache
+ * fetch，隔着普通 async 函数也会被判运行时数据（构建实测退出）。
+ * 与 loadCurrentYear/readSiteSettings 同口径：把整段取数包进 'use cache'，
+ * 元数据链只 await 缓存函数。300s 与正文 similar 读同档，分类表 3600s
+ * 在缓存键内由各自的 Data Cache 条目承担。
+ */
+async function loadSiteMetadataData(safeId: string) {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
+  cacheTag(HUB_CACHE_TAG)
+  const [site, categories, decision] = await Promise.all([
+    // 全测实证：元数据取数单次失败即泛化标题「站点详情」而正文正常；重试一次再降级。
+    hubGetWithRetry<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
+    loadCategories(3600),
+    // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
+    loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
+  ])
+  return { site, categories, decision }
+}
+
+/**
+ * 站点详情页元信息：标题后缀用分类名（关键词 + 消歧）。
+ *
+ * 数据来源：loadSite + loadCategories；取数失败给 noindex 降级壳。
+ */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+
+  const { id } = await params
+  const safeId = safeDecodeParam(id)
+  if (!safeId) notFound()
+  // 元数据专用读（与页面体的 loadSite 分工）：
+  // loadSite 的 'use cache' + 探针（revalidate=0）组合在 Cache Components 的
+  // __cc-prerender__ 校验里被判为「generateMetadata 里有未缓存/运行时数据」，
+  // 整条构建退出（docker/E2E/分片 build 步实测）。元数据只需要标题级字段，
+  // 改走 hubGet 的 Data Cache 读（300s，与同页 similar 读同档）；miss 与
+  // failed 在元数据层同形（都拿不到站点名），统一走下面的降级分支——
+  // 真 404 的状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面体
+  // 探针判定 notFound() 只作闸放行后的兜底。
+  // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，
+  // 等于在缓存刚过期那一刻给每个详情页快照多压一个往返。
+  const { site, categories, decision } = await loadSiteMetadataData(safeId)
+
+  const canonical = site ? siteDetailPath(site) : `/site/${encodeURIComponent(safeId)}`
+  if (!site) {
+    // 降级：不编造站点名，保留通用标题与 canonical。
+    //
+    // `noindex, follow` 是这一份快照唯一的自我标记：中枢抖动时，降级壳会被
+    // 当作正常 ISR 快照落盘（实测一轮全量审计里 997 个详情页有 551 个是这样，
+    // `x-nextjs-cache: HIT` 续 60s），而它带的是全站共用的「站点详情」标题、
+    // 正文靠客户端补——爬虫在这 60s 里拿到的是一个可索引的空页。
+    // 缓存本身没法按需绕过（见 loadSite 里 connection() 的实测结论），
+    // 所以改为给坏快照盖章：不收录、但仍顺着内链走，一个 revalidate 周期后
+    // 正常快照覆盖回来，`noindex` 一起消失。
+    const title = '站点详情'
+    const description = '官网入口、一句话简介与所属分类'
+    return {
+      title,
+      description,
+      robots: 'noindex, follow',
+      alternates: { canonical },
+      ...(await pageShareMetadata({ url: canonical, title, description })),
+    }
+  }
+
+  /**
+   * 标题后缀用**分类名**而不是「站点详情」。
+   *
+   * 两个理由：
+   * 1. 关键词：`Cursor · AI 编程助手` 比 `Cursor · 站点详情` 多一个可排名词，
+   *    而「站点详情」是全站 4000+ 页共用的零信息后缀；
+   * 2. 消歧：生产种子去重后仍有 71 组「同标题、不同 URL」的站点
+   *    （ChatGPT / Cursor 这类官网迁移到新域名的历史条目），
+   *    后缀若固定不变，两条详情页的 <title> 会完全一样，互相蚕食。
+   *
+   * 取不到分类时退回原后缀，绝不编造分类名。
+   */
+  const categoryName = categoryNameOf(categories, site.categoryId)
+  // broken 口径已拍板（2026-12-23）：保留收录、不加 noindex，靠平替承接；
+  // 代价是标题/摘要必须明示已失效，搜索结果里不能把死站装成活站。
+  const brokenNotice = brokenSiteNotice({ status: site.status, health: site.health })
+  const title = clampMetaTitle(
+    brokenNotice
+      ? `【已失效】${site.title} · ${categoryName ?? '站点详情'}`
+      : `${site.title} · ${categoryName ?? '站点详情'}`,
+  )
+  // metadata 层不加载平替/同类关系，拿不到实际存在性：summary 落无承接档，
+  // 不在摘要里宣称「可用平替」（横幅层按实际存在性分级，见 site-detail-view）。
+  // broken 前缀经 options 进函数内拼装：扩写整槽丢弃截断保前缀与本义句
+  // 完整，页面不再 slice 硬切（2026-12-24 description 扩写规格）。
+  const description = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields, {
+    brokenSummary: brokenNotice ? brokenNotice.summary : null,
+  })
+  // 收录口径与 sitemap 同源（sitemap 只收 status=active）：pending 未审核、
+  // archived 已归档的详情页此前成功分支不看 status，外链/内链直达即可被
+  // 索引，与 sitemap/相关站点（只链 active）口径不一致。两态补
+  // noindex,follow，状态回到 active 后标记自动消失。broken 按上行拍板
+  // 保留 index，不进此谓词。
+  const isNonIndexableStatus = site.status === 'pending' || site.status === 'archived'
+  return {
+    title,
+    description,
+    // 百度仍读 keywords meta（Google 忽略）：只放真实字段（站名/分类/标签），
+    // 不堆砌、不写「免费/下载」等未核验词。
+    keywords: [site.title, categoryName, ...(site.tags ?? []).slice(0, 5)]
+      .map((k) => (k ?? '').trim())
+      .filter(Boolean)
+      .join(','),
+    ...(isNonIndexableStatus ? { robots: { index: false, follow: true } } : {}),
+    alternates: { canonical },
+    ...(await pageShareMetadata({
+      url: canonical,
+      title,
+      description,
+      imageUrl: ogImageUrl(canonical),
+      imageAlt: `${site.title} · 58q8站点详情`,
+    })),
+  }
+}
+
+/**
+ * 站点详情服务端页：官网入口、简介、分类与相关站点。
+ *
+ * 数据来源：loadSite + loadSiteContext；id 变更时永久重定向到规范 id。
+ */
+/**
+ * 收录天数（Cache Components）：天数按日变化，'use cache' 1 小时一档
+ * 足够准；时钟只在填充时读，详情页预渲染不触碰 Date.now()。
+ */
+async function loadArchivedForDays(createdAt: number | null): Promise<number | null> {
+  'use cache'
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt <= 0) return null
+  const days = Math.floor((Date.now() - createdAt) / 86_400_000)
+  return days >= 0 ? days : null
+}
+
+export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
+
+  const { id } = await params
+  const { safeId, probe } = await loadSite(id)
+  if (!safeId) notFound()
+  if (probe.status === 'miss') notFound()
+  // 规范形态 /site/{slug}：旧 UUID、合并别名 id、大小写变体一律单跳 301 到 slug；
+  // slug 缺失（回填前过渡行）退回 id 形态，与 canonical 同口径，不产生跳转环。
+  if (probe.status === 'ok' && probe.data.id) {
+    const canonicalKey = siteDetailKey(probe.data)
+    if (canonicalKey !== safeId) permanentRedirect(siteDetailPath(probe.data))
+  }
+
+  const site = probe.status === 'ok' ? probe.data : null
+  // 决策数据与站点上下文并发取：失败回 null，详情页照常渲染、格子明说取不到
+  const [context, decision, relations] = await Promise.all([
+    site
+      ? loadSiteContext(site)
+      : Promise.resolve({
+          related: [],
+          category: null,
+          canLinkCategory: false,
+          categoryCount: 0,
+          relatedScope: 'more' as RelatedScope,
+          relatedLabel: null,
+          relatedCategory: null,
+        }),
+    site ? loadSiteDecision(site.id) : Promise.resolve(null),
+    // 关系网络（平替/生态）服务端预载：平替区进 SSR HTML，可被索引与引用；
+    // 失败回 null，客户端回退原 useEffect 拉取，不把抖动说成无关系
+    site ? loadSiteRelations(site.id) : Promise.resolve(null),
+  ])
+
+  const sitePath = site ? siteDetailPath(site) : `/site/${encodeURIComponent(safeId)}`
+  const crumbs: Crumb[] = [
+    { label: '首页', path: '/' },
+    { label: '全部站点', path: '/sites' },
+    // 薄分类不链（分类页会 404）；分类取数失败时同样不链
+    ...(context.category && context.canLinkCategory
+      ? [{ label: context.category.title, path: `/category/${encodeURIComponent(context.category.slug)}` }]
+      : []),
+    { label: site?.title ?? '站点详情', path: sitePath },
+  ]
+
+  // WebPage JSON-LD（#844）：页面实体 + 真实 datePublished/dateModified，
+  // 与 sitemap lastModified 同源（site.updatedAt）。origin 只走
+  // configuredSiteOrigin（与 Breadcrumbs 同口径，缺配置不输出，
+  // 绝不读 headers 把详情页拖出 ISR）；取数失败（site=null）不输出，
+  // 降级壳是 noindex，给它盖结构化数据只会污染索引信号。
+  const origin = configuredSiteOrigin()
+  // JSON-LD description 与 meta 同口径传 brokenSummary（2026-12-24 复核
+  // 存量不一致同批小修）：broken 站结构化数据摘要同样明示已失效。
+  const ldBrokenNotice = site
+    ? brokenSiteNotice({ status: site.status, health: site.health })
+    : null
+  // 日期守卫时钟：'use cache' 注入，预渲染不直读 Date.now()（#901 ISR 红）
+  const serverNowMs = await loadNowMs()
+  const webPageLd =
+    site && origin
+      ? siteDetailWebPageLd(origin, {
+          id: site.id,
+          slug: site.slug,
+          title: site.title,
+          url: site.url,
+          description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields, {
+            brokenSummary: ldBrokenNotice ? ldBrokenNotice.summary : null,
+          }),
+          createdAt: site.createdAt,
+          updatedAt: site.updatedAt,
+        }, serverNowMs)
+      : null
+
+  // key 按站点重置：同路由客户端切站时 React 保留组件 state，
+  // 无 key 会把上一站正文/收藏/健康串到下一站。
+  // 子站快捷入口 ItemList：与可见区块同源同序（同一份 actions 过滤+排序），
+  // 无子站不输出；降级壳（site=null）不输出，同 webPageLd 口径。
+  const subLinks = site ? sortSubLinks(directSubLinks(site.actions)) : []
+  const subLinksLd =
+    site && subLinks.length > 0
+      ? subLinksItemListLd(
+          `${site.title} ${SUB_LINK_TEMPLATE_TITLES[resolveSubLinkTemplate({ siteUrl: site.url, categoryTitle: context.category?.title ?? null, tags: site.tags, links: subLinks })]}`,
+          subLinks,
+        )
+      : null
+
+  return (
+    <>
+      {webPageLd ? <JsonLd data={webPageLd} /> : null}
+      {subLinksLd ? <JsonLd data={subLinksLd} /> : null}
+      <SiteDetailView
+        key={site?.id ?? safeId}
+        id={site?.id ?? safeId}
+        initialSite={site}
+        initialDecision={decision}
+        initialRelations={relations}
+        initialRelated={context.related}
+        category={context.category}
+        canLinkCategory={context.canLinkCategory}
+        categoryCount={context.categoryCount}
+        relatedScope={context.relatedScope}
+        relatedLabel={context.relatedLabel}
+        relatedCategory={context.relatedCategory}
+        breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+        archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
+      />
+    </>
+  )
+}
+"
+
+ ❯ apps/web/test/site-detail-404.test.ts:105:21
+    103|     const pageSrc = overlayFile("src/app/site/[id]/page.tsx");
+    104|     expect(pageSrc).toContain("import { SiteDetailView } from '@/compo…
+    105|     expect(pageSrc).toMatch(/<SiteDetailView\s+key=\{safeId\}\s+id=\{s…
+       |                     ^
+    106|
+    107|     const islandSrc = overlayFile("src/components/site-detail-view.tsx…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/18]⎯
+
+ FAIL  apps/web/test/site-detail-404.test.ts > 站点详情页内链闭环（F2） > 岛内把同分类站点渲染成站内 /site 链接，分类入口按 canLinkCategory 门控
+AssertionError: expected '\'use client\'\n\n/**\n * 站点详情客户端岛（Si…' to contain 'href={`/site/${encodeURIComponent(s.i…'
+
+- Expected
++ Received
+
+- href={`/site/${encodeURIComponent(s.id)}`}
++ 'use client'
++
++ /**
++  * 站点详情客户端岛（SiteDetailView）：完整信息 + 正交分面属性 + 强类型实体平替生态图谱 + 向量相似推荐。
++  *
++  * 由 `app/site/[id]/page.tsx` 服务端壳下发 id 与首屏 `initialSite` 后挂载。
++  * 壳负责软 404 判定（hubGetProbe 确认不存在 → notFound()）与元信息；本岛
++  * 只管渲染与交互——2026-10-21 从 page.tsx 整体抽出，交互代码原样保留。
++  * 有 initialSite 时首屏不再重复请求（SSR 直出 `<h1>` 与正文），重试仍走客户端。
++  *
++  * 核心能力：
++  * 1. 核心站点展板：Favicon、巡检状态、点击频次、外链与一键复制
++  * 2. 正交分面属性胶囊：价格模型（免费/开源/商业）、支持平台、架构形态与语言
++  * 3. 强类型实体知识图谱：对标平替 (Alternative)、生态搭配 (Complementary) 与上下游依赖 (Upstream)
++  * 4. 向量相似推荐：基于嵌入向量 KNN 的相关站点发现
++  */
++
++ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
++ import Link from 'next/link'
++ import { useRouter } from 'next/navigation'
++ import { Container } from '@/components/ui/container'
++ import { FavoriteButton } from '@/components/favorite-button'
++ import { Footer } from '@/components/footer'
++ import { Button } from '@/components/ui/button'
++ import { tagSlug } from '@/lib/seo/tag-slug'
++ import { formatArchiveDay, visibleSiteUpdatedMs } from '@/lib/seo/site-dates'
++ import {
++   ExternalLink,
++   Copy,
++   Check,
++   CheckSquare,
++   Square,
++   Sparkles,
++   Activity,
++   AlertTriangle,
++   ArrowRight,
++   GitFork,
++   Boxes,
++   LayoutGrid,
++   ShieldCheck,
++   DollarSign,
++   Laptop,
++   Box,
++   Globe,
++   Layers,
++   X,
++   MonitorPlay,
++   FileText,
++   Flag,
++   Loader2,
++   RefreshCw,
++   type LucideIcon,
++ } from 'lucide-react'
++ import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
++ import { fetchSite, fetchSimilar, fetchSimilarByTags } from '@/lib/navhub-api/catalog'
++ import { buildFacetChips, siteSourceLabel } from '@/lib/site-facets'
++ import { fetchSiteRelations, fetchSiteCollections, fetchSiteHealthHistory, fetchSiteAlternatives, type HubCollection, type HealthCheckPoint } from '@/lib/navhub-api/collections'
++ import type { HubSite, HubSiteRelation } from '@/lib/navhub-api/types'
++ import { useFavorites } from '@/hooks/useFavorites'
++ import {
++   buildCompareHref,
++   mergeCompareCandidates,
++   MAX_COMPARE_SITES,
++   type CompareSelectionEntry,
++ } from '@/lib/compare'
++ import { CompareTray, useCompareSelection } from '@/components/compare-tray'
++ import { EmptyState } from '@/components/ui/empty-state'
++ import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
++ import { copyText } from '@/lib/clipboard'
++ import { useCopyFeedback } from '@/hooks/use-copy-feedback'
++ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
++ import { SiteFavicon } from '@/components/site-favicon'
++ import { SiteOutboundLink } from '@/components/site-outbound-link'
++ import { getIdentity } from '@/lib/identity'
++ import { reportClick } from '@/lib/navhub-api/search'
++ import { recordOfflineVisit } from '@/lib/offline-recent'
++ import { SiteScreenshot } from '@/components/site-screenshot'
++ import { SiteDecisionKit } from '@/components/site-decision-kit'
++ import { SiteSubLinks } from '@/components/site-sub-links'
++ import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
++ import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
++ import { brokenSiteNotice, buildDeadLinkWaybackUrl, hasUsableCarryoverTarget, isDetailDeadLink } from '@/lib/dead-link'
++ import { safeHref } from '@/lib/safe-url'
++ import { cn } from '@/lib/utils'
++ import { useSiteViewModel } from '@/components/site-view-context'
++ import { SaveAnnotationPanel } from '@/components/save-annotation-panel'
++ import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
++ import { RELATION_TYPE_LABEL, safeHostname } from './site-detail-meta'
++ import { similarTopicHref } from '@/lib/similar-helpers'
++ import { externalLinkRelAttr } from '@/lib/site-settings'
++ import { useToast } from '@/components/ui/use-toast'
++ import {
++   Dialog,
++   DialogContent,
++   DialogDescription,
++   DialogFooter,
++   DialogHeader,
++   DialogTitle,
++ } from '@/components/ui/dialog'
++ import {
++   reportSiteIssue,
++   SITE_REPORT_KINDS,
++   SITE_REPORT_KIND_LABELS,
++   type SiteReportKind,
++ } from '@/lib/site-report'
++ import { siteDetailPath } from '@/lib/seo/site-url'
++
++ // 分面胶囊图标（标签与受控词表在 lib/site-facets，可单测）
++ const FACET_ICONS: Record<string, LucideIcon> = {
++   pricing: DollarSign,
++   platform: Laptop,
++   form: Box,
++   language: Globe,
++   scene: Sparkles,
++ }
++
++ /**
++  * 健康历史 sparkline：把最近 N 次巡检画成一条折线。
++  * ok=true 的点画在顶部（绿），false 画在底部（琥珀）。
++  * 少于 2 个点不渲染（单点画不出趋势，反而会让人误以为有数据）。
++  */
++ function HealthSparkline({ checks }: { checks: HealthCheckPoint[] }) {
++   if (checks.length < 2) return null
++   const width = 120
++   const height = 32
++   const stepX = width / (checks.length - 1)
++   const okY = 5
++   const badY = height - 5
++   const linePath =
++     'M' + checks.map((c, i) => `${(i * stepX).toFixed(1)},${c.ok ? okY : badY}`).join(' L')
++   return (
++     <svg
++       width={width}
++       height={height}
++       viewBox={`0 0 ${width} ${height}`}
++       className="inline-block align-middle"
++       role="img"
++       aria-label={`最近 ${checks.length} 次巡检，${checks.filter((c) => c.ok).length} 次正常`}
++     >
++       <path d={linePath} fill="none" stroke="currentColor" strokeWidth={1.5} className="text-muted-foreground" />
++       {checks.map((c, i) => (
++         <circle key={i} cx={i * stepX} cy={c.ok ? okY : badY} r={2} fill={c.ok ? '#10b981' : '#f59e0b'} />
++       ))}
++     </svg>
++   )
++ }
++
++ /**
++  * 站点详情页：站点信息、相关站点、对比挑选与举报。
++  * @param id 站点 id
++  * @param initialSite 服务端直出的站点
++  * @param initialRelated 初始相关站点
++  * @param category 所属分类
++  * @param canLinkCategory 是否可链到分类
++  * @param categoryCount 分类下站点数
++  * @param relatedScope 相关范围
++  * @param relatedLabel 相关区标签
++  * @returns 站点详情页
++  */
++ export function SiteDetailView({
++   id,
++   initialSite = null,
++   initialDecision = null, initialRelations = null, initialRelated = [],
++   category = null,
++   canLinkCategory = false,
++   categoryCount = 0,
++   relatedScope = 'category',
++   relatedLabel = null,
++   relatedCategory = null,
++   breadcrumb = null,
++   archivedForDays: serverArchivedForDays = null,
++   serverNowMs = Number.NaN,
++ }: {
++   id: string
++   initialSite?: HubSite | null
++   /** 决策五件套数据（服务端下发，首屏直出；null=取数失败，格子明说取不到） */
++   initialDecision?: SiteDecision | null
++   initialRelations?: HubSiteRelation[] | null // 服务端预载平替区进 SSR；null=失败回退拉取
++   /** 同分类站点（服务端下发，SSR 输出 /site 内链） */
++   initialRelated?: HubSite[]
++   category?: { id: string; slug: string; title: string } | null
++   /** 分类站点数达标才链分类页——薄分类路由是 404 */
++   canLinkCategory?: boolean
++   categoryCount?: number
++   /** 相关站点的取数范围：相似标签 / 本分类 / 父分类子树 / 全站兜底 */
++   relatedScope?: 'similar' | 'category' | 'parent' | 'more'
++   /** 相关范围对应的分类名（全站兜底时为 null） */
++   relatedLabel?: string | null
++   /** 「浏览全部」入口：只有站点数达标的相关分类才有公开页 */
++   relatedCategory?: { slug: string; title: string; count: number } | null
++   /** 服务端渲染的可见面包屑 + BreadcrumbList JSON-LD */
++   breadcrumb?: ReactNode
++   /** 收录天数：服务端 'use cache'（1 小时一档）算好下发，客户端渲染期不读时钟 */
++   archivedForDays?: number | null
++   serverNowMs?: number // 服务端 loadNowMs 时钟：更新时间守卫注入，渲染期不读 Date.now()
++ }) {
++   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
++   // A8 访问历史：详情页出站点击上报（Button asChild 的锚点走内联 handler，
++   // 普通锚点走 SiteOutboundLink；两者同口径写本机最近访问 + 服务端点击事件）。
++   const reportVisit = (id: string, title: string, href: string, icon?: string | null) => {
++     recordOfflineVisit({ id, title, href, icon: icon ?? undefined })
++     reportClick(id, getIdentity(), { source: consumeAltAttributionSource(id) }) // 轮次20来源归因
++   }
++   const router = useRouter()
++   const favorites = useFavorites()
++   const [site, setSite] = useState<HubSite | null>(initialSite)
++   const [similar, setSimilar] = useState<HubSite[]>([])
++   /** 共享标签相似（对照候选；与服务端相关区同源，不用 KNN 版 fetchSimilar） */
++   const [similarByTags, setSimilarByTags] = useState<HubSite[]>([])
++   /**
++    * U-7 对照勾选：选择态存本机（跨页保留，匿名可用）。comparePicked 是
++    * 选择态里除本站外的已选候选；本站在首次勾选候选时一并加入选择态。
++    */
++   const { selection: compareSelection, toggle: toggleCompareSelectionEntry } = useCompareSelection()
++   const comparePicked = compareSelection.filter((e) => e.id !== id).map((e) => e.id)
++   const [comparePickNote, setComparePickNote] = useState<string | null>(null)
++   const [relations, setRelations] = useState<HubSiteRelation[]>(initialRelations ?? [])
++   const [collections, setCollections] = useState<Array<HubCollection & { collectionNote: string | null }>>([])
++   const [relationsDegraded, setRelationsDegraded] = useState(false) // 关系网络降级标记，与「确实没有关系」区分
++   /** 健康历史（详情页健康趋势 sparkline 用） */
++   const [healthHistory, setHealthHistory] = useState<HealthCheckPoint[]>([])
++   /** 死链时的替代推荐回退（relations 无 alternative 时启用） */
++   const [alternativesFallback, setAlternativesFallback] = useState<HubSite[]>([])
++   const [loading, setLoading] = useState(!initialSite)
++   const [notFound, setNotFound] = useState(false)
++   const { copyFeedback, reportCopy } = useCopyFeedback()
++   const { copyFeedback: mdCopyFeedback, reportCopy: reportMdCopy } = useCopyFeedback()
++   /** 纠错上报（升级第 10 条）：弹窗状态放顶层，三个 early return 之前声明 */
++   const { toast } = useToast()
++   const [reportOpen, setReportOpen] = useState(false)
++   const [reportKinds, setReportKinds] = useState<SiteReportKind[]>([])
++   const [reportDetail, setReportDetail] = useState('')
++   const [reportContact, setReportContact] = useState('')
++   const [reportSubmitting, setReportSubmitting] = useState(false)
++   const [reportError, setReportError] = useState<string | null>(null)
++
++   // 复制站点引用 Markdown：标题链接 + 简介
++   const handleCopyMarkdown = async () => {
++     if (!site?.url || !site?.title) return
++     const desc = site.description ? ` - ${site.description.trim()}` : ''
++     const citation = `[${site.title.trim()}](${site.url.trim()})${desc}`
++     const result = await copyText(citation)
++     reportMdCopy(result)
++   }
++   const [notice, setNotice] = useState<DegradeNotice | null>(null)
++   const [reloadToken, setReloadToken] = useState(0)
++
++   // 触发站点数据重载：reloadToken +1
++   const reload = () => setReloadToken((n) => n + 1)
++
++   const [relatedVideos, setRelatedVideos] = useState<any[]>([])
++   const [, setLoadingVideos] = useState(true)
++
++   useEffect(() => {
++     if (!site?.title) return
++     const ctrl = new AbortController()
++     const q = site.title.trim()
++     fetch(`/api/videos?q=${encodeURIComponent(q)}&limit=3&compact=1`, { signal: ctrl.signal })
++       .then((res) => (res.ok ? res.json() : null))
++       .then((data) => {
++         if (ctrl.signal.aborted) return
++         if (data && Array.isArray(data.videos)) {
++           setRelatedVideos(data.videos)
++         }
++         setLoadingVideos(false)
++       })
++       .catch(() => {
++         if (!ctrl.signal.aborted) setLoadingVideos(false)
++       })
++     return () => ctrl.abort()
++   }, [site?.title])
++
++   const [livePing, setLivePing] = useState<PingResult | null>(null)
++   const [pinging, setPinging] = useState(false)
++   const pingCtrlRef = useRef<AbortController | null>(null)
++
++   // 切站/卸载时取消在途测速，避免旧站延迟结果写进新站页面
++   useEffect(() => () => pingCtrlRef.current?.abort(), [id])
++
++   // 测站点实时延迟：进行中重复点击忽略
++   const handleLivePing = async () => {
++     if (!site?.url || pinging) return
++     const ctrl = (pingCtrlRef.current = new AbortController())
++     setPinging(true)
++     try {
++       const res = await probeSiteLatency(site.url, 4500, ctrl.signal)
++       if (!ctrl.signal.aborted) setLivePing(res)
++     } finally {
++       if (!ctrl.signal.aborted) setPinging(false)
++     }
++   }
++
++   // 复制站点地址：只有真的写入成功才显示「已复制」
++   const handleCopyUrl = async () => {
++     if (!site?.url) return
++     // 只有真的写入成功才显示「已复制」；失败要看得见（见 lib/clipboard.ts）
++     const result = await copyText(site.url)
++     reportCopy(result)
++   }
++
++   // 加载站点主数据（服务端已下发且未点重试时跳过，避免首屏重复请求）
++   useEffect(() => {
++     if (!id) return
++     if (initialSite && reloadToken === 0) return
++     const ctrl = new AbortController()
++     let failed = false
++     setLoading(true)
++     setNotFound(false)
++     setNotice(null)
++     void fetchSite(id, (error) => {
++       failed = true
++       if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '站点数据'))
++     }, ctrl.signal).then((s) => {
++       if (ctrl.signal.aborted) return
++       setSite(s)
++       if (!s && !failed) setNotFound(true)
++       setLoading(false)
++     })
++     return () => ctrl.abort()
++   }, [id, reloadToken, initialSite])
++
++   // 加载 KNN 相似站点
++   useEffect(() => {
++     if (!id || !site) return
++     const ctrl = new AbortController()
++     void fetchSimilar(id, 6, (error) => {
++       if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '相似推荐'))
++     }, ctrl.signal).then((s) => {
++       if (!ctrl.signal.aborted) setSimilar(s)
++     })
++     return () => ctrl.abort()
++   }, [id, site, reloadToken])
++
++   // 加载共享标签相似站点（对照候选；服务端 /similar，与服务端相关区同源，不用 KNN 版）
++   useEffect(() => {
++     if (!id || !site) return
++     const ctrl = new AbortController()
++     void fetchSimilarByTags(id, 6, (error) => {
++       if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '相似推荐'))
++     }, ctrl.signal).then((s) => {
++       if (!ctrl.signal.aborted) setSimilarByTags(s)
++     })
++     return () => ctrl.abort()
++   }, [id, site, reloadToken])
++
++   // 加载强类型实体关系网络 (Alternative / Complementary / Upstream 等)
++   useEffect(() => {
++     if (!id || !site) return
++     if (initialRelations !== null && reloadToken === 0) return // 已预载直出，不重复拉取
++     const ctrl = new AbortController()
++     let failed = false
++     void fetchSiteRelations(id, () => {
++       failed = true
++     }, ctrl.signal).then((res) => {
++       if (ctrl.signal.aborted) return
++       setRelationsDegraded(failed)
++       if (res?.all) setRelations(res.all)
++     })
++     return () => ctrl.abort()
++   }, [id, site, reloadToken, initialRelations])
++
++   // 加载站点健康历史（详情页健康趋势 sparkline）
++   useEffect(() => {
++     if (!id || !site) return
++     const ctrl = new AbortController()
++     void fetchSiteHealthHistory(id, 30, undefined, ctrl.signal).then((checks) => {
++       if (!ctrl.signal.aborted) setHealthHistory(checks)
++     })
++     return () => ctrl.abort()
++   }, [id, site, reloadToken])
++
++   // 死链时的替代推荐回退：站点非 active 时，用 /api/rank/alternatives 补替代
++   // （relations 只覆盖人工/AI 标注过的站点，死链站点常常没有关系，此前是死链孤页）
++   useEffect(() => {
++     if (!id || !site) return
++     if (site.status === 'active' && siteHealthState(site.health)?.state !== 'dead') { // 巡检 dead 档同样拉平替（轮次32）
++       setAlternativesFallback([])
++       return
++     }
++     const ctrl = new AbortController()
++     void fetchSiteAlternatives(id, 6, undefined, ctrl.signal).then((alts) => {
++       if (!ctrl.signal.aborted) setAlternativesFallback(alts)
++     })
++     return () => ctrl.abort()
++   }, [id, site, reloadToken])
++
++   // 加载收录该站点的精选专题
++   useEffect(() => {
++     if (!id || !site) return
++     const ctrl = new AbortController()
++     void fetchSiteCollections(id, undefined, ctrl.signal).then((cols) => {
++       if (!ctrl.signal.aborted) setCollections(cols ?? [])
++     })
++     return () => ctrl.abort()
++   }, [id, site, reloadToken])
++
++   if (loading) {
++     return (
++       <Container as="main" id="main-content">
++         <div
++           aria-busy="true"
++           aria-live="polite"
++           aria-label="正在加载站点详情"
++           className="py-6 sm:py-10 max-w-4xl mx-auto space-y-6"
++         >
++           <span className="sr-only">加载站点详情中…</span>
++           <div className="h-8 w-40 rounded-lg bg-muted/60 animate-pulse" />
++           <div className="rounded-2xl border border-border/70 bg-card/50 p-6 sm:p-8 space-y-6 animate-pulse">
++             <div className="flex flex-col sm:flex-row items-start gap-5">
++               <div className="h-16 w-16 rounded-2xl bg-muted shrink-0" />
++               <div className="flex-1 space-y-3 w-full">
++                 <div className="h-7 w-1/2 rounded bg-muted" />
++                 <div className="h-4 w-full rounded bg-muted" />
++                 <div className="h-4 w-4/5 rounded bg-muted" />
++                 <div className="flex flex-wrap gap-2 pt-1">
++                   <div className="h-6 w-20 rounded-full bg-muted" />
++                   <div className="h-6 w-24 rounded-full bg-muted" />
++                   <div className="h-6 w-16 rounded-full bg-muted" />
++                 </div>
++               </div>
++             </div>
++             <div className="flex flex-wrap gap-2">
++               <div className="h-9 w-28 rounded-xl bg-muted" />
++               <div className="h-9 w-24 rounded-xl bg-muted" />
++               <div className="h-9 w-20 rounded-xl bg-muted" />
++             </div>
++           </div>
++           <div className="rounded-2xl border border-border/70 bg-card/50 p-5 space-y-3 animate-pulse">
++             <div className="h-5 w-32 rounded bg-muted" />
++             <div className="h-4 w-full rounded bg-muted" />
++             <div className="h-4 w-5/6 rounded bg-muted" />
++           </div>
++         </div>
++       </Container>
++     )
++   }
++
++   if (!site && notice) {
++     return (
++       <Container as="main" id="main-content">
++         <div className="py-20 text-center space-y-5 max-w-md mx-auto">
++           <p className="text-muted-foreground text-sm">暂时无法加载该站点详情</p>
++           <HubDegradedNotice notice={notice} onRetry={reload} incompleteHint={false} />
++           <Button asChild variant="outline" size="sm" className="text-xs">
++             <Link href="/">返回主站首页</Link>
++           </Button>
++         </div>
++       </Container>
++     )
++   }
++
++   if (notFound || !site) {
++     return (
++       <Container as="main" id="main-content">
++         <div className="py-20 max-w-md mx-auto">
++           <EmptyState
++             icon={Globe}
++             iconTone="muted"
++             title="站点不存在或已被收录源清理"
++             description="这条收录可能已从数据源下架；如果链接来自收藏夹，可以回到主页重新搜索同名站点。"
++             action={
++               <Button asChild variant="outline" size="sm" className="text-xs">
++                 <Link href="/">返回主站首页</Link>
++               </Button>
++             }
++           />
++         </div>
++       </Container>
++     )
++   }
++
++   const alternatives = relations.filter((r) => r.relationType === 'alternative')
++   const similarHref = similarTopicHref(site.url) // 平替专题页 SSR 内链（孤儿页修复，#844）
++   const ecosystemRelations = relations.filter((r) =>
++     ['complementary', 'ecosystem', 'part_of'].includes(r.relationType),
++   )
++
++   /** 本站是否已在本机对比选择态里（首次勾选候选时一并加入） */
++   const selfInCompareSelection = compareSelection.some((e) => e.id === id)
++   /** 有效已选数：本站未入选时按「本站待加入」计 1 席（pick 栏文案口径） */
++   const compareEffectiveCount = selfInCompareSelection
++     ? compareSelection.length
++     : compareSelection.length + 1
++   /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站 */
++   // 客户端标签相似只补位到服务端同口径上限（6），不整表追加：
++   // 否则同分类排满后还会跟上一串宽标签命中的异类站（2026-12-12 手机端复测）
++   const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags).slice(0, 6)
++
++   // 勾选 / 取消对比候选：超上限时提示原因
++   /** 候选 id → 选择态条目（相关区/平替区/死链兜底平替区三路同源） */
++   const compareCandidateEntry = (candidateId: string): CompareSelectionEntry | null => {
++     const related = relatedCandidates.find((c) => c.id === candidateId)
++     if (related) return { id: related.id, title: related.title, url: related.url }
++     const alt = alternatives.find((r) => r.targetSiteId === candidateId)
++     if (alt?.targetSiteId) return { id: alt.targetSiteId, title: alt.targetTitle, url: alt.targetUrl }
++     const fallback = alternativesFallback.find((c) => c.id === candidateId)
++     if (fallback) return { id: fallback.id, title: fallback.title, url: fallback.url }
++     return null
++   }
++
++   const handleToggleComparePick = (candidateId: string) => {
++     const entry = compareCandidateEntry(candidateId)
++     if (!entry) return
++     if (compareSelection.some((e) => e.id === candidateId)) {
++       toggleCompareSelectionEntry(entry)
++       setComparePickNote(null)
++       return
++     }
++     // 容量预检：本站未入选时本次要占 2 席（本站+候选），超限不加入并明说
++     const needed = (selfInCompareSelection ? 0 : 1) + 1
++     if (compareSelection.length + needed > MAX_COMPARE_SITES) {
++       setComparePickNote(`一次最多对比 ${MAX_COMPARE_SITES} 个站点（含本站），请先取消一个再选。`)
++       return
++     }
++     if (!selfInCompareSelection && site) {
++       toggleCompareSelectionEntry({ id, title: site.title, url: site.url })
++     }
++     toggleCompareSelectionEntry(entry)
++     setComparePickNote(null)
++   }
++
++   // 去对比页：未选任何候选不跳转
++   const handleGoCompare = () => {
++     if (compareEffectiveCount < 2) return
++     if (!selfInCompareSelection) {
++       if (compareSelection.length >= MAX_COMPARE_SITES) {
++         setComparePickNote(`一次最多对比 ${MAX_COMPARE_SITES} 个站点（含本站），请先取消一个再选。`)
++         return
++       }
++       if (site) toggleCompareSelectionEntry({ id, title: site.title, url: site.url })
++       router.push(buildCompareHref([id, ...compareSelection.map((e) => e.id)]))
++       return
++     }
++     router.push(buildCompareHref(compareSelection.map((e) => e.id)))
++   }
++
++   // 平滑滚到相关站点区
++   const scrollToRelated = () => {
++     document.getElementById('related-sites-heading')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
++   }
++
++   /**
++    * N7：相关区（滚动目标）实际存在的条件，与下方相关区渲染条件同源
++    * （relatedCandidates.length > 0 || (category && canLinkCategory)）。
++    * 档案里的「可横向对比」按钮只在它为真时出现——目标缺失时不再静默无操作。
++    */
++   const hasRelatedSection = relatedCandidates.length > 0 || Boolean(category && canLinkCategory)
++
++   /**
++    * N5：pick 栏（已选 N/4 / 去对比 / 超限提示）抽成共享渲染函数。
++    * 相关区、平替区、死链兜底平替区三处共用同一份，避免平替区选完要穿过
++    * 生态、专题、相关区 4 个区块才能找到出口。
++    */
++   const renderComparePickBar = () => (
++     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
++       <span className="text-muted-foreground">本站已加入对比，再选 1–3 个同类站点（共 2–4 个，不用登录）</span>
++       <span className="font-semibold text-primary">已选 {compareEffectiveCount}/4</span>
++       <Button
++         size="sm"
++         variant="outline"
++         className="h-7 text-xs"
++         disabled={compareEffectiveCount < 2}
++         onClick={handleGoCompare}
++         title={
++           compareEffectiveCount < 2
++             ? '先勾选 1–3 个同类站点，再去对比'
++             : '并排对照本站与选中的同类站点'
++         }
++       >
++         去对比
++       </Button>
++       {comparePickNote && (
++         <span role="alert" className="text-destructive-text">
++           {comparePickNote}
++         </span>
++       )}
++     </div>
++   )
++
++   // 分面胶囊：只渲染受控词表内的键与值，未知一律隐藏（原始枚举不直出）
++   const facetChips = buildFacetChips(site.facets)
++   const healthState = siteHealthState(site.health)
++   // 反爬状态（401/403/429）不等于站点下线：详情页只报 HTTP 码会被读成「打不开」，
++   // 这一句把「我们被拒绝」和「站点不可用」分开（口径与 /search 的 broken 分区一致）。
++   const botBlocked = isBotBlockStatus(site.health?.httpStatus)
++
++   // 收录档案用的事实值：只在有真实时间戳时渲染，缺失就整行不出现，
++   // 不用「未知 / --」占位（占位符会把缺失数据伪装成已核实）。
++   const createdDay = formatArchiveDay(site.createdAt)
++   // 更新时间可见层：与 JSON-LD dateModified 同源同守卫（site-dates），未来/非法/早于收录整行不渲染
++   const updatedDay = formatArchiveDay(visibleSiteUpdatedMs(site.updatedAt, site.createdAt, serverNowMs))
++   const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
++   const archivedForDays = serverArchivedForDays
++   // 条目来源白名单（未知自由值如 navsphere 整行隐藏，见 lib/site-facets）
++   const sourceLabel = siteSourceLabel(site.source)
++
++   const isDeadLink = isDetailDeadLink({ status: site.status, healthState, livePingReachable: livePing ? livePing.reachable : null })
++   // broken 明示（2026-12-23 拍板保留收录）：只由服务端下发的 status/health
++   // 判定，initialSite 直出进 SSR HTML，不等本机测速/客户端拉取；巡检证据
++   // 缺失时 evidence=null，横幅只说已标记失效、不编日期。
++   const brokenNotice = brokenSiteNotice({
++     status: site.status,
++     health: site.health,
++     // 承接文案按实际存在性分级：关系平替或兜底平替确有才宣称平替，
++     // 同类候选确有才宣称同类承接（分类链接本身不算同类站点存在）
++     hasAlternatives: alternatives.length > 0 || alternativesFallback.length > 0,
++     hasRelated: relatedCandidates.length > 0,
++     // 149 §5：存在性之上再实测目标存活——至少一条 active+accessible+7天
++     // 新鲜才许「仍可正常使用」，broken/stale/未巡检目标不冒充可用；
++     // 关系平替目标事实取 r.site（缺席按未证实），兜底平替取其自身字段
++     alternativesUsable: hasUsableCarryoverTarget(
++       [...alternatives.map((r) => r.site ?? {}), ...alternativesFallback],
++       Number.isFinite(serverNowMs) ? serverNowMs : undefined,
++     ),
++     relatedUsable: hasUsableCarryoverTarget(relatedCandidates, Number.isFinite(serverNowMs) ? serverNowMs : undefined),
++   })
++   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
++   // 用户看到的是收录时样子的页面，而不是站下线/改版后的最新快照。
++   // 没有收录时间时回落到 `*`（最新快照）。
++   const waybackUrl = buildDeadLinkWaybackUrl(site.url, site.createdAt)
++
++   /** 纠错上报：打开弹窗时默认勾选（已确认死链的站默认勾「链接打不开」） */
++   const openReportDialog = (preset?: { kinds: SiteReportKind[]; detail: string }) => {
++     setReportKinds(preset?.kinds ?? (isDeadLink ? ['dead-link'] : []))
++     setReportDetail(preset?.detail ?? '')
++     setReportContact('')
++     setReportError(null)
++     setReportOpen(true)
++   }
++
++   // 勾选 / 取消举报类型
++   const toggleReportKind = (kind: SiteReportKind) => {
++     setReportKinds((prev) =>
++       prev.includes(kind) ? prev.filter((k) => k !== kind) : [...prev, kind],
++     )
++   }
++
++   /** 提交失败时弹窗不关、文字保留、原地给诚实报错；成功才 toast 并关闭 */
++   const submitReport = async (e: FormEvent<HTMLFormElement>) => {
++     e.preventDefault()
++     if (!site || reportSubmitting) return
++     setReportSubmitting(true)
++     setReportError(null)
++     try {
++       await reportSiteIssue({
++         siteId: site.id,
++         kinds: reportKinds,
++         detail: reportDetail,
++         contact: reportContact || undefined,
++         source: 'site-detail',
++       })
++       setReportOpen(false)
++       toast({ title: '已收到，谢谢', description: '我们会人工复核后修正。' })
++     } catch (err) {
++       setReportError(err instanceof Error ? err.message : '提交失败，请稍后再试')
++     } finally {
++       setReportSubmitting(false)
++     }
++   }
++
++   return (
++     <Container as="main" id="main-content">
++       <div className="py-6 sm:py-10 max-w-4xl mx-auto space-y-8">
++         {/* 面包屑：服务端渲染（可见 DOM 与 BreadcrumbList 同源） */}
++         {breadcrumb}
++
++         {/* 降级提示 */}
++         {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
++
++         {/* 核心站点展板（对齐市场轮展板语言：market-hero + 光斑 + 水印图标） */}
++         <div className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-6 sm:p-8 shadow-xs space-y-6">
++           <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 bg-primary/10 rounded-full blur-3xl" />
++           <div aria-hidden className="mt-0! pointer-events-none absolute -left-20 bottom-0 w-48 h-48 bg-sky-400/10 rounded-full blur-3xl" />
++           <Globe
++             aria-hidden
++             strokeWidth={1}
++             className="mt-0! pointer-events-none absolute right-6 top-16 hidden sm:block w-14 h-14 text-border/70"
++           />
++           <div className="flex flex-col sm:flex-row items-start gap-5">
++             <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-muted/60 border border-border/60 p-2 flex items-center justify-center overflow-hidden shadow-2xs">
++               <SiteFavicon
++                 title={site.title}
++                 url={site.url}
++                 icon={site.iconKey ?? undefined}
++                 eager
++                 className="w-full h-full object-contain rounded-xl"
++               />
++             </div>
++             <div className="flex-1 min-w-0 space-y-3">
++               <div className="flex flex-wrap items-center justify-between gap-2">
++                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
++                   {site.title}
++                 </h1>
++                 <div className="flex flex-wrap items-center gap-2">
++                   {healthState && (
++                     <span
++                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${healthPillClass(healthState)}`}
++                       title={siteHealthTitle(site.health) ?? '服务端最新巡检结果'}
++                     >
++                       <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />
++                       <span>{healthState.label}</span>
++                     </span>
++                   )}
++                   {healthHistory.length >= 2 && (
++                     <HealthSparkline checks={healthHistory} />
++                   )}
++                   <button
++                     type="button"
++                     onClick={handleLivePing}
++                     disabled={pinging}
++                     className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
++                     title="点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟"
++                   >
++                     {pinging ? (
++                       <>
++                         <Loader2 className="w-3 h-3 animate-spin text-primary" />
++                         <span>测速中…</span>
++                       </>
++                     ) : livePing ? (
++                       <>
++                         <span
++                           className={cn(
++                             'w-2 h-2 rounded-full',
++                             // 配色走 Token（同健康徽点一档：success/info/pinned/destructive）
++                             livePing.quality === 'fast' && 'bg-success',
++                             livePing.quality === 'normal' && 'bg-info',
++                             livePing.quality === 'slow' && 'bg-pinned',
++                             livePing.quality === 'unreachable' && 'bg-destructive',
++                           )}
++                         />
++                         <span className={livePing.reachable ? 'text-foreground font-medium' : 'text-destructive-text font-medium'}>
++                           本机实测: {livePing.label}
++                         </span>
++                         <RefreshCw className="w-2.5 h-2.5 ml-0.5 opacity-60 hover:opacity-100" />
++                       </>
++                     ) : (
++                       <>
++                         <Activity className="w-3 h-3 text-muted-foreground" />
++                         <span>本机测速</span>
++                       </>
++                     )}
++                   </button>
++                 </div>
++               </div>
++
++               <div className="flex items-center gap-2">
++                 <SiteOutboundLink
++                   siteId={site.id}
++                   href={safeHref(site.url)}
++                   title={site.title}
++                   icon={site.iconKey ?? undefined}
++                   rel={externalRel}
++                   className="inline-block min-h-6 py-1 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
++                 >
++                   {site.url}
++                 </SiteOutboundLink>
++                 <button
++                   onClick={handleCopyUrl}
++                   aria-label={
++                     copyFeedback.state === 'copied'
++                       ? '已复制链接'
++                       : copyFeedback.state === 'failed'
++                         ? '复制失败，请手动选中链接复制'
++                         : '复制链接'
++                   }
++                   title={
++                     copyFeedback.state === 'copied'
++                       ? '已复制'
++                       : copyFeedback.state === 'failed'
++                         ? `复制失败：${copyFeedback.reason}`
++                         : '复制链接'
++                   }
++                   className={cn(
++                     'text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
++                     copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
++                   )}
++                 >
++                   {copyFeedback.state === 'copied' ? (
++                     <Check className="w-3.5 h-3.5 text-emerald-500" />
++                   ) : copyFeedback.state === 'failed' ? (
++                     <X className="w-3.5 h-3.5 text-destructive-text" />
++                   ) : (
++                     <Copy className="w-3.5 h-3.5" />
++                   )}
++                   <span role="status" className="sr-only">
++                     {copyFeedback.reason ?? ''}
++                   </span>
++                 </button>
++               </div>
++
++               {site.description && <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{site.description}</p>}
++               {similarHref && <p className="text-xs"><Link href={similarHref} className="text-primary hover:underline">{site.title} 平替与相似网站</Link></p>}
++
++               {/* 正交分面属性胶囊 (Phase 2) */}
++               {facetChips.length > 0 && (
++                 <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-border/40 mt-3">
++                   {facetChips.map((chip) => {
++                     const FIcon = FACET_ICONS[chip.facetKey] ?? Sparkles
++                     return (
++                       <span
++                         key={chip.key}
++                         className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-secondary/80 text-secondary-foreground border border-border/60 shadow-2xs"
++                       >
++                         <FIcon className="w-3 h-3 text-muted-foreground" />
++                         <span className="text-muted-foreground">{chip.label}:</span>
++                         <span className="font-semibold text-foreground">{chip.valueLabel}</span>
++                       </span>
++                     )
++                   })}
++                 </div>
++               )}
++
++               {/* 话题标签 */}
++               {site.tags && site.tags.length > 0 && (
++                 <div className="pt-1 flex flex-wrap items-center gap-1.5">
++                   {site.tags.map((t) => {
++                     const chipClass =
++                       'inline-flex min-h-6 items-center text-xs px-2.5 py-0.5 rounded-full bg-muted/80 border border-border/50 transition-colors'
++                     // 非 active 站点（broken/pending/archived）的标签不会被计入标签页的存活站点数，
++                     // 因此 `/tags/<slug>` 会走 notFound() 变成真 404。详情页仍可访问这类站点，
++                     // 这里把标签降级为纯文本，避免把用户送进 404（实测 CodePen / Grok 两例）。
++                     if (site.status && site.status !== 'active') {
++                       return (
++                         <span key={t} className={cn(chipClass, 'cursor-default')}>
++                           #{t}
++                         </span>
++                       )
++                     }
++                     return (
++                       <Link
++                         key={t}
++                         href={'/tags/' + encodeURIComponent(tagSlug(t))}
++                         className={cn(chipClass, 'hover:bg-primary/10 hover:text-primary')}
++                       >
++                         #{t}
++                       </Link>
++                     )
++                   })}
++                 </div>
++               )}
++             </div>
++           </div>
++
++           {/* 站点截图槽（U-5）：有真图渲染真图，无图真实占位（图标+暂无截图） */}
++           <SiteScreenshot
++             title={site.title}
++             url={site.url}
++             iconKey={site.iconKey ?? null}
++             screenshotKey={site.screenshotKey ?? null}
++           />
++
++           {/* 操作按钮栏 */}
++           <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
++             <div className="flex flex-wrap items-center gap-2.5">
++               {/* 2026-12-01 移动端修复：这一组按钮原本 nowrap，390px 下第 4 个
++                   「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
++                   （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
++                   改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
++               <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
++                 <a
++                   href={safeHref(site.url)}
++                   target="_blank"
++                   rel={externalRel}
++                   onClick={() => reportVisit(site.id, site.title, site.url, site.iconKey)}
++                 >
++                   <span>立即直达官方主站</span>
++                   <ExternalLink className="w-3.5 h-3.5" />
++                 </a>
++               </Button>
++               <Button
++                 type="button"
++                 variant="outline"
++                 size="sm"
++                 onClick={handleCopyMarkdown}
++                 className="h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
++                 title="复制为 Markdown 引用格式：[标题](网址) - 简介"
++                 aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
++               >
++                 {mdCopyFeedback.state === 'copied' ? (
++                   <Check className="w-3.5 h-3.5 text-emerald-500" />
++                 ) : (
++                   <FileText className="w-3.5 h-3.5 text-muted-foreground" />
++                 )}
++                 <span>{mdCopyFeedback.state === 'copied' ? '已复制引用' : '复制 Markdown'}</span>
++               </Button>
++               <FavoriteButton
++                 site={{
++                   siteId: site.id,
++                   title: site.title,
++                   href: site.url,
++                   icon: site.iconKey ?? undefined,
++                   description: site.description ?? undefined,
++                 }}
++               />
++               {/* 纠错上报（升级第 10 条）：站内按钮，不是外链；零门槛，匿名可报 */}
++               <Button
++                 type="button"
++                 variant="ghost"
++                 size="sm"
++                 onClick={() => openReportDialog()}
++                 className="h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
++                 aria-label="报告本站信息有误"
++               >
++                 <Flag className="w-3.5 h-3.5 text-muted-foreground" />
++                 <span>信息有误</span>
++               </Button>
++             </div>
++             <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
++               {(site.visitCount ?? 0) > 0 && (
++                 <>
++                   <Activity className="w-3.5 h-3.5 text-muted-foreground" />
++                   <span>{site.visitCount} 次点击</span>
++                 </>
++               )}
++               {site.health?.lastCheckedAt && (
++                 <span>· 巡检时间: {new Date(site.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}</span>
++               )}
++             </div>
++           </div>
++         </div>
++
++         {/* 官网子站与快捷入口（2026-12-24 谷歌样板，只增不删）：展板后、决策套前；
++             无子站 actions 时组件不渲染，小站零影响 */}
++         <SiteSubLinks siteTitle={site.title} siteUrl={site.url} actions={site.actions} externalRel={externalRel} categoryTitle={category?.title ?? null} tags={site.tags} />
++
++         {/* 首屏决策五件套（U-4/U-8）：价格/健康/名次/收藏/适合谁+截图，
++             数据来自服务端下发的 initialDecision；替代来自真实 relations */}
++         <SiteDecisionKit
++           site={site}
++           decision={initialDecision}
++           categoryTitle={category?.title ?? null}
++           categorySlug={category?.slug ?? null}
++           alternatives={relations
++             .filter((r) => r.relationType === 'alternative')
++             .map((r) => ({ title: r.targetTitle, siteId: r.targetSiteId ?? null,
++               href: r.targetSiteId ? siteDetailPath({ id: r.targetSiteId, slug: r.targetSlug }) : null,
++               note: r.note ?? null, toolFacts: r.targetToolFacts ?? null,
++             }))}
++           onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
++
++         {/* 纠错上报弹窗（升级第 10 条）：种类复选 + 详情 + 联系方式（可选） */}
++         <Dialog open={reportOpen} onOpenChange={setReportOpen}>
++           <DialogContent aria-label="报告本站问题">
++             <DialogHeader>
++               <DialogTitle>报告本站问题</DialogTitle>
++               <DialogDescription>
++                 告诉我们哪里不对，我们人工复核后修正。上报只进复核队列，不会立刻改数据。
++               </DialogDescription>
++             </DialogHeader>
++             <form onSubmit={submitReport} className="space-y-4">
++               <fieldset>
++                 <legend className="text-sm font-medium mb-2">问题类型（可多选）</legend>
++                 <div className="flex flex-wrap gap-2">
++                   {SITE_REPORT_KINDS.map((kind) => (
++                     <label
++                       key={kind}
++                       className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3 py-1.5 text-xs cursor-pointer hover:bg-accent"
++                     >
++                       <input
++                         type="checkbox"
++                         checked={reportKinds.includes(kind)}
++                         onChange={() => toggleReportKind(kind)}
++                         className="accent-primary"
++                       />
++                       {(Object.hasOwn(SITE_REPORT_KIND_LABELS, kind) ? SITE_REPORT_KIND_LABELS[kind] : undefined) ?? kind}
++                     </label>
++                   ))}
++                 </div>
++               </fieldset>
++               <div className="space-y-1.5">
++                 <label htmlFor="site-report-detail" className="text-sm font-medium">
++                   具体情况
++                 </label>
++                 <textarea
++                   id="site-report-detail"
++                   value={reportDetail}
++                   onChange={(e) => setReportDetail(e.target.value)}
++                   rows={4}
++                   maxLength={2000}
++                   placeholder="请具体说明哪里不对（5–2000 字），比如：链接点开是 404 / 描述里的功能早已下线…"
++                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
++                 />
++                 <p className="text-xs text-muted-foreground text-right">
++                   {reportDetail.trim().length}/2000 字
++                 </p>
++               </div>
++               <div className="space-y-1.5">
++                 <label htmlFor="site-report-contact" className="text-sm font-medium">
++                   联系方式（可选）
++                 </label>
++                 <input
++                   id="site-report-contact"
++                   type="text"
++                   value={reportContact}
++                   onChange={(e) => setReportContact(e.target.value)}
++                   maxLength={200}
++                   placeholder="邮箱或其它联系方式，方便我们追问"
++                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
++                 />
++               </div>
++               {reportError && (
++                 <p role="alert" className="text-sm text-destructive-text">
++                   {reportError}
++                 </p>
++               )}
++               <DialogFooter>
++                 <Button
++                   type="button"
++                   variant="outline"
++                   size="sm"
++                   onClick={() => setReportOpen(false)}
++                   className="cursor-pointer"
++                 >
++                   取消
++                 </Button>
++                 <Button type="submit" size="sm" disabled={reportSubmitting} className="cursor-pointer">
++                   {reportSubmitting ? '提交中…' : '提交上报'}
++                 </Button>
++               </DialogFooter>
++             </form>
++           </DialogContent>
++         </Dialog>
++
++         {/* 划线批注：只对本地已有的标题 / 简介划线，不抓站外正文。 */}
++         <SaveAnnotationPanel
++           siteId={site.id}
++           siteTitle={site.title}
++           siteUrl={site.url}
++           description={site.description ?? undefined}
++         />
++
++         {/* 死链与失联自愈引导横幅 */}
++         {isDeadLink && (
++           <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
++             <div className="flex items-center gap-2.5 min-w-0">
++               <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
++               {brokenNotice ? (
++                 <span>
++                   <strong>{brokenNotice.headline}。</strong>
++                   本站已将其标记为失效
++                   {brokenNotice.evidence ? `（${brokenNotice.evidence}）` : ''}
++                   ，原站链接可能无法打开。{brokenNotice.carryover}
++                 </span>
++               ) : (
++                 <span>当前站点巡检或本机测速不可达，建议调取历史网页快照，或查阅下方平替与同类站点（如有）。</span>
++               )}
++             </div>
++             <div className="flex items-center gap-2 shrink-0">
++               <Button
++                 asChild
++                 variant="outline"
++                 size="sm"
++                 className="h-8 text-xs border-amber-500/30 hover:bg-amber-500/20 font-medium"
++               >
++                 <a href={waybackUrl} target="_blank" rel={externalRel}>
++                   <span>查看历史快照</span>
++                   <ExternalLink className="w-3 h-3 ml-1" />
++                 </a>
++               </Button>
++               {alternatives.length > 0 ? (
++                 <Button
++                   variant="secondary"
++                   size="sm"
++                   type="button"
++                   onClick={() => {
++                     const el = document.getElementById('alternatives-section')
++                     el?.scrollIntoView({ behavior: 'smooth' })
++                   }}
++                   className="h-8 text-xs font-medium cursor-pointer"
++                 >
++                   <span>查看平替方案 ({alternatives.length})</span>
++                 </Button>
++               ) : brokenNotice && alternativesFallback.length > 0 ? (
++                 <Button
++                   variant="secondary"
++                   size="sm"
++                   type="button"
++                   onClick={() => {
++                     const el = document.getElementById('alternatives-section')
++                     el?.scrollIntoView({ behavior: 'smooth' })
++                   }}
++                   className="h-8 text-xs font-medium cursor-pointer"
++                 >
++                   <span>查看平替方案 ({alternativesFallback.length})</span>
++                 </Button>
++               ) : brokenNotice && hasRelatedSection ? (
++                 // 无标注平替时突出 SSR 同类区承接，不让失效页成为孤页
++                 <Button
++                   variant="secondary"
++                   size="sm"
++                   type="button"
++                   onClick={scrollToRelated}
++                   className="h-8 text-xs font-medium cursor-pointer"
++                 >
++                   <span>查看同类站点</span>
++                 </Button>
++               ) : null}
++             </div>
++           </div>
++         )}
++
++         {/* 收录档案：详情页此前只有标题 + 一句话简介（生产集中位数 23 字），
++             正文几乎全是链接列表。这里用库里**已有的事实字段**补出可读正文
++             （域名 / 分类 / 标签 / 收录时间 / 巡检状态），既是用户判断"这站靠不靠谱"
++             的依据，也是页面唯一的原创文本来源。
++             严禁写「最好 / 必备 / 第一」这类无数据支撑的形容——红线与 V3 同源。 */}
++         <section
++           aria-labelledby="site-archive-heading"
++           className="rounded-xl border border-border/70 bg-card/60 px-3.5 py-3 space-y-2.5"
++         >
++           <h2 id="site-archive-heading" className="text-sm font-bold text-foreground">
++             收录档案
++           </h2>
++           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
++             <div className="flex gap-2 min-w-0">
++               <dt className="text-muted-foreground shrink-0">官网</dt>
++               <dd className="font-mono truncate" title={site.url}>{safeHostname(site.url)}</dd>
++             </div>
++             <div className="flex gap-2 min-w-0">
++               <dt className="text-muted-foreground shrink-0">所属分类</dt>
++               <dd className="truncate">
++                 {category && canLinkCategory ? (
++                   <Link href={`/category/${encodeURIComponent(category.slug)}`} className="hover:text-primary hover:underline">
++                     {category.title}
++                   </Link>
++                 ) : (
++                   category?.title ?? '未分类'
++                 )}
++               </dd>
++             </div>
++             {createdDay && (
++               <div className="flex gap-2">
++                 <dt className="text-muted-foreground shrink-0">收录时间</dt>
++                 <dd>
++                   {createdDay}
++                   {archivedForDays !== null ? (archivedForDays < 1 ? ' · 收录不足 1 天' : ` · 已收录 ${archivedForDays} 天`) : ''}
++                 </dd>
++               </div>
++             )}
++             {updatedDay && (
++               <div className="flex gap-2">
++                 <dt className="text-muted-foreground shrink-0">更新时间</dt>
++                 <dd>{updatedDay}</dd>
++               </div>
++             )}
++             {sourceLabel && (
++               <div className="flex gap-2">
++                 <dt className="text-muted-foreground shrink-0">收录来源</dt>
++                 <dd>{sourceLabel}</dd>
++               </div>
++             )}
++             {site.titleEn && (
++               <div className="flex gap-2 min-w-0">
++                 <dt className="text-muted-foreground shrink-0">英文名</dt>
++                 <dd className="truncate">{site.titleEn}</dd>
++               </div>
++             )}
++             {checkedDay && (
++               <div className="flex gap-2">
++                 <dt className="text-muted-foreground shrink-0">最近巡检</dt>
++                 <dd>
++                   {checkedDay}
++                   {site.health?.httpStatus ? ` · HTTP ${site.health.httpStatus}` : ''}
++                 </dd>
++               </div>
++             )}
++           </dl>
++           {botBlocked && healthState ? (
++             <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">
++               最近一次巡检：{healthState.label}——对方站点拒绝了自动访问（反爬、登录墙或按 IP 限流），
++               不代表站点无法打开。点「立即直达」通常仍可正常访问，巡检恢复后本条会自动更新。
++             </p>
++           ) : null}
++           {/*
++             这一段**刻意不复述标题、简介与标签**——它们在首屏卡片与标签区已经出现，
++             重复一遍只是把字数刷上去，对读者和搜索引擎都没有增量。
++             这里只写页面上别处没有的事实：站内位置、收录时长、巡检状态、条目来源。
++           */}
++           <p className="text-xs leading-relaxed text-muted-foreground">
++             {site.title} 位于「{category?.title ?? '未分类'}」分类
++             {categoryCount > 1 ? (
++               <>，该分类下另有 {categoryCount - 1} 个同类条目</>
++             ) : hasRelatedSection ? (
++               <>，下方有同类站点</>
++             ) : (
++               ''
++             )}
++             {/*
++               N7：按钮只在相关区（滚动目标）实际存在时出现，条件与相关区渲染
++               条件同源（hasRelatedSection），不再只看 categoryCount > 1。
++               档案句只陈述「同类条目」的分类成员数，不再暗示这 N 个全部可比——
++               只有已收藏的候选才能勾选（见按钮 title 与各卡片的 pick-state）。
++             */}
++             {hasRelatedSection && (
++               <button
++                 type="button"
++                 onClick={scrollToRelated}
++                 className="inline-block min-h-6 py-0.5 text-primary hover:underline"
++                 title="去相关站点区勾选同类站点，横向对比（不用登录）"
++               >
++                 可横向对比
++               </button>
++             )}
++             {archivedForDays !== null ? (archivedForDays < 1 ? `；本条自 ${createdDay} 收录，收录不足 1 天` : `；本条自 ${createdDay} 收录，已收录 ${archivedForDays} 天`) : ''}
++             {checkedDay
++               ? `。最近一次可达性巡检于 ${checkedDay} 完成${site.health?.httpStatus ? `，返回 HTTP ${site.health.httpStatus}` : ''}`
++               : ''}
++             {sourceLabel ? `；条目来源为${sourceLabel}` : ''}。
++           </p>
++         </section>
++
++         {/* 关系网络降级提示：此前中枢不可用时 relations 静默为空，
++             与「该站点确实没有平替/生态关系」无法区分 */}
++         {relationsDegraded && relations.length === 0 && (
++           <div className="rounded-lg border border-border/60 bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
++             关系网络暂时不可用（服务未响应），已跳过平替与生态推荐。
++           </div>
++         )}
++
++         {/* 强类型平替与竞品雷达 (Alternative Relations - Phase 3) */}
++         {alternatives.length > 0 && (
++           <div id="alternatives-section" className="space-y-3.5 scroll-m-16">
++             <div className="flex items-center justify-between">
++               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
++                 <GitFork className="w-4 h-4 text-amber-500" />
++                 <span>开源与对标平替 (Alternatives)</span>
++               </h2>
++               <span className="text-xs text-muted-foreground font-mono">{alternatives.length} 个平替方案</span>
++             </div>
++
++             {/* N5：平替区顶部也挂一份 pick 栏，选完就地可见出口，不必穿过 4 个区块去相关区找 */}
++             {renderComparePickBar()}
++
++             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
++               {alternatives.map((alt) => (
++                 <div
++                   key={alt.id}
++                   className={cn(
++                     'rounded-xl border border-border/70 bg-card p-4 hover:border-amber-500/40 transition-all shadow-2xs space-y-2.5',
++                     alt.targetSiteId &&
++                       comparePicked.includes(alt.targetSiteId) &&
++                       'border-primary ring-1 ring-primary/40 bg-primary/5',
++                   )}
++                 >
++                   <div className="flex items-start justify-between gap-2">
++                     <div className="min-w-0">
++                       <div className="flex items-center gap-2">
++                         {alt.targetSiteId ? (
++                           <Link
++                             href={siteDetailPath({ id: alt.targetSiteId, slug: alt.targetSlug })}
++                             className="font-semibold text-sm hover:text-primary hover:underline truncate"
++                           >
++                             {alt.targetTitle}
++                           </Link>
++                         ) : (
++                           <span className="font-semibold text-sm text-foreground truncate">
++                             {alt.targetTitle}
++                           </span>
++                         )}
++                         {alt.isFreeOrOpenSource && (
++                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
++                             <ShieldCheck className="w-2.5 h-2.5" />
++                             开源/免费
++                           </span>
++                         )}
++                       </div>
++                       <SiteOutboundLink
++                         siteId={alt.targetSiteId ?? undefined}
++                         href={safeHref(alt.targetUrl)}
++                         title={alt.targetTitle} context={{ source: 'detail_alt_list' }}
++                         rel={externalRel}
++                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
++                       >
++                         {alt.targetUrl}
++                       </SiteOutboundLink>
++                     </div>
++
++                     <div className="flex items-center gap-1.5 shrink-0">
++                       {alt.targetSiteId ? (
++                         <button
++                           type="button"
++                           onClick={(e) => {
++                             e.stopPropagation()
++                             handleToggleComparePick(alt.targetSiteId as string)
++                           }}
++                           aria-pressed={comparePicked.includes(alt.targetSiteId)}
++                           aria-label={`加入对比：${alt.targetTitle}`}
++                           title={
++                             comparePicked.includes(alt.targetSiteId)
++                               ? '已加入对比，点击取消'
++                               : '加入对比（不用登录）'
++                           }
++                           className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
++                         >
++                           {comparePicked.includes(alt.targetSiteId) ? (
++                             <CheckSquare className="w-4 h-4 text-primary" />
++                           ) : (
++                             <Square className="w-4 h-4 text-muted-foreground" />
++                           )}
++                         </button>
++                       ) : null}
++                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
++                         <a
++                           href={safeHref(alt.targetUrl)}
++                           target="_blank"
++                           rel={externalRel}
++                           onClick={() => {
++                             if (alt.targetSiteId) reportVisit(alt.targetSiteId, alt.targetTitle, alt.targetUrl)
++                           }}
++                         >
++                           <ExternalLink className="w-3.5 h-3.5" />
++                         </a>
++                       </Button>
++                     </div>
++                   </div>
++
++                   {alt.note && (
++                     <p className="text-xs text-muted-foreground bg-muted/30 p-2 rounded-lg border border-border/40">
++                       💡 {alt.note}
++                     </p>
++                   )}
++                 </div>
++               ))}
++             </div>
++           </div>
++         )}
++
++         {/* 死链替代回退：站点非 active 且 relations 没有平替时，用 /api/rank/alternatives 补替代。
++             此前死链站点若没有关系标注，详情页就是一个死链孤页——用户点出去打不开，也没有替代可走。 */}
++         {alternatives.length === 0 && alternativesFallback.length > 0 && (site.status !== 'active' || healthState?.state === 'dead') && (
++           <div id="alternatives-section" className="space-y-3.5 scroll-m-16">
++             <div className="flex items-center justify-between">
++               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
++                 <GitFork className="w-4 h-4 text-amber-500" />
++                 <span>替代站点</span>
++               </h2>
++               <span className="text-xs text-muted-foreground font-mono">{alternativesFallback.length} 个</span>
++             </div>
++             {/* N5：兜底平替区与主平替区保持一致——顶部挂 pick 栏，卡片也有 pick-state */}
++             {renderComparePickBar()}
++             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
++               {alternativesFallback.map((alt) => (
++                 <div
++                   key={alt.id}
++                   className={cn(
++                     'rounded-xl border border-border/70 bg-card p-4 hover:border-amber-500/40 transition-all shadow-2xs space-y-2.5',
++                     comparePicked.includes(alt.id) && 'border-primary ring-1 ring-primary/40 bg-primary/5',
++                   )}
++                 >
++                   <div className="flex items-start justify-between gap-2">
++                     <div className="min-w-0">
++                       <Link
++                         href={siteDetailPath(alt)}
++                         className="font-semibold text-sm hover:text-primary hover:underline truncate block"
++                       >
++                         {alt.title}
++                       </Link>
++                       <SiteOutboundLink
++                         siteId={alt.id}
++                         href={safeHref(alt.url)}
++                         title={alt.title}
++                         rel={externalRel}
++                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
++                       >
++                         {alt.url}
++                       </SiteOutboundLink>
++                     </div>
++                     <div className="flex items-center gap-1.5 shrink-0">
++                       <button
++                         type="button"
++                         onClick={(e) => {
++                           e.stopPropagation()
++                           handleToggleComparePick(alt.id)
++                         }}
++                         aria-pressed={comparePicked.includes(alt.id)}
++                         aria-label={`加入对比：${alt.title}`}
++                         title={
++                           comparePicked.includes(alt.id)
++                             ? '已加入对比，点击取消'
++                             : '加入对比（不用登录）'
++                         }
++                         className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
++                       >
++                         {comparePicked.includes(alt.id) ? (
++                           <CheckSquare className="w-4 h-4 text-primary" />
++                         ) : (
++                           <Square className="w-4 h-4 text-muted-foreground" />
++                         )}
++                       </button>
++                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
++                         <a
++                           href={safeHref(alt.url)}
++                           target="_blank"
++                           rel={externalRel}
++                           onClick={() => reportVisit(alt.id, alt.title, alt.url)}
++                         >
++                           <ExternalLink className="w-3.5 h-3.5" />
++                         </a>
++                       </Button>
++                     </div>
++                   </div>
++                 </div>
++               ))}
++             </div>
++           </div>
++         )}
++
++         {/* 生态搭配与技术套件 (Ecosystem & Complementary - Phase 3) */}
++         {ecosystemRelations.length > 0 && (
++           <div className="space-y-3.5">
++             <div className="flex items-center justify-between">
++               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
++                 <Boxes className="w-4 h-4 text-indigo-500" />
++                 <span>推荐搭配与技术生态 (Ecosystem & Complementary)</span>
++               </h2>
++               <span className="text-xs text-muted-foreground font-mono">{ecosystemRelations.length} 个关联组件</span>
++             </div>
++
++             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
++               {ecosystemRelations.map((eco) => {
++                 const badge = (Object.hasOwn(RELATION_TYPE_LABEL, eco.relationType) ? RELATION_TYPE_LABEL[eco.relationType] : undefined) || { label: eco.relationType, color: 'text-muted-foreground', bg: 'bg-muted' }
++                 return (
++                   <div
++                     key={eco.id}
++                     className="rounded-xl border border-border/70 bg-card p-3.5 hover:border-indigo-500/40 transition-all shadow-2xs space-y-2 flex flex-col justify-between"
++                   >
++                     <div>
++                       <div className="flex items-center justify-between gap-1 mb-1.5">
++                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.color}`}>
++                           {badge.label}
++                         </span>
++                         <SiteOutboundLink siteId={eco.targetSiteId} title={eco.targetTitle} href={safeHref(eco.targetUrl)} className="text-muted-foreground hover:text-primary" rel={externalRel}>
++                           <ExternalLink className="w-3 h-3" />
++                         </SiteOutboundLink>
++                       </div>
++                       <div className="font-semibold text-xs sm:text-sm truncate">
++                         {eco.targetSiteId ? (
++                           <Link href={siteDetailPath({ id: eco.targetSiteId, slug: eco.targetSlug })} className="hover:text-primary hover:underline">
++                             {eco.targetTitle}
++                           </Link>
++                         ) : (
++                           eco.targetTitle
++                         )}
++                       </div>
++                       {eco.note && (
++                         <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
++                           {eco.note}
++                         </p>
++                       )}
++                     </div>
++                   </div>
++                 )
++               })}
++             </div>
++           </div>
++         )}
++
++         {/* 精选专题反向链接 (Collections Ingestion) */}
++         {collections.length > 0 && (
++           <section aria-labelledby="site-collections-heading" className="space-y-3.5">
++             <div className="flex items-center justify-between">
++               <h2
++                 id="site-collections-heading"
++                 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground"
++               >
++                 <Layers className="w-4 h-4 text-violet-500" />
++                 <span>收录于精选专题</span>
++               </h2>
++               <Link href="/collections" className="text-xs text-muted-foreground hover:text-primary">
++                 浏览全部专题 →
++               </Link>
++             </div>
++
++             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
++               {collections.map((col) => (
++                 <Link
++                   key={col.id}
++                   href={`/collections/${encodeURIComponent(col.slug)}`}
++                   className="rounded-xl border border-border/70 bg-card p-3.5 hover:border-violet-500/40 transition-all shadow-2xs space-y-2 flex flex-col justify-between group"
++                 >
++                   <div>
++                     <div className="flex items-center justify-between gap-1 mb-1.5">
++                       <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 group-hover:text-primary transition-colors flex items-center gap-1.5 truncate">
++                         <Layers className="w-3.5 h-3.5 shrink-0" />
++                         {col.title}
++                       </span>
++                       <span className="px-2 py-0.5 rounded text-[10px] font-semibold border bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300 shrink-0">
++                         {col.kind === 'roadmap' ? '路线图' : col.kind === 'geo' ? '地域' : '专题'}
++                       </span>
++                     </div>
++                     {col.collectionNote ? (
++                       <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded p-1.5 line-clamp-2 leading-relaxed">
++                         💡 策展说明：{col.collectionNote}
++                       </p>
++                     ) : col.description ? (
++                       <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
++                         {col.description}
++                       </p>
++                     ) : null}
++                   </div>
++                 </Link>
++               ))}
++             </div>
++           </section>
++         )}
++
++         {/* SimilarSites 级 5 维多信号相似站点发现与竞品雷达 */}
++         <SimilarSitesExplorer
++           mode="embedded"
++           siteId={site.id}
++           siteTitle={site.title}
++           siteUrl={site.url}
++         />
++
++         {/* 相关站点：服务端下发的站内 /site 内链（爬虫可见），
++             与客户端 KNN 外链推荐分开——前者补内链图，后者做发现。
++             分类只有自己 1 条时退回父分类子树或全站清单，避免整块消失后
++             详情页一条可爬的 /site 内链都不剩。 */}
++         {(relatedCandidates.length > 0 || (category && canLinkCategory)) && (
++           <section aria-labelledby="related-sites-heading" className="space-y-3.5">
++             <div className="flex items-center justify-between gap-2">
++               <h2
++                 id="related-sites-heading"
++                 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground"
++               >
++                 <LayoutGrid className="w-4 h-4 text-sky-500" />
++                 <span>{relatedScope === 'similar' ? '相似站点推荐' : relatedScope === 'parent' ? '同类目站点' : relatedScope === 'more' ? '更多站点' : '同分类站点'}</span>
++               </h2>
++               <div className="flex items-center gap-2">
++                 {relatedCandidates.length > initialRelated.length && (
++                   <span className="text-xs text-muted-foreground shrink-0">含共享标签相似</span>
++                 )}
++                 {relatedLabel && (
++                   <span className="text-xs text-muted-foreground font-mono truncate">{relatedLabel}</span>
++                 )}
++               </div>
++             </div>
++             {/* N5：pick 栏与平替区、兜底平替区共用 renderComparePickBar，同一份 */}
++             {relatedCandidates.length > 0 && renderComparePickBar()}
++             {relatedCandidates.length > 0 && (
++               <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
++                 {relatedCandidates.map((s) => (
++                   <li
++                     key={s.id}
++                     className={cn(
++                       'rounded-xl border border-border/70 bg-card p-3.5 hover:border-sky-500/40 transition-all shadow-2xs',
++                       comparePicked.includes(s.id) && 'border-primary ring-1 ring-primary/40 bg-primary/5',
++                     )}
++                   >
++                     <div className="flex items-center gap-2">
++                       <Link
++                         href={siteDetailPath(s)}
++                         className="flex min-w-0 flex-1 items-center gap-3 group"
++                       >
++                         <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
++                           <SiteFavicon
++                             title={s.title}
++                             url={s.url}
++                             icon={s.iconKey ?? undefined}
++                             className="w-full h-full object-contain rounded"
++                           />
++                         </div>
++                         <div className="min-w-0 flex-1">
++                           <div className="text-xs sm:text-sm font-semibold truncate group-hover:text-primary transition-colors">
++                             {s.title}
++                           </div>
++                           {s.description && (
++                             <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
++                               {s.description}
++                             </div>
++                           )}
++                         </div>
++                       </Link>
++                       <button
++                         type="button"
++                         onClick={(e) => {
++                           e.stopPropagation()
++                           handleToggleComparePick(s.id)
++                         }}
++                         aria-pressed={comparePicked.includes(s.id)}
++                         aria-label={`加入对比：${s.title}`}
++                         title={
++                           comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比（不用登录）'
++                         }
++                         className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
++                       >
++                         {comparePicked.includes(s.id) ? (
++                           <CheckSquare className="w-4 h-4 text-primary" />
++                         ) : (
++                           <Square className="w-4 h-4 text-muted-foreground" />
++                         )}
++                       </button>
++                       <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
++                         <ExternalLink className="w-3.5 h-3.5" />
++                       </SiteOutboundLink>
++                     </div>
++                   </li>
++                 ))}
++               </ul>
++             )}
++             {relatedCategory && (
++               <Link
++                 href={`/category/${encodeURIComponent(relatedCategory.slug)}`}
++                 className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
++               >
++                 浏览全部 {relatedCategory.count} 个「{relatedCategory.title}」站点
++                 <ArrowRight className="w-3.5 h-3.5" />
++               </Link>
++             )}
++           </section>
++         )}
++
++         {/* 关联技术视频频道一键联动 */}
++         <section aria-label="相关精选技术视频" className="rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
++           <div className="flex items-center gap-3 min-w-0">
++             <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
++               <MonitorPlay className="w-5 h-5" />
++             </div>
++             <div className="min-w-0">
++               <div className="text-sm font-semibold text-foreground truncate">
++                 想深入学习「{site.title}」？
++               </div>
++               <div className="text-xs text-muted-foreground truncate mt-0.5">
++                 在精选技术视频库中检索相关实战视频与核心原理解析课程
++               </div>
++             </div>
++           </div>
++           <Link
++             href={`/videos?q=${encodeURIComponent(site.title)}`}
++             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-all shadow-2xs self-start sm:self-auto"
++           >
++             <span>搜索相关教程</span>
++             <ArrowRight className="w-3.5 h-3.5" />
++           </Link>
++         </section>
++
++         {/* 向量图谱相似推荐 (KNN) */}
++         {similar.length > 0 && (
++           <div className="space-y-3.5">
++             <div className="flex items-center justify-between">
++               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
++                 <Sparkles className="w-4 h-4 text-primary" />
++                 <span>向量图谱相似站点推荐 (KNN)</span>
++               </h2>
++               <span className="text-xs text-muted-foreground font-mono">{similar.length} 个推荐项</span>
++             </div>
++             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
++               {similar.map((s) => (
++                 <div
++                   key={s.id}
++                   className="group relative rounded-xl border border-border/70 glass-surface subtle-mesh p-3.5 transition-all hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 flex flex-col justify-between"
++                 >
++                   <div className="flex items-center gap-2">
++                     <Link
++                       href={siteDetailPath(s)}
++                       className="flex min-w-0 flex-1 items-center gap-3 group"
++                     >
++                       <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
++                         <SiteFavicon
++                           title={s.title}
++                           url={s.url}
++                           icon={s.iconKey ?? undefined}
++                           className="w-full h-full object-contain rounded"
++                         />
++                       </div>
++                       <div className="min-w-0 flex-1">
++                         <div className="text-xs sm:text-sm font-semibold truncate group-hover:text-primary transition-colors">
++                           {s.title}
++                         </div>
++                         {s.description && (
++                           <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
++                             {s.description}
++                           </div>
++                         )}
++                       </div>
++                     </Link>
++                     <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1 shrink-0" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
++                       <ExternalLink className="w-3.5 h-3.5" />
++                     </SiteOutboundLink>
++                   </div>
++                 </div>
++               ))}
++             </div>
++           </div>
++         )}
++
++         {/* 跨生态精选视频推荐：连接工具与实战教程 */}
++         {relatedVideos.length > 0 ? (
++           <section aria-labelledby="site-videos-heading" className="space-y-3.5">
++             <div className="flex items-center justify-between gap-2">
++               <h2
++                 id="site-videos-heading"
++                 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground"
++               >
++                 <MonitorPlay className="w-4 h-4 text-violet-500" />
++                 <span>「{site.title}」相关实战视频与精品教程</span>
++               </h2>
++               <Link
++                 href={`/videos?q=${encodeURIComponent(site.title)}`}
++                 className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
++               >
++                 <span>在视频中心查看更多</span>
++                 <ArrowRight className="w-3.5 h-3.5" />
++               </Link>
++             </div>
++
++             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
++               {relatedVideos.map((video) => (
++                 <a
++                   key={video.id}
++                   href={safeHref(video.href) || `/videos?q=${encodeURIComponent(site.title)}`}
++                   target="_blank"
++                   rel={externalRel}
++                   className="group rounded-xl border border-border/70 bg-card overflow-hidden hover:border-violet-500/40 hover:shadow-md transition-all flex flex-col justify-between"
++                 >
++                   <div className="relative aspect-video w-full bg-muted overflow-hidden">
++                     {video.icon || video.mediaProxyIconUrl ? (
++                       // /api/videos?q=... 已下发预签名代理封面；B 站 hdslb 直链常被 ORB/403
++                       // 拦截成破图（与速览面板同口径），优先用代理、无代理再回落直链。
++                       <img
++                         src={video.mediaProxyIconUrl || (video.icon?.startsWith('//') ? `https:${video.icon}` : video.icon)}
++                         alt={video.title}
++                         referrerPolicy="no-referrer"
++                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
++                         loading="lazy"
++                       />
++                     ) : (
++                       <div className="w-full h-full flex items-center justify-center bg-violet-500/5 text-violet-500/40">
++                         <MonitorPlay className="w-10 h-10" />
++                       </div>
++                     )}
++                     {video.videoConfig?.durationSec && (
++                       <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-black/75 text-white backdrop-blur-xs">
++                         {Math.floor(video.videoConfig.durationSec / 60)}:{String(video.videoConfig.durationSec % 60).padStart(2, '0')}
++                       </span>
++                     )}
++                   </div>
++                   <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
++                     <h3 className="text-xs font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors leading-snug">
++                       {video.title}
++                     </h3>
++                     <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40 mt-1">
++                       <span className="truncate max-w-[120px]">
++                         {video.videoConfig?.author || '未知作者'}
++                       </span>
++                       <span className="inline-flex items-center gap-1 text-primary font-medium group-hover:underline">
++                         <span>观看教程</span>
++                         <ExternalLink className="w-3 h-3" />
++                       </span>
++                     </div>
++                   </div>
++                 </a>
++               ))}
++             </div>
++           </section>
++         ) : (
++           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
++             <div className="flex items-center gap-2.5 min-w-0">
++               <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
++                 <MonitorPlay className="w-4 h-4" />
++               </span>
++               <div className="min-w-0">
++                 <span className="font-semibold text-foreground block text-sm">想看「{site.title}」的视频教程与实操演练？</span>
++                 <span className="text-muted-foreground text-xs block truncate">
++                   本站技术视频库收录开发者视频、实操讲解与系统课程
++                 </span>
++               </div>
++             </div>
++             <Link
++               href={`/videos?q=${encodeURIComponent(site.title)}`}
++               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
++             >
++               <span>在视频中心检索相关资源</span>
++               <ArrowRight className="w-3.5 h-3.5" />
++             </Link>
++           </div>
++         )}
++       </div>
++       {/* U-7 对比托盘：跨页选择态在详情页也可见可达 */}
++       <CompareTray />
++       <Footer />
++     </Container>
++   )
++ }
++
+
+ ❯ apps/web/test/site-detail-404.test.ts:165:17
+    163|     expect(src).toContain("relatedCandidates.length > 0");
+    164|     expect(src).toContain("mergeCompareCandidates(id, initialRelated, …
+    165|     expect(src).toContain("href={`/site/${encodeURIComponent(s.id)}`}"…
+       |                 ^
+    166|     expect(src).toContain("category && canLinkCategory");
+    167|     expect(src).toContain("href={`/category/${encodeURIComponent(categ…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/18]⎯
+
+ FAIL  apps/web/test/video-sitemap-honesty.test.ts > 视频 sitemap 诚实性 > route 无语义合并残留：origin 只认配置、空目录守卫在生成层
+AssertionError: Target cannot be null or undefined.
+ ❯ apps/web/test/video-sitemap-honesty.test.ts:108:43
+    106|       )
+    107|       expect(src).not.toContain('siteOrigin()')
+    108|       expect(src.match(/const siteUrl/g)).toHaveLength(1)
+       |                                           ^
+    109|       expect(src).toContain('configuredSiteOrigin()')
+    110|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/18]⎯
+
+
+[2m Test Files [22m [1m[31m9 failed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[31m18 failed[39m[22m[2m | [22m[1m[32m71 passed[39m[22m[90m (89)[39m
+[2m   Start at [22m 23:44:41
+[2m   Duration [22m 47.56s[2m (transform 65%, tests 23%, import 12%)[22m
+

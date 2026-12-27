@@ -195,6 +195,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                 ) : null}
                 <Link
                   href={`/?scene=${encodeURIComponent(scene.id)}#ai-finder`}
+                  rel="nofollow"
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
                 >
                   <PlayCircle className="h-4 w-4" />

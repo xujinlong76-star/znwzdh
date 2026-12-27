@@ -430,6 +430,7 @@ function SignInContent() {
               <div className="flex items-center justify-center gap-3">
                 <Link
                   href={`/auth/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`}
+                  rel="nofollow"
                   className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
                 >
                   注册新账号

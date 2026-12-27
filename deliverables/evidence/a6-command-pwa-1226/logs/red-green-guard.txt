@@ -1,0 +1,146 @@
+# A6 Red-Green Guard Verification (2026-12-26T04:32:53.623Z)
+ROOT=C:\Users\88\Desktop\web\wt-command-pwa-a6-1226
+
+## [MUTATION] G1-home-task-event — 移除 HomeTaskCapsuleHub 对 HOME_TASK_SELECT_EVENT 的监听
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t G1：
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签[39m[33m 372[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签
+[31m[1mAssertionError[22m: expected 'false' to be 'true' // Object.is equality[39m
+Expected: [32m"[7mtru[27me"[39m
+Received: [31m"[7mfals[27me"[39m
+RESTORED_SHA256_OK: 290aadd97b92, 290aadd97b92
+
+## [MUTATION] G2-hero-hotkey-and-event — 把命令面板按钮退回旧键位 ⌘K 与旧事件 navhub:focus-search
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t G2：
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G2：HomeTaskCapsuleHub 命令面板按钮派发 open-spotlight 且按键提示与真实生效键一致[39m[33m 388[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG2：HomeTaskCapsuleHub 命令面板按钮派发 open-spotlight 且按键提示与真实生效键一致
+[31m[1mAssertionError[22m: expected '⌘K' to be 'Ctrl+Shift+K 或 /' // Object.is equality[39m
+Expected: [32m"Ctrl+Shift+K 或 /"[39m
+Received: [31m"⌘K"[39m
+RESTORED_SHA256_OK: 290aadd97b92, 290aadd97b92
+
+## [MUTATION] G3-fe-subsite-filter — 前端子站提取绕过 directSubLinks（放行 {q} 搜索模板与非法 scheme）
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t G3：
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G3：/api/search 命中经 rankSearchHits 保留 actions，Spotlight 仅展开安全直达子站，无父站时不编造[39m[33m 1082[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG3：/api/search 命中经 rankSearchHits 保留 actions，Spotlight 仅展开安全直达子站，无父站时不编造
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+[32m- Expected[39m
+[31m+ Received[39m
+RESTORED_SHA256_OK: dbf2806ae9ec, dbf2806ae9ec
+
+## [MUTATION] G3-api-actions-passthrough — 后端行映射剥离 actions（使 /api/search 不再透传 ECOSYSTEM_MAP / metadata.actions）
+CMD: pnpm exec vitest run apps/api/test/search-actions-subsites.test.ts
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m ECOSYSTEM_MAP 命中的父站返回真实 actions（含百度贴吧 / GitHub Trending）[39m[32m 230[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/api/test/search-actions-subsites.test.ts[2m > [22mA6 G3：/api/search 命中透传 actions 供子站直达[2m > [22mECOSYSTEM_MAP 命中的父站返回真实 actions（含百度贴吧 / GitHub Trending）
+[31m[1mAssertionError[22m: expected undefined to be true // Object.is equality[39m
+[32m- Expected:[39m
+[31m+ Received:[39m
+RESTORED_SHA256_OK: 50242c24bded
+
+## [MUTATION] G6-spotlight-task-enter — Spotlight 回车打开首页任务时去掉 HOME_TASK_SELECT_EVENT 派发
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t G6/G7：
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G6/G7：Spotlight 键盘旅程（ArrowDown → ArrowUp → Enter 同页切换任务 → Esc）+ ARIA + scrollIntoView[39m[33m 1068[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG6/G7：Spotlight 键盘旅程（ArrowDown → ArrowUp → Enter 同页切换任务 → Esc）+ ARIA + scrollIntoView
+[31m[1mAssertionError[22m: expected [] to deeply equal [ 'ppt' ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+RESTORED_SHA256_OK: 89cf5ab2ab6f, 89cf5ab2ab6f
+
+## [MUTATION] G7-scenes-negative-cache — 禁用 /api/hub/scenes 失败后的负缓存冷却窗口判断
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t 负缓存冷却
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G7：/api/hub/scenes 失败（503）后负缓存冷却，冷却期内重开不重复请求，到期后重试[39m[33m 709[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：/api/hub/scenes 失败（503）后负缓存冷却，冷却期内重开不重复请求，到期后重试
+[31m[1mAssertionError[22m: expected "vi.fn()" to be called 1 times, but got 2 times[39m
+RESTORED_SHA256_OK: 89cf5ab2ab6f, 89cf5ab2ab6f
+
+## [MUTATION] G7-guide-unmount-cleanup — 移除 PwaHomeGuide 卸载清理复制定时器 clearTimeout
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t 定时器在卸载时被清理
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G7：PwaHomeGuide 复制网址定时器在卸载时被清理[39m[32m 209[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：PwaHomeGuide 复制网址定时器在卸载时被清理
+[31m[1mAssertionError[22m: expected 1 to be greater than 1[39m
+RESTORED_SHA256_OK: d6ac05bdf94c, d6ac05bdf94c
+
+## [MUTATION] G7-cmd-pwa-guide — 移除 Spotlight 系统指令 cmd-pwa-guide
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6-behavior.test.ts -t 系统指令
+RED_EXIT=1 CAUGHT=true
+[31m     [31m×[31m G7：Spotlight 系统指令提供常驻可达的 PWA 设主页/新标签页引导入口[39m[32m 20[2mms[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m apps/web/test/command-pwa-a6-behavior.test.ts[2m > [22mA6 返修行为级守卫（G1 / G6 / G7）[2m > [22mG7：Spotlight 系统指令提供常驻可达的 PWA 设主页/新标签页引导入口
+[31m[1mAssertionError[22m: expected undefined to be defined[39m
+RESTORED_SHA256_OK: 8e07cdcd9cb4, 8e07cdcd9cb4
+
+## [GREEN] Full A6 Core Guard Suite After Byte-Exact Restore
+CMD: pnpm exec vitest run apps/web/test/command-pwa-a6.test.ts apps/web/test/command-pwa-a6-behavior.test.ts apps/web/test/home-task-capsule-hub.test.ts apps/api/test/search-actions-subsites.test.ts
+GREEN_EXIT=0
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-command-pwa-a6-1226[39m
+
+ [32m✓[39m apps/web/test/home-task-capsule-hub.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 455[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6.test.ts [2m([22m[2m10 tests[22m[2m)[22m[32m 62[2mms[22m[39m
+ [32m✓[39m apps/web/test/command-pwa-a6-behavior.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1762[2mms[22m[39m
+   [32m✓[39m A6 返修行为级守卫（G1 / G6 / G7） [2m(7)[22m
+     [33m[2m✓[22m[39m G1：HomeTaskCapsuleHub 同页派发 HOME_TASK_SELECT_EVENT 与 popstate 立即切换激活任务标签[33m 561[2mms[22m[39m
+     [33m[2m✓[22m[39m G6/G7：Spotlight 键盘旅程（ArrowDown → ArrowUp → Enter 同页切换任务 → Esc）+ ARIA + scrollIntoView[33m 466[2mms[22m[39m
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] open-db 395ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] sites-vector 33ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] plugins-vector 3ms
+[navhub-boot] fts 9ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] linucb 1ms
+
+[90mstdout[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[navhub-boot] refresh-llm 51ms
+
+ [32m✓[39m apps/api/test/search-actions-subsites.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 2506[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m26 passed[39m[22m[90m (26)[39m
+[2m   Start at [22m 12:36:20
+[2m   Duration [22m 13.87s[2m (import 48%, environment 20%, tests 19%, transform 13%)[22m
+
+[2m    Isolate [22m [33m4 workers spawned[39m[2m · ~2.38s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~793ms faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+STDERR:
+[90mstderr[2m | apps/api/test/search-actions-subsites.test.ts
+[22m[39m[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+SUMMARY: red_caught=8/8, green_exit=0

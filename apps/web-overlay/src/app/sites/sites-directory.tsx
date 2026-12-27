@@ -13,7 +13,7 @@ import { PromoBanner } from '@/components/promo-banner'
 import { Footer } from '@/components/footer'
 import { AlertTriangle, Globe, MonitorPlay, ArrowRight } from 'lucide-react'
 import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filterable-grid'
-import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
+import { projectSearchableSites } from '@/lib/sites-search-index'
 import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
 import { rankPercentile } from '@/lib/site-counts'
 import type { SiteCardSignal } from '@/lib/site-signals'
@@ -39,27 +39,13 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
  */
 
 /**
- * searchableSites 与 initialSites 都只需要七字段：filterSitesByQuery 读
- * title/url/description/tags，卡片渲染读 id/slug/title/description/url/iconKey
- *（slug 供 siteDetailPath 构造 slug 化详情链，缺了只能回落 id）。
- * 整份 HubSite（relations/actions/liveMetrics/health/facets…）序列化进 RSC
- * flight 是 sites.html 4.6MB 的主因；当前页 60 条 initialSites 此前仍全量
- * 下发（2026-12-24 实测线上 /sites 2.40MB、facets 字面量 60 处），一并投影。
- * 本地投影，不改契约、不改 HubSite 定义，条数不变（totalSites 仍用 all.length）。
+ * initialSites 只下发当前页 60 条七字段投影（lib/sites-search-index 的
+ * projectSearchableSites，与索引端点共用防漂移）：整份 HubSite 序列化进
+ * RSC flight 是 sites.html 4.6MB 的主因（2026-12-24 实测 /sites 2.40MB）。
+ * 全量筛选索引不再内嵌（262B/站随收录线性膨胀、99% 访问不用筛选）：
+ * grid 在 focus/首次输入时懒 fetch /api/sites-search-index（2026-12-26
+ * 方案 A）。totalSites/分页/名次仍由服务端 all 驱动，不改口径。
  */
-
-
-function projectSearchableSites(all: HubSite[]): SearchableSite[] {
-  return all.map((site) => ({
-    id: site.id,
-    slug: site.slug,
-    title: site.title,
-    url: site.url,
-    description: site.description,
-    tags: site.tags,
-    iconKey: site.iconKey,
-  }))
-}
 
 /**
  * 目录卡决策信号种子（U-8 + 卡片信号回填）：与批量端点同形的
@@ -271,7 +257,6 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
 
           <SitesDirectoryFilterableGrid
             initialSites={projectSearchableSites(items)}
-            searchableSites={projectSearchableSites(all)}
             signalsById={directorySignals(items, all)}
             totalPages={totalPages}
             totalSites={all.length}

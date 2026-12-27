@@ -1974,8 +1974,14 @@ export async function openDb(config: {
     // mmap 读扫描：向量 float[512] 顺序扫描与 FTS 索引走页缓存直读，
     // 省掉 read 系统调用的用户态拷贝。这是上限不是预分配 ——
     // SQLite 只映射实际访问到的页，小内存部署同样安全。
-    raw.pragma("mmap_size = 268435456"); // 256MB
-    raw.pragma("cache_size = -65536"); // 64MB 页缓存（按需分配，确保 4,800+ 站点与 FTS5/trigram 热索引常驻内存）
+    // 小内存主机可经 env 调小（2026-12-26 生产慢根因：2GiB 主机上
+    // mmap 256MB + 页缓存 64MB 与 web/api 常驻合计挤爆 OS 页缓存，
+    // SQLite 页反复回盘、api 块读 177GB/6h）。默认保持大档不变，
+    // compose 小主机档传 NAVHUB_SQLITE_CACHE_KB=16384 / MMAP_MB=64。
+    const mmapMb = Number(process.env.NAVHUB_SQLITE_MMAP_MB);
+    const cacheKb = Number(process.env.NAVHUB_SQLITE_CACHE_KB);
+    raw.pragma(`mmap_size = ${Number.isFinite(mmapMb) && mmapMb > 0 ? Math.floor(mmapMb) * 1048576 : 268435456}`);
+    raw.pragma(`cache_size = -${Number.isFinite(cacheKb) && cacheKb > 0 ? Math.floor(cacheKb) : 65536}`);
     const { drizzle } = await import("drizzle-orm/better-sqlite3");
     const db: Db = {
       dialect: "sqlite",

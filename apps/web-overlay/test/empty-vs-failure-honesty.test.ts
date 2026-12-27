@@ -108,6 +108,11 @@ describe('/sites 站点目录：失败 ≠ 截断 ≠ 空', () => {
     expect(branch).toContain('isFiltering')
     expect(grid).toContain("filterQuery.trim() !== ''")
     // 取回的集合真的有站才渲染空态（0 站时只剩父级空行 / 失败横幅）。
+    // 改写原因（2026-12-26 懒 fetch 方案 A）：全量索引不再内嵌、改首次
+    // 筛选意图时懒 fetch，loading/error 期 searchableSites 为空数组；
+    // 只看 length>0 会在索引未到时误判。空态前提升级为「索引 ready 且
+    // 集合有站」，loading 期只显示加载文案、绝不闪「未匹配到」。
+    expect(branch).toContain('indexReady')
     expect(branch).toContain('searchableSites.length > 0')
     // 旧写法是裸条件，两个守卫缺一不可。
     expect(grid).not.toContain('{filteredSites.length === 0 ? (')

@@ -223,7 +223,7 @@
         "运行时",
         "极速"
       ],
-      "icon": "https://bun.sh/favicon.ico",
+      "icon": "/brand-icons/bun.svg",
       "facets": {
         "pricing": [
           "open_source"
@@ -468,7 +468,7 @@
         "抠图",
         "AI"
       ],
-      "icon": "https://pixlr.com/favicon.ico"
+      "icon": "/brand-icons/pixlr.png"
     },
     {
       "url": "https://developer.mozilla.org/zh-CN",
@@ -1000,7 +1000,7 @@
         "边缘网络",
         "部署"
       ],
-      "icon": "https://www.cloudflare.com/favicon.ico"
+      "icon": "/brand-icons/cloudflare.png"
     },
     {
       "url": "https://www.pexels.com",
@@ -1285,7 +1285,7 @@
         "文档",
         "办公套件"
       ],
-      "icon": "https://www.wps.cn/favicon.ico"
+      "icon": "/brand-icons/wps.png"
     },
     {
       "url": "https://www.yuque.com",

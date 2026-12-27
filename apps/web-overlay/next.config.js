@@ -360,6 +360,9 @@ const nextConfig = {
       // 必然撞墙。配置层永久跳到真实路由，不留 404；真实路由改名时同步
       // 改这里，守卫 test/public-alias-redirects.test.ts 盯着不丢。
       { source: "/login", destination: "/auth/signin", permanent: true },
+      // 真实段名就叫 signin，去掉 /auth 前缀是最自然拼法（2026-12-27 公网实测均 404）
+      { source: "/signin", destination: "/auth/signin", permanent: true },
+      { source: "/sign-in", destination: "/auth/signin", permanent: true },
       { source: "/diy", destination: "/custom", permanent: true },
       { source: "/categories", destination: "/category", permanent: true },
       // 旧复数子路径同理（2026-12-12 多平台实测 #641）：`:slug` 单段
@@ -446,6 +449,9 @@ const nextConfig = {
   // docs/CACHE-COMPONENTS-PILOT-2026-12-03.md；partialPrefetching 按官方要求显式开。
   cacheComponents: true,
   partialPrefetching: true,
+  // 内存缓存封顶 32MB（2026-12-26 生产慢根因）：2GiB 主机上 Next
+  // 内存缓存与 OS 页缓存抢内存，页缓存被挤出后 SQLite 回盘读放大。
+  cacheMaxMemorySize: 32 * 1024 * 1024,
 
   experimental: {
     // 限制页面构建并发 Worker 数（默认 os.cpus()-1 在多核机器拉起 7+ 个进程易导致 OOM）

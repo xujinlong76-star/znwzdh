@@ -1,0 +1,118 @@
+[
+  {
+    "vp": "1366x768",
+    "pg": "/",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": {
+      "found": false,
+      "heroHeight": 580,
+      "navGridCount": 0
+    }
+  },
+  {
+    "vp": "1366x768",
+    "pg": "/hot",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "1366x768",
+    "pg": "/tags",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "1366x768",
+    "pg": "/graph",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "1366x768",
+    "pg": "/favorites",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "1366x768",
+    "pg": "/me",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "390x844",
+    "pg": "/",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": {
+      "found": false,
+      "heroHeight": 1367,
+      "navGridCount": 0
+    }
+  },
+  {
+    "vp": "390x844",
+    "pg": "/hot",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "390x844",
+    "pg": "/tags",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "390x844",
+    "pg": "/graph",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "390x844",
+    "pg": "/favorites",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  },
+  {
+    "vp": "390x844",
+    "pg": "/me",
+    "overflow": -10,
+    "toolbarIssues": [],
+    "touchIssues": [],
+    "pageErrors": [],
+    "gridMetrics": null
+  }
+]

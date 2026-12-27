@@ -55,9 +55,10 @@ describe('Shift+/ 不得被 Spotlight 抢走（? 是快捷键指南的键）', (
     expect(spotlightModalHotkeyMatches(keyEvent({ key: '/' }), 'both')).toBe(true)
   })
 
-  it('同型 slash 处理都排除 Shift（分类聚焦态 / 插件健康页）', () => {
+  it('同型 slash 处理都排除 Shift 且分类聚焦态不再抢裸 /（单源归 Spotlight）', () => {
     const nav = overlayFile('src/components/navigation-content.tsx')
-    expect(nav).toContain("e.key === '/' && !e.shiftKey")
+    expect(nav).toContain('topSearchHotkeyMatches(e, shortcutMode)')
+    expect(nav).not.toContain("e.key === '/' && !e.shiftKey")
     const health = overlayFile('src/components/plugins/plugin-url-health/use-url-health-data.ts')
     expect(health).toContain("e.key === '/' && !e.shiftKey")
   })

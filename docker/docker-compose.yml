@@ -68,6 +68,13 @@ services:
       NAVHUB_SMTP_FROM: ${NAVHUB_SMTP_FROM:-}
       NAVHUB_SMTP_REPLY_TO: ${NAVHUB_SMTP_REPLY_TO:-}
       NAVHUB_SQLITE_PATH: /data/navhub.db
+      # 内存预算（2026-12-26 生产慢根因）：2GiB 主机 web+api 常驻约970MB、
+      # available 仅253MB、Swap 733MB、iowait 29%，SQLite 页被挤出致 api
+      # 块读 177GB/6h。api heap 封顶 320 + 页缓存 16MB + mmap 64MB，
+      # 给 OS 页缓存留空间；大内存部署可经 .env 抬高。
+      NODE_OPTIONS: ${NAVHUB_API_NODE_OPTIONS:---max-old-space-size=320}
+      NAVHUB_SQLITE_CACHE_KB: ${NAVHUB_SQLITE_CACHE_KB:-16384}
+      NAVHUB_SQLITE_MMAP_MB: ${NAVHUB_SQLITE_MMAP_MB:-64}
       NAVHUB_EMBEDDING_CACHE: /data/models
       NAVHUB_EMBEDDING_ENDPOINT: ${NAVHUB_EMBEDDING_ENDPOINT:-https://hf-mirror.com}
       NAVHUB_LLM_BASE_URL: ${NAVHUB_LLM_BASE_URL:-}
@@ -192,15 +199,17 @@ services:
     # main.ts 先 drain 任务与请求（最多 30s）再退出；默认 10s 会在排空中途 SIGKILL，
     # 留下 running 状态的僵尸任务与半写请求。
     stop_grace_period: 45s
-    # ---- 资源上限示例（默认关闭，保持现有可运行性） ----
-    # 公开部署建议取消注释，防止 embedding/检索把宿主机内存吃光：
-    # deploy:
-    #   resources:
-    #     limits:
-    #       cpus: "2.0"
-    #       memory: 2G
-    #     reservations:
-    #       memory: 512M
+    # 内存上限（2026-12-26 生产慢根因）：api 此前无上限，与 web 合计常驻
+    # 约970MB 挤爆 2GiB 主机页缓存。640m 与 heap 320 配套（余量给
+    # native/SQLite/embedding）；mem_limit 与 deploy.resources 同写，
+    # 口径同 web 服务注释。大内存部署经 .env 覆盖 heap 时须同步评估此限。
+    mem_limit: 640m
+    deploy:
+      resources:
+        limits:
+          memory: 640M
+        reservations:
+          memory: 384M
 
   web:
     build:
@@ -362,7 +371,7 @@ services:
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # heap 封顶与上方 mem_limit 1024m 配套（见 healthcheck 前注释）；
       # 部署可覆盖，但覆盖时须同步评估 cgroup 限额，勿只抬一头。
-      NODE_OPTIONS: ${NAVHUB_WEB_NODE_OPTIONS:---max-old-space-size=512}
+      NODE_OPTIONS: ${NAVHUB_WEB_NODE_OPTIONS:---max-old-space-size=384}
 
   mcp:
     build:

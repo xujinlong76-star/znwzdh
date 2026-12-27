@@ -3,7 +3,7 @@
  *
  * 锁住核心产品与工程契约：
  *  1. 任务胶囊覆盖查快递 / 看剧 / 找免费AI / 办政务 / 抠图 / 写论文等高频任务；
- *  2. 所有站内条目指向真实存在的 /site/<id> 或真实垂直路由 / 真实 SCENE_PACKS；
+ *  2. 所有站内条目指向真实存在的 /site/<slug>（2026-12-27 起直写 slug、不靠旧 nav- id 301）或真实垂直路由 / 真实 SCENE_PACKS；
  *  3. 真图标零广告：引用的 /brand-icons/* 资产磁盘实存且非空，无广告/赞助/推广或虚假评分；
  *  4. 搜索主角原生 <form action="/search" method="GET">，零结果/快捷多引擎复用 buildZeroResultEngines 单一来源；
  *  5. 旧分类默认折叠为二级区（不删、动态计数、编辑/聚焦/筛选工作区自动展开）；
@@ -34,26 +34,27 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
-function loadNavigationSiteIds(): Set<string> {
+function loadNavigationSiteHrefs(): Set<string> {
   const raw = overlayFile('src/navsphere/content/navigation.json')
   const parsed = JSON.parse(raw) as {
     navigationItems?: Array<{
-      items?: Array<{ id?: string }>
-      subCategories?: Array<{ items?: Array<{ id?: string }> }>
+      items?: Array<{ href?: string }>
+      subCategories?: Array<{ items?: Array<{ href?: string }> }>
     }>
   }
-  const ids = new Set<string>()
+  const hrefs = new Set<string>()
+  const norm = (u: string) => u.trim().replace(/\/+$/, '').toLowerCase()
   for (const cat of parsed.navigationItems ?? []) {
     for (const item of cat.items ?? []) {
-      if (item.id) ids.add(item.id)
+      if (item.href) hrefs.add(norm(item.href))
     }
     for (const sub of cat.subCategories ?? []) {
       for (const item of sub.items ?? []) {
-        if (item.id) ids.add(item.id)
+        if (item.href) hrefs.add(norm(item.href))
       }
     }
   }
-  return ids
+  return hrefs
 }
 
 function loadScenePackIds(): Set<string> {
@@ -75,7 +76,7 @@ describe('任务胶囊数据契约（真图标 / 零广告 / 真实入口）', (
   })
 
   it('所有条目指向真实存在站内站点、真实场景包或真实路由，且无重复 ID', () => {
-    const siteIds = loadNavigationSiteIds()
+    const siteHrefs = loadNavigationSiteHrefs()
     const sceneIds = loadScenePackIds()
     for (const capsule of HOME_TASK_CAPSULES) {
       expect(capsule.entries.length, `${capsule.id} 入口不应为空`).toBeGreaterThanOrEqual(3)
@@ -89,8 +90,17 @@ describe('任务胶囊数据契约（真图标 / 零广告 / 真实入口）', (
         expect(entry.href).not.toMatch(/javascript:|data:|vbscript:/i)
 
         if (entry.href.startsWith('/site/')) {
-          const siteId = decodeURIComponent(entry.href.slice('/site/'.length).split('?')[0]!)
-          expect(siteIds.has(siteId), `${capsule.id}/${entry.id} 引用了不存在站点 ${siteId}`).toBe(true)
+          // 2026-12-27 slug 化：href 直写生产 slug（navigation.json 无 slug 字段，
+          // 旧 nav- id 在生产已 404/靠 301）；真实性改由 siteUrl 精确命中
+          // navigation.json 站点外链锚定，slug 形态另由 site-slug-url 守卫锁死。
+          const slug = decodeURIComponent(entry.href.slice('/site/'.length).split('?')[0]!)
+          expect(slug, `${capsule.id}/${entry.id} href 须为 slug: ${entry.href}`).toMatch(
+            /^[a-z0-9][a-z0-9-]*$/,
+          )
+          expect(slug).not.toMatch(/^(?:nav-[0-9a-f]+|[0-9a-f-]{36})$/i)
+          expect(entry.siteUrl, `${capsule.id}/${entry.id} /site/ 条目须带 siteUrl 锚点`).toBeTruthy()
+          const norm = entry.siteUrl!.trim().replace(/\/+$/, '').toLowerCase()
+          expect(siteHrefs.has(norm), `${capsule.id}/${entry.id} siteUrl 不在 navigation.json: ${entry.siteUrl}`).toBe(true)
         } else if (entry.href.startsWith('/scenes/') && entry.href.length > '/scenes/'.length) {
           const sceneId = decodeURIComponent(entry.href.slice('/scenes/'.length).split('?')[0]!)
           expect(sceneIds.has(sceneId), `${capsule.id}/${entry.id} 引用了不存在场景 ${sceneId}`).toBe(true)
@@ -149,9 +159,10 @@ describe('首页任务胶囊组件与多引擎复用', () => {
       expect(src).not.toContain(`https://${host}/`)
       expect(src).not.toContain(`https://www.${host}/`)
     }
-    // 图标容器保持直角，无 rounded-full 图片
+    // 图标容器保持直角，无 rounded-full 图片；命令面板按钮须与 Spotlight 真实快捷键及事件同源
     expect(src).toContain('rounded-none')
-    expect(src).toContain('navhub:focus-search')
+    expect(src).toContain('open-spotlight')
+    expect(src).toContain('spotlightHotkeyHint')
   })
 
   it('SSR 首帧直出搜索框、全部核心任务胶囊、精选入口与垂直频道链接', () => {

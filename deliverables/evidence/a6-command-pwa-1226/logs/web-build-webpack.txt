@@ -1,0 +1,44 @@
+▲ Next.js 16.5.3 (webpack)
+✓ Running next.config.js took 183ms
+- Cache Components enabled
+- Partial Prefetching enabled
+- Experiments (use with caution):
+  · cpus: 2
+  · optimizePackageImports
+  · serverActions
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 5.2min
+  Running TypeScript ...
+
+  We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+  The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+  	- include was updated to add '.next/types/**/*.ts'
+  	- include was updated to add '.next/dev/types/**/*.ts'
+
+  Finished TypeScript in 2.5min ...
+  Collecting page data using 2 workers ...
+  Generating static pages using 2 workers (0/191) ...
+[storage] 58q8中枢不可达（http://127.0.0.1:18787）：fetch failed。已进入 5 秒连接冷静期，期间读取回退构建期基线（未启动中枢时此为预期状态，不是故障）。
+Error occurred prerendering page "/_not-found". Read more: https://nextjs.org/docs/messages/prerender-error
+Error: NAVHUB_SITE_URL 指向非公网地址 http://127.0.0.1:13111：生产环境的 canonical/sitemap/OG 不能指向 localhost/内网/特殊用途地址，请改成公网域名（E2E 生产服务器请显式设置 NAVHUB_E2E_PROD=1）
+    at i (C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web\.next\server\chunks\9172.js:1:7156)
+    at k (C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web\.next\server\chunks\9172.js:1:7973)
+    at Module.I (C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web\.next\server\chunks\9081.js:33:1395) {
+  digest: '2671736290'
+}
+[storage] 58q8中枢不可达（http://127.0.0.1:18787）：fetch failed。已进入 5 秒连接冷静期，期间读取回退构建期基线（未启动中枢时此为预期状态，不是故障）。
+Error occurred prerendering page "/auth/signin". Read more: https://nextjs.org/docs/messages/prerender-error
+Error: NAVHUB_SITE_URL 指向非公网地址 http://127.0.0.1:13111：生产环境的 canonical/sitemap/OG 不能指向 localhost/内网/特殊用途地址，请改成公网域名（E2E 生产服务器请显式设置 NAVHUB_E2E_PROD=1）
+    at i (C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web\.next\server\chunks\9172.js:1:7156)
+    at k (C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web\.next\server\chunks\9172.js:1:7973)
+    at Module.I (C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web\.next\server\chunks\9081.js:33:1395) {
+  digest: '2671736290'
+}
+Export encountered an error on /auth/signin/page: /auth/signin, exiting the build.
+undefined
+C:\Users\88\Desktop\web\wt-command-pwa-a6-1226\apps\web:
+[ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL] Command failed with exit code 1: next build --webpack
+
+EXIT_CODE=1

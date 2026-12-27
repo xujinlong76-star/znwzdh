@@ -1254,9 +1254,11 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:app/admin/site/page.impl.tsx :: out[key] =',
       'ov:app/api/auth/[...nextauth]/route.ts :: picked[key] =',
       'ov:app/api/hub/[...path]/route.ts :: headers[h] =',
-      'ov:app/api/videos/route.ts :: out[k] =',
-      'ov:app/api/videos/route.ts :: s[k] =',
-      'ov:app/api/videos/route.ts :: vc[k] =',
+      // 2026-12-27 A 方案：投影从 api/videos/route.ts 抽到 lib 共用，
+      // k 只来自 CARD_* const 白名单字面量，__proto__ 不可达，白名单随迁。
+      'ov:lib/video-card-projection.ts :: out[k] =',
+      'ov:lib/video-card-projection.ts :: s[k] =',
+      'ov:lib/video-card-projection.ts :: vc[k] =',
       'ov:components/similar-sites-explorer.tsx :: next[fbKey] =',
       'ov:lib/favorites-merge.ts :: )[ key as string ] =',
       'ov:lib/growth.ts :: dayStates[k] =',

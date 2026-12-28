@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -65,9 +66,12 @@ function pubCanonical(slug: string): string {
 // 取公开导航页详情（中枢 /api/public-pages/<slug>，60s 缓存）。
 async function loadPublicPage(slug: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGetProbe<PublicPageDetail>('/api/public-pages/' + encodeURIComponent(slug), 60)
+  const probe = await hubGetProbe<PublicPageDetail>('/api/public-pages/' + encodeURIComponent(slug), 60)
+  // 失败结果短命（与首页 homeCacheLife 同口径）：failed 探针的 noindex
+  // 降级壳被 30/60/600 长缓存时，中枢恢复后爬虫仍抓到不可索引空壳。
+  cacheLife(homeCacheLife(probe.status === 'failed'))
+  return probe
   // revalidate 必须 >0：同 site/[id]——'use cache' 内探针 fetch 不进 Data Cache
   // 会被 Cache Components 判为运行时数据，预渲染被拦。
 }

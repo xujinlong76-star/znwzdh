@@ -68,3 +68,24 @@ describe("枢纽页取数失败结果短命（2026-12-24 fixall）", () => {
     );
   });
 });
+
+describe("详情/分享页降级结果短命（2026-12-28 维护）", () => {
+  // pub 两分享页与合集详情此前无条件 cacheLife 30/60/600：中枢抖动时
+  // failed 探针的 noindex 降级壳被长缓存，恢复后爬虫仍抓到空壳。
+  // 与首页/枢纽页同口径按成败选寿命，成功档仍 30/60/600。
+  it("/pub/[slug] failed 探针短命", () => {
+    expect(overlayFile("src/app/pub/[slug]/page.tsx")).toContain(
+      "cacheLife(homeCacheLife(probe.status === 'failed'))",
+    );
+  });
+  it("/pub/compare/[slug] failed 探针短命", () => {
+    expect(overlayFile("src/app/pub/compare/[slug]/page.tsx")).toContain(
+      "cacheLife(homeCacheLife(probe.status === 'failed'))",
+    );
+  });
+  it("/collections/[slug] 重试仍 failed 短命、成功守 60s 档", () => {
+    const src = overlayFile("src/app/collections/[slug]/page.tsx");
+    expect(src).toContain("cacheLife(homeCacheLife(retried.status === 'failed'))");
+    expect(src).toContain("cacheLife(homeCacheLife(false))");
+  });
+});

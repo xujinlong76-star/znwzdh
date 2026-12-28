@@ -13,8 +13,12 @@ import type { AppContext } from "../context.ts";
  * @param unsafe 原始文本
  * @returns 转义后文本
  */
+// XML 1.0 非法字符（C0 控制字符，保留 \t\n\r）：与 web-overlay feed 硬化口径一致，先剥后转义，
+// 防用户可控 ?label= 注入 %00-%1F 使徽章 SVG 成非法 XML 碎图。
+const INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+
 export function escapeXml(unsafe: string): string {
-  return unsafe.replace(/[<>&'"]/g, (c) => {
+  return unsafe.replace(INVALID_XML_CHARS, "").replace(/[<>&'"]/g, (c) => {
     switch (c) {
       case "<": return "&lt;";
       case ">": return "&gt;";

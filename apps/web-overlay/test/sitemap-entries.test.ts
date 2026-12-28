@@ -115,6 +115,20 @@ describe('siteEntries', () => {
     ])
   })
 
+  it('异 id 同 slug（存量重复 slug）只出一条 <loc>，保留首条', () => {
+    const entries = siteEntries(base, [
+      { id: 'id-1', slug: 'dup-tool', updatedAt: 1_700_000_000_000 },
+      { id: 'id-2', slug: 'dup-tool', updatedAt: 1_800_000_000_000 },
+      { id: 'id-3', slug: ' other-tool ' },
+      { id: 'id-4', slug: 'other-tool' },
+    ])
+    expect(entries.map((e) => e.url)).toEqual([
+      `${base}/site/dup-tool`,
+      `${base}/site/other-tool`,
+    ])
+    expect(new Date(entries[0]!.lastModified!).getTime()).toBe(1_700_000_000_000)
+  })
+
   it('时间戳非法时不写 lastModified，秒级时间戳按毫秒解释', () => {
     const [ok, seconds, bad] = siteEntries(base, [
       { id: 'a', updatedAt: 1_700_000_000_000 },

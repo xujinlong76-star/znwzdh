@@ -53,6 +53,18 @@ describe('sitemap 分片：站点按一级分类根分组', () => {
     expect(union).toEqual(siteEntries(ORIGIN, sites).map((e) => e.url).sort())
   })
 
+  it('异 id 同 slug 分落不同分类根时跨片也只出一条', () => {
+    const dup: SiteRef[] = [
+      { id: 'x1', slug: 'dup-tool', categoryId: 'leaf-chat' },
+      { id: 'x2', slug: 'dup-tool', categoryId: 'root-life' },
+      { id: 'x3', slug: 'solo', categoryId: 'root-life' },
+    ]
+    const groups = groupSiteEntries(ORIGIN, dup, categories)
+    const union = groups.flatMap((g) => g.entries.map((e) => e.url)).sort()
+    expect(union).toEqual([`${ORIGIN}/site/dup-tool`, `${ORIGIN}/site/solo`])
+    expect(union).toEqual(siteEntries(ORIGIN, dup).map((e) => e.url).sort())
+  })
+
   it('parentId 成环不栈溢出，落 uncategorized', () => {
     const cyclic: CategoryRef[] = [
       { id: 'x', slug: 'x', parentId: 'y' },

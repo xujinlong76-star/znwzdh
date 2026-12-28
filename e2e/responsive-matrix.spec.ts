@@ -107,7 +107,10 @@ const MOBILE_WIDTHS = new Set([360, 390])
 
 /** 页面稳定等待：等网络空闲 + 两帧布局稳定，不靠固定 sleep */
 async function settle(page: Page) {
-  await page.waitForLoadState('networkidle')
+  // networkidle 可能因长连接/轮询永不触发（2026-12-28 夜间矩阵 42 次
+  // 30s 默认超时连锁失败）：给 15s 上限后继续走占位/布局稳定等待，
+  // 断言不变，只是把「等不到空闲」从整批假红降为有界等待。
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
   // 首页渐进渲染：占位 section 从 SSR 的 2 个变多才算揭示完成；
   // CI 负载下 networkidle 会先于揭示到达，量测会在半成品上误判。
   // 非首页没有占位 section：先确认占位存在再等，避免每页白等 30s。
@@ -464,6 +467,11 @@ const CONTAINER_BP_PX: Record<string, number> = {
   '2xl': 672, '3xl': 768, '4xl': 896, '5xl': 1024, '6xl': 1152, '7xl': 1280,
 }
 
+/** Tailwind 视口断点（px）：网格类名也可能走标准 sm:/lg: 视口档而非容器查询 */
+const VIEWPORT_BP_PX: Record<string, number> = {
+  sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536,
+}
+
 /**
  * 按网格实际应用的类名推导指定容器宽度下的列数。
  *
@@ -473,22 +481,37 @@ const CONTAINER_BP_PX: Record<string, number> = {
  * @6xl 1152）。2026-12-05 的 1366=3 列与 12-08 起稳定的 4 列并存，
  * 说明断点随类名/种子状态而变；写死任一阈值都会在另一状态下误报。
  * 无法解析的类名返回 null，调用方必须 loud fail（不要静默放过）。
+ *
+ * 2026-12-28 补视口断点：首页网格类名已变为标准视口档
+ * `grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`，旧解析器只认容器查询，
+ * 1024/1366/1440 三档推导期望 [1,1]、实际正确渲染 4 列被误报
+ * （夜间矩阵 job 161744314913）。视口档按**视口宽**判定（第三参），
+ * 容器档仍按传入的容器宽判定；两类档位按阈值升序叠加。
  */
-function expectedColumnsForWidth(gridClass: string, width: number): number | null {
-  const steps: Array<[number, number]> = []
+function expectedColumnsForWidth(
+  gridClass: string,
+  width: number,
+  viewportWidth: number = width,
+): number | null {
+  // [阈值, 列数, 判定宽度]
+  const steps: Array<[number, number, number]> = []
   const re = /@\[(\d+)px\]:grid-cols-(\d+)|@([0-9a-z]+):grid-cols-(\d+)/g
   let mm: RegExpExecArray | null
   while ((mm = re.exec(gridClass)) !== null) {
-    if (mm[1] !== undefined) steps.push([Number(mm[1]), Number(mm[2])])
+    if (mm[1] !== undefined) steps.push([Number(mm[1]), Number(mm[2]), width])
     else if (mm[3] !== undefined && CONTAINER_BP_PX[mm[3]] !== undefined) {
-      steps.push([CONTAINER_BP_PX[mm[3]], Number(mm[4])])
+      steps.push([CONTAINER_BP_PX[mm[3]], Number(mm[4]), width])
     }
+  }
+  const vre = /(?:^|\s)(sm|md|lg|xl|2xl):grid-cols-(\d+)(?=\s|$)/g
+  while ((mm = vre.exec(gridClass)) !== null) {
+    steps.push([VIEWPORT_BP_PX[mm[1]], Number(mm[2]), viewportWidth])
   }
   const base = /(?:^|\s)grid-cols-(\d+)(?:\s|$)/.exec(gridClass)
   if (steps.length === 0 && !base) return null
   let cols = base ? Number(base[1]) : 1
-  for (const [w, c] of steps.sort((a, b) => a[0] - b[0])) {
-    if (width >= w) cols = c
+  for (const [w, c, basis] of steps.sort((a, b) => a[0] - b[0])) {
+    if (basis >= w) cols = c
   }
   return cols
 }
@@ -599,8 +622,12 @@ test.describe('grid-metrics', () => {
        * 大屏少列）仍是硬失败。「小屏不能多列、大屏不能少列」这条业务底线不变，
        * 那才是历史上真正出问题的地方。
        */
-      const colsFromGrid = expectedColumnsForWidth(m.gridClassName, m.containerWidth)
-      const colsFromContainer = expectedColumnsForWidth(m.gridClassName, m.queryContainerWidth)
+      const colsFromGrid = expectedColumnsForWidth(m.gridClassName, m.containerWidth, vp.width)
+      const colsFromContainer = expectedColumnsForWidth(
+        m.gridClassName,
+        m.queryContainerWidth,
+        vp.width,
+      )
       if (colsFromGrid === null || colsFromContainer === null) {
         throw new Error(
           vpName + ' 网格类名无法解析列数断点，需更新 expectedColumnsForWidth: ' + m.gridClassName,

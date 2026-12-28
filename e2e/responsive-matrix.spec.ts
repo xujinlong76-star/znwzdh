@@ -191,8 +191,15 @@ async function measureHomeGrid(page: Page): Promise<HomeGridMetrics | null> {
     if (!grid) return null
     // 先把主网格滚到视口顶部再量：首屏整行断言量的是「网格首行完整可见」，
     // 网格被 hero 推到折叠线下时按页面顶部量会恒假（CI 1366 实证 full=1）
+    // 必须 instant：全局 html scroll-smooth（globals.css）下普通 scrollTo
+    // 是动画，紧接着同步读 rect 读到滚动前位置——390 主网格在折线下深处，
+    // 量测恒得 fullCardsInView=0/cardAreaRatio=0 假红（2026-12-28 PR 档
+    // job 161767255916 与夜间全量两次同值）；1366 网格本在首屏内未暴露。
     const preRect = grid.getBoundingClientRect()
-    window.scrollTo(0, Math.max(0, preRect.top + window.scrollY - 80))
+    window.scrollTo({
+      top: Math.max(0, preRect.top + window.scrollY - 80),
+      behavior: 'instant' as ScrollBehavior,
+    })
     const cs = getComputedStyle(grid)
     const columns = cs.gridTemplateColumns.split(' ').filter(Boolean).length || 1
     const gridRect = grid.getBoundingClientRect()
@@ -523,10 +530,11 @@ test.describe('grid-metrics', () => {
           await page.evaluate(async () => {
             const step = Math.max(400, Math.floor(window.innerHeight * 0.8))
             for (let y = 0; y < document.body.scrollHeight; y += step) {
-              window.scrollTo(0, y)
+              // instant：scroll-smooth 动画会让 300ms 停留量在半路、揭示不全
+              window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
               await new Promise((r) => setTimeout(r, 300))
             }
-            window.scrollTo(0, 0)
+            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
           })
           const left = await page.evaluate(
             () => document.querySelectorAll('section[id$="-placeholder"]').length,
@@ -543,14 +551,23 @@ test.describe('grid-metrics', () => {
           prevH = h
           await page.waitForTimeout(800)
         }
-        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.evaluate(() =>
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
+        )
         await page.waitForTimeout(300)
       }
       let m = await measureHomeGrid(page)
       for (let attempt = 0; attempt < 40 && m && m.fullCardsInView < m.columns; attempt++) {
-        await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.5)))
+        await page.evaluate(() =>
+          window.scrollBy({
+            top: Math.floor(window.innerHeight * 0.5),
+            behavior: 'instant' as ScrollBehavior,
+          }),
+        )
         await page.waitForTimeout(1500)
-        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.evaluate(() =>
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }),
+        )
         await page.waitForTimeout(300)
         m = (await measureHomeGrid(page)) ?? m
       }

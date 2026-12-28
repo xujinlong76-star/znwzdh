@@ -41,6 +41,13 @@ describe('tagSlug：与 store slugify 同构', () => {
     expect(tagSlug('。。。')).toBe('tag')
   })
 
+  it('折叠连续连字符并去首尾（与 store slugify 同步）', () => {
+    expect(tagSlug('AI & 编程')).toBe('ai-编程')
+    expect(tagSlug('AI - 编程')).toBe('ai-编程')
+    expect(tagSlug('-AI 工具-')).toBe('ai-工具')
+    expect(tagSlug('---')).toBe('tag')
+  })
+
   it('混合中英与数字保持可读', () => {
     expect(tagSlug('Web3 工具')).toBe('web3-工具')
     expect(tagSlug('VS Code')).toBe('vs-code')

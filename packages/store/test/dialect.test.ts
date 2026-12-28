@@ -141,6 +141,13 @@ describe("中文标签 slug（曾导致中文标签永远无法过滤）", () =>
   it("中英混排保留双方", () => {
     expect(slugify("AI 工具")).toBe("ai-工具");
   });
+
+  it("折叠连续连字符并去首尾（符号剥掉后不留双连字符）", () => {
+    expect(slugify("AI & 编程")).toBe("ai-编程");
+    expect(slugify("AI - 编程")).toBe("ai-编程");
+    expect(slugify("-AI 工具-")).toBe("ai-工具");
+    expect(slugify("---")).toBe("tag");
+  });
 });
 
 describe("PostgreSQL 索引语料与 SQLite 一致", () => {

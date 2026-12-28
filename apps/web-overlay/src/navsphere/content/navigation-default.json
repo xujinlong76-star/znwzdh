@@ -761,6 +761,7 @@
               "hubId": "nav-8db9d1d5b9d0",
               "title": "Capafy",
               "href": "https://capafy.ai/",
+              "icon": "/brand-icons/capafy-ai.png",
               "description": "Agent技能市场平台，AI 智能体与自动化工具，任务执行与流程编排",
               "enabled": true,
               "tags": [
@@ -963,6 +964,7 @@
               "hubId": "nav-0554fff212e1",
               "title": "CrePal",
               "href": "https://crepal.ai/",
+              "icon": "/brand-icons/crepal-ai.png",
               "description": "视频创作智能体，AI 智能体与自动化工具，任务执行与流程编排",
               "enabled": true,
               "tags": [
@@ -1715,6 +1717,7 @@
               "hubId": "nav-2060db196279",
               "title": "响指HaiSnap",
               "href": "https://www.haisnap.com/",
+              "icon": "/brand-icons/haisnap-com.png",
               "description": "通用Agent平台，AI 智能体与自动化工具，任务执行与流程编排",
               "enabled": true,
               "tags": [
@@ -2149,6 +2152,7 @@
               "hubId": "nav-65876bef87cf",
               "title": "数眼智能AI",
               "href": "https://shuyanai.com/",
+              "icon": "/brand-icons/shuyanai-com.png",
               "description": "企业数据模型服务平台，提供模型广场与 MaaS 接口服务",
               "enabled": true,
               "tags": [
@@ -2944,6 +2948,7 @@
               "hubId": "nav-ea5c4afa48bc",
               "title": "Content at Scale",
               "href": "https://contentatscale.ai/",
+              "icon": "/brand-icons/contentatscale-ai.png",
               "description": "SEO长内容创作，AI 写作与办公工具，文案生成与内容处理",
               "enabled": true,
               "tags": [
@@ -3246,6 +3251,7 @@
               "hubId": "nav-16bfe2008004",
               "title": "小鱼AI写作",
               "href": "https://www.xiaoyuxiezuo.com/",
+              "icon": "/brand-icons/xiaoyuxiezuo-com.png",
               "description": "一站式AI写作、原创内容",
               "enabled": true,
               "tags": [
@@ -3507,6 +3513,7 @@
               "hubId": "nav-787ad5ede9eb",
               "title": "MindShow",
               "href": "https://www.mindshow.vip/",
+              "icon": "/brand-icons/mindshow-vip.png",
               "description": "输入内容后自动生成演示文稿的工具，支持深度合成排版与多风格模板",
               "enabled": true,
               "tags": [
@@ -3713,6 +3720,7 @@
               "hubId": "nav-84e7ae2f83ea",
               "title": "新华妙笔",
               "href": "https://miaobi.xinhuaskl.com/",
+              "icon": "/brand-icons/miaobi-xinhuaskl-com-fix-nav-84e7ae2f.png",
               "description": "AI公文写作、新华社，AI 写作与办公工具，文案生成与内容处理",
               "enabled": true,
               "tags": [
@@ -4503,6 +4511,7 @@
               "hubId": "nav-72e16676f6d4",
               "title": "KomikoAI",
               "href": "https://komiko.app/",
+              "icon": "/brand-icons/komiko-app.png",
               "description": "用AI生成视频画面，适合广告、短视频与动画创作",
               "enabled": true,
               "tags": [
@@ -4628,6 +4637,7 @@
               "hubId": "nav-c4b26b9d3737",
               "title": "Wonder Studio",
               "href": "https://wonderdynamics.com/",
+              "icon": "/brand-icons/wonderdynamics-com.svg",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
@@ -4844,6 +4854,7 @@
               "hubId": "nav-c9a7be1261b2",
               "title": "KreadoAI",
               "href": "https://www.kreadoai.com/",
+              "icon": "/brand-icons/kreadoai-com.png",
               "description": "提供文生视频与图生视频能力，快速产出创意短片",
               "enabled": true,
               "tags": [
@@ -5218,6 +5229,7 @@
               "hubId": "nav-60ddd4a4ecb8",
               "title": "Flow Studio",
               "href": "https://flowstudio.ai/",
+              "icon": "/brand-icons/flowstudio-ai.png",
               "description": "用AI生成视频画面，适合广告、短视频与动画创作",
               "enabled": true,
               "tags": [
@@ -5395,6 +5407,7 @@
               "hubId": "nav-2139dfe5b80c",
               "title": "TagoMovie",
               "href": "https://tagomovie.com/",
+              "icon": "/brand-icons/tagomovie-com.png",
               "description": "AI 视频生成工具，文本或图片生成动态视频",
               "enabled": true,
               "tags": [
@@ -6280,6 +6293,7 @@
               "hubId": "nav-e26a281385df",
               "title": "Fronty",
               "href": "https://fronty.com/",
+              "icon": "/brand-icons/fronty-com.png",
               "description": "把图片转成 HTML 与 CSS 代码的 AI 建站工具",
               "enabled": true,
               "tags": [
@@ -6317,6 +6331,7 @@
               "hubId": "nav-58cb2b50f9d7",
               "title": "Genie",
               "href": "https://www.cosine.sh/",
+              "icon": "/brand-icons/cosine-sh.png",
               "description": "Cosine 的 AI 编程助手，现归入 Lumen 产品线，可自主处理开发任务",
               "enabled": true,
               "tags": [
@@ -6341,6 +6356,7 @@
               "hubId": "nav-9b0542ff90e1",
               "title": "HeyCLI",
               "href": "https://www.heycli.com/",
+              "icon": "/brand-icons/heycli-com.png",
               "description": "把自然语言转成命令行指令的工具，适合记不住命令时快速查询",
               "enabled": true,
               "tags": [
@@ -6353,6 +6369,7 @@
               "hubId": "nav-d51a557ed667",
               "title": "Quest AI",
               "href": "https://quest.ai/",
+              "icon": "/brand-icons/quest-ai.png",
               "description": "把 Figma 设计稿转成 React 代码的工具，面向前端开发",
               "enabled": true,
               "tags": [
@@ -6364,6 +6381,7 @@
               "hubId": "nav-e73ae1475929",
               "title": "CodeFlicker",
               "href": "https://www.codeflicker.ai/",
+              "icon": "/brand-icons/codeflicker-ai.png",
               "description": "快手的 AI 原生 IDE，可智能生成与修改代码",
               "enabled": true,
               "tags": [
@@ -6422,6 +6440,7 @@
               "hubId": "nav-e1fb9b6ec510",
               "title": "天工智码Skycode",
               "href": "https://sky-code.singularity-ai.com/index.html",
+              "icon": "/brand-icons/sky-code-singularity-ai-com.png",
               "description": "奇点智能的 AI 编程助手，可生成与优化代码",
               "enabled": true,
               "tags": [
@@ -7102,6 +7121,7 @@
               "hubId": "nav-038e7d1b80b9",
               "title": "Upscale.media",
               "href": "https://www.upscale.media:443/zh",
+              "icon": "/brand-icons/upscale-media.png",
               "description": "用AI放大图片尺寸并智能补细节，适合打印与高清展示",
               "enabled": true,
               "tags": [

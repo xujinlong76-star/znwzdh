@@ -1,7 +1,7 @@
 {
   "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing（主源 navigation+seed-data）与 maxMissingDefault（navigation-default）分源只降不升、不许互借额度；maxRemote（主源远程引用计数）只降不升；pendingQueue 逐站登记三源无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
-  "maxMissing": 121,
-  "maxMissingDefault": 125,
+  "maxMissing": 101,
+  "maxMissingDefault": 105,
   "maxRemote": 468,
   "pendingQueue": [
     {
@@ -20,27 +20,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-8db9d1d5b9d0",
-      "title": "Capafy",
-      "url": "https://capafy.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-0554fff212e1",
-      "title": "CrePal",
-      "url": "https://crepal.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-2060db196279",
-      "title": "响指HaiSnap",
-      "url": "https://www.haisnap.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-51f7e1072642",
       "title": "KroWork",
       "url": "https://krowork.com/",
@@ -51,13 +30,6 @@
       "id": "nav-c90568adc16b",
       "title": "Nile",
       "url": "https://www.usenile.co/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-65876bef87cf",
-      "title": "数眼智能AI",
-      "url": "https://shuyanai.com/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -83,44 +55,9 @@
     },
     {
       "source": "navigation",
-      "id": "nav-ea5c4afa48bc",
-      "title": "Content at Scale",
-      "url": "https://contentatscale.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-16bfe2008004",
-      "title": "小鱼AI写作",
-      "url": "https://www.xiaoyuxiezuo.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-787ad5ede9eb",
-      "title": "MindShow",
-      "url": "https://www.mindshow.vip/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-84e7ae2f83ea",
-      "title": "新华妙笔",
-      "url": "https://miaobi.xinhuaskl.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-f423b8124924",
       "title": "灵犀速写",
       "url": "https://lingxisuxie.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-72e16676f6d4",
-      "title": "KomikoAI",
-      "url": "https://komiko.app/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -132,30 +69,9 @@
     },
     {
       "source": "navigation",
-      "id": "nav-c4b26b9d3737",
-      "title": "Wonder Studio",
-      "url": "https://wonderdynamics.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-c9a7be1261b2",
-      "title": "KreadoAI",
-      "url": "https://www.kreadoai.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-7e075a138cf4",
       "title": "Dream Machine",
       "url": "https://dreammachine.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-60ddd4a4ecb8",
-      "title": "Flow Studio",
-      "url": "https://flowstudio.ai/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -195,13 +111,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-2139dfe5b80c",
-      "title": "TagoMovie",
-      "url": "https://tagomovie.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-be7fa9a764f1",
       "title": "Video Studio",
       "url": "https://videostudio.ai/",
@@ -223,41 +132,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-e26a281385df",
-      "title": "Fronty",
-      "url": "https://fronty.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-58cb2b50f9d7",
-      "title": "Genie",
-      "url": "https://www.cosine.sh/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-9b0542ff90e1",
-      "title": "HeyCLI",
-      "url": "https://www.heycli.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-d51a557ed667",
-      "title": "Quest AI",
-      "url": "https://quest.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-e73ae1475929",
-      "title": "CodeFlicker",
-      "url": "https://www.codeflicker.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-65b2385f9169",
       "title": "Fitten Code",
       "url": "https://code.fittentech.com/",
@@ -272,23 +146,9 @@
     },
     {
       "source": "navigation",
-      "id": "nav-e1fb9b6ec510",
-      "title": "天工智码Skycode",
-      "url": "https://sky-code.singularity-ai.com/index.html",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-8e276bbdf4e8",
       "title": "Magnific AI",
       "url": "https://magnific.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-038e7d1b80b9",
-      "title": "Upscale.media",
-      "url": "https://www.upscale.media:443/zh",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -867,27 +727,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-8db9d1d5b9d0",
-      "title": "Capafy",
-      "url": "https://capafy.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-0554fff212e1",
-      "title": "CrePal",
-      "url": "https://crepal.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-2060db196279",
-      "title": "响指HaiSnap",
-      "url": "https://www.haisnap.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-51f7e1072642",
       "title": "KroWork",
       "url": "https://krowork.com/",
@@ -905,13 +744,6 @@
       "id": "nav-e0742c0d0a29",
       "title": "Red Skill",
       "url": "https://redskill.xiaohongshu.net/install.md",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-65876bef87cf",
-      "title": "数眼智能AI",
-      "url": "https://shuyanai.com/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -937,44 +769,9 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-ea5c4afa48bc",
-      "title": "Content at Scale",
-      "url": "https://contentatscale.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-16bfe2008004",
-      "title": "小鱼AI写作",
-      "url": "https://www.xiaoyuxiezuo.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-787ad5ede9eb",
-      "title": "MindShow",
-      "url": "https://www.mindshow.vip/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-84e7ae2f83ea",
-      "title": "新华妙笔",
-      "url": "https://miaobi.xinhuaskl.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-f423b8124924",
       "title": "灵犀速写",
       "url": "https://lingxisuxie.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-72e16676f6d4",
-      "title": "KomikoAI",
-      "url": "https://komiko.app/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -986,30 +783,9 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-c4b26b9d3737",
-      "title": "Wonder Studio",
-      "url": "https://wonderdynamics.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-c9a7be1261b2",
-      "title": "KreadoAI",
-      "url": "https://www.kreadoai.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-7e075a138cf4",
       "title": "Dream Machine",
       "url": "https://dreammachine.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-60ddd4a4ecb8",
-      "title": "Flow Studio",
-      "url": "https://flowstudio.ai/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -1049,13 +825,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-2139dfe5b80c",
-      "title": "TagoMovie",
-      "url": "https://tagomovie.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-be7fa9a764f1",
       "title": "Video Studio",
       "url": "https://videostudio.ai/",
@@ -1077,41 +846,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-e26a281385df",
-      "title": "Fronty",
-      "url": "https://fronty.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-58cb2b50f9d7",
-      "title": "Genie",
-      "url": "https://www.cosine.sh/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-9b0542ff90e1",
-      "title": "HeyCLI",
-      "url": "https://www.heycli.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-d51a557ed667",
-      "title": "Quest AI",
-      "url": "https://quest.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-e73ae1475929",
-      "title": "CodeFlicker",
-      "url": "https://www.codeflicker.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-65b2385f9169",
       "title": "Fitten Code",
       "url": "https://code.fittentech.com/",
@@ -1126,23 +860,9 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-e1fb9b6ec510",
-      "title": "天工智码Skycode",
-      "url": "https://sky-code.singularity-ai.com/index.html",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-8e276bbdf4e8",
       "title": "Magnific AI",
       "url": "https://magnific.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-038e7d1b80b9",
-      "title": "Upscale.media",
-      "url": "https://www.upscale.media:443/zh",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {

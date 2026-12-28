@@ -68,3 +68,18 @@ describe("枢纽页取数失败结果短命（2026-12-24 fixall）", () => {
     );
   });
 });
+
+describe("站点详情降级结果短命（2026-12-28 fixall）", () => {
+  // site/[id] 是 #1783 挂账项：loadSite failed 探针无条件 30/60/600、
+  // loadSiteMetadataData site=null 无条件 30/300/3600，noindex 通用标题
+  // 降级壳被长钉；成功档契约不变，失败改 5/5/30。
+  const src = overlayFile("src/app/site/[id]/page.tsx");
+  it("loadSite 按探针成败选寿命", () => {
+    expect(src).toContain("cacheLife(homeCacheLife(probe.status === 'failed'))");
+  });
+  it("loadSiteMetadataData 空结果短命、成功守 300s 契约", () => {
+    expect(src).toContain(
+      "cacheLife(site ? { stale: 30, revalidate: 300, expire: 3600 } : homeCacheLife(true))",
+    );
+  });
+});

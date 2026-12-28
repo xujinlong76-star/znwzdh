@@ -267,3 +267,40 @@ describe('服务端读取：standalone 部署布局（cwd=/app，public 在 apps
     }
   })
 })
+
+describe('服务端读取：null 降级不钉死（2026-12-28 fixall）', () => {
+  it('首次读不到返回 null，文件补上后同进程再读得到海报', async () => {
+    // 原实现进程级 cached Promise 永不失效 + 'use cache' expire=86400：
+    // 一次读不到（挂载未就绪/文件未拷）后文件补上也不自愈，须重启进程。
+    const root = mkdtempSync(join(tmpdir(), 'cinema-null-retry-'))
+    const prevCwd = process.cwd()
+    try {
+      process.chdir(root)
+      vi.resetModules()
+      const fresh = await import('../src/lib/server/cinema-media')
+      expect(await fresh.getFirstDramaPoster()).toBeNull()
+      mkdirSync(join(root, 'public'), { recursive: true })
+      writeFileSync(
+        join(root, 'public', 'drama-media.json'),
+        JSON.stringify({
+          posters: [
+            { key: 'poster-retry', title: '补上后的海报', width: 440, height: 784, data: 'data:image/webp;base64,AAAA' },
+          ],
+        }),
+      )
+      const poster = await fresh.getFirstDramaPoster()
+      expect(poster?.key).toBe('poster-retry')
+    } finally {
+      process.chdir(prevCwd)
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('null 走短命档、成功守原长档（源码守卫）', () => {
+    const src = readSrc('src/lib/server/cinema-media.ts')
+    expect(src, 'cinema-media.ts 读不到').not.toBeNull()
+    expect(src).toContain('cacheLife({ stale: 5, revalidate: 5, expire: 30 })')
+    expect(src).toContain('cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })')
+    expect(src).toContain('cached = null')
+  })
+})

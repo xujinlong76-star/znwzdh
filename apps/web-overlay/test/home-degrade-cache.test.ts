@@ -68,3 +68,21 @@ describe("枢纽页取数失败结果短命（2026-12-24 fixall）", () => {
     );
   });
 });
+
+describe("分类/标签详情降级结果短命（2026-12-28 fixall）", () => {
+  // 同族漏网：/category/[slug] 降级为空列表+noindex 壳、/tags/[slug]
+  // 降级为空列表可索引壳，两处 load 函数无条件 30/60/600 把降级产物
+  // 钉住分钟级。按成败选档，成功守 30/60/600。
+  it("/category/[slug] 按 degraded/分类表失败选寿命", () => {
+    const src = overlayFile("src/app/category/[slug]/category-board.tsx");
+    expect(src).toContain(
+      "cacheLife(homeCacheLife(result.degraded || result.categories === null))",
+    );
+    expect(src).not.toContain("cacheLife({ stale: 30, revalidate: 60, expire: 600 })");
+  });
+  it("/tags/[slug] 按站点搜索失败选寿命", () => {
+    const src = overlayFile("src/app/tags/[slug]/page.tsx");
+    expect(src).toContain("cacheLife(homeCacheLife(res === null))");
+    expect(src).not.toContain("cacheLife({ stale: 30, revalidate: 60, expire: 600 })");
+  });
+});

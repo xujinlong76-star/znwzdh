@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { cacheLife, cacheTag } from 'next/cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { notFound, permanentRedirect } from 'next/navigation'
 
 // A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
@@ -74,7 +75,8 @@ async function loadTagPage(slug: string) {
   // 直接报错（2026-12-07 CI 构建实测 /tags/[slug] prerender 失败）；取数收进
   // 'use cache' 一档（60s + 中枢标签），与 /tags 列表页 loadTags 同形。
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  // 降级（站点搜索失败→空列表、刻意保持可索引）不得长缓存：空内容页
+  // 被钉 60/600s。按成败选档，成功守 30/60/600。
   cacheTag(HUB_CACHE_TAG)
   const [res, tagRes, rawRelated] = await Promise.all([
     // status=active 必须下推到中枢：标签页只展示存活站点，而 limit=100 是硬上限。
@@ -99,6 +101,7 @@ async function loadTagPage(slug: string) {
   const related = (rawRelated && (rawRelated as { ok?: boolean; related?: RelatedTag[] }).ok)
     ? (rawRelated as { ok?: boolean; related?: RelatedTag[] }).related ?? []
     : null
+  cacheLife(homeCacheLife(res === null))
   return { res, sites, tagRes, related }
 }
 

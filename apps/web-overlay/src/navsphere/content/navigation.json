@@ -504,6 +504,7 @@
               "hubId": "nav-8e916e0423d2",
               "title": "Accio Work",
               "href": "https://www.accio.com/",
+              "icon": "/brand-icons/accio-com.svg",
               "description": "跨境电商自动化Agent",
               "enabled": true,
               "tags": [
@@ -1398,6 +1399,7 @@
               "hubId": "nav-b51289d54920",
               "title": "Wordware",
               "href": "https://www.wordware.ai/",
+              "icon": "/brand-icons/wordware-ai.png",
               "description": "智能体开发环境，可用自然语言编排并部署 AI 智能体",
               "enabled": true,
               "tags": [
@@ -1790,6 +1792,7 @@
               "hubId": "nav-7f0db12d3c77",
               "title": "Opera Neon",
               "href": "https://www.operaneon.com/restricted",
+              "icon": "/brand-icons/operaneon-com.png",
               "description": "AI Agent浏览器，AI 智能体与自动化工具，任务执行与流程编排",
               "enabled": true,
               "tags": [
@@ -4204,6 +4207,7 @@
               "hubId": "nav-d730b5e5b304",
               "title": "Pictory",
               "href": "https://pictory.ai/",
+              "icon": "/brand-icons/pictory-ai.png",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
@@ -4227,6 +4231,7 @@
               "hubId": "nav-59264cac9055",
               "title": "Lumen5",
               "href": "https://lumen5.com/",
+              "icon": "/brand-icons/lumen5-com.png",
               "description": "用AI生成视频画面，适合广告、短视频与动画创作",
               "enabled": true,
               "tags": [
@@ -6569,6 +6574,7 @@
               "hubId": "nav-1b3ce88e5876",
               "title": "WatermarkRemover",
               "href": "https://www.watermarkremover.io/",
+              "icon": "/brand-icons/watermarkremover-io.png",
               "description": "用AI一键擦除图片中的多余物体、水印或路人，并智能补全背景",
               "enabled": true,
               "tags": [
@@ -6800,6 +6806,7 @@
               "hubId": "nav-1d46cd16fd33",
               "title": "Slazzer",
               "href": "https://www.slazzer.com/",
+              "icon": "/brand-icons/slazzer-com.png",
               "description": "是AI抠图工具，支持批量去背景并生成透明底图片",
               "enabled": true,
               "tags": [
@@ -6910,6 +6917,7 @@
               "hubId": "nav-4103a5f371e8",
               "title": "Erase.bg",
               "href": "https://www.erase.bg/",
+              "icon": "/brand-icons/erase-bg.png",
               "description": "用AI自动抠出人物或商品主体，几秒完成去背景",
               "enabled": true,
               "tags": [
@@ -7711,6 +7719,7 @@
               "hubId": "nav-a2f6414380e2",
               "title": "NightCafe",
               "href": "https://nightcafe.studio/",
+              "icon": "/brand-icons/nightcafe-studio.png",
               "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
               "enabled": true,
               "tags": [
@@ -8064,6 +8073,7 @@
               "hubId": "nav-00baa9713071",
               "title": "Dora AI",
               "href": "https://www.dora.run/",
+              "icon": "/brand-icons/dora-run.png",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8835,6 +8845,7 @@
               "hubId": "nav-74d0c4c2a170",
               "title": "Scikit-learn",
               "href": "https://scikit-learn.org/",
+              "icon": "/brand-icons/scikit-learn-org.png",
               "description": "Python 机器学习库，提供分类、回归、聚类等经典算法实现",
               "enabled": true,
               "tags": [
@@ -8999,6 +9010,7 @@
               "hubId": "nav-6ee429408d81",
               "title": "NLTK",
               "href": "https://www.nltk.org/",
+              "icon": "/brand-icons/nltk-org-fix-nav-6ee42940.png",
               "description": "经典自然语言处理工具包，提供分词、标注等文本处理功能",
               "enabled": true,
               "tags": [
@@ -9894,6 +9906,7 @@
               "hubId": "nav-bd908c344512",
               "title": "Pi",
               "href": "https://pi.ai/",
+              "icon": "/brand-icons/pi-ai.png",
               "description": "个人AI助手、Inflection",
               "enabled": true,
               "tags": [
@@ -11568,6 +11581,7 @@
               "hubId": "nav-ffe587db1913",
               "title": "Arena（原 LMArena）",
               "href": "https://arena.ai/",
+              "icon": "/brand-icons/arena-ai.png",
               "description": "大模型盲测排行榜，匿名对战评测模型能力",
               "enabled": true,
               "tags": [
@@ -11655,6 +11669,7 @@
               "hubId": "nav-abae989ad161",
               "title": "fast.ai",
               "href": "https://www.fast.ai/",
+              "icon": "/brand-icons/fast-ai-fix-nav-abae989a.png",
               "description": "提供模型评测、榜单或 AI 学习资源的站点，免费开源深度学习网站",
               "enabled": true,
               "tags": [
@@ -12509,6 +12524,7 @@
               "hubId": "nav-eb8fecaeb193",
               "title": "PromptBase",
               "href": "https://promptbase.com/",
+              "icon": "/brand-icons/promptbase-com.png",
               "description": "提供提示词资源与用法的工具，Prompt交易平台",
               "enabled": true,
               "tags": [
@@ -12807,6 +12823,7 @@
               "hubId": "nav-9581936d4514",
               "title": "DeepSpeed",
               "href": "https://www.deepspeed.ai/",
+              "icon": "/brand-icons/deepspeed-ai.svg",
               "description": "微软开源的模型训练优化库，可加速大模型分布式训练",
               "enabled": true,
               "tags": [
@@ -14518,6 +14535,7 @@
               "hubId": "nav-f56b859aa3c8",
               "title": "CodePen",
               "href": "https://codepen.io/",
+              "icon": "/brand-icons/codepen-io.png",
               "description": "前端在线演示社区，HTML/CSS/JS 实时预览与分享",
               "enabled": true,
               "tags": [
@@ -17751,6 +17769,7 @@
               "hubId": "nav-cbf9ef7611d3",
               "title": "沉浸式翻译",
               "href": "https://immersivetranslate.com/",
+              "icon": "/brand-icons/immersivetranslate-com.png",
               "description": "双语对照翻译插件，网页、PDF 与视频字幕翻译",
               "enabled": true,
               "tags": [
@@ -20469,6 +20488,7 @@
               "hubId": "nav-d90cd8e42aae",
               "title": "Looka",
               "href": "https://looka.com/",
+              "icon": "/brand-icons/looka-com.png",
               "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
               "enabled": true,
               "tags": [

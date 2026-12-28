@@ -33,6 +33,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
     date: '2026-12-29',
     entries: [
       { title: '站点图标接线首批 16 站：本地已有图标回指，字母兜底再降（Pixabay/华为/公安部/Genspark/Kaggle 等）', status: '进行中', evidence: '分支 fix/icons-wire-a20-1229 · 基底 main fb588b6e · 候选 20 站逐图验剔除 4 站（占位/错品牌/白标）· icon-coverage 基线 maxMissing 149→141、maxRemote 478→468 · 未合并未部署' },
+      { title: '站点图标接线第二批 20 站：本地已有图标回指（Pi/CodePen/Arena/沉浸式翻译/Opera Neon 等）', status: '进行中', evidence: '分支 fix/icons-wire-b20-1229 叠首批 a0d0dfaf · 20 站逐图目视+hash 验品牌全过无剔除 · icon-coverage 基线 maxMissing 141→121、maxMissingDefault 145→125、pendingQueue 286→246 · 未合并未部署，字母兜底 130→110 为部署后预期、待公网回读' },
     ],
   },
   {

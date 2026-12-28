@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildSitemapEntries } from '../src/lib/seo/sitemap-server'
 
@@ -138,5 +140,50 @@ describe('sitemap：活跃站点库存必须完整，不能把上游错误当作
     mockSites(offset => { offsets.push(offset); return siteRows(offset, 1000) })
     expect((await buildSitemapEntries('https://example.test')).filter(row => row.url.includes('/site/'))).toHaveLength(20_000)
     expect(Math.max(...offsets)).toBe(19_000)
+  })
+
+  // 2026-12-29 fixall：/api/sites 通用 offset 上限 10000 与 sitemap
+  // 20 页 × 1000（最大 offset 19000）契约冲突，活跃站 >11000 后
+  // offset 11000..19000 被静默钳回同一页：漏站 + 分类计数虚增。
+  // 守卫一：api 侧 view=sitemap 上限必须覆盖 sitemap 最大 offset。
+  it('契约守卫：api view=sitemap offset 上限覆盖 sitemap 最大分页 offset', () => {
+    const root = join(__dirname, '..', '..', '..')
+    const apiSrc = readFileSync(join(root, 'apps/api/src/routes/sites.ts'), 'utf8')
+    const serverSrc = readFileSync(join(__dirname, '../src/lib/seo/sitemap-server.ts'), 'utf8')
+    const siteLimit = Number(serverSrc.match(/const SITE_LIMIT = (\d+)/)?.[1])
+    const maxPages = Number(serverSrc.match(/const MAX_SITE_PAGES = (\d+)/)?.[1])
+    const cap = Number(apiSrc.match(/q\.view === "sitemap" \? (\d+) : 10000/)?.[1])
+    expect(siteLimit).toBeGreaterThan(0)
+    expect(maxPages).toBeGreaterThan(0)
+    expect(cap).toBeGreaterThanOrEqual((maxPages - 1) * siteLimit)
+  })
+
+  // 守卫二：重复页（排序漂移/上游钳制）不得虚增分类计数——
+  // cat-thin 真实 3 站（< 门槛 5），重复一页后若不去重计数变 6 误入 sitemap。
+  it('重复站点页不虚增分类计数，未达标分类不误入 sitemap', async () => {
+    const page = Array.from({ length: 1000 }, (_, i) => ({
+      id: `dup-${i}`,
+      categoryId: i < 3 ? 'cat-thin' : 'cat-big',
+    }))
+    hubGet.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/sites?')) {
+        const offset = Number(new URL(path, 'https://example.test').searchParams.get('offset'))
+        if (offset === 0 || offset === 1000) return page
+        return []
+      }
+      if (path.startsWith('/api/plugins?')) return { items: [], total: 0 }
+      if (path === '/api/scenes') return { scenes: [] }
+      if (path === '/api/categories') {
+        return [
+          { id: 'cat-thin', slug: 'thin-cat' },
+          { id: 'cat-big', slug: 'big-cat' },
+        ]
+      }
+      return []
+    })
+    const urls = (await buildSitemapEntries('https://dup-page.example.test')).map(row => row.url)
+    expect(urls).toContain('https://dup-page.example.test/category/big-cat')
+    expect(urls).not.toContain('https://dup-page.example.test/category/thin-cat')
+    expect(urls.filter(url => url.includes('/site/'))).toHaveLength(1000)
   })
 })

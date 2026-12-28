@@ -79,7 +79,13 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const rawLimit = Number(q.limit);
     const limit = Math.min(Math.max(Number.isFinite(rawLimit) && q.limit !== undefined ? Math.trunc(rawLimit) : 100, 1), 1000);
     const rawOffset = Number(q.offset);
-    const offset = Math.min(Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0), 10000);
+    // offset 上限与消费方契约对齐：sitemap 生成按 20 页 × 1000 拉全量
+    // （apps/web-overlay sitemap-server MAX_SITE_PAGES=20，最大 offset=19000），
+    // 通用上限 10000 会把 offset=11000..19000 静默钳回 10000 同一页，
+    // 活跃站 >11000 后 sitemap 漏站且分类计数被重复页虚增。view=sitemap
+    // 放宽到 19000，通用面保持 10000 防深分页扫表。
+    const offsetCap = q.view === "sitemap" ? 19000 : 10000;
+    const offset = Math.min(Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0), offsetCap);
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
     if (cursor) markCursorPaginationDeprecated(reply);
     /**

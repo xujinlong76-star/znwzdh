@@ -91,6 +91,7 @@
 |---|---|
 | [`check-search-recall.mjs`](./check-search-recall.mjs) | 检索召回回归器（只读）：起盘上引擎 + **库复制到临时目录**再打开（绝不碰 `data/navhub.db` 本体），默认关语义通道保可复现，重放「某类查询根本召不回来」的缺陷探针 |
 | [`check-sparsity.mjs`](./check-sparsity.mjs) | 分类稀疏度巡检：拉 `:8787/api/categories` 与 `/counts`，核验 18 个一级 / 215 个二级分类站点数 **≥20** 达标率，并抽查首页 navigation.json 与搜索 API 的权重降序、web 首页/分类页健康 |
+| [`check-category-parent-forks.mjs`](./check-category-parent-forks.mjs) | 类目父级分叉生产核对（巡检非 CI）：拉 `/api/hub/categories` 按 slug 比对注册表，实际分叉与白名单（13 父级 + 4 UUID id）恰好相等才绿，新分叉/收敛未删登记判红；`--fixture` 离线回放 |
 
 ---
 

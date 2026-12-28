@@ -63,6 +63,7 @@ export * from "./taxonomy-governance.ts";
 export * from "./taxonomy-rules.ts";
 export * from "./site-slug.ts";
 export * from "./category-registry.ts";
+export * from "./category-parent-forks.ts";
 export * from "./query-intent.ts";
 export * from "./site-aliases.ts";
 export * from "./query-correction.ts";

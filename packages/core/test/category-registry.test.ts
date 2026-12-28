@@ -35,6 +35,7 @@ import {
   resolveRegistryEntry,
   resolveRegistryLeaf,
 } from "../src/category-registry.ts";
+import { KNOWN_ID_FORKS, KNOWN_PARENT_FORKS } from "../src/category-parent-forks.ts";
 import {
   CATEGORY_SLUG_MAX,
   assertCategoryName,
@@ -255,5 +256,46 @@ describe("前端内置的导航基线必须是权威树的快照", () => {
     expect(leaves.length).toBe(242);
     expect(coveredSlugs.size).toBe(113);
     expect(missing).toHaveLength(242 - 113);
+  });
+});
+
+describe("生产父级分叉白名单（CI 层，防登记过期与仓库侧漂移）", () => {
+  // 2026-12-29 全量比对：生产与注册表父级分叉恰 13 叶（12 新闻叶 +
+  // inference-and-deployment），id 形态分叉 4 叶（UUID，父级一致）。
+  // 本层无网络，只钉白名单与注册表自洽；生产实际集合由
+  // scripts/check-category-parent-forks.mjs 巡检恰好相等。
+  it("白名单恰 13 条父级分叉 + 4 条 id 分叉，slug 不重复、两表不重叠", () => {
+    expect(KNOWN_PARENT_FORKS).toHaveLength(13);
+    expect(KNOWN_ID_FORKS).toHaveLength(4);
+    const parentSlugs = KNOWN_PARENT_FORKS.map((f) => f.slug);
+    const idSlugs = KNOWN_ID_FORKS.map((f) => f.slug);
+    expect(new Set(parentSlugs).size).toBe(13);
+    expect(new Set(idSlugs).size).toBe(4);
+    expect(parentSlugs.filter((s) => idSlugs.includes(s))).toEqual([]);
+  });
+
+  it("每条登记的 registryParent 等于注册表实际父级（注册表改了父级而登记未删就红）", () => {
+    for (const fork of [...KNOWN_PARENT_FORKS, ...KNOWN_ID_FORKS]) {
+      const entry = REGISTRY_BY_SLUG.get(fork.slug);
+      expect(entry, `白名单 slug ${fork.slug} 已不在注册表里，登记过期须删`).toBeDefined();
+      expect(entry!.parentSlug, `${fork.slug} 注册表父级已变，白名单登记过期须同步删改`).toBe(fork.registryParent);
+      expect(isRegistryLeaf(fork.slug), `${fork.slug} 必须是注册表叶子`).toBe(true);
+      expect(isRegistryRoot(fork.registryParent), `${fork.slug} 的 registryParent 必须是注册表根`).toBe(true);
+      expect(fork.reason.length, `${fork.slug} 登记必须写明原因`).toBeGreaterThan(0);
+    }
+  });
+
+  it("父级分叉的 prodParent 是注册表根且与 registryParent 不同", () => {
+    for (const fork of KNOWN_PARENT_FORKS) {
+      expect(isRegistryRoot(fork.prodParent), `${fork.slug} 的 prodParent ${fork.prodParent} 不是注册表根`).toBe(true);
+      expect(fork.prodParent).not.toBe(fork.registryParent);
+    }
+  });
+
+  it("id 分叉的 prodId 不是 reg-<slug> 形态（收敛成 reg- 后登记须删，生产脚本判红提示）", () => {
+    for (const fork of KNOWN_ID_FORKS) {
+      expect(fork.prodId).not.toBe(registryId(fork.slug));
+      expect(fork.prodId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    }
   });
 });

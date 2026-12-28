@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: '类目父级分叉守卫：生产与注册表 13 叶父级分叉 + 4 叶 id 分叉登记白名单，CI 断言与生产巡检脚本防新增防过期', status: '进行中', evidence: '分支 fix/category-parent-fork-guard-1229 · 基底 main fb588b6e · 已推分支未合并未部署', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

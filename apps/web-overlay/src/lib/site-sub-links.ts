@@ -300,6 +300,8 @@ export const SUB_LINK_SITE_TEMPLATES: Record<string, SiteSubLinkTemplate> = {
   'baidu.com': 'ecosystem',
   'taobao.com': 'ecommerce',
   'tmall.com': 'ecommerce',
+  // 微软 9 条 <15 推不出生态型，人工登记（2026-12-29 子站微软批）
+  'microsoft.com': 'ecosystem',
 }
 
 function siteTemplateByDomain(siteUrl?: string | null): SiteSubLinkTemplate | null {

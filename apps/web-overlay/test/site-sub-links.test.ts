@@ -456,3 +456,29 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
     expect(component).not.toContain('aggregateRating')
   })
 })
+
+describe('子站微软批（2026-12-29：Microsoft 验活子站 + 人工域名模板）', () => {
+  it('microsoft.com 首页命中 9 条，分组在 ecosystem 词表内，policy-blocked 3 条不纳入，仿冒域/子域不命中', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const actions = getEnhancedSiteData('https://www.microsoft.com/').actions ?? []
+    expect(actions.length).toBe(9)
+    for (const a of actions) {
+      expect(a.urlTemplate, a.id).not.toContain('{q}')
+      expect(SUB_LINK_GROUP_VOCAB.ecosystem, a.id).toContain(a.group)
+      expect(a.group, a.id).not.toBe('更多')
+      expect(a.description, a.id).toBeTruthy()
+      // 无真实 popularity 分，不编造
+      expect(a.popularity, a.id).toBeUndefined()
+    }
+    // 策划序：首条 Microsoft 365；Outlook/OneDrive/Bing 抓取被策略拦截未验活，不纳入
+    expect(actions[0].id).toBe('microsoft-com-microsoft-365')
+    const urls = actions.map((a) => a.urlTemplate)
+    expect(urls).not.toContain('https://outlook.live.com/')
+    expect(urls).not.toContain('https://onedrive.live.com/')
+    expect(urls).not.toContain('https://www.bing.com/')
+    expect(resolveSubLinkTemplate({ siteUrl: 'https://www.microsoft.com/', links: actions })).toBe('ecosystem')
+    expect(getEnhancedSiteData('https://microsoft.com.evil.com/').actions).toBeUndefined()
+    // 生产母站行现状为 support.microsoft.com/zh-cn，不冒充命中（母站首页行待补录）
+    expect(getEnhancedSiteData('https://support.microsoft.com/zh-cn').actions).toBeUndefined()
+  })
+})

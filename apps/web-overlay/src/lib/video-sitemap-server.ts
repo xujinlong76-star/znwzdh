@@ -28,11 +28,15 @@ async function loadEnrichedVideoItems(): Promise<NavigationSubItem[]> {
   const items: NavigationSubItem[] = []
 
   for (const cat of rawData?.navigationItems || []) {
+    // 停用分类/子分类整族剔除，与 video-count / data-loader 可见口径一致：
+    // 否则运营下架整类后 sitemap 仍主动把其视频喂给爬虫占收录与抓取预算。
+    if (cat.enabled === false) continue
     if (cat.items) {
       for (const it of cat.items) items.push(enrichVideoItemSeo(it, cat.title))
     }
     if (cat.subCategories) {
       for (const sub of cat.subCategories) {
+        if (sub.enabled === false) continue
         if (sub.items) {
           for (const it of sub.items) items.push(enrichVideoItemSeo(it, `${cat.title} ${sub.title}`))
         }

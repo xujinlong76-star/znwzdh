@@ -36,6 +36,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
       { title: '站点图标接线第二批 20 站：本地已有图标回指（Pi/CodePen/Arena/沉浸式翻译/Opera Neon 等）', status: '进行中', evidence: '分支 fix/icons-wire-b20-1229 叠首批 a0d0dfaf · 20 站逐图目视+hash 验品牌全过无剔除 · icon-coverage 基线 maxMissing 141→121、maxMissingDefault 145→125、pendingQueue 286→246 · 未合并未部署，字母兜底 130→110 为部署后预期、待公网回读' },
       { title: '站点图标接线第三批 20 站：本地已有图标回指（Capafy/CrePal/响指HaiSnap/新华妙笔/Upscale.media 等）', status: '进行中', evidence: '分支 fix/icons-wire-c20-1229 叠第二批 d6916991 · 候选含同图嫌疑 4 站（Booth.ai/Magic Design/Pimento/Prodia 共用 3724B 通用图目视验为占位、剔除降 B）与 Nile（真人照片非品牌标、剔除），补位 20 站逐图目视+hash 验品牌全过 · icon-coverage 基线 maxMissing 121→101、maxMissingDefault 125→105、pendingQueue 246→206 · 未合并未部署，字母兜底 110→90 为部署后预期、待公网回读' },
       { title: '站点图标接线第四批 20 站：本地已有图标回指（Magnific AI/IOPaint/niji・journey/6pen Art/AI Short 等）', status: '进行中', evidence: '分支 fix/icons-wire-d20-1229 叠第三批 7670dd84 · A 类真剩余实测 30 站（订正第三批「余 35」未扣剔除 5）· Playform 文件为异品牌字标剔除降 B，补位后 20 站逐图目视+hash 验品牌全过（Magnific 与 freepik/wepik 同公司家族同图）· icon-coverage 基线 maxMissing 101→81、maxMissingDefault 105→85、pendingQueue 206→166 · 未合并未部署，字母兜底 90→70 为部署后预期、待公网回读' },
+      { title: '站点图标接线第五批 9 站：本地已有图标回指，A 类清零（ClickPrompt/造剧/XCell/排版小星 等）', status: '进行中', evidence: '分支 fix/icons-wire-e9-1229 叠第四批 76d3b184 · A 类余 9 站逐图目视+hash 验品牌全过无剔除（ClickPrompt/AI Prompt Library 为宽幅横幅图含品牌字样、后续可换方形真图）· icon-coverage 基线 maxMissing 81→72、maxMissingDefault 85→76、pendingQueue 166→148 · 未合并未部署，字母兜底 70→61 为部署后预期、待公网回读；余 61 站为 B 类无本地文件待抓取' },
     ],
   },
   {

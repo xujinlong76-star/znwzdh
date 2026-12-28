@@ -12658,6 +12658,7 @@
               "hubId": "nav-0ddb263cff3d",
               "title": "ClickPrompt",
               "href": "https://www.clickprompt.org/",
+              "icon": "/brand-icons/clickprompt-org.png",
               "description": "提供提示词资源与用法的工具，在线提示词设计工具",
               "enabled": true,
               "tags": [
@@ -12670,6 +12671,7 @@
               "hubId": "nav-418a15b2b91e",
               "title": "AI Prompt Library",
               "href": "https://aipromptlibrary.org/",
+              "icon": "/brand-icons/aipromptlibrary-org.png",
               "description": "提供提示词资源与用法的工具，免费提示词资源平台",
               "enabled": true,
               "tags": [
@@ -13074,6 +13076,7 @@
               "hubId": "nav-79dbd3a8e378",
               "title": "造剧",
               "href": "https://zaoju.art/",
+              "icon": "/brand-icons/zaoju-art.png",
               "description": "面向短剧与漫剧创作，用AI辅助生成剧情视频内容",
               "enabled": true,
               "tags": [
@@ -16602,6 +16605,7 @@
               "hubId": "nav-9568ffe709e9",
               "title": "Excelly-AI",
               "href": "https://excelly-ai.io/",
+              "icon": "/brand-icons/excelly-ai-io.png",
               "description": "文本转表格公式工具，可生成与解释公式并支持 Slack 集成",
               "enabled": true,
               "tags": [
@@ -16777,6 +16781,7 @@
               "hubId": "nav-6e881c9c0815",
               "title": "XCell",
               "href": "https://xcell.boxindx.cn/",
+              "icon": "/brand-icons/xcell-boxindx-cn.svg",
               "description": "AI 办公助手，可处理文档、演示与表格数据并生成分析结果",
               "enabled": true,
               "tags": [
@@ -18000,6 +18005,7 @@
               "hubId": "nav-aa63022c176c",
               "title": "灵夕翻译",
               "href": "https://lingxifanyi.com/",
+              "icon": "/brand-icons/lingxifanyi-com.png",
               "description": "AI 文档翻译工具，翻译时还原文档版式，支持 50 多种语言",
               "enabled": true,
               "tags": [
@@ -19528,6 +19534,7 @@
               "hubId": "nav-8c1c184f5c09",
               "title": "蓝字典AI求职",
               "href": "https://www.lanzidian.com/",
+              "icon": "/brand-icons/lanzidian-com.png",
               "description": "一站式 AI 求职助手，从简历制作到模拟面试全流程覆盖",
               "enabled": true,
               "tags": [
@@ -19824,6 +19831,7 @@
               "hubId": "nav-6aaf4549753d",
               "title": "AI面试帮",
               "href": "https://aimianshibang.com/",
+              "icon": "/brand-icons/aimianshibang-com.png",
               "description": "提供模拟面试与面试辅助的工具，可练习问答并获得 AI 反馈",
               "enabled": true,
               "tags": [
@@ -20843,6 +20851,7 @@
               "hubId": "nav-6b4904e8a501",
               "title": "排版小星",
               "href": "https://paibanxiaoxing.com/",
+              "icon": "/brand-icons/paibanxiaoxing-com.png",
               "description": "AI图文排版、公众号排版",
               "enabled": true,
               "tags": [

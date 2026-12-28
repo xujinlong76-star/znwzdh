@@ -585,4 +585,43 @@ describe("fetch-pending-icons", () => {
     const missingFile = await runScript(["--root", root, `--targets=${join(root, "nope.json")}`, "--json"]);
     expect(missingFile.status, missingFile.out).toBe(2);
   });
+
+  // ---- 2026-12-29 复核 ISSUE1-3 返修守卫（先在 bf7cfcac 证红：href 不一致放行/裸传退化/seed 静默跳过）----
+  it("--targets 返修：href 与清单 url 不一致预检 exit 2、--targets 裸传报错、seed 非远端裸跳过留痕", async () => {
+    const url = await startSite("targets-fix", { "/": { body: "<html></html>" } });
+    const other = await startSite("targets-fix-other", { "/": { body: "<html></html>" } });
+    const rawIcon = `${url}favicon.ico`;
+    const root = fixtureRoot("targets-fix", [
+      { id: "nav-fix", title: "返修站", url, icon: rawIcon, seedIcon: "/brand-icons/existing.png" },
+    ]);
+    const write = (name: string, u: string) => {
+      const p = join(root, name);
+      writeFileSync(p, JSON.stringify([{ title: "返修站", url: u, entries: [{ source: "navigation", id: "nav-fix" }] }]), "utf8");
+      return p;
+    };
+    // ISSUE1：id 指向 A 站、清单 url 是 B 站 -> 预检拦（防 B 图回写 A 条目）；仅尾斜杠差异放行
+    const mismatch = await runScript(["--root", root, `--targets=${write("mismatch.json", other)}`, "--json"]);
+    expect(mismatch.status, mismatch.out).toBe(2);
+    expect(mismatch.out).toContain("href");
+    const slashOnly = await runScript(["--root", root, `--targets=${write("slash.json", url.replace(/\/$/, ""))}`, "--json"]);
+    expect(slashOnly.status, slashOnly.out).toBe(0);
+    // ISSUE2：裸传不退化队列模式
+    for (const args of [
+      ["--root", root, "--json", "--targets"],
+      ["--root", root, "--targets", "--json"],
+      ["--root", root, "--targets=", "--json"],
+    ]) {
+      const bare = await runScript(args);
+      expect(bare.status, bare.out).toBe(2);
+      expect(bare.out).toContain("--targets");
+    }
+    // ISSUE3：seed 同 URL 非远端裸 -> 不自动同改且 dry-run 留痕
+    const dry = await runScript(["--root", root, `--targets=${write("good.json", url)}`, "--json"]);
+    expect(dry.status, dry.out).toBe(0);
+    const report = JSON.parse(dry.out.slice(dry.out.indexOf("{")));
+    expect(report.plan[0].seedSkipped).toBe("/brand-icons/existing.png");
+    expect(report.plan[0].entries.some((e: { source: string }) => e.source === "seed-data")).toBe(false);
+    const text = await runScript(["--root", root, `--targets=${write("good2.json", url)}`]);
+    expect(text.out).toContain("未自动同改");
+  });
 });

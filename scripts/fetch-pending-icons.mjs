@@ -82,7 +82,20 @@ for (let i = 0; i < argv.length; i++) {
     console.error(`${P}未知参数：${argv[i]}（--help 看用法）`);
     process.exit(2);
   }
-  if (VALUE_FLAGS.has(name) && !argv[i].includes("=")) i++; // 跳过空格形式的值
+  if (VALUE_FLAGS.has(name) && !argv[i].includes("=")) {
+    // 裸传值旗标 fail-closed：--targets 末尾裸传曾静默退化为队列模式，
+    // apply 误打会实抓队列而非清单；后跟另一旗标同理（值被吞成文件名）。
+    const next = argv[i + 1];
+    if (next === undefined || KNOWN_FLAGS.has(next.split("=")[0])) {
+      console.error(`${P}${name} 缺少值（用法 ${name}=<值> 或 ${name} <值>）`);
+      process.exit(2);
+    }
+    i++; // 跳过空格形式的值
+  }
+  if (name === "--targets" && argv[i] === "--targets=") {
+    console.error(`${P}--targets 缺少值（用法 --targets=<清单.json>）`);
+    process.exit(2);
+  }
 }
 if (argv.includes("--help")) {
   console.log("用法见文件头注释。默认 --dry-run 只出计划；--apply 实抓落盘回写（电脑侧跑）。");
@@ -229,6 +242,7 @@ if (targetsArg !== undefined) {
   const navIndex = { navigation: navById(NAV_PATH), "navigation-default": navById(NAV_DEFAULT_PATH) };
   const seedSites = existsSync(SEED_PATH) ? (readJson(SEED_PATH, SEED_PATH).sites ?? []) : [];
   const problems = [];
+  const normUrl = (u) => String(u ?? "").trim().replace(/\/+$/, "");
   for (const site of plan) {
     for (const e of site.entries) {
       if (e.source === "seed-data") {
@@ -240,6 +254,10 @@ if (targetsArg !== undefined) {
       }
       const item = navIndex[e.source].get(e.id);
       if (!item) problems.push(`${site.title} ${e.source} 条目不存在：${e.id}`);
+      else if (normUrl(item.href) !== normUrl(site.url))
+        // id 写错到另一远端裸/缺失站时，只验存在+icon 形态会把别站图标回写进来；
+        // 条目 href 须与清单 url 一致（仅尾斜杠差异放行），不一致先修正清单。
+        problems.push(`${site.title} ${e.source}:${e.id} href 与清单 url 不一致（href=${item.href ?? "缺失"}，url=${site.url}），疑 id 写错`);
       else if (!isOverwritableIcon(item.icon))
         problems.push(`${site.title} ${e.source}:${e.id} 现有 icon 不是远端裸 favicon，不覆盖：${item.icon}`);
     }
@@ -247,6 +265,10 @@ if (targetsArg !== undefined) {
       const matches = seedSites.filter((s) => s.url === site.url);
       if (matches.length > 0 && matches.every((s) => isOverwritableIcon(s.icon))) {
         site.entries.push({ source: "seed-data", id: site.url });
+      } else if (matches.length > 0) {
+        // seed 同 URL 但 icon 非远端裸：不自动同改，且须留痕（dry-run/报告标注），
+        // 否则三源不一致只能靠人工看 plan entries。
+        site.seedSkipped = matches.find((s) => !isOverwritableIcon(s.icon)).icon;
       }
     }
   }
@@ -811,6 +833,7 @@ async function fetchSite(site) {
   const top = failures[0] ?? { failure: "no-icon-declared", detail: "首页无 icon 声明、/favicon.* 直探与 manifest 均无可用图标" };
   return {
     id: site.id, title: site.title, url: site.url, entries: site.entries,
+    ...(site.seedSkipped ? { seedSkipped: site.seedSkipped } : {}),
     status: "failed", failure: top.failure, detail: top.detail, notes,
   };
 }
@@ -820,6 +843,7 @@ function sha256hex(buf) {
 function finish(site, got, notes) {
   return {
     id: site.id, title: site.title, url: site.url, entries: site.entries,
+    ...(site.seedSkipped ? { seedSkipped: site.seedSkipped } : {}),
     status: "ok", via: got.via, sourceUrl: got.sourceUrl,
     format: got.info.format, width: got.info.width, height: got.info.height,
     bytes: got.buf.length, sha256: got.sha, notes, _buf: got.buf, _ext: got.info.ext,
@@ -903,7 +927,10 @@ if (!APPLY) {
     mode: "dry-run",
     planSource,
     queueEntries: baseline.pendingQueue.length,
-    plan: plan.map((s) => ({ id: s.id, title: s.title, url: s.url, entries: s.entries })),
+    plan: plan.map((s) => ({
+      id: s.id, title: s.title, url: s.url, entries: s.entries,
+      ...(s.seedSkipped ? { seedSkipped: s.seedSkipped } : {}),
+    })),
   };
   if (JSON_OUT) console.log(JSON.stringify(report, null, 2));
   else {
@@ -912,7 +939,8 @@ if (!APPLY) {
         ? `${P}dry-run（默认）：--targets 清单本批 ${plan.length} 站（预检已过）。不发请求、不写文件。`
         : `${P}dry-run（默认）：pendingQueue ${report.queueEntries} 条，去重/分片后本批 ${plan.length} 站。不发请求、不写文件。`,
     );
-    for (const s of plan) console.log(`  ${s.title} ${s.url}（${s.entries.map((e) => e.source).join("+")}）`);
+    for (const s of plan)
+      console.log(`  ${s.title} ${s.url}（${s.entries.map((e) => e.source).join("+")}）${s.seedSkipped ? `；seed-data 同 URL 现有 icon 非远端裸，未自动同改：${s.seedSkipped}` : ""}`);
     console.log(`${P}实抓在电脑侧跑：node scripts/fetch-pending-icons.mjs --apply${targetsArg ? ` --targets=${targetsArg}` : shardArg ? ` --shard=${shardArg}` : ""} --results=icon-fetch-results.json`);
   }
   process.exit(0);

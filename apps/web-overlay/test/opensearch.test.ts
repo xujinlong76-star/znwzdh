@@ -1,8 +1,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildOpenSearchXml } from '../src/lib/seo/opensearch'
+
+vi.mock('@/lib/seo/origin', () => ({
+  configuredSiteOrigin: () => {
+    throw new Error('NAVHUB_SITE_URL 非公网 origin')
+  },
+}))
+vi.mock('@/lib/site-config-source', () => ({ readSiteSettings: async () => null }))
+vi.mock('@/lib/brand', () => ({ normalizeBrandName: (v: string) => v }))
 
 /**
  * OpenSearch 守卫（2026-12-25）：此前 /opensearch.xml 线上 404、
@@ -58,5 +66,15 @@ describe('OpenSearch 描述', () => {
     )
     expect(layout).toContain('rel="search"')
     expect(layout).toContain('href="/opensearch.xml"')
+  })
+
+  it('配置 origin 非法抛错时回 503+retry-after，不变 500', async () => {
+    // configuredSiteOrigin 对非法/非公网 NAVHUB_SITE_URL 是 fail-loud 抛错
+    // （origin.ts assertPublicConfiguredOrigin），不是回 null；路由注释承诺
+    // 未配置回 503 可重试，抛错路径必须同款 503（feed.xml #844 先例）。
+    const { GET } = await import('../src/app/opensearch.xml/route')
+    const res = await GET()
+    expect(res.status).toBe(503)
+    expect(res.headers.get('retry-after')).toBe('300')
   })
 })

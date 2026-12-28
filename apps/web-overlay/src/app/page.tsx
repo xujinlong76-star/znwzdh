@@ -253,9 +253,11 @@ function homeInitialItemsPerGroup(): number {
  * 选取从「站点数降序」改成权威树 `sort` 升序：这排内链的位置不该随数据浮动，
  * 否则同一个站今天排第一、明天第五，首页每天换脸，爬虫也难判断锚点。
  *
- * 这里返回的 `count` 是**中枢 active 口径**，首页只把它当回退值用：实际显示的数字
- * 来自本页渲染的导航树（`navigation-content.tsx` 的 treeSiteCounts），一屏一个平面。
- * active 计数在这条链路上的职责是「链过去的分类页会不会 404」，不是「有几张卡片」。
+ * 这里返回的 `count` 与 `countsById` 是**中枢 active 口径**，也是首页分类
+ * 计数的唯一展示口径（2026-12-29 计数单一源）：侧栏/快捷条/传统浏览区块头/
+ * 目录带全部读 countsById（根为后代聚合、子分类为原始值），导航树计数只在
+ * 中枢取数失败（countsById 为空）时回退。active 计数同时仍管「链过去的
+ * 分类页会不会 404」——两个职责同源，不再双口径。
  */
 async function loadDirectoryLinks() {
   'use cache'
@@ -269,10 +271,15 @@ async function loadDirectoryLinks() {
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
   // 取数失败导致的空目录带不得长缓存。
   cacheLife(homeCacheLife(!categories || !counts))
-  if (!categories || !counts) return [];
+  if (!categories || !counts || !rawCounts) return { links: [], countsById: {} as Record<string, number> };
+  // 全类目展示计数（单一源）：一级根用后代聚合值、子分类用原始值。
+  const countsById: Record<string, number> = {}
+  for (const c of categories) {
+    countsById[c.id] = c.parentId ? (rawCounts.get(c.id) ?? 0) : (counts.get(c.id) ?? 0)
+  }
   // 存量脏行的 sort 可能是 0 或缺失：视为「没排过序」沉到末尾，而不是抢首位
   const rank = (c: (typeof categories)[number]) => (c.sort && c.sort > 0 ? c.sort : Number.MAX_SAFE_INTEGER);
-  return categories
+  const links = categories
     .filter(
       (c) =>
         !c.parentId &&
@@ -288,6 +295,7 @@ async function loadDirectoryLinks() {
       title: categoryDisplayName(c, categories),
       count: counts.get(c.id) ?? 0,
     }));
+  return { links, countsById };
 }
 
 /**
@@ -474,7 +482,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // 影院首张海报的读取同样独立，并进同一批（升级第 1 条：LCP）。
   // 展示模式：中间件已按 Cookie 把请求重写到 /vm/[mode] 变体（见文件头注释），
   // 这里把路由参数归一化为规范模式；直接命中本页（/）即 standard 变体。
-  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredItems, seo, routeParams] = await Promise.all([
+  const [{ navigationData, siteData, degraded }, { links: directoryLinks, countsById: categoryCounts }, cinemaPoster, featuredItems, seo, routeParams] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
@@ -497,6 +505,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     // 目录带取不到时才回退导航树计数，不编数字。
     aiToolsCount:
       directoryLinks.find((l) => l.slug === "ai-tools" || l.title === "AI 工具")?.count ??
+      categoryCounts["reg-ai-tools"] ??
       (Array.isArray(navigationItems)
         ? countCategorySites(navigationItems, "reg-ai-tools", "AI 工具")
         : null),
@@ -517,7 +526,16 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     navigationItems: initialItems,
     // 运维侧替换历史不参与首页渲染；无需随 flight 下发。
   };
-  const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems);
+  // 索引占位计数同走中枢单一源：占位块/侧栏首帧数字与区块头一致，
+  // 中枢失败（categoryCounts 为空）时保留树计数回退。
+  const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems).map((entry) => ({
+    ...entry,
+    totalCount: categoryCounts[entry.id] ?? entry.totalCount,
+    subCategories: entry.subCategories.map((sub) => ({
+      ...sub,
+      totalCount: categoryCounts[sub.id] ?? sub.totalCount,
+    })),
+  }));
 
   return (
     <>
@@ -529,6 +547,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         categoryIndex={categoryIndex}
         siteData={siteData}
         directoryLinks={directoryLinks}
+        categoryCounts={categoryCounts}
         cardsPerGroup={homeCardsPerGroup()}
         initialCategoryLimit={ssrCategoryLimit}
         initialCardDisplayMode={initialCardDisplayMode}

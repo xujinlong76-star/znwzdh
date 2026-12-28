@@ -3,9 +3,12 @@ import { Sidebar } from '@/components/sidebar'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import type { OverlayBehavior } from '@/components/ui/overlay'
+import type { HubCategoryCounts } from '@/lib/modular/category-counts'
 
 export interface NavigationSidebarProps {
   sidebarNavigationData: NavigationData
+  /** 中枢 active 展示计数（单一源）；为空时侧栏回退树计数 */
+  categoryCounts?: HubCategoryCounts
   siteData: SiteConfig
   focusedCategoryId: string | null
   focusedSubCategoryId: string | null
@@ -23,6 +26,7 @@ export interface NavigationSidebarProps {
  */
 export function NavigationSidebar({
   sidebarNavigationData,
+  categoryCounts,
   siteData,
   focusedCategoryId,
   focusedSubCategoryId,
@@ -38,6 +42,7 @@ export function NavigationSidebar({
       <nav aria-label="站点分类导航" className="hidden lg:block relative z-20">
         <Sidebar
           navigationData={sidebarNavigationData}
+          categoryCounts={categoryCounts}
           siteInfo={siteData}
           focusedCategoryId={focusedCategoryId}
           focusedSubCategoryId={focusedSubCategoryId}
@@ -66,6 +71,7 @@ export function NavigationSidebar({
           {drawerSidebarMounted && (
             <Sidebar
               navigationData={sidebarNavigationData}
+              categoryCounts={categoryCounts}
               siteInfo={siteData}
               brandAsHeading={false}
               focusedCategoryId={focusedCategoryId}

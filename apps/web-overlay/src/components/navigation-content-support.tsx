@@ -7,7 +7,9 @@ import type { HomeCategoryIndex } from '@/lib/modular/category-index'
 import {
   countCategorySites,
   estimateTruncatedSectionHeight,
+  resolveCategoryDisplayCount,
   type CountableCategory,
+  type HubCategoryCounts,
 } from '@/lib/modular/category-counts'
 export interface DirectoryLink {
   id: string
@@ -33,6 +35,11 @@ export interface NavigationContentProps {
   siteData: SiteConfig
   /** 服务端生成的达标分类入口（首页目录带）；中枢失败时为空数组 */
   directoryLinks?: DirectoryLink[]
+  /**
+   * 中枢 active 展示计数（分类 id → 站点数，根为后代聚合、子分类为原始值）：
+   * 首页分类计数唯一展示口径；中枢失败时为空对象，展示回退导航树计数。
+   */
+  categoryCounts?: HubCategoryCounts
   /**
    * 每组首屏渲染的卡片数（超出部分点「展开全部」客户端揭示）。
    * 由服务端按 NAVHUB_HOME_CARDS_PER_GROUP 注入；<=0 表示不限制。
@@ -109,12 +116,15 @@ export function resolveSubDropTarget(
  */
 export function CategoryLoadingFallback({
   category,
+  categoryCounts,
   isLoading,
   loadFailed,
   cardsPerGroup,
   onRetry,
 }: {
   category: CountableCategory & { id: string; title: string }
+  /** 中枢 active 展示计数（单一源）；缺省/为空时回退树计数 */
+  categoryCounts?: HubCategoryCounts
   isLoading: boolean
   loadFailed: boolean
   cardsPerGroup: number
@@ -133,7 +143,7 @@ export function CategoryLoadingFallback({
           <span className="w-1.5 h-5 rounded-full bg-primary/50" />
           <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate">{category.title}</h2>
           <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 shrink-0">
-            {countCategorySites(category)} 站点
+            {resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category))} 站点
           </span>
         </div>
         {loadFailed ? (

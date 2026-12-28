@@ -13,6 +13,7 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
  * 1) 首页 meta 不得出现「精选数 > 收录数」的字面矛盾；
  * 2) 目录带胶囊计数走中枢 active 口径（与分类页同源），不再用导航树
  *    口径覆盖（同名分类首页 182 vs 分类页 177 的漂移根因）。
+ *    2026-12-29 起侧栏/快捷条/区块头同读中枢 Map（见 category-count-unification）。
  */
 describe('A-10 计数口径', () => {
   it('meta：精选大于收录时不拼子集措辞', () => {

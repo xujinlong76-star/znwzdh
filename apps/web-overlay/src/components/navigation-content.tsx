@@ -89,7 +89,7 @@ import {
   syncWorkspaceToUrl,
   writeStoredWorkspace,
 } from '@/lib/workspace-persist'
-import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
+import { buildCategoryDisplayCounts, countCategorySites, estimateTruncatedSectionHeight, resolveCategoryDisplayCount } from '@/lib/modular/category-counts'
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
@@ -148,6 +148,7 @@ export function NavigationContent({
   categoryIndex,
   siteData,
   directoryLinks = [],
+  categoryCounts = {},
   cardsPerGroup = 0,
   initialCategoryLimit = 0,
   initialCardDisplayMode,
@@ -960,14 +961,22 @@ export function NavigationContent({
     loadAllCategories()
   }, [mounted, siteCategoryOverrides, loadAllCategories])
 
-  // 分类 id → 本页渲染站点数（区块头口径）；胶囊计数见 buildPillCounts。
+  // 分类 id → 导航树条目数：仅作中枢计数失败/分类不在中枢时的回退。
   const treeSiteCounts = useMemo(
     () => new Map(sortedCategories.map((cat) => [cat.id, countCategorySites(cat)] as const)),
     [sortedCategories],
   )
 
-  // A-10：目录带胶囊走中枢 active 口径，树口径回退（算式见 category-counts）。
-  const pillCounts = useMemo(() => buildPillCounts(directoryLinks, treeSiteCounts), [directoryLinks, treeSiteCounts])
+  // 计数单一源（2026-12-29）：侧栏/快捷条/传统浏览区块头/目录带全部读
+  // 中枢 active 计数 categoryCounts，树数仅回退（见 category-counts 文件头）。
+  const displaySiteCounts = useMemo(
+    () => buildCategoryDisplayCounts(sortedCategories, categoryCounts, treeSiteCounts),
+    [sortedCategories, categoryCounts, treeSiteCounts],
+  )
+  const pillCounts = useMemo(
+    () => buildCategoryDisplayCounts(directoryLinks, categoryCounts, treeSiteCounts),
+    [directoryLinks, categoryCounts, treeSiteCounts],
+  )
 
   /* ------------------------- 多选批量操作 -------------------------
    *
@@ -1574,6 +1583,7 @@ export function NavigationContent({
         <NavigationCategorySection
           key={category.id}
           category={category}
+          categoryCounts={categoryCounts}
           index={meta.index}
           totalCategories={sortedCategories.length}
           allCategoryIds={allCategoryIds}
@@ -1606,6 +1616,7 @@ export function NavigationContent({
       const content = isStub ? (
         <CategoryLoadingFallback
           category={category}
+          categoryCounts={categoryCounts}
           isLoading={isLoading}
           loadFailed={loadFailed}
           cardsPerGroup={cardsPerGroup}
@@ -1642,7 +1653,7 @@ export function NavigationContent({
               </span>
               <span className="text-base font-bold text-foreground truncate">{category.title}</span>
               <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
-                {countCategorySites(category)} 站点
+                {resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category))} 站点
               </span>
             </div>
             <button
@@ -1666,7 +1677,7 @@ export function NavigationContent({
           key={category.id}
           sectionId={category.id}
           title={category.title}
-          count={countCategorySites(category)}
+          count={resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category))}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
           rootMargin={isEditingLayout ? '600px' : '1200px'}
           placeholder={diyPlaceholder}
@@ -1704,6 +1715,7 @@ export function NavigationContent({
       toggleSelectOne,
       cardsPerGroup,
       siteTitleById,
+      categoryCounts,
     ],
   )
 
@@ -1763,6 +1775,7 @@ export function NavigationContent({
     <div className="flex flex-col md:flex-row min-h-screen">
       <NavigationSidebar
         sidebarNavigationData={sidebarNavigationData}
+        categoryCounts={categoryCounts}
         siteData={siteData}
         focusedCategoryId={focusedCategoryId}
         focusedSubCategoryId={focusedSubCategoryId}
@@ -1997,7 +2010,7 @@ export function NavigationContent({
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,
-                count: countCategorySites(cat),
+                count: displaySiteCounts.get(cat.id) ?? countCategorySites(cat),
               }))}
               isAllCollapsed={sortedCategories.length > 0 && sortedCategories.every((cat) => collapsedCategoryIds.includes(cat.id))}
               onToggleAllCollapsed={() => {
@@ -2202,6 +2215,7 @@ export function NavigationContent({
                         <div className="col-span-12">
                           <CategoryLoadingFallback
                             category={focusedCategory}
+                            categoryCounts={categoryCounts}
                             isLoading={loadingCategoryIds.has(focusedCategory.id)}
                             loadFailed={failedCategoryIds.has(focusedCategory.id)}
                             cardsPerGroup={cardsPerGroup}
@@ -2216,6 +2230,7 @@ export function NavigationContent({
                       <NavigationCategorySection
                         key={focusedCategory.id}
                         category={focusedCategory}
+                        categoryCounts={categoryCounts}
                         index={focusedIndex}
                         totalCategories={sortedCategories.length}
                         allCategoryIds={allCategoryIds}

@@ -45,7 +45,7 @@ export function buildHomeCategoryIndex(navigationItems: NavigationItem[]): HomeC
     subCategories: (cat.subCategories ?? []).map((sub) => ({
       id: sub.id,
       title: sub.title,
-      // 子分类占位计数同走 active 口径（计数单一源），与顶级 totalCount 一致。
+      // 子分类占位计数先按树数，page.tsx 再以中枢 active 计数覆盖（单一源）。
       totalCount: countCountableItems(sub.items),
     })),
   }))

@@ -1,18 +1,22 @@
 /**
- * 首屏「这个分类有多少站点」的唯一算式（纯函数，可单测）。
+ * 首屏「这个分类有多少站点」的展示口径（纯函数，可单测）。
  *
- * 为什么要有这个文件：同一个分类在首屏出现过两套数字——吸顶快捷直达轨与分类区块头
- * 把导航树里看得见的条目相加（口径 = 树：启用且 status ∈ {active, broken}），
- * 而站内目录带的数字取自中枢 `/api/categories/counts`（口径 = active 且子树聚合，
- * 不含坏链）。两个平面各自都对，但并排显示就是「AI 工具 215」与「AI 工具 332」
- * 同时出现在一屏，用户只能理解成数字不可信。
+ * 规则（2026-12-29 计数单一源，取代 A-10 双口径与 2026-12-18 的树口径）：
+ * 展示计数只认中枢 active 计数 Map（`/api/categories/counts`，与分类页/
+ * /sites/sitemap 门槛同源；一级根为后代聚合值、子分类为原始值，组装见
+ * app/page.tsx 的 loadDirectoryLinks）。侧栏/快捷条/传统浏览区块头/目录带
+ * 全部经 resolveCategoryDisplayCount 读这份 Map。
  *
- * 规则（2026-12-18 计数单一源，取代 A-10 双口径）：全站展示计数只认
- * active 在架口径（lib/site-counts.isCountableSiteItem）。区块头/快捷轨/
- * 目录带/图谱//sites 同一算式，broken/pending 不计入任何展示总数；
- * 中枢 active 计数（buildPillCounts）与树计数同口径、只作同值互证与
- * 收录页 404 门槛。公网实测差额（AI 1294 vs 1277、图谱 6832 vs
- * /sites 6779）正是 broken+pending 混入树口径所致。
+ * 为什么不能数导航树：树条目根本没有 status 字段（types/navigation.ts 无
+ * 此字段，data-loader 白名单重建时丢弃），isCountableSiteItem 的「status
+ * 缺失视为在架」兜底对全树恒真，broken/pending 只要 enabled 就被树计数。
+ * 2026-12-18 的修复只改算式、没把 status 送进树，公网至今同屏两套数字
+ * （AI 工具侧栏/快捷条 1294 vs 目录带 1274）。树计数（countCategorySites）
+ * 因此只保留两个职责：中枢取数失败（Map 为空）或分类不在中枢（如 DIY
+ * 自建分类）时的回退；以及占位高度/展开等功能性估算。
+ *
+ * 次级不一致（另单治本）：卡片本身仍按树渲染，标 1274 的分类展开可能数出
+ * 更多卡片；下架 broken 站是产品裁定，不在计数修复里顺手改可见性。
  */
 import { countCountableItems } from '../site-counts'
 export interface CountableCategory {
@@ -29,6 +33,7 @@ export interface CountableCategory {
 }
 
 /**
+ * 导航树条目数（回退/功能性估算用，不是展示口径，见文件头）：
  * 一个分类的可见站点数 = 直接挂在分类下的条目 + 各子分类的条目。
  *
  * 索引占位（首页 flight 分片，见 lib/modular/category-index.ts）：
@@ -107,16 +112,43 @@ export function estimateTruncatedSectionHeight(
 }
 
 /**
- * 目录带胶囊计数（A-10）：中枢 active 口径优先（与分类页同源），
- * 中枢计数缺失（0）时回退本页树口径。纯函数，可单测。
+ * 中枢 active 展示计数：分类 id → 站点数（一级根为后代聚合、子分类为原始值）。
+ * 服务端组装后随 flight 下发（app/page.tsx），中枢取数失败时为空对象。
  */
-export function buildPillCounts(
-  links: ReadonlyArray<{ id: string; count: number }>,
+export type HubCategoryCounts = Readonly<Record<string, number>>
+
+/**
+ * 单一展示口径取数：中枢 Map 里有该分类就用中枢数（0 也是真实计数，
+ * 不回退——旧 buildPillCounts 的「0 回退树数」正是双口径残留）；
+ * Map 为空（中枢失败）或分类不在中枢（DIY 自建等）才回退树计数。
+ */
+export function resolveCategoryDisplayCount(
+  categoryId: string,
+  hubCounts: HubCategoryCounts | null | undefined,
+  treeCount: number,
+): number {
+  if (hubCounts && Object.prototype.hasOwnProperty.call(hubCounts, categoryId)) {
+    const value = hubCounts[categoryId]
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+  }
+  return treeCount
+}
+
+/**
+ * 一批分类的展示计数（目录带胶囊/快捷条等按 id 查表处共用）：
+ * 每项都走 resolveCategoryDisplayCount，中枢优先、树数仅回退。
+ */
+export function buildCategoryDisplayCounts(
+  categories: ReadonlyArray<{ id: string }>,
+  hubCounts: HubCategoryCounts | null | undefined,
   treeSiteCounts: ReadonlyMap<string, number>,
 ): Map<string, number> {
   const map = new Map<string, number>()
-  for (const link of links) {
-    map.set(link.id, link.count > 0 ? link.count : (treeSiteCounts.get(link.id) ?? 0))
+  for (const category of categories) {
+    map.set(
+      category.id,
+      resolveCategoryDisplayCount(category.id, hubCounts, treeSiteCounts.get(category.id) ?? 0),
+    )
   }
   return map
 }

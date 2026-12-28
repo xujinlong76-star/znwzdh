@@ -71,13 +71,15 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
 import { partitionSidebarCategories } from '@/lib/homepage-slim'
-import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCategorySites, resolveCategoryDisplayCount, type HubCategoryCounts } from '@/lib/modular/category-counts'
 import { countCountableItems } from '@/lib/site-counts'
 import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   navigationData: NavigationData
+  /** 中枢 active 展示计数（单一源）；为空/缺省时回退树计数 */
+  categoryCounts?: HubCategoryCounts
   siteInfo: SiteConfig
   onClose?: () => void
   /** 品牌标题是否渲染为 h1。默认 true；移动抽屉传 false，保证同一页面
@@ -122,6 +124,7 @@ function shortBrandName(full: string): string {
 export const Sidebar = memo(function Sidebar({
   className,
   navigationData,
+  categoryCounts,
   siteInfo,
   onClose,
   brandAsHeading = true,
@@ -491,8 +494,8 @@ export const Sidebar = memo(function Sidebar({
     if (!bypassMaskTemporarily && (hiddenCategoryIds.includes(category.id) || isCategoryHidden(category.id))) {
       return false
     }
-    // 计数单一源：侧栏计数走 active 口径（含索引占位 totalCount）。
-    if (category.title === '未分类' && countCategorySites(category) === 0) return false
+    // 计数单一源：侧栏计数读中枢 active Map，树数仅中枢失败时回退。
+    if (category.title === '未分类' && resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category)) === 0) return false
     return true
   })
   const { primary: primaryCategories, explore: exploreCategories } =
@@ -673,7 +676,7 @@ export const Sidebar = memo(function Sidebar({
                   (!sub.items || sub.items.length > 0) &&
                   (bypassMaskTemporarily || !isSubcategoryHidden(sub.id))
               );
-              const totalSiteCount = countCategorySites(category);
+              const totalSiteCount = resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category));
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
               const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 
@@ -813,7 +816,7 @@ export const Sidebar = memo(function Sidebar({
                     className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden"
                   >
                     {visibleSubCategories.map((subCategory) => {
-                      const subCount = subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0);
+                      const subCount = resolveCategoryDisplayCount(subCategory.id, categoryCounts, subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0));
                       const isSubActive = focusedCategoryId === category.id && focusedSubCategoryId === subCategory.id;
                       return (
                         <Button

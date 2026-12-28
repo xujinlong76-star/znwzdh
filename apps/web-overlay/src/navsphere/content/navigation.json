@@ -6925,6 +6925,7 @@
               "hubId": "nav-8e276bbdf4e8",
               "title": "Magnific AI",
               "href": "https://magnific.ai/",
+              "icon": "/brand-icons/magnific-ai.svg",
               "description": "提供图片超分放大服务，小图也能放大成高清大图",
               "enabled": true,
               "tags": [
@@ -7198,6 +7199,7 @@
               "hubId": "nav-b21a196ad33a",
               "title": "IOPaint",
               "href": "https://www.iopaint.com/",
+              "icon": "/brand-icons/iopaint-com-fix-nav-b21a196a.png",
               "description": "用AI一键擦除图片中的多余物体、水印或路人，并智能补全背景",
               "enabled": true,
               "tags": [
@@ -7982,6 +7984,7 @@
               "hubId": "nav-68df043da475",
               "title": "niji・journey",
               "href": "https://nijijourney.com/",
+              "icon": "/brand-icons/nijijourney-com.png",
               "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
               "enabled": true,
               "tags": [
@@ -8131,6 +8134,7 @@
               "hubId": "nav-cbb69d7ec520",
               "title": "Hour One",
               "href": "https://hourone.ai/",
+              "icon": "/brand-icons/hourone-ai.png",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8216,6 +8220,7 @@
               "hubId": "nav-f3c5b4880317",
               "title": "6pen Art",
               "href": "https://6pen.art/",
+              "icon": "/brand-icons/6pen-art.png",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8328,6 +8333,7 @@
               "hubId": "nav-995a9c4c7f7d",
               "title": "Cliclic AI",
               "href": "https://cliclic.ai/",
+              "icon": "/brand-icons/cliclic-ai-fix-nav-995a9c4c.png",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8388,6 +8394,7 @@
               "hubId": "nav-7801255411a1",
               "title": "Tiamat",
               "href": "https://www.tiamat.world/",
+              "icon": "/brand-icons/tiamat-world.png",
               "description": "用AI把文字想法变成图片，适合设计与内容创作",
               "enabled": true,
               "tags": [
@@ -8399,6 +8406,7 @@
               "hubId": "nav-500b43048836",
               "title": "触手AI绘画",
               "href": "https://douchu.ai/",
+              "icon": "/brand-icons/douchu-ai.png",
               "description": "用AI把文字想法变成图片，适合设计与内容创作",
               "enabled": true,
               "tags": [
@@ -8456,6 +8464,7 @@
               "hubId": "nav-f75f377eed4d",
               "title": "Booltool",
               "href": "https://booltool.com/",
+              "icon": "/brand-icons/booltool-com.png",
               "description": "提供AI文生图能力，可生成插画、海报与创意图片",
               "enabled": true,
               "tags": [
@@ -8467,6 +8476,7 @@
               "hubId": "nav-5104c1233fbc",
               "title": "ChatArt",
               "href": "https://chatart.ai/",
+              "icon": "/brand-icons/chatart-ai.png",
               "description": "用AI把文字想法变成图片，适合设计与内容创作",
               "enabled": true,
               "tags": [
@@ -8535,6 +8545,7 @@
               "hubId": "nav-68fa4d8fd1b8",
               "title": "NextCut AI",
               "href": "https://nextcut.ai/",
+              "icon": "/brand-icons/nextcut-ai.png",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8581,6 +8592,7 @@
               "hubId": "nav-8d3dffe5499f",
               "title": "SekoTalk",
               "href": "https://sekotalk.com/",
+              "icon": "/brand-icons/sekotalk-com.png",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -9408,6 +9420,7 @@
               "hubId": "nav-9d31d18e1428",
               "title": "小马算力",
               "href": "https://www.tokenpony.cn/",
+              "icon": "/brand-icons/tokenpony-cn.png",
               "description": "模型 API 聚合平台（TokenPony），提供多模型调用与算力服务",
               "enabled": true,
               "tags": [
@@ -9457,6 +9470,7 @@
               "hubId": "nav-cce9750a077e",
               "title": "TArk元舟",
               "href": "https://www.tarkcloud.com/zh-CN",
+              "icon": "/brand-icons/tarkcloud-com.png",
               "description": "大模型 API 聚合平台，为开发者提供多模型统一接入",
               "enabled": true,
               "tags": [
@@ -9470,6 +9484,7 @@
               "hubId": "nav-f00619ad5f6e",
               "title": "X-All in one",
               "href": "https://www.x-aio.com/",
+              "icon": "/brand-icons/x-aio-com.png",
               "description": "AI API 聚合平台，为开发者提供多模型统一调用接口",
               "enabled": true,
               "tags": [
@@ -10198,6 +10213,7 @@
               "hubId": "nav-ba927272c125",
               "title": "J1 Assistant",
               "href": "https://matter.ai/",
+              "icon": "/brand-icons/matter-ai.svg",
               "description": "AI助手、Jarvis项目",
               "enabled": true,
               "tags": [
@@ -12136,6 +12152,7 @@
               "hubId": "nav-958bfdadc505",
               "title": "模力视频",
               "href": "https://www.mooliv.com/",
+              "icon": "/brand-icons/mooliv-com.png",
               "description": "主打智能剪辑，AI自动完成粗剪、字幕与短视频加工",
               "enabled": true,
               "tags": [
@@ -12149,6 +12166,7 @@
               "hubId": "nav-6f5f8ca32264",
               "title": "Anylang.ai",
               "href": "https://anylang.ai/",
+              "icon": "/brand-icons/anylang-ai.png",
               "description": "主打智能剪辑，AI自动完成粗剪、字幕与短视频加工",
               "enabled": true,
               "tags": [
@@ -12533,6 +12551,7 @@
               "hubId": "nav-2aaca6ef3e36",
               "title": "Aippy",
               "href": "https://aippy.ai/",
+              "icon": "/brand-icons/aippy-ai.svg",
               "description": "AI 游戏生成社区，可用提示词创建并分享小游戏",
               "enabled": true,
               "tags": [
@@ -12568,6 +12587,7 @@
               "hubId": "nav-a96507e24470",
               "title": "AI Short",
               "href": "https://www.aishort.top/",
+              "icon": "/brand-icons/aishort-top.svg",
               "description": "提供提示词资源与用法的工具，提示词管理共享平台",
               "enabled": true,
               "tags": [

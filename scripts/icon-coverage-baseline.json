@@ -1,7 +1,7 @@
 {
   "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing（主源 navigation+seed-data）与 maxMissingDefault（navigation-default）分源只降不升、不许互借额度；maxRemote（主源远程引用计数）只降不升；pendingQueue 逐站登记三源无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
-  "maxMissing": 101,
-  "maxMissingDefault": 105,
+  "maxMissing": 81,
+  "maxMissingDefault": 85,
   "maxRemote": 468,
   "pendingQueue": [
     {
@@ -146,23 +146,9 @@
     },
     {
       "source": "navigation",
-      "id": "nav-8e276bbdf4e8",
-      "title": "Magnific AI",
-      "url": "https://magnific.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-7bab831c376a",
       "title": "Booth.ai",
       "url": "https://booth.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-b21a196ad33a",
-      "title": "IOPaint",
-      "url": "https://www.iopaint.com/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -188,27 +174,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-68df043da475",
-      "title": "niji・journey",
-      "url": "https://nijijourney.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-cbb69d7ec520",
-      "title": "Hour One",
-      "url": "https://hourone.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-f3c5b4880317",
-      "title": "6pen Art",
-      "url": "https://6pen.art/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-2e6867869e5e",
       "title": "Playform",
       "url": "https://playform.io/",
@@ -216,30 +181,9 @@
     },
     {
       "source": "navigation",
-      "id": "nav-995a9c4c7f7d",
-      "title": "Cliclic AI",
-      "url": "https://cliclic.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-e86978221b1f",
       "title": "VoxCraft",
       "url": "https://voxcraft.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-7801255411a1",
-      "title": "Tiamat",
-      "url": "https://www.tiamat.world/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-500b43048836",
-      "title": "触手AI绘画",
-      "url": "https://douchu.ai/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -265,20 +209,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-f75f377eed4d",
-      "title": "Booltool",
-      "url": "https://booltool.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-5104c1233fbc",
-      "title": "ChatArt",
-      "url": "https://chatart.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-d91600a9d50d",
       "title": "Fable Prism",
       "url": "https://fableprism.ai/",
@@ -300,13 +230,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-68fa4d8fd1b8",
-      "title": "NextCut AI",
-      "url": "https://nextcut.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-7397eec8c15c",
       "title": "PagePop Work",
       "url": "https://pagepop.work/",
@@ -321,13 +244,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-8d3dffe5499f",
-      "title": "SekoTalk",
-      "url": "https://sekotalk.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-30d1ea85f64c",
       "title": "Tavafa塔维法",
       "url": "https://tavafa.ai/",
@@ -338,27 +254,6 @@
       "id": "nav-1d622282114e",
       "title": "飞影数字人",
       "url": "https://www.flyworks.cn/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-9d31d18e1428",
-      "title": "小马算力",
-      "url": "https://www.tokenpony.cn/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-cce9750a077e",
-      "title": "TArk元舟",
-      "url": "https://www.tarkcloud.com/zh-CN",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-f00619ad5f6e",
-      "title": "X-All in one",
-      "url": "https://www.x-aio.com/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -380,13 +275,6 @@
       "id": "nav-54698ff8d9da",
       "title": "Grok",
       "url": "https://grok.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-ba927272c125",
-      "title": "J1 Assistant",
-      "url": "https://matter.ai/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -426,37 +314,9 @@
     },
     {
       "source": "navigation",
-      "id": "nav-958bfdadc505",
-      "title": "模力视频",
-      "url": "https://www.mooliv.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-6f5f8ca32264",
-      "title": "Anylang.ai",
-      "url": "https://anylang.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-75486766407b",
       "title": "Beatoven.ai",
       "url": "https://www.beatoven.ai",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-2aaca6ef3e36",
-      "title": "Aippy",
-      "url": "https://aippy.ai/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-a96507e24470",
-      "title": "AI Short",
-      "url": "https://www.aishort.top/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -860,23 +720,9 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-8e276bbdf4e8",
-      "title": "Magnific AI",
-      "url": "https://magnific.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-7bab831c376a",
       "title": "Booth.ai",
       "url": "https://booth.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-b21a196ad33a",
-      "title": "IOPaint",
-      "url": "https://www.iopaint.com/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -902,27 +748,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-68df043da475",
-      "title": "niji・journey",
-      "url": "https://nijijourney.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-cbb69d7ec520",
-      "title": "Hour One",
-      "url": "https://hourone.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-f3c5b4880317",
-      "title": "6pen Art",
-      "url": "https://6pen.art/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-2e6867869e5e",
       "title": "Playform",
       "url": "https://playform.io/",
@@ -930,30 +755,9 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-995a9c4c7f7d",
-      "title": "Cliclic AI",
-      "url": "https://cliclic.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-e86978221b1f",
       "title": "VoxCraft",
       "url": "https://voxcraft.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-7801255411a1",
-      "title": "Tiamat",
-      "url": "https://www.tiamat.world/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-500b43048836",
-      "title": "触手AI绘画",
-      "url": "https://douchu.ai/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -975,20 +779,6 @@
       "id": "nav-b2f4b3fd138a",
       "title": "Artssy",
       "url": "https://artssy.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-f75f377eed4d",
-      "title": "Booltool",
-      "url": "https://booltool.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-5104c1233fbc",
-      "title": "ChatArt",
-      "url": "https://chatart.ai/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -1021,13 +811,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-68fa4d8fd1b8",
-      "title": "NextCut AI",
-      "url": "https://nextcut.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-7397eec8c15c",
       "title": "PagePop Work",
       "url": "https://pagepop.work/",
@@ -1042,13 +825,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-8d3dffe5499f",
-      "title": "SekoTalk",
-      "url": "https://sekotalk.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-30d1ea85f64c",
       "title": "Tavafa塔维法",
       "url": "https://tavafa.ai/",
@@ -1059,27 +835,6 @@
       "id": "nav-1d622282114e",
       "title": "飞影数字人",
       "url": "https://www.flyworks.cn/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-9d31d18e1428",
-      "title": "小马算力",
-      "url": "https://www.tokenpony.cn/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-cce9750a077e",
-      "title": "TArk元舟",
-      "url": "https://www.tarkcloud.com/zh-CN",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-f00619ad5f6e",
-      "title": "X-All in one",
-      "url": "https://www.x-aio.com/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -1101,13 +856,6 @@
       "id": "nav-54698ff8d9da",
       "title": "Grok",
       "url": "https://grok.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-ba927272c125",
-      "title": "J1 Assistant",
-      "url": "https://matter.ai/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -1154,37 +902,9 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-958bfdadc505",
-      "title": "模力视频",
-      "url": "https://www.mooliv.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-6f5f8ca32264",
-      "title": "Anylang.ai",
-      "url": "https://anylang.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-75486766407b",
       "title": "Beatoven.ai",
       "url": "https://www.beatoven.ai",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-2aaca6ef3e36",
-      "title": "Aippy",
-      "url": "https://aippy.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-a96507e24470",
-      "title": "AI Short",
-      "url": "https://www.aishort.top/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {

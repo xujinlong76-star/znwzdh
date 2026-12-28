@@ -74,6 +74,20 @@ describe('简报页源码守卫', () => {
     expect(page).toContain("newSitesScope === 'today'")
     expect(page).toContain('最近收录')
   })
+
+  it('BriefBody 并行取 brief 与 hotlist，降级分支不二次串行取 hotlist（full-audit-1228 D）', () => {
+    const body = page.slice(page.indexOf('async function BriefBody()'))
+    // 两 loader 出现在同一 Promise.all 中（互不依赖，串行最坏叠加两轮重试）
+    expect(body).toMatch(
+      /const \[brief, hotlist\] = await Promise\.all\(\[\s*loadBriefTodayCached\(\),\s*loadHotlistCached\(\),\s*\]\)/,
+    )
+    // if (!brief) 降级分支复用并行取到的 hotlist，不再有第二次调用；
+    // BriefBody 段内 loadHotlistCached() 只许出现这一次（HotlistSection 的
+    // provided ?? 兜底取数在段外，不在此限）。
+    const briefBodyOnly = body.slice(0, body.indexOf('async function HotlistSection'))
+    expect(briefBodyOnly.match(/loadHotlistCached\(\)/g)).toHaveLength(1)
+    expect(briefBodyOnly).not.toContain('const hotlist = await loadHotlistCached()')
+  })
 })
 
 describe('热榜站内搜入口（升级第 7 条）', () => {

@@ -294,16 +294,21 @@ function BriefBodySkeleton() {
 
 async function BriefBody() {
   await connection()
-  const brief = await loadBriefTodayCached()
   // 精选区要给过期源打标（fullscan-1211 ⑨：知乎抓取失败 655 小时的旧缓存
   // 在精选区无任何过期标识）：热榜源状态与精选同源，缓存读便宜，一并取。
-  const hotlistForPicks = brief ? await loadHotlistCached() : null
+  // brief 与 hotlist 互不依赖，且 brief 为 null 时降级分支同样需要 hotlist：
+  // 并行取，冷缓存/中枢抖动时少一个串行往返（hubGetWithRetry 单次界 10s，
+  // 串行最坏叠加两轮重试）。语义不变：下方 brief/hotlist 分支原样。
+  const [brief, hotlist] = await Promise.all([
+    loadBriefTodayCached(),
+    loadHotlistCached(),
+  ])
+  const hotlistForPicks = brief ? hotlist : null
   const staleSourceIds = new Set(
     (hotlistForPicks?.sources ?? []).filter((s) => s.status === 'stale').map((s) => s.id),
   )
   if (!brief) {
     // 简报取不到时再看热榜：双双取不到才是降级壳（与迁移前口径一致）。
-    const hotlist = await loadHotlistCached()
     if (!hotlist) {
       return (
         <section className="rounded-xl border bg-card p-6 text-center">

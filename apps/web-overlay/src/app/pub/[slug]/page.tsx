@@ -104,13 +104,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   const page = probe.data.page
   const count = probe.data.items.length
+  // clampMetaTitle 空/纯空白返回空串，兜底归调用方：与 failed 分支通用题
+  // 同口径，否则空标题页 og:title 被工厂省略、description 拼出「「」收录了…」。
+  const title = clampMetaTitle(page.title) || '公开导航页'
   // 发布者自填 description 直用无上限：统一 160 截断 + 纯空白退回真实条数合成。
   const description = clampMetaDescription(
     page.description,
-    `「${page.title}」收录了 ${count} 个站点，不用登录就能看，按发布者整理顺序排列。`,
+    `「${title}」收录了 ${count} 个站点，不用登录就能看，按发布者整理顺序排列。`,
   )
   return {
-    title: clampMetaTitle(page.title),
+    title,
     description,
     alternates: { canonical },
     // ok 态空清单（站点事后下架/删除，实时解析为 0 条）与 failed 降级壳
@@ -118,10 +121,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({
       url: canonical,
-      title: clampMetaTitle(page.title),
+      title,
       description,
       imageUrl: ogImageUrl(canonical),
-      imageAlt: `${page.title} · 公开导航页`,
+      imageAlt: `${title} · 公开导航页`,
     })),
   }
 }

@@ -242,15 +242,16 @@ describe('A1 任务智能 2.0：AI 护栏降级、追问胶囊与零结果复用
     expect(uiSrc).toContain('58q8')
   })
 
-  it('navigation-content.tsx 最小懒加载接入且 SSR 首帧无报错/无广告/无假字样', () => {
+  it('阶段 1 方案 B：首页正文不再双挂 TaskIntelBar，?taskq= 深链转发给顶栏唯一搜索窗', () => {
     const lazySrc = overlayFile('src/components/navigation-content-lazy.tsx')
     expect(lazySrc).toContain('TaskIntelBar')
     expect(lazySrc).toContain("import('@/components/task-intel-bar')")
     expect(lazySrc).toContain('ssr: false')
 
     const navSrc = overlayFile('src/components/navigation-content.tsx')
-    expect(navSrc).toContain('TaskIntelBar')
-    expect(navSrc).toContain('<TaskIntelBar')
+    expect(navSrc).not.toContain('<TaskIntelBar')
+    expect(navSrc).toContain("get('taskq')")
+    expect(navSrc).toContain('navhub:focus-search')
 
     const html = renderToString(createElement(TaskIntelBar))
     expect(html).toContain('data-testid="task-intel-bar"')

@@ -94,22 +94,65 @@ function Highlighted({ text, query }: { text: string; query: string }) {
  * 没人会去试一个不知道存在的语法。挂在面板 header 之下、输入框之外：不遮挡输入，
  * 也不参与卡片的悬浮显隐。纯提示，不加交互（可点的示例放在零结果引导里）。
  */
-export function PaletteSyntaxHint() {
+export function PaletteSyntaxHint({
+  onInsertPrefix,
+  syntaxMenu,
+}: {
+  onInsertPrefix?: (prefix: '#' | '@' | '-', menu: 'tag' | 'category' | null) => void
+  syntaxMenu?: 'tag' | 'category' | null
+} = {}) {
   return (
-    <p
+    <div
       data-search-syntax-hint=""
       className="flex flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-border/60 bg-muted/20 px-3 py-1 text-xs text-muted-foreground"
     >
       <span className="shrink-0">语法：</span>
-      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">#标签</kbd>
-      <span>限定范围</span>
+      {onInsertPrefix ? (
+        <>
+          <button
+            type="button"
+            onClick={() => onInsertPrefix('#', 'tag')}
+            aria-expanded={syntaxMenu === 'tag'}
+            className="rounded border border-border/70 bg-background px-1 font-mono hover:bg-accent transition-colors cursor-pointer"
+          >
+            #标签
+          </button>
+          <span>限定范围</span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => onInsertPrefix('@', 'category')}
+            aria-expanded={syntaxMenu === 'category'}
+            className="rounded border border-border/70 bg-background px-1 font-mono hover:bg-accent transition-colors cursor-pointer"
+          >
+            @分类
+          </button>
+          <span>限定类目</span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => onInsertPrefix('-', null)}
+            className="rounded border border-border/70 bg-background px-1 font-mono hover:bg-accent transition-colors cursor-pointer"
+          >
+            -词
+          </button>
+          <span>排除关键词</span>
+        </>
+      ) : (
+        <>
+          <kbd className="rounded border border-border/70 bg-background px-1 font-mono">#标签</kbd>
+          <span>限定范围</span>
+          <span aria-hidden="true">·</span>
+          <kbd className="rounded border border-border/70 bg-background px-1 font-mono">@分类</kbd>
+          <span>限定类目</span>
+          <span aria-hidden="true">·</span>
+          <kbd className="rounded border border-border/70 bg-background px-1 font-mono">-词</kbd>
+          <span>排除关键词</span>
+        </>
+      )}
       <span aria-hidden="true">·</span>
-      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">@分类</kbd>
-      <span>限定类目</span>
-      <span aria-hidden="true">·</span>
-      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">-词</kbd>
-      <span>排除关键词</span>
-    </p>
+      <span>&quot;精确短语&quot; · pricing:/platform:</span>
+    </div>
   )
 }
 
@@ -618,7 +661,7 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
       {isFocused && panelMode !== 'command' && !aiMode && !similarMode && !query.trim() && (
         <div id="navhub-search-suggest-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[min(360px,calc(100dvh-120px))] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
           {header}
-          <PaletteSyntaxHint />
+          <PaletteSyntaxHint onInsertPrefix={insertSyntaxPrefix} syntaxMenu={syntaxMenu} />
           <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border/60">
           {/* 快启条（search-command-panel-1130）：精简为一行纯提示；一键到达靠
               顶栏 Tab（search → ai → similar）与 `>` 命令，文案不与 Tab 重复。 */}
@@ -804,37 +847,6 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
             </div>
           )}
 
-          {/* 语法提示（search-command-panel-1130）：算子表以 packages/core 的
-              parseFacetedQuery 为准；点击胶囊插入前缀并弹出热门下拉。 */}
-          <div className="px-3 py-2 flex flex-wrap items-center gap-1.5 border-b border-border/60">
-            <span className="text-[11px] text-muted-foreground">语法</span>
-            <button
-              type="button"
-              onClick={() => insertSyntaxPrefix('#', 'tag')}
-              aria-expanded={syntaxMenu === 'tag'}
-              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
-            >
-              #标签
-            </button>
-            <button
-              type="button"
-              onClick={() => insertSyntaxPrefix('@', 'category')}
-              aria-expanded={syntaxMenu === 'category'}
-              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
-            >
-              @分类
-            </button>
-            <button
-              type="button"
-              onClick={() => insertSyntaxPrefix('-', null)}
-              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
-            >
-              -排除词
-            </button>
-            <span className="text-[11px] text-muted-foreground">
-              &quot;精确短语&quot; · pricing: / platform: / form: / language:
-            </span>
-          </div>
           <div className="p-3 bg-card">
             <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mb-2">
               <Sparkles className="h-3 w-3 text-pinned" />
@@ -891,7 +903,6 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
                   { label: '2^10*8', q: '2^10 * 8' },
                   { label: '#3b82f6', q: '#3b82f6' },
                   { label: 'now', q: 'now' },
-                  { label: 'React vs Vue', q: 'React vs Vue' },
                 ].map((chip) => (
                   <button
                     key={chip.q}

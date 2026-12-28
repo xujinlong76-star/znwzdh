@@ -537,7 +537,12 @@ describe('SearchPaletteEmptyPanel', () => {
 
     clickEl(findByText(tree, '考研资料'), '最近搜索行')
     expect(setQuery).toHaveBeenCalledWith('考研资料')
-    clickEl(findByText(tree, '#标签'), '语法 #标签')
+    const syntaxEl = findAll(tree, (el) => el.type === PaletteSyntaxHint)[0]
+    expect(syntaxEl, '空态应挂载唯一可交互 PaletteSyntaxHint').toBeTruthy()
+    const syntaxTree = PaletteSyntaxHint(
+      syntaxEl!.props as Parameters<typeof PaletteSyntaxHint>[0],
+    )
+    clickEl(findByText(syntaxTree, '#标签'), '语法 #标签')
     expect(insertSyntaxPrefix).toHaveBeenCalledWith('#', 'tag')
     clickEl(findByText(tree, 'React vs Vue'), '对比芯片')
     expect(setQuery).toHaveBeenCalledWith('react vs vue')

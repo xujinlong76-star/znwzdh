@@ -121,11 +121,13 @@ export interface SearchPaletteProps {
   autoFocus?: boolean
   /** 快捷键在 chunk 到达前发出的 AI / 相似模式意图。 */
   initialDiscoveryMode?: 'ai' | 'similar'
+  /** URL ?taskq= 等深链在 chunk 到达前带入的初始查询词。 */
+  initialQuery?: string
   /** 三合一搜索窗「大窗工作台 / VS 深度横评」回调，由首页顶栏透传打开 AiFinderDialog */
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }
 
-export function useSearchPaletteController({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
+export function useSearchPaletteController({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, initialQuery, onOpenDiscoveryDialog }: SearchPaletteProps) {
   const router = useRouter()
   const [isFocused, setIsFocused] = useState(false)
   const identity = useMemo(() => getIdentity(), [])
@@ -342,9 +344,9 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
    * 闭包捕获时是 TDZ 未初始化，按键即抛 ReferenceError。
    */
   useEffect(() => {
-    // 收到聚焦搜索事件：按 detail 切 AI / 相似模式
+    // 收到聚焦搜索事件：按 detail 切 AI / 相似模式或预填深链查询
     const onFocusSearch = (e: Event) => {
-      const detail = (e as CustomEvent<{ ai?: boolean; similar?: boolean }>).detail
+      const detail = (e as CustomEvent<{ ai?: boolean; similar?: boolean; query?: string }>).detail
       if (detail?.similar) {
         setAiMode(false)
         writeSearchAiMode(false)
@@ -354,12 +356,23 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
         setAiMode(true)
         writeSearchAiMode(true)
       }
+      if (typeof detail?.query === 'string' && detail.query.trim()) {
+        setQuery(detail.query.trim())
+      }
       setIsFocused(true)
       inputRef.current?.focus()
     }
     window.addEventListener('navhub:focus-search', onFocusSearch as EventListener)
     return () => window.removeEventListener('navhub:focus-search', onFocusSearch as EventListener)
   }, [])
+
+  const seededQueryRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!initialQuery?.trim() || seededQueryRef.current === initialQuery) return
+    seededQueryRef.current = initialQuery
+    setQuery(initialQuery.trim())
+    setIsFocused(true)
+  }, [initialQuery, setQuery])
 
   const featureMask = useFeatureMask()
   const {

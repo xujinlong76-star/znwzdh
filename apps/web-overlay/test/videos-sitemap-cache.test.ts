@@ -44,6 +44,17 @@ describe('lib/video-sitemap-server.ts 生成层缓存（index+子片）', () => 
     expect([...code.matchAll(/cacheTag\(storageTag\(VIDEOS_INDEX_PATH\)\)/g)]).toHaveLength(2)
   })
 
+  it('子片越界抛错不进长缓存，路由据哨兵回 404 与取数失败 503 区分', () => {
+    // 越界 return null 会被 'use cache' 按 300/3600/86400 缓存，
+    // 目录长出新子片后 index 已列出、子片却被缓存的 null 挡成 404。
+    expect(code).toContain('throw new Error(VIDEO_SITEMAP_SHARD_OUT_OF_RANGE)')
+    expect(code).not.toMatch(/videoSitemapShardCount\(items\)\)\s*return null/)
+    const route = stripComments(read('app/videos/sitemap/[shard]/route.ts'))
+    expect(route).toContain('err.message === VIDEO_SITEMAP_SHARD_OUT_OF_RANGE')
+    expect(route).toContain('status: 404')
+    expect(route).toContain('status: 503')
+  })
+
   it('生成器与取数只在缓存作用域内出现，路由不直接全量生成', () => {
     const cacheAt = code.indexOf("'use cache'")
     expect(cacheAt).toBeGreaterThanOrEqual(0)

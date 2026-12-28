@@ -57,16 +57,27 @@ export async function buildVideoSitemapIndexXml(siteUrl: string): Promise<string
   return generateVideoSitemapIndexXml(items, siteUrl)
 }
 
-/** shardIndex 0 起；越界返回 null（路由回 404，不缓存空片）。 */
+/** 子片越界哨兵：路由据此回 404，与取数失败的 503 区分。 */
+export const VIDEO_SITEMAP_SHARD_OUT_OF_RANGE = 'video sitemap shard out of range'
+
+/**
+ * shardIndex 0 起；越界抛 VIDEO_SITEMAP_SHARD_OUT_OF_RANGE（路由回 404）。
+ * 此前越界 return null，null 作为正常返回值被 'use cache' 按
+ * 300/3600/86400 长缓存，与「不缓存空片」的原意相反：目录增长长出
+ * 新子片后，index 已列出该片、子片却可能被缓存的 null 挡成 404
+ * 直到 revalidate。抛错不进缓存，每次越界请求都按当前目录判定。
+ */
 export async function buildVideoSitemapShardXml(
   siteUrl: string,
   shardIndex: number
-): Promise<string | null> {
+): Promise<string> {
   'use cache'
   cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   cacheTag(storageTag(VIDEOS_INDEX_PATH))
 
   const items = await loadEnrichedVideoItems()
-  if (shardIndex < 0 || shardIndex >= videoSitemapShardCount(items)) return null
+  if (shardIndex < 0 || shardIndex >= videoSitemapShardCount(items)) {
+    throw new Error(VIDEO_SITEMAP_SHARD_OUT_OF_RANGE)
+  }
   return generateVideoSitemapXml(items, siteUrl, shardIndex)
 }

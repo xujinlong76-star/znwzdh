@@ -744,19 +744,17 @@ export default function HotView({
               </span>
             }
             actions={
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault()
-                  // 复用全站快捷键：按下 / 会聚焦全站搜索（GlobalSearchHotkey 监听）
-                  window.dispatchEvent(
-                    new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
-                  )
+              <button
+                type="button"
+                onClick={() => {
+                  // 派发 open-spotlight 打开全站检索（网守与弹窗都接），与快捷键偏好无关；
+                  // 合成 / 键对「仅 ⌘/Ctrl+K」偏好用户会被 spotlightModalHotkeyMatches 判掉成死点击
+                  window.dispatchEvent(new CustomEvent('open-spotlight'))
                 }}
                 className="hidden min-h-6 shrink-0 items-center whitespace-nowrap py-1 text-[11px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded sm:inline-flex"
               >
-                搜不到？按 / 全站检索
-              </a>
+                搜不到？全站检索
+              </button>
             }
           />
         )}

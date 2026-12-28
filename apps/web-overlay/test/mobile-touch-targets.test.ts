@@ -111,7 +111,7 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
     expect(src).toContain('className="mt-3 min-h-11"')
   })
 
-  it('footer：3 列核心入口 + 法务 3 链接与备案号链接触控尺寸（共 19 链）', () => {
+  it('footer：3 列核心入口 + 法务 4 链接与备案号链接触控尺寸（共 20 链）', () => {
     const src = read('src/components/footer.tsx')
     // 方案 C（2026-12-12）精简结构；2026-12-24 对账：页脚 19 链
     // = sitemap 静态页 17 条（STATIC_PATHS 18 条除 /marketplace/categories，
@@ -121,8 +121,9 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
     expect(src).toContain('aria-label="页脚导航"')
     expect(src).toContain('grid grid-cols-3')
     expect(count(src, '<ul')).toBe(4)
-    expect(count(src, 'min-h-9')).toBe(19)
-    expect(count(src, '<Link href=')).toBe(19)
+    // 2026-12-29 新增 /trust 核验透明链：19 → 20。
+    expect(count(src, 'min-h-9')).toBe(20)
+    expect(count(src, '<Link href=')).toBe(20)
     expect(src).not.toContain('min-h-6')
     expect(src).toContain('https://beian.miit.gov.cn/')
   })

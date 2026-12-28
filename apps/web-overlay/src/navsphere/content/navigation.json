@@ -8475,7 +8475,6 @@
               "hubId": "nav-b0eb19c2daeb",
               "title": "MagicStudio",
               "href": "https://magicstudio.ai/",
-              "icon": "/brand-icons/magicstudio.png",
               "description": "提供AI文生图能力，可生成插画、海报与创意图片",
               "enabled": true,
               "tags": [
@@ -10306,9 +10305,9 @@
             {
               "id": "nav-a62b5abd1874",
               "hubId": "nav-a62b5abd1874",
-              "title": "Producer.ai",
+              "title": "Google Flow Music",
               "href": "https://www.flowmusic.app/",
-              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
+              "description": "Google Flow Music（原 ProducerAI）：AI 生成音乐与歌曲创作，风格多样的曲目快速产出",
               "icon": "/brand-icons/flowmusic.png",
               "enabled": true,
               "tags": [
@@ -10830,7 +10829,6 @@
               "hubId": "nav-456c4b83d95c",
               "title": "Flow Music",
               "href": "https://flowmusic.ai/",
-              "icon": "/brand-icons/flowmusic.png",
               "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
               "enabled": true,
               "tags": [
@@ -19112,7 +19110,6 @@
               "hubId": "nav-4d7cea10b5a3",
               "title": "Smodin AI Research Paper",
               "href": "https://smodin.com/",
-              "icon": "/brand-icons/smodin.png",
               "description": "研究论文写作、Smodin",
               "enabled": true,
               "tags": [

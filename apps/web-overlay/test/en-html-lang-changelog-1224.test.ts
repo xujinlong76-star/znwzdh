@@ -92,7 +92,7 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(1)
     expect(pending.filter((e) => e.status === '进行中')).toHaveLength(34)
     // 2026-12-28 合流 main：A5 PR #1711 已合并 main 486dbf6e、未部署，条目改实已合并未部署，计数改 35/1/34（R7 改写不删）。
-    
+  })
 })
 
 describe('changelog 诚实化守卫（2026-12-24 F1-F6）', () => {

@@ -352,6 +352,8 @@ export default async function RootLayout({
             根布局 alternates（全仓 42 处），types 仍被冲掉；显式 link 由 React
             提升到 head（同 apple-touch-icon 先例），与各页 canonical 互不干扰。 */}
         <link rel="alternate" type="application/rss+xml" title={siteView.brand} href="/feed.xml" />
+        {/* OpenSearch 自动发现：浏览器据此把本站添加为地址栏搜索引擎（描述见 app/opensearch.xml/route.ts） */}
+        <link rel="search" type="application/opensearchdescription+xml" title={siteView.brand} href="/opensearch.xml" />
         {/* GA preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
             多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。
             GA 与 dev SW 清理脚本本体在 CspNonceScripts（动态洞）里下发。 */}

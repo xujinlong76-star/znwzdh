@@ -1997,6 +1997,7 @@
               "title": "Red Skill",
               "href": "https://redskill.xiaohongshu.net/install.md",
               "description": "Skill分发平台、小红书",
+              "icon": "/brand-icons/xiaohongshu.png",
               "enabled": true,
               "tags": [
                 "智能体"
@@ -8474,6 +8475,7 @@
               "hubId": "nav-b0eb19c2daeb",
               "title": "MagicStudio",
               "href": "https://magicstudio.ai/",
+              "icon": "/brand-icons/magicstudio.png",
               "description": "提供AI文生图能力，可生成插画、海报与创意图片",
               "enabled": true,
               "tags": [
@@ -10828,6 +10830,7 @@
               "hubId": "nav-456c4b83d95c",
               "title": "Flow Music",
               "href": "https://flowmusic.ai/",
+              "icon": "/brand-icons/flowmusic.png",
               "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
               "enabled": true,
               "tags": [
@@ -14590,7 +14593,7 @@
               "title": "npmmirror",
               "href": "https://npmmirror.com",
               "description": "淘宝 NPM 镜像，国内安装依赖加速",
-              "icon": "https://registry.npmmirror.com/favicon.ico",
+              "icon": "/brand-icons/npmmirror.png",
               "enabled": true,
               "tags": [
                 "免费",
@@ -19109,6 +19112,7 @@
               "hubId": "nav-4d7cea10b5a3",
               "title": "Smodin AI Research Paper",
               "href": "https://smodin.com/",
+              "icon": "/brand-icons/smodin.png",
               "description": "研究论文写作、Smodin",
               "enabled": true,
               "tags": [

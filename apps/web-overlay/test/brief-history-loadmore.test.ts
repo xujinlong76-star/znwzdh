@@ -63,6 +63,21 @@ describe('BFF /api/brief/history', () => {
     expect(mocks.loadBriefHistory).not.toHaveBeenCalled()
   })
 
+  it('beforeDate 非真实日期回 400 不调中枢（不误报 502）', async () => {
+    for (const bad of ['2026-02-30', '2026-13-01', '2023-02-29']) {
+      const res = await GET(new Request(`http://localhost/api/brief/history?beforeDate=${bad}`))
+      expect(res.status).toBe(400)
+    }
+    expect(mocks.loadBriefHistory).not.toHaveBeenCalled()
+  })
+
+  it('beforeDate 闰日 2024-02-29 是真实日期，正常透传', async () => {
+    mocks.loadBriefHistory.mockResolvedValue({ ok: true, days: [], hasMore: false })
+    const res = await GET(new Request('http://localhost/api/brief/history?beforeDate=2024-02-29'))
+    expect(res.status).toBe(200)
+    expect(mocks.loadBriefHistory).toHaveBeenCalledWith({ limit: undefined, beforeDate: '2024-02-29' })
+  })
+
   it('中枢不可达（null）回 502 可读错误', async () => {
     mocks.loadBriefHistory.mockResolvedValue(null)
     const res = await GET(new Request('http://localhost/api/brief/history?beforeDate=2026-12-05'))

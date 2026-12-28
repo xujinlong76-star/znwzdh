@@ -72,7 +72,7 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
             (el) => el.children.length < 30 && (el.textContent ?? '').includes('豆包大模型'),
           )
           if (card) card.scrollIntoView({ block: 'center' })
-          else window.scrollBy(0, Math.floor(window.innerHeight * 0.8))
+          else window.scrollBy({ top: Math.floor(window.innerHeight * 0.8), behavior: 'instant' as ScrollBehavior })
           const img = document.querySelector('img[alt="豆包大模型 图标"]') as HTMLImageElement | null
           return !!img && img.complete && img.naturalWidth > 0
         }),

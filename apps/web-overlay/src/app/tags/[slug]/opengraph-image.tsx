@@ -26,7 +26,7 @@ type TagMeta = { ok?: boolean; tag?: { name?: string; slug?: string } | null }
 async function loadCardData(slug: string) {
   const [res, tagRes] = await Promise.all([
     hubGet<{ hits: Array<{ site: HubSite }> }>(
-      '/api/search?q=&tag=' + encodeURIComponent(slug) + '&limit=100',
+      '/api/search?q=&status=active&tag=' + encodeURIComponent(slug) + '&limit=100',
       60,
     ),
     hubGet<TagMeta>('/api/tags/resolve?q=' + encodeURIComponent(slug), 60),

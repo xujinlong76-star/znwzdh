@@ -88,6 +88,11 @@ describe("收录型页面的 canonical", () => {
     // 页码夹在 [2, totalPages] 之外只会是 1（→ 308 到 /sites）或超末页（→ 308 到末页），
     // 归一规则必须元信息与页面本体共用同一个函数，否则 canonical 与落地 URL 分叉。
     expect(sitesPaged).toContain("sitesNormalizedPage(requested, data.totalPages)");
+    // 全站审计 2026-12-28 D-1：取数失败/截断时 totalPages 是降级值，
+    // 超末页 308 必须带降级守卫，否则故障期把真实深分页永久重定向
+    // 回第 1 页（旧代码无守卫，此断言在旧代码上必红）。
+    expect(sitesPaged).toContain("!data.failed && !data.truncated");
+    expect(sitesPaged).toContain("data.failed || data.truncated ? requested : normalized");
     const sitesShared = overlayFile("src/app/sites/sites-directory.tsx");
     expect(sitesShared).toMatch(/sitesNormalizedPage[\s\S]{0,200}Math\.min\(Math\.max\(1, requested\), totalPages\)/);
     // sitesPageHref 的第 1 页形态只能是裸 /sites，`?page=1` 是重复 URL

@@ -77,11 +77,20 @@ mkdirSync(dirname(dbPath), { recursive: true })
 const buildIdPath = resolve(rootDir, 'apps/web', distDir, 'BUILD_ID')
 if (!existsSync(buildIdPath)) {
   console.log(`[e2e-prod] 未找到 ${distDir}/BUILD_ID，先执行生产构建…`)
+  // 构建堆上限单独放宽到 4096：playwright.config.ts 给 webServer 运行时封的
+  // --max-old-space-size=2048（防服务端被 OOM killer 选中）会被构建子进程
+  // 继承，next build 在 2GB 堆下 Mark-Compact OOM，8 个 E2E 分片全死于
+  // webServer 起不来、一条用例没跑（2026-12-29 CI 存量红分诊实锤）。
+  // 只替换堆上限、保留其余 NODE_OPTIONS（如 CI 的 --use-env-proxy）；
+  // 运行时进程仍走 2048，不动 playwright.config.ts 的封顶口径。
+  const buildNodeOptions = `${(process.env.NODE_OPTIONS || '')
+    .replace(/--max-old-space-size=\d+/g, '')
+    .trim()} --max-old-space-size=4096`.trim()
   const build = spawnSync('pnpm', ['--filter', 'navsphere', 'build'], {
     cwd: rootDir,
     stdio: 'inherit',
     shell: isWin,
-    env: { ...process.env, NEXT_DIST_DIR: distDir },
+    env: { ...process.env, NEXT_DIST_DIR: distDir, NODE_OPTIONS: buildNodeOptions },
   })
   if (build.status !== 0) {
     console.error('[e2e-prod] 生产构建失败，E2E 无法启动')

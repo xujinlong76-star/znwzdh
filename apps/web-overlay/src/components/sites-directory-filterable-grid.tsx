@@ -269,7 +269,7 @@ export function SitesDirectoryFilterableGrid({
       {isFiltering && indexState.status === 'error' ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/15 px-4 py-3 text-xs text-destructive-text"
         >
           <span>全部站点索引这次没能加载出来，筛选暂时用不了——不是没有符合的站点。</span>
           <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={triggerIndexFetch}>

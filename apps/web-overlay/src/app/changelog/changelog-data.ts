@@ -32,6 +32,10 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-28',
     entries: [
+      { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },
+      { title: '站点图标补齐 5 站：字母兜底 151→146', status: '已上线', evidence: 'PR #1771 · f8b28ce2 · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd' },
+      { title: '更新日记状态改实：A5 简报岛等条目按真实上线状态标注', status: '已上线', evidence: 'PR #1791 · 43e7d57e · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd' },
+      { title: '今日简报岛 A5：首页简报入口（默认收起，展开看热榜/追剧/收藏健康）', status: '已上线', evidence: 'PR #1711 · 已上线 2026-12-28 部署 run 52241640295 · main 013d99f7' },
       { title: '慢站止血：向量化模型不可用时自动熔断，不再反复重试拖慢全站', status: '已上线', evidence: 'PR #1784 · a7b91ddaa3 · 已上线 2026-12-28 部署 run 52241640295 · main 013d99f7', scope: '内部' },
       { title: '部署门禁语法修复：补守卫缺失闭合括号，解 TS1005 拦部署', status: '已上线', evidence: 'PR #1785 · f81926f187 · 已上线 2026-12-28 部署 run 52241640295 · main 013d99f7', scope: '内部' },
     ],

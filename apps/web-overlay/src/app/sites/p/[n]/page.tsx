@@ -64,7 +64,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (requested === null) notFound()
   const data = await loadSitesPage()
   // 与页面本体同一条归一规则：canonical 永远指向最终会留下 200 的那个 URL
-  const page = sitesNormalizedPage(requested, data.totalPages)
+  const normalized = sitesNormalizedPage(requested, data.totalPages)
+  // 降级期 totalPages 不可信：canonical 自指请求页，不把深分页权重
+  // 误并到第 1 页（与页面本体禁 308 同一规则，审计 D-1）
+  const page = data.failed || data.truncated ? requested : normalized
   const canonical = sitesPageHref(page)
   const title = sitesPageTitle(page)
   const description = sitesPageDescription(page)
@@ -95,9 +98,15 @@ export default async function SitesDirectoryPaged({ params }: PageProps) {
   // 第 1 页只有一个 URL：`/sites/p/1` 与 `/sites` 并存会分散权重，
   // 归一函数对 n=1 是恒等的，所以这一条必须单独拦。
   if (requested === 1) permanentRedirect(sitesPageHref(1))
-  // 超出末页不留 200，否则会生成一批不存在的分页 URL（软 404）
+  // 超出末页不留 200，否则会生成一批不存在的分页 URL（软 404）。
+  // 但取数失败/截断时 totalPages 是降级值（失败=1）：此时发 308 永久
+  // 重定向会把真实存在的深分页永久送回第 1 页，浏览器/搜索引擎长期
+  // 缓存、故障恢复也不回（全站审计 2026-12-28 D-1）。降级期只渲染
+  // 带失败提示的目录壳（noindex），确证超末页才 308。
   const current = sitesNormalizedPage(requested, data.totalPages)
-  if (current !== requested) permanentRedirect(sitesPageHref(current))
+  if (current !== requested && !data.failed && !data.truncated) {
+    permanentRedirect(sitesPageHref(current))
+  }
 
   return <SitesDirectory requested={current} data={data} />
 }

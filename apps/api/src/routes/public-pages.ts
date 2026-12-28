@@ -65,7 +65,8 @@ export function slugifyPublicPageTitle(title: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
+    .slice(0, 32)
+    .replace(/-+$/, "");
   return base || "nav";
 }
 

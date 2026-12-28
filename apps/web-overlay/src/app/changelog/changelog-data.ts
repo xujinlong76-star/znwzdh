@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: 'sitemap 分页上限修复：活跃站超 11000 后详情页不再静默漏出 sitemap，站点去重防分类计数虚增误收录', status: '已合并未部署', evidence: 'PR #1806 · 4122575d · 已合并未部署（生产仍 56b8d3bd，部署并公网回读后改已上线）', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

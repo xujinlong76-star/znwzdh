@@ -147,27 +147,29 @@ describe('任务胶囊数据契约（真图标 / 零广告 / 真实入口）', (
   })
 })
 
-describe('首页任务胶囊组件与多引擎复用', () => {
-  it('使用原生 GET /search 表单并复用 buildZeroResultEngines 单一来源', () => {
+describe('首页任务胶囊组件（阶段 1 方案 B：搜索已收敛至顶栏唯一窗）', () => {
+  it('不再渲染重复搜索框与外搜表；原生 GET /search 表单由顶栏统一承接', () => {
     const src = overlayFile('src/components/home-task-capsule-hub.tsx')
-    expect(src).toContain('action="/search"')
-    expect(src).toContain('method="GET"')
-    expect(src).toContain('name="q"')
-    expect(src).toContain('buildZeroResultEngines')
-    // 不得自建第二份外搜地址表
+    expect(src).not.toContain('<form')
+    expect(src).not.toContain('<input')
+    expect(src).not.toContain('hero-spotlight-trigger')
+    expect(src).toContain('rounded-none')
     for (const host of ['baidu.com', 'bing.com', 'google.com', 'sogou.com', 'zhihu.com']) {
       expect(src).not.toContain(`https://${host}/`)
       expect(src).not.toContain(`https://www.${host}/`)
     }
-    // 图标容器保持直角，无 rounded-full 图片；命令面板按钮须与 Spotlight 真实快捷键及事件同源
-    expect(src).toContain('rounded-none')
-    expect(src).toContain('open-spotlight')
-    expect(src).toContain('spotlightHotkeyHint')
+
+    const toolbarSrc = overlayFile('src/components/navigation-toolbar.tsx')
+    expect(toolbarSrc).toContain('action="/search"')
+    expect(toolbarSrc).toContain('method="get"')
+    expect(toolbarSrc).toContain('name="q"')
+    expect(toolbarSrc).toContain('data-search-input')
   })
 
-  it('SSR 首帧直出搜索框、全部核心任务胶囊、精选入口与垂直频道链接', () => {
+  it('SSR 首帧直出全部核心任务胶囊、精选入口与垂直频道链接（无重复搜索框）', () => {
     const html = renderToString(createElement(HomeTaskCapsuleHub, { totalCategories: 19 }))
-    expect(html).toContain('action="/search"')
+    expect(html).not.toContain('<form')
+    expect(html).not.toContain('<input')
     expect(html).toContain('查快递')
     expect(html).toContain('看剧')
     expect(html).toContain('找免费AI')

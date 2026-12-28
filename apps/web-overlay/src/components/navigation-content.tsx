@@ -49,7 +49,7 @@ import {
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
-  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, TaskIntelBar, BriefIsland,
+  AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, BriefIsland,
 } from './navigation-content-lazy'
 import {
   EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
@@ -198,7 +198,18 @@ export function NavigationContent({
     try {
       const sp = new URLSearchParams(window.location.search)
       const sc = sp.get('scene')
-      if (sc) setSceneParam(sc)
+      if (sc) {
+        setSceneParam(sc)
+        setToolbarAiMode('ai')
+        setToolbarAiOpen(true)
+      }
+      const tq = sp.get('taskq')?.trim()
+      if (tq) {
+        window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { query: tq } }))
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { query: tq } }))
+        })
+      }
 
     } catch {
       // 忽略异常 URL 查询参数解析
@@ -1730,7 +1741,6 @@ export function NavigationContent({
           showGuideBadge={!isModuleHidden('mod:onboarding-card') && sectionOn('onboarding')}
           activeWorkspace={activeWorkspace}
           onWorkspaceChange={handleWorkspaceChange}
-          initialSceneParam={sceneParam}
           onOpenQuickDock={speedDialHidden ? undefined : () => setQuickDockOpen(true)}
           onOpenGuideTab={() => {
             setAppearanceTab('guide')
@@ -2109,12 +2119,9 @@ export function NavigationContent({
             />
           )}
 
-          {/* A1 任务智能 2.0 + 长期 C 首页胶囊（William 点选乙）：任务条在上、胶囊精选在下，旧分类降二级折叠 */}
+          {/* 长期 C 首页高频任务胶囊（阶段 1 方案 B：搜索已收敛至顶栏唯一搜索窗，正文直出胶囊与精选入口） */}
           {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
-            <>
-              <TaskIntelBar />
-              <HomeTaskCapsuleHub totalCategories={sortedCategories.length} />
-            </>
+            <HomeTaskCapsuleHub totalCategories={sortedCategories.length} />
           ) : null}
 
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
@@ -2656,6 +2663,7 @@ export function NavigationContent({
             onOpenChange={setToolbarAiOpen}
             defaultMode={toolbarAiMode}
             initialQuery={toolbarAiQuery}
+            sceneTrigger={sceneParam}
           />
         ) : null}
 

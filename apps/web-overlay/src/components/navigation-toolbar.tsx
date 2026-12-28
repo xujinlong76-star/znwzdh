@@ -91,12 +91,16 @@ function LazySearchPalette({
   "use memo"
   const [mounted, setMounted] = useState(false)
   const [discoveryMode, setDiscoveryMode] = useState<'ai' | 'similar'>()
+  const [seedQuery, setSeedQuery] = useState<string | undefined>()
 
   useEffect(() => {
-    // 聚焦搜索事件到达时按事件详情切发现模式并挂载搜索框
+    // 聚焦搜索事件到达时按事件详情切发现模式/预填词并挂载搜索框
     const onFocusSearch = (event: Event) => {
-      const detail = (event as CustomEvent<{ ai?: boolean; similar?: boolean }>).detail
+      const detail = (event as CustomEvent<{ ai?: boolean; similar?: boolean; query?: string }>).detail
       setDiscoveryMode(detail?.similar ? 'similar' : detail?.ai ? 'ai' : undefined)
+      if (typeof detail?.query === 'string' && detail.query.trim()) {
+        setSeedQuery(detail.query.trim())
+      }
       setMounted(true)
     }
     window.addEventListener('navhub:focus-search', onFocusSearch)
@@ -111,6 +115,7 @@ function LazySearchPalette({
         onOpenDiscoveryDialog={onOpenDiscoveryDialog}
         autoFocus
         initialDiscoveryMode={discoveryMode}
+        initialQuery={seedQuery}
       />
     )
   }
@@ -122,7 +127,7 @@ function LazySearchPalette({
       action="/search"
       method="get"
       role="search"
-      className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs transition-colors hover:border-primary/40 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50"
+      className="flex h-10 pointer-coarse:h-11 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs transition-colors hover:border-primary/40 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50"
       onSubmit={(e) => {
         e.preventDefault()
         setMounted(true)
@@ -132,22 +137,13 @@ function LazySearchPalette({
       <input
         type="search"
         name="q"
+        data-search-input
         placeholder={placeholder}
         aria-label={placeholder}
         autoComplete="off"
         className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
         onFocus={() => setMounted(true)}
       />
-      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground lg:inline-flex" aria-hidden="true">
-        <span className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5">
-          <Sparkles className="h-3 w-3" aria-hidden="true" />
-          <span>AI</span>
-        </span>
-        <span className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5">
-          <Radar className="h-3 w-3" aria-hidden="true" />
-          <span>相似</span>
-        </span>
-      </span>
     </form>
   )
 }
@@ -308,7 +304,8 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   // 搜索面板本体始终挂载（CSS 显隐），'/' 快捷键与聚焦事件监听不因收起而丢失。
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   // 2026-12-05：外部聚焦请求（⌘K /「/」/ 引导「试试搜索」）须同步展开移动搜索行。
-  // 此前 focus-search 只让面板挂载并 focus()，但 <640 搜索容器是 hidden sm:block，
+  // 阶段 1 方案 B：顶栏唯一搜索条在移动端直接可见，监听 focus-search 时仅置位让位给搜索行
+  //（避免工具行挤占输入空间）。
   // 输入框挂在 display:none 祖先里不可见且聚焦无效——窄视口键盘用户静默失灵
   // （search mobile-narrow 6 条两轮同败）。桌面端 mobileSearchOpen 只影响 max-sm
   // 类名与 sm:hidden 品牌字，恒展开无副作用。
@@ -333,14 +330,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
     setMoreOpen(false)
     requestAnimationFrame(() => moreButtonRef.current?.focus())
   }
-  const openMobileSearch = () => {
-    setMobileSearchOpen(true)
-    // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；
-    // 面板就绪后用户点输入框同样可聚焦，事件只是把键盘一步到位。
-    const focus = () => window.dispatchEvent(new CustomEvent('navhub:focus-search'))
-    requestAnimationFrame(focus)
-    window.setTimeout(focus, 350)
-  }
   return (
     <TooltipProvider>
     <header
@@ -352,36 +341,19 @@ export const NavigationToolbar = memo(function NavigationToolbar({
     >
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 sm:h-auto sm:min-h-14 sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
         <div
-          className={cn(
-            'flex items-center gap-1.5 transition-all duration-300 ease-out',
-            mobileSearchOpen
-              ? 'min-w-0 flex-1 sm:min-w-[260px] sm:max-w-[880px]'
-              : 'shrink-0 sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
-          )}
+          className="flex min-w-0 flex-1 items-center gap-1.5 transition-all duration-300 ease-out sm:min-w-[260px] sm:max-w-[880px]"
         >
-          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏此前无品牌露出） */}
+          {/* 移动端品牌（方案 B：与唯一紧凑搜索框同行展示，搜索展开时让位） */}
           {!mobileSearchOpen ? (
             <span
-              className="max-w-[96px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+              className="max-w-[76px] shrink-0 truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
               title={sanitizeBrandText(siteConfig.basic.title || '58q8')}
             >
               {sanitizeBrandText(siteConfig.basic.title || '58q8').replace(/网址|大全/g, '').slice(0, 6) || '58q8'}
             </span>
           ) : null}
-          {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}
-          {!mobileSearchOpen ? (
-            <button
-              type="button"
-              onClick={openMobileSearch}
-              aria-label="打开搜索"
-              aria-expanded={false}
-              className="inline-flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
-            >
-              <Search className="h-4.5 w-4.5" aria-hidden />
-            </button>
-          ) : null}
-          <div className={cn('min-w-0 flex-1', mobileSearchOpen ? 'block' : 'hidden sm:block')}>
-            {/* 58q8三合一融合检索引擎（全站检索 × AI 找站 × 找相似） */}
+          <div className="block min-w-0 flex-1" onFocusCapture={() => setMobileSearchOpen(true)}>
+            {/* 58q8唯一顶栏搜索窗（全站检索 × 任务 × AI 找站 × 找相似） */}
             <LazySearchPalette
               siteConfig={siteConfig}
               placeholder="搜索站点、标签或拼音…"

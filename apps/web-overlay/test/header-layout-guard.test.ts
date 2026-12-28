@@ -39,9 +39,11 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     // 同行设计 P0-6（2026-12-02）：<640 搜索收为 40×40 图标钮（点开展开整行搜索），
     // 搜索容器移动端 shrink-0、sm 起恢复 flex-1 min-w-[260px]；「可缩 + 有上限」的
     // 承重语义在 sm 起不变，移动端由图标钮形态保证不顶出（390 实测 scrollWidth=390）。
-    expect(src).toMatch(/sm:flex-1\s+sm:min-w-\[260px\]\s+sm:max-w-\[880px\]/);
-    expect(src).toContain('aria-label="打开搜索"');
-    expect(src).toContain('h-10 w-10');
+    // 2026-12-28 阶段 1 方案 B：正文两个搜索框已移除，移动端顶栏直接展示唯一紧凑搜索条
+    // （不再折叠为仅图标按钮），flex-1 + min-w-0 可缩不顶出，sm 起保持 min-w-[260px] max-w-[880px]。
+    expect(src).toMatch(/sm:min-w-\[260px\]\s+sm:max-w-\[880px\]/);
+    expect(src).toContain('data-search-input');
+    expect(src).toContain('min-w-0 flex-1');
     // 语义断言（承重，不得删）：可缩 + 有上限，这两条才证明「不顶出」。
     expect(src).toContain('flex-1');
     expect(src).toContain('max-w-[880px]');

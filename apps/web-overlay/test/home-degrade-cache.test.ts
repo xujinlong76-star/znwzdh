@@ -68,3 +68,23 @@ describe("枢纽页取数失败结果短命（2026-12-24 fixall）", () => {
     );
   });
 });
+
+describe("站点设置/品牌降级结果短命（2026-12-28 fixall）", () => {
+  // 三层派生链任一层无条件 30/60/600，都会把 degraded 基线设置/品牌
+  // 钉住 expire=600（github.ts 失败 TTL 仅 1s，放大全在 'use cache' 层）。
+  it("site-config-source 两层按 degraded 选寿命", () => {
+    const src = overlayFile("src/lib/site-config-source.ts");
+    expect(src.match(/cacheLife\(homeCacheLife\(degraded\)\)/g)).toHaveLength(2);
+    expect(src).not.toContain("cacheLife({ stale: 30, revalidate: 60, expire: 600 })");
+  });
+  it("layout 根元数据按 degraded 选寿命", () => {
+    const src = overlayFile("src/app/layout.tsx");
+    expect(src).toContain("cacheLife(homeCacheLife(degraded))");
+    expect(src).toContain("readSiteSettingsWithStatus()");
+  });
+  it("loadBrandName 按 degraded 选寿命", () => {
+    const src = overlayFile("src/lib/seo/metadata.ts");
+    expect(src).toContain("cacheLife(homeCacheLife(degraded))");
+    expect(src).toContain("getFileContentWithStatus");
+  });
+});

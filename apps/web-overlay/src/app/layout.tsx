@@ -50,7 +50,8 @@ import {
   resolveHtmlLangHeader,
 } from '@/lib/html-lang-prepaint'
 import { HtmlLangSync } from '@/components/html-lang-sync'
-import { readSiteSettings } from '@/lib/site-config-source'
+import { readSiteSettings, readSiteSettingsWithStatus } from '@/lib/site-config-source'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -91,9 +92,12 @@ async function loadRootMetadataInputs(): Promise<{
   themeColor: string | undefined
 }> {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const settings = await readSiteSettings()
+  const { settings, degraded } = await readSiteSettingsWithStatus()
+  // 降级基线短命：根元数据（品牌名/分享图/favicon/主题色）派生自站点
+  // 设置，设置降级时本层无条件 30/60/600 会把基线品牌钉住 expire=600，
+  // 内层修短命也救不回来。成功守原 60s 契约。
+  cacheLife(homeCacheLife(degraded))
   return {
     siteName: normalizeBrandName(settings.basic.title),
     shareImage: settings.basic.ogImage,

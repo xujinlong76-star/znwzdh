@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from 'next/cache'
 import { getFileContentWithStatus } from '@/lib/github'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { normalizeSettings, SITE_CONTENT_PATH, type SiteSettings } from '@/lib/site-settings'
 
 /**
@@ -11,9 +12,13 @@ export async function readSiteSettings(): Promise<SiteSettings> {
   // 本身即 'use cache'：根布局与元数据链直接 await 本函数时，预渲染只
   // 认直接 await 的缓存函数（隔一层普通 async 包装会被判 runtime data）。
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return (await readSiteSettingsWithStatus()).settings
+  const { settings, degraded } = await readSiteSettingsWithStatus()
+  // 降级基线短命（与首页 homeCacheLife 同口径）：内层短命而外层无条件
+  // 30/60/600 时，默认设置仍被外层钉住 expire=600，中枢恢复后品牌/
+  // 公告/外链策略持续用基线值分钟级。成功守原 60s 契约。
+  cacheLife(homeCacheLife(degraded))
+  return settings
 }
 
 // Cache Components：品牌配置是全站壳的一部分，走 'use cache' 一档
@@ -28,8 +33,10 @@ export async function readSiteSettingsWithStatus(): Promise<{
   degraded: boolean
 }> {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const { data, degraded } = await getFileContentWithStatus(SITE_CONTENT_PATH)
+  // degraded=构建期基线（中枢不可达/空内容，github.ts FAILURE_TTL 仅 1s）：
+  // 短命 5/5/30，不把一次抖动放大成 600s 的全站默认设置；成功守 30/60/600。
+  cacheLife(homeCacheLife(degraded))
   return { settings: normalizeSettings(data), degraded }
 }

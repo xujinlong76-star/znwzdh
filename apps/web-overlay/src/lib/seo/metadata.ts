@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from 'next/cache'
-import { getFileContent } from '@/lib/github'
+import { getFileContentWithStatus } from '@/lib/github'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -54,14 +55,20 @@ export async function loadBrandName(): Promise<string> {
   // Cache Components：元数据链上的品牌读走 'use cache' 一档（60s + 标签），
   // 使 generateMetadata 可预渲染；后台改品牌经 revalidateTag 立即失效。
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
+  let brand = FALLBACK_BRAND
+  let degraded = true
   try {
-    const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
-    return normalizeBrandName(site?.basic?.title)
+    const { data: site, degraded: readDegraded } =
+      await getFileContentWithStatus<{ basic?: { title?: string } }>(SITE_PATH)
+    brand = normalizeBrandName(site?.basic?.title)
+    degraded = readDegraded
   } catch {
-    return FALLBACK_BRAND
+    // 抛错同样按降级处理：兜底品牌只短命缓存，不钉 600s。
   }
+  // 降级/失败短命 5/5/30（与首页 homeCacheLife 同口径），成功守 30/60/600。
+  cacheLife(homeCacheLife(degraded))
+  return brand
 }
 
 interface PageShareMetadata {

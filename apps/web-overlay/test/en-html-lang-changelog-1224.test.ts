@@ -88,11 +88,14 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     // #1720/#1718/#1700/#1735/#1736/#1738/#1740/#1741/#1751/#1754/#1737），
     // 其中 9 条原进行中条目原地改实、新增 5 条已上线，auth-alias 等
     // 未合并项仍进行中，计数改 34/0/34（R7 改写不删）。
-    expect(pending).toHaveLength(35)
-    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(1)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(34)
+    expect(pending).toHaveLength(37)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(2)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(35)
     // 2026-12-28 合流 main：A5 PR #1711 已合并 main 486dbf6e、未部署，条目改实已合并未部署，计数改 35/1/34（R7 改写不删）。
+    // 2026-12-28 W1284 三缺口订正：D1 :77 拆出 A5（保留进行中总数不变）；
+    // D2 新增 2026-12-28 PR #1727（已合并未部署 +1）；D3 新增 W1278 @ acfa6f4c（进行中 +1），计数改 37/2/35。
     
+  })
 })
 
 describe('changelog 诚实化守卫（2026-12-24 F1-F6）', () => {

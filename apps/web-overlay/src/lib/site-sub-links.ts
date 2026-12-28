@@ -300,6 +300,8 @@ export const SUB_LINK_SITE_TEMPLATES: Record<string, SiteSubLinkTemplate> = {
   'baidu.com': 'ecosystem',
   'taobao.com': 'ecommerce',
   'tmall.com': 'ecommerce',
+  // ChatGPT 10 条 <15 推不出生态型，人工登记（2026-12-29 子站第二批首站）
+  'chatgpt.com': 'ecosystem',
 }
 
 function siteTemplateByDomain(siteUrl?: string | null): SiteSubLinkTemplate | null {

@@ -5,6 +5,7 @@
 import type { SiteAction, SiteRelation, SiteLiveMetrics } from "./types.ts";
 import { GOOGLE_SUB_LINKS } from "./ecosystem-google.ts";
 import { BAIDU_SUB_LINKS, TAOBAO_SUB_LINKS, TMALL_SUB_LINKS } from "./ecosystem-batch1.ts";
+import { CHATGPT_SUB_LINKS } from "./ecosystem-batch2.ts";
 
 export interface EnhancedSiteData {
   actions?: SiteAction[];
@@ -34,6 +35,8 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
     ],
   },
   "chatgpt.com": {
+    // 子站第二批首站（2026-12-29，候选验活转录见 ecosystem-batch2.ts）；relations 不动
+    actions: CHATGPT_SUB_LINKS,
     relations: [
       { targetTitle: "Claude", targetUrl: "https://claude.ai", relationType: "alternative", isFreeOrOpenSource: false, note: "长文本与代码见长的对话助手" },
       { targetTitle: "DeepSeek", targetUrl: "https://chat.deepseek.com", relationType: "alternative", isFreeOrOpenSource: true, note: "开源权重、网页端免费" },

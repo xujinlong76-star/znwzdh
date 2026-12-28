@@ -192,8 +192,11 @@ export function rowToSite(row: DbRow): Site {
       // 前端健康徽标 dead 档（连续失败>=2）依赖此字段，此前从未下发恒不可达
       consecutiveFailures: Number(row.consecutive_failures ?? 0),
     },
-    actions: Array.isArray(metaParsed.actions) ? (metaParsed.actions as Site["actions"]) : enhanced.actions,
-    relations: Array.isArray(metaParsed.relations) ? (metaParsed.relations as Site["relations"]) : enhanced.relations,
+    // 空数组不算运营配置：metadata.actions=[] 时策展兜底必须触发，否则
+    // 生态子站（谷歌/百度/ChatGPT 等）被空数组永久遮蔽（2026-12-29 详情页子站根因）。
+    // 非空数组仍以库内为准；如需人工清空，须另约显式 null 语义，不得用 []。
+    actions: Array.isArray(metaParsed.actions) && metaParsed.actions.length > 0 ? (metaParsed.actions as Site["actions"]) : enhanced.actions,
+    relations: Array.isArray(metaParsed.relations) && metaParsed.relations.length > 0 ? (metaParsed.relations as Site["relations"]) : enhanced.relations,
     liveMetrics: metaParsed.liveMetrics ?? enhanced.liveMetrics,
 // workspaces：metadata 优先，缺失时用 URL 增强数据兜底；
 // 旧兜底签名 [dev,efficiency] 是污染不是标注，读侧直接丢弃，

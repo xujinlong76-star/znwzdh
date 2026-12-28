@@ -456,3 +456,24 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
     expect(component).not.toContain('aggregateRating')
   })
 })
+
+describe('子站第二批首站（2026-12-29：ChatGPT 验活子站 + 人工域名模板）', () => {
+  it('chatgpt.com 首页命中 10 条，分组在 ecosystem 词表内，仿冒域/子域不命中', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const actions = getEnhancedSiteData('https://chatgpt.com').actions ?? []
+    expect(actions.length).toBe(10)
+    for (const a of actions) {
+      expect(a.urlTemplate, a.id).not.toContain('{q}')
+      expect(SUB_LINK_GROUP_VOCAB.ecosystem, a.id).toContain(a.group)
+      expect(a.group, a.id).not.toBe('更多')
+      expect(a.description, a.id).toBeTruthy()
+      // 无真实 popularity 分，不编造
+      expect(a.popularity, a.id).toBeUndefined()
+    }
+    // 策划序即 Top12 口径：首条为最高频 GPT 商店
+    expect(actions[0].id).toBe('chatgpt-com-gpts')
+    expect(resolveSubLinkTemplate({ siteUrl: 'https://chatgpt.com', links: actions })).toBe('ecosystem')
+    expect(getEnhancedSiteData('https://chatgpt.com.evil.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://platform.openai.com/').actions).toBeUndefined()
+  })
+})

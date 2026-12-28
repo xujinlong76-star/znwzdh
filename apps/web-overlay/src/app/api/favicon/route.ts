@@ -21,7 +21,14 @@ export async function GET(req: NextRequest) {
     if (!SAFE_FAVICON_TYPE_REGEX.test(rawType)) {
       return NextResponse.json({ error: '上游图标类型不受支持' }, { status: 502 })
     }
-    const { bytes } = await readBodyLimited(response, MAX_FAVICON_BYTES)
+    const { bytes, truncated } = await readBodyLimited(response, MAX_FAVICON_BYTES)
+    // 截断/空体是残缺图标，不得以 public max-age=86400 钉死一天。
+    if (truncated || bytes.length === 0) {
+      return NextResponse.json(
+        { error: '上游图标不完整' },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         'Content-Type': rawType,

@@ -18,7 +18,14 @@ export async function GET(req: NextRequest) {
   try {
     const { response } = await guardedFetch(faviconUrl, { timeoutMs: 8000, maxBytes: MAX_FAVICON_BYTES })
     if (!response.ok) return NextResponse.json({ error: '无法访问该网站或未找到 Favicon' }, { status: response.status })
-    const { bytes } = await readBodyLimited(response, MAX_FAVICON_BYTES)
+    const { bytes, truncated } = await readBodyLimited(response, MAX_FAVICON_BYTES)
+    // 截断/空体是残缺图标，不得以 public max-age=86400 钉死一天。
+    if (truncated || bytes.length === 0) {
+      return NextResponse.json(
+        { error: '上游图标不完整' },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
     // 不放行 svg+xml：与 media-proxy 同口径，避免同源代理成为脚本型图片投递面
     const rawType = (response.headers.get('content-type') || 'image/png').split(';')[0].trim().toLowerCase()
     if (!/^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon|avif)$/.test(rawType)) {

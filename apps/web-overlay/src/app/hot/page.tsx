@@ -142,7 +142,6 @@ async function loadHotRanks() {
 
 async function loadCategoryNames() {
   'use cache'
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   cacheTag(HUB_CACHE_TAG)
   // 2026-11-21：取分类表用于卡片标签清洗——/hot 的站点卡此前直接渲染
   // site.tags 原始值，于是 # ai-编程 / # 对话ai / # ai赋能 这类分类 slug
@@ -150,6 +149,14 @@ async function loadCategoryNames() {
   const categoriesRes = await hubGetWithRetry<
     Array<{ title?: string; name?: string; subcategories?: Array<{ title?: string; name?: string }> }>
   >('/api/categories', 0)
+  // 取数失败/空表是降级产物：无条件 3600s 长缓存会让标签清洗在中枢
+  // 恢复后仍退化约 1 小时（同文件榜单段已抛错防缓存，此段漏同款处置）。
+  // 失败短命 homeCacheLife(true)=5/5/30，成功保持 300/3600/86400。
+  cacheLife(
+    categoriesRes?.length
+      ? { stale: 300, revalidate: 3600, expire: 86400 }
+      : homeCacheLife(true),
+  )
   return categoriesRes
 }
 

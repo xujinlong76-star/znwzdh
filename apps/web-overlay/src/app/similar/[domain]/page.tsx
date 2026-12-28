@@ -14,6 +14,7 @@ import { JsonLd } from '@/components/json-ld'
 import { SimilarHubClient } from '@/components/similar-hub-client'
 import { projectSimilarReport } from '@/lib/similar-report-card'
 import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
@@ -33,9 +34,16 @@ export async function generateStaticParams() {
 /** generateMetadata 与页面共用；原 revalidate=3600 的页面级 ISR 语义由 cacheLife 承担 */
 async function loadSimilarReport(domain: string, limit: number) {
   'use cache'
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   cacheTag(HUB_CACHE_TAG)
-  return lookupSimilarSitesServer(domain, { limit })
+  const report = await lookupSimilarSitesServer(domain, { limit })
+  // 空报告（无 target / 零命中）多为中枢抖动时本地快照为空的降级产物：
+  // 合法零命中已由 proxy gateSimilar 以 60s 判定缓存在页面外拦截，
+  // 走到这里的空报告若按 3600s 长缓存，中枢恢复后该域名平替页仍持续
+  // notFound 约 1 小时。降级结果短命（homeCacheLife 失败档 5/5/30，
+  // 与首页/枢纽页同口径），有效报告保持 300/3600/86400 不变。
+  const valid = Boolean(report?.target) && (report?.items.length ?? 0) > 0
+  cacheLife(valid ? { stale: 300, revalidate: 3600, expire: 86400 } : homeCacheLife(true))
+  return report
 }
 
 // 解码域名路由参数：解码失败用原值，截断到 120 字符。

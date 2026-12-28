@@ -34,3 +34,26 @@ describe('/brief 站内搜链接 nofollow 守卫', () => {
     expect(hotRow).toMatch(/rel="(nofollow )?noopener noreferrer"/)
   })
 })
+
+describe('/brief/[date] 与 /cn-direct 站内搜链接 nofollow 守卫（fixall 2026-12-28 13:17）', () => {
+  it('/brief/[date] 站内搜 Link 带 rel="nofollow"，href/aria-label 不变', () => {
+    const page = read('src/app/brief/[date]/page.tsx')
+    const i = page.indexOf('href={`/search?q=${encodeURIComponent(pick.title)}`}')
+    expect(i).toBeGreaterThan(-1)
+    const block = page.slice(page.lastIndexOf('<Link', i), page.indexOf('</Link>', i))
+    expect(block).toContain('rel="nofollow"')
+    expect(block).toContain('aria-label={`站内搜「${pick.title}」`}')
+    expect(block).toContain('<span>站内搜</span>')
+  })
+
+  it('/cn-direct 站内查看 Link 带 rel="nofollow"，href/文字不变，/compare 链接不误伤', () => {
+    const page = read('src/app/cn-direct/page.tsx')
+    const i = page.indexOf('href={`/search?q=${encodeURIComponent(entry.name)}`}')
+    expect(i).toBeGreaterThan(-1)
+    const block = page.slice(page.lastIndexOf('<Link', i), page.indexOf('</Link>', i))
+    expect(block).toContain('rel="nofollow"')
+    expect(block).toContain('站内查看 {entry.name}')
+    const compare = page.slice(page.indexOf('href="/compare"'), page.indexOf('</Link>', page.indexOf('href="/compare"')))
+    expect(compare).not.toContain('nofollow')
+  })
+})

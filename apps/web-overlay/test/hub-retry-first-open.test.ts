@@ -10,7 +10,9 @@
  * 修复口径：
  *  - hubGetWithRetry：失败自动重试一次，首开抖动不再直接降级；
  *  - 'use cache' 加载器对失败结果抛错（Next 不缓存抛错的缓存函数），
- *    外层再做一次不缓存的直取——失败永不进缓存窗口；
+ *    失败永不进缓存窗口；外层 30s 失败熔断（2026-12-29 方案 A，
+ *    取代旧「外层再直取两枪」——双层重试使 hub 故障时每 loader
+ *    最坏 40.5s 且每请求重走，熔断窗内直接降级、到期探活）；
  *  - /hot 榜单段在核心榜（trending）仍失败时抛错，不把降级榜缓存下来。
  */
 import { readFileSync } from 'node:fs'
@@ -76,12 +78,19 @@ describe('失败不进 use cache（源码守卫）', () => {
     expect(page).toMatch(/if \(!ranks\.trendingRes\) throw/)
   })
 
-  it('/brief 取数：缓存版失败抛错，外层不缓存直取重试', () => {
+  it('/brief 取数：缓存版失败抛错，外层熔断不再直取重试（方案 A）', () => {
     const brief = read('src/lib/server/brief.ts')
     expect(brief).toContain('hubGetWithRetry')
     expect(brief).toMatch(/if \(!result\) throw/)
-    // 外层 catch 后走不缓存直取，而不是把 null 当缓存值返回
     expect(brief).toContain('loadBriefTodayCached')
-    expect(brief).toMatch(/catch \{[\s\S]*?hubGetWithRetry/)
+    // 2026-12-29 方案 A 按新行为改写：旧断言守护的「外层 catch 直取
+    // 两枪」正是 40.5s/loader 放大器本身。现口径 hubGetWithRetry< 只
+    // 剩内层三处（注释里的字样不带 <，计数避开注释），catch 直取
+    // 不存在，三 wrapper 全走熔断三 key。
+    expect(brief.match(/hubGetWithRetry</g)).toHaveLength(3)
+    expect(brief).not.toMatch(/catch \{[\s\S]*?hubGetWithRetry/)
+    expect(brief).toContain("circuit.run('brief-today'")
+    expect(brief).toContain("circuit.run('hotlist'")
+    expect(brief).toContain('circuit.run(`brief-history:${clamped}`')
   })
 })

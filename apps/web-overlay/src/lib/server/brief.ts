@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from 'next/cache'
+import { createBriefCircuit } from './brief-circuit'
 import { hubGet, hubGetProbe, hubGetWithRetry, type HubProbe } from './hub'
 import { HUB_CACHE_TAG } from './hub-cache'
 import { formatShanghaiClock } from '../relative-time'
@@ -178,9 +179,12 @@ export async function loadBriefByDate(date: string, revalidate = 300): Promise<H
  * 失败绝不进缓存（58q8 ④）：旧口径把 hubGet 的 null 当正常返回值缓存
  * 到刷新窗口——中枢一次抖动/冷启动超时，/brief 就持续显示「简报服务
  * 未启动」直到窗口过期。现口径：缓存函数内取数失败抛错（Next 不缓存
- * 抛错的 'use cache' 结果），外层 catch 后做一次不缓存的直取重试
- * （hubGetWithRetry 再吸收一枪瞬时抖动）；仍失败才返回 null 给页面
- * 降级壳，但下一次请求会重新直取，不再被失败缓存钉住。
+ * 抛错的 'use cache' 结果），外层走 30s 失败熔断（brief-circuit，
+ * 2026-12-29 方案 A）：失败返回 null 给页面降级壳，窗内请求直接
+ * null 不再打中枢，窗过期自动探活、不被失败缓存钉住。取代旧「外层
+ * catch 再直取两枪」双层重试——hub 故障时每 loader 最坏 40.5s 且
+ * 每请求重走；四枪→两枪（瞬时抖动吸收减半）换最坏耗时减半+熔断，
+ * 恢复延迟 ≤30s 为有意取舍。
  *
  * 调用方约束：抛错的 'use cache' 若在构建期预渲染被填充，会让整个
  * next build 失败（构建期无中枢，取数必失败）。故 /brief 的数据段与
@@ -188,6 +192,9 @@ export async function loadBriefByDate(date: string, revalidate = 300): Promise<H
  * 运行时填充（PR #615 E2E 构建失败修复）。
  */
 const BRIEF_CACHE_LIFE = { stale: 60, revalidate: 300, expire: 3600 } as const
+
+/** 三 cached loader 共用熔断单例（per-process，见 brief-circuit）。 */
+const circuit = createBriefCircuit()
 
 async function loadBriefTodayCachedInner(): Promise<HubBrief> {
   'use cache'
@@ -199,11 +206,7 @@ async function loadBriefTodayCachedInner(): Promise<HubBrief> {
 }
 
 export async function loadBriefTodayCached(): Promise<HubBrief | null> {
-  try {
-    return await loadBriefTodayCachedInner()
-  } catch {
-    return hubGetWithRetry<HubBrief>('/api/brief/today', 0)
-  }
+  return circuit.run('brief-today', () => loadBriefTodayCachedInner())
 }
 
 async function loadHotlistCachedInner(): Promise<HubHotlist> {
@@ -216,11 +219,7 @@ async function loadHotlistCachedInner(): Promise<HubHotlist> {
 }
 
 export async function loadHotlistCached(): Promise<HubHotlist | null> {
-  try {
-    return await loadHotlistCachedInner()
-  } catch {
-    return hubGetWithRetry<HubHotlist>('/api/hotlist', 0)
-  }
+  return circuit.run('hotlist', () => loadHotlistCachedInner())
 }
 
 async function loadBriefHistoryCachedInner(limit: number): Promise<HubBriefHistory> {
@@ -239,11 +238,7 @@ export async function loadBriefHistoryCached(
     Math.max(Math.trunc(Number.isFinite(limit) ? limit : BRIEF_HISTORY_DEFAULT_LIMIT), 1),
     BRIEF_HISTORY_MAX_LIMIT,
   )
-  try {
-    return await loadBriefHistoryCachedInner(clamped)
-  } catch {
-    return hubGetWithRetry<HubBriefHistory>(`/api/brief/history?limit=${clamped}`, 0)
-  }
+  return circuit.run(`brief-history:${clamped}`, () => loadBriefHistoryCachedInner(clamped))
 }
 
 /** 毫秒戳 → 上海时间 HH:mm（展示「更新于 / 生成于」；固定 Asia/Shanghai

@@ -219,6 +219,22 @@ describe('简报页 metadata 收录口径与正文同源（战略轮次42，#844
     expect(meta).toContain('当前共 ${hotlistItems} 条')
   })
 
+  it('metadata 双 loader 并行启动、按需 await（方案 A，不裸 Promise.all）', () => {
+    // brief 与 hotlist 同时起跑；新鲜简报分支不等 hotlist（裸
+    // Promise.all 会让新鲜路径白等 hotlist 故障重试），故先启动、
+    // 只在需要时 await hotlistPromise。
+    const briefStart = meta.indexOf('const briefPromise = loadBriefTodayCached()')
+    const hotlistStart = meta.indexOf('const hotlistPromise = loadHotlistCached()')
+    const briefAwait = meta.indexOf('await briefPromise')
+    expect(briefStart).toBeGreaterThanOrEqual(0)
+    expect(hotlistStart).toBeGreaterThanOrEqual(0)
+    expect(briefAwait).toBeGreaterThan(briefStart)
+    expect(briefAwait).toBeGreaterThan(hotlistStart)
+    expect(meta).toContain('const hotlist = await hotlistPromise')
+    expect(meta).not.toContain('const brief = await loadBriefTodayCached()')
+    expect(meta).not.toContain('const hotlist = await loadHotlistCached()')
+  })
+
   it('只剩过期存档或降级壳时 noindex，存档标题带日期不冒充今天', () => {
     expect(meta).toContain('robots: { index: false, follow: true }')
     expect(meta).toContain('存档）`')

@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: '部署验收加公网回读：robots 须含 GPTBot 组与 Crawl-delay、/search 须 200，防静态文件遮蔽与限流测绿假象；搜索页注释与 robots 口径对齐', status: '进行中', evidence: '分支 fix/search-robots-comment-1229 · 基于 main fb588b6e · 未合并未部署，宝塔侧静态 robots.txt 移除与 /search 限流定位待服务器处置', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

@@ -88,6 +88,25 @@ describe("seo-postdeploy-check 纯判定", () => {
     expect(botOnly.disallowsAll).toBe(false);
   });
 
+  it("robots 公网回读：GPTBot 组 + Crawl-delay 真落地才过，静态旧文件揭穿", () => {
+    // 代码 robots.ts 的公网形态：训练爬虫组带 Crawl-delay
+    const live = parseRobots(
+      `User-Agent: *\nAllow: /\nDisallow: /search\n\nUser-Agent: GPTBot\nUser-Agent: ClaudeBot\nAllow: /\nDisallow: /search\nCrawl-delay: 10\n\nSitemap: ${ORIGIN}/sitemap.xml\n`,
+    );
+    expect(live.hasGptBot).toBe(true);
+    expect(live.gptBotCrawlDelay).toBe(10);
+    // 2026-12-13 静态遮蔽文件形态：只有 * 组，无 GPTBot
+    const shadow = parseRobots(
+      `User-Agent: *\nDisallow: /admin\nDisallow: /search\n\nSitemap: ${ORIGIN}/sitemap.xml\nSitemap: ${ORIGIN}/videos/sitemap.xml\n`,
+    );
+    expect(shadow.hasGptBot).toBe(false);
+    expect(shadow.gptBotCrawlDelay).toBeNull();
+    // Crawl-delay 在别的组不算 GPTBot 限速落地
+    const wrongGroup = parseRobots("User-Agent: GPTBot\nAllow: /\n\nUser-Agent: SomeBot\nCrawl-delay: 5\n");
+    expect(wrongGroup.hasGptBot).toBe(true);
+    expect(wrongGroup.gptBotCrawlDelay).toBeNull();
+  });
+
   it("sitemap 分析：同 host 通过，异 host/重复/不可收录路径/空表都报问题", () => {
     const good = `<urlset><url><loc>${ORIGIN}/</loc></url><url><loc>${ORIGIN}/scenes</loc></url></urlset>`;
     expect(analyzeSitemap(good, ORIGIN)).toMatchObject({ count: 2, problems: [] });

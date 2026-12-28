@@ -174,15 +174,21 @@ export function hasNoindex(value) {
 }
 
 /**
- * 解析 robots.txt：Sitemap 声明列表 + `*` 组是否全站 Disallow。
+ * 解析 robots.txt：Sitemap 声明列表 + `*` 组是否全站 Disallow +
+ * GPTBot 组与 Crawl-delay 是否真到公网（防服务器静态 robots.txt
+ * 遮蔽代码规则：守卫只测代码、测不到遮蔽，2026-12-28 审计实锤）。
  * 只认 `*` 组的全站封禁；具体 UA 组的 Disallow 不误报到全站。
  * @param text robots.txt 全文
- * @returns { sitemaps, disallowsAll }
+ * @returns { sitemaps, disallowsAll, hasGptBot, gptBotCrawlDelay }
  */
 export function parseRobots(text) {
   const sitemaps = [];
-  let inStarGroup = false;
   let disallowsAll = false;
+  let hasGptBot = false;
+  let gptBotCrawlDelay = null;
+  // 当前 UA 组：连续 User-agent 行同组，规则行之后再出现 UA 行即新组。
+  let groupAgents = [];
+  let groupHasRule = false;
   for (const rawLine of String(text ?? "").split(/\r?\n/)) {
     const line = rawLine.replace(/#.*$/, "").trim();
     if (!line) continue;
@@ -191,10 +197,23 @@ export function parseRobots(text) {
     const field = line.slice(0, sep).trim().toLowerCase();
     const value = line.slice(sep + 1).trim();
     if (field === "sitemap") sitemaps.push(value);
-    else if (field === "user-agent") inStarGroup = value === "*";
-    else if (field === "disallow" && inStarGroup && value === "/") disallowsAll = true;
+    else if (field === "user-agent") {
+      if (groupHasRule) {
+        groupAgents = [];
+        groupHasRule = false;
+      }
+      groupAgents.push(value.toLowerCase());
+      if (value.toLowerCase() === "gptbot") hasGptBot = true;
+    } else {
+      groupHasRule = true;
+      if (field === "disallow" && groupAgents.includes("*") && value === "/") disallowsAll = true;
+      if (field === "crawl-delay" && groupAgents.includes("gptbot")) {
+        const delay = Number(value);
+        gptBotCrawlDelay = Number.isFinite(delay) ? delay : null;
+      }
+    }
   }
-  return { sitemaps, disallowsAll };
+  return { sitemaps, disallowsAll, hasGptBot, gptBotCrawlDelay };
 }
 
 /**

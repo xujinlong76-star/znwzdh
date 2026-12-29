@@ -6,12 +6,14 @@ import {
   MAX_ITEM_LIST,
   absUrl,
   breadcrumbLd,
+  categoryItemListLd,
   itemListLd,
   jsonLdScript,
   organizationLd,
   profilePageLd,
   siteDetailWebPageLd,
   softwareApplicationLd,
+  subLinksItemListLd,
   webSiteLd,
 } from '../src/lib/seo/json-ld'
 
@@ -354,5 +356,57 @@ describe('siteDetailWebPageLd', () => {
     expect(ld.name).toBe('站点详情')
     expect((ld.about as Record<string, unknown>).url).toBeUndefined()
     expect((ld.description as string).length).toBe(300)
+  })
+})
+
+describe('ItemList 去重（截断前，保留首现）', () => {
+  it('itemListLd 同 slug 异 id / 同 id 重复只列一次，同 title 异 id 不合并', () => {
+    const ld = itemListLd(ORIGIN, [
+      { id: '1', slug: 'cursor', title: 'Cursor' },
+      { id: '2', slug: 'cursor', title: 'Cursor 副本' },
+      { id: '1', title: '同 id 重复' },
+      { id: '3', title: 'Cursor' },
+    ]) as { itemListElement: Array<Record<string, unknown>>; numberOfItems: number }
+    expect(ld.numberOfItems).toBe(3)
+    expect(ld.itemListElement.map((e) => e.position)).toEqual([1, 2, 3])
+    expect(ld.itemListElement.map((e) => e.url)).toEqual([
+      `${ORIGIN}/site/cursor`,
+      `${ORIGIN}/site/1`,
+      `${ORIGIN}/site/3`,
+    ])
+    expect(ld.itemListElement[0].name).toBe('Cursor')
+  })
+
+  it('itemListLd 重复项不挤占 MAX_ITEM_LIST 名额', () => {
+    const dup = Array.from({ length: MAX_ITEM_LIST }, () => ({ id: 'dup', title: '重复' }))
+    const rest = Array.from({ length: MAX_ITEM_LIST }, (_, i) => ({ id: `s${i}`, title: `t${i}` }))
+    const ld = itemListLd(ORIGIN, [...dup, ...rest]) as {
+      itemListElement: Array<Record<string, unknown>>
+      numberOfItems: number
+    }
+    expect(ld.numberOfItems).toBe(MAX_ITEM_LIST)
+    expect(new Set(ld.itemListElement.map((e) => e.url)).size).toBe(MAX_ITEM_LIST)
+  })
+
+  it('categoryItemListLd 同 slug 只列一次，position 连续', () => {
+    const ld = categoryItemListLd(ORIGIN, [
+      { slug: 'ai-chat', title: 'AI 对话' },
+      { slug: 'ai-chat', title: 'AI 对话副本' },
+      { slug: 'ai-image', title: 'AI 绘图' },
+    ]) as { itemListElement: Array<Record<string, unknown>>; numberOfItems: number }
+    expect(ld.numberOfItems).toBe(2)
+    expect(ld.itemListElement.map((e) => e.position)).toEqual([1, 2])
+    expect(ld.itemListElement[0].name).toBe('AI 对话')
+  })
+
+  it('subLinksItemListLd 同 url 只列一次（trim 后精确匹配）', () => {
+    const ld = subLinksItemListLd('子站', [
+      { label: '官网', urlTemplate: 'https://example.com/' },
+      { label: '官网副本', urlTemplate: ' https://example.com/ ' },
+      { label: '文档', urlTemplate: 'https://example.com/docs' },
+    ]) as { itemListElement: Array<Record<string, unknown>>; numberOfItems: number }
+    expect(ld.numberOfItems).toBe(2)
+    expect(ld.itemListElement.map((e) => e.position)).toEqual([1, 2])
+    expect(ld.itemListElement[0].name).toBe('官网')
   })
 })

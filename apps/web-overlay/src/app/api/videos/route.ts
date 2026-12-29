@@ -396,7 +396,11 @@ export async function POST(request: Request) {
             return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
         }
 
-        const data = await request.json()
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+        }
+        const data = parsed as NavigationData & { item?: unknown; category?: unknown }
 
         // 整包保存也走版本校验：管理端「保存全部」与后台采集并发时，
         // 谁后写谁赢会静默丢掉对方的改动；带 ifVersion 后冲突可见（409）。
@@ -483,7 +487,11 @@ export async function PUT(request: Request) {
             return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
         }
 
-        const payload = await request.json()
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+        }
+        const payload = parsed
         /**
          * 缩水保护的二阶段确认参数**必须从文档里剥出来**：这两个字段是给守卫看的，
          * 留在 `next` 里会被原样写进 videos.json，污染正本且下次读取多两个野字段。

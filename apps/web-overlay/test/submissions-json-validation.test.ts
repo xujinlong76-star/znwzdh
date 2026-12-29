@@ -11,7 +11,11 @@
  *
  * 22:17 搭车扩展：admin 门后 navigation 家族 5 文件 8 处同型裸 json
  * （navigation、reorder、[id]、[id]/items、[id]/categories）一并守卫，
- * 错误形状同为 {error}。videos 家族未逐文件核，留下一批。
+ * 错误形状同为 {error}。
+ *
+ * 23:17 搭车扩展：admin 门后 videos 家族 5 文件 8 处 + website-metadata
+ * 1 处同型裸 json 一并守卫（数组体此前可把下标键污染写进 videos.json）；
+ * B 组默认触发四处空 body 兼容口径未定，不在本批。错误形状同为 {error}。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -72,6 +76,29 @@ describe.each([
   'src/app/api/navigation/[id]/items/route.ts',
   'src/app/api/navigation/[id]/categories/route.ts',
 ])('导航请求体校验：%s', (rel) => {
+  const src = overlaySource(rel)
+
+  it('request.json() 必须带 catch 兜底，不裸抛进 500', () => {
+    expect(src).toContain('await request.json().catch(() => null)')
+    expect(src).not.toMatch(/await request\.json\(\)(?!\.catch)/)
+  })
+
+  it('非 JSON 对象（null/数组/标量）回 400 明确错误', () => {
+    expect(src).toContain("typeof parsed !== 'object'")
+    expect(src).toContain('Array.isArray(parsed)')
+    expect(src).toContain("error: '请求体必须是 JSON 对象'")
+    expect(src).toContain('{ status: 400 }')
+  })
+})
+
+describe.each([
+  'src/app/api/videos/route.ts',
+  'src/app/api/videos/[id]/route.ts',
+  'src/app/api/videos/[id]/items/route.ts',
+  'src/app/api/videos/history/route.ts',
+  'src/app/api/videos/resolve/route.ts',
+  'src/app/api/website-metadata/route.ts',
+])('视频/元数据请求体校验：%s', (rel) => {
   const src = overlaySource(rel)
 
   it('request.json() 必须带 catch 兜底，不裸抛进 500', () => {

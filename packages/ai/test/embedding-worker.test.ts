@@ -43,7 +43,14 @@ describe("Worker Embedding 线程隔离与降级机制", () => {
     });
 
     expect(service.ready()).toBe(false);
-    expect(service.stats?.()).toEqual({ size: 0, hits: 0, misses: 0 });
+    // stats 含服务层熔断状态（2026-12-29 A3/A4/A8，health 如实上报）
+    expect(service.stats?.()).toEqual({
+      size: 0,
+      hits: 0,
+      misses: 0,
+      breakerState: "closed",
+      consecutiveFailures: 0,
+    });
 
     // close 应安全幂等执行
     await expect(service.close?.()).resolves.toBeUndefined();

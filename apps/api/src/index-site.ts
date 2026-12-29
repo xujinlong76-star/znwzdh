@@ -10,21 +10,12 @@ import { hashSiteId } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 
 /**
- * 向量化失败熔断（2026-12-28 生产慢研究）：embedding 模型永久不可用
- * （如 sharp linux-x64 缺失）时，每次批量索引都重走编码失败路径、
- * 并往 capabilities.notes 无界 push 同一条长错误（生产 health 实测
- * notes 堆 3 条、embedding misses 15570、size 0），在 2 核 2GiB
- * 小机上白占中枢 CPU 并放大 health 响应。首次失败后冷却期内直接
- * 跳过向量化（站点仍可被 FTS 检索，旧向量不删），note 只记一条；
- * 冷却到期自动重试一次，成功即复位。
+ * 向量化失败处理：熔断本体已于 2026-12-29 收敛到 embedding 服务层
+ * 统一处理（连续失败达阈值后快速抛 EmbeddingUnavailableError，所有
+ * 调用点自动受益），本调用点不再复制一份本地熔断状态（双状态易漂移，
+ * index-plugin 已证明复制会漂移）；这里只保留 note 去重——同型失败
+ * 只记一条，不让 health notes 无界堆积。站点仍可被 FTS 检索，旧向量不删。
  */
-const INDEX_BREAKER_COOLDOWN_MS = 10 * 60_000;
-let indexBreakerUntil = 0;
-
-/** 测试专用：复位熔断状态。 */
-export function resetIndexSiteBreakerForTest(): void {
-  indexBreakerUntil = 0;
-}
 
 export interface IndexSiteItem {
   id: string;
@@ -61,7 +52,6 @@ export async function indexSitesBatch(
   sites: IndexSiteItem[],
 ): Promise<void> {
   if (!ctx.embedding || sites.length === 0) return;
-  if (Date.now() < indexBreakerUntil) return;
   try {
     const texts = sites.map((s) =>
       siteEmbeddingText({ title: s.title, description: s.description, url: s.url })
@@ -95,9 +85,7 @@ export async function indexSitesBatch(
       });
       await ctx.repo.saveEmbeddingsBatch(persistable);
     }
-    indexBreakerUntil = 0;
   } catch (err) {
-    indexBreakerUntil = Date.now() + INDEX_BREAKER_COOLDOWN_MS;
     const note =
       "批量向量化失败：" + (err instanceof Error ? err.message : String(err));
     if (!ctx.capabilities.notes.includes(note)) {

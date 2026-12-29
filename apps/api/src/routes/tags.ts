@@ -57,7 +57,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
    */
   app.get("/api/tags/resolve", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, string>;
-    const query = q.q?.trim();
+    const query = typeof q.q === "string" ? q.q.trim() : undefined; // 重复参数 ?q=a&q=b 时 q.q 为数组，按未传处理回 400 而非 500
     if (!query) return badRequest(reply, "缺少查询参数 q");
     const resolved = await ctx.repo.resolveTag(query);
     if (!resolved) return notFound(reply, `未找到与 "${query}" 匹配的规范标签`);

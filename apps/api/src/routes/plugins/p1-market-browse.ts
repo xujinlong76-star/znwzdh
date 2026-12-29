@@ -237,8 +237,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (req, _reply) => {
       const q = req.query as Record<string, string | undefined>;
       return await searchPluginsSemantic(ctx, {
-        q: q.q?.trim() ?? "",
-        kind: q.kind?.trim() || undefined,
+        q: typeof q.q === "string" ? q.q.trim() : "", // 重复参数为数组，按未传处理
+        kind: (typeof q.kind === "string" ? q.kind.trim() : "") || undefined,
         limit: q.limit ? parseInt(q.limit, 10) || undefined : undefined,
       });
     }
@@ -252,10 +252,10 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "read" } },
     async (req) => {
       const q = req.query as Record<string, string | undefined>;
-      const status = q.status?.trim();
-      const kind = q.kind?.trim();
-      const search = q.q?.trim();
-      const sort = q.sort?.trim() || "new";
+      const status = typeof q.status === "string" ? q.status.trim() : undefined;
+      const kind = typeof q.kind === "string" ? q.kind.trim() : undefined;
+      const search = typeof q.q === "string" ? q.q.trim() : undefined;
+      const sort = (typeof q.sort === "string" ? q.sort.trim() : "") || "new";
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
       const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       const featured = q.featured === "true" ? true : q.featured === "false" ? false : undefined;

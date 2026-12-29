@@ -92,3 +92,26 @@ describe("/api/tags limit 修复", () => {
     expect(limited.json()).toHaveLength(2);
   });
 });
+
+describe("重复 query 参数不 500（?q=a&q=b 时 Fastify 解析为数组）", () => {
+  it("GET /api/tags/resolve?q=a&q=b 按未传处理回 400", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/tags/resolve?q=a&q=b" });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("GET /api/facets?tag=a&tag=b 按未传处理回 200", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/facets?tag=a&tag=b&categoryId=x&categoryId=y" });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("GET /api/plugins/search?q=a&q=b 按未传处理不 500", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/plugins/search?q=a&q=b&kind=x&kind=y" });
+    expect(res.statusCode).not.toBe(500);
+  });
+
+  it("GET /api/plugins/:slug/badge.svg?metric=a&metric=b 按未传处理回 SVG", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/plugins/nope/badge.svg?metric=a&metric=b&label=x&label=y" });
+    expect(res.statusCode).toBe(404);
+    expect(res.headers["content-type"]).toContain("image/svg+xml");
+  });
+});

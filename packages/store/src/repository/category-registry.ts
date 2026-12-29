@@ -17,6 +17,19 @@ export interface RegistrySeedCounters {
   patched: number;
 }
 
+/**
+ * 父级分叉（2026-12-29 可观测守卫）：注册表有父级、库内父级 slug 也在
+ * 注册表里但与注册表父级不一致。人工父级归人管、播种不自动搬，
+ * 但必须报出来——此前分叉不进任何日志/返回值，生产 12 新闻叶挂
+ * content-creation 致 sitemap news 子片只剩 general-search，
+ * 只能靠人工 curl 发现、三轮重复排查（docs/SITE-CATEGORY-TREE §5）。
+ */
+export interface CategoryParentFork {
+  slug: string;
+  registryParent: string;
+  dbParent: string;
+}
+
 /** 只补空、不覆盖：人工改过的标题归人管，registry 只填它负责且库里为空的那些字段 */
 type RegistryPatch = Partial<Pick<Category, "titleEn" | "icon" | "description" | "altLabels" | "sort" | "slug">>;
 
@@ -144,12 +157,13 @@ async function deleteStaleRoot(repo: Repository, id: string): Promise<boolean> {
 
 async function convergeRemovedRoots(
   repo: Repository,
-): Promise<{ moved: number; removedRoots: string[]; failed: string[] }> {
+): Promise<{ moved: number; removedRoots: string[]; failed: string[]; parentForks: CategoryParentFork[] }> {
   const all = await repo.listCategories();
   const byId = new Map(all.map((c) => [c.id, c]));
   let moved = 0;
   const removedRoots: string[] = [];
   const failed: string[] = [];
+  const parentForks: CategoryParentFork[] = [];
   for (const row of all) {
     if (row.source !== "registry") continue;
     const slug = (row.slug ?? "").trim().toLowerCase();
@@ -158,6 +172,10 @@ async function convergeRemovedRoots(
     if (entry?.parentSlug) {
       const parent = row.parentId ? byId.get(row.parentId) : undefined;
       const parentSlug = parent ? (parent.slug ?? "").trim().toLowerCase() : "";
+      // 父级在注册表内但不是注册表父级：人工分叉，只报告不自动搬
+      if (parentSlug && REGISTRY_BY_SLUG.has(parentSlug) && parentSlug !== entry.parentSlug) {
+        parentForks.push({ slug, registryParent: entry.parentSlug, dbParent: parentSlug });
+      }
       if (parentSlug && !REGISTRY_BY_SLUG.has(parentSlug) && row.parentId !== registryId(entry.parentSlug)) {
         try {
           await repo.moveCategory(row.id, registryId(entry.parentSlug));
@@ -178,13 +196,13 @@ async function convergeRemovedRoots(
       }
     }
   }
-  return { moved, removedRoots, failed };
+  return { moved, removedRoots, failed, parentForks };
 }
 
 /** 全量播种（幂等，可重复跑）；REGISTRY_BY_SLUG 的插入顺序就是「先根后叶」，父级天然先建 */
 export async function seedCategoryRegistry(
   repo: Repository,
-): Promise<{ total: number; created: number; patched: number; failed: string[]; moved: number; removedRoots: string[] }> {
+): Promise<{ total: number; created: number; patched: number; failed: string[]; moved: number; removedRoots: string[]; parentForks: CategoryParentFork[] }> {
   const counters: RegistrySeedCounters = { created: 0, patched: 0 };
   const failed: string[] = [];
   let total = 0;
@@ -200,5 +218,6 @@ export async function seedCategoryRegistry(
     failed: [...failed, ...convergence.failed],
     moved: convergence.moved,
     removedRoots: convergence.removedRoots,
+    parentForks: convergence.parentForks,
   };
 }

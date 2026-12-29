@@ -387,6 +387,12 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
   if (registry.moved > 0 || registry.removedRoots.length > 0) {
     console.info(`[seed] 权威树收敛：搬叶 ${registry.moved}、删陈根 [${registry.removedRoots.join("、")}]`);
   }
+  if (registry.parentForks.length > 0) {
+    console.warn(
+      `[seed] 分类父级分叉 ${registry.parentForks.length} 片（库内父级≠注册表父级，未自动搬）：` +
+        registry.parentForks.map((f) => `${f.slug}(库:${f.dbParent}≠注册表:${f.registryParent})`).join("、"),
+    );
+  }
 
   let categories = 0;
   for (const c of raw.categories) {

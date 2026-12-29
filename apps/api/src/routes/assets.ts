@@ -236,7 +236,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
     },
     async (req, reply) => {
       const query = (req.query || {}) as { url?: string; domain?: string; title?: string };
-      const rawTarget = (query.url || query.domain || "").trim();
+      // 重复参数（?url=a&url=b）时 Fastify 解析为数组，按未传处理回 400 而非 .trim() 抛错 500
+      const rawTarget = ((typeof query.url === "string" ? query.url : "") || (typeof query.domain === "string" ? query.domain : "")).trim();
 
       if (!rawTarget) {
         return reply.send(sendError(reply, 400, undefined, "必须提供 url 或 domain 参数"));
@@ -251,7 +252,7 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
 
       const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, "");
       const hostHash = createHash("md5").update(hostname).digest("hex").slice(0, 16);
-      const titleFallback = (query.title || hostname).trim();
+      const titleFallback = ((typeof query.title === "string" ? query.title : "") || hostname).trim();
       const monogram = titleFallback.replace(/^[\p{P}\p{S}\s]+/u, "")[0] || hostname[0] || "N";
 
       // 1. 检查客户端 If-None-Match 协商缓存

@@ -32,7 +32,8 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-29',
     entries: [
-      { title: 'sitemap 分页上限修复：活跃站超 11000 后详情页不再静默漏出 sitemap，站点去重防分类计数虚增误收录', status: '已合并未部署', evidence: 'PR #1806 · 4122575d · 已合并未部署（生产仍 56b8d3bd，部署并公网回读后改已上线）', scope: '内部' },
+      { title: '站点目录深分页保护：数据故障期不再把真实分页永久重定向回第 1 页', status: '已上线', evidence: 'PR #1805 · 9341d29d · 2026-12-28 合并 main fb588b6e · 已上线 2026-12-29 部署 run 52386404658 · health sha fb588b6e 公网回读' },
+      { title: 'sitemap 分页上限修复：活跃站超 11000 后详情页不再静默漏出 sitemap，站点去重防分类计数虚增误收录', status: '进行中', evidence: 'PR #1806 · 4122575d · 未合并未部署（生产 fb588b6e）；合并部署并公网回读后改已上线', scope: '内部' },
     ],
   },
   {

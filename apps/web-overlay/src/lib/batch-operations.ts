@@ -80,6 +80,11 @@ export function batchMoveSitesBetweenCustomCategories<T extends BatchCategoryHol
   categories: T[]
   movedCount: number
 } {
+  // 目标分类不存在时直接返回：否则条目会先从源分类移除、再无处注入而静默丢失
+  if (!categories.some((cat) => cat.id === targetCategoryId)) {
+    return { categories, movedCount: 0 }
+  }
+
   const targetIdSet = new Set(siteIds)
   const movedItems: BatchSiteItem[] = []
 
@@ -105,6 +110,7 @@ export function batchMoveSitesBetweenCustomCategories<T extends BatchCategoryHol
   }
 
   // 2. 注入目标分类 (防重)
+  let injectedCount = 0
   const finalCats = filteredCats.map((cat) => {
     if (cat.id !== targetCategoryId) return cat
     const existingIds = new Set(cat.items.map((i) => i.id))
@@ -114,8 +120,12 @@ export function batchMoveSitesBetweenCustomCategories<T extends BatchCategoryHol
     for (const item of movedItems) {
       if (!existingIds.has(item.id) && !existingHrefs.has(item.href)) {
         newToAdd.push(item)
+        // 同步回填：同一站点在多个源分类各有一份时，后续副本须被防重拦下
+        existingIds.add(item.id)
+        existingHrefs.add(item.href)
       }
     }
+    injectedCount = newToAdd.length
 
     return {
       ...cat,
@@ -125,7 +135,8 @@ export function batchMoveSitesBetweenCustomCategories<T extends BatchCategoryHol
 
   return {
     categories: finalCats as T[],
-    movedCount: movedItems.length,
+    // 按实际注入数计：被防重拦下的副本不算移动成功
+    movedCount: injectedCount,
   }
 }
 

@@ -32,7 +32,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-29',
     entries: [
-      { title: '核验透明页 /trust：收录、排序、付费隔离、核验与存活巡检规则独立成页，关于页只留摘要', status: '进行中', evidence: 'feat/trust-methodology-1229 · 未合并未部署' },
+      { title: '核验透明页 /trust：收录、排序、付费隔离、核验与存活巡检规则独立成页，关于页只留摘要', status: '进行中', evidence: 'feat/trust-methodology-1229 · 未合并未部署 · 2026-12-29 复核返修文案（平替入口（如有）/悬停可看巡检日期）' },
     ],
   },
   {

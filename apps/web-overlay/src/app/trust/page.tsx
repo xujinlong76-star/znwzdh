@@ -92,7 +92,7 @@ export default function TrustPage() {
           <h2 className="scroll-mt-20 pt-2 text-base font-bold text-foreground">存活巡检：单次失败不判死</h2>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
-              站点卡片与详情页的存活徽标来自巡检记录，并标注巡检日期；
+              站点卡片与详情页的存活徽标来自巡检记录，悬停可看巡检日期；
               没有巡检记录的站点不显示存活结论，不把「没查过」写成「正常」。
             </li>
             <li>
@@ -104,7 +104,7 @@ export default function TrustPage() {
               巡检被挡不等于站点已死。
             </li>
             <li>
-              已失效站点保留收录并明示失效，详情页保留存档信息与可用平替入口，
+              已失效站点保留收录并明示失效，详情页保留存档信息与平替入口（如有），
               而不是悄悄删掉让你无从核查。
             </li>
           </ul>

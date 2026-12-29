@@ -29,6 +29,12 @@ describe("核验透明页 /trust", () => {
     expect(html).toContain("单次巡检失败只记疑似");
     expect(html).toContain("疑似反爬");
     expect(html).toContain("没有巡检记录的站点不显示存活结论");
+    // 返修（2026-12-29 复核）：巡检日期在悬停 title 非徽标外显；平替「可用」
+    // 仅实测可用才可宣称（dead-link 纪律），无平替时不无条件承接。
+    expect(html).toContain("悬停可看巡检日期");
+    expect(html).toContain("平替入口（如有）");
+    expect(html).not.toContain("可用平替入口");
+    expect(html).not.toContain("并标注巡检日期");
     expect(html).toContain('href="/me/feedback"');
     expect(html).toContain('href="/changelog"');
   });

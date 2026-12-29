@@ -40,6 +40,7 @@ import BriefTriage from './brief-triage'
 import DailyFocus from '@/components/daily-focus'
 import { BriefTimeline } from './brief-timeline'
 import { projectBriefHistory } from '@/lib/brief-history-projection'
+import { dedupeHotPicks, type DedupedBriefHotPick } from '@/lib/brief-dedupe'
 import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
@@ -107,7 +108,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-function HotRow({ item }: { item: HubBriefHotPick }) {
+function HotRow({ item }: { item: HubBriefHotPick & { sourceCount?: number } }) {
   const hot = formatHotValue(item.hotValue)
   const hotLabel = localizeHotLabel(item.hotLabel)
   return (
@@ -126,6 +127,11 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
         className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1 py-1 hover:bg-accent transition-colors"
       >
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
+        {item.sourceCount && item.sourceCount > 1 ? (
+          <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+            {item.sourceCount}源上榜
+          </span>
+        ) : null}
         {hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{hotLabel}</span> : null}
         {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
       </a>
@@ -326,6 +332,7 @@ async function BriefBody() {
   }
 
   const briefFresh = isBriefFresh(brief.date)
+  const dedupedHotPicks: DedupedBriefHotPick[] = dedupeHotPicks(brief.hotPicks)
   return (
     <>
       {!briefFresh ? (
@@ -348,17 +355,17 @@ async function BriefBody() {
 
       <BriefIslands />
 
-      {brief.hotPicks.length > 0 ? (
+      {dedupedHotPicks.length > 0 ? (
         <section aria-label="今日热榜精选">
           <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
             <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 今日热榜精选
           </h2>
           <p className="mb-3 text-xs text-muted-foreground">
-            简报生成时（{brief.date} {formatClock(brief.generatedAt) ?? ''}）的热榜快照；下方「全网热榜」每小时更新，两处热度数字口径不同、不必对齐。
+            简报生成时（{brief.date} {formatClock(brief.generatedAt) ?? ''}）的跨源去重热榜快照（同题只留首现并标「N源上榜」）；下方完整六源「全网热榜」默认折叠，每小时更新。
           </p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[...new Set(brief.hotPicks.map((p) => p.source))].map((sourceId) => {
-              const picks = brief.hotPicks.filter((p) => p.source === sourceId)
+            {[...new Set(dedupedHotPicks.map((p) => p.source))].map((sourceId) => {
+              const picks = dedupedHotPicks.filter((p) => p.source === sourceId)
               const first = picks[0]
               if (!first) return null
               return (
@@ -410,7 +417,7 @@ async function BriefBody() {
       ) : null}
 
       <Suspense fallback={<Skeleton className="h-64 rounded-xl" aria-hidden />}>
-        <HotlistSection />
+        <HotlistSection defaultOpen={dedupedHotPicks.length === 0} />
       </Suspense>
     </>
   )
@@ -426,9 +433,16 @@ function BriefIslands() {
   )
 }
 
-async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = {}) {
+async function HotlistSection({
+  hotlist: provided,
+  defaultOpen = true,
+}: {
+  hotlist?: HubHotlist
+  defaultOpen?: boolean
+} = {}) {
   const hotlist = provided ?? (await loadHotlistCached())
   if (!hotlist) return null
+  const totalHotlistItems = hotlist.sources.reduce((sum, s) => sum + s.items.length, 0)
   // 过期横幅要按「现在」算：io() 标记请求时读取（Cache Components 下
   // 同步读当前时间须在 Suspense 内 await io() 后进行）；数据本身来自
   // use cache，fetchedAt 标注保持真实，不冒充实时。
@@ -510,11 +524,16 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
               className="mb-3"
             />
           ) : null}
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {hotlist.sources.map((source) => (
-              <SourceColumn key={source.id} source={source} />
-            ))}
-          </div>
+          <details open={defaultOpen} className="group">
+            <summary className="mb-3 cursor-pointer select-none rounded-lg border border-border/70 bg-muted/30 px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/50">
+              展开完整六源全网热榜（共 {totalHotlistItems} 条，每小时更新）
+            </summary>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {hotlist.sources.map((source) => (
+                <SourceColumn key={source.id} source={source} />
+              ))}
+            </div>
+          </details>
         </>
       )}
       {hotlist.uncovered.length > 0 ? (

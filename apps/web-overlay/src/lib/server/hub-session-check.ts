@@ -118,7 +118,7 @@ export async function hubSessionRevoked(
           return revoked
         }
       } else {
-        void res.body?.cancel().catch(() => {})
+        void res.body?.cancel().catch(() => { /* 取消未读 body 只是释放连接，失败不影响已决定的响应 */ })
       }
       return null
     } catch {

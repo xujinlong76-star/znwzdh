@@ -142,7 +142,10 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
 
     it('metadata 含 title/description/canonical（§3.9）', () => {
       const code = stripComments(page)
-      expect(code).toContain('export const metadata')
+      // 2026-12-29 C 组：分享卡改走 pageShareMetadata 工厂，metadata 改
+      // generateMetadata 异步产出（裸写 openGraph 会顶掉根布局 OG 字段）
+      expect(code).toContain('export async function generateMetadata')
+      expect(code).toContain('pageShareMetadata({')
       expect(code).toMatch(/title\s*:/)
       expect(code).toMatch(/description\s*:/)
       expect(code).toContain('canonical')

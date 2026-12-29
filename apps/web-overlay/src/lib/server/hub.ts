@@ -174,7 +174,7 @@ export async function hubGetDetailed<T>(
       }
       const res = await fetch(url, init)
       if (!res.ok) {
-        void res.body?.cancel().catch(() => {})
+        void res.body?.cancel().catch(() => { /* 取消未读 body 只是释放连接，失败不影响已决定的响应 */ })
         const reason: HubFailureReason =
           res.status === 429
             ? 'rate_limited'
@@ -294,8 +294,8 @@ export async function hubGetProbe<T>(
     // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
     const load = async (): Promise<HubProbe<T>> => {
       const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-      if (res.status === 404) { void res.body?.cancel().catch(() => {}); return { status: 'miss' } }
-      if (!res.ok) { void res.body?.cancel().catch(() => {}); return { status: 'failed' } }
+      if (res.status === 404) { void res.body?.cancel().catch(() => { /* 取消未读 body 只是释放连接，失败不影响已决定的响应 */ }); return { status: 'miss' } }
+      if (!res.ok) { void res.body?.cancel().catch(() => { /* 取消未读 body 只是释放连接，失败不影响已决定的响应 */ }); return { status: 'failed' } }
       // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
       // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
       const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)

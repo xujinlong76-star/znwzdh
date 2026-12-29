@@ -252,7 +252,8 @@ services:
     # 内存（2026-12-12 截断事故）：next-server RSS 实测 761MB 撞 768m cgroup
     # 上限 OOM 重启循环（heap 仅约 384MB，余为 native/Buffer/flight 外部内存，
     # 故只调 heap 救不了 RSS）。限额与服务器紧急值对齐 1024M，heap 显式封顶
-    # 512MB 给外部内存留约 512MB；再涨先查 RSS 构成，不要无依据继续抬限额
+    # 384MB（2026-12-26 fb2d749c 2GiB 预算由 512 收紧）给外部内存留约 640MB；
+    # 再涨先查 RSS 构成，不要无依据继续抬限额
     # 挤占同机 api/MySQL。mem_limit 与 deploy.resources 同写：前者是
     # compose v2 非 swarm 下真正生效的 cgroup 上限，后者供 swarm/文档口径。
     mem_limit: 1024m

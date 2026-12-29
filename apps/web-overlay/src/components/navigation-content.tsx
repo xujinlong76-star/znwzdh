@@ -12,6 +12,7 @@ import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import { HomeTaskCapsuleHub } from '@/components/home-task-capsule-hub'
+import { openUnifiedSearch } from '@/lib/search/unified-search-events'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
@@ -48,7 +49,7 @@ import {
   HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
-  AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
+  AppearanceGuideDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary, BriefIsland,
 } from './navigation-content-lazy'
 import {
@@ -184,9 +185,6 @@ export function NavigationContent({
   const [widgetBoxOpen, setWidgetBoxOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [appearanceTab, setAppearanceTab] = useState<'appearance' | 'guide'>('appearance')
-  const [toolbarAiOpen, setToolbarAiOpen] = useState(false)
-  const [toolbarAiMode, setToolbarAiMode] = useState<'ai' | 'similar'>('ai')
-  const [toolbarAiQuery, setToolbarAiQuery] = useState('')
   /* 顶栏铃铛红点（2026-11-21 顶栏收敛）：与侧栏通知铃共用同一个订阅源，
      没有第二份轮询。eligibility 交给 useIdentityReady，匿名/未登录时不请求。 */
   const identityState = useIdentityReady()
@@ -200,14 +198,13 @@ export function NavigationContent({
       const sc = sp.get('scene')
       if (sc) {
         setSceneParam(sc)
-        setToolbarAiMode('ai')
-        setToolbarAiOpen(true)
+        openUnifiedSearch({ mode: 'ai', sceneTrigger: sc })
       }
       const tq = sp.get('taskq')?.trim()
       if (tq) {
-        window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { query: tq } }))
+        window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { task: true, query: tq } }))
         requestAnimationFrame(() => {
-          window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { query: tq } }))
+          window.dispatchEvent(new CustomEvent('navhub:focus-search', { detail: { task: true, query: tq } }))
         })
       }
 
@@ -748,7 +745,6 @@ export function NavigationContent({
       setTodayOpen(false)
       setWidgetBoxOpen(false)
       setAppearanceOpen(false)
-      setToolbarAiOpen(false)
       setIsToolsOpen(false)
       setIsShortcutsOpen(false)
       setPeek(null)
@@ -880,9 +876,7 @@ export function NavigationContent({
     setAppearanceOpen(true)
   }, [])
   const handleOpenAiFinder = useCallback((mode?: 'ai' | 'similar', initialQuery?: string) => {
-    setToolbarAiMode(mode ?? 'ai')
-    setToolbarAiQuery(initialQuery ?? '')
-    setToolbarAiOpen(true)
+    openUnifiedSearch({ mode: mode ?? 'ai', query: initialQuery })
   }, [])
 
   /**
@@ -2654,16 +2648,6 @@ export function NavigationContent({
             onOpenChange={setAppearanceOpen}
             defaultTab={appearanceTab}
             showOnboardingCard={sectionOn('onboarding')}
-          />
-        ) : null}
-
-        {toolbarAiOpen ? (
-          <AiFinderDialog
-            open={toolbarAiOpen}
-            onOpenChange={setToolbarAiOpen}
-            defaultMode={toolbarAiMode}
-            initialQuery={toolbarAiQuery}
-            sceneTrigger={sceneParam}
           />
         ) : null}
 

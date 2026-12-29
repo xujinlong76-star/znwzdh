@@ -71,11 +71,12 @@ describe('首页单一搜索窗（阶段 1 · 方案 B）', () => {
     expect(lazyBlock).not.toContain('<span>相似</span>')
   })
 
-  it('HomeCapsuleRow 不再重复挂载第二份 AiFinderDialog', () => {
+  it('HomeCapsuleRow 与首页正文均不再挂载 AiFinderDialog（统一收口至 openUnifiedSearch）', () => {
     const capsuleRowSrc = overlayFile('src/components/home-capsule-row.tsx')
     expect(capsuleRowSrc).not.toContain('AiFinderDialog')
     const navSrc = overlayFile('src/components/navigation-content.tsx')
-    expect(navSrc.match(/<AiFinderDialog\b/g) ?? []).toHaveLength(1)
+    expect(navSrc.match(/<AiFinderDialog\b/g) ?? []).toHaveLength(0)
+    expect(navSrc).toContain('openUnifiedSearch')
   })
 
   it('SearchPalette 空态只保留 1 份语法提示块（保留结果面板常驻行）且 React vs Vue 仅出现 1 次', () => {

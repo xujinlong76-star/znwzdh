@@ -14,48 +14,25 @@ import {
   Sparkles,
   Terminal,
   ArrowRight,
-  ArrowUp,
   ExternalLink,
-  History,
-  Copy,
-  Check,
   Clock,
-  Layers,
   Store,
   X,
   AlertTriangle,
   Zap,
   LayoutGrid,
   Bot,
-  MessageCircleQuestion,
-  Settings,
-  ShieldCheck,
-  Palette,
-  Download,
   Loader2,
   HeartPulse,
-  Code2,
-  KeyRound,
-  Fingerprint,
-  Hash,
-  Link2,
-  FileJson,
   Compass,
   Radio,
-  BookOpen,
-  Video,
-  Flame,
   Star,
-  Tag,
-  PlusCircle,
-  Radar,
 } from 'lucide-react'
 import { Input } from '@/registry/new-york/ui/input'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { WantedActions } from '@/components/search/wanted-actions'
-import { searchHref } from '@/lib/search-page'
 import { submitPrefillHref } from '@/lib/submit-prefill'
 import { safeHref } from '@/lib/safe-url'
 import { buildZeroResultEngines } from '@/lib/zero-result-engines'
@@ -95,11 +72,19 @@ const P2PAirDropModal = dynamic(
 )
 
 export function SpotlightHeader({ c }: { c: SpotlightController }) {
-  const { query, setQuery, setSelectedIndex, inputRef, isCommandMode, isAiMode, activeOptionId, hasListbox, listboxId } = c
+  const { query, setQuery, setSelectedIndex, inputRef, isCommandMode, isAiMode, unifiedMode, setUnifiedMode, activeOptionId, hasListbox, listboxId } = c
+  const modes: Array<{ id: typeof unifiedMode; label: string }> = [
+    { id: 'all', label: '全站' },
+    { id: 'task', label: '任务' },
+    { id: 'ai', label: 'AI 找站' },
+    { id: 'similar', label: '找相似' },
+    { id: 'command', label: '命令' },
+  ]
   return (
     <>
-        {/* 顶部搜索框区域 */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border/60 bg-muted/20">
+        {/* 顶部搜索框区域 + 统一五模式切换 */}
+        <div className="flex flex-col border-b border-border/60 bg-muted/20">
+        <div className="flex items-center gap-3 px-4 py-3">
           <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-primary/10 text-primary shrink-0">
             {isCommandMode ? (
               <Terminal className="w-4 h-4 text-amber-500" />
@@ -151,15 +136,51 @@ export function SpotlightHeader({ c }: { c: SpotlightController }) {
                 指令模式
               </Badge>
             )}
-            {isAiMode && (
+            {unifiedMode === 'ai' && (
+              <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/30">
+                AI 找站
+              </Badge>
+            )}
+            {isAiMode && unifiedMode !== 'ai' && (
               <Badge variant="outline" className="text-xs bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30">
-                AI Copilot
+                AI Copilot (Ctrl+J)
               </Badge>
             )}
             <kbd className="hidden sm:inline-flex sm:pointer-coarse:hidden h-5 items-center gap-1 rounded border border-border/80 bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
               ESC
             </kbd>
           </div>
+        </div>
+        <div
+          role="tablist"
+          aria-label="统一搜索弹窗模式"
+          className="flex flex-wrap items-center gap-1 px-4 pb-2.5"
+        >
+          {modes.map((m) => {
+            const active = unifiedMode === m.id
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setUnifiedMode(m.id)
+                  if (m.id === 'command' && !query.startsWith('>')) setQuery('>')
+                  else if (m.id !== 'command' && query.startsWith('>')) setQuery('')
+                  inputRef.current?.focus()
+                }}
+                className={`inline-flex h-7 items-center rounded-md px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-primary text-primary-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                {m.label}
+              </button>
+            )
+          })}
+        </div>
         </div>
     </>
   )

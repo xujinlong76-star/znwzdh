@@ -90,14 +90,14 @@ function LazySearchPalette({
 }) {
   "use memo"
   const [mounted, setMounted] = useState(false)
-  const [discoveryMode, setDiscoveryMode] = useState<'ai' | 'similar'>()
+  const [discoveryMode, setDiscoveryMode] = useState<'task' | 'ai' | 'similar'>()
   const [seedQuery, setSeedQuery] = useState<string | undefined>()
 
   useEffect(() => {
     // 聚焦搜索事件到达时按事件详情切发现模式/预填词并挂载搜索框
     const onFocusSearch = (event: Event) => {
-      const detail = (event as CustomEvent<{ ai?: boolean; similar?: boolean; query?: string }>).detail
-      setDiscoveryMode(detail?.similar ? 'similar' : detail?.ai ? 'ai' : undefined)
+      const detail = (event as CustomEvent<{ task?: boolean; ai?: boolean; similar?: boolean; query?: string }>).detail
+      setDiscoveryMode(detail?.task ? 'task' : detail?.similar ? 'similar' : detail?.ai ? 'ai' : undefined)
       if (typeof detail?.query === 'string' && detail.query.trim()) {
         setSeedQuery(detail.query.trim())
       }

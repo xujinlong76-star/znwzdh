@@ -42,11 +42,11 @@ describe('search-discovery-intent（三合一搜索窗智能意图与前缀解�
 })
 
 describe('首页「站内搜索 × AI 找站 × 找相似」三合一唯一搜索窗守卫', () => {
-  it('首页只保留顶栏唯一融合搜索窗，不再重复渲染第二块 HomeDiscoveryWindow 或旁路 AI 找站按钮', () => {
+  it('首页只保留顶栏唯一融合搜索窗，阶段 2 彻底卸载独立 AiFinderDialog 并改走 openUnifiedSearch', () => {
     const nav = readOverlay('src/components/navigation-content.tsx')
     expect(nav).not.toContain('<HomeDiscoveryWindow')
-    expect(nav).toContain('AiFinderDialog')
-    expect(nav).toContain('defaultMode={toolbarAiMode}')
+    expect(nav).not.toContain('<AiFinderDialog')
+    expect(nav).toContain('openUnifiedSearch')
 
     const toolbar = readOverlay('src/components/navigation-toolbar.tsx')
     expect(toolbar).toContain('<SearchPalette')

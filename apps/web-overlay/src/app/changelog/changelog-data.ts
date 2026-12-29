@@ -35,7 +35,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
       {
         title: '详情页子站生态增强：补齐谷歌 Gemini 与微软/阿里/360/腾讯/字节/ChatGPT 子站及去重真标、跨区块去重与 44px 触控弹窗',
         status: '进行中',
-        evidence: '分支 feat/detail-subsites-enhance-1229（整合 fix/sublink-icons-1225、feat/sublinks-bigco-1225、feat/detail-sublinks-batch2-1229、a11y-v2、W1118/W1274 与 W900 文案，并新增跨区块 URL 去重与重复视频引导收敛）；待审核合并，未部署',
+        evidence: 'PR #1829 · 分支 feat/detail-subsites-enhance-1229（整合 fix/sublink-icons-1225、feat/sublinks-bigco-1225、feat/detail-sublinks-batch2-1229、a11y-v2、W1118/W1274 与 W900 文案，新增跨区块 URL 去重与重复视频引导收敛；204 条官网 URL 严格 TLS 复核：191×200、13 待核风控/跳转/417、0 死链、0 站内重复、147 去重真标；修复迁移 manifest 漂移与 changelog 计数测试 34→35）；待审核合并，未部署',
       },
     ],
   },

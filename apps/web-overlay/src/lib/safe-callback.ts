@@ -29,6 +29,11 @@ export function normalizeCallbackUrl(
     const url = new URL(raw, origin)
     if (url.origin !== origin) return fallback
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return fallback
+    // 同源绝对 URL 的 pathname 可以是 //evil.example/phish（或 /\ 变体，
+    // 特殊 scheme 下 \ 按 / 解析）：只验 origin 会收敛出协议相对外链，
+    // router.replace / location.assign 会把它当站外地址跳走。
+    // 与 safe-url / shortlink-target 的 //、/\ 拒绝口径一致。
+    if (url.pathname.startsWith('//') || url.pathname.startsWith('/\\')) return fallback
 
     const path = `${url.pathname}${url.search}${url.hash}`
     return path || fallback

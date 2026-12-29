@@ -32,6 +32,12 @@ describe("normalizeCallbackUrl：登录回跳只允许同源路径", () => {
     expect(normalizeCallbackUrl("data:text/html,<script>alert(1)</script>", ORIGIN)).toBe("/me");
   });
 
+  it("同源绝对 URL 内嵌双斜杠路径不得收敛出协议相对外链", () => {
+    expect(normalizeCallbackUrl("https://navhub.example//evil.example/phish", ORIGIN)).toBe("/me");
+    expect(normalizeCallbackUrl("//navhub.example//evil.example/phish", ORIGIN)).toBe("/me");
+    expect(normalizeCallbackUrl("https://navhub.example/\\evil.example/phish", ORIGIN)).toBe("/me");
+  });
+
   it("畸形 URL 回退，且支持显式自定义 fallback", () => {
     expect(normalizeCallbackUrl("http://[", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("https://evil.example", ORIGIN, "/")).toBe("/");

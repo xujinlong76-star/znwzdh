@@ -47,11 +47,12 @@ import {
   pricingTierLabel,
   SIMILAR_SCENARIO_TABS,
 } from '@/lib/similar-helpers'
-import { readRaw, writeRaw } from '@/lib/browser-storage'
 import { siteDetailPath } from '@/lib/seo/site-url'
-
-const RECENT_HISTORY_KEY = 'navhub.similar.history.v1'
-const MAX_HISTORY_ITEMS = 8
+import {
+  MAX_SIMILAR_HISTORY_ITEMS as MAX_HISTORY_ITEMS,
+  readSimilarHistory as readRecentHistory,
+  writeSimilarHistory as writeRecentHistory,
+} from '@/lib/search/similar-history'
 
 interface AutocompleteSite {
   id: string
@@ -84,31 +85,6 @@ const HERO_DIMS = [
   { label: '图谱受众', weight: '14%' },
   { label: '产品定位', weight: '8%' },
 ]
-
-// 读最近的相似查询历史：解析失败或服务端渲染返回空数组
-function readRecentHistory(): string[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = readRaw(RECENT_HISTORY_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed)
-      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, MAX_HISTORY_ITEMS)
-      : []
-  } catch {
-    return []
-  }
-}
-
-// 写最近的相似查询历史：只留最近 N 条，隐私模式静默忽略
-function writeRecentHistory(items: string[]) {
-  if (typeof window === 'undefined') return
-  try {
-    writeRaw(RECENT_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
-  } catch {
-    // 隐私模式静默忽略
-  }
-}
 
 interface SimilarHubClientProps {
   /** pSEO 独立路径 /similar/[domain] 注入的初始查询词 */

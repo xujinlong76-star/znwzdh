@@ -495,9 +495,8 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     expect(navContent).not.toContain("e.key === '/' && !e.shiftKey")
 
     const palettePres = readFileSync(resolve(componentsRoot, 'search/search-palette-presentation.tsx'), 'utf8')
-    expect(palettePres).toContain("preferences.spotlightShortcut !== 'slash'")
-    expect(palettePres).toContain("preferences.spotlightShortcut !== 'mod+k'")
-    expect(palettePres).toContain('topSearchHotkeyHint(modKey)')
+    expect(palettePres).toContain('spotlightHotkeyHint(preferences.spotlightShortcut, modKey)')
+    expect(palettePres).toContain("window.dispatchEvent(new CustomEvent('open-spotlight'))")
     expect(palettePres).not.toContain('title="按 ⌘K / Ctrl+K 聚焦搜索框"')
   })
 })

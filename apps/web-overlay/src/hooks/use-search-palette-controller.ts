@@ -119,8 +119,8 @@ export interface SearchPaletteProps {
   placeholder?: string
   /** 按需挂载后自动聚焦，承接轻量搜索入口的点击与 / 快捷键。 */
   autoFocus?: boolean
-  /** 快捷键在 chunk 到达前发出的 AI / 相似模式意图。 */
-  initialDiscoveryMode?: 'ai' | 'similar'
+  /** 快捷键在 chunk 到达前发出的模式意图（task / ai / similar）。 */
+  initialDiscoveryMode?: 'task' | 'ai' | 'similar'
   /** URL ?taskq= 等深链在 chunk 到达前带入的初始查询词。 */
   initialQuery?: string
   /** 三合一搜索窗「大窗工作台 / VS 深度横评」回调，由首页顶栏透传打开 AiFinderDialog */
@@ -197,24 +197,33 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     initialDiscoveryMode ? initialDiscoveryMode === 'ai' : readSearchAiMode(),
   )
   const [similarMode, setSimilarMode] = useState<boolean>(() => initialDiscoveryMode === 'similar')
+  const [taskMode, setTaskMode] = useState<boolean>(() => initialDiscoveryMode === 'task')
   const [aiAutoRun, setAiAutoRun] = useState<{ query: string; sceneId?: string; seq: number } | null>(null)
   const [similarSubmitReq, setSimilarSubmitReq] = useState<{ query: string; resetTrail?: boolean; seq: number } | null>(null)
   const similarKeyNavRef = useRef<((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null>(null)
 
-  const activeDiscoveryTab: SearchDiscoveryTab = aiMode ? 'ai' : similarMode ? 'similar' : 'search'
-  const basePlaceholder = aiMode ? SEARCH_AI_PLACEHOLDER : placeholder
+  const activeDiscoveryTab: SearchDiscoveryTab = taskMode ? 'task' : aiMode ? 'ai' : similarMode ? 'similar' : 'search'
+  const basePlaceholder = aiMode ? SEARCH_AI_PLACEHOLDER : taskMode ? '一句话描述要办的任务…' : placeholder
   const effectivePlaceholder = similarMode ? '输入网址、域名或站名找相似平替…' : basePlaceholder
 
   const selectDiscoveryTab = useCallback((tab: SearchDiscoveryTab) => {
-    if (tab === 'ai') {
+    if (tab === 'task') {
+      setAiMode(false)
+      writeSearchAiMode(false)
+      setSimilarMode(false)
+      setTaskMode(true)
+    } else if (tab === 'ai') {
+      setTaskMode(false)
       setSimilarMode(false)
       setAiMode(true)
       writeSearchAiMode(true)
     } else if (tab === 'similar') {
+      setTaskMode(false)
       setAiMode(false)
       writeSearchAiMode(false)
       setSimilarMode(true)
     } else {
+      setTaskMode(false)
       setAiMode(false)
       writeSearchAiMode(false)
       setSimilarMode(false)
@@ -233,7 +242,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
   const commandFilter = isCommandMode ? query.slice(1) : ''
   const panelMode: SearchCommandMode = isCommandMode
     ? 'command'
-    : activeDiscoveryTab === 'search'
+    : activeDiscoveryTab === 'search' || activeDiscoveryTab === 'task'
       ? 'search'
       : activeDiscoveryTab
   const [commandActiveIndex, setCommandActiveIndex] = useState(-1)
@@ -344,14 +353,21 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
    * 闭包捕获时是 TDZ 未初始化，按键即抛 ReferenceError。
    */
   useEffect(() => {
-    // 收到聚焦搜索事件：按 detail 切 AI / 相似模式或预填深链查询
+    // 收到聚焦搜索事件：按 detail 切 任务 / AI / 相似模式或预填深链查询
     const onFocusSearch = (e: Event) => {
-      const detail = (e as CustomEvent<{ ai?: boolean; similar?: boolean; query?: string }>).detail
-      if (detail?.similar) {
+      const detail = (e as CustomEvent<{ task?: boolean; ai?: boolean; similar?: boolean; query?: string }>).detail
+      if (detail?.task) {
+        setAiMode(false)
+        writeSearchAiMode(false)
+        setSimilarMode(false)
+        setTaskMode(true)
+      } else if (detail?.similar) {
+        setTaskMode(false)
         setAiMode(false)
         writeSearchAiMode(false)
         setSimilarMode(true)
       } else if (detail?.ai) {
+        setTaskMode(false)
         setSimilarMode(false)
         setAiMode(true)
         writeSearchAiMode(true)
@@ -1626,6 +1642,8 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     setAiMode,
     similarMode,
     setSimilarMode,
+    taskMode,
+    setTaskMode,
     aiAutoRun,
     setAiAutoRun,
     similarSubmitReq,

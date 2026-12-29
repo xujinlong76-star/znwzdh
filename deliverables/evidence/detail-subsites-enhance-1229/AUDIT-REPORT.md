@@ -65,3 +65,11 @@
 - 宿主 loopback TCP 受限，待 CI 或允许 loopback 的环境补拍完整 Next.js SSR `/site/google` 整页截图（并复核 `13` 条风控/反爬待核 URL 的浏览器可达性）。
 - 6 处桌面 4 列长中英混排标题出现单字孤行（`Gmail 档`、`Admin 台`、`Dataset Search 索`、`Developers 者`、`Studio 台`、`Merchant Center 心`），及移动端横滑条/胶囊右缘渐隐提示，属非阻塞体验微调，后续单独迭代。
 - `main` 存量 CI 红项（`file-line-ratchet` 19 项、`raw-palette` `sites-directory-filterable-grid.tsx`、34 个存量测试文件、`E2E` OOM、`responsive`、`ISR`）需主线/专门工单治理，不混入本 PR。
+
+## 6. 2026-12-30 线程 1 缺口闭环补证
+
+- **CI 18 红逐项归因**：见同目录 [`ci-18-attribution-1230.md`](./ci-18-attribution-1230.md)（对比无关 PR `52569228840`：`ONLY_IN_OURS_TESTS = []`，17 项存量/基础设施红；唯一分支引入红为 `PR 不带文档生成物`，受 `scripts/install-git-hooks.mjs:196` `pre-commit` 与 `check-generated-not-in-pr.mjs` 互斥死锁制约，暂不跳钩子，待独立治理 PR 解耦）。
+- **13 条待核 URL 逐条复核与死链清除**：见 [`pending13-recheck-1230.md`](./pending13-recheck-1230.md) / [`pending13-recheck-1230.json`](./pending13-recheck-1230.json)。总数 **204 → 202**：**196×200**（新增 `admin`/`microsoft-365`/`onedrive` 及 Chrome 实测 `outlook`/`todo`）、**6 待核风控/429/403**（`gemini`/`scholar`/`images`/`books`/`tieba`/`sora`）、**2 条死链已删除**（`myseller.tmall.com`、`xinpin.tmall.com`，与随机不存在子域同跳 `store.taobao.com/shop/noshop.htm`）。
+- **真实 Next.js 16 SSR 整页 `/site/google` 实拍与重复入口复数**：见 [`ssr-google-audit-1230.json`](./ssr-google-audit-1230.json) 与 `screenshots/ssr-desktop-1366-*.png`、`screenshots/ssr-mobile-390-*.png`（9 张；G 盘 `next build --webpack` `EXIT=0` + 进程内 `app.renderToHTML()` + Playwright 内存路由，非组件夹具页）：`232,271 B` / `HTTP 200` / 4 类 JSON-LD（`ItemList: 89`）/ `h1Count: 1` / 桌面移动 0 横向溢出 / 65/65 本地图标加载 / 跨区外部重复 `0` / `/videos?q=Google` 仅 `1` 处 / 控制台·页面·水合错误与缺失静态资源均 `0`。
+- **实拍顺带发现基线非阻断项**：`apps/web-overlay/src/lib/site-decision.ts:430` 的 `cleanFaqList(input.subLinkTitles, 50)` 将 Google 89 条截断为 50，导致 FAQ/FAQPage JSON-LD 写「50 个子站」（基线存量，另单修复，不混入本 PR）；`apps/web-overlay/src/app/layout.tsx` 的 `ssr: false` 后台 revalidation 告警在 `/terms` 亦复现（基线存量）。
+- **定向测试 + 前端 tsc**：Vitest 11 文件 `128/128` 通过；`node scripts/check-frontend-typecheck.mjs` `0` 错误（`TSC_EXIT=0`）。

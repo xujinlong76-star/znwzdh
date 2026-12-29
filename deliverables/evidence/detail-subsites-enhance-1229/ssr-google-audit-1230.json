@@ -1,0 +1,157 @@
+{
+  "mode": "REAL_INPROC_NEXTJS_16_SSR",
+  "note": "真实 next build --webpack (.next-ssr-1829) + 进程内 app.renderToHTML() (PassThrough 零 TCP/零 loopback) + Playwright page.route() 内存返回 SSR HTML、/_next/static/*、/brand-icons/* 与对齐真实契约的 mock /api/* 上游；非组件夹具页。",
+  "capturedAt": "2026-12-29T19:04:02.074Z",
+  "ssrStats": {
+    "status": 200,
+    "htmlBytes": 232271,
+    "title": "Google · 搜索引擎 - 58q8",
+    "hasH1": true,
+    "hasHeader": false,
+    "hasFooter": true,
+    "hasNextError": false,
+    "hasSubLinksWall": true,
+    "jsonLdTypes": [
+      "WebPage",
+      "ItemList",
+      "BreadcrumbList",
+      "FAQPage"
+    ],
+    "subLinksItemListCount": 89
+  },
+  "desktopAudit": {
+    "url": "https://www.58q8.com/site/google",
+    "title": "Google · 搜索引擎 - 58q8",
+    "h1Count": 1,
+    "h1Texts": [
+      "Google"
+    ],
+    "hasHeader": false,
+    "hasFooter": true,
+    "scrollWidth": 1356,
+    "innerWidth": 1366,
+    "hOverflow": false,
+    "totalSubLinkCards": 89,
+    "visibleSubLinkCards": 12,
+    "subLinkUniqueCount": 89,
+    "subLinkInternalDups": [],
+    "selfUrlInSubLinks": false,
+    "bySection": {
+      "other": 1,
+      "breadcrumb": 3,
+      "main_other": 13,
+      "sublinks": 12,
+      "section:决策问答": 1,
+      "section:划线批注": 1,
+      "section:收录档案": 1,
+      "section:同分类站点": 7,
+      "footer": 20
+    },
+    "dupExternalAcrossSections": [],
+    "dupExternalSameSection": [
+      {
+        "url": "EXT:google.com/",
+        "sections": [
+          "main_other",
+          "main_other"
+        ]
+      },
+      {
+        "url": "EXT:duckduckgo.com/",
+        "sections": [
+          "main_other",
+          "main_other"
+        ]
+      }
+    ],
+    "dupInternalVideoLinks": [
+      {
+        "url": "INTERNAL:/videos?q=Google",
+        "sections": [
+          "main_other"
+        ],
+        "count": 1
+      },
+      {
+        "url": "INTERNAL:/videos",
+        "sections": [
+          "footer"
+        ],
+        "count": 1
+      }
+    ],
+    "dedupBadgeText": [
+      "已去重 1 项"
+    ],
+    "localImgCount": 65,
+    "brokenLocalImgs": [],
+    "pills": [
+      {
+        "text": "常用 8",
+        "h": 44
+      },
+      {
+        "text": "办公与创作 16",
+        "h": 44
+      },
+      {
+        "text": "AI与研究 10",
+        "h": 44
+      },
+      {
+        "text": "生活出行与消费 8",
+        "h": 44
+      },
+      {
+        "text": "娱乐媒体与社区 7",
+        "h": 44
+      },
+      {
+        "text": "账号支付与设备 11",
+        "h": 44
+      },
+      {
+        "text": "开发与云 14",
+        "h": 44
+      },
+      {
+        "text": "商家广告与站长 11",
+        "h": 44
+      },
+      {
+        "text": "公司与帮助 4",
+        "h": 44
+      }
+    ],
+    "hoverPopoverText": "Gmail 常用 mail.google.com 谷歌邮箱，收发邮件与搜索归档 用于收发电子邮件，支持标签分类、全文搜索、过滤规则与 Google Workspace 协作联动。 点击卡片直达官网 Esc 关闭",
+    "allOpenLocalIcons": {
+      "total": 65,
+      "loaded": 65,
+      "broken": []
+    }
+  },
+  "mobileAudit": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "hOverflow": false,
+    "minPillH": 44,
+    "g2Before": {
+      "aria": "false",
+      "text": "办公与创作 16 个 ▸",
+      "height": 44
+    },
+    "g2AfterSingleTap": {
+      "aria": "true",
+      "text": "办公与创作 16 个 ▾"
+    },
+    "sheetFocus": {
+      "hasSheet": true,
+      "focusInSheet": true,
+      "focusStaysAfter3Tabs": true
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "hydrationWarnings": [],
+  "missingLocalAssets": []
+}

@@ -1,0 +1,652 @@
+{
+  "checkedAt": "2026-12-29T17:51:07.633Z",
+  "negControl": {
+    "url": "https://self-signed.badssl.com/",
+    "error": "DEPTH_ZERO_SELF_SIGNED_CERT"
+  },
+  "results": [
+    {
+      "parent": "google.com",
+      "id": "admin-google-com",
+      "startUrl": "https://admin.google.com/",
+      "ips": [
+        "198.18.39.249",
+        "2001:2::27b1"
+      ],
+      "headStatus": 204,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://admin.google.com/",
+          "status": 302,
+          "location": "https://www.google.com/sorry/index?continue=https://admin.google.com/&q=EgSKxyPGGOLlz9kGIjDuT2eMfH_s0-Z2Lu61z4oNJi2ntSEqZLqMeQ899dXHRvPocj9dbls6cIOptodmjSsyBz5qY25kclJaAUNgsMnrk7Tw4YPqAQ",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://www.google.com/sorry/index?continue=https://",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://www.google.com/sorry/index?continue=https://admin.google.com/&q=EgSKxyPGGOLlz9kGIjDuT2eMfH_s0-Z2Lu61z4oNJi2ntSEqZLqMeQ899dXHRvPocj9dbls6cIOptodmjSsyBz5qY25kclJaAUNgsMnrk7Tw4YPqAQ",
+          "status": 302,
+          "location": "https://admin.google.com/?google_abuse=GOOGLE_ABUSE_EXEMPTION%3DID%3Dea078783427ae4b0:TM%3D1798566626:C%3D%3E:IP%3D138.199.35.198-:S%3DxG86jw1hwCktU-j7YDeVNQ%3B+path%3D/%3B+domain%3Dgoogle.com%3B+expires%3DTue,+29-Dec-2026+20:50:26+GMT",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://admin.google.com/?google_abuse=GOOGLE_ABUSE_",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://admin.google.com/?google_abuse=GOOGLE_ABUSE_EXEMPTION%3DID%3Dea078783427ae4b0:TM%3D1798566626:C%3D%3E:IP%3D138.199.35.198-:S%3DxG86jw1hwCktU-j7YDeVNQ%3B+path%3D/%3B+domain%3Dgoogle.com%3B+expires%3DTue,+29-Dec-2026+20:50:26+GMT",
+          "status": 302,
+          "location": "https://admin.google.com/",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://admin.google.com/\">here</A>. </BODY></HTML> ",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://admin.google.com/",
+          "status": 302,
+          "location": "https://accounts.google.com/ServiceLogin?passive=1209600&osid=1&continue=https://admin.google.com/&followup=https://admin.google.com/",
+          "server": "ESF",
+          "cfMitigated": null,
+          "contentType": "application/binary",
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://accounts.google.com/ServiceLogin?passive=1209600&osid=1&continue=https://admin.google.com/&followup=https://admin.google.com/",
+          "status": 302,
+          "location": "https://accounts.google.com/v3/signin/identifier?continue=https://admin.google.com/&followup=https://admin.google.com/&osid=1&passive=1209600&flowName=GlifWebSignIn&flowEntry=ServiceLogin&dsh=S1427944001:1798566629823359",
+          "server": "ESF",
+          "cfMitigated": null,
+          "contentType": "application/binary",
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://accounts.google.com/v3/signin/identifier?continue=https://admin.google.com/&followup=https://admin.google.com/&osid=1&passive=1209600&flowName=GlifWebSignIn&flowEntry=ServiceLogin&dsh=S1427944001:1798566629823359",
+          "status": 200,
+          "location": null,
+          "server": "ESF",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=utf-8",
+          "title": "",
+          "bodySnippet": "<!doctype html><html lang=\"zh-CN\" dir=\"ltr\"><head><base href=\"https://accounts.google.com/v3/signin/\"><link rel=\"preconnect\" href=\"//www.gstatic.com\"><meta name=\"referrer\" content=\"origin\"><script data-id=\"_gd\" nonce=\"Ud",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "google.com",
+      "id": "gemini-google-com",
+      "startUrl": "https://gemini.google.com/",
+      "ips": [
+        "198.18.0.67",
+        "2001:2::42"
+      ],
+      "headStatus": 204,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://gemini.google.com/",
+          "status": 302,
+          "location": "https://www.google.com/sorry/index?continue=https://gemini.google.com/&q=EgSKxyPGGOnlz9kGIjA26GArep366Z_7DXYaBhl9b0XoNUvRRBF1GKPMS5D-7C9mXoSalwQaJ5L1FDc9MNUyBz5qY25kclJaAUNgjbmzosno6f_VAQ",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://www.google.com/sorry/index?continue=https://",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://www.google.com/sorry/index?continue=https://gemini.google.com/&q=EgSKxyPGGOnlz9kGIjA26GArep366Z_7DXYaBhl9b0XoNUvRRBF1GKPMS5D-7C9mXoSalwQaJ5L1FDc9MNUyBz5qY25kclJaAUNgjbmzosno6f_VAQ",
+          "status": 302,
+          "location": "https://gemini.google.com/?google_abuse=GOOGLE_ABUSE_EXEMPTION%3DID%3Dd5ffa744944cdc8d:TM%3D1798566633:C%3D%3E:IP%3D138.199.35.198-:S%3D1bVwtK5r6KCNXsJ8Ssv0Kw%3B+path%3D/%3B+domain%3Dgoogle.com%3B+expires%3DTue,+29-Dec-2026+20:50:33+GMT",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://gemini.google.com/?google_abuse=GOOGLE_ABUSE",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://gemini.google.com/?google_abuse=GOOGLE_ABUSE_EXEMPTION%3DID%3Dd5ffa744944cdc8d:TM%3D1798566633:C%3D%3E:IP%3D138.199.35.198-:S%3D1bVwtK5r6KCNXsJ8Ssv0Kw%3B+path%3D/%3B+domain%3Dgoogle.com%3B+expires%3DTue,+29-Dec-2026+20:50:33+GMT",
+          "status": 302,
+          "location": "https://gemini.google.com/",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://gemini.google.com/\">here</A>. </BODY></HTML>",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://gemini.google.com/",
+          "error": "HPE_HEADER_OVERFLOW"
+        }
+      ]
+    },
+    {
+      "parent": "google.com",
+      "id": "scholar-google-com",
+      "startUrl": "https://scholar.google.com/",
+      "ips": [
+        "198.18.36.170",
+        "2001:2::2467"
+      ],
+      "headStatus": 204,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://scholar.google.com/",
+          "status": 302,
+          "location": "https://www.google.com/sorry/index?continue=https://scholar.google.com/&q=EgSKxyPGGO7lz9kGIixjAXocu7pOfd3uE7hJNickLjcLBhT-64rCNDWIDs9g_iT2GZEkLcHJeanOHjICclJaAUNgxsPYweqry_iEAQ",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://www.google.com/sorry/index?continue=https://",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://www.google.com/sorry/index?continue=https://scholar.google.com/&q=EgSKxyPGGO7lz9kGIixjAXocu7pOfd3uE7hJNickLjcLBhT-64rCNDWIDs9g_iT2GZEkLcHJeanOHjICclJaAUNgxsPYweqry_iEAQ",
+          "status": 429,
+          "location": null,
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "https://scholar.google.com/",
+          "bodySnippet": "<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"> <html DIR=\"LTR\"> <head><meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\"><meta name=\"viewport\" content=\"initial-scale=1\"><title>https://sch",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "google.com",
+      "id": "books-google-com",
+      "startUrl": "https://books.google.com/",
+      "ips": [
+        "198.18.39.250",
+        "2001:2::27b2"
+      ],
+      "headStatus": 403,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://books.google.com/",
+          "status": 403,
+          "location": null,
+          "server": null,
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "Sorry...",
+          "bodySnippet": "<html><head><meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\"/><title>Sorry...</title><style> body { font-family: verdana, arial, sans-serif; background-color: #fff; color: #000; }</style></head><body><d",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "google.com",
+      "id": "images-google-com",
+      "startUrl": "https://images.google.com/",
+      "ips": [
+        "142.250.73.110"
+      ],
+      "headStatus": 204,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://images.google.com/",
+          "status": 302,
+          "location": "https://www.google.com/sorry/index?continue=https://images.google.com/&q=EgSKxyPGGPLlz9kGIim9pTHSu_5OMVZRtzZcoe8YE2ZnVoYAC2VYzDO5KcAJsH7QyGA_SEJOXjICclJaAUNg7Jztp_rkttx6",
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=UTF-8",
+          "title": "302 Moved",
+          "bodySnippet": "<HTML><HEAD><meta http-equiv=\"content-type\" content=\"text/html;charset=utf-8\"> <TITLE>302 Moved</TITLE></HEAD><BODY> <H1>302 Moved</H1> The document has moved <A HREF=\"https://www.google.com/sorry/index?continue=https://",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://www.google.com/sorry/index?continue=https://images.google.com/&q=EgSKxyPGGPLlz9kGIim9pTHSu_5OMVZRtzZcoe8YE2ZnVoYAC2VYzDO5KcAJsH7QyGA_SEJOXjICclJaAUNg7Jztp_rkttx6",
+          "status": 429,
+          "location": null,
+          "server": "scaffolding on HTTPServer2",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "https://images.google.com/",
+          "bodySnippet": "<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"> <html DIR=\"LTR\"> <head><meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\"><meta name=\"viewport\" content=\"initial-scale=1\"><title>https://ima",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "baidu.com",
+      "id": "tieba-baidu-com",
+      "startUrl": "https://tieba.baidu.com/",
+      "ips": [
+        "198.18.36.223",
+        "2001:2::249c"
+      ],
+      "headStatus": 403,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://tieba.baidu.com/",
+          "status": 403,
+          "location": null,
+          "server": "bfe",
+          "cfMitigated": null,
+          "contentType": "text/html; charset=utf-8",
+          "title": "百度安全验证",
+          "bodySnippet": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta http-equiv=\"X-UA-Compatible\"content=\"IE=edge\"><meta name=\"viewport\"content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\"><ti",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "tmall.com",
+      "id": "myseller-tmall-com",
+      "startUrl": "https://myseller.tmall.com/",
+      "ips": [
+        "203.119.169.156",
+        "2001:2::24b4"
+      ],
+      "headStatus": 302,
+      "headLocation": "https://login.taobao.com/jump?group=tao&target=https%3A%2F%2Fmyseller.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+      "chain": [
+        {
+          "url": "https://myseller.tmall.com/",
+          "status": 302,
+          "location": "https://login.taobao.com/jump?group=tao&target=https%3A%2F%2Fmyseller.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://login.taobao.com/jump?group=tao&target=https%3A%2F%2Fmyseller.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "status": 302,
+          "location": "https://pass.tmall.com/add?cookie2=1785833e4adda0b6da87bc62753fe5e6&t=43f7d61675fc2db1dce32a7b45200e29&_tb_token_=753897dea83eb&tmsc=1798566646126000&opi=114.244.198.251&pacc=-_hzYLvqndqJwXGgmBwDpQ==&target=https%3A%2F%2Fmyseller.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://pass.tmall.com/add?cookie2=1785833e4adda0b6da87bc62753fe5e6&t=43f7d61675fc2db1dce32a7b45200e29&_tb_token_=753897dea83eb&tmsc=1798566646126000&opi=114.244.198.251&pacc=-_hzYLvqndqJwXGgmBwDpQ==&target=https%3A%2F%2Fmyseller.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "status": 302,
+          "location": "https://myseller.tmall.com/shop/view_shop.htm?tbpm=1",
+          "server": "Tengine",
+          "cfMitigated": null,
+          "contentType": null,
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://myseller.tmall.com/shop/view_shop.htm?tbpm=1",
+          "status": 302,
+          "location": "https://myseller.tmall.com/shop/view_shop.htm",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://myseller.tmall.com/shop/view_shop.htm",
+          "status": 302,
+          "location": "https://store.taobao.com/shop/noshop.htm",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://store.taobao.com/shop/noshop.htm",
+          "status": 200,
+          "location": null,
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html;charset=GBK",
+          "title": "�������-�Ա���",
+          "bodySnippet": " <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xhtml\"> <head> <meta http-equiv=\"content-type\" content=\"text/",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "tmall.com",
+      "id": "xinpin-tmall-com",
+      "startUrl": "https://xinpin.tmall.com/",
+      "ips": [
+        "198.18.36.248",
+        "2001:2::24b5"
+      ],
+      "headStatus": 302,
+      "headLocation": "https://login.taobao.com/jump?group=tao&target=https%3A%2F%2Fxinpin.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+      "chain": [
+        {
+          "url": "https://xinpin.tmall.com/",
+          "status": 302,
+          "location": "https://login.taobao.com/jump?group=tao&target=https%3A%2F%2Fxinpin.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://login.taobao.com/jump?group=tao&target=https%3A%2F%2Fxinpin.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "status": 302,
+          "location": "https://pass.tmall.com/add?cookie2=1aaad6d14b354c2783b4c812adbac9ed&t=b7dd1e7a022e0b9d57f9a8b6c87b058a&_tb_token_=e316b736b5161&tmsc=1798566647385000&opi=114.244.198.251&pacc=TlqRxlfnBFvV-u_E0gGPew==&target=https%3A%2F%2Fxinpin.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://pass.tmall.com/add?cookie2=1aaad6d14b354c2783b4c812adbac9ed&t=b7dd1e7a022e0b9d57f9a8b6c87b058a&_tb_token_=e316b736b5161&tmsc=1798566647385000&opi=114.244.198.251&pacc=TlqRxlfnBFvV-u_E0gGPew==&target=https%3A%2F%2Fxinpin.tmall.com%2Fshop%2Fview_shop.htm%3Ftbpm%3D1",
+          "status": 302,
+          "location": "https://xinpin.tmall.com/shop/view_shop.htm?tbpm=1",
+          "server": "Tengine",
+          "cfMitigated": null,
+          "contentType": null,
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://xinpin.tmall.com/shop/view_shop.htm?tbpm=1",
+          "status": 302,
+          "location": "https://xinpin.tmall.com/shop/view_shop.htm",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://xinpin.tmall.com/shop/view_shop.htm",
+          "status": 302,
+          "location": "https://store.taobao.com/shop/noshop.htm",
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "302 Found",
+          "bodySnippet": "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\"> <html> <head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" /> <title>302 Found</title></head> <body bgcolor=\"white\"> <h1>302 Found</h1> <p>The reque",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://store.taobao.com/shop/noshop.htm",
+          "status": 200,
+          "location": null,
+          "server": "Tengine/Aserver",
+          "cfMitigated": null,
+          "contentType": "text/html;charset=GBK",
+          "title": "�������-�Ա���",
+          "bodySnippet": " <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> <html xmlns=\"http://www.w3.org/1999/xhtml\"> <head> <meta http-equiv=\"content-type\" content=\"text/",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "microsoft.com",
+      "id": "outlook-live-com",
+      "startUrl": "https://outlook.live.com/",
+      "ips": [
+        "40.104.121.114",
+        "52.97.122.66",
+        "40.99.36.66",
+        "40.104.121.50",
+        "2603:1046:c07:c61::2",
+        "2603:1046:c07:1014::2",
+        "2603:1046:c07:1013::2",
+        "2603:1046:c07:d1f::2",
+        "2603:1046:c07:d1a::2",
+        "2603:1046:c07:c64::2",
+        "2603:1046:c07:cff::2",
+        "2603:1046:101:15::2"
+      ],
+      "headStatus": 301,
+      "headLocation": "https://outlook.live.com/mail/",
+      "chain": [
+        {
+          "url": "https://outlook.live.com/",
+          "status": 301,
+          "location": "https://outlook.live.com/mail/",
+          "server": "Microsoft-HTTPAPI/2.0",
+          "cfMitigated": null,
+          "contentType": "text/plain",
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://outlook.live.com/mail/",
+          "status": 417,
+          "location": null,
+          "server": "Microsoft-HTTPAPI/2.0",
+          "cfMitigated": null,
+          "contentType": null,
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "microsoft.com",
+      "id": "www-microsoft-com-microsoft-365",
+      "startUrl": "https://www.microsoft.com/microsoft-365",
+      "ips": [
+        "198.18.36.251",
+        "2001:2::24b8"
+      ],
+      "headStatus": 302,
+      "headLocation": "https://www.microsoft.com/en-us/microsoft-365",
+      "chain": [
+        {
+          "url": "https://www.microsoft.com/microsoft-365",
+          "status": 302,
+          "location": "https://www.microsoft.com/en-us/microsoft-365",
+          "server": null,
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://www.microsoft.com/en-us/microsoft-365",
+          "status": 200,
+          "location": null,
+          "server": null,
+          "cfMitigated": null,
+          "contentType": "text/html; charset=utf-8",
+          "title": "Microsoft 365 for Individuals: Subscription for Productivity Apps",
+          "bodySnippet": "<!DOCTYPE HTML> <html lang=\"en-US\" dir=\"ltr\"> <head> <meta charset=\"UTF-8\"/> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1, shrink-to-fit=no\"/> <meta http-equiv=\"x-ua-compatible\" content=\"ie=edge\"/> ",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "microsoft.com",
+      "id": "www-onedrive-com",
+      "startUrl": "https://www.onedrive.com/",
+      "ips": [
+        "198.18.36.253",
+        "2001:2::24ba"
+      ],
+      "headStatus": 200,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://www.onedrive.com/",
+          "status": 301,
+          "location": "https://onedrive.live.com",
+          "server": null,
+          "cfMitigated": null,
+          "contentType": "text/html; charset=utf-8",
+          "title": "Object moved",
+          "bodySnippet": "<html><head><title>Object moved</title></head><body> <h2>Object moved to <a href=\"https://onedrive.live.com\">here</a>.</h2> </body></html> ",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://onedrive.live.com/",
+          "status": 302,
+          "location": "https://www.microsoft.com/microsoft-365/onedrive/online-cloud-storage",
+          "server": null,
+          "cfMitigated": null,
+          "contentType": "text/html; charset=utf-8",
+          "title": "Object moved",
+          "bodySnippet": "<html><head><title>Object moved</title></head><body> <h2>Object moved to <a href=\"https://www.microsoft.com/microsoft-365/onedrive/online-cloud-storage\">here</a>.</h2> </body></html> ",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://www.microsoft.com/microsoft-365/onedrive/online-cloud-storage",
+          "status": 302,
+          "location": "https://www.microsoft.com/en-us/microsoft-365/onedrive/online-cloud-storage",
+          "server": null,
+          "cfMitigated": null,
+          "contentType": "text/html",
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://www.microsoft.com/en-us/microsoft-365/onedrive/online-cloud-storage",
+          "status": 200,
+          "location": null,
+          "server": null,
+          "cfMitigated": null,
+          "contentType": "text/html; charset=utf-8",
+          "title": "Microsoft OneDrive: AI Online Free Cloud Storage &amp; File Sharing",
+          "bodySnippet": "<!DOCTYPE HTML> <html lang=\"en-US\" dir=\"ltr\"> <head> <meta charset=\"UTF-8\"/> <meta name=\"viewport\" content=\"width=device-width, initial-scale=1, shrink-to-fit=no\"/> <meta http-equiv=\"x-ua-compatible\" content=\"ie=edge\"/> ",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "microsoft.com",
+      "id": "todo-microsoft-com",
+      "startUrl": "https://todo.microsoft.com/",
+      "ips": [
+        "198.18.37.1",
+        "2001:2::24be"
+      ],
+      "headStatus": 301,
+      "headLocation": "https://to-do.office.com/tasks",
+      "chain": [
+        {
+          "url": "https://todo.microsoft.com/",
+          "status": 301,
+          "location": "https://to-do.office.com/tasks",
+          "server": "Kestrel",
+          "cfMitigated": null,
+          "contentType": null,
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        },
+        {
+          "url": "https://to-do.office.com/tasks",
+          "status": 417,
+          "location": null,
+          "server": "Microsoft-HTTPAPI/2.0",
+          "cfMitigated": null,
+          "contentType": null,
+          "title": "",
+          "bodySnippet": "",
+          "tlsAuthorized": null
+        }
+      ]
+    },
+    {
+      "parent": "chatgpt.com",
+      "id": "sora-com",
+      "startUrl": "https://sora.com/",
+      "ips": [
+        "198.18.37.80",
+        "2001:2::250d"
+      ],
+      "headStatus": 403,
+      "headLocation": null,
+      "chain": [
+        {
+          "url": "https://sora.com/",
+          "status": 403,
+          "location": null,
+          "server": "cloudflare",
+          "cfMitigated": "challenge",
+          "contentType": "text/html; charset=UTF-8",
+          "title": "Just a moment...",
+          "bodySnippet": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=Edge\"><meta name=\"robots\" content=\"",
+          "tlsAuthorized": true
+        }
+      ]
+    }
+  ],
+  "totalBefore": 204,
+  "totalAfter": 202,
+  "verified200": 196,
+  "pendingAntiBot": 6,
+  "deadLinksDeleted": [
+    "myseller-tmall-com",
+    "xinpin-tmall-com"
+  ],
+  "browserVerified": [
+    {
+      "id": "outlook-live-com",
+      "start": "https://outlook.live.com/",
+      "finalUrl": "https://outlook.live.com/mail/",
+      "navChain": [
+        301,
+        200
+      ],
+      "title": "Outlook"
+    },
+    {
+      "id": "todo-microsoft-com",
+      "start": "https://todo.microsoft.com/",
+      "finalUrl": "https://to-do.office.com/tasks",
+      "navChain": [
+        301,
+        200
+      ],
+      "title": "Microsoft To Do"
+    }
+  ],
+  "tmallNegativeControl": {
+    "url": "https://nonexistent-xyz-99887.tmall.com/",
+    "finalUrl": "https://store.taobao.com/shop/noshop.htm",
+    "status": 200,
+    "decodedTitle": "店铺浏览-淘宝网",
+    "bodyMarker": "没有找到相应的店铺信息"
+  },
+  "tmallPositiveControl": {
+    "url": "https://myseller.taobao.com/",
+    "finalUrl": "https://loginmyseller.taobao.com/",
+    "status": 200,
+    "title": "千牛工作台 - 商家一站式经营阵地"
+  }
+}

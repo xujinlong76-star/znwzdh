@@ -81,7 +81,10 @@ echo "verify_local exit=$?"
 describe("deploy-atomic robots/search 回读 WARN（不挡部署）", () => {
   it("接线：verify_local 经 nginx 回环回读 robots 与 /search", () => {
     expect(script).toContain("warn_robots_search");
-    expect(script).toContain("--resolve");
+    // 两处 curl（robots + /search）都必须带完整 --resolve 回环参数；
+    // 只查 "--resolve" 字样会被注释满足、删参数不红（2026-12-29 复核缺口）。
+    const resolveCount = script.split('--resolve "www.58q8.com:443:127.0.0.1"').length - 1;
+    expect(resolveCount).toBeGreaterThanOrEqual(2);
     expect(script).toContain("https://www.58q8.com/robots.txt");
     expect(script).toContain("https://www.58q8.com/search?q=");
   });

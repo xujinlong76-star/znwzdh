@@ -1230,7 +1230,7 @@ img {
   content: attr(data-host);
   grid-column: 2;
   align-self: end;
-  @apply mt-1 block truncate font-mono text-[11px] font-normal text-muted-foreground;
+  @apply mt-1.5 block truncate font-mono text-[11px] font-normal text-muted-foreground;
 }
 .sl-popover {
   position: fixed;

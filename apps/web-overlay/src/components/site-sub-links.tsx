@@ -146,6 +146,20 @@ export function SiteSubLinks({
     return () => clearTimers()
   }, [])
 
+  // 移动端（<=639px）CSS .sl-mc 默认折叠第 2 组防首屏过长；水合后同步 openGroups
+  // 与 aria-expanded/箭头符号，避免出现「▾ 却 0 张卡片」且首击收起（需点两次才能展开）。
+  const secondGroupName = foldableGroups ? groups[1]?.group : undefined
+  useEffect(() => {
+    if (!secondGroupName || typeof window === 'undefined') return
+    if (!window.matchMedia?.('(max-width: 639px)').matches) return
+    setOpenGroups((prev) => {
+      if (!prev.has(secondGroupName)) return prev
+      const next = new Set(prev)
+      next.delete(secondGroupName)
+      return next
+    })
+  }, [secondGroupName])
+
   useEffect(() => {
     if (!popup) return
     const onKeyDown = (e: KeyboardEvent) => {

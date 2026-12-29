@@ -49,4 +49,10 @@ describe('W1274 详情页子站区移动端 44px 触控', () => {
     expect(tsx).toContain('aria-expanded={expanded}')
     expect(tsx).toContain('min-h-11 w-full')
   })
+
+  it('移动端 <=639px 同步第 2 组 openGroups，避免 .sl-mc 隐藏卡片时箭头/aria-expanded 误标展开', () => {
+    const tsx = component()
+    expect(tsx).toMatch(/max-width:\s*639px/)
+    expect(tsx).toMatch(/setOpenGroups\([\s\S]*?\.delete\(/)
+  })
 })

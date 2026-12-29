@@ -37,7 +37,17 @@ import { sendError } from "../error-envelope.ts";
  * （listAllSites），上限给到实际导航库不可能触及的量级，并且只在
  * 匿名可触发的书签导出上设限；admin 冷备不设限（见下）。
  */
-const EXPORT_MAX_SITES = Math.max(100, Number(process.env.NAVHUB_EXPORT_MAX_SITES || 20_000));
+const EXPORT_MAX_SITES = (() => {
+  const raw = process.env.NAVHUB_EXPORT_MAX_SITES;
+  if (raw === undefined || raw.trim() === "") return 20_000;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) {
+    // Math.max(100, NaN) = NaN 会让导出上限语义静默失效（同 storage.ts C-3 口径）。
+    console.warn(`[navhub] NAVHUB_EXPORT_MAX_SITES 非法值 ${JSON.stringify(raw)}，回退默认 20000`);
+    return 20_000;
+  }
+  return Math.max(100, Math.floor(n));
+})();
 
 export type RestoreMode = "merge" | "replace";
 

@@ -112,7 +112,18 @@ type ClaimedJob = NonNullable<Awaited<ReturnType<AppContext["repo"]["claimNextJo
  * 阈值 3 会让一次真实下线多等一个周期才标出）。环境变量
  * NAVHUB_HEALTH_FAIL_THRESHOLD 仍可覆盖（运维旋钮，不改语义）。
  */
-export const HEALTH_FAIL_THRESHOLD = Math.max(1, Number(process.env.NAVHUB_HEALTH_FAIL_THRESHOLD ?? CONSECUTIVE_FAILURES_THRESHOLD));
+export const HEALTH_FAIL_THRESHOLD = (() => {
+  const raw = process.env.NAVHUB_HEALTH_FAIL_THRESHOLD;
+  if (raw === undefined || raw.trim() === "") return CONSECUTIVE_FAILURES_THRESHOLD;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) {
+    // Math.max(1, NaN) = NaN 会让 shouldMarkBroken 的 >= 恒 false：
+    // 坏 env 必须回退默认并显式警告，不能静默永不标 broken。
+    console.warn(`[navhub] NAVHUB_HEALTH_FAIL_THRESHOLD 非法值 ${JSON.stringify(raw)}，回退默认 ${CONSECUTIVE_FAILURES_THRESHOLD}`);
+    return CONSECUTIVE_FAILURES_THRESHOLD;
+  }
+  return Math.max(1, Math.floor(n));
+})();
 
 /**
  * 健康判定的纯函数部分（可单测，不碰网络）。

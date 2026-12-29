@@ -25,7 +25,17 @@ import { indexItemFromManifest, indexPluginsBatch, type IndexPluginItem } from "
  * 单次订阅源同步最多处理多少条清单条目（NAVHUB_TAP_IMPORT_MAX 可调）。
  * 清单长度来自远端，属于外部输入；处理上限必须在本侧成立。
  */
-const MAX_TAP_IMPORT_ITEMS = Math.max(1, Number(process.env.NAVHUB_TAP_IMPORT_MAX || 500));
+const MAX_TAP_IMPORT_ITEMS = (() => {
+  const raw = process.env.NAVHUB_TAP_IMPORT_MAX;
+  if (raw === undefined || raw.trim() === "") return 500;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) {
+    // Math.max(1, NaN) = NaN 会让 slice(0, NaN) 静默导入 0 条且不报 truncated。
+    console.warn(`[navhub] NAVHUB_TAP_IMPORT_MAX 非法值 ${JSON.stringify(raw)}，回退默认 500`);
+    return 500;
+  }
+  return Math.max(1, Math.floor(n));
+})();
 
 /** 同步租约时长：抓取 8s + 至多 500 条导入，15 分钟足够；循环内每 50 条续租 */
 const TAP_SYNC_LEASE_MS = 15 * 60_000;

@@ -346,7 +346,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           {/* 移动端品牌（方案 B：与唯一紧凑搜索框同行展示，搜索展开时让位） */}
           {!mobileSearchOpen ? (
             <span
-              className="max-w-[76px] shrink-0 truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+              className="max-w-[96px] shrink-0 truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
               title={sanitizeBrandText(siteConfig.basic.title || '58q8')}
             >
               {sanitizeBrandText(siteConfig.basic.title || '58q8').replace(/网址|大全/g, '').slice(0, 6) || '58q8'}

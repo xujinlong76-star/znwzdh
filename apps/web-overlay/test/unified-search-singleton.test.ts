@@ -69,6 +69,18 @@ describe('首页单一搜索窗（阶段 1 · 方案 B）', () => {
     const lazyBlock = toolbarSrc.slice(lazyStart, lazyEnd)
     expect(lazyBlock).not.toContain('<span>AI</span>')
     expect(lazyBlock).not.toContain('<span>相似</span>')
+    // 移动端品牌短名不得被收窄至 max-w-[76px]（否则「58q8导航」会被截成「58q8…」，见 mobile-fix-1212）
+    expect(toolbarSrc).not.toContain('max-w-[76px]')
+  })
+
+  it('BriefIsland 不含独立搜索框或重复搜索唤起入口', () => {
+    const briefSrc = overlayFile('src/components/brief-island.tsx')
+    expect(briefSrc).not.toContain('<input')
+    expect(briefSrc).not.toContain('<form')
+    expect(briefSrc).not.toContain('type="search"')
+    expect(briefSrc).not.toContain('role="search"')
+    expect(briefSrc).not.toContain('openUnifiedSearch')
+    expect(briefSrc).not.toContain('open-spotlight')
   })
 
   it('HomeCapsuleRow 与首页正文均不再挂载 AiFinderDialog（统一收口至 openUnifiedSearch）', () => {

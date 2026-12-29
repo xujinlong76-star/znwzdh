@@ -738,3 +738,34 @@ export async function openToolbarMore(page: Page): Promise<void> {
     timeout: 60_000,
   });
 }
+
+/**
+ * 首页胶囊改版（#1666）后传统分类默认折叠、未展开时分类网格/标准卡
+ * 不进 DOM。量测或断言传统分类内容的用例须先展开再断言原意图
+ * （2026-12-29 分诊：responsive-matrix/mobile-layout/home-brand-icons
+ * 三处同源测试过期；原实现在 diy-layout.spec.ts，抽到此处共用）。
+ * 水合前点击无响应：重试点击直到 layout-block 出现（最多约 25 秒）；
+ * 展开失败不在此吞错，后续断言会以原口径真红。
+ */
+export async function expandLegacyCategories(page: Page): Promise<void> {
+  const toggle = page.getByTestId('toggle-legacy-categories');
+  await page
+    .waitForFunction(
+      () =>
+        document.querySelector('[data-testid="toggle-legacy-categories"]') !== null ||
+        document.querySelector('[data-testid="layout-block"]') !== null,
+      undefined,
+      { timeout: 25_000 },
+    )
+    .catch(() => {});
+  for (let attempt = 0; attempt < 25; attempt++) {
+    if ((await page.getByTestId('layout-block').count()) > 0) break;
+    if (await toggle.isVisible().catch(() => false)) {
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+        await toggle.scrollIntoViewIfNeeded().catch(() => {});
+        await toggle.click().catch(() => {});
+      }
+    }
+    await page.waitForTimeout(1_000);
+  }
+}

@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test';
+import { expandLegacyCategories } from './helpers';
 
 /**
  * 移动端回归冒烟（2026-11-10）。
@@ -109,6 +110,16 @@ test.describe('移动端布局冒烟（Pixel 7）', () => {
 test.describe('触屏卡片操作栏（2026-12-01 进化轮）', () => {
   test('标准卡操作栏无需悬停即可见、可点：置顶 / 速览', async ({ page }) => {
     await page.goto('/');
+    // #1666 胶囊改版后标准卡只在默认折叠的传统分类区渲染：先展开再断言原意图
+    await expandLegacyCategories(page);
+    const standardCards = page.locator('[data-card-variant="standard"]');
+    await expect
+      .poll(() => standardCards.count(), {
+        timeout: 30_000,
+        message: '展开传统分类后仍无标准卡=首页结构变了（非触屏操作栏回归）',
+      })
+      .toBeGreaterThan(0);
+    await standardCards.first().scrollIntoViewIfNeeded();
 
     // 标准卡（默认模式）根节点带 data-card-variant="standard"；其操作栏
     // 在触屏上无需任何悬停/点按就应已挂载且可见（挂载由 engaged 门放行，
@@ -139,8 +150,17 @@ test.describe('触屏卡片操作栏（2026-12-01 进化轮）', () => {
 
   test('速览弹窗可钉入速览坞：首 tap 钉入后弹窗不关、坞内出现该站、再点取消', async ({ page }) => {
     await page.goto('/');
+    // #1666 胶囊改版后标准卡只在默认折叠的传统分类区渲染：先展开再断言原意图
+    await expandLegacyCategories(page);
+    await expect
+      .poll(() => page.locator('[data-card-variant="standard"]').count(), {
+        timeout: 30_000,
+        message: '展开传统分类后仍无标准卡=首页结构变了（非触屏操作栏回归）',
+      })
+      .toBeGreaterThan(0);
 
     const card = page.locator('[data-card-variant="standard"]').first();
+    await card.scrollIntoViewIfNeeded();
     const bar = card.locator('.nav-card-actionbar').first();
     await expect(bar, '触屏下标准卡操作栏应已挂载可见').toBeVisible({ timeout: 20_000 });
     const peekButton = bar.getByRole('button', { name: /速览与行动：/ });

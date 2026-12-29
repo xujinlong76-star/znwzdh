@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome, expandLegacyCategories } from './helpers';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
@@ -199,30 +199,7 @@ async function scrollRevealAll(page: Page) {
   });
 }
 
-// 首页胶囊改版：旧分类默认折叠，DIY 用例先展开传统分类再断言 layout-block
-async function expandLegacyCategories(page: Page) {
-  const toggle = page.getByTestId('toggle-legacy-categories');
-  await page
-    .waitForFunction(
-      () =>
-        document.querySelector('[data-testid="toggle-legacy-categories"]') !== null ||
-        document.querySelector('[data-testid="layout-block"]') !== null,
-      undefined,
-      { timeout: 25_000 },
-    )
-    .catch(() => {});
-  // 水合前点击无响应：重试点击直到 layout-block 出现（最多约 25 秒）
-  for (let attempt = 0; attempt < 25; attempt++) {
-    if ((await page.getByTestId('layout-block').count()) > 0) break;
-    if (await toggle.isVisible().catch(() => false)) {
-      if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-        await toggle.scrollIntoViewIfNeeded().catch(() => {});
-        await toggle.click().catch(() => {});
-      }
-    }
-    await page.waitForTimeout(1_000);
-  }
-}
+// expandLegacyCategories 已抽到 ./helpers 共用（responsive/mobile/home-brand 同源适配）
 
 async function reloadPage(page: Page) {
   // 重载偶发 ERR_ABORTED（帧在导航中途被拆）：回退到整页 goto，断言不变
@@ -904,12 +881,35 @@ test.describe('DIY 排版工坊 - Phase 1', () => {
     await enterDiyMode(page);
 
     const block = await richBlock(page);
-    const initialIds = await getCardIdsInBlock(block);
+    // 渐进补卡重渲染可能换掉首卡节点使 engaged 复位：先等卡序稳定再取目标
+    const initialIds = await stableCardIds(page, block);
     const targetId = initialIds[0];
 
     const firstCard = block.getByTestId('site-card').nth(0);
-    await firstCard.hover();
+    // 与 1.1 同型：hover 前先滚入视口（390 视口下首卡可能在折叠线外/
+    // 被粘性工具栏遮挡，hover 落点不触发 pointerEnter）并等区块外框稳定
+    await firstCard.scrollIntoViewIfNeeded();
+    await waitForBlocksSettled(page, block, block);
     const hideBtn = firstCard.getByTestId('card-action-hide');
+    // 编辑胶囊双门：编辑层动态 chunk 到达前胶囊不挂、engaged 由 hover 置位；
+    // chunk 慢/节点被补卡换掉时单次 hover 后元素不存在（flaky 实证）。
+    // 以 poll 重试 hover 直到隐藏按钮出现，总预算 30s；超时消息区分
+    // 「chunk/engaged 未就绪」与「真不出」——仍不出按产品真 bug 升级，不再加超时。
+    await expect
+      .poll(
+        async () => {
+          await firstCard.scrollIntoViewIfNeeded().catch(() => {});
+          await firstCard.hover().catch(() => {});
+          return hideBtn.isVisible().catch(() => false);
+        },
+        {
+          timeout: 30_000,
+          intervals: [500, 1_000, 2_000],
+          message:
+            'card-action-hide 30s 内重试 hover 仍不出现：编辑层 chunk/engaged 未就绪或悬停胶囊真不出（升级产品真 bug 单，附 console 证据）',
+        },
+      )
+      .toBe(true);
     await expect(hideBtn).toBeVisible();
     await hideBtn.click();
 

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome, expandLegacyCategories } from './helpers';
+import { expectedColumnsForWidth } from './grid-columns';
 
 // 导航读锁：settings 单分类播种 / degrade 降级桩窗口内首页数据被改写，
 // 本文件让行等待（写者恢复基线后放行），避免读到中途数据假红
@@ -455,43 +456,7 @@ for (const vp of ACTIVE_VIEWPORTS) {
  * 断言 5：首页网格列数与首屏露出基线（量测报告）
  * ========================================================================== */
 
-/*
- * Tailwind v4 容器断点（rem → px，按 16px 根字号；与 responsive-grid.ts 同源）。
- * 网格类名在运行时解析，见 expectedColumnsForWidth。
- */
-const CONTAINER_BP_PX: Record<string, number> = {
-  '3xs': 256, '2xs': 288, xs: 320, sm: 384, md: 448, lg: 512, xl: 576,
-  '2xl': 672, '3xl': 768, '4xl': 896, '5xl': 1024, '6xl': 1152, '7xl': 1280,
-}
-
-/**
- * 按网格实际应用的类名推导指定容器宽度下的列数。
- *
- * 为什么不写死断点：实测网格的类名随展示模式/嵌入方式而变——标准模式嵌
- * Bento 时为 `grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3
- * @[960px]:grid-cols-4`，其余走 CARD_GRID 系（@xl 576 / @4xl 896 /
- * @6xl 1152）。2026-12-05 的 1366=3 列与 12-08 起稳定的 4 列并存，
- * 说明断点随类名/种子状态而变；写死任一阈值都会在另一状态下误报。
- * 无法解析的类名返回 null，调用方必须 loud fail（不要静默放过）。
- */
-function expectedColumnsForWidth(gridClass: string, width: number): number | null {
-  const steps: Array<[number, number]> = []
-  const re = /@\[(\d+)px\]:grid-cols-(\d+)|@([0-9a-z]+):grid-cols-(\d+)/g
-  let mm: RegExpExecArray | null
-  while ((mm = re.exec(gridClass)) !== null) {
-    if (mm[1] !== undefined) steps.push([Number(mm[1]), Number(mm[2])])
-    else if (mm[3] !== undefined && CONTAINER_BP_PX[mm[3]] !== undefined) {
-      steps.push([CONTAINER_BP_PX[mm[3]], Number(mm[4])])
-    }
-  }
-  const base = /(?:^|\s)grid-cols-(\d+)(?:\s|$)/.exec(gridClass)
-  if (steps.length === 0 && !base) return null
-  let cols = base ? Number(base[1]) : 1
-  for (const [w, c] of steps.sort((a, b) => a[0] - b[0])) {
-    if (width >= w) cols = c
-  }
-  return cols
-}
+// 列数推导纯函数在 ./grid-columns（expectedColumnsForWidth，含视口断点解析与单测）
 
 const MEASURE_VIEWPORTS = ['390x844', '1024x768', '1366x768', '1440x900'] as const
 
@@ -510,6 +475,9 @@ test.describe('grid-metrics', () => {
       test.setTimeout(240_000) // 揭示+稳定+轮询量测的预算须覆盖慢机
       await page.setViewportSize({ width: vp.width, height: vp.height })
       await page.goto('/')
+      // #1666 胶囊改版后传统分类默认折叠：先展开，量测对象恢复为
+      // 传统分类主网格（折叠态 fallback 会误抓胶囊精选网格）
+      await expandLegacyCategories(page)
       await settle(page)
 
       // 渐进渲染下首屏卡片逐帧补齐：先全页揭示并等文档高度稳定（占位段
@@ -599,8 +567,8 @@ test.describe('grid-metrics', () => {
        * 大屏少列）仍是硬失败。「小屏不能多列、大屏不能少列」这条业务底线不变，
        * 那才是历史上真正出问题的地方。
        */
-      const colsFromGrid = expectedColumnsForWidth(m.gridClassName, m.containerWidth)
-      const colsFromContainer = expectedColumnsForWidth(m.gridClassName, m.queryContainerWidth)
+      const colsFromGrid = expectedColumnsForWidth(m.gridClassName, m.containerWidth, vp.width)
+      const colsFromContainer = expectedColumnsForWidth(m.gridClassName, m.queryContainerWidth, vp.width)
       if (colsFromGrid === null || colsFromContainer === null) {
         throw new Error(
           vpName + ' 网格类名无法解析列数断点，需更新 expectedColumnsForWidth: ' + m.gridClassName,

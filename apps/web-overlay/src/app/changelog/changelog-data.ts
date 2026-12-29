@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: 'E2E 过期测试修复：胶囊改版后三处先展开传统分类再断言、DIY 悬停时序加固', status: '进行中', evidence: '分支 fix/e2e-capsule-expand-1229 · 基底 fb588b6e · 未合并未部署 · 定向 E2E 本地未跑（无 node_modules）待 CI 真跑', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

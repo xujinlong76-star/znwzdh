@@ -1,0 +1,51 @@
+# 全站重复功能与重复入口研究修复证据包（dedupe-features-1229）
+
+- **分支**：`feat/dedupe-features-1229`
+- **基线**：`github/main@fb588b6eeb2f698e483ea2185749cbc67feaae36`
+- **部署状态**：**未合并、未部署**（待 PR #1828 先合并后合入）
+- **参考审计**：豆包 `design-bench-1219/evidence/duplicate-entry-{audit,desktop,fullpage}-1229.md`（已逐条回源 `github/main` 核实，未照抄）
+- **PR #1828 依赖顺序**：`PR #1828 (feat/search-merge-1228@752d50088)` → `feat/dedupe-features-1229` →（可选）`feat/search-merge-p3-1228@d0664575e`
+
+> **采集方式诚实说明**：`before/` 与 `after/` 各 8 张 PNG 为 **零回环组件级 Chrome headless 实拍**（`esbuild` + `react-dom/server renderToStaticMarkup` + 轻量 preflight/layout CSS + 系统 Chrome `1440×900` / `390×844`），未启 Next 全站构建（本机 C 盘仅余 6.87 GB 禁重构建、可用物理内存 0.16–5.16 GB / 15.90 GB、Windows 阻断回环 TCP）。完整线上基线截图见豆包 57/58/59 证据目录。
+
+## 1. 全站重复清单总表（按用户任务）
+
+| 组 | 用户任务 / 页面 | 重复现象（核实来源） | 保留（最好）及依据 | 删除 / 合并 / 避让 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| G1 | 站内搜索（首页顶栏 / `TaskIntelBar` / `HomeTaskCapsuleHub` / `SpotlightModal` / `AiFinderDialog`） | 首页 3 输入框、双命令面板、双挂载 `AiFinder` | 顶栏唯一搜索窗 + 单一 4 Tab 面板（旅程顺、无重复维护） | **避让 PR #1828**：已由 `feat/search-merge-1228@752d50088` 实现阶段 1+2，本 PR 不改其任何源码文件 | 依赖 PR #1828 |
+| G2a | 登录直达 URL（`/auth/login`） | `next.config.js` 与 `public-alias-redirects.ts` 有 `/login`、`/signin`、`/sign-in`、`/auth/register`，**漏 `/auth/login`**；仓库无 `/auth/login` 页面文件（「三层登录页」未证实） | `/auth/signin` 唯一登录页（真实认证实现、无多套逻辑） | 补齐 `/auth/login → /auth/signin` 308（`public-alias-redirects.ts` + 双端 `next.config.js`） | 本 PR 已修 |
+| G2b | 移动端「我的」入口（`GlobalTopBar` + `MobileNav`） | `< sm` 窄屏顶栏 `/me` 与常驻底栏「我的」（`/me`）同屏重复（单57 D-03） | 移动端保留 `MobileNav` 底栏「我的」（含未读角标，拇指可达）；桌面 `>= sm` 保留顶栏「我的」 | `GlobalTopBar` `/me` 加 `hidden sm:inline-flex`（首页 `navigation-toolbar.tsx` 属 #1828 冲突文件，待合入后同口径收口） | 本 PR 已修（首页待 #1828） |
+| G3 | 收藏导入（`/favorites` 0 条态） | 并列独立高亮「导入书签」主按钮与「导入 ▾」下拉，二者首项打开同一弹窗（单58 D-05 / 单59 F-03） | 唯一 1 个高亮 `DropdownMenuTrigger`「导入书签 ▾」（收口书签/MD、加密金库、明文 JSON 三种格式） | 移除 0 条态独立重复 `<Button>导入书签</Button>` | 本 PR 已修 |
+| G4 | 用户中心同卡双跳（`/me` 匿名态 + 登录态） | 匿名 `AccountCard` 速览卡「本机收藏 N」与底部「查看本机收藏」同跳 `/favorites`（单58 D-04 / 单59 F-02）；登录态 `OverviewPage`「逛插件市场 →」误链 `/me/plugins`（与右上「管理扩展 →」重复） | 匿名态保留速览卡数字入口；登录态「逛插件市场 →」真实指向 `/marketplace` | 移除匿名 `AccountCard` 冗余「查看本机收藏」按钮；修正 `OverviewPage` 零态 CTA 目标 | 本 PR 已修（实机登录态仍标未证实） |
+| G5a | 组合包相似推荐（`/marketplace/[slug]`） | `PluginSimilar` 未排除组合包自身 `bundleItems` 成员（单59 F-06） | 组合包成员清单展示真实包含关系，相似插件仅推荐包外新插件 | `PluginSimilar` 新增 `excludeSlugs`，组合包详情传入 `bundleItems` slug 集合 | 本 PR 已修 |
+| G5b | 插件卡片详情锚点（`/marketplace`） | 卡片标题 `<Link>`（含伪外链图标）与底部「详情」`<Link>` 同目标（单59 F-08） | 保留底部「详情」`<Link>`（兼容 `seo-internal-links` 锁定的 `aria-label`）+ stretched-link 覆盖整卡点击 | 标题改纯文本 `<h3>`（去掉重复锚点与 `ExternalLink` 图标），交互控件提 `relative z-10` | 本 PR 已修 |
+| G6a | 根分类子分类列表（`/category/[slug]`） | 根分类顶部「包含子分类目录 (N)」带计数，底部又全量重复无计数「子分类」（单59 F-04） | 保留顶部带站点数计数的子分类直达轨 | 底部列表限 `!isRootPage && related.length > 0`（保留非根页「同类分类」与不同源 `curatedRelated`） | 本 PR 已修 |
+| G6b | 标签页全量出口（`/tags/[slug]`） | 截断态（>100 站）下 `TagResultsBoard` 与 `RelatedTags` 双挂 `/search?tag=` 链接（单59 F-05） | 保留 `TagResultsBoard` 明确标注上限与分页的唯一出口 | `RelatedTags` 加 `showViewAll` prop，截断态传 `false` | 本 PR 已修 |
+| G6c | 分类/标签搜索作用域（D-02 / D-03 / F-10） | 全站检索框与本页即时筛选框视觉相近 | 作用域确不同，均保留 | 补明文标签「全站检索（不限于当前分类/标签）」 | 本 PR 已强化 |
+| G7 | 详情页三区推荐重叠（`/site/[id]`） | 对标平替 / 同分类 / KNN 相似三区同站重复（单59 F-07） | 权威度：平替 > 同分类（SSR 内链保底）> KNN 向量增量 | `relatedCandidates` 过滤 `shownAltIds`（全重叠保底）；`dedupedSimilar` 过滤 `shownAltIds ∪ shownRelatedIds` | 本 PR 已修 |
+| G8 | 每日简报跨源/跨板块重复（`/brief`） | `hotPicks` 跨源同题重复 + 下方完整六源 `HotlistSection` 同屏双份（单57 D-04 / 单59 F-09） | `lib/brief-dedupe.ts` 跨源规范化去重并标「N源上榜」；完整六源列表用 `<details>` 诚实保留 | 有精选时 `<details>` 默认折叠，无精选/降级时 `defaultOpen={true}` | 本 PR 已修 |
+| G9 | `/import` vs `/marketplace/import` vs `/favorites` 导入 | 名称含“导入” | 数据域不同（全量书签归类工作台 vs `.navhub-plugin.json` vs 快捷收藏弹窗），非重复 | 保留，不动 | 非重复 |
+| G10 | `/brief` vs `/hot`、`/drama` vs `/videos`、`/ask` vs `/search`、`/custom` vs `/me/workspaces` | 相近栏目 | 数据源与任务均正交，非重复 | 保留，不动 | 非重复 |
+| G11 | 登录态实机 `/me`、`/favorites`、`/me/plugins`、`/me/workspaces`、`/auth/login` 三层页 | 无生产登录凭据 | — | 未改无证据处；待登录态补测 | 未证实 |
+
+## 2. 独立入口计数前后对照（`metrics-before.json` vs `metrics-after.json`）
+
+| 指标 | Before (`fb588b6ee`) | After (`feat/dedupe-features-1229`) |
+| :--- | ---: | ---: |
+| `shell_me_hidden_on_mobile` | `false` | `true` |
+| `meAnonAccount_favorites_links` | `2` | `1` |
+| `meReadyOverview_me_plugins_links` | `3` | `2` |
+| `meReadyOverview_marketplace_links` | `0` | `1` |
+| `pluginCard_detail_links` | `2` | `1` |
+| `relatedTagsTruncated_search_tag_links` | `1` | `0` |
+| `relatedTagsDefault_search_tag_links` | `1` | `1` |
+
+## 3. 存量说明
+
+- `58q8-开发进度总表.md` 在 `github/main` 仓库内未检索到（标未证实）；本表与 `CHANGELOG.md` + `apps/web-overlay/src/app/changelog/changelog-data.ts` 同步记账。
+- `knn-detail-link-guard.test.ts` 与 `site-detail-404.test.ts` 在 `github/main@fb588b6ee` 存量断言硬编码 `href={/site/${encodeURIComponent(s.id)}}`（已被主干 `siteDetailPath(s)` 迁移替代）且依赖生成的 `apps/web/` 镜像，属主干既有问题，本 PR 未越界修改。
+
+## 4. 视觉核对记录（独立子代理审阅 `before/` vs `after/` 16 张 PNG）
+
+- **PASS**：`01-shell-desktop-1440.png`（桌面顶栏保留「登录」「我的」、无底栏）、`02-me-anon-account-desktop-1440.png`（底部移除冗余「查看本机收藏」按钮，保留上方速览卡「本机收藏 0」）、`03-me-ready-overview-desktop-1440.png`（「扩展与工作台」卡正常，零态 CTA 真实指向 `/marketplace`）、`04-plugin-card-desktop-1440.png`（标题改纯文本去伪外链图标，底部「详情」与「安装」完整）、`05-related-tags-truncated-desktop-1440.png`（重拍去圆点后排版清晰，截断态不再渲染重复「查看「智能体」下的全部站点」链接）。
+- **工具限制诚实说明**：`01-shell-mobile-390.png`、`02-me-anon-account-mobile-390.png`、`04-plugin-card-mobile-390.png` 实测 PNG 尺寸为 `390×844`，但 Windows 系统下 Chrome headless `--window-size=390,844` 受 OS 最小窗口宽（约 500px）约束，内联布局宽度按 ~500px 计算再裁切至 390px，导致右缘被切；直接核验生成的 SSR HTML 已确认 `GlobalTopBar` 窄屏仅展示「登录」（`/me` 为 `hidden sm:inline-flex`）、`MobileNav` 完整渲染 5 项 `flex-1`（首页/分类/短剧/收藏/我的）、`AccountCard` 已删冗余按钮、`PluginCard` 已去标题重复锚点。真实移动设备视口复验需待全站构建/Playwright CDP `setDeviceMetricsOverride` 环境执行。

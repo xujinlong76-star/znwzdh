@@ -1,0 +1,25 @@
+{
+  "phase": "before",
+  "root": "G:\\wt-dedupe-features-1229",
+  "capturedAt": "2026-12-29T15:45:41.872Z",
+  "ssrCounts": {
+    "shell_me_links_total": 2,
+    "shell_me_hidden_on_mobile": false,
+    "meAnonAccount_favorites_links": 2,
+    "meReadyOverview_me_plugins_links": 3,
+    "meReadyOverview_marketplace_links": 0,
+    "pluginCard_detail_links": 2,
+    "relatedTagsTruncated_search_tag_links": 1,
+    "relatedTagsDefault_search_tag_links": 1
+  },
+  "screenshots": [
+    "01-shell-desktop-1440.png",
+    "01-shell-mobile-390.png",
+    "02-me-anon-account-desktop-1440.png",
+    "02-me-anon-account-mobile-390.png",
+    "03-me-ready-overview-desktop-1440.png",
+    "04-plugin-card-desktop-1440.png",
+    "04-plugin-card-mobile-390.png",
+    "05-related-tags-truncated-desktop-1440.png"
+  ]
+}

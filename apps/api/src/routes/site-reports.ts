@@ -48,7 +48,11 @@ export const SITE_REPORT_KIND_LABELS = KIND_LABELS;
 const ReportBody = z.object({
   kinds: z
     .array(z.enum(SITE_REPORT_KINDS))
-    .min(1, "请至少选择一种问题类型"),
+    .min(1, "请至少选择一种问题类型")
+    // 上限=枚举总数且去重：匿名端点不设上限时，重复元素可把
+    // kinds JSON 撑到请求体上限量级落库（存储放大）。
+    .max(SITE_REPORT_KINDS.length, "问题类型过多")
+    .transform((v) => [...new Set(v)]),
   detail: z
     .string()
     .trim()

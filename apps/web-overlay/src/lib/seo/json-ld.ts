@@ -43,6 +43,26 @@ interface PluginRef {
 export const MAX_ITEM_LIST = 100
 
 /**
+ * description 截断到 300 个 UTF-16 单元，绝不产出孤代理。
+ *
+ * 直接 slice(0, 300) 时，第 300 个单元若落在增补平面字符（emoji 等）
+ * 的代理对中间，末尾会留下孤立高代理，JSON.stringify 输出未配对的
+ * \ud83d 类转义——非法 Unicode 标量，严格解析器/搜索引擎可能整段
+ * 丢弃结构化数据。输入本身带有的孤代理（脏数据）同样剔除。
+ * 普通文本（BMP 内）截断结果与 slice(0, 300) 逐字一致。
+ */
+function truncateDescription(desc: string): string {
+  let out = ''
+  for (const ch of desc) {
+    const code = ch.codePointAt(0) ?? 0
+    if (code >= 0xd800 && code <= 0xdfff) continue // 孤代理：剔除
+    if (out.length + ch.length > 300) break // 不拆代理对
+    out += ch
+  }
+  return out
+}
+
+/**
  * origin 归一 + 路径拼接。
  * 保证协议头之外不会出现 `//`（canonical / sitemap 曾因尾斜杠踩过这个坑）。
  */
@@ -72,7 +92,7 @@ export function webSiteLd(
   options?: { path?: string; inLanguage?: string },
 ): Record<string, unknown> {
   const cleanName = (name ?? '').trim()
-  const cleanDesc = typeof description === 'string' ? description.trim() : ''
+  const cleanDesc = truncateDescription(typeof description === 'string' ? description.trim() : '')
   const target = (searchTargetTemplate ?? '').trim()
   const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
@@ -88,7 +108,7 @@ export function webSiteLd(
     url: pageUrl,
     inLanguage: options?.inLanguage ?? 'zh-CN',
     publisher: { '@id': `${absUrl(origin, '/')}#organization` },
-    ...(cleanDesc ? { description: cleanDesc.slice(0, 300) } : {}),
+    ...(cleanDesc ? { description: cleanDesc } : {}),
     ...(target
       ? {
           potentialAction: {
@@ -115,7 +135,7 @@ export function organizationLd(
   description?: string | null,
 ): Record<string, unknown> {
   const cleanName = (name ?? '').trim()
-  const cleanDesc = typeof description === 'string' ? description.trim() : ''
+  const cleanDesc = truncateDescription(typeof description === 'string' ? description.trim() : '')
   const logo = (logoPath ?? '').trim() || '/icons/icon-512.png'
   const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
@@ -127,7 +147,7 @@ export function organizationLd(
     ...(alternateName.length ? { alternateName } : {}),
     url: absUrl(origin, '/'),
     logo: absUrl(origin, logo),
-    ...(cleanDesc ? { description: cleanDesc.slice(0, 300) } : {}),
+    ...(cleanDesc ? { description: cleanDesc } : {}),
   }
 }
 
@@ -303,12 +323,12 @@ export function jsonLdScript(data: unknown): string {
 export function softwareApplicationLd(origin: string, plugin: PluginRef): Record<string, unknown> {
   const name = (plugin?.name ?? '').trim()
   const slug = (plugin?.slug ?? '').trim()
-  const desc = typeof plugin?.description === 'string' ? plugin.description.trim() : ''
+  const desc = truncateDescription(typeof plugin?.description === 'string' ? plugin.description.trim() : '')
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: name || '58q8插件',
-    ...(desc ? { description: desc.slice(0, 300) } : {}),
+    ...(desc ? { description: desc } : {}),
     applicationCategory: 'WebApplication',
     ...(slug ? { url: absUrl(origin, `/marketplace/${encodeURIComponent(slug)}`) } : {}),
   }
@@ -326,7 +346,7 @@ export function profilePageLd(
 ): Record<string, unknown> {
   const name = (input?.name ?? '').trim()
   const path = (input?.path ?? '').trim()
-  const desc = typeof input?.description === 'string' ? input.description.trim() : ''
+  const desc = truncateDescription(typeof input?.description === 'string' ? input.description.trim() : '')
   return {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
@@ -335,7 +355,7 @@ export function profilePageLd(
       '@type': 'Person',
       name: name || '58q8插件作者',
       ...(path ? { url: absUrl(origin, path) } : {}),
-      ...(desc ? { description: desc.slice(0, 300) } : {}),
+      ...(desc ? { description: desc } : {}),
     },
   }
 }
@@ -382,7 +402,7 @@ function isoDateOrUndefined(value: number | null | undefined, nowMs?: number): s
 export function siteDetailWebPageLd(origin: string, site: SiteDetailRef, nowMs?: number): Record<string, unknown> {
   const id = (site?.id ?? '').trim()
   const name = (site?.title ?? '').trim() || '站点详情'
-  const desc = typeof site?.description === 'string' ? site.description.trim() : ''
+  const desc = truncateDescription(typeof site?.description === 'string' ? site.description.trim() : '')
   const pageUrl = absUrl(origin, `/site/${encodeURIComponent(siteDetailKey({ id, slug: site?.slug }))}`)
   const datePublished = isoDateOrUndefined(site?.createdAt, nowMs)
   const rawModified = isoDateOrUndefined(site?.updatedAt, nowMs)
@@ -396,7 +416,7 @@ export function siteDetailWebPageLd(origin: string, site: SiteDetailRef, nowMs?:
     '@id': `${pageUrl}#webpage`,
     url: pageUrl,
     name,
-    ...(desc ? { description: desc.slice(0, 300) } : {}),
+    ...(desc ? { description: desc } : {}),
     inLanguage: 'zh-CN',
     isPartOf: { '@id': `${absUrl(origin, '/')}#website` },
     ...(datePublished ? { datePublished } : {}),

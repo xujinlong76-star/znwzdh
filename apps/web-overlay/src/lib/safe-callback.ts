@@ -33,7 +33,7 @@ export function normalizeCallbackUrl(
     // 特殊 scheme 下 \ 按 / 解析）：只验 origin 会收敛出协议相对外链，
     // router.replace / location.assign 会把它当站外地址跳走。
     // 与 safe-url / shortlink-target 的 //、/\ 拒绝口径一致。
-    if (url.pathname.startsWith('//') || url.pathname.startsWith('/\\')) return fallback
+    if (url.pathname.startsWith('//') || url.pathname.startsWith('/\')) return fallback
 
     const path = `${url.pathname}${url.search}${url.hash}`
     return path || fallback

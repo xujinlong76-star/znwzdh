@@ -27,7 +27,7 @@ describe("normalizeCallbackUrl：登录回跳只允许同源路径", () => {
   it("站外、协议相对、反斜杠与 javascript: 一律回退到用户中心", () => {
     expect(normalizeCallbackUrl("https://evil.example/admin", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("//evil.example/admin", ORIGIN)).toBe("/me");
-    expect(normalizeCallbackUrl("/\\evil.example/admin", ORIGIN)).toBe("/me");
+    expect(normalizeCallbackUrl("/\evil.example/admin", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("javascript:alert(1)", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("data:text/html,<script>alert(1)</script>", ORIGIN)).toBe("/me");
   });
@@ -35,7 +35,7 @@ describe("normalizeCallbackUrl：登录回跳只允许同源路径", () => {
   it("同源绝对 URL 内嵌双斜杠路径不得收敛出协议相对外链", () => {
     expect(normalizeCallbackUrl("https://navhub.example//evil.example/phish", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("//navhub.example//evil.example/phish", ORIGIN)).toBe("/me");
-    expect(normalizeCallbackUrl("https://navhub.example/\\evil.example/phish", ORIGIN)).toBe("/me");
+    expect(normalizeCallbackUrl("https://navhub.example/\evil.example/phish", ORIGIN)).toBe("/me");
   });
 
   it("畸形 URL 回退，且支持显式自定义 fallback", () => {

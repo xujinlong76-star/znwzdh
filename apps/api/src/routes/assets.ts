@@ -174,9 +174,13 @@ function iconBytesMatchDeclaredType(buf: Buffer, declaredMime: string): boolean 
   return detectIconFormat(buf) === expected;
 }
 
-// 转义 XML 特殊字符（兜底 SVG 用）
+// 转义 XML 特殊字符（兜底 SVG 用）；先剥 XML 1.0 非法字符（C0 控制符、
+// U+FFFE/U+FFFF、孤代理），否则 title 首字为控制符时生成非法 SVG 碎图，
+// 且按 hostHash 缓存 1 小时放大（与 #1807 escapeXml 同口径）。
 function escapeXmlChar(str: string): string {
   return str
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -188,7 +192,7 @@ function escapeXmlChar(str: string): string {
 function generateFallbackSvg(monogram: string, seed: string): string {
   const hash = fnv1aHash(seed || "navhub");
   const palette = PRESET_GRADIENTS[hash % PRESET_GRADIENTS.length]!;
-  const char = escapeXmlChar((monogram || "N").slice(0, 1).toUpperCase());
+  const char = escapeXmlChar((Array.from(monogram || "N")[0] ?? "N").toUpperCase()) || "N";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
@@ -252,7 +256,7 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
       const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, "");
       const hostHash = createHash("md5").update(hostname).digest("hex").slice(0, 16);
       const titleFallback = (query.title || hostname).trim();
-      const monogram = titleFallback.replace(/^[\p{P}\p{S}\s]+/u, "")[0] || hostname[0] || "N";
+      const monogram = Array.from(titleFallback.replace(/^[\p{P}\p{S}\s]+/u, ""))[0] || hostname[0] || "N";
 
       // 1. 检查客户端 If-None-Match 协商缓存
       const clientEtag = req.headers["if-none-match"];

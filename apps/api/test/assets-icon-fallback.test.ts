@@ -231,6 +231,26 @@ describe("GET /api/assets/icon 兜底路径", () => {
     expect(res.headers["content-type"]).toContain("image/png");
   });
 
+  it("title 首字为 XML 非法字符时剥除回落 N，不生成非法 SVG；emoji 按码点完整保留", async () => {
+    const hostA = `icon-ctrl-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const ctrl = await app.inject({
+      method: "GET",
+      url: `/api/assets/icon?domain=${hostA}&title=${encodeURIComponent("\u0000abc")}`,
+    });
+    expect(ctrl.statusCode, ctrl.body).toBe(200);
+    expect(ctrl.headers["content-type"]).toContain("image/svg+xml");
+    expect(ctrl.body).not.toContain("\u0000");
+    expect(ctrl.body).toContain(">N<");
+
+    const hostB = `icon-emoji-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const emoji = await app.inject({
+      method: "GET",
+      url: `/api/assets/icon?domain=${hostB}&title=${encodeURIComponent("\u{1F600}abc")}`,
+    });
+    expect(emoji.statusCode, emoji.body).toBe(200);
+    expect(emoji.body).toContain("\u{1F600}");
+  });
+
   it("缺少 url/domain 参数时拒绝，不落到兜底 SVG", async () => {
     const res = await app.inject({ method: "GET", url: "/api/assets/icon" });
     expect(res.statusCode).toBe(400);

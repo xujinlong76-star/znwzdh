@@ -44,7 +44,7 @@ export function GlobalTopBar() {
           </Link>
           <Link
             href="/me"
-            className="inline-flex min-h-11 items-center rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
+            className="hidden sm:inline-flex min-h-11 items-center rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
           >
             我的
           </Link>

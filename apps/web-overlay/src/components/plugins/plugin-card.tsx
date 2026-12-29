@@ -31,7 +31,6 @@ import {
   Download,
   Check,
   ArrowUpCircle,
-  ExternalLink,
   Layers,
   Share2,
   Loader2,
@@ -520,7 +519,7 @@ export function PluginCard<T extends MarketplaceCard>({
                   e.stopPropagation()
                   setAuditModalOpen(true)
                 }}
-                className="cursor-pointer inline-flex items-center"
+                className="relative z-10 cursor-pointer inline-flex items-center"
               >
                 <Badge
                   variant="outline"
@@ -542,18 +541,14 @@ export function PluginCard<T extends MarketplaceCard>({
           <span className="text-[11px] font-mono text-muted-foreground">v{plugin.version}</span>
         </div>
 
-        {/* 插件标题与描述 */}
+        {/* 插件标题与描述（整卡可点击由底部「详情」stretched-link 唯一承担，避免双锚点重复） */}
         <div className="space-y-1.5">
-          <Link
-            href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
-            // 标题在卡片里可能被裁行，全称放 title + aria-label，不因展示收敛而丢信息
+          <h3
             title={plugin.name}
-            aria-label={plugin.name}
-            className="group/title inline-flex min-w-0 items-center gap-1.5 font-semibold text-foreground hover:text-primary active:opacity-70 transition-colors text-base"
+            className="inline-flex min-w-0 items-center gap-1.5 font-semibold text-foreground group-hover:text-primary transition-colors text-base"
           >
             <span className="min-w-0 break-words">{cardTitle(plugin.name)}</span>
-            <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-40 sm:opacity-0 -translate-x-1 transition-all group-hover/title:opacity-100 group-hover/title:translate-x-0" />
-          </Link>
+          </h3>
           <p className="text-[13px] text-muted-foreground line-clamp-2 leading-relaxed min-h-[38px] break-words">
             {/* 描述里的统计数字用 summary 派生值覆盖：卡片上文案与徽章必须同源（SSOT） */}
             {resolvePluginDescription(plugin.description || '', summary) || '暂无描述'}
@@ -574,7 +569,7 @@ export function PluginCard<T extends MarketplaceCard>({
             {plugin.ownerKey ? (
               <Link
                 href={`/marketplace/author/${encodeURIComponent(plugin.ownerKey)}`}
-                className="font-medium text-foreground hover:text-primary hover:underline"
+                className="relative z-10 font-medium text-foreground hover:text-primary hover:underline"
               >
                 {sanitizeBrandText(plugin.author)}
               </Link>
@@ -624,7 +619,7 @@ export function PluginCard<T extends MarketplaceCard>({
             aria-label={starred ? '取消星标' : '点亮星标'}
             aria-pressed={starred}
             className={cn(
-              'inline-flex items-center gap-1 px-2 py-1.5 min-h-[32px] rounded-md transition-colors border',
+              'relative z-10 inline-flex items-center gap-1 px-2 py-1.5 min-h-[32px] rounded-md transition-colors border',
               starred
                 ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
                 : 'text-muted-foreground hover:text-foreground border-transparent hover:bg-muted/60'
@@ -644,7 +639,7 @@ export function PluginCard<T extends MarketplaceCard>({
             <Link
               href="/marketplace?starred=1"
               data-testid="star-recovery-hint"
-              className="text-[11px] text-primary hover:underline whitespace-nowrap"
+              className="relative z-10 text-[11px] text-primary hover:underline whitespace-nowrap"
               title="只看你已星标的插件"
             >
               插件中心可找回
@@ -680,7 +675,7 @@ export function PluginCard<T extends MarketplaceCard>({
             disabled={sharing}
             aria-label="复制安装分享链接"
             title="复制带安装引导的分享链接"
-            className="inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-60"
+            className="relative z-10 inline-flex items-center justify-center w-7 h-7 shrink-0 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-60"
           >
             {sharing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Share2 className="w-3.5 h-3.5" />}
           </button>
@@ -688,7 +683,7 @@ export function PluginCard<T extends MarketplaceCard>({
             href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
             aria-label={`查看插件「${plugin.name}」详情`}
             title={`查看插件「${plugin.name}」详情`}
-            className="h-8 px-2.5 inline-flex items-center text-xs whitespace-nowrap text-muted-foreground hover:text-foreground font-medium rounded-lg hover:bg-muted/60 transition-colors"
+            className="h-8 px-2.5 inline-flex items-center text-xs whitespace-nowrap text-muted-foreground hover:text-foreground font-medium rounded-lg hover:bg-muted/60 transition-colors after:absolute after:inset-0 after:z-0 after:rounded-2xl after:content-['']"
           >
             详情
           </Link>
@@ -699,7 +694,7 @@ export function PluginCard<T extends MarketplaceCard>({
             title={needsUpdate ? `更新到 v${plugin.version}` : installed ? '已安装（点击管理或卸载）' : '安装插件'}
             aria-label={needsUpdate ? `更新到 v${plugin.version}` : installed ? `已安装「${plugin.name}」，点击管理或卸载` : `安装「${plugin.name}」`}
             className={cn(
-              'inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg whitespace-nowrap transition-all shadow-2xs',
+              'relative z-10 inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg whitespace-nowrap transition-all shadow-2xs',
               needsUpdate
                 ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/40 hover:bg-amber-500/25'
                 : installed

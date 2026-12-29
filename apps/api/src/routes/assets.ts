@@ -174,9 +174,10 @@ function iconBytesMatchDeclaredType(buf: Buffer, declaredMime: string): boolean 
   return detectIconFormat(buf) === expected;
 }
 
-// 转义 XML 特殊字符（兜底 SVG 用）
+// 转义 XML 特殊字符（兜底 SVG 用）：先剥 C0 非法 XML 字符（与 web feed 硬化实现同口径），再转义
 function escapeXmlChar(str: string): string {
   return str
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")

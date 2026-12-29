@@ -1533,22 +1533,7 @@ export default function FavoritesPage() {
                   问问我的收藏
                 </Link>
               </Button>
-              {favorites.items.length === 0 ? (
-                /* 0 条时：导入书签提升为主视觉高亮按钮（当前页即可完成第一次行动） */
-                <Button
-                  size="sm"
-                  className="h-8.5 rounded-xl text-xs gap-1.5 shadow-xs"
-                  onClick={() => {
-                    setShowUniversalImport(true)
-                    setShowVaultExport(false)
-                    setShowVaultImport(false)
-                    setShowImport(false)
-                  }}
-                >
-                  <FileUp className="w-3.5 h-3.5" aria-hidden />
-                  导入书签
-                </Button>
-              ) : (
+              {favorites.items.length > 0 && (
                 <Button
                   size="sm"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white h-8.5 rounded-xl text-xs gap-1.5 shadow-xs"
@@ -1565,11 +1550,19 @@ export default function FavoritesPage() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8.5 rounded-xl text-xs gap-1.5 border-border/70">
-                    <FileUp className="w-3.5 h-3.5" aria-hidden />
-                    导入
-                    <ChevronDown className="w-3 h-3 opacity-60" aria-hidden />
-                  </Button>
+                  {favorites.items.length === 0 ? (
+                    <Button size="sm" className="h-8.5 rounded-xl text-xs gap-1.5 shadow-xs">
+                      <FileUp className="w-3.5 h-3.5" aria-hidden />
+                      导入书签
+                      <ChevronDown className="w-3 h-3 opacity-80" aria-hidden />
+                    </Button>
+                  ) : (
+                    <Button variant="outline" size="sm" className="h-8.5 rounded-xl text-xs gap-1.5 border-border/70">
+                      <FileUp className="w-3.5 h-3.5" aria-hidden />
+                      导入
+                      <ChevronDown className="w-3 h-3 opacity-60" aria-hidden />
+                    </Button>
+                  )}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuItem

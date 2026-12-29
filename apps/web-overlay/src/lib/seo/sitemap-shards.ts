@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { categoryUrlKey } from './category-url'
 import { siteEntries, type CategoryRef, type SiteRef } from './sitemap-entries'
+import { escapeXml } from './feed'
 
 /**
  * 主 sitemap 分片纯函数（2026-12-24 PR-A，照视频 sitemap 2026-12-23 先例）。
@@ -120,14 +121,6 @@ export function shardLastmod(entries: MetadataRoute.Sitemap): Date | null {
   return max
 }
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-}
 
 export function sitemapIndexXml(origin: string, shards: ShardGroup[]): string {
   const base = origin.replace(/\/+$/, '')

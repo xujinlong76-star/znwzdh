@@ -249,7 +249,8 @@ describe('推广第一批（2026-12-24：百度/淘宝/天猫验活种子 + 人�
     const cases = [
       ['https://www.baidu.com/', 'ecosystem', 13],
       ['https://www.taobao.com/', 'ecommerce', 6],
-      ['https://www.tmall.com/', 'ecommerce', 3],
+      // 2026-12-30 复核删除天猫 2 条泛域名死链（myseller/xinpin.tmall.com → noshop.htm），仅保留天猫搜索
+      ['https://www.tmall.com/', 'ecommerce', 1],
     ] as const
     for (const [url, template, count] of cases) {
       const actions = getEnhancedSiteData(url).actions ?? []
@@ -333,7 +334,7 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
     const baiduPills = subLinkCategoryPills(baiduGroups)
     expect(baiduPills.reduce((sum, p) => sum + p.count, 0)).toBe(13)
 
-    // 淘宝6/天猫3：更多同样=0，且全部已补齐 W900 审定 usage 说明
+    // 淘宝6/天猫1（2026-12-30 已删天猫 2 条泛域名死链）：更多同样=0，且全部已补齐 W900 审定 usage 说明
     const taobao = getEnhancedSiteData('https://www.taobao.com/').actions ?? []
     const tmall = getEnhancedSiteData('https://www.tmall.com/').actions ?? []
     for (const [url, list] of [['https://www.taobao.com/', taobao], ['https://www.tmall.com/', tmall]] as const) {
@@ -341,7 +342,7 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
       expect(groups.find((g) => g.group === '更多')?.links.length ?? 0, url).toBe(0)
     }
 
-    // 全部 89+13+6+3 条均具备非空说明与使用说明（供 hover/focus/点按弹窗展示），不编造评分/徽标
+    // 全部 89+13+6+1 条均具备非空说明与使用说明（供 hover/focus/点按弹窗展示），不编造评分/徽标
     for (const a of [...google, ...baidu, ...taobao, ...tmall]) {
       expect(a.description?.trim(), a.id).toBeTruthy()
       expect(a.usage?.trim(), a.id).toBeTruthy()

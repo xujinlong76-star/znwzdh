@@ -1,7 +1,10 @@
 /**
  * 详情页子站推广第一批（2026-12-24，九类方案同步）：百度 / 淘宝 / 天猫。
  * 来源：研究线 seed-rest-partial.json——候选逐条直接 HTTP 验活
- * （百度 11×200 + 2×403 反爬、淘宝 6×200、天猫 1×200 + 2×302），
+ * （百度 11×200 + 2×403 反爬、淘宝 6×200、天猫 1×200；原天猫 2 条 302 候选
+ * myseller/xinpin.tmall.com 于 2026-12-30 复核证实与随机不存在子域同跳
+ * store.taobao.com/shop/noshop.htm「没有找到相应的店铺信息」，已删除；
+ * 官方商家后台为淘宝/天猫合一的 myseller.taobao.com，已在淘宝清单中），
  * 顺序即使用频率与知名度策划序（常用排前不常用排后），不另编 popularity 分。
  * 分组按类型受控词表重映射（百度 ecosystem 九类词表：更多=0；淘宝·天猫 ecommerce：更多=0）。
  * 403 两条（贴吧/学术）为官方子域、VM 出口被反爬拦，待电脑侧复核，
@@ -43,6 +46,4 @@ export const TAOBAO_SUB_LINKS: SiteAction[] = [
 
 export const TMALL_SUB_LINKS: SiteAction[] = [
   { id: "list-tmall-com", label: "天猫搜索", urlTemplate: "https://list.tmall.com/", group: "频道", description: "商品类目搜索", usage: "按品牌、类目与价格区间检索天猫商品，可筛选官方旗舰店、专卖店等店铺类型并查看活动频道。店铺资质与商品参数以店铺页和商品详情页标注为准。" },
-  { id: "myseller-tmall-com", label: "天猫商家中心", urlTemplate: "https://myseller.tmall.com/", group: "商家", description: "商家经营后台", usage: "天猫商家用于维护店铺商品、处理订单与售后、报名营销活动及查看经营数据的后台入口。需天猫店铺账号登录，可操作模块与活动报名条件以商家后台规则为准。" },
-  { id: "xinpin-tmall-com", label: "天猫新品", urlTemplate: "https://xinpin.tmall.com/", group: "频道", description: "新品首发频道", usage: "汇集品牌新上架商品与首发活动的浏览入口，可按类目或品牌查看新品介绍与预约信息。上新节奏、首发价和限量规则由各品牌设定，以活动页与商品页实时说明为准。" },
 ];

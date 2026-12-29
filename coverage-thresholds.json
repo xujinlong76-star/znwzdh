@@ -485,7 +485,7 @@
     }
   },
   "criticalFiles": {
-    "_note": "文档 §3.2 C 层：5 个具名安全/数据边界文件 + apps/api/src/routes/*.ts 全部 81 个路由文件（2026-12-13 补登记 9 个后增路由，floor 取 CI coverage-summary 实测截断 2dp；scene-reviews 仅 30% 为存量欠账，先锁防退化）。floor = 2026-12-03 逐文件实测截断 2dp（零容差、只升不降）；enforced 后低于 floor 或文件不在覆盖产物里都判红。删除/改名路由文件时须同 PR 删改本清单条目。2026-12-19 #988 新增 visual-read-model.ts 同 PR 登记，floor 取定向实测（lines 88.88/functions 80.76/branches 60）下方保守值防全量口径抖动。2026-12-22 #1249 crawl-stored-json.ts（parseStoredJson helper 自 crawl-operations.ts 移出）同 PR 登记，floor 取定向实测（lines 100/functions 100/branches 93.33，crawl-operations-routes.test.ts 单文件）下方保守值。",
+    "_note": "文档 §3.2 C 层：5 个具名安全/数据边界文件 + apps/api/src/routes/*.ts 全部 81 个路由文件（2026-12-13 补登记 9 个后增路由，floor 取 CI coverage-summary 实测截断 2dp；scene-reviews 仅 30% 为存量欠账，先锁防退化）。floor = 2026-12-03 逐文件实测截断 2dp（零容差、只升不降）；enforced 后低于 floor 或文件不在覆盖产物里都判红。删除/改名路由文件时须同 PR 删改本清单条目。2026-12-19 #988 新增 visual-read-model.ts 同 PR 登记，floor 取定向实测（lines 88.88/functions 80.76/branches 60）下方保守值防全量口径抖动。2026-12-22 #1249 crawl-stored-json.ts（parseStoredJson helper 自 crawl-operations.ts 移出）同 PR 登记，floor 取定向实测（lines 100/functions 100/branches 93.33，crawl-operations-routes.test.ts 单文件）下方保守值。2026-12-29 guard-adrift 补登记 backup-helpers.ts / recipes-helpers.ts（2026-12-26 file-line-ratchet 拆分自 backup.ts / recipes.ts 提取纯助手时漏登记，check-coverage 登记完整性守卫点名），floor 取定向实测下方保守值（backup+recipes 共 16 测试文件 143 用例：backup-helpers lines/functions/branches 100/100/100，recipes-helpers 88.23/90/66.23）。",
     "paths": [
       "packages/store/src/repository.ts",
       "apps/api/src/server.ts",
@@ -577,7 +577,9 @@
       "apps/api/src/routes/plugin-idempotency.ts",
       "apps/api/src/routes/plugins/plugin-job-status.ts",
       "apps/api/src/routes/scene-reviews.ts",
-      "apps/api/src/routes/screenshots.ts"
+      "apps/api/src/routes/screenshots.ts",
+      "apps/api/src/routes/backup-helpers.ts",
+      "apps/api/src/routes/recipes-helpers.ts"
     ],
     "floors": {
       "packages/store/src/repository.ts": {
@@ -1022,6 +1024,16 @@
         "lines": 94.91,
         "functions": 100.0,
         "branches": 54.34
+      },
+      "apps/api/src/routes/backup-helpers.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 95
+      },
+      "apps/api/src/routes/recipes-helpers.ts": {
+        "lines": 86,
+        "functions": 88,
+        "branches": 64
       }
     },
     "enforced": true

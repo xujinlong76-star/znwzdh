@@ -55,6 +55,9 @@ const fullSite = {
 describe('projectHotSite', () => {
   it('只保留消费面字段，冗余字段不保留', () => {
     const card = projectHotSite(fullSite)
+    // 2026-12-29 guard-adrift：slug 化后投影有意新增 slug（详情页 slug
+    // 链接消费面，HotSiteCard.slug），期望字段表随之加 slug；其余冗余
+    // 字段仍不保留，断言强度不变。
     expect(Object.keys(card).sort()).toEqual(
       [
         'categoryId',
@@ -64,6 +67,7 @@ describe('projectHotSite', () => {
         'iconKey',
         'id',
         'liveMetrics',
+        'slug',
         'tags',
         'title',
         'trendScore',

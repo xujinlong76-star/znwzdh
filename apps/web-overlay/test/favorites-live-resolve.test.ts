@@ -236,7 +236,11 @@ describe('真实 navigation.json 端到端（本基底 1649 站）', () => {
     expect(resolved).toMatchObject({
       title: 'Pixlr Remove BG',
       href: 'https://pixlr.com/remove-background',
-      icon: 'https://pixlr.com/favicon.ico',
+      // 2026-12-29 guard-adrift：真实 navigation.json 中 Pixlr 图标已补齐为
+      // 本地品牌图标（public/brand-icons/pixlr.png 实存），不再是远端
+      // favicon.ico——正向漂移，期望随真实数据对齐；上方合成 INDEX 夹具
+      // 仍用 favicon.ico 形态，不受影响。
+      icon: '/brand-icons/pixlr.png',
     })
     expect(resolved.description).toBe('免费在线 AI 抠图去背景')
   })

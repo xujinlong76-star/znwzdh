@@ -56,6 +56,22 @@ describe("B1 游标分页", () => {
     expect(decodeVideoCursor(null)).toBeNull();
   });
 
+  it("时间戳非非负整数的游标返回 null，0 时间戳仍合法", () => {
+    const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
+    // 空时间戳：Number("")===0 曾误判合法，非法游标静默跳尾部
+    expect(decodeVideoCursor(b64(":abc"))).toBeNull();
+    expect(decodeVideoCursor(b64("-5:id"))).toBeNull();
+    expect(decodeVideoCursor(b64("1.5:id"))).toBeNull();
+    expect(decodeVideoCursor(b64("0x10:id"))).toBeNull();
+    expect(decodeVideoCursor(b64("1e3:id"))).toBeNull();
+    expect(decodeVideoCursor(b64("  :id"))).toBeNull();
+    // 缺失 harvestedAt 的条目排序键为 0，编码端可产出 0:id，不得误杀
+    expect(decodeVideoCursor(encodeVideoCursor({ harvestedAt: 0, id: "x" }))).toEqual({
+      harvestedAt: 0,
+      id: "x",
+    });
+  });
+
   it("按 harvestedAt 降序分页，最后一页 nextCursor 为 null", () => {
     const first = pageCategoryByCursor(cat, null, 2);
     expect(ids(first.category)).toEqual(["d", "b"]);

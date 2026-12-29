@@ -40,9 +40,14 @@ export function decodeVideoCursor(raw: string | null): VideoCursor | null {
     const text = Buffer.from(raw, 'base64url').toString('utf8')
     const sep = text.indexOf(':')
     if (sep < 0) return null
-    const harvestedAt = Number(text.slice(0, sep))
+    const rawTs = text.slice(0, sep)
+    // 编码端只产出非负整数毫秒（缺失 harvestedAt 按 0）；空串/负数/小数/
+    // 十六进制/科学计数都不是合法游标。Number('')===0 会把空时间戳误判为
+    // 合法 0，非法游标便静默跳到尾部而非回落第一页，故先验整数字符串。
+    if (!/^\d+$/.test(rawTs)) return null
+    const harvestedAt = Number(rawTs)
     const id = text.slice(sep + 1)
-    if (!Number.isFinite(harvestedAt) || !id) return null
+    if (!Number.isSafeInteger(harvestedAt) || !id) return null
     return { harvestedAt, id }
   } catch {
     return null

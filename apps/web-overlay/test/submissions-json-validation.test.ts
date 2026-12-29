@@ -1,0 +1,39 @@
+/**
+ * 投稿 BFF 请求体校验守卫：坏 JSON / null / 数组必须回 400，不许落外层 catch 回 500。
+ *
+ * 此前 POST /api/submissions 与 PATCH /api/submissions/[number] 裸 await
+ * request.json()，公开投稿端点收到坏 JSON 直接 500「服务器错误」，与中枢
+ * 已回 400 的口径不一致。照 api/site/route.ts 先例：catch 后统一判对象。
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+
+function overlaySource(rel: string): string {
+  const candidates = [resolve(HERE, '..', rel), resolve(HERE, '..', '..', 'web-overlay', rel)]
+  const hit = candidates.find((p) => p.replace(/\\/g, '/').includes('/web-overlay/') && existsSync(p))
+  if (!hit) throw new Error('无法定位 overlay 文件 ' + rel)
+  return readFileSync(hit, 'utf8')
+}
+
+describe.each([
+  'src/app/api/submissions/route.ts',
+  'src/app/api/submissions/[number]/route.ts',
+])('投稿请求体校验：%s', (rel) => {
+  const src = overlaySource(rel)
+
+  it('request.json() 必须带 catch 兜底，不裸抛进 500', () => {
+    expect(src).toContain('await request.json().catch(() => null)')
+    expect(src).not.toMatch(/await request\.json\(\)(?!\.catch)/)
+  })
+
+  it('非 JSON 对象（null/数组/标量）回 400 明确错误', () => {
+    expect(src).toContain("typeof parsed !== 'object'")
+    expect(src).toContain('Array.isArray(parsed)')
+    expect(src).toContain("message: '请求体必须是 JSON 对象'")
+    expect(src).toContain('{ status: 400 }')
+  })
+})

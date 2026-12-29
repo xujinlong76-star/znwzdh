@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-30',
+    entries: [
+      { title: '首页单一搜索窗与重复功能合并（阶段 3 堆叠变基）：拆分 task-intel 目录与发现模式 hook，修复 search-ai-mode 守卫', status: '进行中', evidence: 'PR #1834 堆叠变基 · feat/p3-1834-stack-0101 · 堆叠于 #1828@b26e61bc2（源 d0664575e，待 #1828 合 main 后切 base）· 未合并未部署' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: '首页单一搜索窗与重复功能合并（阶段 1+2）：顶栏唯一框、5 模式统一弹窗与历史/事件收口', status: '进行中', evidence: 'PR #1828 · feat/search-merge-1228 · main@4c5dff766 + 67c97e39a（对账 0d140d7e 删死代码 TaskIntelBar + R4 真实生产全栈 1920/390 双签 1 框 + CI 19 红 delta=0）· 未合并未部署（阶段 3 在 #1834 叠加）' },

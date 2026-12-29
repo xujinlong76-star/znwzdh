@@ -7,6 +7,7 @@ import {
   generateVideoRssFeed,
   generateVideoSitemapXml,
 } from '../src/lib/video-seo'
+import { sitemapShardXml } from '../src/lib/seo/sitemap-shards'
 import type { NavigationSubItem } from '../src/types/navigation'
 
 /**
@@ -118,5 +119,31 @@ describe('视频 sitemap 诚实性', () => {
       'utf8',
     )
     expect(sitemapServer).toContain("throw new Error('video catalog empty')")
+  })
+
+  it('XML 非法字符剥除：脏标题不毒整片，合法 emoji 与转义保留', () => {
+    // 主 feed 已剥 C0，视频 sitemap/RSS 与主 sitemap 子片此前漏网：
+    // 一条含控制符/孤代理/FFFE 的采集标题即可让整片 XML 解析失败。
+    const dirty = '脏\u0000标题\u000B\u001F孤\uD800代理\uFFFE & <标签> 😀'
+    const item = enrichVideoItemSeo(
+      makeItem({ title: dirty, description: dirty }),
+      '分类',
+    )
+    item.videoConfig = { ...item.videoConfig!, author: dirty, seoKeywords: [dirty] }
+    for (const xml of [
+      generateVideoSitemapXml([item], 'https://www.58q8.com'),
+      generateVideoRssFeed([item], 'https://www.58q8.com'),
+    ]) {
+      expect(xml).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/)
+      expect(xml).not.toContain('\uD800')
+      expect(xml).toContain('脏标题孤代理 &amp; &lt;标签&gt; 😀')
+    }
+    const shard = sitemapShardXml({
+      name: 'core',
+      entries: [{ url: `https://www.58q8.com/site/${dirty}` }],
+    })
+    expect(shard).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/)
+    expect(shard).not.toContain('\uD800')
+    expect(shard).toContain('😀')
   })
 })

@@ -77,7 +77,7 @@ it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字�
     const ai = read('src/lib/search-ai-mode.ts')
     expect(ai).toContain("SEARCH_AI_PLACEHOLDER = '问 AI 找站，说一句话…'")
     expect(ai).not.toContain('按 /')
-    const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
+    const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/hooks/use-search-palette-discovery.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('aiMode ? SEARCH_AI_PLACEHOLDER :')
   })
 

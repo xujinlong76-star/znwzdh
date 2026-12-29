@@ -20,47 +20,30 @@ import type { HubSearchHit, HubTag } from '@/lib/navhub-api/types'
 import { queryToTitleAndUrl } from '@/lib/submit-prefill'
 import { saveWantedSearch } from '@/lib/wanted-searches'
 import { buildSearchSuggestions, matchSuggestionText } from '@/lib/search-suggestions'
-import type { RecentSearchItem } from '@/lib/recent-search'
-import { recordOfflineVisit, splitRecentVisitsForBoost, type RecentVisit } from '@/lib/offline-recent'
+import { recordOfflineVisit, splitRecentVisitsForBoost } from '@/lib/offline-recent'
 import { planSearchPanel, type SearchPanelAction } from '@/lib/search-panel'
 import { openCopilot } from '@/lib/ai-entry'
-import {
-  SEARCH_AI_PLACEHOLDER,
-  readSearchAiMode,
-  resolveAiModeInput,
-  writeSearchAiMode,
-} from '@/lib/search-ai-mode'
-import {
-  detectDiscoveryIntent,
-  resolveSimilarModeInput,
-  type SearchDiscoveryTab,
-} from '@/lib/search-discovery-intent'
-import { AI_FALLBACK_SCENES } from '@/components/search/search-palette-ai-tab'
-import { SIMILAR_QUICK_SEEDS } from '@/components/search/search-palette-similar-tab'
+import { detectDiscoveryIntent, type SearchDiscoveryTab } from '@/lib/search-discovery-intent'
+import { useSearchPaletteDiscovery } from '@/hooks/use-search-palette-discovery'
 import { getIdentity } from '@/lib/identity'
-import { relaxedPricingNotice, searchHref } from '@/lib/search-page'
+import { searchHref } from '@/lib/search-page'
 import { useFavorites } from '@/hooks/useFavorites'
 import { useToast } from '@/components/ui/use-toast'
 import type { SiteConfig } from '@/types/site'
 import { useExternalLinkTarget, useUserPreferences } from '@/lib/user-preferences'
-import { parseTechComparisonQuery } from '@/lib/comparison'
-import { findMatchingArchitectureRecipe } from '@/lib/architecture-recipe'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
 import { getModifierKey } from '@/lib/platform'
 import {
   useFeatureMask,
   computePrunedSearchRecall,
-  stripFeaturePrefix,
 } from '@/lib/modular/feature-mask-store'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useDensity, type ContentDensity } from '@/components/density-provider'
 import { BUILTIN_DIY_PRESETS } from '@/lib/modular/diy-presets'
 import { copyFailureToast, copyText } from '@/lib/clipboard'
 import {
-  DIY_PALETTE_ACTION_DEFS,
   matchDiyPaletteActions,
   type DiyPaletteActionId,
-  type DiyPaletteActionItem,
 } from '@/lib/modular/diy-palette-actions'
 import { matchScenePaletteActions } from '@/lib/modular/scene-palette-actions'
 import { performSceneSwitch, useUserScenes } from '@/components/scene-switcher'
@@ -76,7 +59,6 @@ import {
   resolvePaletteEnterTarget,
   ZERO_RTT_TOOLS,
   type PaletteActionEntry,
-  type PaletteActionId,
   type PaletteFavoriteLike,
   type PaletteQuicklinkItem,
   type PaletteToolEntry,
@@ -89,7 +71,7 @@ import {
 } from '@/components/search/SearchCommandPanel'
 import type { CommandPaletteItem, SearchCommandMode } from '@/components/search/searchPanel.types'
 import { ensurePinyinLoaded, isLatinQuery } from '@/lib/palette-pinyin'
-import { matchQuicklinkCommand, type QuicklinkEntry } from '@/lib/quicklinks'
+import { matchQuicklinkCommand } from '@/lib/quicklinks'
 import { useUnifiedOmnibar } from '@/hooks/use-unified-omnibar'
 import { moveOmniSelection, parseOmniCommand } from '@/lib/search/omni-command-router'
 import { useTheme } from '@/components/theme-provider'
@@ -193,31 +175,33 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
    *   - `similarMode`：SimilarSites 级 5 维找相似平替（支持 sim / 相似 前缀与回车直查）；
    *   - 两者均关时为默认「全站检索」。
    */
-  const [aiMode, setAiMode] = useState<boolean>(() =>
-    initialDiscoveryMode ? initialDiscoveryMode === 'ai' : readSearchAiMode(),
-  )
-  const [similarMode, setSimilarMode] = useState<boolean>(() => initialDiscoveryMode === 'similar')
-  const [taskMode, setTaskMode] = useState<boolean>(() => initialDiscoveryMode === 'task')
-  const [aiAutoRun, setAiAutoRun] = useState<{ query: string; sceneId?: string; seq: number } | null>(null)
-  const [similarSubmitReq, setSimilarSubmitReq] = useState<{ query: string; resetTrail?: boolean; seq: number } | null>(null)
-  const similarKeyNavRef = useRef<((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null>(null)
-
-  const activeDiscoveryTab: SearchDiscoveryTab = taskMode ? 'task' : aiMode ? 'ai' : similarMode ? 'similar' : 'search'
-  const basePlaceholder = aiMode ? SEARCH_AI_PLACEHOLDER : taskMode ? '一句话描述要办的任务…' : placeholder
-  const effectivePlaceholder = similarMode ? '输入网址、域名或站名找相似平替…' : basePlaceholder
-
-  const applyDiscoveryTab = useCallback((tab: SearchDiscoveryTab) => {
-    setTaskMode(tab === 'task')
-    setAiMode(tab === 'ai')
-    writeSearchAiMode(tab === 'ai')
-    setSimilarMode(tab === 'similar')
-  }, [])
-
-  const selectDiscoveryTab = useCallback((tab: SearchDiscoveryTab) => {
-    applyDiscoveryTab(tab)
-    setIsFocused(true)
-    inputRef.current?.focus()
-  }, [applyDiscoveryTab])
+  const inputRef = useRef<HTMLInputElement>(null)
+  const {
+    aiMode,
+    setAiMode,
+    similarMode,
+    setSimilarMode,
+    taskMode,
+    setTaskMode,
+    aiAutoRun,
+    setAiAutoRun,
+    similarSubmitReq,
+    setSimilarSubmitReq,
+    similarKeyNavRef,
+    activeDiscoveryTab,
+    basePlaceholder,
+    effectivePlaceholder,
+    applyDiscoveryTab,
+    selectDiscoveryTab,
+    switchToSimilarWithQuery,
+    switchToAiWithQuery,
+  } = useSearchPaletteDiscovery({
+    initialDiscoveryMode,
+    placeholder,
+    setQuery,
+    setIsFocused,
+    inputRef,
+  })
 
   /**
    * `>` 命令模式（search-command-panel-1130，全仓唯一新增的前缀路由）：
@@ -255,23 +239,6 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     return m?.[1]?.toLowerCase() ?? ''
   }, [query])
 
-  const switchToSimilarWithQuery = useCallback((targetQuery: string) => {
-    const q = targetQuery.trim()
-    applyDiscoveryTab('similar')
-    setQuery(q)
-    setIsFocused(true)
-    if (q) setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
-    inputRef.current?.focus()
-  }, [applyDiscoveryTab])
-
-  const switchToAiWithQuery = useCallback((nextQuery: string, sceneId?: string) => {
-    const q = nextQuery.trim()
-    applyDiscoveryTab('ai')
-    setQuery(q)
-    setIsFocused(true)
-    if (q) setAiAutoRun((prev) => ({ query: q, sceneId, seq: (prev?.seq ?? 0) + 1 }))
-    inputRef.current?.focus()
-  }, [applyDiscoveryTab])
   /**
    * 键盘高亮项索引。
    *
@@ -316,7 +283,6 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
   const [createForm, setCreateForm] = useState({ title: '', href: '', note: '' })
   const searchRef = useRef<HTMLDivElement>(null)
   const resultsPanelRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!autoFocus) return
     setIsFocused(true)

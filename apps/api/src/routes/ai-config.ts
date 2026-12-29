@@ -762,8 +762,17 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     prompt: z.string().min(2, "需求描述至少2个字符").max(1000, "需求描述最多1000字符"),
     kind: z.enum(["auto", "site-pack", "workspace-preset", "theme", "search-pack", "bundle"]).default("auto"),
     thinking: z.boolean().optional(),
-    existingManifest: z.record(z.string(), z.unknown()).optional(),
-    changelogNote: z.string().optional(),
+    // existingManifest 整包 JSON.stringify 进 LLM prompt：无体积上限时
+    // 可塞近 bodyLimit 文本放大输入费用，序列化后超 64KB 直接 400。
+    // 进 prompt 必须用紧凑序列化：美化打印的缩进随嵌套深度二次膨胀，
+    // 4KB 深嵌套可放大到约 8MB，绕过上面的紧凑长度判定。
+    existingManifest: z.record(z.string(), z.unknown())
+      .refine((v) => {
+        // 深嵌套时 JSON.stringify 抛 RangeError：按超限回 400，不让 safeParse 抛 500。
+        try { return JSON.stringify(v).length <= 65_536; } catch { return false; }
+      }, "existingManifest 过大（上限 64KB）")
+      .optional(),
+    changelogNote: z.string().max(500).optional(),
   });
 
   app.post(
@@ -850,7 +859,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         .join("\n");
 
       const userContent = isIncremental
-        ? `已有插件清单如下：\n\`\`\`json\n${JSON.stringify(body.data.existingManifest, null, 2)}\n\`\`\`\n\n请根据以下指令进行增量微调：${body.data.prompt}`
+        ? `已有插件清单如下：\n\`\`\`json\n${JSON.stringify(body.data.existingManifest)}\n\`\`\`\n\n请根据以下指令进行增量微调：${body.data.prompt}`
         : `请为我规划生成插件：${body.data.prompt}`;
 
       const messages = [

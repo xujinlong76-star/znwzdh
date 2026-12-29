@@ -823,7 +823,8 @@ ${peerContext}
       }
 
       const items = body.items.slice(0, 35).map((item, idx) => ({
-        id: String(item.id ?? `bm-${idx}`),
+        // id 与 title/url/folder 同口径截断：原样进 prompt 时 35 条大 id 可放大输入
+        id: String(item.id ?? `bm-${idx}`).slice(0, 128),
         title: String(item.title ?? "").trim().slice(0, 120),
         url: String(item.url ?? "").trim().slice(0, 300),
         folder: String(item.folder ?? "").trim().slice(0, 80),

@@ -72,3 +72,48 @@ describe('/api/rss：缓存键含 limit', () => {
     expect(out.body.reason).toBe('network');
   });
 });
+
+describe('/api/rss：限流双层（单 IP 防伪造 + 全局出站预算）', () => {
+  async function freshGet(qs: string, headers: Record<string, string>) {
+    const { GET } = await import('../src/app/api/rss/route');
+    const res = await GET(new Request(`https://www.58q8.com/api/rss${qs}`, { headers }));
+    return { status: res.status, body: await res.json() };
+  }
+
+  it('全局预算只计出站抓取：打满后新 URL 429，缓存命中仍 200', async () => {
+    vi.resetModules();
+    process.env.NAVHUB_RSS_GLOBAL_MAX_PER_MIN = '1';
+    try {
+      const a = encodeURIComponent('https://a.example.com/feed.xml');
+      const b = encodeURIComponent('https://b.example.com/feed.xml');
+      const first = await freshGet(`?url=${a}`, { 'x-real-ip': '203.0.113.1' });
+      expect(first.status).toBe(200);
+      expect(first.body.cached).toBe(false);
+
+      const second = await freshGet(`?url=${b}`, { 'x-real-ip': '203.0.113.2' });
+      expect(second.status).toBe(429);
+      expect(second.body.reason).toBe('rate_limited');
+
+      const cached = await freshGet(`?url=${a}`, { 'x-real-ip': '203.0.113.3' });
+      expect(cached.status).toBe(200);
+      expect(cached.body.cached).toBe(true);
+    } finally {
+      delete process.env.NAVHUB_RSS_GLOBAL_MAX_PER_MIN;
+    }
+  });
+
+  it('轮换 x-forwarded-for 首段不能换桶：同 x-real-ip 第 31 次 429', async () => {
+    vi.resetModules();
+    const feed = encodeURIComponent('https://c.example.com/feed.xml');
+    let last = { status: 0, body: {} as Record<string, unknown> };
+    for (let i = 0; i < 31; i++) {
+      last = await freshGet(`?url=${feed}`, {
+        'x-real-ip': '203.0.113.9',
+        'x-forwarded-for': `198.51.100.${i}, 203.0.113.9`,
+      });
+      if (i < 30) expect(last.status).toBe(200);
+    }
+    expect(last.status).toBe(429);
+    expect(last.body.reason).toBe('rate_limited');
+  });
+});

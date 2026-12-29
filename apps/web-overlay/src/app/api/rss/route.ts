@@ -6,6 +6,7 @@ import {
   readTextLimited,
 } from '@/lib/ssrf-guard'
 import { looksLikeFeed, parseFeed, type ParsedFeedItem } from '@/lib/modular/feed-parse'
+import { envPositiveInt } from '@/lib/stream-budget'
 
 /**
  * 订阅源代取（RSS / Atom / RDF）。
@@ -42,6 +43,7 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
+const globalRateBucket = { windowStart: 0, used: 0 }
 
 // 读 RSS 缓存，命中返回缓存条目
 function cacheGet(key: string): CacheEntry | undefined {
@@ -60,11 +62,15 @@ function cachePut(key: string, entry: CacheEntry): void {
   cache.set(key, entry)
 }
 
-// 取客户端 IP（优先 x-forwarded-for 首个），用于限流
+// 取客户端 IP（优先 x-real-ip），用于限流——与 /api/weather 同口径：
+// x-forwarded-for 首段可被客户端任意伪造换桶，末段才是最近一跳反代追加的。
 function clientKey(request: Request): string {
+  const realIp = request.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 64)
   const forwarded = request.headers.get('x-forwarded-for')
-  const first = forwarded?.split(',')[0]?.trim()
-  return first || request.headers.get('x-real-ip') || 'unknown'
+  const parts = forwarded?.split(',').map((s) => s.trim()).filter(Boolean)
+  const client = parts && parts.length > 0 ? parts[parts.length - 1] : undefined
+  return (client || 'unknown').slice(0, 64)
 }
 
 // 固定窗口限流：超量返回 true，桶表满时先清过期桶
@@ -77,13 +83,39 @@ function rateLimited(key: string): boolean {
       for (const [k, v] of rateBuckets) {
         if (now - v.windowStart >= RATE_WINDOW_MS) rateBuckets.delete(k)
       }
-      if (rateBuckets.size >= 2_000) rateBuckets.clear()
+      if (rateBuckets.size >= 2_000) {
+        // 只丢最旧 20%，不全清：全清等于轮换伪造 IP 即可重置所有人的额度。
+        let toDrop = Math.ceil(rateBuckets.size * 0.2)
+        for (const k of rateBuckets.keys()) {
+          if (toDrop-- <= 0) break
+          rateBuckets.delete(k)
+        }
+      }
     }
     rateBuckets.set(key, { windowStart: now, used: 1 })
     return false
   }
   bucket.used++
   return bucket.used > RATE_MAX
+}
+
+// 全局出站预算：单 IP 桶可被伪造头轮换绕过（stream-budget 同口径），
+// 真正的滥用闸门是所有调用方共享的一份窗口。只在真正出站抓取前计数，
+// 缓存命中零上游成本不消耗额度——否则打满额度连缓存也回 429，
+// 等于自制全局 DoS 开关。默认 150/分 = 单 IP 30 的 5 倍（同 weather 比例）。
+function globalFetchLimited(): boolean {
+  const now = Date.now()
+  if (now - globalRateBucket.windowStart >= RATE_WINDOW_MS) {
+    globalRateBucket.windowStart = now
+    globalRateBucket.used = 1
+  } else {
+    globalRateBucket.used++
+  }
+  const globalMax = envPositiveInt(
+    'NAVHUB_RSS_GLOBAL_MAX_PER_MIN',
+    process.env.NODE_ENV === 'test' ? 10_000 : 150,
+  )
+  return globalRateBucket.used > globalMax
 }
 
 // 返回统一格式的 RSS 错误 JSON
@@ -127,6 +159,10 @@ export async function GET(request: Request) {
   const wantFresh = sp.get('fresh') === '1'
   if (hit && !wantFresh && Date.now() - hit.at < TTL_MS) {
     return NextResponse.json({ ...hit.body, cached: true }, { headers: { 'Cache-Control': 'no-store' } })
+  }
+
+  if (globalFetchLimited()) {
+    return fail('rate_limited', '订阅刷新过于频繁，请稍后再试', statusForStale(hit) === 200 ? 200 : 429, staleExtra(hit))
   }
 
   let response: Response

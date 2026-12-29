@@ -42,9 +42,13 @@ export function formatRelativeTime(ts: number | null | undefined, now = Date.now
  * 带「北京时间」后缀（fullscan-1211 ⑧⑨）：裸时钟读数（如 23:15）会被
  * 误读成本地时间，时区必须写在明面上。 */
 export function formatAbsoluteTime(ts: number | null | undefined): string {
-  if (ts == null || typeof ts !== "number" || !Number.isFinite(ts)) return "—";
+  // 与 formatRelativeTime 同口径：0 / 负数不是合法时间戳，脏数据不渲染成 1970 年日期。
+  if (ts == null || typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return "—";
+  const date = new Date(ts);
+  // 超界时间戳得到 Invalid Date，toLocaleString 不抛错、会把「Invalid Date」原样上屏。
+  if (Number.isNaN(date.getTime())) return "—";
   try {
-    return `${new Date(ts).toLocaleString("zh-CN", { hour12: false, timeZone: ABSOLUTE_TIME_ZONE })}（北京时间）`;
+    return `${date.toLocaleString("zh-CN", { hour12: false, timeZone: ABSOLUTE_TIME_ZONE })}（北京时间）`;
   } catch {
     return "—";
   }

@@ -22,6 +22,12 @@ describe('formatAbsoluteTime', () => {
     expect(formatAbsoluteTime(NaN)).toBe('—')
     expect(formatAbsoluteTime(Infinity)).toBe('—')
   })
+
+  it('0 / 负数 / 超界与相对时间同口径返回 —，不渲染 1970 或 Invalid Date', () => {
+    expect(formatAbsoluteTime(0)).toBe('—')
+    expect(formatAbsoluteTime(-1)).toBe('—')
+    expect(formatAbsoluteTime(9e15)).toBe('—')
+  })
 })
 
 describe('formatRelativeTime', () => {

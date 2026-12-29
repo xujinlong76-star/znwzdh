@@ -90,10 +90,15 @@ export async function copyText(text: string): Promise<CopyResult> {
     ta.style.top = "-1000px";
     ta.style.opacity = "0";
     document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    if (ok) return { ok: true };
+    try {
+      ta.select();
+      if (document.execCommand("copy")) return { ok: true };
+    } finally {
+      // select/execCommand 抛错也不能把含明文（可能是免登分享链接或
+      // 管理员 token）的 textarea 留在 DOM 里：先清值再无条件移除。
+      ta.value = "";
+      ta.remove();
+    }
   } catch {
     // 兜底也失败：下面按「环境不支持 / 被拒」如实回报
   }

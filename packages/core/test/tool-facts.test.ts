@@ -16,7 +16,7 @@ import {
   type ToolFactRecord,
 } from "../src/tool-facts.ts";
 
-const NOW = new Date("2026-12-26T12:00:00Z");
+const NOW = new Date("2026-12-30T12:00:00Z");
 
 function clone(r: ToolFactRecord): ToolFactRecord {
   return JSON.parse(JSON.stringify(r)) as ToolFactRecord;
@@ -196,7 +196,7 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     for (const f of sum.fields)
       expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(30);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
-    expect(sum.newestVerifiedAt).toBe("2026-12-26");
+    expect(sum.newestVerifiedAt).toBe("2026-12-30");
     expect(sum.staleRecordKeys).toEqual([]);
   });
 

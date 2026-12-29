@@ -525,8 +525,10 @@ export async function listPlugins(
     wheres.push("lower(p.tags) LIKE ? ESCAPE '!'");
     params.push(containsLike(`"${filter.tag.toLowerCase()}"`));
   }
-  // R2A-1：q 里的 #tag 与 ?tag= 汇总到这里，多标签 AND（每个都必须命中）
-  for (const t of filter.tags ?? []) {
+  // R2A-1：q 里的 #tag 与 ?tag= 汇总到这里，多标签 AND（每个都必须命中）。
+  // 仓储兜底 cap 20（与路由层 /api/search 口径一致）：内部/MCP 调用方绕过
+  // 路由校验时，谓词数仍有界，不把无界 LIKE 串进 COUNT+列表双查询。
+  for (const t of (filter.tags ?? []).slice(0, 20)) {
     if (!t) continue;
     wheres.push("lower(p.tags) LIKE ? ESCAPE '!'");
     params.push(containsLike(`"${t.toLowerCase()}"`));

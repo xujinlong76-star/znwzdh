@@ -19,6 +19,7 @@ import {
   cnDirectEntries,
   collectionEntries,
   countCategorySites,
+  dailyHubLastModified,
   maxTimestamp,
   sceneEntries,
   similarEntries,
@@ -171,14 +172,18 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
   cacheTag(HUB_CACHE_TAG)
 
   const deadlineAt = Date.now() + SITEMAP_DEADLINE_MS
-  const [plugins, sites, tagsRaw, categoriesRaw, collectionsRaw, scenePayload] = await Promise.all([
-    loadPublishedPlugins(deadlineAt),
-    loadActiveSites(deadlineAt),
-    hubGetWithinDeadline<TagRef[]>('/api/tags?view=cloud', deadlineAt),
-    hubGetWithinDeadline<CategoryRef[]>('/api/categories', deadlineAt),
-    hubGetWithinDeadline<CollectionRef[]>('/api/collections', deadlineAt),
-    hubGetWithinDeadline<{ scenes?: SceneRef[] }>('/api/scenes', deadlineAt),
-  ])
+  const [plugins, sites, tagsRaw, categoriesRaw, collectionsRaw, scenePayload, briefToday, rankTrending] =
+    await Promise.all([
+      loadPublishedPlugins(deadlineAt),
+      loadActiveSites(deadlineAt),
+      hubGetWithinDeadline<TagRef[]>('/api/tags?view=cloud', deadlineAt),
+      hubGetWithinDeadline<CategoryRef[]>('/api/categories', deadlineAt),
+      hubGetWithinDeadline<CollectionRef[]>('/api/collections', deadlineAt),
+      hubGetWithinDeadline<{ scenes?: SceneRef[] }>('/api/scenes', deadlineAt),
+      // 日更页 lastmod 数据源（失败容错为 null、只省略该页 lastmod，不拖垮整份）
+      hubGetWithinDeadline<{ generatedAt?: unknown }>('/api/brief/today', deadlineAt),
+      hubGetWithinDeadline<{ recomputedAt?: unknown }>('/api/rank/trending?limit=1', deadlineAt),
+    ])
 
   // 无中枢的构建允许静态占位（只进 core 片）；运行期不能用缺失的站点
   // 快照替换好版本，抛错让路由回 503。
@@ -223,6 +228,7 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
     '/marketplace': pluginTs,
     '/marketplace/categories': pluginTs,
     '/changelog': CHANGELOG_DAYS[0]?.date ?? null,
+    ...dailyHubLastModified(briefToday, rankTrending),
   }
 
   return assembleShards([

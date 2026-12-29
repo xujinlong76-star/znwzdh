@@ -164,6 +164,13 @@ describe('sitemap 分片：路由与缓存头接线', () => {
     expect(read('src/app/sitemap/[shard]/route.ts')).toContain('404')
   })
 
+  it('/brief、/hot lastmod 接线：取数走 deadline 容错通道并并入 hubLastModified', () => {
+    const server = read('src/lib/seo/sitemap-server.ts')
+    expect(server).toContain("'/api/brief/today'")
+    expect(server).toContain("'/api/rank/trending?limit=1'")
+    expect(server).toContain('dailyHubLastModified(briefToday, rankTrending)')
+  })
+
   it('robots 登记不变：仍只 /sitemap.xml + /videos/sitemap.xml', () => {
     const robots = read('src/app/robots.ts')
     expect(robots).toContain('/sitemap.xml')

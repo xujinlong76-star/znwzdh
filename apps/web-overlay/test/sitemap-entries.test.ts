@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   STATIC_PATHS,
   categoryEntries,
+  dailyHubLastModified,
   collectionEntries,
   countCategorySites,
   sceneEntries,
@@ -322,5 +323,25 @@ describe('主 sitemap lastmod 真实来源（2026-12-23 缺口）', () => {
     )
     expect(byPath.get('/about')!.lastModified).toBeUndefined()
     expect(byPath.get('/privacy')!.lastModified).toBeUndefined()
+  })
+
+  // 真实旧错（2026-12-29 根因报告）：/brief、/hot 是日更页却不在
+  // hubLastModified 里，sitemap 无 lastmod、爬虫收不到新鲜信号。
+  it('dailyHubLastModified：/brief 取简报 generatedAt、/hot 取热度 recomputedAt，缺失/非法省略不造假', () => {
+    const briefTs = 1_767_000_000_000
+    const hotTs = 1_767_100_000_000
+    expect(
+      dailyHubLastModified({ generatedAt: briefTs }, { recomputedAt: hotTs }),
+    ).toEqual({ '/brief': briefTs, '/hot': hotTs })
+    // 数据源失败（null）/无重算记录（recomputedAt=null）/非法值：省略，不拿生成时刻顶替
+    expect(dailyHubLastModified(null, null)).toEqual({ '/brief': null, '/hot': null })
+    expect(dailyHubLastModified({ generatedAt: 0 }, { recomputedAt: null })).toEqual({
+      '/brief': null,
+      '/hot': null,
+    })
+    const entries = staticEntries(base, dailyHubLastModified({ generatedAt: briefTs }, null))
+    const byPath = new Map(entries.map((e) => [e.url.slice(base.length), e]))
+    expect(new Date(byPath.get('/brief')!.lastModified!).getTime()).toBe(briefTs)
+    expect(byPath.get('/hot')!.lastModified).toBeUndefined()
   })
 })

@@ -113,11 +113,24 @@ export async function listTagsWithCounts(
   }));
 }
 
+/**
+ * 标签改名/改描述后 bump 全部成员站点：tags 表无 updated_at 列，标签页
+ * sitemap lastmod 借成员站点 max（listTagsWithCounts），不 bump 则标签页
+ * 内容（甚至 slug/URL）变了 lastmod 不动（2026-12-29 写纪律扩围）。
+ */
+async function bumpTagMemberSites(repo: Repository, tagId: string): Promise<void> {
+  await repo.run(
+    "UPDATE sites SET updated_at = ? WHERE id IN (SELECT site_id FROM site_tags WHERE tag_id = ?)",
+    [Date.now(), tagId],
+  );
+}
+
 // 改标签名（slug 随之重算）；空名抛错
 export async function renameTag(repo: Repository, id: string, newName: string): Promise<void> {
   const name = newName.trim();
   if (!name) throw new Error("标签名不能为空");
   await repo.run("UPDATE tags SET name = ?, slug = ? WHERE id = ?", [name, slugify(name), id]);
+  await bumpTagMemberSites(repo, id);
 }
 
 // 更新标签字段：不存在抛错；无字段可改时直接返回
@@ -156,6 +169,7 @@ export async function updateTag(
   if (sets.length === 0) return;
   params.push(id);
   await repo.run(`UPDATE tags SET ${sets.join(", ")} WHERE id = ?`, params);
+  await bumpTagMemberSites(repo, id);
 }
 
 /**
@@ -199,6 +213,8 @@ async function reindexSites(repo: Repository, siteIds: string[]): Promise<void> 
         url: String(s.url),
         tags: tagsBySite.get(siteId) ?? [],
       });
+      // 此处保留 bump：调用方是 deleteTag/mergeTags，标签关联本身刚被删/合并，
+      // 属内容变更；与纯索引重算 reindexSiteSearch（不 bump）口径不同。
       await repo.run(
         "UPDATE sites SET fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, updated_at = ? WHERE id = ?",
         [index.ftsTokens, index.pinyinFull, index.pinyinInitials, now, siteId],

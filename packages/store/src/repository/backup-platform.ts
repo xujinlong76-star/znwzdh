@@ -547,7 +547,7 @@ export async function applyRestoredSiteFields(repo: Repository, rows: RestoredSi
         workspaces: row.workspaces,
       });
       await repo.run(
-        "UPDATE sites SET title_en = ?, description_en = ?, screenshot_key = ?, popularity_score = ?, popularity_source = ?, popularity_pin = ?, metadata = ? WHERE id = ?",
+        "UPDATE sites SET title_en = ?, description_en = ?, screenshot_key = ?, popularity_score = ?, popularity_source = ?, popularity_pin = ?, metadata = ?, updated_at = ? WHERE id = ?",
         [
           row.titleEn ?? null,
           row.descriptionEn ?? null,
@@ -556,6 +556,8 @@ export async function applyRestoredSiteFields(repo: Repository, rows: RestoredSi
           row.popularitySource ?? null,
           row.popularityPin ? 1 : 0,
           metadata,
+          // 恢复补写是内容真实变更（英文页/截图/子站动作），恢复时刻即 bump 时刻。
+          Date.now(),
           row.id,
         ],
       );

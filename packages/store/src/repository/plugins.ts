@@ -2116,10 +2116,8 @@ export async function reportPlugin(
     );
     if (inserted > 0) {
       isNewReport = true;
-      await repo.run("UPDATE plugins SET report_count = report_count + 1, updated_at = ? WHERE id = ?", [
-        now,
-        plugin.id,
-      ]);
+      // 举报是计数写，不 bump updated_at（与 install/star 同口径，防假新鲜）。
+      await repo.run("UPDATE plugins SET report_count = report_count + 1 WHERE id = ?", [plugin.id]);
     }
   });
   if (isNewReport) {

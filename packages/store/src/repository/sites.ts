@@ -1095,7 +1095,8 @@ export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexI
   const index = rows.map((r) =>
     buildIndexFields({ title: r.title, description: r.description, url: r.url, tags: tagsBySite.get(r.id) ?? [] }),
   );
-  const now = Date.now();
+  // 不 bump updated_at：索引列不是对外内容，批量重算曾把整批 lastmod 刷成
+  // 同一毫秒（假新鲜）。缓存失效由 data_version 触发器覆盖，不依赖此列。
 
   let written = 0;
   for (let i = 0; i < rows.length; i += SEARCH_INDEX_STMT_ROWS) {
@@ -1119,9 +1120,7 @@ export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexI
       caseColumn("fts_tokens", (j) => sliceIndex[j]!.ftsTokens),
       caseColumn("pinyin_full", (j) => sliceIndex[j]!.pinyinFull),
       caseColumn("pinyin_initials", (j) => sliceIndex[j]!.pinyinInitials),
-      "updated_at = ?",
     ];
-    params.push(now);
     const inList = slice.map(() => "?").join(",");
     for (const row of slice) params.push(row.id);
     await repo.run("UPDATE sites SET " + sets.join(", ") + " WHERE id IN (" + inList + ")", params);
@@ -1394,9 +1393,10 @@ export async function reorderSites(repo: Repository, order: Array<{ id: string; 
   const deduped = [...new Map(order.map((o) => [o.id, o.sort])).entries()].map(([id, sort]) => ({ id, sort }));
   if (deduped.length === 0) return;
   await repo.withTransaction(async () => {
-    const now = Date.now();
-    // 每行 3 个绑定参数（WHEN id / THEN sort / IN id）：按 100 行切片，
-    // 单条语句 301 个参数，低于 SQLite 999 上限（与 SEARCH_INDEX_STMT_ROWS 同口径）
+    // 纯排序不 bump updated_at（与 category-sort 同口径，2026-12-29 统一）：
+    // 顺序变化不算站点内容变更，bump 会让拖拽排序刷假新鲜 lastmod。
+    // 每行 2 个绑定参数（WHEN id / THEN sort）：按 100 行切片，
+    // 单条语句 201 个参数，低于 SQLite 999 上限（与 SEARCH_INDEX_STMT_ROWS 同口径）
     const REORDER_STMT_ROWS = 100;
     for (let i = 0; i < deduped.length; i += REORDER_STMT_ROWS) {
       const slice = deduped.slice(i, i + REORDER_STMT_ROWS);
@@ -1406,11 +1406,10 @@ export async function reorderSites(repo: Repository, order: Array<{ id: string; 
         params.push(o.id, o.sort);
         branches.push("WHEN ? THEN ?");
       }
-      params.push(now);
       const inList = slice.map(() => "?").join(",");
       for (const o of slice) params.push(o.id);
       await repo.run(
-        `UPDATE sites SET sort = CASE id ${branches.join(" ")} END, updated_at = ? WHERE id IN (${inList})`,
+        `UPDATE sites SET sort = CASE id ${branches.join(" ")} END WHERE id IN (${inList})`,
         params,
       );
     }

@@ -50,7 +50,11 @@ export async function POST(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const newItem: NavigationSubItem = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const newItem: NavigationSubItem = parsed as NavigationSubItem
     const loaded = await loadNavigationForWrite()
     if (!loaded) return navigationDegradedResponse()
     const data = loaded.data
@@ -94,7 +98,11 @@ export async function PUT(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const { index, item }: { index: number, item: NavigationSubItem } = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const { index, item }: { index: number, item: NavigationSubItem } = parsed as { index: number; item: NavigationSubItem }
     const loaded = await loadNavigationForWrite()
     if (!loaded) return navigationDegradedResponse()
     const data = loaded.data
@@ -144,7 +152,11 @@ export async function DELETE(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const { index } = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const { index } = parsed as { index: number }
     const loaded = await loadNavigationForWrite()
     if (!loaded) return navigationDegradedResponse()
     const data = loaded.data

@@ -163,7 +163,11 @@ export async function POST(request: Request) {
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const data = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const data = parsed as NavigationData
     const ifVersion = parseIfVersion(request)
     const result = await validateAndSaveNavigationData(data, authCheck.githubToken || undefined, ifVersion)
     if (result === 'degraded') return navigationDegradedResponse()
@@ -187,7 +191,11 @@ export async function PUT(request: Request) {
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const data = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const data = parsed as NavigationData
     const ifVersion = parseIfVersion(request)
     const result = await validateAndSaveNavigationData(data, authCheck.githubToken || undefined, ifVersion)
     if (result === 'degraded') return navigationDegradedResponse()

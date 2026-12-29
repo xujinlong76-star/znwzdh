@@ -8,6 +8,10 @@
  * 20:47 搭车扩展：admin 门后 resource 家族（POST/DELETE /api/resource、
  * POST /api/resource/check-references）同型 3 处裸 json 一并守卫，
  * 该族错误形状为 {error}，与投稿族 {success,message} 各守本族口径。
+ *
+ * 22:17 搭车扩展：admin 门后 navigation 家族 5 文件 8 处同型裸 json
+ * （navigation、reorder、[id]、[id]/items、[id]/categories）一并守卫，
+ * 错误形状同为 {error}。videos 家族未逐文件核，留下一批。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -46,6 +50,28 @@ describe.each([
   'src/app/api/resource/route.ts',
   'src/app/api/resource/check-references/route.ts',
 ])('资源请求体校验：%s', (rel) => {
+  const src = overlaySource(rel)
+
+  it('request.json() 必须带 catch 兜底，不裸抛进 500', () => {
+    expect(src).toContain('await request.json().catch(() => null)')
+    expect(src).not.toMatch(/await request\.json\(\)(?!\.catch)/)
+  })
+
+  it('非 JSON 对象（null/数组/标量）回 400 明确错误', () => {
+    expect(src).toContain("typeof parsed !== 'object'")
+    expect(src).toContain('Array.isArray(parsed)')
+    expect(src).toContain("error: '请求体必须是 JSON 对象'")
+    expect(src).toContain('{ status: 400 }')
+  })
+})
+
+describe.each([
+  'src/app/api/navigation/route.ts',
+  'src/app/api/navigation/reorder/route.ts',
+  'src/app/api/navigation/[id]/route.ts',
+  'src/app/api/navigation/[id]/items/route.ts',
+  'src/app/api/navigation/[id]/categories/route.ts',
+])('导航请求体校验：%s', (rel) => {
   const src = overlaySource(rel)
 
   it('request.json() 必须带 catch 兜底，不裸抛进 500', () => {

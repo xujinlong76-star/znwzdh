@@ -25,7 +25,11 @@ export async function DELETE(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const { categoryId } = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const { categoryId } = parsed as { categoryId: string }
     if (!categoryId) {
       return NextResponse.json({ error: 'Category ID is required' }, { status: 400 })
     }

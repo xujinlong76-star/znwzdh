@@ -12,6 +12,7 @@ import { mutateVideoLibrary } from '@/lib/video-library-store'
 import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
 import { projectCardCategory } from '@/lib/video-card-projection'
 import { isVideoShrinkBlock } from '@/lib/video-write-guard'
+import { validateNavigationElements } from '@/lib/navigation-payload-validation'
 import { signCategory, signIcon } from '@/lib/media-proxy'
 import type { NavigationItem, NavigationCategory, NavigationData, NavigationSubItem } from '@/types/navigation'
 
@@ -401,6 +402,15 @@ export async function POST(request: Request) {
           return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
         }
         const data = parsed as NavigationData & { item?: unknown; category?: unknown }
+        const elementError = validateNavigationElements(data)
+        if (elementError) {
+          return NextResponse.json({ error: `整包数据不合法：${elementError}` }, { status: 400 })
+        }
+        // 单条新增同样防污染：item/category 非对象（如数组）不得进类目数组
+        const single = data.item || data.category
+        if (single && (typeof single !== 'object' || Array.isArray(single))) {
+          return NextResponse.json({ error: '整包数据不合法：item/category 必须是对象' }, { status: 400 })
+        }
 
         // 整包保存也走版本校验：管理端「保存全部」与后台采集并发时，
         // 谁后写谁赢会静默丢掉对方的改动；带 ifVersion 后冲突可见（409）。
@@ -502,6 +512,10 @@ export async function PUT(request: Request) {
         }
         // 只认非负整数：字符串 / 小数 / 负数一律当没给，避免「带了参数但中枢解析不出」的第三种状态
         const declaredCount = Number.isInteger(expectedCount) && Number(expectedCount) >= 0 ? Number(expectedCount) : undefined
+        const elementError = validateNavigationElements(data)
+        if (elementError) {
+          return NextResponse.json({ error: `整包数据不合法：${elementError}` }, { status: 400 })
+        }
 
         // 整包保存也走版本校验：管理端「保存全部」与后台采集并发时，
         // 谁后写谁赢会静默丢掉对方的改动；带 ifVersion 后冲突可见（409）。

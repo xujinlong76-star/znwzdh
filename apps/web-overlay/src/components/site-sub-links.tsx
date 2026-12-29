@@ -77,18 +77,24 @@ function computePopoverPosition(
 }
 
 export function SiteSubLinks({
+  siteId,
   siteTitle,
   siteUrl,
   actions,
+  excludeUrls,
   externalRel,
   template,
   categoryTitle,
   tags,
   defaultExpanded,
 }: {
+  /** 收录站 id：子站出站点击上报与最近访问记录的归属（缺失则不上报，不编造） */
+  siteId?: string | null
   siteTitle: string
   siteUrl?: string | null
   actions?: SiteSubLink[]
+  /** 与分类卡等区块重复的外部 URL（可选，传入时去重展示） */
+  excludeUrls?: readonly string[]
   externalRel: string
   /** 数据显式指定的站点类型模板（人工标）；缺省按分类/标签/形态自动匹配 */
   template?: SiteSubLinkTemplate | string | null
@@ -97,7 +103,7 @@ export function SiteSubLinks({
   /** 覆盖模板默认展开态（选型对照用） */
   defaultExpanded?: boolean
 }) {
-  const links = sortSubLinks(directSubLinks(actions))
+  const links = sortSubLinks(directSubLinks(actions, { selfUrl: siteUrl, excludeUrls }))
   const resolvedTemplate = resolveSubLinkTemplate({ template, categoryTitle, tags, siteUrl, links })
   const groups = groupSubLinks(links, resolvedTemplate)
   const tier = subLinksDensityTier(links.length)
@@ -122,6 +128,8 @@ export function SiteSubLinks({
   const closeTimerRef = useRef<number | null>(null)
   const pendingScrollSlugRef = useRef<string | null>(null)
   const lastPointerTypeRef = useRef<string>('mouse')
+  const sheetRef = useRef<HTMLDivElement | null>(null)
+  const sheetTriggerRef = useRef<HTMLElement | null>(null)
 
   const clearTimers = () => {
     if (openTimerRef.current !== null) {
@@ -157,6 +165,45 @@ export function SiteSubLinks({
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [popup])
+
+  // aria-modal sheet 焦点管理：打开移入对话框、Tab 陷阱在 sheet 内循环（含焦点落 body 情形）、
+  // 关闭（Esc/遮罩/按钮/前往官网）后焦点归还触发卡片。
+  useEffect(() => {
+    if (popup?.mode !== 'sheet') return
+    sheetRef.current?.focus()
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const root = sheetRef.current
+      if (!root) return
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      )
+      if (focusables.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const first = focusables[0]!
+      const last = focusables[focusables.length - 1]!
+      const active = document.activeElement
+      if (!root.contains(active)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (e.shiftKey && (active === first || active === root)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      sheetTriggerRef.current?.focus()
     }
   }, [popup])
 
@@ -255,6 +302,7 @@ export function SiteSubLinks({
       (typeof window !== 'undefined' && window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
     if (!isCoarseTouch) return
     e.preventDefault()
+    sheetTriggerRef.current = e.currentTarget
     clearTimers()
     setPopup({ link, group, mode: 'sheet', top: 0, left: 0, placement: 'bottom' })
   }
@@ -385,6 +433,7 @@ export function SiteSubLinks({
               return (
                 <SiteOutboundLink
                   key={link.id}
+                  siteId={siteId}
                   href={safeHref(link.urlTemplate)}
                   title={link.label}
                   rel={externalRel}
@@ -491,13 +540,15 @@ export function SiteSubLinks({
           onClick={() => setPopup(null)}
         >
           <div
+            ref={sheetRef}
             id={POPOVER_ID}
             role="dialog"
             aria-modal="true"
+            tabIndex={-1}
             aria-label={`${popup.link.label} 说明`}
             data-sub-links-popover
             data-mode="sheet"
-            className="sl-sheet"
+            className="sl-sheet focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
@@ -540,16 +591,17 @@ export function SiteSubLinks({
               </p>
             )}
             <div className="mt-4 flex items-center gap-2">
-              <a
+              <SiteOutboundLink
+                siteId={siteId}
                 href={safeHref(popup.link.urlTemplate)}
-                target="_blank"
+                title={popup.link.label}
                 rel={externalRel}
                 onClick={() => setPopup(null)}
                 className="flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <span>前往官网</span>
                 <ExternalLink className="h-4 w-4" />
-              </a>
+              </SiteOutboundLink>
               <button
                 type="button"
                 onClick={() => setPopup(null)}

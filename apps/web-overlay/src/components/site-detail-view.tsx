@@ -77,6 +77,7 @@ import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
 import { SiteSubLinks } from '@/components/site-sub-links'
+import { collectSubLinkUrlKeys, dedupeSitesAgainstUrls, directSubLinks, mergeUrlKeys, sortSubLinks } from '@/lib/site-sub-links'
 import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { brokenSiteNotice, buildDeadLinkWaybackUrl, hasUsableCarryoverTarget, isDetailDeadLink } from '@/lib/dead-link'
@@ -469,11 +470,10 @@ export function SiteDetailView({
     )
   }
 
+  const subLinkUrlKeys = collectSubLinkUrlKeys(sortSubLinks(directSubLinks(site.actions, { selfUrl: site.url })), site.url)
   const alternatives = relations.filter((r) => r.relationType === 'alternative')
   const similarHref = similarTopicHref(site.url) // 平替专题页 SSR 内链（孤儿页修复，#844）
-  const ecosystemRelations = relations.filter((r) =>
-    ['complementary', 'ecosystem', 'part_of'].includes(r.relationType),
-  )
+  const { items: ecosystemRelations } = dedupeSitesAgainstUrls(relations.filter((r) => ['complementary', 'ecosystem', 'part_of'].includes(r.relationType)), subLinkUrlKeys)
 
   /** 本站是否已在本机对比选择态里（首次勾选候选时一并加入） */
   const selfInCompareSelection = compareSelection.some((e) => e.id === id)
@@ -485,6 +485,8 @@ export function SiteDetailView({
   // 客户端标签相似只补位到服务端同口径上限（6），不整表追加：
   // 否则同分类排满后还会跟上一串宽标签命中的异类站（2026-12-12 手机端复测）
   const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags).slice(0, 6)
+  const { items: visibleRelatedCandidates, removed: dedupedRelatedCount } = dedupeSitesAgainstUrls(relatedCandidates, subLinkUrlKeys)
+  const { items: visibleSimilar } = dedupeSitesAgainstUrls(similar, mergeUrlKeys(subLinkUrlKeys, visibleRelatedCandidates, alternatives, ecosystemRelations))
 
   // 勾选 / 取消对比候选：超上限时提示原因
   /** 候选 id → 选择态条目（相关区/平替区/死链兜底平替区三路同源） */
@@ -921,7 +923,7 @@ export function SiteDetailView({
 
         {/* 官网子站与快捷入口（2026-12-24 谷歌样板，只增不删）：展板后、决策套前；
             无子站 actions 时组件不渲染，小站零影响 */}
-        <SiteSubLinks siteTitle={site.title} siteUrl={site.url} actions={site.actions} externalRel={externalRel} categoryTitle={category?.title ?? null} tags={site.tags} />
+        <SiteSubLinks siteId={site.id} siteTitle={site.title} siteUrl={site.url} actions={site.actions} externalRel={externalRel} categoryTitle={category?.title ?? null} tags={site.tags} />
 
         {/* 首屏决策五件套（U-4/U-8）：价格/健康/名次/收藏/适合谁+截图，
             数据来自服务端下发的 initialDecision；替代来自真实 relations */}
@@ -1527,6 +1529,9 @@ export function SiteDetailView({
                 <span>{relatedScope === 'similar' ? '相似站点推荐' : relatedScope === 'parent' ? '同类目站点' : relatedScope === 'more' ? '更多站点' : '同分类站点'}</span>
               </h2>
               <div className="flex items-center gap-2">
+                {dedupedRelatedCount > 0 && (
+                  <span className="text-xs text-muted-foreground shrink-0">已去重 {dedupedRelatedCount} 项</span>
+                )}
                 {relatedCandidates.length > initialRelated.length && (
                   <span className="text-xs text-muted-foreground shrink-0">含共享标签相似</span>
                 )}
@@ -1536,10 +1541,10 @@ export function SiteDetailView({
               </div>
             </div>
             {/* N5：pick 栏与平替区、兜底平替区共用 renderComparePickBar，同一份 */}
-            {relatedCandidates.length > 0 && renderComparePickBar()}
-            {relatedCandidates.length > 0 && (
+            {visibleRelatedCandidates.length > 0 && renderComparePickBar()}
+            {visibleRelatedCandidates.length > 0 && (
               <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-                {relatedCandidates.map((s) => (
+                {visibleRelatedCandidates.map((s) => (
                   <li
                     key={s.id}
                     className={cn(
@@ -1635,17 +1640,17 @@ export function SiteDetailView({
         </section>
 
         {/* 向量图谱相似推荐 (KNN) */}
-        {similar.length > 0 && (
+        {visibleSimilar.length > 0 && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
                 <Sparkles className="w-4 h-4 text-primary" />
                 <span>向量图谱相似站点推荐 (KNN)</span>
               </h2>
-              <span className="text-xs text-muted-foreground font-mono">{similar.length} 个推荐项</span>
+              <span className="text-xs text-muted-foreground font-mono">{visibleSimilar.length} 个推荐项</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-              {similar.map((s) => (
+              {visibleSimilar.map((s) => (
                 <div
                   key={s.id}
                   className="group relative rounded-xl border border-border/70 glass-surface subtle-mesh p-3.5 transition-all hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 flex flex-col justify-between"
@@ -1684,8 +1689,8 @@ export function SiteDetailView({
           </div>
         )}
 
-        {/* 跨生态精选视频推荐：连接工具与实战教程 */}
-        {relatedVideos.length > 0 ? (
+        {/* 跨生态精选视频推荐（仅在有真实匹配视频时展示；无匹配时保留上方唯一视频检索入口，不重复渲染第二条空态横幅） */}
+        {relatedVideos.length > 0 && (
           <section aria-labelledby="site-videos-heading" className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <h2
@@ -1753,27 +1758,6 @@ export function SiteDetailView({
               ))}
             </div>
           </section>
-        ) : (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
-                <MonitorPlay className="w-4 h-4" />
-              </span>
-              <div className="min-w-0">
-                <span className="font-semibold text-foreground block text-sm">想看「{site.title}」的视频教程与实操演练？</span>
-                <span className="text-muted-foreground text-xs block truncate">
-                  本站技术视频库收录开发者视频、实操讲解与系统课程
-                </span>
-              </div>
-            </div>
-            <Link
-              href={`/videos?q=${encodeURIComponent(site.title)}`}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
-            >
-              <span>在视频中心检索相关资源</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
         )}
       </div>
       {/* U-7 对比托盘：跨页选择态在详情页也可见可达 */}

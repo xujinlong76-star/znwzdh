@@ -1163,13 +1163,13 @@ img {
 }
 .sl-gh {
   scroll-margin-top: 84px;
-  @apply col-span-full flex items-center border-l-[3px] border-primary pl-2 text-xs font-bold tracking-wide text-muted-foreground;
+  @apply col-span-full flex items-center border-l-[3px] border-primary pl-3 text-sm font-bold tracking-wide text-muted-foreground;
 }
 .sl-gb {
-  @apply flex min-h-8 items-center gap-1.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer;
+  @apply flex min-h-11 items-center gap-1.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer;
 }
 .sl-pill {
-  @apply inline-flex min-h-9 sm:min-h-8 shrink-0 whitespace-nowrap items-center border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
+  @apply inline-flex min-h-11 shrink-0 whitespace-nowrap items-center border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
   font-variant-numeric: tabular-nums;
 }
 .sl-pill:hover {
@@ -1230,7 +1230,7 @@ img {
   content: attr(data-host);
   grid-column: 2;
   align-self: end;
-  @apply mt-1 block truncate font-mono text-[11px] font-normal text-muted-foreground/80;
+  @apply mt-1 block truncate font-mono text-[11px] font-normal text-muted-foreground;
 }
 .sl-popover {
   position: fixed;

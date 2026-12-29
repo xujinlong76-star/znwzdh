@@ -110,7 +110,8 @@ export const SUB_LINK_GROUP_VOCAB: Record<SiteSubLinkTemplate, readonly string[]
  * 禁用第三方 favicon 服务（google.com/s2/favicons、icons.duckduckgo.com）。
  */
 export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
-  // Google（27 个唯一真实品牌图标；已剔除 1291B/1339B 通用登录/G 重复图）
+  // Google（65/89 个经 SHA-256 去重与双底目检核验的官方专属本地品牌图标；
+  // 含 Gemini，已剔除通用 G 标与 Cloud/Store 错图；Top12 12/12）
   'www-youtube-com': '/brand-icons/youtube-com.png',
   'translate-google-com': '/brand-icons/translate-google-com.png',
   'play-google-com': '/brand-icons/play-google-com.png',
@@ -138,7 +139,45 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'deepmind-google': '/brand-icons/deepmind-google.svg',
   'ai-google': '/brand-icons/ai-google.svg',
   'music-youtube-com': '/brand-icons/music-youtube-com.png',
-  // 百度（8 个唯一真实品牌图标；已剔除 2554B/1067B 通用熊掌重复图）
+  'about-google': '/brand-icons/sl-about-google.png',
+  'admob-google-com': '/brand-icons/sl-admob-google-com.png',
+  'adsense-google-com': '/brand-icons/sl-adsense-google-com.svg',
+  'artsandculture-google-com': '/brand-icons/sl-artsandculture-google-com.png',
+  'calendar-google-com': '/brand-icons/sl-calendar-google-com.svg',
+  'chat-google-com': '/brand-icons/sl-chat-google-com.svg',
+  'classroom-google-com': '/brand-icons/sl-classroom-google-com.svg',
+  'colab-research-google-com': '/brand-icons/sl-colab-research-google-com.ico',
+  'docs-google-com': '/brand-icons/sl-docs-google-com.svg',
+  'drive-google-com': '/brand-icons/sl-drive-google-com.svg',
+  'earth-google-com': '/brand-icons/sl-earth-google-com.ico',
+  'forms-google-com': '/brand-icons/sl-forms-google-com.svg',
+  'gemini-google-com': '/brand-icons/gemini.svg',
+  'keep-google-com': '/brand-icons/sl-keep-google-com.svg',
+  'mail-google-com': '/brand-icons/sl-mail-google-com.svg',
+  'maps-google-com': '/brand-icons/sl-maps-google-com.png',
+  'messages-google-com': '/brand-icons/sl-messages-google-com.svg',
+  'one-google-com': '/brand-icons/sl-one-google-com.png',
+  'pay-google-com': '/brand-icons/sl-pay-google-com.svg',
+  'photos-google-com': '/brand-icons/sl-photos-google-com.svg',
+  'play-google-com-console': '/brand-icons/sl-play-google-com-console.png',
+  'search-google-com-search-console': '/brand-icons/sl-search-google-com-search-console.png',
+  'sheets-google-com': '/brand-icons/sl-sheets-google-com.svg',
+  'slides-google-com': '/brand-icons/sl-slides-google-com.svg',
+  'store-google-com': '/brand-icons/sl-store-google-com.png',
+  'studio-youtube-com': '/brand-icons/sl-studio-youtube-com.svg',
+  'tagmanager-google-com': '/brand-icons/sl-tagmanager-google-com.svg',
+  'tasks-google-com': '/brand-icons/sl-tasks-google-com.svg',
+  'www-android-com': '/brand-icons/sl-www-android-com.png',
+  'www-appsheet-com': '/brand-icons/sl-www-appsheet-com.png',
+  'www-blogger-com': '/brand-icons/sl-www-blogger-com.png',
+  'www-fitbit-com': '/brand-icons/sl-www-fitbit-com.svg',
+  'www-google-com-chrome': '/brand-icons/sl-www-google-com-chrome.png',
+  'www-google-com-shopping': '/brand-icons/sl-www-google-com-shopping.png',
+  'www-google-com-travel-hotels': '/brand-icons/sl-www-google-com-travel-hotels.png',
+  'www-google-com-travel': '/brand-icons/sl-www-google-com-travel.png',
+  'www-waze-com': '/brand-icons/sl-www-waze-com.ico',
+  'www-youtubekids-com': '/brand-icons/sl-www-youtubekids-com.png',
+  // 百度（10/13 个唯一真实品牌图标；含百科 114px / 学术 48px，剔除通用熊掌）
   'zhidao-baidu-com': '/brand-icons/zhidao-baidu-com.svg',
   'pan-baidu-com': '/brand-icons/pan-baidu-com.png',
   'map-baidu-com': '/brand-icons/baidumap.png',
@@ -147,8 +186,82 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'news-baidu-com': '/brand-icons/news-baidu-com.png',
   'yiyan-baidu-com': '/brand-icons/wenxin.png',
   'cloud-baidu-com': '/brand-icons/cloud-baidu-com.png',
+  'baike-baidu-com': '/brand-icons/sl-baike-baidu-com.png',
+  'xueshu-baidu-com': '/brand-icons/sl-xueshu-baidu-com.ico',
   // 淘宝直播（唯一官方图标）
   'live-taobao-com': '/brand-icons/live-taobao-com.png',
+  // 大公司子站（微软/阿里巴巴/360/腾讯/字节：71 条零 SHA 碰撞真实本地品牌标）
+  'ai-360-cn': '/brand-icons/ai-360-cn.png',
+  'ardot-tencent-com': '/brand-icons/ardot-tencent-com.png',
+  'bangong-360-cn': '/brand-icons/bangong-360.png',
+  'browser-360-cn': '/brand-icons/browser-360-cn.png',
+  'clarity-microsoft-com': '/brand-icons/clarity-microsoft-com.png',
+  'cloud-tencent-com': '/brand-icons/tencent-cloud.png',
+  'code-visualstudio-com': '/brand-icons/code-visualstudio-com.png',
+  'copilot-microsoft-com': '/brand-icons/sl-copilot-microsoft-com.ico',
+  'damo-alibaba-com': '/brand-icons/damo-alibaba-com.png',
+  'docs-qq-com': '/brand-icons/tencent-docs.jpg',
+  'dotnet-microsoft-com': '/brand-icons/dotnet-microsoft-com.png',
+  'e-qq-com': '/brand-icons/sl-e-qq-com.png',
+  'fanqienovel-com': '/brand-icons/fanqienovel-com.png',
+  'fonts-alibabagroup-com': '/brand-icons/fonts-alibabagroup-com.png',
+  'game-qq-com': '/brand-icons/sl-game-qq-com.ico',
+  'github-com': '/brand-icons/github.svg',
+  'im-qq-com': '/brand-icons/sl-im-qq-com.svg',
+  'jobs-bytedance-com': '/brand-icons/jobs-bytedance-com.png',
+  'loop-microsoft-com': '/brand-icons/loop-microsoft-com.svg',
+  'mail-qq-com': '/brand-icons/mail-qq-com.png',
+  'map-360-cn': '/brand-icons/map-360-cn.png',
+  'map-qq-com': '/brand-icons/map-qq-com.png',
+  'meeting-tencent-com': '/brand-icons/meeting-tencent-com.png',
+  'news-qq-com': '/brand-icons/sl-news-qq-com.png',
+  'outlook-live-com': '/brand-icons/outlook-live-com.png',
+  'qzone-qq-com': '/brand-icons/qzone-qq-com.svg',
+  'school-jinritemai-com': '/brand-icons/school-jinritemai-com.png',
+  'sd-360-cn': '/brand-icons/sl-sd-360-cn.ico',
+  'soft-360-cn': '/brand-icons/sl-soft-360-cn.ico',
+  'sports-qq-com': '/brand-icons/sports-qq-com.png',
+  'support-microsoft-com': '/brand-icons/support-microsoft-com.png',
+  'talent-alibaba-com': '/brand-icons/talent-alibaba-com.png',
+  'teams-microsoft-com': '/brand-icons/sl-teams-microsoft-com.ico',
+  'todo-microsoft-com': '/brand-icons/todo-microsoft-com.png',
+  'translate-alibaba-com': '/brand-icons/translate-alibaba.png',
+  'v-qq-com': '/brand-icons/v-qq-com.png',
+  'weishi-360-cn': '/brand-icons/sl-weishi-360-cn.webp',
+  'weixin-qq-com': '/brand-icons/weixin.png',
+  'wj-qq-com': '/brand-icons/wj-qq-com.png',
+  'www-1688-com': '/brand-icons/1688-com.png',
+  'www-alipay-com': '/brand-icons/alipay.png',
+  'www-aliyun-com': '/brand-icons/aliyun-com.png',
+  'www-amap-com': '/brand-icons/amap.png',
+  'www-bing-com': '/brand-icons/bing-com.png',
+  'www-cainiao-com': '/brand-icons/cainiao-com.png',
+  'www-capcut-cn': '/brand-icons/capcut-cn.png',
+  'www-coze-cn': '/brand-icons/coze.svg',
+  'www-dingtalk-com': '/brand-icons/dingtalk-com.png',
+  'www-dongchedi-com': '/brand-icons/dongchedi-com.png',
+  'www-doubao-com': '/brand-icons/doubao-com.png',
+  'www-douyin-com': '/brand-icons/douyin.png',
+  'www-ele-me': '/brand-icons/taobaoshangou-ele.png',
+  'www-feishu-cn': '/brand-icons/feishu.png',
+  'www-goofish-com': '/brand-icons/goofish-com.png',
+  'www-ixigua-com': '/brand-icons/ixigua-com.png',
+  'www-linkedin-com': '/brand-icons/linkedin-com.svg',
+  'www-microsoft-com-edge': '/brand-icons/sl-www-microsoft-com-edge.png',
+  'www-msn-com': '/brand-icons/sl-www-msn-com.ico',
+  'www-oceanengine-com': '/brand-icons/oceanengine-com.png',
+  'www-onedrive-com': '/brand-icons/sl-www-onedrive-com.ico',
+  'www-quark-cn': '/brand-icons/quark.png',
+  'www-so-com': '/brand-icons/so.png',
+  'www-taobao-com': '/brand-icons/taobao.png',
+  'www-toutiao-com': '/brand-icons/toutiao-com.png',
+  'www-xbox-com': '/brand-icons/xbox-com.png',
+  'www-youku-com': '/brand-icons/youku-com.png',
+  'www-yuque-com': '/brand-icons/yuque.png',
+  'xiaoyouxi-360-cn': '/brand-icons/xiaoyouxi-360-cn.png',
+  'y-qq-com': '/brand-icons/y-qq-com.png',
+  'yuanbao-tencent-com': '/brand-icons/yuanbao-tencent-com.png',
+  'yunpan-360-cn': '/brand-icons/yunpan-360-cn.png',
 }
 
 const DISALLOWED_THIRD_PARTY_ICON_RE =
@@ -192,18 +305,113 @@ export function resolveSubLinkIcon(link: SiteSubLink): string {
   return subLinkProxyIconUrl(link.urlTemplate)
 }
 
-/** 只保留可直达的 http(s) 子站链接（过滤 {q} 搜索微动作与非法 scheme）。 */
-export function directSubLinks(actions: readonly SiteSubLink[] | undefined | null): SiteSubLink[] {
+/**
+ * 归一化子站/站点 URL 去重键：去 www.、去尾斜杠、小写 host/path，保留查询参数排序；
+ * 非 http(s)、含 {q} 搜索占位符或非法 URL 返回 null。
+ */
+export function subLinkUrlKey(raw: string | null | undefined): string | null {
+  if (!raw || raw.includes('{q}')) return null
+  try {
+    const u = new URL(raw.trim())
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
+    const host = u.hostname.toLowerCase().replace(/^www\./, '')
+    const path = u.pathname.replace(/\/+$/, '').toLowerCase()
+    const params = [...u.searchParams.entries()].sort((a, b) =>
+      a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0]),
+    )
+    const search = params.length > 0 ? `?${new URLSearchParams(params).toString()}` : ''
+    return `${host}${path}${search}`
+  } catch {
+    return null
+  }
+}
+
+export interface DirectSubLinksOptions {
+  /** 母站 URL：排除与母站首页相同的自链 */
+  selfUrl?: string | null
+  /** 需去重的外部链接集合（如分类卡已展示的 URL） */
+  excludeUrls?: readonly string[]
+}
+
+/**
+ * 只保留可直达的 http(s) 子站链接：过滤 {q} 搜索微动作与非法 scheme，
+ * 按归一 URL 内部去重（保留策划/知名度首条），并剔除母站自链与 excludeUrls 重复项。
+ */
+export function directSubLinks(
+  actions: readonly SiteSubLink[] | undefined | null,
+  options?: DirectSubLinksOptions,
+): SiteSubLink[] {
   if (!actions) return []
-  return actions.filter((a) => {
-    if (!a.urlTemplate || a.urlTemplate.includes('{q}')) return false
-    try {
-      const u = new URL(a.urlTemplate)
-      return u.protocol === 'http:' || u.protocol === 'https:'
-    } catch {
-      return false
+  const excluded = new Set<string>()
+  const selfKey = subLinkUrlKey(options?.selfUrl)
+  if (selfKey) excluded.add(selfKey)
+  for (const raw of options?.excludeUrls ?? []) {
+    const key = subLinkUrlKey(raw)
+    if (key) excluded.add(key)
+  }
+  const seen = new Set<string>()
+  const out: SiteSubLink[] = []
+  for (const a of actions) {
+    const key = subLinkUrlKey(a.urlTemplate)
+    if (!key || excluded.has(key) || seen.has(key)) continue
+    seen.add(key)
+    out.push(a)
+  }
+  return out
+}
+
+/** 汇总可见子站（可选含母站自身）的归一 URL 集合，供同屏其他区块跨区块去重。 */
+export function collectSubLinkUrlKeys(
+  links: readonly SiteSubLink[],
+  selfUrl?: string | null,
+): Set<string> {
+  const keys = new Set<string>()
+  const selfKey = subLinkUrlKey(selfUrl)
+  if (selfKey) keys.add(selfKey)
+  for (const l of links) {
+    const key = subLinkUrlKey(l.urlTemplate)
+    if (key) keys.add(key)
+  }
+  return keys
+}
+
+/**
+ * 过滤同屏重复入口（分类卡/相关站/生态搭配/KNN 推荐共用）：
+ * 按 item.url 或 item.targetUrl 的归一键与 excludeKeys 比对，同步去重清单内部重复项，
+ * 并返回准确移除数量 removed（供 UI 如实标注「已去重 N 项」）。
+ */
+export function dedupeSitesAgainstUrls<T extends { url?: string | null; targetUrl?: string | null }>(
+  items: readonly T[],
+  excludeKeys: ReadonlySet<string>,
+): { items: T[]; removed: number } {
+  const seen = new Set<string>()
+  const kept: T[] = []
+  let removed = 0
+  for (const item of items) {
+    const key = subLinkUrlKey(item.url ?? item.targetUrl)
+    if (key && (excludeKeys.has(key) || seen.has(key))) {
+      removed += 1
+      continue
     }
-  })
+    if (key) seen.add(key)
+    kept.push(item)
+  }
+  return { items: kept, removed }
+}
+
+/** 合并既有子站 URL 集合与同屏其他区块已展示 URL，供后续区块（如 KNN）一次去重。 */
+export function mergeUrlKeys(
+  base: ReadonlySet<string>,
+  ...lists: ReadonlyArray<ReadonlyArray<{ url?: string | null; targetUrl?: string | null }>>
+): Set<string> {
+  const merged = new Set(base)
+  for (const list of lists) {
+    for (const item of list) {
+      const key = subLinkUrlKey(item.url ?? item.targetUrl)
+      if (key) merged.add(key)
+    }
+  }
+  return merged
 }
 
 /** 知名度降序；无分（未评估）保持策划序稳定垫底，不随机、不凑分。 */
@@ -300,6 +508,13 @@ export const SUB_LINK_SITE_TEMPLATES: Record<string, SiteSubLinkTemplate> = {
   'baidu.com': 'ecosystem',
   'taobao.com': 'ecommerce',
   'tmall.com': 'ecommerce',
+  'microsoft.com': 'ecosystem',
+  'alibaba.com': 'ecosystem',
+  '360.cn': 'ecosystem',
+  'tencent.com': 'ecosystem',
+  'bytedance.com': 'ecosystem',
+  // ChatGPT 10 条 <15 推不出生态型，人工登记
+  'chatgpt.com': 'ecosystem',
 }
 
 function siteTemplateByDomain(siteUrl?: string | null): SiteSubLinkTemplate | null {

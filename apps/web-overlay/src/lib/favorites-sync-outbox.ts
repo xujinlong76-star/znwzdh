@@ -50,6 +50,34 @@ function getLocalStorage(): Storage | null {
   return null
 }
 
+// 读 localStorage 兜底队列：坏数据按空队列处理，绝不让半截 JSON 污染合并结果
+function readLsOutbox(): OutboxMutation[] {
+  const ls = getLocalStorage()
+  if (!ls) return []
+  try {
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed as OutboxMutation[]) : []
+  } catch {
+    return []
+  }
+}
+
+// 读 localStorage 兜底冲突集：口径同 readLsOutbox
+function readLsConflicts(): SyncConflictItem[] {
+  const ls = getLocalStorage()
+  if (!ls) return []
+  try {
+    const raw = readRaw(LS_CONFLICT_KEY, ls)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed as SyncConflictItem[]) : []
+  } catch {
+    return []
+  }
+}
+
 // 打开同步发件箱数据库（建库时创建发件箱与元数据两个对象仓库），不可用时抛错
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -88,26 +116,31 @@ function withStore<T>(
  * 读：整队列
  * ========================================================================== */
 
-/** 读取全部待同步变更（已按 itemId 压缩，同条目多次编辑只留一条） */
+/**
+ * 读取全部待同步变更（已按 itemId 压缩，同条目多次编辑只留一条）。
+ *
+ * 三后端**合并读**，不只认第一个成功的后端：IndexedDB 临时不可用期间
+ * 变更会落 localStorage/内存，若 IDB 恢复后只读 IDB，那批待同步变更会被
+ * 永久忽略——徽标显示已同步、云端永远收不到，静默丢同步。合并时按
+ * updatedAtMs 升序喂给 compactOutbox，保证最新 payload 胜出、
+ * baseRevision 取最早（compactOutbox 内建语义）；同 mutationId 跨后端
+ * 重复出现也会被按 itemId 压缩去重。已同步条目的清理由 removeMutations
+ * 全后端执行，不靠读路径迁移。
+ */
 export async function readOutbox(): Promise<OutboxMutation[]> {
+  let idbList: OutboxMutation[] = []
   try {
     const db = await openDB()
     const all = await withStore<OutboxMutation[]>(db, OUTBOX_STORE, 'readonly', (store) => store.getAll())
     db.close()
-    return compactOutbox(all ?? [])
+    idbList = all ?? []
   } catch {
-    /* 降级：localStorage → 内存 */
+    /* IDB 不可用：只合并 localStorage + 内存 */
   }
-  const ls = getLocalStorage()
-  if (ls) {
-    try {
-      const raw = readRaw(LS_FALLBACK_KEY, ls)
-      if (raw) return compactOutbox(JSON.parse(raw) as OutboxMutation[])
-    } catch {
-      /* 坏数据按空队列处理：宁可少同步，不可读到半截 JSON 后写坏 */
-    }
-  }
-  return compactOutbox(memoryOutbox)
+  const merged = [...readLsOutbox(), ...memoryOutbox, ...idbList].sort(
+    (a, b) => a.updatedAtMs - b.updatedAtMs,
+  )
+  return compactOutbox(merged).slice(-OUTBOX_MAX_ITEMS)
 }
 
 /* ==========================================================================
@@ -168,53 +201,68 @@ export async function appendMutation(mutation: OutboxMutation): Promise<void> {
   memoryOutbox = compactOutbox([...memoryOutbox, mutation])
 }
 
-/** 移除已成功同步的变更（按 mutationId） */
+/**
+ * 移除已成功同步的变更（按 mutationId）。
+ *
+ * 三后端**全清**（各自 best-effort）：只清第一个成功后端时，同一条变更
+ * 若曾落进兜底后端，会在后端翻转后被合并读复活重推。
+ */
 export async function removeMutations(mutationIds: readonly string[]): Promise<void> {
   if (mutationIds.length === 0) return
   const ids = new Set(mutationIds)
+  memoryOutbox = memoryOutbox.filter((m) => !ids.has(m.mutationId))
+  const ls = getLocalStorage()
+  if (ls) {
+    try {
+      const list = readLsOutbox()
+      if (list.some((m) => ids.has(m.mutationId))) {
+        writeRaw(LS_FALLBACK_KEY, JSON.stringify(list.filter((m) => !ids.has(m.mutationId))), ls)
+      }
+    } catch {
+      /* 忽略：单后端清理失败不阻断其余后端 */
+    }
+  }
   try {
     const db = await openDB()
     for (const id of ids) {
       await withStore(db, OUTBOX_STORE, 'readwrite', (store) => store.delete(id))
     }
     db.close()
-    return
   } catch {
-    /* 降级 */
+    /* IDB 不可用：兜底后端已清，IDB 恢复后同 id 仍可能复活一次，
+       靠 baseRevision 乐观锁在推送时收敛，不在此抛错 */
   }
-  const ls = getLocalStorage()
-  if (ls) {
-    try {
-      const raw = readRaw(LS_FALLBACK_KEY, ls)
-      const list = raw ? (JSON.parse(raw) as OutboxMutation[]) : []
-      writeRaw(LS_FALLBACK_KEY, JSON.stringify(list.filter((m) => !ids.has(m.mutationId))), ls)
-      return
-    } catch {
-      /* 忽略 */
-    }
-  }
-  memoryOutbox = memoryOutbox.filter((m) => !ids.has(m.mutationId))
 }
 
-/** 清空队列（仅在用户明确选择"放弃本机改动"时调用，绝不用于错误恢复） */
+/**
+ * 清空队列（仅在用户明确选择"放弃本机改动"时调用，绝不用于错误恢复）。
+ * 三后端全清：只清 IDB 时兜底后端里的旧队列会在合并读时整体复活，
+ * 等于用户放弃的改动又被推上云端。
+ */
 export async function clearOutbox(): Promise<void> {
+  memoryOutbox = []
+  removeRaw(LS_FALLBACK_KEY)
   try {
     const db = await openDB()
     await withStore(db, OUTBOX_STORE, 'readwrite', (store) => store.clear())
     db.close()
-    return
   } catch {
-    /* 降级 */
+    /* IDB 不可用：兜底已清 */
   }
-  removeRaw(LS_FALLBACK_KEY)
-  memoryOutbox = []
 }
 
 /* ==========================================================================
  * 冲突集合读写
  * ========================================================================== */
 
+/**
+ * 读冲突集合：三后端合并、按 conflictId 去重，IDB 副本优先（最后写入 Map）。
+ * 只认第一个成功后端时，IDB 不可用期间落兜底的冲突会在 IDB 恢复后消失，
+ * 或已裁决冲突从旧后端复活；writeConflicts 成功时会清掉其余后端，
+ * 故合并只会拾回真正滞留的冲突。
+ */
 export async function readConflicts(): Promise<SyncConflictItem[]> {
+  let idbList: SyncConflictItem[] = []
   try {
     const db = await openDB()
     const row = await withStore<{ key: string; value: SyncConflictItem[] } | undefined>(
@@ -224,20 +272,15 @@ export async function readConflicts(): Promise<SyncConflictItem[]> {
       (store) => store.get('conflicts'),
     )
     db.close()
-    return row?.value ?? []
+    idbList = row?.value ?? []
   } catch {
-    /* 降级 */
+    /* IDB 不可用：只合并兜底 */
   }
-  const ls = getLocalStorage()
-  if (ls) {
-    try {
-      const raw = readRaw(LS_CONFLICT_KEY, ls)
-      if (raw) return JSON.parse(raw) as SyncConflictItem[]
-    } catch {
-      /* 坏数据按无冲突处理 */
-    }
+  const byId = new Map<string, SyncConflictItem>()
+  for (const c of [...readLsConflicts(), ...memoryConflicts, ...idbList]) {
+    byId.set(c.conflictId, c)
   }
-  return memoryConflicts
+  return [...byId.values()]
 }
 
 /**
@@ -250,6 +293,9 @@ export async function writeConflicts(conflicts: readonly SyncConflictItem[]): Pr
     const db = await openDB()
     await withStore(db, META_STORE, 'readwrite', (store) => store.put({ key: 'conflicts', value }))
     db.close()
+    // 主后端已落盘：清掉兜底旧副本，防已裁决冲突被合并读复活
+    removeRaw(LS_CONFLICT_KEY)
+    memoryConflicts = []
     return
   } catch {
     /* 降级 */
@@ -258,6 +304,7 @@ export async function writeConflicts(conflicts: readonly SyncConflictItem[]): Pr
   if (ls) {
     try {
       writeRaw(LS_CONFLICT_KEY, JSON.stringify(value), ls)
+      memoryConflicts = []
       return
     } catch {
       /* 忽略 */

@@ -1,0 +1,115 @@
+{
+  "harness": "esbuild + @tailwindcss/postcss v4 + real SiteSubLinks.tsx + real globals.css + real GOOGLE_SUB_LINKS (89) + real public/brand-icons (Playwright page.route in-memory; loopback TCP ETIMEDOUT on host)",
+  "capturedAt": "2026-12-29T12:54:18.205Z",
+  "desktop": {
+    "template": "ecosystem",
+    "initialState": "top",
+    "heading": "旗下产品与服务",
+    "totalSubLinks": 89,
+    "visibleTopCount": 12,
+    "localIconCount": 65,
+    "proxyIconCount": 24,
+    "brokenLocalIcons": [],
+    "pills": [
+      {
+        "group": "常用",
+        "count": 8,
+        "h": 44
+      },
+      {
+        "group": "办公与创作",
+        "count": 16,
+        "h": 44
+      },
+      {
+        "group": "AI与研究",
+        "count": 10,
+        "h": 44
+      },
+      {
+        "group": "生活出行与消费",
+        "count": 8,
+        "h": 44
+      },
+      {
+        "group": "娱乐媒体与社区",
+        "count": 7,
+        "h": 44
+      },
+      {
+        "group": "账号支付与设备",
+        "count": 11,
+        "h": 44
+      },
+      {
+        "group": "开发与云",
+        "count": 14,
+        "h": 44
+      },
+      {
+        "group": "商家广告与站长",
+        "count": 11,
+        "h": 44
+      },
+      {
+        "group": "公司与帮助",
+        "count": 4,
+        "h": 44
+      }
+    ],
+    "videoSearchBannerCount": 1,
+    "dedupBadge": "已去重 1 项",
+    "ecoDupRemoved": true,
+    "relDupRemoved": true,
+    "simDupRemoved": true,
+    "ecoLinks": [
+      "https://www.openstreetmap.org/"
+    ],
+    "relLinks": [
+      "https://www.bing.com/",
+      "https://www.baidu.com/"
+    ],
+    "altLinks": [
+      "https://duckduckgo.com/"
+    ],
+    "simLinks": [
+      "https://kagi.com/"
+    ],
+    "hOverflow": false,
+    "scrollWidth": 1356,
+    "innerWidth": 1366,
+    "uniqueSubLinkKeys": 89,
+    "subLinkInternalDuplicates": [],
+    "selfUrlInSubLinks": false,
+    "crossSectionOverlapsWithSubLinks": [],
+    "hoverPopoverText": "Gmail | 常用 | mail.google.com | 谷歌邮箱，收发邮件与搜索归档 | 用于收发电子邮件，支持标签分类、全文搜索、过滤规则与 Google Workspace 协作联动。 | 点击卡片直达官网 | Esc 关闭",
+    "expandedState": "wall",
+    "expandedVisibleCards": 24,
+    "aiPillActive": "location",
+    "aiGroupCardsAfterClick": 34,
+    "allOpenStats": {
+      "visibleCards": 89,
+      "localLoaded": 65,
+      "localTotal": 65,
+      "brokenLocal": []
+    }
+  },
+  "mobile": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "hOverflow": false,
+    "minPillHeightPx": 44,
+    "pillCount": 9,
+    "focusInSheet": true,
+    "focusStaysInSheetAfter3Tabs": true,
+    "focusReturnedToTrigger": true,
+    "group2BeforeTapAria": "false",
+    "group2BeforeTapText": "办公与创作 16 个 ▸",
+    "minGroupButtonHeightPx": 44,
+    "group2AfterSingleTapAria": "true",
+    "group2AfterSingleTapText": "办公与创作 16 个 ▾",
+    "visibleCardsAfterG2Tap": 34
+  },
+  "consoleErrors": [],
+  "pageErrors": []
+}

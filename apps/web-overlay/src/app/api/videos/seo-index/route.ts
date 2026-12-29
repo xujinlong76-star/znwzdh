@@ -94,7 +94,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
     }
 
-    const body = await request.json().catch(() => ({}))
+    // 空 body/坏 JSON 不得真跑全库 enrich：解析失败或非对象回 400，管理端合法 {} 保持默认。
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ success: false, error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const body = parsed as { mode?: unknown; indexNowKey?: string }
     const mode = body?.mode === 'indexnow' ? 'indexnow' : 'enrich'
     const nowIso = new Date().toISOString()
     // lastIndexedAt 在类型里是 number（毫秒时间戳，video-seo.ts 也这么写）。

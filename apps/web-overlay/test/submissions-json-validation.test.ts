@@ -15,7 +15,7 @@
  *
  * 23:17 搭车扩展：admin 门后 videos 家族 5 文件 8 处 + website-metadata
  * 1 处同型裸 json 一并守卫（数组体此前可把下标键污染写进 videos.json）；
- * B 组默认触发四处空 body 兼容口径未定，不在本批。错误形状同为 {error}。
+ * B 组默认触发四处与 items PUT item:null 已于 00:17 搭车收口（见文末）。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -111,5 +111,55 @@ describe.each([
     expect(src).toContain('Array.isArray(parsed)')
     expect(src).toContain("error: '请求体必须是 JSON 对象'")
     expect(src).toContain('{ status: 400 }')
+  })
+})
+
+/**
+ * 00:17 搭车扩展（B 组默认触发 + items PUT 污染）：
+ * - videos 四处默认触发端点此前 catch 成 {} 后按最重默认真跑
+ *   （全量巡检/全库 enrich+IndexNow/真采集写库），空 body/坏 JSON/null
+ *   与合法 {} 不可区分；改为解析失败或非对象回 400，合法 {} 保持默认。
+ * - navigation/videos items PUT 此前 item:null 不 500 直接污染落盘，
+ *   视频侧下游 GET signIcon 读 item.icon 还会 500；PUT/POST 均须校验
+ *   item 为非空对象且 id/title 非空字符串，否则 400 不落盘。
+ */
+describe.each([
+  'src/app/api/videos/ai-autonomous-harvest/route.ts',
+  'src/app/api/videos/seo-index/route.ts',
+  'src/app/api/videos/harvest/route.ts',
+])('默认触发端点请求体校验：%s', (rel) => {
+  const src = overlaySource(rel)
+
+  it('不得 catch 成 {} 默认真跑，解析失败回 400', () => {
+    expect(src).toContain('await request.json().catch(() => null)')
+    expect(src).not.toContain('request.json().catch(() => ({}))')
+    expect(src).toContain("typeof parsed !== 'object'")
+    expect(src).toContain('Array.isArray(parsed)')
+    expect(src).toContain('{ status: 400 }')
+  })
+})
+
+describe('默认触发端点请求体校验：health-sweep', () => {
+  const src = overlaySource('src/app/api/videos/health-sweep/route.ts')
+
+  it('空 body 不得触发全量巡检，解析失败回 400', () => {
+    expect(src).toContain('await request.json().catch(() => null)')
+    expect(src).not.toContain('request.json().catch(() => ({}))')
+    expect(src).not.toContain('body ?? {}')
+    expect(src).toContain("typeof body !== 'object'")
+    expect(src).toContain('Array.isArray(body)')
+  })
+})
+
+describe.each([
+  'src/app/api/navigation/[id]/items/route.ts',
+  'src/app/api/videos/[id]/items/route.ts',
+])('items item 校验（防 null 污染落盘）：%s', (rel) => {
+  const src = overlaySource(rel)
+
+  it('PUT/POST 校验 item 非空对象且 id/title 非空', () => {
+    expect(src).toContain("typeof item.id !== 'string'")
+    expect(src).toContain("typeof item.title !== 'string'")
+    expect(src).toContain('item 必须是非空对象且包含非空 id 与 title')
   })
 })

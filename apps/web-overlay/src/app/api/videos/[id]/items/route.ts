@@ -65,6 +65,9 @@ export async function POST(
         const body = parsed as { item?: NavigationSubItem; subCategoryId?: string }
         const newItem: NavigationSubItem = body.item || (body as unknown as NavigationSubItem)
         const subCategoryId: string | undefined = body.subCategoryId
+        if (!newItem || typeof newItem !== 'object' || Array.isArray(newItem) || typeof newItem.id !== 'string' || !newItem.id.trim() || typeof newItem.title !== 'string' || !newItem.title.trim()) {
+          return NextResponse.json({ error: 'item 必须是非空对象且包含非空 id 与 title' }, { status: 400 })
+        }
 
         const outcome = await mutateVideoLibrary<{ kind: 'ok' } | { kind: 'not-found' }>(
             (data) => {
@@ -161,6 +164,10 @@ export async function PUT(
           return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
         }
         const { index, item, subCategoryId } = parsed as { index: number; item: NavigationSubItem; subCategoryId?: string }
+        // item:null 会污染落盘且使下游 GET signIcon 读 item.icon 500，须在 mutate 前拦截。
+        if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string' || !item.id.trim() || typeof item.title !== 'string' || !item.title.trim()) {
+          return NextResponse.json({ error: 'item 必须是非空对象且包含非空 id 与 title' }, { status: 400 })
+        }
 
         const outcome = await mutateVideoLibrary<{ kind: 'ok' } | { kind: 'not-found' } | { kind: 'invalid-index' }>(
             (data) => {

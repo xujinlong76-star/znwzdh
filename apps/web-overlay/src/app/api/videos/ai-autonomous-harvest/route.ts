@@ -87,7 +87,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
     }
 
-    const body = await request.json().catch(() => ({}))
+    // 空 body/坏 JSON 不得与合法 {} 同待遇真跑采集：解析失败或非对象回 400，{} 保持默认契约。
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ success: false, error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const body = parsed as Record<string, unknown>
     const {
       dryRun = false,
       forceCategory,

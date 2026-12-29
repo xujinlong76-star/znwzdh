@@ -93,8 +93,12 @@ export async function POST(request: Request) {
       })
     }
 
-    const body: unknown = await request.json().catch(() => ({}))
-    const params = (body ?? {}) as Record<string, unknown>
+    // 空 body/坏 JSON 不得触发全量巡检：解析失败或非对象回 400，合法 {} 保持默认。
+    const body: unknown = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return jsonError('请求体必须是 JSON 对象', 400)
+    }
+    const params = body as Record<string, unknown>
     const num = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined)
 
     const pageSize = clampInt(num(params.pageSize) ?? 100, 1, 500, 100)

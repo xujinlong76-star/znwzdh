@@ -320,9 +320,9 @@ export async function listVisitsPage(
 ): Promise<{ items: VisitItem[]; hasMore: boolean; nextCursor: string | null }> {
   const capped = Math.min(Math.max(limit, 1), 50);
   // Keyset 键（M12）：id DESC 单键——events.id 是自增主键，本身就是全序。
-  const keysetValues = parseKeysetCursor(cursor, 1);
+  const keysetValues = parseKeysetCursor(cursor, [{ column: "id", direction: "DESC", valueType: "bigint" }]);
   const keyset = keysetValues
-    ? buildKeysetPredicate([{ column: "id", direction: "DESC" }], keysetValues)
+    ? buildKeysetPredicate([{ column: "id", direction: "DESC", valueType: "bigint" }], keysetValues)
     : null;
   const rows = await repo.raw(
     "SELECT id, site_id, created_at FROM events WHERE identity = ? AND kind = 'click' AND site_id IS NOT NULL" +
@@ -360,9 +360,9 @@ export async function listAuditLogs(repo: Repository, filter: {
   if (filter.action) { wheres.push("action = ?"); params.push(filter.action); }
   if (filter.actor) { wheres.push("actor = ?"); params.push(filter.actor); }
   // Keyset 键（M12）：id DESC 单键——audit_logs.id 是自增主键，本身就是全序。
-  const keysetValues = parseKeysetCursor(filter.cursor, 1);
+  const keysetValues = parseKeysetCursor(filter.cursor, [{ column: "id", direction: "DESC", valueType: "bigint" }]);
   const keyset = keysetValues
-    ? buildKeysetPredicate([{ column: "id", direction: "DESC" }], keysetValues)
+    ? buildKeysetPredicate([{ column: "id", direction: "DESC", valueType: "bigint" }], keysetValues)
     : null;
   if (keyset) {
     wheres.push(keyset.sql);

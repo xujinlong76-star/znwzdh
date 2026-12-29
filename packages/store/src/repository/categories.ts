@@ -40,9 +40,9 @@ export async function listCategories(repo: Repository): Promise<Category[]> {
  * 会抖动；补上后全序稳定，游标页边界才无重复无遗漏。
  */
 const CATEGORY_KEYSET_KEYS: KeysetKey[] = [
-  { column: "sort", direction: "ASC" },
-  { column: "title", direction: "ASC" },
-  { column: "id", direction: "ASC" },
+  { column: "sort", direction: "ASC", valueType: "int32" },
+  { column: "title", direction: "ASC", valueType: "string" },
+  { column: "id", direction: "ASC", valueType: "string" },
 ];
 
 /** 有界分页读类目：parentId=null 只要根、字符串只要直接子级；传 cursor 走 keyset 分页。 */
@@ -54,7 +54,7 @@ export async function listCategoriesPage(
   const offset = Math.min(Math.max(Math.trunc(Number.isFinite(filter.offset) ? (filter.offset ?? 0) : 0), 0), 10000);
   // 传了 cursor 就走 keyset 谓词（WHERE (sort,title,id) > (?,?,?)），不再 OFFSET；
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。offset 此时被忽略。
-  const keysetValues = parseKeysetCursor(filter.cursor, CATEGORY_KEYSET_KEYS.length);
+  const keysetValues = parseKeysetCursor(filter.cursor, CATEGORY_KEYSET_KEYS);
   const keyset = keysetValues ? buildKeysetPredicate(CATEGORY_KEYSET_KEYS, keysetValues) : null;
   const where: string[] = [];
   const params: unknown[] = [];

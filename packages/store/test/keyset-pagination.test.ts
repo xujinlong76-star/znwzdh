@@ -94,9 +94,9 @@ describe("keyset 游标编解码", () => {
   it("混合升/降序谓词按字典序展开，参数顺序与占位符一致", () => {
     const pred = buildKeysetPredicate(
       [
-        { column: "s.sort", direction: "ASC" },
-        { column: "s.trend_score", direction: "DESC" },
-        { column: "s.id", direction: "ASC" },
+        { column: "s.sort", direction: "ASC", valueType: "int32" },
+        { column: "s.trend_score", direction: "DESC", valueType: "float" },
+        { column: "s.id", direction: "ASC", valueType: "string" },
       ],
       [2, 9, "abc"],
     );
@@ -108,15 +108,40 @@ describe("keyset 游标编解码", () => {
   });
 
   it("键数与值数不符返回 null", () => {
-    expect(buildKeysetPredicate([{ column: "id", direction: "DESC" }], [1, 2])).toBeNull();
+    expect(buildKeysetPredicate([{ column: "id", direction: "DESC", valueType: "bigint" }], [1, 2])).toBeNull();
   });
 
   it("parseKeysetCursor：缺省返回 undefined，非法/键数不对抛 InvalidKeysetCursorError", () => {
-    expect(parseKeysetCursor(undefined, 2)).toBeUndefined();
-    expect(parseKeysetCursor("", 2)).toBeUndefined();
-    expect(parseKeysetCursor(encodeKeysetCursor([1, "x"]), 2)).toEqual([1, "x"]);
-    expect(() => parseKeysetCursor("garbage!!", 2)).toThrow(InvalidKeysetCursorError);
-    expect(() => parseKeysetCursor(encodeKeysetCursor([1]), 2)).toThrow(InvalidKeysetCursorError);
+    const keys = [
+      { column: "created_at", direction: "DESC", valueType: "bigint" },
+      { column: "id", direction: "DESC", valueType: "string" },
+    ] as const;
+    expect(parseKeysetCursor(undefined, keys)).toBeUndefined();
+    expect(parseKeysetCursor("", keys)).toBeUndefined();
+    expect(parseKeysetCursor(encodeKeysetCursor([1, "x"]), keys)).toEqual([1, "x"]);
+    expect(() => parseKeysetCursor("garbage!!", keys)).toThrow(InvalidKeysetCursorError);
+    expect(() => parseKeysetCursor(encodeKeysetCursor([1]), keys)).toThrow(InvalidKeysetCursorError);
+  });
+
+  it("parseKeysetCursor：逐位类型/数值域不符抛 InvalidKeysetCursorError（不进 SQL）", () => {
+    const siteKeys = [
+      { column: "s.popularity_score", direction: "DESC", valueType: "float" },
+      { column: "s.sort", direction: "ASC", valueType: "int32" },
+      { column: "s.trend_score", direction: "DESC", valueType: "float" },
+      { column: "s.id", direction: "ASC", valueType: "string" },
+    ] as const;
+    // 数值位塞字符串、string 位塞数字
+    expect(() => parseKeysetCursor(encodeKeysetCursor(["abc", 0, 0, "x"]), siteKeys)).toThrow(InvalidKeysetCursorError);
+    expect(() => parseKeysetCursor(encodeKeysetCursor([0, 0, 0, 42]), siteKeys)).toThrow(InvalidKeysetCursorError);
+    // int32 位小数/超域
+    expect(() => parseKeysetCursor(encodeKeysetCursor([0, 1.5, 0, "x"]), siteKeys)).toThrow(InvalidKeysetCursorError);
+    expect(() => parseKeysetCursor(encodeKeysetCursor([0, 1e308, 0, "x"]), siteKeys)).toThrow(InvalidKeysetCursorError);
+    // JSON 1e999 解析为 Infinity，非有限数无效
+    const inf = Buffer.from("[1e999,0,0,\"x\"]", "utf8").toString("base64url");
+    expect(decodeKeysetCursor(inf)).toBeNull();
+    expect(() => parseKeysetCursor(inf, siteKeys)).toThrow(InvalidKeysetCursorError);
+    // 合法往返不回归
+    expect(parseKeysetCursor(encodeKeysetCursor([1.5, 2, 3.5, "x"]), siteKeys)).toEqual([1.5, 2, 3.5, "x"]);
   });
 });
 
@@ -395,15 +420,15 @@ describe("R20：keyset 列名白名单", () => {
   it("白名单内的列正常生成谓词（含表达式列）", () => {
     const pred = buildKeysetPredicate(
       [
-        { column: "s.popularity_score", direction: "DESC" },
-        { column: "s.id", direction: "ASC" },
+        { column: "s.popularity_score", direction: "DESC", valueType: "float" },
+        { column: "s.id", direction: "ASC", valueType: "string" },
       ],
       [10, "s-1"],
     );
     expect(pred?.sql).toContain("s.popularity_score");
     expect(pred?.params).toEqual([10, 10, "s-1"]);
     const expr = buildKeysetPredicate(
-      [{ column: "LOWER(COALESCE(s.title, ''))", direction: "ASC" }],
+      [{ column: "LOWER(COALESCE(s.title, ''))", direction: "ASC", valueType: "string" }],
       ["a"],
     );
     expect(expr?.sql).toContain("LOWER(COALESCE(s.title, ''))");
@@ -411,19 +436,19 @@ describe("R20：keyset 列名白名单", () => {
 
   it("非法列名直接抛错，不拼进 SQL", () => {
     expect(() =>
-      buildKeysetPredicate([{ column: "id; DROP TABLE sites; --", direction: "ASC" }], ["x"]),
+      buildKeysetPredicate([{ column: "id; DROP TABLE sites; --", direction: "ASC", valueType: "string" }], ["x"]),
     ).toThrow(/非法的 keyset 排序列/);
     expect(() =>
-      buildKeysetPredicate([{ column: "s.title) OR 1=1 --", direction: "ASC" }], ["x"]),
+      buildKeysetPredicate([{ column: "s.title) OR 1=1 --", direction: "ASC", valueType: "string" }], ["x"]),
     ).toThrow(/非法的 keyset 排序列/);
     expect(() =>
-      buildKeysetPredicate([{ column: "title", direction: "UP" as never }], ["x"]),
+      buildKeysetPredicate([{ column: "title", direction: "UP" as never, valueType: "string" }], ["x"]),
     ).toThrow(/非法的 keyset 排序列/);
   });
 
   it("非法列名不影响合法调用（白名单是逐调用校验）", () => {
     expect(() =>
-      buildKeysetPredicate([{ column: "created_at", direction: "DESC" }], [1]),
+      buildKeysetPredicate([{ column: "created_at", direction: "DESC", valueType: "bigint" }], [1]),
     ).not.toThrow();
   });
 });

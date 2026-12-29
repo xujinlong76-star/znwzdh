@@ -279,9 +279,9 @@ export async function listVideoCategories(repo: Repository): Promise<VideoCatego
  * 与 ORDER BY 逐项一致，id 是决胜键。
  */
 export const VIDEO_ITEM_KEYSET_KEYS: KeysetKey[] = [
-  { column: "category_id", direction: "ASC" },
-  { column: "sort", direction: "ASC" },
-  { column: "id", direction: "ASC" },
+  { column: "category_id", direction: "ASC", valueType: "string" },
+  { column: "sort", direction: "ASC", valueType: "int32" },
+  { column: "id", direction: "ASC", valueType: "string" },
 ];
 
 /** 取一行的 keyset 键值：路由层据此给末行编 nextCursor。 */
@@ -298,7 +298,7 @@ export async function listVideoItems(
   const offset = Math.max(0, opts.offset ?? 0)
   // Keyset 游标（M12）：传了就走 WHERE (category_id,sort,id) > (?,?,?)，不再 OFFSET；
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
-  const keysetValues = parseKeysetCursor(opts.cursor, VIDEO_ITEM_KEYSET_KEYS.length)
+  const keysetValues = parseKeysetCursor(opts.cursor, VIDEO_ITEM_KEYSET_KEYS)
 
   if (repo.db.dialect === "sqlite") {
     const where: string[] = []

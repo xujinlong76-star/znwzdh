@@ -71,7 +71,7 @@ export async function listSites(repo: Repository, filter: { categoryId?: string 
 
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
-  const keysetValues = parseKeysetCursor(filter.cursor, SITE_KEYSET_KEYS.length);
+  const keysetValues = parseKeysetCursor(filter.cursor, SITE_KEYSET_KEYS);
   const where: string[] = ["s.deleted_at IS NULL"];
   const params: unknown[] = [];
   if (filter.categoryId) { where.push("s.category_id = ?"); params.push(filter.categoryId); }

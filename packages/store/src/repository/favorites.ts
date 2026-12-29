@@ -182,15 +182,15 @@ export async function listFavoritesPage(
     : "ORDER BY f.created_at DESC, f.id DESC";
   const keys: KeysetKey[] = titleSort
     ? [
-        { column: "LOWER(COALESCE(s.title, ''))", direction: "ASC" },
-        { column: "f.created_at", direction: "DESC" },
-        { column: "f.id", direction: "DESC" },
+        { column: "LOWER(COALESCE(s.title, ''))", direction: "ASC", valueType: "string" },
+        { column: "f.created_at", direction: "DESC", valueType: "bigint" },
+        { column: "f.id", direction: "DESC", valueType: "string" },
       ]
     : [
-        { column: "f.created_at", direction: "DESC" },
-        { column: "f.id", direction: "DESC" },
+        { column: "f.created_at", direction: "DESC", valueType: "bigint" },
+        { column: "f.id", direction: "DESC", valueType: "string" },
       ];
-  const keysetValues = parseKeysetCursor(query.cursor, keys.length);
+  const keysetValues = parseKeysetCursor(query.cursor, keys);
   const keyset = keysetValues ? buildKeysetPredicate(keys, keysetValues) : null;
 
   const limit = Math.min(Math.max(Math.trunc(query.limit ?? 50), 1), 200);

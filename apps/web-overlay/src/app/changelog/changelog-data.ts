@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: 'CI 基底棘轮修复：行数基线重钉 18 项、新登记 1 项、收紧 3 项，迁移 manifest 与生成物一致性对齐（catalog.ts 拆分待 #1834）', status: '进行中', evidence: 'fix/ci-ratchet-baseline-1229 · 基底 main fb588b6e · 未合并未部署', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

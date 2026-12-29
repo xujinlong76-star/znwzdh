@@ -4,6 +4,10 @@
  * 此前 POST /api/submissions 与 PATCH /api/submissions/[number] 裸 await
  * request.json()，公开投稿端点收到坏 JSON 直接 500「服务器错误」，与中枢
  * 已回 400 的口径不一致。照 api/site/route.ts 先例：catch 后统一判对象。
+ *
+ * 20:47 搭车扩展：admin 门后 resource 家族（POST/DELETE /api/resource、
+ * POST /api/resource/check-references）同型 3 处裸 json 一并守卫，
+ * 该族错误形状为 {error}，与投稿族 {success,message} 各守本族口径。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -34,6 +38,25 @@ describe.each([
     expect(src).toContain("typeof parsed !== 'object'")
     expect(src).toContain('Array.isArray(parsed)')
     expect(src).toContain("message: '请求体必须是 JSON 对象'")
+    expect(src).toContain('{ status: 400 }')
+  })
+})
+
+describe.each([
+  'src/app/api/resource/route.ts',
+  'src/app/api/resource/check-references/route.ts',
+])('资源请求体校验：%s', (rel) => {
+  const src = overlaySource(rel)
+
+  it('request.json() 必须带 catch 兜底，不裸抛进 500', () => {
+    expect(src).toContain('await request.json().catch(() => null)')
+    expect(src).not.toMatch(/await request\.json\(\)(?!\.catch)/)
+  })
+
+  it('非 JSON 对象（null/数组/标量）回 400 明确错误', () => {
+    expect(src).toContain("typeof parsed !== 'object'")
+    expect(src).toContain('Array.isArray(parsed)')
+    expect(src).toContain("error: '请求体必须是 JSON 对象'")
     expect(src).toContain('{ status: 400 }')
   })
 })

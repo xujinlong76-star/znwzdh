@@ -1,8 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { buildOpenSearchXml } from '../src/lib/seo/opensearch'
+
+afterAll(() => {
+  vi.resetModules()
+})
 
 vi.mock('@/lib/seo/origin', () => ({
   configuredSiteOrigin: () => {

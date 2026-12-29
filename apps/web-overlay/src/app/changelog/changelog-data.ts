@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: '站点目录深分页防误跳：数据异常时不再永久重定向回第一页，恢复后分页链接照常可用', status: '已上线', evidence: 'PR #1805 · 9341d29d0b4 · 已上线 2026-12-29 部署 run 52386404658 · main fb588b6e · 公网回读首页 200' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

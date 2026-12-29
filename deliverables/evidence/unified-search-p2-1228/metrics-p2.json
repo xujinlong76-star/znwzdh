@@ -1,0 +1,62 @@
+{
+  "codeSha": "fc6c789fd537a28792487c8a54f149e10988b882",
+  "capturedAt": "2026-12-29T01:19:08.359Z",
+  "results": {
+    "desktop1920Dropdown": {
+      "overflowX": -10,
+      "visibleSearchInputCount": 1,
+      "mountedInputNames": [
+        "q"
+      ],
+      "dropdownTabLabels": [
+        "全站检索",
+        "任务",
+        "AI 找站",
+        "找相似"
+      ],
+      "modalTabLabels": [],
+      "hasDialogOpen": true,
+      "hasTaskResults": false,
+      "syntaxHintCount": 1,
+      "reactVsVueCount": 1,
+      "headerShortcutBtns": 1,
+      "ctrlKHintCount": 0
+    },
+    "desktop1920UnifiedModalTask": {
+      "overflowX": -10,
+      "visibleSearchInputCount": 1,
+      "mountedInputNames": [
+        "q"
+      ],
+      "dropdownTabLabels": [],
+      "modalTabLabels": [
+        "全站",
+        "任务",
+        "AI 找站",
+        "找相似",
+        "命令"
+      ],
+      "hasDialogOpen": true,
+      "hasTaskResults": true,
+      "syntaxHintCount": 0,
+      "reactVsVueCount": 0,
+      "headerShortcutBtns": 1,
+      "ctrlKHintCount": 0
+    },
+    "mobile390": {
+      "overflowX": 0,
+      "visibleSearchInputCount": 1,
+      "mountedInputNames": [
+        "q"
+      ],
+      "dropdownTabLabels": [],
+      "modalTabLabels": [],
+      "hasDialogOpen": true,
+      "hasTaskResults": false,
+      "syntaxHintCount": 0,
+      "reactVsVueCount": 0,
+      "headerShortcutBtns": 0,
+      "ctrlKHintCount": 0
+    }
+  }
+}

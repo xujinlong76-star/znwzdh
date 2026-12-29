@@ -87,6 +87,11 @@ describe("buildSiteFeedXml：合法且可解析的 RSS 2.0", () => {
   it("escapeXml 清理 XML 1.0 拒绝的控制字符", () => {
     expect(escapeXml("a\u0000b\u0007c\nd")).toBe("abc\nd");
   });
+
+  it("escapeXml 剥 FFFE/FFFF 与孤代理，合法代理对（emoji）保留", () => {
+    expect(escapeXml("标题\uFFFE\uFFFF孤\uD83D尾\uDE00 emoji😀")).toBe("标题孤尾 emoji😀");
+    expect(escapeXml("a\tb\uFFFDc")).toBe("a\tb\uFFFDc");
+  });
 });
 
 describe("路由与入口接线", () => {

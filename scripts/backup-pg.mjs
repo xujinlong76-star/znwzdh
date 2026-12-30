@@ -23,16 +23,39 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+
+// 取值参数 fail-closed：缺值或下一 token 是另一个参数时报错退出，
+// 绝不静默回退默认库/目录（备份了错目标却报成功比直接失败更危险）。
+function takeValue(argv, i, flag) {
+  const v = argv[i + 1];
+  if (v === undefined || v === "" || v.startsWith("--")) {
+    console.error(`参数 ${flag} 缺少取值（--help 查看用法）`);
+    process.exit(1);
+  }
+  return v;
+}
+
+// --keep 须为 1–3650 的正整数：负数曾被 clamp 到 1 触发轮换批量删备份，
+// abc/0 静默回退 35、Infinity 永不轮换——脏值一律报错，不回退不 clamp。
+function parseKeep(argv, i) {
+  const v = takeValue(argv, i, "--keep");
+  if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 3650) {
+    console.error(`参数 --keep 取值非法: ${v}（须为 1–3650 的正整数）`);
+    process.exit(1);
+  }
+  return Number(v);
+}
+
 // 解析命令行参数：--url/--out/--keep/--no-rotate/--docker；未知参数报错退出，--help 打印用法
 function parseArgs(argv) {
   // 与 backup.mjs 对齐：35 份覆盖 purge_trash 的 30 天回收站窗口
   const args = { url: null, out: null, keep: 35, rotate: true, docker: null };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--url") args.url = argv[++i];
-    else if (a === "--out") args.out = argv[++i];
-    else if (a === "--keep") args.keep = Math.max(1, Number(argv[++i]) || 35);
-    else if (a === "--docker") args.docker = argv[++i];
+    if (a === "--url") { args.url = takeValue(argv, i, "--url"); i++; }
+    else if (a === "--out") { args.out = takeValue(argv, i, "--out"); i++; }
+    else if (a === "--keep") { args.keep = parseKeep(argv, i); i++; }
+    else if (a === "--docker") { args.docker = takeValue(argv, i, "--docker"); i++; }
     else if (a === "--no-rotate") args.rotate = false;
     else if (a === "--help" || a === "-h") {
       console.log("用法: node scripts/backup-pg.mjs [--url <postgres://...>] [--out <dir>] [--keep <n>] [--no-rotate] [--docker <container>]  （默认保留 35 份）");

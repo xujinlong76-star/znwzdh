@@ -139,6 +139,19 @@ describe("buildStructuredComparisonContext", () => {
     expect(ctx.text).toContain("是否还在维护：未验证");
   });
 
+  it("health.lastCheckedAt 脏数据（NaN/0/负值/无穷/未来）按未巡检处理，不抛错不显假日期", () => {
+    for (const dirty of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY, Date.now() + 86_400_000]) {
+      const ctx = buildStructuredComparisonContext(
+        { ...hitA, health: { ok: true, lastCheckedAt: dirty } },
+        hitB,
+        LABEL,
+      );
+      expect(ctx.sideA?.maintenance).toBeNull();
+      expect(ctx.text).toContain("是否还在维护：未验证");
+      expect(ctx.text).not.toContain("1970-01-01");
+    }
+  });
+
   it("未收录侧为 null，文本明示未验证", () => {
     const ctx = buildStructuredComparisonContext(hitA, null, LABEL);
     expect(ctx.sideB).toBeNull();

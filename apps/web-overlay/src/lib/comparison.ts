@@ -523,7 +523,17 @@ function toStructuredSide(
   label: (k: string, v: string) => string,
 ): StructuredComparisonSide | null {
   if (!hit) return null;
-  const lastCheckedAt = hit.health?.lastCheckedAt ?? null;
+  const rawLastCheckedAt = hit.health?.lastCheckedAt ?? null;
+  // 脏数据防护：NaN/超大值会让 sideFactLines 的 toISOString() 抛 RangeError
+  // 中断整次对比构建，0/负值/未来值会显假核实日期——无效一律按未巡检
+  // 处理（maintenance=null → 未验证），不用 now 冒充核实时间。
+  const lastCheckedAt =
+    rawLastCheckedAt != null &&
+    Number.isFinite(rawLastCheckedAt) &&
+    rawLastCheckedAt > 0 &&
+    rawLastCheckedAt <= Date.now()
+      ? rawLastCheckedAt
+      : null;
   return {
     title: hit.title,
     url: hit.url,

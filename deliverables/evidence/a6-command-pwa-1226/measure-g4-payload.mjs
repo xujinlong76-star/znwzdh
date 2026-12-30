@@ -24,7 +24,30 @@ function argVal(name, fallback) {
   return hit ? hit.slice(name.length + 3) : fallback
 }
 
-const BASE = argVal('base', 'http://127.0.0.1:13111').replace(/\/+$/, '')
+// 本脚本只测本机起的站：--base 必须是 loopback，拒绝把任意远程响应写进证据文件
+// （CodeQL js/http-to-file-access #365）。校验失败 fail-closed，不回退、不继续。
+function loopbackBase(raw) {
+  let url
+  try {
+    url = new URL(raw)
+  } catch {
+    throw new Error(`--base 不是合法 URL: ${raw}`)
+  }
+  const host = url.hostname.toLowerCase()
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(host)) {
+    throw new Error(`--base 只允许 loopback（127.0.0.1/localhost/::1），收到 host=${host}`)
+  }
+  if (url.protocol !== 'http:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('--base 只允许无凭据、无查询串的 http:// loopback 地址')
+  }
+  if (url.pathname !== '/' && url.pathname !== '') {
+    throw new Error(`--base 不允许带路径，收到 pathname=${url.pathname}`)
+  }
+  const port = url.port ? `:${url.port}` : ''
+  return host === '[::1]' ? `http://[::1]${port}` : `http://${host}${port}`
+}
+
+const BASE = loopbackBase(argVal('base', 'http://127.0.0.1:13111'))
 const DIST_DIR = process.env.NEXT_DIST_DIR || '.next'
 const APP_DIR = join(ROOT, 'apps', 'web', DIST_DIR)
 

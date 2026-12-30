@@ -41,8 +41,7 @@ import {
   type LayoutBlock,
   type WorkspaceBreakpointKey,
 } from '@/lib/modular/workspace-layout-v2'
-// F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
-import { HubDegradedNotice } from '@/components/hub-degraded-notice'
+import { HubDegradedNotice } from '@/components/hub-degraded-notice' // F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅，0 新组件
 import { HOME_DEGRADED_CATALOG_MESSAGE } from '@/lib/degrade'
 import {
   BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,

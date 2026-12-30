@@ -89,7 +89,8 @@ function validateNginxMicrocache(httpConf, locConf, classify) {
     if (!h.includes(v)) problems.push(`http: map 漏覆盖请求头 ${hdr} (${v})`)
   }
   for (const key of classify.sensitiveQueryKeys) {
-    const re = new RegExp(`(?:^|[|(])${key.replace(/[-]/g, '\\-')}(?:[|)])`, 'i')
+    const escapedKey = key.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
+    const re = new RegExp(`(?:^|[|(])${escapedKey}(?:[|)])`, 'i')
     if (!re.test(h)) problems.push(`http: sensitive query map 漏覆盖参数 ${key}`)
   }
 

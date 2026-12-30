@@ -238,12 +238,9 @@ export function generateVideoObjectSchema(
 ): Record<string, unknown> {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   const config = item.videoConfig
-  // 发布日缺失/非法时省略 uploadDate，不拿当前时间冒充发布时间
-  const parsedPublishedAt = config?.publishedAt ? new Date(config.publishedAt) : null
-  const uploadDate =
-    parsedPublishedAt && Number.isFinite(parsedPublishedAt.getTime())
-      ? parsedPublishedAt.toISOString()
-      : undefined
+  // 发布日缺失/非法/未来（超 24h 容差）/非正时省略 uploadDate，与 sitemap/feed
+  // 同走 parseVideoDate 守卫，不拿当前时间或预约发布时间冒充已发布（#844）
+  const uploadDate = parseVideoDate(config?.publishedAt)?.toISOString()
 
   const embedUrl = buildVideoEmbedUrlForSeo(item)
   const durationIso = formatIso8601Duration(config?.durationSec)

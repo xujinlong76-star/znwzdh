@@ -144,6 +144,20 @@ describe('视频日期未来守卫（fixall 2026-12-27，#844）', () => {
     expect(xml).not.toContain(future)
   })
 
+  it('未来/非正 publishedAt 不输出 VideoObject uploadDate，真实日期不回归', () => {
+    const futureItem = makeItem()
+    futureItem.videoConfig = { ...futureItem.videoConfig!, publishedAt: future }
+    expect(generateVideoObjectSchema(futureItem, 'https://www.58q8.com')).not.toHaveProperty('uploadDate')
+
+    const epochItem = makeItem()
+    epochItem.videoConfig = { ...epochItem.videoConfig!, publishedAt: '1970-01-01T00:00:00.000Z' }
+    expect(generateVideoObjectSchema(epochItem, 'https://www.58q8.com')).not.toHaveProperty('uploadDate')
+
+    expect(generateVideoObjectSchema(makeItem(), 'https://www.58q8.com').uploadDate).toBe(
+      '2026-03-01T12:00:00.000Z',
+    )
+  })
+
   it('未来 publishedAt 不输出 publication_date 与 RSS pubDate', () => {
     const item = makeItem()
     item.videoConfig = { ...item.videoConfig!, publishedAt: future }

@@ -9,7 +9,7 @@
  *
  * 口径：
  *   - 只读解析，不判定测试对错——红绿由测试步骤自己负责；唯一会红的情况是
- *     **产物缺失**（遥测链路断了，必须看得见，同 upload-artifact 的 error 口径）；
+ *     **产物缺失或不可解析**（空文件/非 XML/负计数同属遥测链路断了，必须看得见，同 upload-artifact 的 error 口径）；
  *   - 计数优先取 `<testsuite>` 属性之和，取不到时回退数 `<testcase>`；
  *   - 失败详情按用例展开，默认最多 50 条（完整内容仍在 junit artifact 里）。
  *
@@ -109,10 +109,13 @@ export function parseJunit(xml) {
     });
   }
 
+  let rootCounted = false;
   if (suites === 0) {
     // 只有根节点属性的产物：退到根属性，再退到数 testcase
     const root = text.match(/<testsuites\b([^>]*)>/);
     if (root) {
+      const rootAttrs = parseAttrs(root[1]);
+      rootCounted = ["tests", "failures", "errors", "skipped"].some((k) => k in rootAttrs);
       const a = parseAttrs(root[1]);
       totals.tests = toInt(a.tests);
       totals.failures = toInt(a.failures);
@@ -122,7 +125,7 @@ export function parseJunit(xml) {
   }
   if (totals.tests === 0 && cases > 0) totals.tests = cases;
 
-  return { totals, failures, suites, cases };
+  return { totals, failures, suites, cases, rootCounted };
 }
 
 // 把值转成 Markdown 表格单元格：空白折叠、反引号与竖线转义、超长截断
@@ -134,6 +137,27 @@ function cell(value, limit = 200) {
     .trim();
   if (text.length > limit) text = text.slice(0, limit) + "…";
   return "`" + text + "`";
+}
+
+/**
+ * 产物合法性：空文件/非 XML/截断到无结构、负计数、失败数超过总数，
+ * 都说明遥测链路断了——不能把「没测/没解析出来」渲染成 ✅。
+ * 合法零用例 suite（suites>=1）与只有根属性的产物放行，避免空分片误红。
+ * @returns {string[]} 问题清单，空数组 = 合法
+ */
+export function validateJunitReport(report) {
+  const problems = [];
+  if (report.suites === 0 && report.cases === 0 && !report.rootCounted) {
+    problems.push("无任何可解析的 testsuite/testcase 结构（空文件、非 XML 或截断产物）");
+  }
+  const t = report.totals;
+  for (const k of ["tests", "failures", "errors", "skipped"]) {
+    if (t[k] < 0) problems.push(`计数 ${k}=${t[k]} 为负数`);
+  }
+  if (t.tests > 0 && t.failures + t.errors > t.tests) {
+    problems.push(`失败+错误（${t.failures + t.errors}）超过总数（${t.tests}），计数自相矛盾`);
+  }
+  return problems;
 }
 
 /** 一份产物的 markdown 小节 */
@@ -187,7 +211,7 @@ function parseArgs(argv) {
 
 /**
  * 入口：汇总一个或多个 junit 报告，渲染成 Markdown 写到 Step Summary（未配置时打印）。
- * 产物缺失返回 1，缺文件参数返回 2。
+ * 产物缺失或不可解析返回 1，缺文件参数返回 2。
  */
 function main(argv) {
   const { files, max } = parseArgs(argv);
@@ -198,6 +222,7 @@ function main(argv) {
 
   const chunks = [];
   let missing = 0;
+  let invalid = 0;
   for (const file of files) {
     if (!existsSync(file)) {
       console.error(`${P}找不到 junit 产物：${file}`);
@@ -205,6 +230,13 @@ function main(argv) {
       continue;
     }
     const report = parseJunit(readFileSync(file, "utf8"));
+    const problems = validateJunitReport(report);
+    if (problems.length > 0) {
+      invalid += 1;
+      console.error(`${P}junit 产物不可解析：${file}——${problems.join("；")}`);
+      chunks.push(`### ❌ ${file} — 产物不可解析（遥测链路断了）：${problems.join("；")}\n`);
+      continue;
+    }
     chunks.push(renderSummary(report, { label: file, max }));
   }
 
@@ -219,8 +251,8 @@ function main(argv) {
     }
   }
 
-  if (missing > 0) {
-    console.error(`${P}${missing} 个 junit 产物缺失——遥测链路断了，按失败处理`);
+  if (missing > 0 || invalid > 0) {
+    console.error(`${P}${missing} 个 junit 产物缺失、${invalid} 个不可解析——遥测链路断了，按失败处理`);
     return 1;
   }
   return 0;

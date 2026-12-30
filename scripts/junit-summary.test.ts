@@ -14,7 +14,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseJunit, renderSummary } from "./junit-summary.mjs";
+import { parseJunit, renderSummary, validateJunitReport } from "./junit-summary.mjs";
 
 const SCRIPT = "scripts/junit-summary.mjs";
 const DIRS: string[] = [];
@@ -159,6 +159,46 @@ describe("CLI", () => {
     const res = run([a, b], { GITHUB_STEP_SUMMARY: "" });
     expect(res.status, res.out).toBe(0);
     expect(res.stdout.match(/### ❌/g)).toHaveLength(2);
+  });
+});
+
+describe("不可解析产物不许假绿（空/损坏 junit 同属遥测断了）", () => {
+  it("空文件、纯文本、只有根标签无计数：validate 报问题，CLI rc=1 且不出现 ✅", () => {
+    for (const bad of ["", "not xml", "<testsuites></testsuites>"]) {
+      expect(validateJunitReport(parseJunit(bad)).length).toBeGreaterThan(0);
+      const dir = tempDir();
+      const f = join(dir, "bad.xml");
+      writeFileSync(f, bad, "utf8");
+      const res = run([f], { GITHUB_STEP_SUMMARY: "" });
+      expect(res.status, res.out).toBe(1);
+      expect(res.out).toContain("不可解析");
+      expect(res.out).not.toContain("✅");
+    }
+  });
+
+  it("负计数不许抵消错误：failures=-1 errors=1 不是全绿", () => {
+    const xml = `<testsuites><testsuite tests="2" failures="-1" errors="1"></testsuite></testsuites>`;
+    expect(validateJunitReport(parseJunit(xml)).join()).toContain("负数");
+  });
+
+  it("合法零用例 suite 与只有根属性的产物放行（空分片不误红）", () => {
+    expect(validateJunitReport(parseJunit(`<testsuites><testsuite tests="0" failures="0" errors="0"/></testsuites>`))).toEqual([]);
+    expect(validateJunitReport(parseJunit(`<testsuites tests="7" failures="2" errors="1" skipped="0"></testsuites>`))).toEqual([]);
+    expect(validateJunitReport(parseJunit(REAL_SHAPE))).toEqual([]);
+  });
+
+  it("ci-red-ledger 读到空产物 rc=2，--update 不洗账（台账字节不变）", () => {
+    const dir = tempDir();
+    const bad = join(dir, "empty.xml");
+    const ledger = join(dir, "ledger.json");
+    writeFileSync(bad, "", "utf8");
+    writeFileSync(ledger, "{\"entries\":[]}\n", "utf8");
+    const res = spawnSync(process.execPath, ["scripts/ci-red-ledger.mjs", "--from", bad, "--ledger", ledger, "--update"], {
+      encoding: "utf8",
+      env: { ...process.env },
+    });
+    expect(res.status, `${res.stdout}${res.stderr}`).toBe(2);
+    expect(readFileSync(ledger, "utf8")).toBe("{\"entries\":[]}\n");
   });
 });
 

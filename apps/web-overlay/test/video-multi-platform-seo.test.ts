@@ -426,3 +426,30 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
     })
   })
 })
+
+describe('buildVideoEmbedUrlForSeo 平台 ID 编码守卫（脏 ID 不得注入播放器参数）', () => {
+  it('bilibili 脏 bvid 含 &autoplay=1 时被编码，产出只含一个 autoplay=0', () => {
+    const url = buildVideoEmbedUrlForSeo({ type: 'bilibili', bvid: 'BV1xx&autoplay=1' } as never)
+    expect(url).toContain('bvid=BV1xx%26autoplay%3D1')
+    expect(url.match(/autoplay=/g)).toHaveLength(1)
+    expect(url).toContain('autoplay=0')
+  })
+
+  it('youtube/vimeo/dailymotion/ted 脏 ID 含 ?#/ 与空格时被编码为单段', () => {
+    expect(buildVideoEmbedUrlForSeo({ type: 'youtube', videoId: 'abc?rel=0#x' } as never))
+      .toBe('https://www.youtube.com/embed/abc%3Frel%3D0%23x')
+    expect(buildVideoEmbedUrlForSeo({ type: 'vimeo', videoId: '../../watch' } as never))
+      .toBe('https://player.vimeo.com/video/..%2F..%2Fwatch')
+    expect(buildVideoEmbedUrlForSeo({ type: 'dailymotion', videoId: 'a b' } as never))
+      .toBe('https://www.dailymotion.com/embed/video/a%20b')
+    expect(buildVideoEmbedUrlForSeo({ type: 'ted', videoId: 'talk/1' } as never))
+      .toBe('https://embed.ted.com/talks/talk%2F1')
+  })
+
+  it('合法 ID 编码后不变（正常条目零影响）', () => {
+    expect(buildVideoEmbedUrlForSeo({ type: 'bilibili', bvid: 'BV1xx411c7mD' } as never))
+      .toContain('bvid=BV1xx411c7mD&')
+    expect(buildVideoEmbedUrlForSeo({ type: 'youtube', videoId: 'dQw4w9WgXcQ' } as never))
+      .toBe('https://www.youtube.com/embed/dQw4w9WgXcQ')
+  })
+})

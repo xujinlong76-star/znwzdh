@@ -55,7 +55,6 @@ import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { AccountCard } from '@/components/user-center/dashboard/account-card'
 import { StatsGrid } from '@/components/user-center/dashboard/stats-grid'
-import { QuickActions } from '@/components/user-center/dashboard/quick-actions'
 import { SyncHealthCard } from '@/components/user-center/dashboard/sync-health-card'
 import { PersonalizationCard } from '@/components/user-center/dashboard/personalization-card'
 import type { ActivityItem } from '@/components/user-center/dashboard/recent-activity'
@@ -732,9 +731,8 @@ export function MeView({
             favoritesCount={overview.counts.favorites}
           />
           <StatsGrid counts={overview.counts} />
-          <QuickActions />
 
-          {/* 全部功能入口优先展示在个人驾驶舱核心位 */}
+          {/* 全部功能入口优先展示在个人驾驶舱核心位（已移除与 EntryGroups 100% 重复的 QuickActions） */}
           <EntryGroups
             favoritesCount={overview.counts.favorites}
             installedPluginsCount={overview.counts.activePluginInstalls}

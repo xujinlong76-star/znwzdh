@@ -102,4 +102,26 @@ describe('端侧 Agentic 竞品并排对比矩阵合成引擎', () => {
     expect(parseTechComparisonQuery('react 教程')).toBeNull();
     expect(parseTechComparisonQuery('vscode 下载')).toBeNull();
   });
+
+  it('子串近名不得误命中预设矩阵（preact/llama/ubuntu 等）', () => {
+    for (const q of [
+      'preact vs vue',
+      'react vs vuex',
+      'llama vs vllm',
+      'ubuntu vs pnpm',
+      'tailwind vs css',
+      'line vs cursor',
+      'r vs v',
+      'react native vs vue',
+    ]) {
+      expect(parseTechComparisonQuery(q), q).toBeNull();
+    }
+  });
+
+  it('别名与版本号后缀仍可命中', () => {
+    expect(parseTechComparisonQuery('react vs vue.js')?.id).toBe('react-vs-vue');
+    expect(parseTechComparisonQuery('react 19 vs vue 3')?.id).toBe('react-vs-vue');
+    expect(parseTechComparisonQuery('cursor vs vs code')?.id).toBe('cursor-vs-vscode');
+    expect(parseTechComparisonQuery('tailwindcss vs unocss')?.id).toBe('tailwind-vs-unocss');
+  });
 });

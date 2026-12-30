@@ -350,6 +350,30 @@ export function splitLooseComparisonQuery(q: string): [string, string] | null {
 }
 
 /**
+ * 对比查询单侧匹配：别名精确相等（可带版本号后缀），禁止子串匹配。
+ * 旧双向 includes 会让 "preact vs vue"、"llama vs vllm"、"ubuntu vs pnpm"
+ * 误命中预设矩阵并标 measured，答非所问（2026-12-30 维护轮量化）。
+ */
+const COMPARISON_SIDE_ALIASES: Record<string, readonly string[]> = {
+  vue: ['vue', 'vue.js', 'vuejs'],
+  vscode: ['vscode', 'vs code', 'visual studio code'],
+  tailwind: ['tailwind', 'tailwindcss', 'tailwind css'],
+};
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesComparisonSide(raw: string, name: string): boolean {
+  const side = raw.trim().replace(/\s+/g, ' ');
+  if (!side || !name) return false;
+  const aliases = COMPARISON_SIDE_ALIASES[name] ?? [name];
+  return aliases.some((alias) =>
+    new RegExp(`^${escapeRegExp(alias)}(?:\\s*v?\\d+(?:\\.\\d+)*)?$`).test(side),
+  );
+}
+
+/**
  * 识别并解析用户对比查询
  * 命中语法示例：
  *   "react vs vue", "react 对比 vue", "cursor vs vscode", "pnpm pk bun"
@@ -371,11 +395,9 @@ export function parseTechComparisonQuery(query: string): TechComparisonMatrix | 
       const nameB = idParts[1]?.toLowerCase() ?? '';
 
       const matchDirect =
-        (rawA.includes(nameA) || nameA.includes(rawA)) &&
-        (rawB.includes(nameB) || nameB.includes(rawB));
+        matchesComparisonSide(rawA, nameA) && matchesComparisonSide(rawB, nameB);
       const matchReversed =
-        (rawA.includes(nameB) || nameB.includes(rawA)) &&
-        (rawB.includes(nameA) || nameA.includes(rawB));
+        matchesComparisonSide(rawA, nameB) && matchesComparisonSide(rawB, nameA);
 
       if (matchDirect || matchReversed) {
         return annotateKnowledgeBaseMatrix(matrix);
@@ -383,9 +405,17 @@ export function parseTechComparisonQuery(query: string): TechComparisonMatrix | 
     }
   }
 
-  // 单独匹配 "react 对比" 或 "cursor vs"
+  // 句中嵌入的 "react vs vue" / "react 对比 vue"：词边界匹配，
+  // 防 "preact vs vue"、"react vs vuex" 这类子串误命中
   for (const matrix of COMPARISON_KNOWLEDGE_BASE) {
-    if (q.includes(matrix.id.replace('-vs-', ' vs ')) || q.includes(matrix.id.replace('-vs-', ' 对比 '))) {
+    const idParts = matrix.id.split('-vs-');
+    const nameA = idParts[0]?.toLowerCase() ?? '';
+    const nameB = idParts[1]?.toLowerCase() ?? '';
+    if (!nameA || !nameB) continue;
+    const phrase = new RegExp(
+      `(^|[^a-z0-9])${escapeRegExp(nameA)}\\s+(?:vs|对比)\\s+${escapeRegExp(nameB)}(?![a-z0-9])`,
+    );
+    if (phrase.test(q)) {
       return annotateKnowledgeBaseMatrix(matrix);
     }
   }

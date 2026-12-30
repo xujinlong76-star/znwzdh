@@ -122,6 +122,24 @@ function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
+// 外部档期行是脏数据面：月份须在 1~12，日期须为该年该月真实存在的日
+// （2月31日、13月40日一类假日期不得入快照，更不得公开呈现或参与仲裁）。
+function isValidMonth(month: number): boolean {
+  return Number.isInteger(month) && month >= 1 && month <= 12;
+}
+
+function isRealDate(year: number, month: number, day: number): boolean {
+  if (!isValidMonth(month) || !Number.isInteger(day) || day < 1 || day > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
 /**
  * 把“预计 M 月（D 日）”解析成年份——滑动窗口规则（与构建时清洗
  * scripts/adaptDramas.ts 的 parseScheduleTime 同一口径，前后端不得各搞一套；
@@ -185,24 +203,43 @@ export function parseYuyueList(html: string, fetchedAt: number): YuyueEntry[] {
     const dayMatch = DAY_RE.exec(rawLabel);
     const monthMatch = dayMatch ? null : MONTH_RE.exec(rawLabel);
     const resMatch = RESERVATIONS_RE.exec(rawLabel);
-    const month = dayMatch
+    const rawMonth = dayMatch
       ? Number(dayMatch[1])
       : monthMatch
         ? Number(monthMatch[1])
         : 0;
-    const day = dayMatch ? Number(dayMatch[2]) : null;
+    const rawDay = dayMatch ? Number(dayMatch[2]) : null;
+    // 脏日期降级不丢条目：月合法但日不存在（如 2月31日）降为仅到月，
+    // 月本身非法（如 13月）降为 unknown；rawLabel 原样保留可查。
+    const validDay =
+      dayMatch !== null &&
+      rawDay !== null &&
+      isRealDate(resolveYear(rawMonth, fetchedAt), rawMonth, rawDay);
+    const validMonth =
+      !validDay &&
+      isValidMonth(rawMonth) &&
+      (dayMatch !== null || monthMatch !== null);
+    const month = validDay || validMonth ? rawMonth : 0;
+    const day = validDay ? rawDay : null;
     // 月份的年份与 resolvePremiereDate 同一规则（见 resolveYear）。
     const year = month === 0 ? 0 : resolveYear(month, fetchedAt);
+    const reservationsRaw = resMatch ? Number(resMatch[1]) : null;
     entries.push({
       title,
       key,
-      dateKind: dayMatch ? "day" : monthMatch ? "month" : "unknown",
+      dateKind: validDay ? "day" : validMonth ? "month" : "unknown",
       month,
       year,
       day,
       premiereDate:
-        dayMatch && day !== null ? resolvePremiereDate(month, day, fetchedAt) : null,
-      reservations: resMatch ? Number(resMatch[1]) : null,
+        validDay && day !== null ? resolvePremiereDate(month, day, fetchedAt) : null,
+      // 1.2.3万人 / .万人 一类脏数字解析为 NaN，须如实标缺失，不得污染排序。
+      reservations:
+        reservationsRaw !== null &&
+        Number.isFinite(reservationsRaw) &&
+        reservationsRaw >= 0
+          ? reservationsRaw
+          : null,
       rawLabel,
     });
   }
@@ -481,7 +518,7 @@ export function buildDramaCalendarView(
         dayBuckets.set(entry.premiereDate, list);
       }
       // 超出 14 天窗口的精确日期：快照里留着，日历格不展示。
-    } else if (entry.dateKind === "month" && entry.month > 0) {
+    } else if (entry.dateKind === "month" && isValidMonth(entry.month)) {
       const list = monthBuckets.get(entry.month) ?? [];
       list.push(entry);
       monthBuckets.set(entry.month, list);
@@ -530,7 +567,7 @@ export function buildDramaCalendarView(
     const when =
       entry.dateKind === "day" && entry.premiereDate
         ? entry.premiereDate
-        : entry.dateKind === "month" && entry.month > 0
+        : entry.dateKind === "month" && isValidMonth(entry.month)
           ? `${entry.year}-${pad2(entry.month)}`
           : null;
     if (!when) continue;
@@ -545,10 +582,15 @@ export function buildDramaCalendarView(
   // 下榜条目的预计年月：day 精确取 lastDate 的年月；仅到月取 lastLabel 里的
   // “预计 M 月”再过 resolveYear；无月份（“即将上线”）为 null。
   const droppedTargetYm = (d: DramaCalendarDropped): string | null => {
-    if (d.lastDate) return d.lastDate.slice(0, 7);
+    if (d.lastDate) {
+      return isValidMonth(Number(d.lastDate.slice(5, 7)))
+        ? d.lastDate.slice(0, 7)
+        : null;
+    }
     const m = /预计(\d{1,2})月/.exec(d.lastLabel ?? "");
     if (!m?.[1]) return null;
     const month = Number(m[1]);
+    if (!isValidMonth(month)) return null;
     return `${resolveYear(month, d.at)}-${pad2(month)}`;
   };
   const weekAgo = nowMs - 7 * 86_400_000;

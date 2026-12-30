@@ -5,8 +5,10 @@
  * 缺口定位（按源码逐行核对）：DELETE  handler 里 corrupt payload 的
  * catch 分支 `deletedOperations = null;` 从未执行——既有测试只覆盖
  * 正常 payload（operations 数组）与无日志两种情形。
- * 本文件只补 corrupt payload 情形：GET 容错读空、DELETE 审计记
- * operations=null；另补 operations 非数组的 payload（取空侧）。
+ * 本文件只补 corrupt payload 情形：DELETE 审计记 operations=null；
+ * 另补 operations 非数组的 payload。GET 损坏行为已于 2026-12-30 改为
+ * fail-closed 500（旧容错读空会诱导客户端以空日志重推覆盖存量），
+ * 详见 crdt-corrupt-fail-closed.test.ts。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -49,11 +51,11 @@ afterAll(async () => {
 });
 
 describe("CRDT corrupt payload 容错（覆盖率补测）", () => {
-  it("GET 读到坏 JSON 不抛错，返回空操作日志", async () => {
+  it("GET 读到坏 JSON：fail-closed 500 crdt_log_corrupt，不假装空日志", async () => {
     await ctx.repo.saveUserVault("crdt:" + ID, "{not json");
     const res = await app.inject({ method: "GET", url: "/api/crdt/sync", headers: H });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().operations).toEqual([]);
+    expect(res.statusCode).toBe(500);
+    expect(res.json().code).toBe("crdt_log_corrupt");
   });
 
   it("DELETE 坏 JSON 日志：审计 operations=null，不谎报条数", async () => {

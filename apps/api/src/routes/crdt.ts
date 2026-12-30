@@ -19,6 +19,23 @@ import {
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 
+
+// 存量日志解析：payload 存在但坏 JSON / operations 非数组 = 损坏，返回 null。
+// 绝不能当空日志容错——POST 随后合流覆盖落库，存量排版无声丢失且报成功；
+// GET 当空下发也会诱导客户端以空日志为基线重推。损坏一律 fail-closed 报错，
+// 原始行原样保留待人工恢复；用户显式 DELETE 是自助重置路径（审计记 null）。
+function parseStoredCrdtOps(payload: string): CRDTOperation[] | null {
+  try {
+    const parsed = JSON.parse(payload) as { operations?: unknown };
+    return Array.isArray(parsed.operations) ? (parsed.operations as CRDTOperation[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+const CRDT_LOG_CORRUPT_MSG =
+  "云端排版日志已损坏，本次未读写以免覆盖存量数据；请联系支持恢复，或删除云端日志后重新同步";
+
 // 注册 CRDT 路由：同步拉取 / 推送 / 删除（public，身份签名校验）
 export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -37,14 +54,13 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const crdtRecord = await ctx.repo.getUserVault("crdt:" + identity);
     let serverOps: CRDTOperation[] = [];
     if (crdtRecord?.payload) {
-      try {
-        const parsed = JSON.parse(crdtRecord.payload) as { operations?: CRDTOperation[] };
-        if (Array.isArray(parsed.operations)) {
-          // 读出时同钳：存量未来时间戳 op 若原样下发，会在客户端折叠中
-          // 同样毒化 LWW；钳制后下发，下一次 POST 合流时写回定版。
-          serverOps = parsed.operations.map((op) => clampCrdtOperation(op).op);
-        }
-      } catch { /* 容错 */ }
+      const stored = parseStoredCrdtOps(crdtRecord.payload);
+      if (stored === null) {
+        return sendError(reply, 500, "crdt_log_corrupt", CRDT_LOG_CORRUPT_MSG);
+      }
+      // 读出时同钳：存量未来时间戳 op 若原样下发，会在客户端折叠中
+      // 同样毒化 LWW；钳制后下发，下一次 POST 合流时写回定版。
+      serverOps = stored.map((op) => clampCrdtOperation(op).op);
     }
     const state = reduceOperationsToState(serverOps);
     return { ok: true, operations: serverOps, state };
@@ -142,15 +158,14 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       const existing = await ctx.repo.getUserVault(crdtKey);
       let serverOps: CRDTOperation[] = [];
       if (existing?.payload) {
-        try {
-          const parsed = JSON.parse(existing.payload) as { operations?: CRDTOperation[] };
-          if (Array.isArray(parsed.operations)) {
-            // 存量日志里的历史未来时间戳一并钳制自愈：否则旧毒化 op
-            // 在每次折叠中继续压制真实 op。钳制是 (ts, now) 的纯函数，
-            // 本轮写回后定版，不会逐轮漂移（窗口内值原样保留）。
-            serverOps = parsed.operations.map((op) => clampCrdtOperation(op, clampNow).op);
-          }
-        } catch { /* 容错 */ }
+        const stored = parseStoredCrdtOps(existing.payload);
+        if (stored === null) {
+          return sendError(reply, 500, "crdt_log_corrupt", CRDT_LOG_CORRUPT_MSG);
+        }
+        // 存量日志里的历史未来时间戳一并钳制自愈：否则旧毒化 op
+        // 在每次折叠中继续压制真实 op。钳制是 (ts, now) 的纯函数，
+        // 本轮写回后定版，不会逐轮漂移（窗口内值原样保留）。
+        serverOps = stored.map((op) => clampCrdtOperation(op, clampNow).op);
       }
 
       const merged = mergeOperationLogs(serverOps, incomingOps);
@@ -177,12 +192,11 @@ export const crdtRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       const latest = await ctx.repo.getUserVault(crdtKey);
       let latestOps: CRDTOperation[] = [];
       if (latest?.payload) {
-        try {
-          const parsed = JSON.parse(latest.payload) as { operations?: CRDTOperation[] };
-          if (Array.isArray(parsed.operations)) {
-            latestOps = parsed.operations.map((op) => clampCrdtOperation(op, clampNow).op);
-          }
-        } catch { /* 容错 */ }
+        const stored = parseStoredCrdtOps(latest.payload);
+        if (stored === null) {
+          return sendError(reply, 500, "crdt_log_corrupt", CRDT_LOG_CORRUPT_MSG);
+        }
+        latestOps = stored.map((op) => clampCrdtOperation(op, clampNow).op);
       }
       reply.code(409);
       return {

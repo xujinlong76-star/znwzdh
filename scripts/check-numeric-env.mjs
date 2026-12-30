@@ -3,15 +3,17 @@
  * 数值型环境变量守卫（task-2 / 守卫 3）
  *
  * 扫全仓各 src/ 下 .ts/.tsx/.mts/.cts，找出 Number(process.env.XXX) 的读取点，
- * 且「同一文件」缺少 Number.isFinite 校验或钳位（Math.min / Math.max /
- * Math.floor / Math.ceil / Math.trunc / clamp / ?? 兜底 / || 兜底）的点。
+ * 且读取点后 5 行内缺少 Number.isFinite 校验（或 clamp）的点。
+ * Math.min/max/floor 等钳位不算防护：Math.max(1, NaN) 仍是 NaN，正是
+ * 2026-12-30 三处 NaN 穿透（jobs 阈值/tap 导入上限/backup 导出上限）的写法。
  * 背景：Number(undefined) = NaN、Number("abc") = NaN，未校验直接进超时/上限/
  * 端口会让配置错误变成静默的无限值或 0（运维按 .env.example 配了却永远
  * 取不到预期默认值）。tsconfig.base.json 的注释与 apps/api/src/client-errors.ts
  * 都记过同类事故。
  *
- * 口径：按**文件**判定保护是否到位（同一文件里只要有任何 isFinite / 钳位
- * 或 || / ?? 兜底即视为该文件有防护惯例），输出的是「候选点」而非编译器结论；
+ * 口径：按**读取点窗口**判定（读取行起 6 行内须有针对同一赋值变量的
+ * isFinite(变量) / clamp(变量)；同文件或邻近行其他变量的 isFinite 不放行），
+ * 输出的是「候选点」而非编译器结论；
  * 命中项 ID 为 "相对路径:行号:变量名"，登记进 BASELINE 的历史项不判红，
  * 只有新增读取点才判红（棘轮，避免一上来把仓库判红后被绕过）。
  *
@@ -78,28 +80,33 @@ const files = [];
 for (const d of srcDirs) walk(d, files);
 files.sort();
 
-/** 同文件保护信号：Number.isFinite 校验 / 数值钳位 / clamp。
+/** 保护信号：针对同一赋值变量的 Number.isFinite 校验 / clamp。
  * 刻意不计入 || 与 ?? 兜底：它们只能防 undefined，防不住 Number("abc") = NaN，
  * 而 NaN 进超时/上限/端口正是本守卫要拦的静默故障。 */
-const GUARD_RE = /Number\.isFinite|isFinite\s*\(|Math\.(?:min|max|floor|ceil|trunc|round)\s*\(|\bclamp\s*\(/;
-/** Number(process.env.XXX) 或 Number(process.env["XXX"])，允许空白与可选链。 */
-const NUM_RE = /Number\s*\(\s*process\.env(?:\??\.\s*([A-Za-z_$][\w$]*)|\s*\[\s*['"]([A-Za-z_$][\w$]*)['"]\s*\])/g;
+/** Number(process.env.XXX) / Number(process.env["XXX"]) / Number(process.env[name])，允许空白与可选链。 */
+const NUM_RE = /Number\s*\(\s*process\.env(?:\??\.\s*([A-Za-z_$][\w$]*)|\s*\[\s*['"]([A-Za-z_$][\w$]*)['"]\s*\]|\s*\[\s*([A-Za-z_$][\w$]*)\s*\])/g;
 // 算文本中指定下标所在的行号
 const lineOf = (text, idx) => text.slice(0, idx).split("\n").length;
 
 const hits = [];
 for (const f of files) {
   let text; try { text = readFileSync(f, "utf8"); } catch { continue; }
-  const hasGuard = GUARD_RE.test(text);
+  const lines = text.split("\n");
   let m; NUM_RE.lastIndex = 0;
   while ((m = NUM_RE.exec(text))) {
-    const name = m[1] ?? m[2];
+    const name = m[1] ?? m[2] ?? m[3];
     const ln = lineOf(text, m.index);
+    const windowText = lines.slice(ln - 1, ln + 5).join("\n");
+    const assign = (lines[ln - 1] ?? "").match(/([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*Number\s*\(\s*process\.env/);
+    const hasGuard = assign
+      ? new RegExp("(?:isFinite|clamp)\\s*\\(\\s*" + assign[1] + "\\b").test(windowText)
+      : /isFinite\s*\(\s*Number\s*\(\s*process\.env/.test(lines[ln - 1] ?? "");
     const rel = relative(ROOT, f).replaceAll("\\", "/");
     hits.push({
       id: rel + ":" + ln + ":" + name,
       file: rel, line: ln, variable: name,
       guardedInFile: hasGuard,
+      guardedNearby: hasGuard,
       snippet: (text.split("\n")[ln - 1] ?? "").trim().slice(0, 160),
     });
   }
@@ -135,7 +142,7 @@ if (JSON_OUT) {
   console.log(P + "扫描 " + files.length + " 个源文件，Number(process.env.*) 读取 " + hits.length + " 处，未保护 " + candidates.length + " 处");
   for (const h of candidates) console.log(P + (known.has(h.id) ? "· 基线 " : "❌ 新增 ") + h.id + "  " + h.snippet);
   if (stale.length) console.log(P + "ℹ 以下基线项已不再命中，可移出 BASELINE：" + stale.join("、"));
-  if (brandNew.length) console.error(P + "❌ 出现 " + brandNew.length + " 个新增未保护数值 env 读取点，请补 Number.isFinite / 钳位 / 兜底");
+  if (brandNew.length) console.error(P + "❌ 出现 " + brandNew.length + " 个新增未保护数值 env 读取点，请在读取点后 5 行内补 Number.isFinite 校验（Math 钳位挡不住 NaN）");
   else console.log(P + "✅ 无新增未保护读取点（基线 " + BASELINE.length + " 项）");
 }
 process.exit(brandNew.length ? 1 : 0);

@@ -44,14 +44,14 @@ async function richGridIndex(page: Page): Promise<number> {
 
 async function scrollRevealAll(page: Page) {
   await page.evaluate(async () => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     await new Promise((r) => setTimeout(r, 200));
     for (let i = 0; i < 80; i++) {
-      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      window.scrollBy({ top: Math.floor(window.innerHeight * 1.0), behavior: 'instant' as ScrollBehavior });
       await new Promise((r) => setTimeout(r, 60));
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
     }
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     await new Promise((r) => setTimeout(r, 300));
   });
 }
@@ -244,10 +244,10 @@ async function revealAllAndStabilize(page: Page) {
   await page.evaluate(async () => {
     const step = Math.max(400, Math.floor(window.innerHeight * 0.8))
     for (let y = 0; y < document.body.scrollHeight; y += step) {
-      window.scrollTo(0, y)
+      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
       await new Promise((r) => setTimeout(r, 120))
     }
-    window.scrollTo(0, document.body.scrollHeight)
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' as ScrollBehavior })
   })
   await page.waitForTimeout(600)
   let lastSig = ''
@@ -281,7 +281,7 @@ async function alignPairInSafeBand(page: Page, sourceCard: Locator, targetCard: 
         const inBand = (b: DragBox) => b.y >= 64 && b.y + b.height <= vh - 64
         if (inBand(fb) && inBand(tb)) return true
         const mid = (fb.y + fb.height / 2 + tb.y + tb.height / 2) / 2
-        await page.evaluate((dy) => window.scrollBy(0, dy), mid - vh / 2)
+        await page.evaluate((dy) => window.scrollBy({ top: dy, behavior: 'instant' as ScrollBehavior }), mid - vh / 2)
         return false
       },
       { timeout: 10_000 },

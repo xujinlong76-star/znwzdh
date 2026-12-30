@@ -185,14 +185,14 @@ async function syntheticDragByDelta(
 
 async function scrollRevealAll(page: Page) {
   await page.evaluate(async () => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     await new Promise((r) => setTimeout(r, 200));
     for (let i = 0; i < 80; i++) {
-      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      window.scrollBy({ top: Math.floor(window.innerHeight * 1.0), behavior: 'instant' as ScrollBehavior });
       await new Promise((r) => setTimeout(r, 60));
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
     }
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     await new Promise((r) => setTimeout(r, 300));
   });
 }
@@ -409,7 +409,7 @@ async function arrangeFirstTwoSideBySide(page: Page) {
     // 借用大纲全景避免跨 2000px 长滚动，验证真 RGL 抓手拖至右侧并排
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'true');
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
     await page.waitForTimeout(350);
 
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -433,7 +433,7 @@ async function arrangeFirstTwoSideBySide(page: Page) {
 
     await page.getByTestId('diy-btn-outline').click();
     await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'false');
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
     await page.waitForTimeout(450);
   }
 
@@ -878,7 +878,7 @@ test.describe('DIY 排版工坊 - Phase 2', () => {
         timeout: 8_000,
       })
       .toBe('lg');
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
     await page.waitForTimeout(250);
     await waitForBlocksSettled(page, blockA, blockB);
 

@@ -209,7 +209,7 @@ async function switchViewModeViaToolbar(
     if (await trigger.isVisible().catch(() => false)) break
     await page.waitForTimeout(500)
   }
-  await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {})
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })).catch(() => {})
   await expect(trigger).toBeVisible({ timeout: 60_000 })
   const sheetOrPanel = viewport.isBelowMd
     ? page.getByTestId('site-display-mode-sheet')

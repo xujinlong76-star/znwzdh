@@ -667,7 +667,7 @@ export async function revealHomeSections(page: Page, timeout = 25_000): Promise<
     bottomHits = state.atBottom && state.deferred > 0 ? bottomHits + 1 : 0;
     if (bottomHits >= 2) return;
     if (Date.now() > deadline) return; // 交给后续断言报真因，不在此吞错
-    await page.evaluate(() => window.scrollBy(0, Math.floor(window.innerHeight * 0.8)));
+    await page.evaluate(() => window.scrollBy({ top: Math.floor(window.innerHeight * 0.8), behavior: 'instant' as ScrollBehavior }));
     await page.waitForTimeout(400);
   }
 }

@@ -47,14 +47,14 @@ async function richGridIndex(page: Page): Promise<number> {
 
 async function scrollRevealAll(page: Page) {
   await page.evaluate(async () => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     await new Promise((r) => setTimeout(r, 200));
     for (let i = 0; i < 80; i++) {
-      window.scrollBy(0, Math.floor(window.innerHeight * 1.0));
+      window.scrollBy({ top: Math.floor(window.innerHeight * 1.0), behavior: 'instant' as ScrollBehavior });
       await new Promise((r) => setTimeout(r, 60));
       if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 10) break;
     }
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     await new Promise((r) => setTimeout(r, 300));
   });
 }
@@ -439,7 +439,7 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
       const outlineToggle = page.locator('[data-testid="diy-btn-outline"]')
       await outlineToggle.click()
       await expect(page.locator('[data-bento-canvas="rgl"]')).toHaveAttribute('data-bento-outline', 'true')
-      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }))
       await page.waitForTimeout(250)
       const oA = await page.locator(`[data-bento-outline-card="${blockAId}"]`).boundingBox()
       const oB = await page.locator(`[data-bento-outline-card="${blockBId}"]`).boundingBox()
@@ -455,7 +455,7 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
       await page.waitForTimeout(300)
     }
 
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }))
     await page.waitForTimeout(200)
 
     const boxA = await blockALoc.boundingBox()

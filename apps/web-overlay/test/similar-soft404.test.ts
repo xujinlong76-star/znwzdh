@@ -8,6 +8,13 @@ import {
   planDetailGate,
 } from '../src/lib/detail-gate'
 
+// similar-rate-limit 守卫：路由层计算面限流，计算函数在边界替换为桩
+vi.mock('@/lib/server/similar-fallback', () => ({
+  getSimilarSuggestionsServer: async () => ({ items: [] }),
+  getSiteSimilarInsightsServer: async () => ({ siteId: 'x' }),
+  lookupSimilarSitesServer: async () => ({ items: [] }),
+}))
+
 /**
  * /similar/[domain] 软 404 守卫（2026-12-22 深扫 P1）。
  *
@@ -202,5 +209,33 @@ describe('/similar/[domain] 软404：gateSimilar IO 与缓存', () => {
     expect(callsFor('evict-519-1222.example')).toBe(1)
     await expect(gateDetailRequest('/similar/evict-0-1222.example')).resolves.toBe('pass')
     expect(callsFor('evict-0-1222.example')).toBe(2)
+  })
+})
+
+describe('/api/similar 计算面限流（fixall 2026-12-30）', () => {
+  it('同 IP lookup 超 60/min 回 429，换 IP 不受影响，suggestions 不计预算', async () => {
+    const { NextRequest } = await import('next/server')
+    const { GET } = await import('../src/app/api/similar/route')
+    const lookup = (ip: string) =>
+      GET(
+        new NextRequest('http://localhost/api/similar?q=cursor.com', {
+          headers: { 'x-real-ip': ip },
+        }),
+      )
+    for (let i = 0; i < 60; i++) {
+      expect((await lookup('203.0.113.7')).status).toBe(200)
+    }
+    const denied = await lookup('203.0.113.7')
+    expect(denied.status).toBe(429)
+    expect(denied.headers.get('Retry-After')).toBe('60')
+    expect((await lookup('203.0.113.8')).status).toBe(200)
+    for (let i = 0; i < 70; i++) {
+      const res = await GET(
+        new NextRequest('http://localhost/api/similar?mode=suggestions', {
+          headers: { 'x-real-ip': '203.0.113.7' },
+        }),
+      )
+      expect(res.status).toBe(200)
+    }
   })
 })

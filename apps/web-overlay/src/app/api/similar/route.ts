@@ -5,6 +5,7 @@ import {
   lookupSimilarSitesServer,
 } from '@/lib/server/similar-fallback'
 import type { HubSimilarQueryParams, HubSimilarScopeFilter, HubSimilarSortBy } from '@/lib/navhub-api/similar';
+import { StreamBudget } from '@/lib/stream-budget'
 
 // 解析相似站点查询参数：越界值夹取、非法枚举丢弃
 function parseParams(sp: URLSearchParams): HubSimilarQueryParams {
@@ -25,6 +26,42 @@ function parseParams(sp: URLSearchParams): HubSimilarQueryParams {
     tag: sp.get('tag') || undefined,
     sort,
   }
+}
+
+
+// lookup/insights 是匿名可达的计算面：换 q 即可驱动中枢相似度计算（内部令牌
+// 豁免中枢全局限流），降级路径还会出站抓取目标域名并对站点快照全量打分。
+// 与 bili-parse/weather 同口径设闸：单 IP 60/min + 进程并发 8。
+// suggestions 是可缓存的固定榜单，不计入预算。
+const similarBudget = new StreamBudget({
+  maxConcurrent: 8,
+  maxPerWindow: 60,
+  windowMs: 60_000,
+})
+
+// 取客户端 IP（优先 x-real-ip，XFF 取末段防伪造），与 weather 路由同口径
+function clientKey(req: NextRequest): string {
+  const realIp = req.headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 64)
+  const forwarded = req.headers.get('x-forwarded-for')
+  const parts = forwarded?.split(',').map((s) => s.trim()).filter(Boolean)
+  const client = parts && parts.length > 0 ? parts[parts.length - 1] : undefined
+  return (client || 'unknown').slice(0, 64)
+}
+
+function budgetDenied(req: NextRequest): NextResponse | null {
+  const denial = similarBudget.tryAcquire(clientKey(req))
+  if (!denial) return null
+  if (denial === 'rate_limited') {
+    return NextResponse.json(
+      { error: '查询过于频繁，请稍后再试' },
+      { status: 429, headers: { 'Retry-After': '60' } },
+    )
+  }
+  return NextResponse.json(
+    { error: '服务繁忙，请稍后再试' },
+    { status: 503, headers: { 'Retry-After': '5' } },
+  )
 }
 
 /**
@@ -48,24 +85,36 @@ export async function GET(req: NextRequest) {
     if (!siteId) {
       return NextResponse.json({ error: '缺少 siteId 参数' }, { status: 400 })
     }
-    const report = await getSiteSimilarInsightsServer(siteId, params)
-    if (!report) {
-      return NextResponse.json({ error: '站点不存在' }, { status: 404 })
+    const denied = budgetDenied(req)
+    if (denied) return denied
+    try {
+      const report = await getSiteSimilarInsightsServer(siteId, params)
+      if (!report) {
+        return NextResponse.json({ error: '站点不存在' }, { status: 404 })
+      }
+      return NextResponse.json(report, {
+        headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=120' },
+      })
+    } finally {
+      similarBudget.release()
     }
-    return NextResponse.json(report, {
-      headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=120' },
-    })
   }
 
   const q = (sp.get('q') ?? '').trim()
   if (!q) {
     return NextResponse.json({ error: '请输入要查询的网址、域名或站点名称' }, { status: 400 })
   }
-  const report = await lookupSimilarSitesServer(q, params)
-  if (!report) {
-    return NextResponse.json({ error: '暂未找到相似站点' }, { status: 404 })
+  const denied = budgetDenied(req)
+  if (denied) return denied
+  try {
+    const report = await lookupSimilarSitesServer(q, params)
+    if (!report) {
+      return NextResponse.json({ error: '暂未找到相似站点' }, { status: 404 })
+    }
+    return NextResponse.json(report, {
+      headers: { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' },
+    })
+  } finally {
+    similarBudget.release()
   }
-  return NextResponse.json(report, {
-    headers: { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' },
-  })
 }

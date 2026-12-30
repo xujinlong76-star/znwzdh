@@ -6,6 +6,14 @@
  */
 import type { Repository } from "@navhub/store";
 
+/**
+ * 单身份场景收藏上限：静态场景包只有 24+ 个，200 已是 8 倍余量，
+ * 足够容纳将来收藏已保存的生成场景；没有上限时登录身份可按限流
+ * 240/min 持续注入垃圾行，且 GET/POST/DELETE 全量回传列表随行数
+ * 无界放大。存量超限行不自动删（用户数据），上限只约束新增。
+ */
+export const MAX_SCENE_FAVORITES_PER_IDENTITY = 200;
+
 type SqliteLike = {
   prepare: (sql: string) => { run: (...args: unknown[]) => unknown; all: (...args: unknown[]) => unknown[] };
 };
@@ -46,11 +54,18 @@ export async function listSceneFavorites(repo: Repository, identity: string): Pr
 
 /**
  * 收藏场景：created_at 用同身份最大值 +1 保证严格递增，已收藏时静默跳过。
+ * 已达单身份上限且该场景未收藏时不落库并返回 false（调用方回 400）；
+ * 已收藏的幂等重加不受上限影响。计数与插入非同一原子语句，并发连点
+ * 理论上可小幅越界——上限是防滥用边界而非精确不变量，限流已兜底。
  * @param repo 仓库
  * @param identity 用户身份
  * @param sceneId 场景 id
+ * @returns 是否已收藏（含此前已收藏）；因上限被拒时为 false
  */
-export async function addSceneFavorite(repo: Repository, identity: string, sceneId: string): Promise<void> {
+export async function addSceneFavorite(repo: Repository, identity: string, sceneId: string): Promise<boolean> {
+  const existing = await listSceneFavorites(repo, identity);
+  if (existing.includes(sceneId)) return true;
+  if (existing.length >= MAX_SCENE_FAVORITES_PER_IDENTITY) return false;
   const now = Date.now();
   const sqlite = sqliteOf(repo);
   if (sqlite) {
@@ -65,7 +80,7 @@ export async function addSceneFavorite(repo: Repository, identity: string, scene
          ON CONFLICT DO NOTHING`,
       )
       .run(identity, sceneId, now, identity);
-    return;
+    return true;
   }
   const db = repo.db as unknown as {
     dialect?: string;
@@ -78,7 +93,10 @@ export async function addSceneFavorite(repo: Repository, identity: string, scene
        ON CONFLICT (identity, scene_id) DO NOTHING`,
       [identity, sceneId, now],
     );
+    return true;
   }
+  // 未知方言：没落库就不谎报已收藏，调用方按上限被拒同口径回 400
+  return false;
 }
 
 /**

@@ -8,7 +8,12 @@ import { describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
 import { migrateSceneFavorites } from "../../../packages/store/src/migrations/scene-favorites";
 import { migrateSceneGenerated } from "../../../packages/store/src/migrations/scene-generated";
-import { addSceneFavorite, listSceneFavorites, removeSceneFavorite } from "../src/scene-favorites";
+import {
+  addSceneFavorite,
+  listSceneFavorites,
+  MAX_SCENE_FAVORITES_PER_IDENTITY,
+  removeSceneFavorite,
+} from "../src/scene-favorites";
 import { getGeneratedScene, saveGeneratedScene } from "../src/scene-generated";
 
 function repoWith(sqlite: Database.Database) {
@@ -31,6 +36,23 @@ describe("scene favorites store", () => {
     await removeSceneFavorite(repo, "user:a", "make-ppt");
     expect(await listSceneFavorites(repo, "user:a")).toEqual(["write-novel"]);
     expect(await listSceneFavorites(repo, "user:b")).toEqual(["make-ppt"]);
+    sqlite.close();
+  });
+
+  it("达单身份上限后新增被拒、已收藏幂等重加不受限、其他身份不受影响", async () => {
+    const sqlite = new Database(":memory:");
+    await migrateSceneFavorites({ dialect: "sqlite", sqlite });
+    const repo = repoWith(sqlite);
+    const insert = sqlite.prepare(
+      "INSERT INTO scene_favorites (identity, scene_id, created_at) VALUES (?, ?, ?)",
+    );
+    for (let i = 0; i < MAX_SCENE_FAVORITES_PER_IDENTITY; i++) {
+      insert.run("user:full", `scene-${i}`, i + 1);
+    }
+    expect(await addSceneFavorite(repo, "user:full", "scene-new")).toBe(false);
+    expect(await listSceneFavorites(repo, "user:full")).toHaveLength(MAX_SCENE_FAVORITES_PER_IDENTITY);
+    expect(await addSceneFavorite(repo, "user:full", "scene-0")).toBe(true);
+    expect(await addSceneFavorite(repo, "user:other", "scene-new")).toBe(true);
     sqlite.close();
   });
 });

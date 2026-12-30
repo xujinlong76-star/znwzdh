@@ -84,6 +84,20 @@ function usage() {
   --db <path>            显式指定 SQLite 文件（默认 NAVHUB_SQLITE_PATH）`);
 }
 
+// 数值参数校验：脏值 fail-closed，在开库之前退出 1 并点名参数。
+// 此前 --events-days abc/-5 会静默回退默认保留天数（运维以为自定义已生效，
+// 实际按默认删），--max-scan NaN/0.5 则直达 retention 的 LIMIT 拼 SQL 崩溃。
+function numericArg(flag, raw, integer) {
+  const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isInteger(n))) {
+    console.error(
+      `参数 ${flag} 需要${integer ? "正整数" : "正数"}，收到 ${raw === undefined ? "（缺失）" : JSON.stringify(raw)}（--help 查看用法）`,
+    );
+    process.exit(1);
+  }
+  return n;
+}
+
 // 解析命令行参数：--apply/--archive/--rollup/--vacuum/各保留天数/--batch/上限类/--url/--db；未知参数退出 1
 function parseArgs(argv) {
   const args = {
@@ -108,14 +122,14 @@ function parseArgs(argv) {
     else if (a === "--archive") args.archive = argv[++i];
     else if (a === "--rollup") args.rollup = true;
     else if (a === "--vacuum") args.vacuum = true;
-    else if (a === "--events-days") args.eventsDays = Number(argv[++i]);
-    else if (a === "--audit-days") args.auditDays = Number(argv[++i]);
-    else if (a === "--search-days") args.searchDays = Number(argv[++i]);
-    else if (a === "--archive-days") args.archiveDays = Number(argv[++i]);
-    else if (a === "--batch") args.batch = Number(argv[++i]) || 1000;
-    else if (a === "--max-scan") args.maxScan = Number(argv[++i]);
-    else if (a === "--max-days") args.maxDays = Number(argv[++i]) || 30;
-    else if (a === "--max-groups") args.maxGroups = Number(argv[++i]) || 5000;
+    else if (a === "--events-days") args.eventsDays = numericArg("--events-days", argv[++i], false);
+    else if (a === "--audit-days") args.auditDays = numericArg("--audit-days", argv[++i], false);
+    else if (a === "--search-days") args.searchDays = numericArg("--search-days", argv[++i], false);
+    else if (a === "--archive-days") args.archiveDays = numericArg("--archive-days", argv[++i], false);
+    else if (a === "--batch") args.batch = numericArg("--batch", argv[++i], true);
+    else if (a === "--max-scan") args.maxScan = numericArg("--max-scan", argv[++i], true);
+    else if (a === "--max-days") args.maxDays = numericArg("--max-days", argv[++i], true);
+    else if (a === "--max-groups") args.maxGroups = numericArg("--max-groups", argv[++i], true);
     else if (a === "--url") args.url = argv[++i];
     else if (a === "--db") args.db = argv[++i];
     else if (a === "--help" || a === "-h") {

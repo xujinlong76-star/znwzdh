@@ -42,11 +42,13 @@ import {
   PRICE_CURRENCIES,
   PRICE_PERIODS,
   buildCompareConclusion,
+  compareCellDateLabel,
   compareRowDiffers,
   deleteCompareNote,
   formatCellValue,
   formatVerifiedDate,
   isRobotsDisallowedSite,
+  TOOL_FACT_DIMENSIONS,
   normalizeComparisonItems,
   normalizeCompareMode,
   priceAmountToMinor,
@@ -169,12 +171,21 @@ function CellValue({
   const hasValue = displayValue !== emptyLabel
   const verified = cell.verified && hasValue
   const date = formatVerifiedDate(cell.verifiedAt)
-  // 副行日期加定语：维护格与价格格的日期是核实时间，其余格的日期是
-  // 站点/收藏记录的更新时间（分面/备注格的日期是 updatedAt，不是核实日期）。
-  const dateLabel = dimensionKey === 'maintenance' || dimensionKey === 'price' ? '核实于' : '更新于'
+  // 副行日期加定语：维护/价格/tool-facts 核验格的日期是核实时间，其余格
+  // 是站点/收藏记录的更新时间（分面/备注格的日期是 updatedAt，不是核实日期）。
+  const dateLabel = compareCellDateLabel(dimensionKey)
   // 价格格：stale（90–180 天）加琥珀色“可能过期”徽标；expired（>180 天，
   // verified 为 false 但有值）整格灰显 + “未验证”；无记录显空值文案。
   const isPrice = dimensionKey === 'price'
+  // tool-facts 核验格 stale=已过 TTL：与价格格同加徽标，不得以已核验面目裸显。
+  const staleBadge =
+    cell.stale === true
+      ? isPrice
+        ? '可能过期'
+        : TOOL_FACT_DIMENSIONS.includes(dimensionKey)
+          ? '已过期，待复核'
+          : null
+      : null
   const expired = isPrice && !cell.verified && hasValue
   // 副行未验证标记：有值但未核实（如计费“未标注”、过期价格）两模式都标；
   // 空值时收藏模式标“未验证”，公开模式值本身已是“暂无”不再重复。
@@ -183,9 +194,9 @@ function CellValue({
     <div className={cn('min-w-0', expired && 'opacity-60')}>
       <div className="text-sm text-foreground break-words">
         {displayValue}
-        {isPrice && cell.stale === true && (
+        {staleBadge && (
           <span className="ml-1.5 px-1.5 py-px rounded text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-            可能过期
+            {staleBadge}
           </span>
         )}
       </div>

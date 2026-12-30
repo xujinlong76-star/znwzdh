@@ -12,6 +12,7 @@ import {
   buildCompareHref,
   COMPARE_NOTES_KEY,
   COMPARE_SELECTION_KEY,
+  compareCellDateLabel,
   compareCellsDiffer,
   compareRowDiffers,
   deleteCompareNote,
@@ -28,6 +29,7 @@ import {
   saveCompareNote,
   toggleComparePick,
   toggleCompareSelection,
+  TOOL_FACT_DIMENSIONS,
   validateCompareSiteIds,
   visibleCompareDimensions,
   type ComparisonCell,
@@ -599,5 +601,36 @@ describe('U-7 对比选择态本机保存（2–4 站，跨页保留）', () => 
     const result = toggleCompareSelection({ id: '  ', title: '', url: '' }, store)
     expect(result.selection).toEqual([])
     expect(result.blocked).toBe(false)
+  })
+})
+
+describe('tool-facts 核验五维：日期定语与 stale 徽标面', () => {
+  it('五维与价格/维护格日期标「核实于」，其余标「更新于」', () => {
+    expect([...TOOL_FACT_DIMENSIONS]).toEqual([
+      'freeQuota',
+      'cnAvailability',
+      'commercialUse',
+      'chineseSupport',
+      'watermarkExport',
+    ])
+    for (const key of [...TOOL_FACT_DIMENSIONS, 'price', 'maintenance'] as const) {
+      expect(compareCellDateLabel(key)).toBe('核实于')
+    }
+    for (const key of ['pricing', 'rank', 'favorites', 'platform', 'form', 'tags', 'summary', 'note', 'migration'] as const) {
+      expect(compareCellDateLabel(key)).toBe('更新于')
+    }
+  })
+
+  it('两处渲染层 stale 徽标不再被 isPrice 门挡住核验格', async () => {
+    const { readFileSync } = await import('node:fs')
+    for (const path of [
+      'src/components/compare-view.tsx',
+      'src/app/pub/compare/[slug]/page.tsx',
+    ]) {
+      const code = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+      expect(code).toContain('已过期，待复核')
+      expect(code).toContain('TOOL_FACT_DIMENSIONS.includes(dimensionKey)')
+      expect(code).not.toContain('isPrice && cell.stale === true')
+    }
   })
 })

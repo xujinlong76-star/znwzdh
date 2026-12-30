@@ -22,6 +22,8 @@ import { cn } from '@/lib/utils'
 import {
   COMPARE_DIMENSIONS,
   COMPARE_DIMENSION_LABELS,
+  compareCellDateLabel,
+  TOOL_FACT_DIMENSIONS,
   formatCellValue,
   formatVerifiedDate,
   normalizeComparisonItem,
@@ -155,17 +157,26 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 function FrozenCellValue({ cell, dimensionKey }: { cell: ComparisonCell; dimensionKey: CompareDimensionKey }) {
   const verified = cell.verified && formatCellValue(cell) !== '未验证'
   const date = formatVerifiedDate(cell.verifiedAt)
-  const dateLabel = dimensionKey === 'maintenance' || dimensionKey === 'price' ? '核实于' : '更新于'
+  const dateLabel = compareCellDateLabel(dimensionKey)
   const isPrice = dimensionKey === 'price'
+  // tool-facts 核验格 stale=已过 TTL：与价格格同加徽标，不得以已核验面目裸显。
+  const staleBadge =
+    cell.stale === true
+      ? isPrice
+        ? '可能过期'
+        : TOOL_FACT_DIMENSIONS.includes(dimensionKey)
+          ? '已过期，待复核'
+          : null
+      : null
   const hasValue = formatCellValue(cell) !== '未验证'
   const expired = isPrice && !cell.verified && hasValue
   return (
     <div className={cn('min-w-0', expired && 'opacity-60')}>
       <div className="text-sm text-foreground break-words">
         {formatCellValue(cell)}
-        {isPrice && cell.stale === true && (
+        {staleBadge && (
           <span className="ml-1.5 px-1.5 py-px rounded text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-            可能过期
+            {staleBadge}
           </span>
         )}
       </div>

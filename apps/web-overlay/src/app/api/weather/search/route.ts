@@ -309,11 +309,15 @@ export async function GET(request: Request) {
   }
 
   const results = found.slice(0, MAX_RESULTS)
-  if (searchCache.size >= SEARCH_CACHE_MAX) {
-    const oldest = searchCache.keys().next().value
-    if (oldest !== undefined) searchCache.delete(oldest)
+  // 降级结果（上游失败、仅内置城市）不入 24h 缓存：否则上游恢复后
+  // 仍返残缺结果且命中时 note 丢失，用户无从知道搜索不完整。
+  if (!upstreamNote) {
+    if (searchCache.size >= SEARCH_CACHE_MAX) {
+      const oldest = searchCache.keys().next().value
+      if (oldest !== undefined) searchCache.delete(oldest)
+    }
+    searchCache.set(cacheKey, { at: Date.now(), results })
   }
-  searchCache.set(cacheKey, { at: Date.now(), results })
   return NextResponse.json(
     { ok: true, results, cached: false, ...(upstreamNote ? { note: upstreamNote } : {}) },
     { headers: { 'Cache-Control': 'no-store' } },

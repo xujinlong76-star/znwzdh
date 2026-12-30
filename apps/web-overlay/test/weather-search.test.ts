@@ -208,6 +208,19 @@ describe("/api/weather/search：关键词进，候选出", () => {
     expect(limitedBody?.reason).toBe("rate_limited");
   });
 
+  it("上游降级结果不入 24h 缓存：上游恢复后重试再打上游", async () => {
+    stubUpstream(() => new Response("boom", { status: 503 }));
+    const degraded = await getSearch("?q=广州");
+    expect(degraded.status).toBe(200);
+    expect(typeof degraded.body.note).toBe("string");
+    stubUpstream(() => jsonResponse({ results: [] }));
+    const before = calls.length;
+    const retry = await getSearch("?q=广州");
+    expect(retry.body.cached).toBe(false);
+    expect(retry.body.note).toBeUndefined();
+    expect(calls.length).toBe(before + 1);
+  });
+
   it("进程级全局兜底预算：轮换伪造 X-Real-IP 与 XFF 仍触发 429", async () => {
     try {
       process.env.NAVHUB_WEATHER_SEARCH_GLOBAL_MAX_PER_MIN = "5";

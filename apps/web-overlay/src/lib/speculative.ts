@@ -1349,13 +1349,48 @@ function compareSemver(a: SemverParsed, b: SemverParsed): number {
   if (a.prerelease && !b.prerelease) return -1;
   if (!a.prerelease && b.prerelease) return 1;
   if (a.prerelease && b.prerelease) {
-    return a.prerelease.localeCompare(b.prerelease);
+    return comparePrerelease(a.prerelease, b.prerelease);
   }
   return 0;
 }
 
+// 预发布逐段比较（semver §11，与 core semver.ts 同步）：数字标识按数值比且
+// 低于字母标识，字母标识按 ASCII 比；前缀全等时段数少者更低
+//（如 alpha < alpha.1、alpha.2 < alpha.10）
+function comparePrerelease(a: string, b: string): number {
+  const aParts = a.split('.');
+  const bParts = b.split('.');
+  const len = Math.max(aParts.length, bParts.length);
+  for (let i = 0; i < len; i++) {
+    const aPart = aParts[i];
+    const bPart = bParts[i];
+    if (aPart === undefined) return -1;
+    if (bPart === undefined) return 1;
+    if (aPart === bPart) continue;
+    const aNumeric = /^\d+$/.test(aPart);
+    const bNumeric = /^\d+$/.test(bPart);
+    if (aNumeric && bNumeric) return Number(aPart) - Number(bPart);
+    if (aNumeric) return -1;
+    if (bNumeric) return 1;
+    return aPart < bPart ? -1 : 1;
+  }
+  return 0;
+}
+
+// 预发布门控（npm 口径，与 core 同步）：目标是预发布版时，仅当基准本身带
+// 预发布且 major.minor.patch 相同才可能满足范围
+function prereleaseGate(range: SemverParsed, target: SemverParsed): boolean {
+  if (!target.prerelease) return true;
+  return Boolean(range.prerelease)
+    && range.major === target.major
+    && range.minor === target.minor
+    && range.patch === target.patch;
+}
+
 // 判断目标版本是否满足 ^ 兼容范围：0.x 锁次版本，0.0.x 锁补丁版
 function satisfiesCaret(range: SemverParsed, target: SemverParsed): boolean {
+  if (!prereleaseGate(range, target)) return false;
+  if (compareSemver(target, range) < 0) return false;
   if (range.major === 0) {
     if (range.minor === 0) {
       return target.major === 0 && target.minor === 0 && target.patch === range.patch;
@@ -1367,6 +1402,8 @@ function satisfiesCaret(range: SemverParsed, target: SemverParsed): boolean {
 
 // 判断目标版本是否满足 ~ 补丁范围：同主同次且补丁不小于基准
 function satisfiesTilde(range: SemverParsed, target: SemverParsed): boolean {
+  if (!prereleaseGate(range, target)) return false;
+  if (compareSemver(target, range) < 0) return false;
   return target.major === range.major && target.minor === range.minor && target.patch >= range.patch;
 }
 

@@ -235,6 +235,8 @@ describe('Proposal [4]: Personal Learning Space: Watch Later & Custom Playlists'
 
   it('creates custom playlist and resolves next item for continuous playback', () => {
     const pl = createPlaylist('前端全栈课', '深入学习现代前端框架')
+    expect(pl).not.toBeNull()
+    if (!pl) throw new Error('createPlaylist 应成功落盘')
     expect(pl.title).toBe('前端全栈课')
 
     addToPlaylist(pl.id, dummyItem1)

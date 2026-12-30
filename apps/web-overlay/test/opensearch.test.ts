@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, afterAll } from 'vitest'
 import { buildOpenSearchXml } from '../src/lib/seo/opensearch'
 
 vi.mock('@/lib/seo/origin', () => ({
@@ -19,6 +19,12 @@ vi.mock('@/lib/brand', () => ({ normalizeBrandName: (v: string) => v }))
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
+
+// mock 卫生兜底：isolate:false 下同 worker 的后续文件会看到本文件留下的
+// 跨模块 mock 与 process.env 改写，这里统一清掉。
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe('OpenSearch 描述', () => {
   it('模板指向 /search?q={searchTerms} 且 self/图标为绝对地址', () => {

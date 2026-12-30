@@ -94,6 +94,42 @@ describe('sitemap 分片：单片上限与并集等价', () => {
     expect(shards.map((s) => s.name)).toEqual(['core'])
     expect(shards[0]!.entries.map((e) => e.url)).toEqual([`${ORIGIN}/a`, `${ORIGIN}/b`])
   })
+
+  it('分桶后缀撞另一族基名时片名全局唯一，基名保留、并集无丢失', () => {
+    // 根 ai 超限分桶产 sites-ai-1，与根 ai-1 的基名撞名；改名前 index
+    // 重复 loc、子片路由 find 首个匹配致第二片整片不可达。
+    const mk = (prefix: string, n: number): ShardGroup['entries'] =>
+      Array.from({ length: n }, (_, i) => ({ url: `${ORIGIN}/site/${prefix}-${i}` }))
+    const groups: ShardGroup[] = [
+      { name: 'sites-ai', entries: mk('ai', MAX_SHARD_ENTRIES + 1) },
+      { name: 'sites-ai-1', entries: mk('ai1', 1) },
+      { name: 'sites-ai-1-x2', entries: mk('ai1x2', 1) },
+    ]
+    const shards = assembleShards(groups)
+    const names = shards.map((s) => s.name)
+    expect(new Set(names).size).toBe(names.length)
+    expect(shards.find((s) => s.name === 'sites-ai-1')!.entries[0]!.url).toBe(
+      `${ORIGIN}/site/ai1-0`,
+    )
+    expect(shards.flatMap((s) => s.entries.map((e) => e.url)).sort()).toEqual(
+      groups.flatMap((g) => g.entries.map((e) => e.url)).sort(),
+    )
+    const locs = [...sitemapIndexXml(ORIGIN, shards).matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (m) => m[1],
+    )
+    expect(new Set(locs).size).toBe(locs.length)
+    // 重复基名同样唯一；无撞名时命名不变
+    const dup = assembleShards([
+      { name: 'core', entries: mk('c', 2) },
+      { name: 'core', entries: mk('d', 2) },
+    ])
+    expect(new Set(dup.map((s) => s.name)).size).toBe(dup.length)
+    expect(
+      assembleShards([{ name: 'sites-ai', entries: mk('ai', MAX_SHARD_ENTRIES + 1) }]).map(
+        (s) => s.name,
+      ),
+    ).toEqual(['sites-ai-1', 'sites-ai-2'])
+  })
 })
 
 describe('sitemap 分片：index 与子片 XML', () => {

@@ -18,6 +18,10 @@
 #   6. 验收：/api/health 版本、58q8 首页完整页判据
 #      （体积 >500KB 且无降级横幅文案；180/1293 徽标不作降级判据）、
 #      核心路由、CSS chunk；失败自动回滚 + 建 Issue。
+#   7. CI 分级闸门（gate job，排在 environment: production 审批前）：
+#      真部署前查目标 SHA 的 ci-passed 与 14 个上游 job（23 个实例）。
+#      过渡期使用 .github/deploy-ci-exemptions.json（只许缩不许扩、每周清一项）；
+#      cancelled/timed_out/skipped/缺失分片均不可豁免；清单清零自动收紧全绿。
 # 构建仍在 GitHub-hosted runner 隔离完成，生产机不跑构建。
 # ==============================================================================
 name: Deploy Production (58q8.com)
@@ -203,11 +207,73 @@ jobs:
           echo "## 本次未部署" >> "$GITHUB_STEP_SUMMARY"
           echo "push 只出增量计划（plan job）；真部署需手动 workflow_dispatch 且 dry_run=false，并经 production 环境审批。" >> "$GITHUB_STEP_SUMMARY"
 
+  gate:
+    name: CI 分级闸门（ci-passed + 存量红豁免校验）
+    # 真部署唯一入口前必经 CI 校验；排在 environment: production 审批之前，
+    # 不接受 skip_tests 绕过，也不挂 continue-on-error。
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verdict: ${{ steps.ci_gate.outputs.verdict }}
+      mode: ${{ steps.ci_gate.outputs.mode }}
+      ci_run_id: ${{ steps.ci_gate.outputs.ci_run_id }}
+    steps:
+      - name: 检出目标代码（读取门禁脚本与豁免清单）
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - name: 校验豁免清单未扩张（对比 DEPLOY_BASE_SHA / base_sha）
+        env:
+          BASE_SHA: ${{ vars.DEPLOY_BASE_SHA || inputs.base_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE_SHA" ] && git rev-parse --verify --quiet "${BASE_SHA}^{commit}" >/dev/null; then
+            if git cat-file -e "${BASE_SHA}:.github/deploy-ci-exemptions.json" 2>/dev/null; then
+              BASE_FILE=$(mktemp)
+              trap 'rm -f "$BASE_FILE"' EXIT
+              git show "${BASE_SHA}:.github/deploy-ci-exemptions.json" > "$BASE_FILE"
+              node scripts/deploy-ci-gate.mjs --check-shrink-against "$BASE_FILE" --ci-workflow .github/workflows/ci.yml --exemptions .github/deploy-ci-exemptions.json
+            else
+              echo "基底提交 ${BASE_SHA} 尚未引入 .github/deploy-ci-exemptions.json，仅校验当前清单格式与到期日。"
+              node scripts/deploy-ci-gate.mjs --validate-exemptions --ci-workflow .github/workflows/ci.yml --exemptions .github/deploy-ci-exemptions.json
+            fi
+          else
+            node scripts/deploy-ci-gate.mjs --validate-exemptions --ci-workflow .github/workflows/ci.yml --exemptions .github/deploy-ci-exemptions.json
+          fi
+
+      - name: 校验目标 SHA 的 ci-passed 与存量红豁免子集
+        id: ci_gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+          TARGET_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          node scripts/deploy-ci-gate.mjs \
+            --repo "$GITHUB_REPOSITORY" \
+            --sha "$TARGET_SHA" \
+            --ref "$TARGET_REF" \
+            --ci-workflow .github/workflows/ci.yml \
+            --exemptions .github/deploy-ci-exemptions.json \
+            --github-output "$GITHUB_OUTPUT" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: 云端构建与原子部署（手动 + 审批）
-    needs: plan
-    # 真部署唯一入口：手动触发且显式 dry_run=false。push 永不进此 job。
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
+    needs: [plan, gate]
+    # 真部署唯一入口：手动触发、显式 dry_run=false 且前置 gate job 成功。push 永不进此 job。
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && needs.gate.result == 'success' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30

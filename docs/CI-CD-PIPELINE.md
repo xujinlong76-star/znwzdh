@@ -179,3 +179,32 @@
 
 在上述步骤完成前：不要填 root 私钥、不要 Run 真部署；push main
 只会出计划，不会触碰生产。
+
+## 六、CI 分级闸门（2026-12-30）
+
+真部署（`workflow_dispatch` 且 `dry_run=false`）在进入 `environment: production`
+审批前，必须先通过 `deploy.yml` 中的前置 `gate` job：
+
+- **强制接线**：`deploy` 显式声明 `needs: [plan, gate]` 且
+  `if` 包含 `needs.gate.result == 'success'`；`gate` 不接受 `skip_tests` 绕过，
+  不挂 `continue-on-error: true`，只声明最小权限 `contents: read` + `actions: read`。
+- **判定逻辑**：`scripts/lib/deploy-ci-gate.mjs`（CLI `scripts/deploy-ci-gate.mjs`，
+  纯 Node 内置零依赖）动态解析 `.github/workflows/ci.yml` 中 `ci-passed.needs`
+  的 14 个上游作业与矩阵分片（当前共 23 个实例：`test-sqlite` 3 片、`test-e2e` 8 片、
+  其余 12 个单作业），只采信 `main` 上 `push` / `workflow_dispatch` 触发的最新已完成 run
+  （拒绝 PR `docs_only` 跳过跑出的假绿）。
+- **不可豁免态**：无 CI run、排队/进行中、`cancelled` / `timed_out` / `skipped` /
+  缺失分片、API 故障或 `ci-passed` 本身异常均一律 fail-closed 阻断。
+- **过渡豁免清单**：`.github/deploy-ci-exemptions.json`（`policy.mode = "shrink-only"`，`weeklyCleanupTarget = 2`，`maxTtlDays = 60`），
+  按 2026-12-30 Muse 裁定刷新为当前存量失败集——取自 `main@89062e1ee` 全量 run `52689534940`
+  （PR `#1865`，与 PR `#1867@0310a4ae` run `52690240489` 完全一致，且与 `main@75effcf63` 零代码差异）的 **16 项**实锤上游失败实例（分 8 周错峰到期：`2027-01-06`–`2027-02-24`，每周清 2 项）。
+  原 `51559096533` 中已转绿的 `test-postgres` 已移出豁免；`changes`、`warm-pnpm-store`、`test-postgres`、`check-web-overlay`、`docker-smoke`、`audit`、`mcp-http-smoke` 共 7 个绿灯上游实例不可豁免。
+  - 每次真部署前先运行 `--check-shrink-against`（对比 `DEPLOY_BASE_SHA`）与
+    `--validate-exemptions`：禁止扩张数量、禁止新增/替换 job 或分片、禁止延长到期日、
+    禁止同日堆积到期、禁止豁免 `ci-passed` 或手动作业。
+  - 失败集为未过期清单子集且零新增红时放行（`exempted-pass`），并提醒本轮已转绿可删条目。
+  - `entries` 清零后自动收紧为 `strict-all-green`（全绿才放行）且永久锁定不可重启豁免。
+- **验证入口**：`scripts/deploy-ci-gate.test.mjs`（24 例，含旧版无闸门证伪、
+  变异测试、端到端 shell 仿真与豁免清单校验）及
+  `node scripts/deploy-ci-gate.mjs --check-workflow .github/workflows/deploy.yml` /
+  `--validate-exemptions`。

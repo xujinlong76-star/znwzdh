@@ -31,6 +31,8 @@
 
 ### 移除
 
+- **首页劣者双搜索死代码清理（`fix/home-dual-search-closeout-1231`，叠分支于 PR `#1828@8b4055c5b` / `main@4c5dff766`，未合并未部署，停等独立审核）**：删除 `#1828` 卸载后遗留的死代码 `apps/web-overlay/src/components/task-intel-bar.tsx`（344 行，实测 `fullscan-a8` 违例由 `main` 7 条 / `#1828` 6 条降至 **`5` 条**，清零 `:281`）与 `apps/web-overlay/src/components/navigation-content-lazy.tsx` 死导出 `TaskIntelBar`；新增四视口单一搜索窗守卫 `apps/web-overlay/test/home-single-search-4vp.test.ts`（在 `github/main@4c5dff766` 旧代码 `4/4` 全红证伪、在 `#1828` 清理前 `1/4` 命中死导出、清理后 `4/4` 全绿）；同步更新 `apps/web-overlay/test/task-intel-a1.test.ts` 改验统一任务页签 `search-palette-task-tab.tsx`；补齐 Playwright Chromium 四视口（`1920×1080` / `1440×900` / `768×1024` / `390×844`）整页前后对照证据 `deliverables/evidence/home-dual-search-4vp-1231/`（修复前 `3/3/3/2` → 修复后四视口全 **`1`**，`overflowX=0`、控制台错误 `0`）。与 `PR #1864`（`feat/dedupe-features-1229@5e654c1bb`）及 `PR #1834`（`feat/search-merge-p3-1228@4f1a51c0d`）业务源码 **0 冲突**；合并顺序：**`PR #1828 → fix/home-dual-search-closeout-1231`**。
+
 ### 安全
 
 ## [0.1.0] - 待发布（Tag 待维护者拍板，见 `docs/releases/v0.1.0-draft.md`）

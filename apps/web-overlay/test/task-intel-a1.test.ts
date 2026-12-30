@@ -8,8 +8,8 @@
  *  3. AI 边界与降级：只允许白名单站点与证据支持的理由改写，模型不可用/越权编造一律丢弃并降级确定性；
  *  4. 追问胶囊一键收窄（只要免费 / 要中文 / 免注册 / 国内直连 / 换平替 / 重置）；
  *  5. 零结果多引擎（百度 / Google / Bing / 360，复用 buildZeroResultEngines）+ 复用 ZeroResultActions / WantedActions；
- *  6. 最小挂载与懒加载预算：navigation-content.tsx 仅做最小接入点，TaskIntelBar 走 ssr:false 懒加载，
- *     图标容器保持直角 rounded-none，品牌为 58q8；
+ *  6. 统一收口与劣者删除：首页正文已卸载并删除劣者组件 task-intel-bar.tsx 及其懒加载死导出，
+ *     全部能力由顶栏唯一搜索窗内的 search-palette-task-tab.tsx 承接（图标容器保持直角 rounded-none）；
  *  7. 碰撞红线：不触及 packages/core/src/query-intent.ts、wanted-actions.tsx、zero-result-actions.tsx 等集成 10 文件。
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
@@ -31,7 +31,7 @@ import {
   buildTaskZeroEngines,
   resolveTaskQuery,
 } from '@/lib/task-intel/engine'
-import { TaskIntelBar } from '@/components/task-intel-bar'
+import { SearchPaletteTaskTab } from '@/components/search/search-palette-task-tab'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(HERE, '..', '..', '..')
@@ -235,28 +235,33 @@ describe('A1 任务智能 2.0：AI 护栏降级、追问胶囊与零结果复用
       expect(src).not.toContain(`https://www.${host}/`)
     }
 
-    const uiSrc = overlayFile('src/components/task-intel-bar.tsx')
+    const uiSrc = overlayFile('src/components/search/search-palette-task-tab.tsx')
     expect(uiSrc).toContain('ZeroResultActions')
     expect(uiSrc).toContain('WantedActions')
     expect(uiSrc).toContain('rounded-none')
-    expect(uiSrc).toContain('58q8')
   })
 
-  it('阶段 1 方案 B：首页正文不再双挂 TaskIntelBar，?taskq= 深链转发给顶栏唯一搜索窗', () => {
+  it('阶段 1+2 彻底收口：劣者 TaskIntelBar 组件与死导出已删，?taskq= 深链转发给顶栏唯一搜索窗', () => {
     const lazySrc = overlayFile('src/components/navigation-content-lazy.tsx')
-    expect(lazySrc).toContain('TaskIntelBar')
-    expect(lazySrc).toContain("import('@/components/task-intel-bar')")
-    expect(lazySrc).toContain('ssr: false')
+    expect(lazySrc).not.toContain('TaskIntelBar')
+    expect(lazySrc).not.toContain('task-intel-bar')
+    expect(existsSync(resolve(REPO_ROOT, 'apps/web-overlay/src/components/task-intel-bar.tsx'))).toBe(false)
 
     const navSrc = overlayFile('src/components/navigation-content.tsx')
     expect(navSrc).not.toContain('<TaskIntelBar')
     expect(navSrc).toContain("get('taskq')")
     expect(navSrc).toContain('navhub:focus-search')
 
-    const html = renderToString(createElement(TaskIntelBar))
-    expect(html).toContain('data-testid="task-intel-bar"')
+    const html = renderToString(
+      createElement(SearchPaletteTaskTab, {
+        query: '',
+        onQueryChange: () => {},
+        onClosePanel: () => {},
+      }),
+    )
+    expect(html).toContain('data-testid="unified-task-tab-empty"')
     expect(html).toContain('免费不用注册的中文抠图')
     expect(html).toContain('给爸妈办社保')
-    expect(html).not.toMatch(/undefined|NaN|广告|赞助|推广/)
+    expect(html.replace(/零广告/g, '')).not.toMatch(/undefined|NaN|广告|赞助|推广/)
   })
 })

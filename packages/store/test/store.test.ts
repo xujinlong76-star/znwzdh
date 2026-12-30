@@ -991,6 +991,23 @@ describe("SQLite 集成：导航增强能力", () => {
     expect((await repo.listSearchHistory("u-limit", 10)).length).toBe(1);
   });
 
+  it("resultCount 归一化:超 PG INTEGER 上限钳制、负数/NaN/Infinity 归 0,不溢出 500", async () => {
+    // PG result_count 是 int4(上限 2147483647),REST/导入入口均无上限校验;
+    // recordSearch 是唯一落库入口,在此统一钳制,两方言行为一致。
+    await repo.recordSearch("u-count", "超大", 2147483648);
+    await repo.recordSearch("u-count", "负数", -5);
+    await repo.recordSearch("u-count", "非数", Number.NaN);
+    await repo.recordSearch("u-count", "无穷", Number.POSITIVE_INFINITY);
+    await repo.recordSearch("u-count", "小数", 3.9);
+    const items = await repo.listSearchHistory("u-count", 10);
+    const byQuery = new Map(items.map((i) => [i.query, i.resultCount]));
+    expect(byQuery.get("超大")).toBe(2147483647);
+    expect(byQuery.get("负数")).toBe(0);
+    expect(byQuery.get("非数")).toBe(0);
+    expect(byQuery.get("无穷")).toBe(0);
+    expect(byQuery.get("小数")).toBe(3);
+  });
+
   /* ------------------------- 终端用户 ------------------------- */
 
   it("OAuth 用户 upsert：按 username 归一，不再按 email 绑定", async () => {

@@ -23,6 +23,13 @@ export async function recordSearch(repo: Repository, userId: string, query: stri
   if (q.length > MAX_SEARCH_QUERY_LENGTH) {
     throw new Error(`搜索历史查询词超长：${q.length} > ${MAX_SEARCH_QUERY_LENGTH}（调用方应在入口处限制）`);
   }
+  // result_count 在 PG 是 INTEGER(int4, 上限 2147483647)、SQLite 是 8 字节整数。
+  // 两个入口都没设上限:REST history 路由只做 max(0,trunc)、导入 zod 只 min(0),
+  // 超大值在 PG 直接溢出报错 500、SQLite 却能存——同一请求两方言行为不一致。
+  // 在唯一落库入口统一归一化:有限值截断并钳 0..2147483647,NaN/Infinity 归 0。
+  const count = Number.isFinite(resultCount)
+    ? Math.min(2147483647, Math.max(0, Math.trunc(resultCount)))
+    : 0;
   const now = Date.now();
   // 窗口内已有一条同查询：原地刷新（时间与结果数都取最新一次的值），
   // 不新增行。lower() 比较在 SQLite 与 PG 下都可用，调用方无需关心方言。
@@ -34,7 +41,7 @@ export async function recordSearch(repo: Repository, userId: string, query: stri
   if (prev && now - Number(prev.createdat ?? 0) < SEARCH_HISTORY_DEDUPE_WINDOW_MS) {
     await repo.run("UPDATE search_history SET created_at = ?, result_count = ? WHERE id = ?", [
       now,
-      resultCount,
+      count,
       Number(prev.id),
     ]);
     return;
@@ -42,7 +49,7 @@ export async function recordSearch(repo: Repository, userId: string, query: stri
   // id 自增：同毫秒的多条记录也能按插入顺序稳定排序
   await repo.run(
     "INSERT INTO search_history (user_id, query, result_count, created_at) VALUES (?,?,?,?)",
-    [userId, q, resultCount, now],
+    [userId, q, count, now],
   );
 }
 

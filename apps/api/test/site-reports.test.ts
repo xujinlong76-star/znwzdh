@@ -117,6 +117,24 @@ describe("POST /api/sites/:id/reports", () => {
     expect(res.statusCode).toBe(201);
   });
 
+  it("kinds 超过枚举总数 → 400（防重复元素存储放大）", async () => {
+    const res = await inject({
+      method: "POST",
+      url: `/api/sites/${encodeURIComponent(siteId)}/reports`,
+      payload: { ...validBody, kinds: Array(7).fill("dead-link") },
+    });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(400);
+  });
+
+  it("kinds 重复元素去重后落库", async () => {
+    const res = await inject({
+      method: "POST",
+      url: `/api/sites/${encodeURIComponent(siteId)}/reports`,
+      payload: { ...validBody, kinds: ["dead-link", "dead-link", "other"] },
+    });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+  });
+
   it("kinds 含非法值 → 400", async () => {
     const res = await inject({
       method: "POST",

@@ -30,6 +30,13 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-30',
+    entries: [
+      { title: '网站整体规划成文：一个目标统领功能开发，3 道方向选择题待定', status: '已合并未部署', evidence: 'PR #1865 · 3bc84582 · 2026-12-30 合并 main，未部署', scope: '内部' },
+      { title: '调度与审核独立审查报告入仓：效率问题与改进项全量登记', status: '已合并未部署', evidence: 'PR #1866 · 08d89aac · 2026-12-30 合并 main，未部署', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

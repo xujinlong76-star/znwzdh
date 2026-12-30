@@ -13,6 +13,22 @@ import {
   cspNonceEnabled,
   resolveCspMode,
 } from '@/lib/csp-policy'
+import {
+  HOME_CACHE_HIT_CC,
+  HOME_CACHE_PRIVATE_NO_STORE_CC,
+  HOME_CACHE_VARY,
+  HOME_MICRO_CACHE_FILL_TIMEOUT_MS,
+  HOME_MICRO_CACHE_FILL_WAIT_MS,
+  buildRejectedFillCsp,
+  classifyHomeCacheRequest,
+  getOrFillHomeMicroCache,
+  homeFillToken,
+  recordCoalescedHomeQuery,
+  sanitizeCircuitReason,
+  tripHomeMicroCacheCircuit,
+  type HomeCacheEntry,
+  type HomeFillResult,
+} from '@/lib/home-micro-cache'
 
 /**
  * Edge 中间件（P2 之后）。
@@ -162,12 +178,21 @@ function buildCspNonceContext(): CspNonceContext | null {
  * 布局不读头（无害），CSP=off 且 nonce 开时布局仍按 cspNonceEnabled 读头，
  * 不覆写则伪造头直达布局且 /en 拿不到 en。ctx 空时不发明 x-nonce、不下发 CSP 头。
  */
+/** 无条件剥离全部内部安全请求头，防客户端伪造 x-csp-mode: hash / x-home-fill-token / x-nonce 降级 CSP。 */
+function stripInternalHeaders(headers: Headers): void {
+  headers.delete('x-csp-mode')
+  headers.delete('x-home-fill-token')
+  headers.delete('x-nonce')
+  headers.delete(HTML_LANG_HEADER)
+}
+
 function applyCspNonce(
   req: NextRequest,
   makeResponse: (requestHeaders: Headers) => NextResponse,
   ctx: CspNonceContext | null,
 ): NextResponse {
   const requestHeaders = new Headers(req.headers)
+  stripInternalHeaders(requestHeaders)
   // 无条件覆写内部 html lang 头（防客户端伪造）：nonce 档下根布局本就已调
   // connection()，借此在 SSR 首字节直出 <html lang="en">，不再只靠客户端脚本。
   requestHeaders.set(HTML_LANG_HEADER, resolveHtmlLangForPath(req.nextUrl.pathname))
@@ -182,6 +207,186 @@ function applyCspNonce(
   return response
 }
 
+function homeCacheResponse(
+  req: NextRequest,
+  html: string,
+  cacheState: string,
+  queryMode: 'canonical' | 'coalesced',
+  cspPair: { headerName: 'Content-Security-Policy' | 'Content-Security-Policy-Report-Only'; value: string } | null,
+  reportingEndpoints: string | null,
+  isCacheHit: boolean,
+  circuitState: 'closed' | 'recovered' = 'closed',
+): NextResponse {
+  const headers: Record<string, string> = {
+    'content-type': 'text/html; charset=utf-8',
+    // 严格 private（禁 public/s-maxage）：微缓存只在应用进程内承接匿名流量，避免共享反代串话
+    'cache-control': isCacheHit ? HOME_CACHE_HIT_CC : HOME_CACHE_PRIVATE_NO_STORE_CC,
+    vary: HOME_CACHE_VARY,
+    'x-home-cache': cacheState,
+    'x-home-cache-query': queryMode,
+    'x-home-cache-circuit': circuitState,
+  }
+  if (cspPair) headers[cspPair.headerName] = cspPair.value
+  if (reportingEndpoints) headers['Reporting-Endpoints'] = reportingEndpoints
+  return new NextResponse(req.method === 'HEAD' ? null : html, { status: 200, headers })
+}
+
+function entryResponse(
+  req: NextRequest,
+  entry: HomeCacheEntry,
+  state: string,
+  queryMode: 'canonical' | 'coalesced',
+  circuitState: 'closed' | 'recovered' = 'closed',
+): NextResponse {
+  return homeCacheResponse(
+    req,
+    entry.html,
+    state,
+    queryMode,
+    entry.cspHeaderName && entry.cspValue
+      ? { headerName: entry.cspHeaderName, value: entry.cspValue }
+      : null,
+    entry.reportingEndpoints,
+    true,
+    circuitState,
+  )
+}
+
+async function fillHomeFromOrigin(req: NextRequest, externalSignal?: AbortSignal): Promise<HomeFillResult | null> {
+  const rawPort = process.env.PORT || req.nextUrl.port || '3000'
+  const port = /^\d{1,5}$/.test(rawPort) ? rawPort : '3000'
+  const timeoutSignal = AbortSignal.timeout(HOME_MICRO_CACHE_FILL_TIMEOUT_MS)
+  const signal =
+    externalSignal && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([externalSignal, timeoutSignal])
+      : externalSignal ?? timeoutSignal
+  const res = await fetch(`http://127.0.0.1:${port}/`, {
+    method: 'GET',
+    headers: {
+      accept: 'text/html',
+      'accept-language': 'zh-CN',
+      'x-csp-mode': 'hash',
+      'x-home-fill-token': homeFillToken(),
+    },
+    redirect: 'manual',
+    cache: 'no-store',
+    signal,
+  })
+  return {
+    status: res.status,
+    html: await res.text(),
+    contentType: res.headers.get('content-type'),
+    setCookie: res.headers.has('set-cookie'),
+  }
+}
+
+type HomeMicroCacheResult =
+  | { kind: 'handled'; response: NextResponse }
+  | { kind: 'bypass'; mode: 'disabled' | 'personalized' }
+
+async function handleHomeMicroCache(
+  req: NextRequest,
+  csp: CspNonceContext | null,
+): Promise<HomeMicroCacheResult> {
+  const verdict = classifyHomeCacheRequest(
+    {
+      method: req.method,
+      pathname: req.nextUrl.pathname,
+      search: req.nextUrl.search,
+      headers: req.headers,
+    },
+    process.env,
+  )
+  if (!verdict.eligible) {
+    // 逃生门关闭态与非 production 态不改响应 Cache-Control / Vary（与主干行为完全一致）
+    if (verdict.reason === 'disabled' || verdict.reason === 'non-production') {
+      return { kind: 'bypass', mode: 'disabled' }
+    }
+    return { kind: 'bypass', mode: 'personalized' }
+  }
+  if (verdict.queryMode === 'coalesced') recordCoalescedHomeQuery()
+  const fillAbort = new AbortController()
+  const outcomePromise = getOrFillHomeMicroCache(() => fillHomeFromOrigin(req, fillAbort.signal), process.env)
+  let waitTimer: ReturnType<typeof setTimeout> | undefined
+  const outcome = await Promise.race([
+    outcomePromise,
+    new Promise<null>((resolve) => {
+      waitTimer = setTimeout(() => resolve(null), HOME_MICRO_CACHE_FILL_WAIT_MS)
+    }),
+  ])
+  if (waitTimer !== undefined) clearTimeout(waitTimer)
+  if (!outcome) {
+    // 先熔断（递增 generation 防 AbortError 重复开熔断），再中止在途填充避免双渲染
+    tripHomeMicroCacheCircuit('fill-timeout')
+    fillAbort.abort()
+    const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    response.headers.set('cache-control', HOME_CACHE_PRIVATE_NO_STORE_CC)
+    response.headers.set('vary', HOME_CACHE_VARY)
+    response.headers.set('x-home-cache', 'BYPASS-fill-timeout')
+    response.headers.set('x-home-cache-circuit', 'open')
+    response.headers.set('x-home-cache-circuit-reason', 'fill-timeout')
+    return { kind: 'handled', response }
+  }
+  switch (outcome.kind) {
+    case 'hit':
+      return { kind: 'handled', response: entryResponse(req, outcome.entry, 'HIT', verdict.queryMode) }
+    case 'miss':
+      return {
+        kind: 'handled',
+        response: entryResponse(
+          req,
+          outcome.entry,
+          'MISS',
+          verdict.queryMode,
+          outcome.recovered ? 'recovered' : 'closed',
+        ),
+      }
+    case 'stale-good':
+      return { kind: 'handled', response: entryResponse(req, outcome.entry, 'STALE-GOOD', verdict.queryMode) }
+    case 'rejected': {
+      // 冷态降级页：透传但不入缓存，private no-store，下个请求健康恢复即重填
+      const primarySignal = sanitizeCircuitReason(
+        outcome.primarySignal ?? outcome.inspection.signals[0] ?? 'rejected',
+      )
+      if (outcome.cspFallback === 'nonce') {
+        const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+        response.headers.set('cache-control', HOME_CACHE_PRIVATE_NO_STORE_CC)
+        response.headers.set('vary', HOME_CACHE_VARY)
+        response.headers.set('x-home-cache', `BYPASS-${primarySignal}`)
+        response.headers.set('x-home-cache-query', verdict.queryMode)
+        response.headers.set('x-home-cache-circuit', 'closed')
+        response.headers.set('x-home-cache-csp-fallback', 'nonce')
+        return { kind: 'handled', response }
+      }
+      const rejectedCsp = buildRejectedFillCsp(outcome.inspection, process.env)
+      const reportUri = process.env.NAVHUB_CSP_REPORT_URI || '/api/csp-report'
+      return {
+        kind: 'handled',
+        response: homeCacheResponse(
+          req,
+          outcome.fill.html,
+          `BYPASS-${primarySignal}`,
+          verdict.queryMode,
+          rejectedCsp,
+          rejectedCsp ? `csp-endpoint="${reportUri}"` : null,
+          false,
+        ),
+      }
+    }
+    case 'unavailable': {
+      const safeReason = sanitizeCircuitReason(outcome.reason)
+      const safeCircuitReason = sanitizeCircuitReason(outcome.circuitReason ?? outcome.reason)
+      const response = applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+      response.headers.set('cache-control', HOME_CACHE_PRIVATE_NO_STORE_CC)
+      response.headers.set('vary', HOME_CACHE_VARY)
+      response.headers.set('x-home-cache', `BYPASS-${safeReason}`)
+      response.headers.set('x-home-cache-circuit', 'open')
+      response.headers.set('x-home-cache-circuit-reason', safeCircuitReason)
+      return { kind: 'handled', response }
+    }
+  }
+}
+
 /**
  * Edge 中间件：首页视图模式重写、/admin 守卫、公开详情页存在性闸，
  * 其余请求放行；nonce 档下为每个文档请求下发按请求 nonce 的 CSP。
@@ -189,6 +394,22 @@ function applyCspNonce(
  * @returns 重写/守卫响应或放行
  */
 export default async function proxy(req: NextRequest): Promise<NextResponse> {
+  // 首页微缓存内部填充请求：严格校验进程内随机令牌 + GET / 才放行 hash 档；
+  // 立即剥离令牌与 cookie，外部伪造头一律走 stripInternalHeaders 丢弃。
+  if (
+    req.nextUrl.pathname === '/' &&
+    req.method === 'GET' &&
+    req.headers.get('x-csp-mode') === 'hash' &&
+    req.headers.get('x-home-fill-token') === homeFillToken()
+  ) {
+    const requestHeaders = new Headers(req.headers)
+    stripInternalHeaders(requestHeaders)
+    requestHeaders.delete('cookie')
+    requestHeaders.delete('authorization')
+    requestHeaders.set('x-csp-mode', 'hash')
+    requestHeaders.set(HTML_LANG_HEADER, 'zh-CN')
+    return NextResponse.next({ request: { headers: requestHeaders } })
+  }
   const csp = buildCspNonceContext()
   // 公开别名真 308（2026-12-13 #643 部署后实测）：next.config redirects
   // 在 standalone 部署后未生效（/plugins 等仍 404），页面级
@@ -222,11 +443,19 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     return response
   }
   if (req.nextUrl.pathname === '/') {
+    const micro = await handleHomeMicroCache(req, csp)
+    if (micro.kind === 'handled') return micro.response
     const target = resolveHomeViewModeTarget(req)
-    if (target) {
-      return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
+    const response = target
+      ? applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
+      : applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    // 仅在微缓存开启且因身份/个性化/RSC/敏感 query 旁路时写 private no-store + Vary；
+    // NAVHUB_HOME_MICRO_CACHE=0 逃生门或非 production 关闭态不改 Cache-Control/Vary。
+    if (micro.mode === 'personalized') {
+      response.headers.set('cache-control', HOME_CACHE_PRIVATE_NO_STORE_CC)
+      response.headers.set('vary', HOME_CACHE_VARY)
     }
-    return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    return response
   }
   if (req.nextUrl.pathname.startsWith('/admin')) {
     const guarded = await guardAdmin(req)

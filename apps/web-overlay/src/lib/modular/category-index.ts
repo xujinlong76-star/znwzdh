@@ -112,13 +112,17 @@ export function isCategoryIndexStub(
  * 背景：flight 分片只裁到「前 2 个分类」，但这 2 个分类的全量站点
  * （实测 1,912 站）仍整包进 flight，且 PPR shell+resume 双份序列化，
  * 合计 1.58MB，占首页 HTML 2.0MB 的 79%；首屏每组只渲染
- * cardsPerGroup（默认 4）/预览上限 16 张，其余记录纯属预载。
+ * cardsPerGroup（默认 4）/各模式预览上限（6–16 张），其余记录纯属预载。
  *
- * 裁剪：直属组与每个子分类只留前 keepPerGroup 条（默认 16 =
- * 各展示模式预览上限，首屏渲染一张不少），
- * 真实总数写回 totalCount（分类与子分类同口径，countCategorySites
- * 与展开按钮读它，数字不缩水）。被裁掉的记录在用户展开/筛选/聚焦
- * 时经既有 GET /api/home/navigation?category= 取全量替换
+ * 裁剪：直属组与每个子分类只留前 keepPerGroup 条（2026-12-26 起
+ * 默认 6，只盖住 SSR 首帧 4 卡与低密度模式预览；宽屏 standard 预览
+ * 8、icon-wall 16 等超过已下发张数时，由分区组件按
+ * partialPreviewHasShortfall 判定缺口、自动经既有
+ * GET /api/home/navigation?category= 取全量替换，并渲染加载/失败
+ * 重试态——代价是这部分用户首屏多一次分类取数，flight 瘦身收益
+ * 对其打折），真实总数写回 totalCount（分类与子分类同口径，
+ * countCategorySites 与展开按钮读它，数字不缩水）。被裁掉的记录
+ * 也在用户展开/筛选/聚焦时经同一通道取全量替换
  * （navigation-content 的 loadCategory 对 partial 分类不短路）。
  * keepPerGroup<=0 表示不裁剪（旧行为，env 回滚口）。
  */
@@ -161,4 +165,24 @@ export function isPartialCategory(
   category: { previewTrimmed?: unknown } | undefined | null,
 ): boolean {
   return category?.previewTrimmed === true
+}
+
+/**
+ * partial 分类的可见组是否存在「预览缺口」：某组真实总数多于已下发
+ * 条数、且当前展示模式的预览张数 previewLimit 超过已下发条数。
+ * 命中时分区组件必须自动取全量替换，否则首屏卡片静默停在已下发
+ * 张数（默认 6），宽屏 standard（预览 8）还会出现 4+2 孤儿行，
+ * icon-wall（预览 16）只剩 6 张——2026-12-26 RSC 瘦身独立复核
+ * NOT VERIFIED @81cc73f2 的核心问题。delivered 用「隐藏过滤后
+ * 可见条数」口径：用户隐藏了已下发中的站时预览缩水，同样要补位。
+ * previewLimit 非有限正数（列数未知/全量模式）不判定缺口，避免
+ * SSR 首帧与全量态误触发；已下发即全量（delivered>=total）不触发，
+ * 保住小分类的 flight 瘦身收益。
+ */
+export function partialPreviewHasShortfall(
+  groups: ReadonlyArray<{ delivered: number; total: number }>,
+  previewLimit: number,
+): boolean {
+  if (!Number.isFinite(previewLimit) || previewLimit <= 0) return false
+  return groups.some((g) => g.total > g.delivered && g.delivered < previewLimit)
 }

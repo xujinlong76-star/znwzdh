@@ -56,6 +56,7 @@ import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
+import { PartialCategoryStatusBar, usePartialCategoryFullFetch } from './partial-category-status'
 import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
@@ -138,9 +139,13 @@ export interface NavigationCategorySectionProps {
   onTrashBlock?: (blockId: string, title: string) => void
   /** Phase 2：紧凑大纲态（手动全景模式或拖动高区块时的视觉紧凑态） */
   isCompactOutline?: boolean
-  /** 预览裁剪 partial 分类需要全量时回调（展开/筛选/切子分类触发，
-   * 父级按需取数整类替换）；全量分类传了也不会被误触发取数。 */
+  /** partial 需要全量时回调（展开/筛选/切子分类/预览缺口触发，父级取数整类替换）。 */
   onNeedFullCategory?: () => void
+  /** partial 全量取数进行中/失败（父级 loading/failedCategoryIds 命中）：渲染状态条。 */
+  isLoadingFullCategory?: boolean
+  loadFullCategoryFailed?: boolean
+  /** 失败态重试（缺省回落 onNeedFullCategory）。 */
+  onRetryFullCategory?: () => void
 }
 
 /**
@@ -175,8 +180,6 @@ function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enab
   return first ? first.id : null
 }
 
-
-
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,
   index,
@@ -207,6 +210,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   onTrashBlock,
   isCompactOutline = false,
   onNeedFullCategory,
+  isLoadingFullCategory = false,
+  loadFullCategoryFailed = false,
+  onRetryFullCategory,
 }: NavigationCategorySectionProps) {
   "use memo"
   const {
@@ -659,16 +665,14 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   const isFilterActive = Boolean(filterKeyword.trim() || selectedTag)
 
-  // 预览裁剪 partial：用户展开任一组 / 启用筛选 / 切到非默认子分类时
-  // 需要全量数据，通知父级按需取数替换。默认选中子分类（多子类分类
-  // 的初始态）不触发，避免挂载即全量拉取把 flight 瘦身抵消。
-  const needsFullCategory =
-    Object.values(expandedGroups).some(Boolean) ||
-    isFilterActive ||
-    (selectedSubCatId !== null && selectedSubCatId !== (initialSelectedSubCatId ?? defaultSubCatId))
-  useEffect(() => {
-    if (needsFullCategory) onNeedFullCategory?.()
-  }, [needsFullCategory, onNeedFullCategory])
+  // partial 全量取数判定（预览缺口组装/needsFullCategory/只尝试一次闩锁）
+  // 已抽到 partial-category-status.tsx（棘轮返修），语义不变。
+  const { showDirectGroup, directTotalCount } = usePartialCategoryFullFetch({
+    category, isCollapsed, selectedSubCatId, isEditingLayout, subCategoryTotalCounts: (category.subCategories ?? []).map((sub) => (typeof sub.totalCount === 'number' ? sub.totalCount : 0)),
+    sortedDirectCount: sortedDirectItems.length, totalCount, sortedSubCategories,
+    previewLimit, showCompleteContent, expandedGroups, isFilterActive,
+    initialSelectedSubCatId, defaultSubCatId, onNeedFullCategory,
+  })
 
   const filteredDirectItems = useMemo(() => {
     if (!isFilterActive) return sortedDirectItems
@@ -687,18 +691,6 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     }).filter((entry) => isEditingLayout || entry.filteredSubItems.length > 0)
   }, [sortedSubCategories, isFilterActive, matchesFilter, isEditingLayout])
 
-  const showDirectGroup =
-    selectedSubCatId === null ||
-    selectedSubCatId === '__direct__' ||
-    (isEditingLayout && sortedDirectItems.length > 0)
-
-  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）。
-  const directTotalCount = category.previewTrimmed
-    ? Math.max(
-        sortedDirectItems.length,
-        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
-      )
-    : sortedDirectItems.length
   const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
@@ -1330,6 +1322,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                         </div>
                       )}
 
+                      <PartialCategoryStatusBar
+                        title={category.title} previewTrimmed={category.previewTrimmed}
+                        isLoadingFullCategory={isLoadingFullCategory}
+                        loadFullCategoryFailed={loadFullCategoryFailed}
+                        onRetry={onRetryFullCategory ?? onNeedFullCategory}
+                      />
                       {/* 2026-11-21 首屏压缩：块内 spacing 4→2、标题行 pb-3 → pb-1.5、
                           标题字号 xl → lg、折叠按钮 44 → 28px（触摸热区靠 ::before 保住）。 */}
                       <div className="space-y-1.5 sm:space-y-2">

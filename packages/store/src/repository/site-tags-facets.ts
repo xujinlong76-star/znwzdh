@@ -33,6 +33,8 @@ export async function setSiteTags(repo: Repository, siteId: string, tagNames: st
       seen.add(tagId);
       await repo.run("INSERT INTO site_tags (site_id, tag_id) VALUES (?, ?)", [siteId, tagId]);
     }
+    // 标签关联是对外内容：独立调用（非 updateSite 通道）也要 bump（写纪律扩围）。
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [Date.now(), siteId]);
   });
 }
 
@@ -83,6 +85,8 @@ export async function setSiteFacets(
         );
       }
     }
+    // 分面影响详情徽标/分类成员口径：全量替换是内容写，bump（写纪律扩围）。
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [Date.now(), siteId]);
   });
 }
 
@@ -104,13 +108,17 @@ export async function fillSiteFacetIfAbsent(
   const key = facetKey.trim().toLowerCase();
   const val = facetValue.trim().toLowerCase();
   if (!key || !val || isFacetMissingSentinel(val)) return;
-  await repo.run(
+  const inserted = await repo.runCount(
     `INSERT INTO site_facets (site_id, facet_key, facet_value)
      SELECT ?, ?, ? WHERE NOT EXISTS (
        SELECT 1 FROM site_facets WHERE site_id = ? AND facet_key = ?
      )`,
     [siteId, key, val, siteId, key],
   );
+  // 只在真插入时 bump：回填 heal 每轮扫全库，已有值不写更不能刷 lastmod。
+  if (inserted > 0) {
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [Date.now(), siteId]);
+  }
 }
 
 /** 多值版 fill-if-absent：分面键整体缺失时一次写入全部推导值，已有任一值则整键跳过（人工标注不被推导稀释）。 */
@@ -132,6 +140,7 @@ export async function fillSiteFacetsIfAbsent(
     for (const val of values) {
       await repo.run("INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES (?, ?, ?)", [siteId, key, val]);
     }
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [Date.now(), siteId]);
     return values.length;
   });
 }
@@ -155,6 +164,7 @@ export async function replaceSiteFacetValues(
     for (const val of values) {
       await repo.run("INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES (?, ?, ?)", [siteId, key, val]);
     }
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [Date.now(), siteId]);
   });
 }
 

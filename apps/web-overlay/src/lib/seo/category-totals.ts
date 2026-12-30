@@ -54,6 +54,41 @@ export function descendantSiteCounts(
 }
 
 /**
+ * 自底向上汇总每个类目的成员最新更新时间（含自身直接成员与全部子孙），
+ * 与 descendantSiteCounts 同形状（带环保护的记忆化 DFS）。根类目页展示
+ * 后代成员，其 lastmod 必须含后代成员的最新时间；只取直接成员会让根页
+ * lastmod 停在类目行自身。无成员时间的类目不进结果 map。
+ */
+export function descendantCategoryLatest(
+  nodes: readonly CountableNode[],
+  latest: Map<string, number> | null,
+): Map<string, number> | null {
+  if (!latest) return null
+  const children = new Map<string, string[]>()
+  for (const node of nodes) {
+    if (!node.parentId) continue
+    const siblings = children.get(node.parentId)
+    if (siblings) siblings.push(node.id)
+    else children.set(node.parentId, [node.id])
+  }
+  const totals = new Map<string, number>()
+  const path = new Set<string>()
+  const maxOf = (id: string): number => {
+    const cached = totals.get(id)
+    if (cached !== undefined) return cached
+    if (path.has(id)) return 0
+    path.add(id)
+    let total = latest.get(id) ?? 0
+    for (const child of children.get(id) ?? []) total = Math.max(total, maxOf(child))
+    path.delete(id)
+    if (total > 0) totals.set(id, total)
+    return total
+  }
+  for (const node of nodes) maxOf(node.id)
+  return totals
+}
+
+/**
  * 逐类计数求和 = 在架活跃站点总数（首页「收录」口径）。
  *
  * 输入契约只有一种形状：`loadActiveCategoryCounts` 归一化后的

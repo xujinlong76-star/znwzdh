@@ -6,7 +6,8 @@
  * FTS 索引的 CASE 写法同口径），语义必须与逐条写一致：
  *   - 同一 id 出现多次时末次胜出（逐条写是后一条覆盖前一条）；
  *   - 空列表直接返回，不发 `IN ()` 空语句；
- *   - 全部行共用同一个 updated_at（与旧实现同一次 Date.now()）；
+ *   - 纯排序不 bump updated_at（2026-12-29 与 category-sort 统一，守卫见
+ *     site-updated-at-discipline.test.ts）；
  *   - 超过单条语句绑定参数上限时按 100 行切片（每行 3 个参数，301 < SQLite 999）。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

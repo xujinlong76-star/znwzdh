@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   STATIC_PATHS,
   categoryEntries,
+  categoryMemberLatest,
   collectionEntries,
   countCategorySites,
   sceneEntries,
@@ -12,7 +13,7 @@ import {
   staticEntries,
   tagEntries,
 } from '../src/lib/seo/sitemap-entries'
-import { descendantSiteCounts } from '../src/lib/seo/category-totals'
+import { descendantCategoryLatest, descendantSiteCounts } from '../src/lib/seo/category-totals'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '../src/lib/seo/thresholds'
 
 const base = 'https://navhub.example.com'
@@ -96,6 +97,30 @@ describe('categoryEntries', () => {
 
   it('计数缺失（中枢失败）时不产出分类条目', () => {
     expect(categoryEntries(base, [{ id: 'ok' }], null)).toHaveLength(0)
+  })
+
+  it('分类 lastmod = max(类目 updatedAt, 成员站点 max)，根类目含后代成员', () => {
+    // 旧错：分类页只看类目自身 updatedAt，成员增删/编辑不推进 lastmod，
+    // 与标签页（借成员 max）、/category 枢纽口径不一致。
+    const memberTs = 1_760_000_000_000
+    const sites = [
+      ...Array.from({ length: 12 }, (_, i) => ({
+        id: `s${i}`, categoryId: 'leaf', updatedAt: i === 0 ? memberTs : 1_700_000_000_000,
+      })),
+      // 停用站点的更新时间不得推进分类 lastmod
+      { id: 'off', categoryId: 'leaf', enabled: false, updatedAt: memberTs + 86_400_000 },
+    ]
+    const categories = [
+      { id: 'root', slug: 'root', updatedAt: 1_700_000_000_000 },
+      { id: 'leaf', slug: 'leaf', parentId: 'root', updatedAt: 1_700_000_000_000 },
+    ]
+    const counts = descendantSiteCounts(categories, countCategorySites(sites))
+    const latest = descendantCategoryLatest(categories, categoryMemberLatest(sites))
+    const entries = categoryEntries(base, categories, counts, MIN_SITES_FOR_CATEGORY_INDEX, latest)
+    expect(entries).toHaveLength(2)
+    for (const e of entries) {
+      expect(new Date(e.lastModified!).getTime()).toBe(memberTs)
+    }
   })
 })
 

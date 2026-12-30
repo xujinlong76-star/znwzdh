@@ -229,6 +229,7 @@ export function categoryEntries(
   categories: CategoryRef[],
   counts: Map<string, number> | null,
   minSites: number = MIN_SITES_FOR_CATEGORY_INDEX,
+  memberLatest?: Map<string, number> | null,
 ): MetadataRoute.Sitemap {
   const seen = new Set<string>()
   const out: MetadataRoute.Sitemap = []
@@ -239,13 +240,34 @@ export function categoryEntries(
     if (seen.has(key)) continue
     if ((counts?.get(id) ?? 0) < minSites) continue
     seen.add(key)
-    const lastModified = toDate(c.updatedAt)
+    // 分类页内容是成员列表：lastmod = max(类目自身, 成员站点 max)，与标签页
+    // 借成员 max、/category 枢纽同口径；只看类目行时成员编辑不推进（旧错）。
+    const lastModified = toDate(maxTimestamp([c.updatedAt, memberLatest?.get(id)]))
     out.push({
       url: `${normOrigin(origin)}/category/${encodeURIComponent(key)}`,
       ...(lastModified ? { lastModified } : {}),
     })
   }
   return out
+}
+
+/**
+ * 各分类直接成员站点的最新真实更新时间（主指针口径，与 countCategorySites
+ * 一致：跳过停用、不用副指针）。站点时间取 updatedAt、种子行 0 回退
+ * createdAt，与 siteEntries 同口径；根类目须再经 descendantCategoryLatest
+ * 聚合后代。无真实时间的分类不进 map（不造假）。
+ */
+export function categoryMemberLatest(sites: SiteRef[]): Map<string, number> {
+  const latest = new Map<string, number>()
+  for (const site of sites ?? []) {
+    if (site?.enabled === false) continue
+    const id = site.categoryId
+    if (typeof id !== 'string' || !id.trim()) continue
+    const ts = maxTimestamp([site.updatedAt, site.createdAt])
+    if (ts === null) continue
+    if (ts > (latest.get(id) ?? 0)) latest.set(id, ts)
+  }
+  return latest
 }
 
 /**

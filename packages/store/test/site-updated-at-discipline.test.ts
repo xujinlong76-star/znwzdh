@@ -12,7 +12,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CATEGORY_REGISTRY_ROOTS, registryId } from "@navhub/core";
+import { CATEGORY_REGISTRY_ROOTS, registryId, validateAndCleanPluginManifest } from "@navhub/core";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
 import { migrateHoverSeoFields } from "../src/migrations/hover-seo-fields.ts";
@@ -109,5 +109,99 @@ describe("sites.updated_at 写纪律（sitemap lastmod）", () => {
     expect(written).toBe(1);
     expect(await updatedAt(baidu)).toBeGreaterThanOrEqual(before);
     expect(await updatedAt(other)).toBe(0);
+  });
+
+  // ---- 2026-12-29 扩围（sitemap-updatedat-write-discipline-2）----
+  // 真实旧错：关系/分面/标签关联/标签改名/备份恢复等独立内容写不 bump，
+  // 详情页与标签页变了 lastmod 不动；反向 reindex/纯排序/举报计数 bump 造假新鲜。
+
+  it("关系独立写 bump：平替区变更推进源站 lastmod", async () => {
+    const id = await insertSeedSite("https://rel.example.com", "关系站");
+    const before = Date.now();
+    await repo.setSiteRelations(id, [{
+      targetTitle: "平替", targetUrl: "https://alt.example.com",
+      relationType: "alternative", isFreeOrOpenSource: true,
+    }]);
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(before);
+  });
+
+  it("标签关联独立写 bump", async () => {
+    const id = await insertSeedSite("https://tags.example.com", "标签站");
+    const before = Date.now();
+    await repo.setSiteTags(id, ["新标签"]);
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(before);
+  });
+
+  it("分面写 bump；fill-if-absent 已有值不写不 bump（回填 heal 不造假新鲜）", async () => {
+    const id = await insertSeedSite("https://facet.example.com", "分面站");
+    const before = Date.now();
+    await repo.setSiteFacets(id, { pricing: ["free"] });
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(before);
+
+    await repo.run("UPDATE sites SET updated_at = 0 WHERE id = ?", [id]);
+    await repo.fillSiteFacetIfAbsent(id, "pricing", "paid"); // 已有值：不插入
+    expect(await updatedAt(id)).toBe(0);
+    expect(await repo.fillSiteFacetsIfAbsent(id, "pricing", ["paid"])).toBe(0);
+    expect(await updatedAt(id)).toBe(0);
+
+    const beforeFill = Date.now();
+    await repo.fillSiteFacetIfAbsent(id, "platform", "web"); // 真插入
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(beforeFill);
+
+    await repo.run("UPDATE sites SET updated_at = 0 WHERE id = ?", [id]);
+    const beforeReplace = Date.now();
+    await repo.replaceSiteFacetValues(id, "scene", ["work"]);
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(beforeReplace);
+  });
+
+  it("标签改名/改描述 bump 全部成员站点（标签页 lastmod 借成员 max）", async () => {
+    const id = await insertSeedSite("https://tagrename.example.com", "改名站");
+    await repo.setSiteTags(id, ["旧标签名"]);
+    const tagRows = await repo.raw("SELECT id FROM tags WHERE name = ?", ["旧标签名"]);
+    const tagId = String(tagRows[0]!.id);
+    await repo.run("UPDATE sites SET updated_at = 0 WHERE id = ?", [id]);
+    const before = Date.now();
+    await repo.renameTag(tagId, "新标签名");
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(before);
+
+    await repo.run("UPDATE sites SET updated_at = 0 WHERE id = ?", [id]);
+    const beforeUpdate = Date.now();
+    await repo.updateTag(tagId, { description: "新描述" });
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(beforeUpdate);
+  });
+
+  it("备份恢复补写 bump：恢复时刻即内容真实变更时刻", async () => {
+    const id = await insertSeedSite("https://restore.example.com", "恢复站");
+    const before = Date.now();
+    await repo.applyRestoredSiteFields([{ id, titleEn: "Restored", descriptionEn: "desc" }]);
+    expect(await updatedAt(id)).toBeGreaterThanOrEqual(before);
+  });
+
+  it("纯索引重算不 bump：reindex 不刷 lastmod（批量同毫秒假新鲜旧错）", async () => {
+    const id = await insertSeedSite("https://reindex.example.com", "索引站");
+    await repo.reindexSiteSearch([{ id, title: "索引站", description: "种子描述", url: "https://reindex.example.com" }]);
+    expect(await updatedAt(id)).toBe(0);
+  });
+
+  it("纯排序不 bump：reorder 与 category-sort 同口径", async () => {
+    const id = await insertSeedSite("https://reorder.example.com", "排序站");
+    await repo.reorderSites([{ id, sort: 42 }]);
+    expect(await updatedAt(id)).toBe(0);
+    expect((await repo.getSite(id))?.sort).toBe(42);
+  });
+
+  it("插件举报计数不 bump：与 install/star 计数同口径", async () => {
+    const res = validateAndCleanPluginManifest({
+      manifestVersion: 1, kind: "theme", name: "举报计数主题",
+      description: "举报不推进 lastmod", version: "1.0.0",
+      payload: { accent: "violet", tokens: { "--primary": "262 83% 58%" } },
+    });
+    if (!res.ok) throw new Error(res.errors.join(" | "));
+    const plugin = await repo.createPlugin({ manifest: res.manifest, status: "published" });
+    await repo.run("UPDATE plugins SET updated_at = 123 WHERE id = ?", [plugin.id]);
+    const out = await repo.reportPlugin(plugin.slug, { reason: "测试举报", identity: "reporter-1" });
+    expect(out.reportCount).toBe(1);
+    const rows = await repo.raw("SELECT updated_at FROM plugins WHERE id = ?", [plugin.id]);
+    expect(Number(rows[0]?.updated_at)).toBe(123);
   });
 });

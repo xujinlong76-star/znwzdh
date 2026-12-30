@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
-import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import { descendantCategoryLatest, descendantSiteCounts } from '@/lib/seo/category-totals'
 import {
   SITEMAP_DEADLINE_MS,
   createLastGoodStore,
@@ -16,6 +16,7 @@ import { selectCnDirect } from '@/lib/cn-direct'
 import { CHANGELOG_DAYS } from '@/app/changelog/changelog-data'
 import {
   categoryEntries,
+  categoryMemberLatest,
   cnDirectEntries,
   collectionEntries,
   countCategorySites,
@@ -247,6 +248,8 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
           categories,
           descendantSiteCounts(categories, countCategorySites(sites)),
           MIN_SITES_FOR_CATEGORY_INDEX,
+          // 分类 lastmod 含成员（含后代）最新更新，与标签页/枢纽同口径
+          descendantCategoryLatest(categories, categoryMemberLatest(sites)),
         ),
         ...collectionEntries(origin, collections),
         ...sceneEntries(origin, scenes),

@@ -59,6 +59,9 @@ export async function setSiteRelations(
         ]
       );
     }
+    // 关系是详情页对外内容（平替/子站区）：独立写必须 bump 源站 updated_at，
+    // 否则 sitemap lastmod 不动（2026-12-29 写纪律扩围）。清空关系同理。
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [now, siteId]);
   });
 }
 

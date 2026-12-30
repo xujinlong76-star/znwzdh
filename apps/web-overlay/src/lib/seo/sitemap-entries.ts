@@ -109,6 +109,21 @@ export function toDate(value: number | null | undefined): Date | undefined {
   return new Date(ms)
 }
 
+/**
+ * 日期字符串（YYYY-MM-DD）转 Date，与 toDate 同口径「宁缺勿错」：
+ * 形状不对、日历不合法（如 2026-02-31 会被 Date 静默滚到 03-03，
+ * 回读年月日不一致即拒）、未来日期（>now+24h）一律不写 lastModified。
+ * 字符串分支曾只验形状，笔误的未来日期会经 shardLastmod 取最大值
+ * 污染整个子片的 index lastmod。
+ */
+export function parseDateOnly(raw: string | null | undefined): Date | undefined {
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return undefined
+  const date = new Date(`${raw}T00:00:00Z`)
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) return undefined
+  if (date.getTime() > Date.now() + 24 * 3600 * 1000) return undefined
+  return date
+}
+
 /** 一组真实时间戳的最大值（毫秒归一后比较）；全非法返回 null。枢纽页聚合 lastmod 用。 */
 export function maxTimestamp(
   values: Iterable<number | null | undefined>,
@@ -136,9 +151,7 @@ export function staticEntries(
   return STATIC_PATHS.map((p) => {
     const raw = lastModifiedByPath?.[p]
     const lastModified =
-      typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
-        ? new Date(`${raw}T00:00:00Z`)
-        : toDate(typeof raw === 'number' ? raw : null)
+      typeof raw === 'string' ? parseDateOnly(raw) : toDate(typeof raw === 'number' ? raw : null)
     return {
       url: `${base}${p}`,
       ...(lastModified && !Number.isNaN(lastModified.getTime()) ? { lastModified } : {}),
@@ -185,8 +198,10 @@ export function tagEntries(
   const out: MetadataRoute.Sitemap = []
   for (const t of tags ?? []) {
     const slug = typeof t?.slug === 'string' ? t.slug.trim() : ''
-    const count = typeof t?.count === 'number' ? t.count : 0
-    if (!slug || count < minSites || seen.has(slug)) continue
+    // NaN/Infinity 计数是脏数据：NaN < minSites 恒 false 会无条件放行，须 fail-closed 按 0 处理。
+    const count = typeof t?.count === 'number' && Number.isFinite(t.count) ? t.count : 0
+    const threshold = Number.isFinite(minSites) ? minSites : MIN_SITES_FOR_TAG_INDEX
+    if (!slug || count < threshold || seen.has(slug)) continue
     seen.add(slug)
     const lastModified = toDate(t.updatedAt)
     out.push({
@@ -207,8 +222,10 @@ export function countCategorySites(sites: SiteRef[]): Map<string, number> {
     // 单主指针：副指针（subCategoryId）在浏览侧不可见，计入会让一级根的
     // 子树合计重复计算同根副指针站点（如 jobs-and-career 11 → 13），
     // 产出指向 404 的 sitemap 条目。
-    const id = site.categoryId
-    if (typeof id === 'string' && id.trim()) counts.set(id, (counts.get(id) ?? 0) + 1)
+    // 作键前必须 trim：下游按类目节点 id 查表，未 trim 的 ' abc ' 桶永远查不到，
+    // 达标类目会被低估计数误判薄分类、从 sitemap 漏掉。
+    const id = typeof site.categoryId === 'string' ? site.categoryId.trim() : ''
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return counts
 }
@@ -237,7 +254,10 @@ export function categoryEntries(
     if (!id || c?.enabled === false || isHiddenCategory(c)) continue
     const key = categoryUrlKey(c)
     if (seen.has(key)) continue
-    if ((counts?.get(id) ?? 0) < minSites) continue
+    // NaN 计数/阈值 fail-closed：NaN 比较恒 false，未知计数不得无条件进 sitemap。
+    const total = counts?.get(id)
+    const threshold = Number.isFinite(minSites) ? minSites : MIN_SITES_FOR_CATEGORY_INDEX
+    if (typeof total !== 'number' || !Number.isFinite(total) || total < threshold) continue
     seen.add(key)
     const lastModified = toDate(c.updatedAt)
     out.push({
@@ -357,10 +377,7 @@ export function cnDirectEntries(
   selection: { indexable: boolean; newestVerifiedAt: string | null },
 ): MetadataRoute.Sitemap {
   if (!selection.indexable) return []
-  const lastModified =
-    selection.newestVerifiedAt && /^\d{4}-\d{2}-\d{2}$/.test(selection.newestVerifiedAt)
-      ? new Date(`${selection.newestVerifiedAt}T00:00:00Z`)
-      : undefined
+  const lastModified = parseDateOnly(selection.newestVerifiedAt)
   return [
     {
       url: `${normOrigin(origin)}/cn-direct`,

@@ -204,7 +204,11 @@ export function categoryMetaDescription(input: {
   const name = (input.name ?? '').trim() || '分类'
   const children = (input.childNames ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 4)
   const tops = (input.topSiteTitles ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3)
-  let composed = `「${name}」分类收录 ${input.total} 个网站`
+  // total 只在真实为正时写计数：降级（counts 缺失+本页为空）total=0
+  // 可达，写「收录 0 个」等于留确定性假信息（与 hero 降级不写 0、
+  // 同文件 title/tag/collection 版 total>0 守卫同口径）；NaN/负数同理省略。
+  const hasTotal = typeof input.total === 'number' && Number.isFinite(input.total) && input.total > 0
+  let composed = hasTotal ? `「${name}」分类收录 ${input.total} 个网站` : `「${name}」分类网站大全`
   if (children.length > 0) composed += `，含 ${children.join('、')} 等子类`
   if (tops.length > 0) composed += `；代表站点：${tops.join('、')}`
   composed += '。可按标签筛选，进入详情查看简介与同类推荐。'

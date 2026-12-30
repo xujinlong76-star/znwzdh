@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url'
 import {
   STATIC_PATHS,
   categoryEntries,
+  cnDirectEntries,
   collectionEntries,
   countCategorySites,
+  parseDateOnly,
   sceneEntries,
   siteEntries,
   staticEntries,
@@ -53,6 +55,16 @@ describe('countCategorySites', () => {
     expect(counts.has('child')).toBe(false)
     expect(counts.size).toBe(1)
   })
+
+  it('categoryId 带空白与裸 id 合并计数：未 trim 作键会拆桶漏类目', () => {
+    const counts = countCategorySites([
+      { id: 'a', categoryId: ' abc ' },
+      { id: 'b', categoryId: 'abc' },
+      { id: 'c', categoryId: 'abc ' },
+    ])
+    expect(counts.get('abc')).toBe(3)
+    expect(counts.size).toBe(1)
+  })
 })
 
 describe('categoryEntries', () => {
@@ -96,6 +108,11 @@ describe('categoryEntries', () => {
 
   it('计数缺失（中枢失败）时不产出分类条目', () => {
     expect(categoryEntries(base, [{ id: 'ok' }], null)).toHaveLength(0)
+  })
+
+  it('NaN 计数/阈值 fail-closed：未知计数不进 sitemap', () => {
+    expect(categoryEntries(base, [{ id: 'ok' }], new Map([['ok', Number.NaN]]))).toHaveLength(0)
+    expect(categoryEntries(base, [{ id: 'ok' }], new Map([['ok', 1]]), Number.NaN)).toHaveLength(0)
   })
 })
 
@@ -148,6 +165,12 @@ describe('tagEntries', () => {
   it('阈值可配置（分类页上线后可能调高）', () => {
     const entries = tagEntries(base, [{ slug: 'x', count: 10 }], 20)
     expect(entries).toHaveLength(0)
+  })
+
+  it('NaN/Infinity 计数 fail-closed，NaN 阈值退回默认门槛', () => {
+    expect(tagEntries(base, [{ slug: 'x', count: Number.NaN }])).toHaveLength(0)
+    expect(tagEntries(base, [{ slug: 'x', count: Number.POSITIVE_INFINITY }])).toHaveLength(0)
+    expect(tagEntries(base, [{ slug: 'x', count: 1 }], Number.NaN)).toHaveLength(0)
   })
 })
 
@@ -322,5 +345,21 @@ describe('主 sitemap lastmod 真实来源（2026-12-23 缺口）', () => {
     )
     expect(byPath.get('/about')!.lastModified).toBeUndefined()
     expect(byPath.get('/privacy')!.lastModified).toBeUndefined()
+  })
+
+  it('字符串日期 lastmod 与数字时间戳同口径：未来/日历不合法省略，正常日期保留', () => {
+    expect(parseDateOnly('2026-12-23')!.toISOString()).toBe('2026-12-23T00:00:00.000Z')
+    expect(parseDateOnly('2099-01-01')).toBeUndefined()
+    expect(parseDateOnly('2026-02-31')).toBeUndefined()
+    expect(parseDateOnly('2026-13-01')).toBeUndefined()
+    expect(parseDateOnly('2026/12/23')).toBeUndefined()
+    expect(parseDateOnly(null)).toBeUndefined()
+    const entries = staticEntries(base, { '/changelog': '2099-01-01' })
+    const changelog = entries.find((e) => e.url === `${base}/changelog`)!
+    expect(changelog.lastModified).toBeUndefined()
+    const cn = cnDirectEntries(base, { indexable: true, newestVerifiedAt: '2099-01-01' })
+    expect(cn[0]!.lastModified).toBeUndefined()
+    const cnOk = cnDirectEntries(base, { indexable: true, newestVerifiedAt: '2026-12-23' })
+    expect(new Date(cnOk[0]!.lastModified!).toISOString()).toBe('2026-12-23T00:00:00.000Z')
   })
 })

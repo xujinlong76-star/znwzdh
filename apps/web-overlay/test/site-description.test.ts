@@ -126,6 +126,21 @@ describe('categoryMetaDescription', () => {
     expect(description).not.toContain('等子类')
     expect(description).not.toContain('代表站点')
   })
+
+  it('total 为 0/负数/NaN 时省略计数子句，不写「收录 0/NaN 个网站」', () => {
+    for (const total of [0, -3, Number.NaN]) {
+      const description = categoryMetaDescription({
+        name: 'AI 工具',
+        rawDescription: null,
+        total,
+        childNames: ['AI 对话'],
+        topSiteTitles: ['ChatGPT'],
+      })
+      expect(description).not.toMatch(/收录\s*(-?\d+|NaN)\s*个网站/)
+      expect(description).toContain('AI 对话')
+      expect(description).toContain('ChatGPT')
+    }
+  })
 })
 
 describe('短描述治理入口', () => {

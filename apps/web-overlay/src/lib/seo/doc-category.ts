@@ -59,14 +59,25 @@ export interface DocCategoryHit {
 export function findDocCategoryHitByRef(doc: NavigationData, ref: string): DocCategoryHit | null {
   const root = findDocCategoryByRef(doc, ref);
   if (root) {
+    // 停用根整族剔除：根 enabled=false 时整包回落不得复活该分类页。
+    // proxy 存在性闸（detail-gate）与 category-board 均直接用 hit 判定/
+    // 渲染、都不再查根 enabled；叶循环查了子叶 enabled 却漏根，与
+    // 视频停用分类整族剔除（#1799/#1800）同口径在此补齐。
+    if (root.enabled === false) return null;
     const items: NavigationSubItem[] = [
       ...(root.items ?? []),
-      ...(root.subCategories ?? []).flatMap((s) => s.items ?? []),
+      // 停用子叶的条目不进根页清单，与 docHitSiteTotal 计数口径一致
+      // （此前 items 混入停用子叶条目、计数却排除，两处自相矛盾）。
+      ...(root.subCategories ?? [])
+        .filter((s) => s.enabled !== false)
+        .flatMap((s) => s.items ?? []),
     ];
     return { category: root, parent: null, items, root };
   }
   const ids = refVariants(ref);
   for (const top of doc.navigationItems) {
+    // 停用根下的子叶同样整族剔除，不因叶本身 enabled 而放行。
+    if (top.enabled === false) continue;
     for (const sub of top.subCategories ?? []) {
       if (sub.enabled === false) continue;
       if (ids.includes(sub.id)) {

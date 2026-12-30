@@ -403,66 +403,127 @@ function writeToLs(list: RecentVisit[]): boolean {
   }
 }
 
+/**
+ * 纯函数：多路快照合并去重（IDB / localStorage / 内存三路读写的共同语义）。
+ *
+ * 同 id 取 visitedAt 新者为本体、count 取各路最大值（旧数据缺 count 按 1 计）；
+ * 结果按 visitedAt 降序、截断到 limit。降级期写进 localStorage 的条目在 IDB
+ * 恢复后靠它并回主表，而不是「IDB 有行就整路丢弃」永久不可见。
+ */
+export function mergeVisitLists(lists: RecentVisit[][], limit = OFFLINE_RECENT_LIMIT): RecentVisit[] {
+  const byId = new Map<string, RecentVisit>()
+  for (const list of lists) {
+    for (const v of list) {
+      const prev = byId.get(v.id)
+      if (!prev) {
+        byId.set(v.id, v)
+        continue
+      }
+      const newer = v.visitedAt >= prev.visitedAt ? v : prev
+      byId.set(v.id, { ...newer, count: Math.max(prev.count ?? 1, v.count ?? 1) })
+    }
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.visitedAt - a.visitedAt)
+    .slice(0, Math.max(1, limit))
+}
+
 /** 记录一次访问（fire-and-forget，永不 reject） */
 export function recordOfflineVisit(visit: Omit<RecentVisit, 'visitedAt'>): void {
   const entry: RecentVisit = { ...visit, visitedAt: Date.now() }
   // 频次键与快照同次写：调优的计分终于能读到真实点击
   bumpVisitCount(visit.id)
   void (async () => {
-    const db = await openDb()
-    if (db) {
-      try {
-        const current = await new Promise<RecentVisit[]>((resolve) => {
-          const tx = db.transaction(STORE, 'readonly')
-          const store = tx.objectStore(STORE)
-          const all = store.getAll()
-          all.onsuccess = () => resolve((all.result as RecentVisit[]) ?? [])
-          all.onerror = () => resolve([])
-        })
-        const merged = mergeRecentVisit(current, entry)
-        const tx = db.transaction(STORE, 'readwrite')
-        const store = tx.objectStore(STORE)
-        store.clear()
-        for (const v of merged) store.put(v)
-        tx.oncomplete = () => db.close()
-        tx.onerror = () => db.close()
-        return
-      } catch {
-        db.close()
-        // 落到 localStorage 分支
-      }
+    const writeFallback = () => {
+      const merged = mergeRecentVisit(mergeVisitLists([readFromLs(), memoryFallback]), entry)
+      if (!writeToLs(merged)) memoryFallback = merged
     }
-    const merged = mergeRecentVisit(readFromLs(), entry)
-    if (!writeToLs(merged)) memoryFallback = merged
+    const db = await openDb()
+    if (!db) {
+      writeFallback()
+      return
+    }
+    // 单个 readwrite 事务内读-改-写：同 scope 事务跨标签串行，
+    // 另一标签刚写入的条目不会被快照覆盖带走（旧实现读/写分两个事务
+    // 且写用 clear() 整表覆盖，并发即丢条目；getAll 读错被当空表时
+    // clear 还会把整表抹成一条）。只删被容量挤出的条目，不用 clear，
+    // 与出箱轨 enqueueClickReport 同口径。
+    let settled = false
+    const failToFallback = () => {
+      if (settled) return
+      settled = true
+      db.close()
+      writeFallback()
+    }
+    try {
+      const tx = db.transaction(STORE, 'readwrite')
+      const store = tx.objectStore(STORE)
+      const all = store.getAll()
+      all.onsuccess = () => {
+        try {
+          const current = (all.result as RecentVisit[]) ?? []
+          // 降级期滞留在 localStorage 的条目一并并入主表，迁移不丢
+          const merged = mergeRecentVisit(mergeVisitLists([current, readFromLs()]), entry)
+          const kept = new Set(merged.map((v) => v.id))
+          for (const v of merged) store.put(v)
+          for (const v of current) if (!kept.has(v.id)) store.delete(v.id)
+        } catch {
+          try {
+            tx.abort()
+          } catch {
+            failToFallback()
+          }
+        }
+      }
+      all.onerror = () => {
+        // 读错绝不进覆盖路径：中止事务，落 localStorage 降级
+        try {
+          tx.abort()
+        } catch {
+          failToFallback()
+        }
+      }
+      tx.oncomplete = () => {
+        if (settled) return
+        settled = true
+        db.close()
+        // 已并入主表：清 localStorage 副本，不留滞留旧数据
+        try {
+          removeRaw(LS_KEY)
+        } catch {
+          // 清不掉也无妨：读侧三路合并去重，旧副本不会复活被淘汰条目
+        }
+      }
+      // 写失败（配额满 / abort）必须降级，不能只关库静默丢本次访问
+      tx.onerror = failToFallback
+      tx.onabort = failToFallback
+    } catch {
+      failToFallback()
+    }
   })()
 }
 
 /** 读取最近访问（新→旧，最多 limit 条） */
 export async function readOfflineVisits(limit = OFFLINE_RECENT_LIMIT): Promise<RecentVisit[]> {
+  let rows: RecentVisit[] = []
   const db = await openDb()
   if (db) {
-    const rows = await new Promise<RecentVisit[]>((resolve) => {
+    rows = await new Promise<RecentVisit[]>((resolve) => {
       try {
         const tx = db.transaction(STORE, 'readonly')
         const all = tx.objectStore(STORE).getAll()
         all.onsuccess = () => resolve((all.result as RecentVisit[]) ?? [])
+        // 读错按 IDB 无数据处理，localStorage / 内存两路仍合并返回
         all.onerror = () => resolve([])
       } catch {
         resolve([])
       }
     })
     db.close()
-    if (rows.length > 0) {
-      return rows.sort((a, b) => b.visitedAt - a.visitedAt).slice(0, limit)
-    }
-    // IDB 空但 localStorage 可能有（降级写入过）：合并返回
-    const ls = readFromLs()
-    if (ls.length > 0) return ls.sort((a, b) => b.visitedAt - a.visitedAt).slice(0, limit)
-    return []
   }
-  const ls = readFromLs()
-  if (ls.length > 0) return ls.sort((a, b) => b.visitedAt - a.visitedAt).slice(0, limit)
-  return memoryFallback.slice(0, limit)
+  // 三路合并去重：降级期写进 localStorage / 内存的条目在 IDB 恢复后
+  // 仍可见（旧实现 IDB 有行就整路丢弃其余，滞留条目永久不可见）
+  return mergeVisitLists([rows, readFromLs(), memoryFallback], limit)
 }
 
 /**

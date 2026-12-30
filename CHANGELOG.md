@@ -31,6 +31,8 @@
 
 ### 移除
 
+- **全站重复功能阶段 2 复扫与死代码清零（`fix/fullsite-dedupe-stage2-1231`，叠分支于 `0d140d7ee` / `PR #1828@8b4055c5b`，与 `PR #1864` 业务源码 0 重叠，未合并未部署，停等独立审核）**：① S2-1（单57 D-02）：首页顶栏 `navigation-toolbar.tsx` 的 `/me` 入口加 `hidden sm:inline-flex`，移动端（390）仅留 `MobileNav` 底栏「我的」（`2→1`）；② S2-2：删除 0 挂载遗留 `apps/web-overlay/src/components/home-windows/ai-finder-dialog.tsx`（555 行）及 `navigation-content-lazy.tsx` 死导出，更新 `unified-search-p2.test.ts` 与 `home-discovery-window.test.ts`；③ S2-3：`/me` 登录态 `me-view.tsx` 移除与正下方 `EntryGroups` 100% 重复的 `<QuickActions />` 并删除 `quick-actions.tsx`（四目标 `2/2/2/2 → 1/1/1/1`），清理 `url-hygiene.test.ts` 过期例外。新增守卫 `apps/web-overlay/test/fullsite-dedupe-stage2-guard.test.ts`（先红 `3/3` → 转绿 `3/3`）及双端整页截图证据 `deliverables/evidence/fullsite-dedupe-stage2-1231/`。
+
 - **首页劣者双搜索死代码清理（`fix/home-dual-search-closeout-1231`，叠分支于 PR `#1828@8b4055c5b` / `main@4c5dff766`，未合并未部署，停等独立审核）**：删除 `#1828` 卸载后遗留的死代码 `apps/web-overlay/src/components/task-intel-bar.tsx`（344 行，实测 `fullscan-a8` 违例由 `main` 7 条 / `#1828` 6 条降至 **`5` 条**，清零 `:281`）与 `apps/web-overlay/src/components/navigation-content-lazy.tsx` 死导出 `TaskIntelBar`；新增四视口单一搜索窗守卫 `apps/web-overlay/test/home-single-search-4vp.test.ts`（在 `github/main@4c5dff766` 旧代码 `4/4` 全红证伪、在 `#1828` 清理前 `1/4` 命中死导出、清理后 `4/4` 全绿）；同步更新 `apps/web-overlay/test/task-intel-a1.test.ts` 改验统一任务页签 `search-palette-task-tab.tsx`；补齐 Playwright Chromium 四视口（`1920×1080` / `1440×900` / `768×1024` / `390×844`）整页前后对照证据 `deliverables/evidence/home-dual-search-4vp-1231/`（修复前 `3/3/3/2` → 修复后四视口全 **`1`**，`overflowX=0`、控制台错误 `0`）。与 `PR #1864`（`feat/dedupe-features-1229@5e654c1bb`）及 `PR #1834`（`feat/search-merge-p3-1228@4f1a51c0d`）业务源码 **0 冲突**；合并顺序：**`PR #1828 → fix/home-dual-search-closeout-1231`**。
 
 ### 安全

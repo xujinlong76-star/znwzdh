@@ -1,0 +1,47 @@
+{
+  "mode": "before",
+  "hasQuickActionsFile": true,
+  "capturedAt": "2026-12-30T17:21:54.157Z",
+  "checks": {
+    "home-shell-1440x900": {
+      "overflowX": 0,
+      "me_links": 1,
+      "me_data_links": 0,
+      "favorites_links": 0,
+      "me_history_links": 0,
+      "me_settings_profile_links": 0,
+      "has_quick_actions": false,
+      "screenshot": "home-shell-1440x900-before.png"
+    },
+    "home-shell-390x844": {
+      "overflowX": 0,
+      "me_links": 2,
+      "me_data_links": 0,
+      "favorites_links": 1,
+      "me_history_links": 0,
+      "me_settings_profile_links": 0,
+      "has_quick_actions": false,
+      "screenshot": "home-shell-390x844-before.png"
+    },
+    "me-dashboard-1440x900": {
+      "overflowX": 0,
+      "me_links": 0,
+      "me_data_links": 2,
+      "favorites_links": 2,
+      "me_history_links": 2,
+      "me_settings_profile_links": 2,
+      "has_quick_actions": true,
+      "screenshot": "me-dashboard-1440x900-before.png"
+    },
+    "me-dashboard-390x844": {
+      "overflowX": 0,
+      "me_links": 0,
+      "me_data_links": 2,
+      "favorites_links": 2,
+      "me_history_links": 2,
+      "me_settings_profile_links": 2,
+      "has_quick_actions": true,
+      "screenshot": "me-dashboard-390x844-before.png"
+    }
+  }
+}

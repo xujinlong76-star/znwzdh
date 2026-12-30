@@ -101,6 +101,24 @@ describe("buildSiteFeedXml：合法且可解析的 RSS 2.0", () => {
     expect(xml.split("<item>").length - 1).toBe(50);
   });
 
+  it("脏行非字符串字段不崩整份 feed：按缺失收敛，正常条目照常", () => {
+    const xml = buildSiteFeedXml({
+      origin: "https://nav.example",
+      title: "t",
+      sites: [
+        // 中枢 JSON 未经运行时校验的脏行：slug/description/tags 元素非字符串
+        { id: "dirty", title: "脏行", slug: 42, description: 123, tags: [null, " 工具 ", 7] },
+        { id: 99, title: "无 id" },
+        { id: "ok", title: "正常", description: "简介" },
+      ] as never,
+    });
+    expect(xml).toContain("/site/dirty");
+    expect(xml).toContain("脏行（工具）");
+    expect(xml).not.toContain("无 id");
+    expect(xml).toContain("/site/ok");
+    expect(xml).toContain("简介");
+  });
+
   it("escapeXml 清理 XML 1.0 拒绝的控制字符", () => {
     expect(escapeXml("a\u0000b\u0007c\nd")).toBe("abc\nd");
   });

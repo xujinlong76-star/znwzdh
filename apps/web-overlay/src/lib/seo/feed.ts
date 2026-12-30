@@ -82,7 +82,13 @@ export function buildSiteFeedXml({
 }: FeedInput): string {
   const base = origin.replace(/\/+$/, '')
   const self = `${base}/feed.xml`
-  const items = (sites ?? []).filter((site) => site?.id?.trim() && site?.title?.trim()).slice(0, limit)
+  // 中枢 JSON 未经运行时校验：id/title/slug/description/tags 元素任一
+  // 脏行非字符串，裸 .trim() 即 TypeError 把整份 feed 打到 503。
+  // 脏字段按缺失收敛（宁缺勿崩），正常条目照常输出。
+  const cleanText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+  const items = (Array.isArray(sites) ? sites : [])
+    .filter((site) => cleanText(site?.id) && cleanText(site?.title))
+    .slice(0, limit)
 
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -97,10 +103,14 @@ export function buildSiteFeedXml({
   ]
 
   for (const site of items) {
-    const link = `${base}/site/${encodeURIComponent(site.slug?.trim() || site.id)}`
-    const tags = (site.tags ?? []).filter((tag) => tag.trim()).slice(0, 5)
+    const link = `${base}/site/${encodeURIComponent(cleanText(site.slug) || cleanText(site.id))}`
+    const tags = (Array.isArray(site.tags) ? site.tags : [])
+      .map((tag) => cleanText(tag))
+      .filter(Boolean)
+      .slice(0, 5)
     const summary =
-      (site.description ?? '').trim() || `${site.title}${tags.length ? `（${tags.join(' / ')}）` : ''}`
+      cleanText(site.description) ||
+      `${cleanText(site.title)}${tags.length ? `（${tags.join(' / ')}）` : ''}`
     const pubDate = toRfc822(site.createdAt, lastBuildDate)
     lines.push(
       '    <item>',

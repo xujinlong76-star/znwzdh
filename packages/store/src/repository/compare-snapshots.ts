@@ -27,13 +27,36 @@ type ComparisonSnapshotRow = {
   created_at: number;
 };
 
-/** 数据库行转对照快照记录：site_ids / snapshot_json 解析成数组与对照表。 */
-function rowToSnapshot(row: ComparisonSnapshotRow): ComparisonSnapshot {
+/** 安全解析 JSON 数组列：坏 JSON / 非数组 / 元素形状不对一律回 null（坏行按不存在处理）。 */
+function parseJsonArray<T>(raw: string, isItem: (v: unknown) => v is T): T[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || !parsed.every(isItem)) return null;
+  return parsed;
+}
+
+const isString = (v: unknown): v is string => typeof v === "string";
+const isRecord = (v: unknown): v is SiteComparisonItem =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * 数据库行转对照快照记录：site_ids / snapshot_json 解析成数组与对照表。
+ * 任一列损坏（外部脏数据/导入/手工改库）回 null：单读走既有 404，
+ * 列表过滤坏行保其余，不让一行坏数据毒化整个 owner 列表。
+ */
+function rowToSnapshot(row: ComparisonSnapshotRow): ComparisonSnapshot | null {
+  const siteIds = parseJsonArray(row.site_ids, isString);
+  const items = parseJsonArray(row.snapshot_json, isRecord);
+  if (!siteIds || !items) return null;
   return {
     id: row.id,
     ownerIdentity: row.owner_identity,
-    siteIds: JSON.parse(row.site_ids) as string[],
-    items: JSON.parse(row.snapshot_json) as SiteComparisonItem[],
+    siteIds,
+    items,
     createdAt: row.created_at,
   };
 }
@@ -78,5 +101,5 @@ export async function listComparisonSnapshotsByOwner(
     "SELECT * FROM comparison_snapshots WHERE owner_identity = ? ORDER BY created_at DESC, id DESC",
     [ownerIdentity],
   )) as ComparisonSnapshotRow[];
-  return rows.map(rowToSnapshot);
+  return rows.map(rowToSnapshot).filter((s): s is ComparisonSnapshot => s !== null);
 }

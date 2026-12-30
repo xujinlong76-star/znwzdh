@@ -46,15 +46,37 @@ type ComparisonSnapshotShareRow = {
   updated_at: number;
 };
 
-/** 数据库行转对照分享记录：published_fields / json 解析成数组与投影副本。 */
-function rowToShare(row: ComparisonSnapshotShareRow): ComparisonSnapshotShare {
+/** 安全解析 JSON 数组列：坏 JSON / 非数组 / 元素形状不对一律回 null（坏行按不存在处理）。 */
+function parseJsonArray<T>(raw: string, isItem: (v: unknown) => v is T): T[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || !parsed.every(isItem)) return null;
+  return parsed;
+}
+
+const isString = (v: unknown): v is string => typeof v === "string";
+const isRecord = (v: unknown): v is PublishedComparisonItem =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * 数据库行转对照分享记录：published_fields / json 解析成数组与投影副本。
+ * 任一列损坏回 null：公开页/单读走既有 404 纪律（已下线坏行也不再 500）。
+ */
+function rowToShare(row: ComparisonSnapshotShareRow): ComparisonSnapshotShare | null {
+  const publishedFields = parseJsonArray(row.published_fields, isString);
+  const publishedJson = parseJsonArray(row.published_json, isRecord);
+  if (!publishedFields || !publishedJson) return null;
   return {
     id: row.id,
     snapshotId: row.snapshot_id,
     ownerIdentity: row.owner_identity,
     slug: row.slug,
-    publishedFields: JSON.parse(row.published_fields) as string[],
-    publishedJson: JSON.parse(row.published_json) as PublishedComparisonItem[],
+    publishedFields,
+    publishedJson,
     status: row.status === "unpublished" ? "unpublished" : "published",
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
@@ -179,7 +201,8 @@ export async function deleteComparisonSnapshotShare(
   repo: Repository,
   id: string,
 ): Promise<boolean> {
-  const existing = await getComparisonSnapshotShareById(repo, id);
+  // 只查存在性、不解析 JSON 列：坏行也必须能经 API 删除清理（自愈不被堵死）
+  const existing = (await repo.raw("SELECT id FROM comparison_snapshot_shares WHERE id = ? LIMIT 1", [id]))[0];
   if (!existing) return false;
   await repo.run("DELETE FROM comparison_snapshot_shares WHERE id = ?", [id]);
   return true;

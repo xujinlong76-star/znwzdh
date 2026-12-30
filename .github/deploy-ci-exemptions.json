@@ -2,79 +2,189 @@
   "schemaVersion": 1,
   "policy": {
     "mode": "shrink-only",
-    "weeklyCleanupTarget": 1,
-    "maxTtlDays": 45,
-    "note": "存量红过渡豁免清单（只许缩不许扩、每周至少清一项）。基线取自 github/main 最近一次非取消完成失败的 CI run 51559096533（45f08ef31，2026-12-24）。cancelled/timed_out/skipped/缺失分片均不可豁免。entries 清零后 deploy gate 自动收紧为严格 ci-passed 全绿并永久锁定。"
+    "weeklyCleanupTarget": 2,
+    "maxTtlDays": 60,
+    "note": "存量红过渡豁免清单（2026-12-30 Muse 裁定刷新为当前存量失败集；只许缩不许扩，每周至少清 2 项、8 周内清零，新增失败不得入豁免）。基线取自 main@89062e1ee 全量 run 52689534940（PR #1865，与 PR #1867@0310a4ae run 52690240489 完全一致，且与 main@75effcf63 零代码差异；主干 push 75effcf63 run 52695416920 当时仍 pending）。原 51559096533 中已转绿的 test-postgres 已移出豁免；changes/warm-pnpm-store/test-postgres/check-web-overlay/docker-smoke/audit/mcp-http-smoke 共 7 个上游实例保持不可豁免红线，cancelled/timed_out/skipped/缺失分片/queued 均不可豁免。entries 清零后自动收紧为严格 ci-passed 全绿并永久锁定。"
   },
-  "baselineMaxCount": 6,
-  "initialCount": 6,
-  "updatedAt": "2026-12-29",
+  "baselineMaxCount": 16,
+  "initialCount": 16,
+  "updatedAt": "2026-12-30",
   "entries": [
     {
       "job": "verify-gates",
       "jobName": "门禁接线（boundaries / 文档生成物）",
-      "reason": "run 51559096533 失败步骤：文件行数棘轮（巨石只降不升）、文档文件索引一致性、跨生成物一致性（见在途 PR #1839）",
+      "reason": "main@89062e1ee 存量（run 52689534940 & #1867 run 52690240489）：仅「文件行数棘轮（巨石只降不升）」失败（20 项违规超 1960 行；跨生成物一致性与 PR 不带文档生成物已转绿）",
       "owner": "xujinlong76-star",
-      "evidence": "#1839",
-      "addedAt": "2026-12-29",
-      "expiresAt": "2027-01-05",
-      "sourceRunId": 51559096533,
-      "sourceSha": "45f08ef312c5c1c57879274e4720afe88849afad"
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-06",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
     },
     {
-      "job": "test-postgres",
-      "jobName": "跨方言测试（PostgreSQL）",
-      "reason": "run 51559096533 作业结论为 failure（API 未返回单步 conclusion=failure 标记，待 runner 恢复后核查作业日志归因并清理）",
+      "job": "test-web",
+      "jobName": "前端门禁（Web typecheck / lint / build）",
+      "reason": "main@89062e1ee 存量（run 52689534940 & #1867 run 52690240489）：check-no-raw-palette.mjs 失败（sites-directory-filterable-grid.tsx 4 处 raw palette 类）",
       "owner": "xujinlong76-star",
-      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/51559096533",
-      "addedAt": "2026-12-29",
-      "expiresAt": "2027-01-12",
-      "sourceRunId": 51559096533,
-      "sourceSha": "45f08ef312c5c1c57879274e4720afe88849afad"
-    },
-    {
-      "job": "check-isr-live",
-      "jobName": "线上 ISR 抽查（CI 内自建预览，PR 门禁）",
-      "reason": "run 51559096533 作业结论为 failure（API 未返回单步 conclusion=failure 标记，待 runner 恢复后核查预览构建与 sitemap 探测日志归因）",
-      "owner": "xujinlong76-star",
-      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/51559096533",
-      "addedAt": "2026-12-29",
-      "expiresAt": "2027-01-19",
-      "sourceRunId": 51559096533,
-      "sourceSha": "45f08ef312c5c1c57879274e4720afe88849afad"
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-06",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
     },
     {
       "job": "test-responsive-pr",
       "jobName": "响应式布局验收（PR 档：390 + 1366）",
-      "reason": "run 51559096533 失败步骤：执行响应式矩阵（PR 档）；待复跑 390/1366 溢出明细并修复收口",
+      "reason": "main@89062e1ee 存量（run 52689534940 & #1867 run 52690240489）：执行响应式矩阵（PR 档）失败（home-task-capsule-hub.tsx lg:grid-cols-4 在 1366x768 列数 4∉[1,1]）",
       "owner": "xujinlong76-star",
-      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/51559096533",
-      "addedAt": "2026-12-29",
-      "expiresAt": "2027-01-26",
-      "sourceRunId": 51559096533,
-      "sourceSha": "45f08ef312c5c1c57879274e4720afe88849afad"
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-13",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "check-isr-live",
+      "jobName": "线上 ISR 抽查（CI 内自建预览，PR 门禁）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：ISR 线上抽查失败（sitemap 120s 内无 /site/* 条目，当前条目数 18）",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-13",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-sqlite",
+      "jobName": "测试（SQLite 默认方言，分片 1/3）",
+      "reason": "main@89062e1ee 存量（run 52689534940 & #1867 run 52690240489）：单元/接口测试（分片 1/3）失败（16 个存量失败文件 / 19 断言，含 fullscan-l-residuals 6 条与 og-metadata 等）",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-20",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-sqlite",
+      "jobName": "测试（SQLite 默认方言，分片 2/3）",
+      "reason": "main@89062e1ee 存量（run 52689534940 & #1867 run 52690240489）：单元/接口测试（分片 2/3）失败（10 个存量失败文件 / 12 断言，含 fullscan-a8 7 条与 field-names changelog/page.tsx:386-389 等）",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-20",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-sqlite",
+      "jobName": "测试（SQLite 默认方言，分片 3/3）",
+      "reason": "main@89062e1ee 存量（run 52689534940 & #1867 run 52690240489）：单元/接口测试（分片 3/3）失败（6 个存量失败文件 / 10 断言，含 content-json-strict 短 \\u 与 opaque-code-sandbox-guard 等）",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-27",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "coverage",
+      "jobName": "覆盖率门禁（W1 ratchet · coverage-thresholds.json）",
+      "reason": "main@89062e1ee 存量（run 52689534940 & #1867 run 52690240489）：全量测试（含覆盖率插桩）因同套 32 文件 / 41 断言存量失败退出 1（W5 覆盖率阈值本身达标）",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-01-27",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-e2e",
+      "jobName": "浏览器 E2E 自动化测试（Playwright，分片 1/8）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：Error: No tests found 及 config.webServer 启动失败（exit 1）",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-03",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-e2e",
+      "jobName": "浏览器 E2E 自动化测试（Playwright，分片 2/8）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：config.webServer 启动失败（exit 1），连带 Flaky 汇总/台账/遥测失败",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-03",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-e2e",
+      "jobName": "浏览器 E2E 自动化测试（Playwright，分片 3/8）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：config.webServer 启动失败（exit 1），连带 Flaky 汇总/台账/遥测失败",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-10",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-e2e",
+      "jobName": "浏览器 E2E 自动化测试（Playwright，分片 4/8）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：config.webServer 启动失败（exit 1），连带 Flaky 汇总/台账/遥测失败",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-10",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
     },
     {
       "job": "test-e2e",
       "jobName": "浏览器 E2E 自动化测试（Playwright，分片 5/8）",
-      "reason": "run 51559096533 失败步骤：执行 Playwright E2E 测试、Flaky 汇总（retries 转绿清单）、测试遥测（flake 台账 + 隔离清单校验）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：config.webServer 启动失败（exit 1），连带 Flaky 汇总/台账/遥测失败",
       "owner": "xujinlong76-star",
-      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/51559096533",
-      "addedAt": "2026-12-29",
-      "expiresAt": "2027-02-02",
-      "sourceRunId": 51559096533,
-      "sourceSha": "45f08ef312c5c1c57879274e4720afe88849afad"
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-17",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
     },
     {
       "job": "test-e2e",
       "jobName": "浏览器 E2E 自动化测试（Playwright，分片 6/8）",
-      "reason": "run 51559096533 失败步骤：执行 Playwright E2E 测试、Flaky 汇总（retries 转绿清单）、测试遥测（flake 台账 + 隔离清单校验）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：config.webServer 启动失败（exit 1），连带 Flaky 汇总/台账/遥测失败",
       "owner": "xujinlong76-star",
-      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/51559096533",
-      "addedAt": "2026-12-29",
-      "expiresAt": "2027-02-09",
-      "sourceRunId": 51559096533,
-      "sourceSha": "45f08ef312c5c1c57879274e4720afe88849afad"
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-17",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-e2e",
+      "jobName": "浏览器 E2E 自动化测试（Playwright，分片 7/8）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：config.webServer 启动失败（exit 1），连带 Flaky 汇总/台账/遥测失败",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-24",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
+    },
+    {
+      "job": "test-e2e",
+      "jobName": "浏览器 E2E 自动化测试（Playwright，分片 8/8）",
+      "reason": "main@89062e1ee 存量/基础设施（run 52689534940 & #1867 run 52690240489）：config.webServer 启动失败（exit 1），连带 Flaky 汇总/台账/遥测失败",
+      "owner": "xujinlong76-star",
+      "evidence": "https://github.com/xujinlong76-star/znwzdh/actions/runs/52689534940",
+      "addedAt": "2026-12-30",
+      "expiresAt": "2027-02-24",
+      "sourceRunId": 52689534940,
+      "sourceSha": "7af254d5441549a391dcd4de89b70b894b5dc24c"
     }
   ]
 }

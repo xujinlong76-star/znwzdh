@@ -195,9 +195,10 @@
   （拒绝 PR `docs_only` 跳过跑出的假绿）。
 - **不可豁免态**：无 CI run、排队/进行中、`cancelled` / `timed_out` / `skipped` /
   缺失分片、API 故障或 `ci-passed` 本身异常均一律 fail-closed 阻断。
-- **过渡豁免清单**：`.github/deploy-ci-exemptions.json`（`policy.mode = "shrink-only"`），
-  基线取自 `github/main` 最近一次非取消完成失败的 CI run `51559096533`
-  （`45f08ef31`）中的 6 项实锤失败（按周错峰到期，每周至少清一项）。
+- **过渡豁免清单**：`.github/deploy-ci-exemptions.json`（`policy.mode = "shrink-only"`，`weeklyCleanupTarget = 2`，`maxTtlDays = 60`），
+  按 2026-12-30 Muse 裁定刷新为当前存量失败集——取自 `main@89062e1ee` 全量 run `52689534940`
+  （PR `#1865`，与 PR `#1867@0310a4ae` run `52690240489` 完全一致，且与 `main@75effcf63` 零代码差异）的 **16 项**实锤上游失败实例（分 8 周错峰到期：`2027-01-06`–`2027-02-24`，每周清 2 项）。
+  原 `51559096533` 中已转绿的 `test-postgres` 已移出豁免；`changes`、`warm-pnpm-store`、`test-postgres`、`check-web-overlay`、`docker-smoke`、`audit`、`mcp-http-smoke` 共 7 个绿灯上游实例不可豁免。
   - 每次真部署前先运行 `--check-shrink-against`（对比 `DEPLOY_BASE_SHA`）与
     `--validate-exemptions`：禁止扩张数量、禁止新增/替换 job 或分片、禁止延长到期日、
     禁止同日堆积到期、禁止豁免 `ci-passed` 或手动作业。

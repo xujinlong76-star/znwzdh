@@ -10,6 +10,7 @@ import {
   calculateFreshnessScore,
   DEFAULT_HARVEST_PLATFORMS,
   VIDEO_PLATFORM_REGISTRY,
+  pubdateSecondsToIso,
 } from '../src/lib/video-harvester'
 import { formatDuration } from '../src/lib/video-format'
 
@@ -133,4 +134,17 @@ describe('video-harvester 核心工具函数单测', () => {
 // （mock-hygiene 守卫：apps/web/test/mock-hygiene.test.ts）
 afterAll(() => {
   vi.resetModules()
+})
+
+describe('pubdateSecondsToIso 外部发布时间防护', () => {
+  it('正常 Unix 秒转 ISO，数字字符串兼容', () => {
+    expect(pubdateSecondsToIso(1700000000)).toBe('2023-11-14T22:13:20.000Z')
+    expect(pubdateSecondsToIso('1700000000')).toBe('2023-11-14T22:13:20.000Z')
+  })
+
+  it('脏数据返回 undefined 不抛错（防一条坏数据中断整批采集）', () => {
+    for (const bad of [undefined, null, 0, -1, NaN, Infinity, 'abc', '', {}, [], 1e15]) {
+      expect(pubdateSecondsToIso(bad)).toBeUndefined()
+    }
+  })
 })

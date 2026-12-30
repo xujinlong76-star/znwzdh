@@ -107,6 +107,40 @@ describe("「有测试在跑」的保护", () => {
   });
 });
 
+describe("--min-age-min 脏值：fail-closed，一个都不删", () => {
+  // NaN 会让新鲜度比较恒 false，两层保护一并失效；负数/空值静默钳 0 同样无声关保护
+  it.each(["abc", "NaN", "30abc", "Infinity", "-Infinity", "-5", "", "1e999"])(
+    "非法值 %s 时 --apply 退出 1 且目录全在",
+    (v) => {
+      makeDir("navhub-old", 120);
+      makeDir("navhub-fresh", 1);
+      const { code, out } = run(["--root", root, "--apply", "--min-age-min", v]);
+      expect(code).toBe(1);
+      expect(out).toContain("--min-age-min");
+      expect(list()).toEqual(["navhub-fresh", "navhub-old"]);
+    },
+  );
+
+  it("显式 0 是文档化自检模式：可删新鲜目录", () => {
+    makeDir("navhub-fresh", 1);
+    const { code, out } = run(["--root", root, "--apply", "--min-age-min", "0"]);
+    expect(code).toBe(0);
+    expect(out).toContain("删除 1 个");
+    expect(list()).toEqual([]);
+  });
+
+  it("大阈值生效：200 分钟内目录触发拒绝，--force 也不删它", () => {
+    makeDir("navhub-mid", 120);
+    const refused = run(["--root", root, "--apply", "--min-age-min", "200"]);
+    expect(refused.code).toBe(1);
+    expect(list()).toEqual(["navhub-mid"]);
+    const forced = run(["--root", root, "--apply", "--force", "--min-age-min", "200"]);
+    expect(forced.code).toBe(0);
+    expect(forced.out).toContain("删除 0 个");
+    expect(list()).toEqual(["navhub-mid"]);
+  });
+});
+
 describe("符号链接：整目录跳过（宁可少清，不做赌博）", () => {
   it("目录里含链接时既不删、也不跟随", (ctx) => {
     const outer = makeDir("navhub-with-link", 120);

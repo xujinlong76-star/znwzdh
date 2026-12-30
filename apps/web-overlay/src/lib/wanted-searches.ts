@@ -91,7 +91,9 @@ export async function saveWantedSearch(
     const existing = items.find((i) => i.query === q)
     if (existing) return { mode: 'local', item: existing, duplicate: true }
     const item: LocalWantedItem = { query: q, correctedQuery: correctedQuery ?? null, createdAt: Date.now() }
-    writeLocal([item, ...items])
+    // 写入失败（配额满/隐私模式）必须抛错：忽略 false 会向用户假报「已存为待找」，
+    // 实际什么都没存下；两个调用方都已有 catch 显示「这次没能存下来」。
+    if (!writeLocal([item, ...items])) throw new Error('本地待找写入失败')
     return { mode: 'local', item, duplicate: false }
   }
 }

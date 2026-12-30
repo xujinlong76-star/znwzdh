@@ -105,6 +105,11 @@ describe("待找客户端库 lib/wanted-searches.ts", () => {
     expect(src).toContain("saveWanted(q, correctedQuery ?? null)");
     expect(src).toContain("status !== 401");
   });
+
+  it("匿名本地写入失败抛错，不假报已存（writeLocal false 不得忽略）", () => {
+    expect(src).toContain("if (!writeLocal([item, ...items])) throw new Error('本地待找写入失败')");
+    expect(src).not.toContain("\n    writeLocal([item, ...items])\n");
+  });
 });
 
 describe("我的待找列表页", () => {

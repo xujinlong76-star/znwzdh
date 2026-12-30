@@ -114,12 +114,32 @@ export function parsePushResponse(status, text) {
   } catch {
     return { ok: false, status, error: `响应非 JSON（HTTP ${status}）`, raw: String(text).slice(0, 300) };
   }
-  if (body && typeof body === "object" && "success" in body) {
+  if (body && typeof body === "object" && !Array.isArray(body) && "success" in body) {
+    // 严格校验（fail-closed）：非 2xx 即使带 success 字段也不算成功；
+    // success/remain 必须是 >=0 整数，not_* 出现时必须是字符串数组。
+    // 脏值一律 ok=false——旧口径把脏 success 归一为 0 仍报 ok，CLI 退出码 0
+    // 假成功，且 remain 负数不触发停推、继续烧当日配额。
+    const invalid = (field) => ({
+      ok: false,
+      status,
+      error: `响应字段非法：${field}（HTTP ${status}）`,
+      raw: String(text).slice(0, 300),
+    });
+    if (!Number.isInteger(status) || status < 200 || status >= 300) return invalid("status");
+    if (!Number.isInteger(body.success) || body.success < 0) return invalid("success");
+    if ("remain" in body && body.remain !== null && (!Number.isInteger(body.remain) || body.remain < 0)) {
+      return invalid("remain");
+    }
+    for (const field of ["not_same_site", "not_valid"]) {
+      if (field in body && (!Array.isArray(body[field]) || body[field].some((v) => typeof v !== "string"))) {
+        return invalid(field);
+      }
+    }
     return {
       ok: true,
       status,
-      success: Number(body.success) || 0,
-      remain: typeof body.remain === "number" ? body.remain : null,
+      success: body.success,
+      remain: Number.isInteger(body.remain) ? body.remain : null,
       notSameSite: Array.isArray(body.not_same_site) ? body.not_same_site : [],
       notValid: Array.isArray(body.not_valid) ? body.not_valid : [],
     };
@@ -146,7 +166,7 @@ export function summarizeBatches(results) {
     totalSuccess,
     remain,
     failed,
-    shouldStop: failed || remain === 0,
-    stopReason: failed ? "批次失败" : remain === 0 ? "当日配额 remain=0" : null,
+    shouldStop: failed || (remain !== null && remain <= 0),
+    stopReason: failed ? "批次失败" : remain !== null && remain <= 0 ? "当日配额 remain=0" : null,
   };
 }

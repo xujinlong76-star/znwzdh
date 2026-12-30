@@ -599,7 +599,7 @@ const SITE_DEDUPE_DEFAULT_DOCS = new Set([
  * 归一化口径：
  *   - 仅 http/https；非 http(s)、带凭证（username/password）、无法解析 → ""（不参与去重）；
  *   - 主机小写，剥一层 `www.`（其它子域不剥：docs/m 子域是不同站）；
- *   - 默认端口（80/443）剥离，非默认端口保留；
+ *   - 与 scheme 对应的默认端口（http:80 / https:443）剥离，交叉端口（https:80 / http:443）等非默认端口保留；
  *   - 路径折叠重复斜杠、去尾斜杠、剥末段默认文档；路径大小写保留（服务器可能敏感）；
  *   - 查询串剥跟踪参数（与 canonicalizeUrl 同表 + utm_* 前缀），剩余按名排序；
  *   - 锚点不计。
@@ -619,7 +619,15 @@ export function siteDedupeKey(rawUrl: string): string {
     if (host.startsWith("www.")) host = host.slice(4);
     if (!host) return "";
     let port = parsed.port;
-    if (port === "80" || port === "443") port = "";
+    // 仅剥与 scheme 对应的默认端口：URL 解析器本已剥同 scheme 默认端口，
+    // 残留的 80/443 必为交叉非默认端口（https:80 / http:443），是不同站点，
+    // 无条件剥离会与裸域同键误判重复。
+    if (
+      (parsed.protocol === "http:" && port === "80") ||
+      (parsed.protocol === "https:" && port === "443")
+    ) {
+      port = "";
+    }
     const segments = parsed.pathname.split("/").filter(Boolean);
     if (segments.length > 0 && SITE_DEDUPE_DEFAULT_DOCS.has(segments[segments.length - 1]!.toLowerCase())) {
       segments.pop();

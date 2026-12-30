@@ -120,29 +120,46 @@ export function tryParseTimestamp(input: string): SpeculativeIntentResult | null
   };
 }
 
+/** 单段 cron 字段结构校验：逗号列表，每项为 * / n / a-b，可带 /step（step>=1 且不超过段宽，a<=b，数值在段范围内） */
+function isValidCronField(field: string, lo: number, hi: number): boolean {
+  return field.split(',').every((item) => {
+    const m = /^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/.exec(item);
+    if (!m) return false;
+    if (m[2] !== undefined) {
+      const step = Number(m[2]);
+      if (step < 1 || step > hi - lo + 1) return false;
+    }
+    if (m[1] === '*') return true;
+    const nums = m[1]!.split('-').map(Number);
+    const a = nums[0]!;
+    const b = nums[1];
+    if (a < lo || a > hi) return false;
+    if (b !== undefined && (b < lo || b > hi || b < a)) return false;
+    return true;
+  });
+}
+
+const CRON_RANGES: Array<[number, number]> = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+
 /**
- * Cron 表达式解析与自然语言解释
+ * Cron 表达式解析与自然语言解释（仅标准 5 段；6 段含秒/年位语义不一，返回 null 回落普通搜索，不静默丢弃）
  */
 export function tryParseCron(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
-  // 显式前缀或严格 5/6 段才判 cron，避免普通短串误触发
+  // 显式前缀或严格 5 段才判 cron，避免普通短串误触发
   const explicit = trimmed.startsWith('cron:');
   const body = explicit ? trimmed.slice(5).trim() : trimmed;
   const parts = body.split(/\s+/);
-  if (parts.length !== 5 && parts.length !== 6) return null;
+  if (parts.length !== 5) return null;
 
-  // 基础 Cron 字符集校验（支持 @daily/MON 等前置校验：含字母时要求显式前缀）
+  // 基础 Cron 字符集校验（不支持 @daily/MON 等字母形态，含字母一律返回 null）
   if (/[A-Za-z@]/.test(body) && !explicit) return null;
   const validChars = /^[0-9\*\/\,\-]+$/;
   if (!parts.every(p => validChars.test(p))) return null;
-  // 范围粗检：分0-59 时0-23 日1-31 月1-12 周0-7
-  const ranges: Array<[number, number]> = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+  // 段结构校验：分0-59 时0-23 日1-31 月1-12 周0-7（步长0/倒置区间/空列表项均非法）
   for (let i = 0; i < 5; i++) {
-    const seg = parts[i] ?? "*";
-    if (seg === "*") continue;
-    const nums = seg.match(/\d+/g)?.map(Number) ?? [];
-    const [lo, hi] = ranges[i]!;
-    if (nums.some((n) => n < lo || n > hi)) return null;
+    const [lo, hi] = CRON_RANGES[i]!;
+    if (!isValidCronField(parts[i] ?? '', lo, hi)) return null;
   }
 
   const [min, hour, dom, mon, dow] = parts;

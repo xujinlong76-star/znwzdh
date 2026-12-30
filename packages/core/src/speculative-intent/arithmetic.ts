@@ -14,6 +14,9 @@ const WHITESPACE = /\s/;
  * @returns 计算结果；非法字符、除零/溢出等非有限结果返回 null
  */
 export function evaluateArithmeticExpression(input: string): number | null {
+  // 长度上限与 overlay tryParseMath 口径对齐（256）：递归下降无深度守卫，
+  // 超长深嵌套（括号/一元号/指数链）会爆栈抛 RangeError，违反返回 null 契约。
+  if (input.length > 256) return null;
   const s = input;
   let i = 0;
 

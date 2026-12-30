@@ -12,6 +12,7 @@ import {
   tryParseCurl,
   tryParseJwt,
 } from "../src/speculative-intent/network.ts";
+import { tryParseCron } from "../src/speculative-intent/time.ts";
 
 function b64url(obj: unknown): string {
   return Buffer.from(JSON.stringify(obj)).toString("base64url");
@@ -197,5 +198,38 @@ describe("tryParseJwt", () => {
     expect(tryParseJwt("eyJx.y")).toBeNull();
     expect(tryParseJwt("eyJ.invalid!base64.x")).toBeNull();
     expect(tryParseJwt("")).toBeNull();
+  });
+});
+
+describe("evaluateArithmeticExpression 长度守卫", () => {
+  it("超长深嵌套返回 null 不抛 RangeError（契约：非法输入返回 null）", async () => {
+    const { evaluateArithmeticExpression } = await import(
+      "../src/speculative-intent/arithmetic.ts"
+    );
+    expect(evaluateArithmeticExpression("(".repeat(5000) + "1" + ")".repeat(5000))).toBeNull();
+    expect(evaluateArithmeticExpression("-".repeat(20000) + "1")).toBeNull();
+    expect(evaluateArithmeticExpression("1" + "^1".repeat(20000))).toBeNull();
+    expect(evaluateArithmeticExpression("2^10*8")).toBe(8192);
+    expect(evaluateArithmeticExpression("1/0")).toBeNull();
+  });
+});
+
+describe("tryParseCron 段结构校验", () => {
+  it("非法表达式返回 null，不给出自信错误释义", () => {
+    expect(tryParseCron("99 99 * * *")).toBeNull();
+    expect(tryParseCron("0 0 * * 9")).toBeNull();
+    expect(tryParseCron("*/0 * * * *")).toBeNull();
+    expect(tryParseCron("50-10 * * * *")).toBeNull();
+    expect(tryParseCron("1,,2 * * * *")).toBeNull();
+    expect(tryParseCron("30 9 * * * 2027")).toBeNull();
+    expect(tryParseCron("cron: 0 0 * * MON")).toBeNull();
+  });
+
+  it("合法表达式正常释义", () => {
+    expect(tryParseCron("0 0 * * *")?.subtitle).toContain("午夜");
+    expect(tryParseCron("30 9 * * *")?.subtitle).toContain("09:30");
+    expect(tryParseCron("*/5 * * * *")?.subtitle).toContain("每隔 5 分钟");
+    expect(tryParseCron("30 9 * * 1-5")).not.toBeNull();
+    expect(tryParseCron("0,30 9-18/2 * * *")).not.toBeNull();
   });
 });

@@ -1033,17 +1033,43 @@ function tryDetectIp(input: string): SpeculativeIntentResult | null {
   return null;
 }
 
+/** 单段 cron 字段结构校验：逗号列表，每项为 * / n / a-b，可带 /step（step>=1 且不超过段宽，a<=b，数值在段范围内） */
+function isValidCronField(field: string, lo: number, hi: number): boolean {
+  return field.split(',').every((item) => {
+    const m = /^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/.exec(item);
+    if (!m) return false;
+    if (m[2] !== undefined) {
+      const step = Number(m[2]);
+      if (step < 1 || step > hi - lo + 1) return false;
+    }
+    if (m[1] === '*') return true;
+    const nums = m[1]!.split('-').map(Number);
+    const a = nums[0]!;
+    const b = nums[1];
+    if (a < lo || a > hi) return false;
+    if (b !== undefined && (b < lo || b > hi || b < a)) return false;
+    return true;
+  });
+}
+
+const CRON_RANGES: Array<[number, number]> = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+
 /**
- * Cron 表达式解析与自然语言解释
+ * Cron 表达式解析与自然语言解释（仅标准 5 段；6 段含秒/年位语义不一，返回 null 回落普通搜索，不静默丢弃）
  */
 function tryParseCron(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
   const parts = trimmed.split(/\s+/);
-  if (parts.length !== 5 && parts.length !== 6) return null;
+  if (parts.length !== 5) return null;
 
   // 基础 Cron 字符集校验
   const validChars = /^[0-9\*\/\,\-]+$/;
   if (!parts.every(p => validChars.test(p))) return null;
+  // 段结构校验：分0-59 时0-23 日1-31 月1-12 周0-7（越界/步长0/倒置区间/空列表项均非法）
+  for (let i = 0; i < 5; i++) {
+    const [lo, hi] = CRON_RANGES[i]!;
+    if (!isValidCronField(parts[i] ?? '', lo, hi)) return null;
+  }
 
   const [min, hour, dom, mon, dow] = parts;
   let explanation = '定时执行任务: ';

@@ -1,0 +1,2 @@
+nginx: the configuration file /home/runner/work/_temp/nginx-microcache-test/nginx.conf syntax is ok
+nginx: configuration file /home/runner/work/_temp/nginx-microcache-test/nginx.conf test is successful

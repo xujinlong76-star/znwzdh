@@ -42,6 +42,7 @@ import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
 import { BAIDU_AUTO_PUSH_SCRIPT } from '@/lib/baidu-auto-push'
+import { DEV_SW_CACHE_CLEANUP_SCRIPT } from '@/lib/dev-sw-cleanup-script'
 import { cspNonceEnabled } from '@/lib/csp-policy'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
 import {
@@ -221,22 +222,7 @@ async function CspNonceScripts({ gaId }: { gaId: string | null }) {
         nonce={nonce}
         strategy="afterInteractive"
         dangerouslySetInnerHTML={{
-          __html: `
-              (function() {
-                if (typeof window === 'undefined') return;
-                if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
-                if ('serviceWorker' in navigator) {
-                  navigator.serviceWorker.getRegistrations().then(function(regs) {
-                    for (var i = 0; i < regs.length; i++) regs[i].unregister();
-                  }).catch(function() {});
-                }
-                if ('caches' in window) {
-                  caches.keys().then(function(keys) {
-                    for (var j = 0; j < keys.length; j++) caches.delete(keys[j]);
-                  }).catch(function() {});
-                }
-              })();
-            `,
+          __html: DEV_SW_CACHE_CLEANUP_SCRIPT,
         }}
       />
       {/* 百度自动推送（普通收录 JS 推送，不占 API 配额）：push.js 外发完整

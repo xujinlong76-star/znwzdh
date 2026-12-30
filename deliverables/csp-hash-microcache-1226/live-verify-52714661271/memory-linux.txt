@@ -1,0 +1,41 @@
+=== Linux RSS snapshot (api / web / nginx) ===
+--- api (pid=3444) ---
+VmSize:	19345968 kB
+VmHWM:	  445360 kB
+VmRSS:	  282220 kB
+VmSwap:	       0 kB
+--- web-a (pid=3469) ---
+VmSize:	10257432 kB
+VmHWM:	  256732 kB
+VmRSS:	  209388 kB
+VmSwap:	       0 kB
+--- web-c (pid=3487) ---
+VmSize:	10276380 kB
+VmHWM:	  212712 kB
+VmRSS:	  212712 kB
+VmSwap:	       0 kB
+--- web-ro (pid=3505) ---
+VmSize:	10283732 kB
+VmHWM:	  223884 kB
+VmRSS:	  223884 kB
+VmSwap:	       0 kB
+--- nginx (pid=3553) ---
+VmSize:	   35508 kB
+VmHWM:	    2588 kB
+VmRSS:	    2588 kB
+VmSwap:	       0 kB
+--- nginx (pid=3554) ---
+VmSize:	   35508 kB
+VmHWM:	    3476 kB
+VmRSS:	    3476 kB
+VmSwap:	       0 kB
+--- nginx (pid=3555) ---
+VmSize:	   35680 kB
+VmHWM:	    3176 kB
+VmRSS:	    3176 kB
+VmSwap:	       0 kB
+--- nginx (pid=3556) ---
+VmSize:	   35680 kB
+VmHWM:	    2856 kB
+VmRSS:	    2856 kB
+VmSwap:	       0 kB

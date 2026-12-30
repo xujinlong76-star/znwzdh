@@ -1,0 +1,509 @@
+# CSP 微缓存真栈四旅程补证（合并前即可真跑：支持分支 push、受限路径 pull_request 与手动 workflow_dispatch）。
+#
+# 背景：Windows 宿主 127.0.0.1 / ::1 监听建连 ETIMEDOUT，无 WSL 发行版/Docker/gh，
+# 无法在本地完成真栈 HTTP 四旅程、真实 HTML 载荷与 1920/390 生产构建首页截图。
+# 本工作流在 ubuntu-latest 真回环 Linux runner 上跑完整 API + next build/start：
+#   Phase A（健康中枢）：匿名 MISS→HIT + query 合并 + HEAD 空体 + Cookie/Auth/敏感 query 旁路 +
+#                        伪造头剥离 + 真实 payload(identity/gzip/br 本地重压缩口径 / cspBytes) +
+#                        1920/390 截图（断言 x-home-cache 为 HIT/MISS 且 CSP 为 hash 档）；
+#   Phase B（健康中枢 + 超 8192B report-uri 触发 unavailable）：熔断 circuit=open + 短路 BYPASS-circuit-open 零双渲染；
+#   Phase C（中枢不可达 + 清 .next/cache）：降级页绝不入缓存（连续两次 BYPASS-degraded-* / low-volume 等）。
+# 全部日志、JSON 报告、内联脚本未命中前缀与截图经 upload-artifact 保留（if: always()）。
+name: csp-microcache-live-verify
+
+on:
+  push:
+    branches:
+      - 'feat/csp-hash-microcache-*'
+  pull_request:
+    branches: [main, master]
+    paths:
+      # 1) CSP hash 与应用层首页微缓存核心
+      - 'apps/web-overlay/src/proxy.ts'
+      - 'apps/web-overlay/src/lib/home-micro-cache.ts'
+      - 'apps/web-overlay/src/lib/home-micro-cache-classify.ts'
+      - 'apps/web-overlay/src/lib/csp-*.ts'
+      - 'apps/web-overlay/src/lib/degrade.ts'
+      - 'apps/web-overlay/src/lib/dev-sw-cleanup-script.ts'
+      - 'apps/web-overlay/src/components/navigation-content.tsx'
+      - 'apps/web-overlay/src/app/api/hub/**'
+      - 'apps/web-overlay/src/lib/github.ts'
+      # 2) Nginx 互斥微缓存配置与安全头去重守卫
+      - 'deploy/nginx/**'
+      - 'scripts/nginx-home-microcache-config.test.mjs'
+      # 3) #1691 2GiB 内存预算与 compose 上限
+      - 'docker/docker-compose.yml'
+      - 'scripts/prod-memory-budget.test.mjs'
+      # 4) 真栈探针、守卫与本验证工作流
+      - 'scripts/probe-home-microcache.*'
+      - 'scripts/check-csp-*.mjs'
+      - '.github/workflows/csp-microcache-live-verify.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: csp-microcache-live-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+
+jobs:
+  live-verify:
+    name: CSP 微缓存真栈四旅程与截图补证
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Rebuild apps/web mirror & fixtures
+        run: |
+          node scripts/vendor-web.mjs
+          node scripts/ensure-cat-media.mjs
+
+      - name: Install Playwright Chromium & system deps
+        run: |
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }
+
+      - name: Generate ephemeral AUTH_SECRET
+        run: node -e "console.log('AUTH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
+
+      - name: Build web application (production)
+        run: pnpm --filter navsphere build
+        env:
+          NODE_ENV: production
+          NAVHUB_E2E_PROD: '1'
+          NAVHUB_SITE_URL: http://127.0.0.1:3000
+
+      - name: Run 4-journey live-stack probes and capture 1920/390 screenshots
+        run: |
+          set -uo pipefail
+          EVIDENCE_DIR="$RUNNER_TEMP/csp-evidence"
+          mkdir -p "$EVIDENCE_DIR/screenshots"
+          # DB 放在 artifact 目录之外，避免上传 ~20MB SQLite 临时库
+          DB_PATH="$RUNNER_TEMP/navhub-csp.db"
+          # CI pnpm seed 导入 1,649 站（健康首页 ~446KB），低于生产默认 550KB（6,760 站）；
+          # 仅在 CI 校验脚本通过 env 下调至 300KB，生产默认常量仍守 550KB。
+          CI_HOME_MIN_BYTES=300000
+          API_PID=""
+          WEB_PID=""
+          WEB_C_PID=""
+          WEB_RO_PID=""
+          NGINX_WORK=""
+          stop_pid() {
+            local pid="$1"
+            if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+              kill "$pid" 2>/dev/null || true
+              for _ in $(seq 1 20); do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 0.25
+              done
+              kill -9 "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
+            fi
+          }
+          cleanup() {
+            if [ -n "$NGINX_WORK" ] && [ -f "$NGINX_WORK/nginx.pid" ]; then
+              nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" -s quit 2>/dev/null || true
+            fi
+            stop_pid "$WEB_RO_PID"
+            stop_pid "$WEB_C_PID"
+            stop_pid "$WEB_PID"
+            stop_pid "$API_PID"
+          }
+          trap cleanup EXIT
+
+          wait_http() {
+            local url="$1"
+            local label="$2"
+            local pid="${3:-}"
+            local log="${4:-}"
+            for _ in $(seq 1 120); do
+              if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+                echo "[exited] $label pid=$pid died before ready"
+                [ -n "$log" ] && [ -f "$log" ] && tail -n 30 "$log" || true
+                return 1
+              fi
+              local code
+              code="$(curl -sS -o /dev/null -m 3 -w '%{http_code}' "$url" 2>/dev/null || echo 000)"
+              if [[ "$code" =~ ^[1-4][0-9]{2}$ ]]; then
+                echo "[ready] $label ($url) http=$code"
+                return 0
+              fi
+              sleep 0.5
+            done
+            echo "[timeout] $label ($url)"
+            [ -n "$log" ] && [ -f "$log" ] && tail -n 30 "$log" || true
+            return 1
+          }
+
+          # 1) 种子库（必须在仓库根 CWD 运行）
+          if ! NAVHUB_SQLITE_PATH="$DB_PATH" pnpm seed > "$EVIDENCE_DIR/seed.log" 2>&1; then
+            echo "SEED_FAILED"
+            tail -n 40 "$EVIDENCE_DIR/seed.log"
+            exit 1
+          fi
+          echo "SEED_EXIT=0"
+
+          # 2) Phase A（独立端口 3000）：健康中枢 + 匿名 MISS→HIT + Cookie/Auth/敏感 query 旁路 + 真实载荷 + 1920/390 截图
+          (
+            cd apps/api
+            PORT=8787 NAVHUB_SQLITE_PATH="$DB_PATH" NAVHUB_EMBEDDING_CACHE="$RUNNER_TEMP/models" \
+              exec node src/main.ts
+          ) > "$EVIDENCE_DIR/api-phase-a.log" 2>&1 &
+          API_PID=$!
+          wait_http "http://127.0.0.1:8787/api/health" "api" "$API_PID" "$EVIDENCE_DIR/api-phase-a.log" || exit 1
+
+          (
+            cd apps/web
+            PORT=3000 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+              NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+              NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+              exec node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1
+          ) > "$EVIDENCE_DIR/web-phase-a.log" 2>&1 &
+          WEB_PID=$!
+          wait_http "http://127.0.0.1:3000/robots.txt" "web-phase-a" "$WEB_PID" "$EVIDENCE_DIR/web-phase-a.log" || exit 1
+
+          set +e
+          node scripts/probe-home-microcache.mjs \
+            --base-url http://127.0.0.1:3000 \
+            --dump-headers \
+            --payload-hits 10 \
+            --screenshot-dir "$EVIDENCE_DIR/screenshots" \
+            --json > "$EVIDENCE_DIR/phase-a-healthy-and-bypass.json" 2> "$EVIDENCE_DIR/phase-a-stderr.log"
+          PHASE_A_EXIT=$?
+          echo "PHASE_A_EXIT=$PHASE_A_EXIT"
+
+          # 3) Phase B（独立端口 3001，保持健康中枢在线）：注入超 8192B report-uri，强断言真实 csp-too-large unavailable 熔断
+          stop_pid "$WEB_PID"; WEB_PID=""
+          LONG_REPORT_URI="$(node -e "process.stdout.write('https://csp.example.invalid/' + 'r'.repeat(8500))")"
+          (
+            cd apps/web
+            PORT=3001 NODE_OPTIONS="--max-http-header-size=32768" \
+              NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3001" \
+              NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+              NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+              NAVHUB_CSP_REPORT_URI="$LONG_REPORT_URI" \
+              exec node node_modules/next/dist/bin/next start -p 3001 -H 127.0.0.1
+          ) > "$EVIDENCE_DIR/web-phase-b-unavailable.log" 2>&1 &
+          WEB_PID=$!
+          if wait_http "http://127.0.0.1:3001/robots.txt" "web-phase-b-unavailable" "$WEB_PID" "$EVIDENCE_DIR/web-phase-b-unavailable.log"; then
+            NODE_OPTIONS="--max-http-header-size=32768" \
+              node scripts/probe-home-microcache.mjs \
+                --base-url http://127.0.0.1:3001 \
+                --expect-unavailable \
+                --expect-circuit-reason csp-too-large \
+                --dump-headers \
+                --json > "$EVIDENCE_DIR/phase-b-unavailable.json" 2> "$EVIDENCE_DIR/phase-b-unavailable-stderr.log"
+            PHASE_B_EXIT=$?
+          else
+            PHASE_B_EXIT=1
+          fi
+          echo "PHASE_B_UNAVAILABLE_EXIT=$PHASE_B_EXIT"
+
+          # 4) Phase C（独立端口 3002）：停止自有 web/api，清 .next/cache，改指向不可达中枢端口验证降级页不入缓存
+          stop_pid "$WEB_PID"; WEB_PID=""
+          stop_pid "$API_PID"; API_PID=""
+          rm -rf apps/web/.next/cache
+          (
+            cd apps/web
+            PORT=3002 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3002" \
+              NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:1" \
+              NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+              exec node node_modules/next/dist/bin/next start -p 3002 -H 127.0.0.1
+          ) > "$EVIDENCE_DIR/web-phase-c-degraded.log" 2>&1 &
+          WEB_PID=$!
+          if wait_http "http://127.0.0.1:3002/robots.txt" "web-phase-c-degraded" "$WEB_PID" "$EVIDENCE_DIR/web-phase-c-degraded.log"; then
+            node scripts/probe-home-microcache.mjs \
+              --base-url http://127.0.0.1:3002 \
+              --expect-degraded \
+              --dump-headers \
+              --json > "$EVIDENCE_DIR/phase-c-degraded.json" 2> "$EVIDENCE_DIR/phase-c-degraded-stderr.log"
+            PHASE_C_EXIT=$?
+          else
+            PHASE_C_EXIT=1
+          fi
+          echo "PHASE_C_DEGRADED_EXIT=$PHASE_C_EXIT"
+          set -e
+
+          # 5) 仓库 Nginx 模板真机验证（nginx -t + 经 Nginx 实测 curl 响应头：MISS→HIT/coalesced/Cookie BYPASS/15s 过期 stale/降级双 MISS 绝不 HIT）
+          NGINX_EXIT=0
+          if ! command -v nginx >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq nginx > "$EVIDENCE_DIR/nginx-install.log" 2>&1 || true
+          fi
+          if ! command -v nginx >/dev/null 2>&1; then
+            echo "NGINX_UNAVAILABLE" | tee "$EVIDENCE_DIR/nginx-config-test.txt"
+            NGINX_EXIT=1
+          else
+            NGINX_WORK="$RUNNER_TEMP/nginx-microcache-test"
+            rm -rf "$NGINX_WORK"
+            mkdir -p "$NGINX_WORK/cache" "$NGINX_WORK/body" "$NGINX_WORK/proxy" "$NGINX_WORK/fastcgi" "$NGINX_WORK/uwsgi" "$NGINX_WORK/scgi"
+            sed "s|/www/server/nginx/proxy_cache/navhub|$NGINX_WORK/cache|g" deploy/nginx/58q8-home-microcache-http.conf > "$NGINX_WORK/http-default.conf"
+            # Mode B（边缘兜底验证副本）：仅翻转互斥开关 default 0 -> 1；Mode A（默认仓库配置）仍保持 default 0
+            sed '/map \$host \$navhub_edge_microcache_enabled/,/}/ s/default 0;/default 1;/' "$NGINX_WORK/http-default.conf" > "$NGINX_WORK/http-fallback.conf"
+            cp "$NGINX_WORK/http-default.conf" "$NGINX_WORK/http-snippet.conf"
+            cp deploy/nginx/58q8-home-microcache-location.conf "$NGINX_WORK/loc-a.conf"
+            sed "s|127.0.0.1:3000|127.0.0.1:3002|g" deploy/nginx/58q8-home-microcache-location.conf > "$NGINX_WORK/loc-c.conf"
+            sed "s|127.0.0.1:3000|127.0.0.1:3003|g" deploy/nginx/58q8-home-microcache-location.conf > "$NGINX_WORK/loc-ro.conf"
+            cat > "$NGINX_WORK/nginx.conf" <<NGINXEOF
+          worker_processes 1;
+          pid $NGINX_WORK/nginx.pid;
+          error_log $NGINX_WORK/error.log warn;
+          events { worker_connections 128; }
+          http {
+            access_log $NGINX_WORK/access.log;
+            client_body_temp_path $NGINX_WORK/body;
+            proxy_temp_path $NGINX_WORK/proxy;
+            fastcgi_temp_path $NGINX_WORK/fastcgi;
+            uwsgi_temp_path $NGINX_WORK/uwsgi;
+            scgi_temp_path $NGINX_WORK/scgi;
+            include $NGINX_WORK/http-snippet.conf;
+            server {
+              listen 127.0.0.1:3080;
+              server_name 127.0.0.1;
+              include $NGINX_WORK/loc-a.conf;
+            }
+            server {
+              listen 127.0.0.1:3082;
+              server_name 127.0.0.1;
+              include $NGINX_WORK/loc-c.conf;
+            }
+            server {
+              listen 127.0.0.1:3083;
+              server_name 127.0.0.1;
+              include $NGINX_WORK/loc-ro.conf;
+            }
+          }
+          NGINXEOF
+            nginx -t -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" > "$EVIDENCE_DIR/nginx-config-test.txt" 2>&1
+            NGINX_T_EXIT=$?
+            cat "$EVIDENCE_DIR/nginx-config-test.txt"
+            if [ "$NGINX_T_EXIT" -ne 0 ]; then
+              NGINX_EXIT=1
+            else
+              # Phase A 上游重新拉起供 Nginx 3080 + 直连 curl 采样（沿用已种子库）
+              stop_pid "$WEB_PID"; WEB_PID=""
+              (
+                cd apps/api
+                PORT=8787 NAVHUB_SQLITE_PATH="$DB_PATH" NAVHUB_EMBEDDING_CACHE="$RUNNER_TEMP/models" \
+                  exec node src/main.ts
+              ) > "$EVIDENCE_DIR/api-nginx-a.log" 2>&1 &
+              API_PID=$!
+              wait_http "http://127.0.0.1:8787/api/health" "api-nginx-a" "$API_PID" "$EVIDENCE_DIR/api-nginx-a.log" || NGINX_EXIT=1
+              (
+                cd apps/web
+                PORT=3000 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3000" \
+                  NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+                  NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+                  exec node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1
+              ) > "$EVIDENCE_DIR/web-nginx-a.log" 2>&1 &
+              WEB_PID=$!
+              wait_http "http://127.0.0.1:3000/robots.txt" "web-nginx-a" "$WEB_PID" "$EVIDENCE_DIR/web-nginx-a.log" || NGINX_EXIT=1
+              (
+                cd apps/web
+                PORT=3002 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3002" \
+                  NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:1" \
+                  NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+                  exec node node_modules/next/dist/bin/next start -p 3002 -H 127.0.0.1
+              ) > "$EVIDENCE_DIR/web-nginx-c.log" 2>&1 &
+              WEB_C_PID=$!
+              wait_http "http://127.0.0.1:3002/robots.txt" "web-nginx-c" "$WEB_C_PID" "$EVIDENCE_DIR/web-nginx-c.log" || NGINX_EXIT=1
+              (
+                cd apps/web
+                PORT=3003 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3003" \
+                  NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+                  NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+                  NAVHUB_CSP_REPORT_ONLY=1 \
+                  exec node node_modules/next/dist/bin/next start -p 3003 -H 127.0.0.1
+              ) > "$EVIDENCE_DIR/web-nginx-ro.log" 2>&1 &
+              WEB_RO_PID=$!
+              wait_http "http://127.0.0.1:3003/robots.txt" "web-nginx-ro" "$WEB_RO_PID" "$EVIDENCE_DIR/web-nginx-ro.log" || NGINX_EXIT=1
+
+              # 先以 Mode B（边缘兜底副本 edge=1）直打未预热的 web-nginx-a 验证 MISS->HIT->coalesced->Cookie BYPASS->16s STALE->+1s HIT 与降级双 MISS
+              cp "$NGINX_WORK/http-fallback.conf" "$NGINX_WORK/http-snippet.conf"
+              nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" || NGINX_EXIT=1
+              sleep 0.5
+              CURL_LOG="$EVIDENCE_DIR/curl-headers-nginx.txt"
+              {
+                echo "=== [NGINX-B] GET / #1 (expect X-Edge-Cache: MISS, fresh upstream x-home-cache: MISS) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3080/"
+                echo "=== [NGINX-B] GET / #2 (expect X-Edge-Cache: HIT) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3080/"
+                echo "=== [NGINX-B] GET /?utm_source=nginx-coal&pricing=free (expect X-Edge-Cache: HIT coalesced) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3080/?utm_source=nginx-coal&pricing=free"
+                echo "=== [NGINX-B] GET / with Cookie (expect X-Edge-Cache: BYPASS + nonce CSP) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" -H "Cookie: better-auth.session_token=nginx-probe" "http://127.0.0.1:3080/"
+                sleep 16
+                echo "=== [NGINX-B] GET / after 16s TTL (expect STALE or EXPIRED background_update) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3080/"
+                sleep 1
+                echo "=== [NGINX-B] GET / post-refresh (expect X-Edge-Cache: HIT) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3080/"
+                echo "=== [NGINX-C] GET / degraded #1 (expect BYPASS-degraded-catalog + X-Edge-Cache: MISS) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3082/"
+                echo "=== [NGINX-C] GET / degraded #2 (expect BYPASS-degraded-catalog + X-Edge-Cache: MISS, NEVER HIT) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3082/"
+                echo "=== [DIRECT-RO] GET / #1 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: MISS) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3003/"
+                echo "=== [DIRECT-RO] GET / #2 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: HIT) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3003/"
+                echo "=== [NGINX-RO] GET / #1 (expect X-Edge-Cache: MISS fail-closed on report-only) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3083/"
+                echo "=== [NGINX-RO] GET / #2 (expect X-Edge-Cache: MISS, NEVER HIT on report-only) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3083/"
+              } > "$CURL_LOG" 2>&1
+              nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" -s quit 2>/dev/null || true
+              sleep 0.5
+              # 再切回 Mode A（仓库默认配置 edge=0，互斥只留应用层 15s 微缓存，杜绝 30s 叠加陈旧）
+              cp "$NGINX_WORK/http-default.conf" "$NGINX_WORK/http-snippet.conf"
+              nginx -t -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" >> "$EVIDENCE_DIR/nginx-config-test.txt" 2>&1 || NGINX_EXIT=1
+              nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" || NGINX_EXIT=1
+              sleep 0.5
+              {
+                echo "=== [NGINX-DEFAULT] GET / #1 (expect X-Edge-Cache: BYPASS, app layer only) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3080/"
+                echo "=== [NGINX-DEFAULT] GET / #2 (expect X-Edge-Cache: BYPASS, app HIT) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3080/"
+              } >> "$CURL_LOG" 2>&1
+              {
+                echo "=== Linux RSS snapshot (api / web / nginx) ==="
+                for pair in "api:$API_PID" "web-a:$WEB_PID" "web-c:$WEB_C_PID" "web-ro:$WEB_RO_PID"; do
+                  lbl="${pair%%:*}"; p="${pair#*:}"
+                  if [ -n "$p" ] && [ -r "/proc/$p/status" ]; then
+                    echo "--- $lbl (pid=$p) ---"
+                    grep -E '^(VmRSS|VmHWM|VmSize|VmSwap):' "/proc/$p/status" || true
+                  fi
+                done
+                if [ -f "$NGINX_WORK/nginx.pid" ]; then
+                  np="$(cat "$NGINX_WORK/nginx.pid" 2>/dev/null || true)"
+                  for p in $np $(pgrep -P "$np" 2>/dev/null || true); do
+                    if [ -r "/proc/$p/status" ]; then
+                      echo "--- nginx (pid=$p) ---"
+                      grep -E '^(VmRSS|VmHWM|VmSize|VmSwap):' "/proc/$p/status" || true
+                    fi
+                  done
+                fi
+              } > "$EVIDENCE_DIR/memory-linux.txt" 2>&1
+              nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" -s quit 2>/dev/null || true
+              stop_pid "$WEB_RO_PID"; WEB_RO_PID=""
+              stop_pid "$WEB_C_PID"; WEB_C_PID=""
+              stop_pid "$WEB_PID"; WEB_PID=""
+              stop_pid "$API_PID"; API_PID=""
+              if ! node - "$CURL_LOG" <<'NODESCRIPT'
+          const fs = require('fs');
+          const txt = fs.readFileSync(process.argv[2], 'utf8');
+          const sections = Object.fromEntries(txt.split(/^=== /m).slice(1).map(s => { const nl = s.indexOf(' ==='); return [s.slice(0, nl), s.slice(nl + 4)]; }));
+          const hdr = (sec, name) => { const m = new RegExp('^' + name + ':\\s*(.+)$', 'im').exec(sec || ''); return m ? m[1].trim() : ''; };
+          const hdrCount = (sec, name) => (sec || '').split(/\r?\n/).filter(l => new RegExp('^' + name + ':', 'i').test(l)).length;
+          const errs = [];
+          const DEDUP_HEADERS = [
+            'x-content-type-options',
+            'referrer-policy',
+            'strict-transport-security',
+            'content-security-policy',
+            'content-security-policy-report-only',
+            'x-frame-options',
+            'permissions-policy',
+            'cross-origin-opener-policy',
+            'cross-origin-resource-policy',
+            'x-permitted-cross-domain-policies',
+            'reporting-endpoints',
+          ];
+          for (const [label, sec] of Object.entries(sections)) {
+            if (!label.startsWith('[NGINX-')) continue;
+            for (const hName of DEDUP_HEADERS) {
+              const c = hdrCount(sec, hName);
+              if (c > 1) errs.push(`${label} duplicate header ${hName}: count=${c}`);
+            }
+            if (hdrCount(sec, 'x-content-type-options') !== 1) errs.push(`${label} x-content-type-options count=${hdrCount(sec, 'x-content-type-options')}`);
+            if (hdrCount(sec, 'referrer-policy') !== 1) errs.push(`${label} referrer-policy count=${hdrCount(sec, 'referrer-policy')}`);
+            if (hdrCount(sec, 'strict-transport-security') !== 0) errs.push(`${label} plain HTTP should omit HSTS, got count=${hdrCount(sec, 'strict-transport-security')}`);
+          }
+          const hB1 = sections['[NGINX-B] GET / #1 (expect X-Edge-Cache: MISS, fresh upstream x-home-cache: MISS)'] || '';
+          const hB2 = sections['[NGINX-B] GET / #2 (expect X-Edge-Cache: HIT)'] || '';
+          const hBC = sections['[NGINX-B] GET /?utm_source=nginx-coal&pricing=free (expect X-Edge-Cache: HIT coalesced)'] || '';
+          const hBB = sections['[NGINX-B] GET / with Cookie (expect X-Edge-Cache: BYPASS + nonce CSP)'] || '';
+          const hBS = sections['[NGINX-B] GET / after 16s TTL (expect STALE or EXPIRED background_update)'] || '';
+          const hBR = sections['[NGINX-B] GET / post-refresh (expect X-Edge-Cache: HIT)'] || '';
+          const hC1 = sections['[NGINX-C] GET / degraded #1 (expect BYPASS-degraded-catalog + X-Edge-Cache: MISS)'] || '';
+          const hC2 = sections['[NGINX-C] GET / degraded #2 (expect BYPASS-degraded-catalog + X-Edge-Cache: MISS, NEVER HIT)'] || '';
+          const hDR1 = sections['[DIRECT-RO] GET / #1 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: MISS)'] || '';
+          const hDR2 = sections['[DIRECT-RO] GET / #2 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: HIT)'] || '';
+          const hRO1 = sections['[NGINX-RO] GET / #1 (expect X-Edge-Cache: MISS fail-closed on report-only)'] || '';
+          const hRO2 = sections['[NGINX-RO] GET / #2 (expect X-Edge-Cache: MISS, NEVER HIT on report-only)'] || '';
+          const hDef1 = sections['[NGINX-DEFAULT] GET / #1 (expect X-Edge-Cache: BYPASS, app layer only)'] || '';
+          const hDef2 = sections['[NGINX-DEFAULT] GET / #2 (expect X-Edge-Cache: BYPASS, app HIT)'] || '';
+          if (hdr(hB1, 'x-edge-cache') !== 'MISS' || hdr(hB1, 'x-home-cache') !== 'MISS') errs.push('NGINX-B #1 edge=' + hdr(hB1, 'x-edge-cache') + ' home=' + hdr(hB1, 'x-home-cache'));
+          if (hdr(hB2, 'x-edge-cache') !== 'HIT') errs.push('NGINX-B #2 expected HIT got ' + hdr(hB2, 'x-edge-cache'));
+          if (hdr(hBC, 'x-edge-cache') !== 'HIT') errs.push('NGINX-B coalesced expected HIT got ' + hdr(hBC, 'x-edge-cache'));
+          if (!hdr(hB2, 'content-security-policy').includes("'sha256-") || /script-src[^;]*'(unsafe-inline|nonce-|strict-dynamic|unsafe-eval)/.test(hdr(hB2, 'content-security-policy'))) errs.push('NGINX-B #2 CSP not strict hash');
+          if (!hdr(hB2, 'cache-control').includes('private') || !hdr(hB2, 'cache-control').includes('no-store')) errs.push('NGINX-B #2 cache-control=' + hdr(hB2, 'cache-control'));
+          if (hdr(hBB, 'x-edge-cache') !== 'BYPASS') errs.push('NGINX-B Cookie expected BYPASS got ' + hdr(hBB, 'x-edge-cache'));
+          if (!hdr(hBB, 'content-security-policy').includes("'nonce-")) errs.push('NGINX-B Cookie expected nonce CSP');
+          if (!/^(STALE|EXPIRED)$/i.test(hdr(hBS, 'x-edge-cache'))) errs.push('NGINX-B 16s TTL expected STALE|EXPIRED got ' + hdr(hBS, 'x-edge-cache'));
+          if (hdr(hBR, 'x-edge-cache') !== 'HIT') errs.push('NGINX-B post-refresh expected HIT got ' + hdr(hBR, 'x-edge-cache'));
+          if (hdr(hC1, 'x-edge-cache') !== 'MISS' || !hdr(hC1, 'x-home-cache').startsWith('BYPASS-degraded')) errs.push('NGINX-C #1 edge=' + hdr(hC1, 'x-edge-cache') + ' home=' + hdr(hC1, 'x-home-cache'));
+          if (hdr(hC2, 'x-edge-cache') !== 'MISS' || !hdr(hC2, 'x-home-cache').startsWith('BYPASS-degraded')) errs.push('NGINX-C #2 edge=' + hdr(hC2, 'x-edge-cache') + ' home=' + hdr(hC2, 'x-home-cache'));
+          if (hdr(hDR1, 'x-home-cache') !== 'MISS' || hdr(hDR2, 'x-home-cache') !== 'HIT') errs.push('DIRECT-RO home=' + hdr(hDR1, 'x-home-cache') + '->' + hdr(hDR2, 'x-home-cache'));
+          if (hdr(hDR1, 'content-security-policy') || !hdr(hDR1, 'content-security-policy-report-only').includes("'sha256-") || /script-src[^;]*'(unsafe-inline|nonce-|strict-dynamic|unsafe-eval)/.test(hdr(hDR1, 'content-security-policy-report-only'))) errs.push('DIRECT-RO #1 CSP not strict hash report-only');
+          if (hdr(hDR2, 'content-security-policy') || !hdr(hDR2, 'content-security-policy-report-only').includes("'sha256-") || /script-src[^;]*'(unsafe-inline|nonce-|strict-dynamic|unsafe-eval)/.test(hdr(hDR2, 'content-security-policy-report-only'))) errs.push('DIRECT-RO #2 CSP not strict hash report-only');
+          if (hdr(hRO1, 'x-edge-cache') !== 'MISS' || hdr(hRO2, 'x-edge-cache') !== 'MISS') errs.push('NGINX-RO expected MISS->MISS fail-closed got ' + hdr(hRO1, 'x-edge-cache') + '->' + hdr(hRO2, 'x-edge-cache'));
+          if (hdr(hRO1, 'content-security-policy') || !hdr(hRO1, 'content-security-policy-report-only').includes("'sha256-")) errs.push('NGINX-RO #1 expected report-only hash CSP');
+          if (hdr(hDef1, 'x-edge-cache') !== 'BYPASS') errs.push('NGINX-DEFAULT #1 expected BYPASS (single app layer) got ' + hdr(hDef1, 'x-edge-cache'));
+          if (hdr(hDef2, 'x-edge-cache') !== 'BYPASS' || !/^HIT|MISS$/i.test(hdr(hDef2, 'x-home-cache'))) errs.push('NGINX-DEFAULT #2 edge=' + hdr(hDef2, 'x-edge-cache') + ' home=' + hdr(hDef2, 'x-home-cache'));
+          if (errs.length) { console.error('NGINX_LIVE_FAIL:', errs); process.exit(1); }
+          console.log('NGINX_LIVE_PASS');
+          NODESCRIPT
+              then
+                NGINX_EXIT=1
+              fi
+            fi
+          fi
+          echo "NGINX_EXIT=$NGINX_EXIT"
+
+          echo "summary: A_healthy_bypass=$PHASE_A_EXIT B_unavailable=$PHASE_B_EXIT C_degraded=$PHASE_C_EXIT NGINX_live=$NGINX_EXIT" | tee "$EVIDENCE_DIR/summary.txt"
+          test "$PHASE_A_EXIT" -eq 0 && test "$PHASE_B_EXIT" -eq 0 && test "$PHASE_C_EXIT" -eq 0 && test "$NGINX_EXIT" -eq 0
+
+      - name: Print failure diagnostic summary (no secrets)
+        if: failure()
+        run: |
+          EVIDENCE_DIR="$RUNNER_TEMP/csp-evidence"
+          [ -f "$EVIDENCE_DIR/summary.txt" ] && cat "$EVIDENCE_DIR/summary.txt" || true
+          node -e "const fs=require('fs'),p=require('path');const d='$EVIDENCE_DIR';for(const f of ['phase-a-healthy-and-bypass.json','phase-b-unavailable.json','phase-c-degraded.json']){const fp=p.join(d,f);if(!fs.existsSync(fp))continue;const j=JSON.parse(fs.readFileSync(fp,'utf8'));console.log('=== '+f+' status='+j.status+' ===');console.log('failures:',j.failures);if(j.payloadMetrics)console.log('payload:',j.payloadMetrics);if(j.inlineAudit)console.log('inlineAudit:',{total:j.inlineAudit.totalInline,exec:j.inlineAudit.execInlineCount,missing:j.inlineAudit.missingHashes});if(j.wireLog)console.log('wire:',j.wireLog.map(w=>({l:w.label,s:w.status,c:w.xHomeCache,q:w.xHomeCacheQuery,cir:w.xHomeCacheCircuit,r:w.xHomeCacheCircuitReason,v:w.vary})));}" || true
+          for l in "$EVIDENCE_DIR"/web-phase-*.log; do
+            [ -f "$l" ] && echo "=== tail $l ===" && tail -n 20 "$l" || true
+          done
+
+      - name: Upload live-stack evidence and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: csp-microcache-live-evidence
+          path: ${{ runner.temp }}/csp-evidence
+          if-no-files-found: warn
+          retention-days: 14

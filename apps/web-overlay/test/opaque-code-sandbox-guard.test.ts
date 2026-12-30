@@ -274,9 +274,14 @@ describe('F：判据本身有效', () => {
   it('CSP 指令读取得到真值，取不到时如实为空而不是蒙混', () => {
     // §6.1 策略补全（2026-12-07）后真值：script-src 加 GA 精确域名、
     // img-src 加 blob:（marketplace 预览图）；2026-12-18 script-src 再加
-    // YouTube 精确域名（iframe_api 播放器，见 csp-policy.ts）；断言按新策略改写，判据意图不变。
+    // YouTube 精确域名（iframe_api 播放器，见 csp-policy.ts）；2026-12-26
+    // CSP hash 微缓存分支再加 zz.bdstatic.com 精确域名——百度自动推送
+    // push.js（baidu-auto-push.ts 的 BAIDU_AUTO_PUSH_SRC，根布局门控加载）
+    // 须在 nonce/hash/unsafe-inline 三档 script-src 均放行，否则百度收录
+    // 推送脚本被 CSP 拦截。断言按新策略改写（不删守卫），判据意图不变：
+    // script-src 逐字真值仍须与 csp-policy.ts 完全一致，多一域名即红。
     expect(cspDirective('script-src')).toBe(
-      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com",
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com",
     )
     expect(cspDirective('img-src')).toBe("img-src 'self' data: blob: https:")
     expect(cspDirective('no-such-src')).toBe('')

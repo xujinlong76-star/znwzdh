@@ -147,6 +147,7 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
   `curl -sI https://www.58q8.com/` 不再 HIT 且首页完整无横幅；
   静态资源缓存不受影响。代码侧降级结果短 cacheLife
   （home-cache-life）与此分层叠加，任一层单独都不算根治。
+- **2026-12-27 CSP hash + 首页 15s 微缓存收口口径**：已交付仓库内 Nginx 模板 `deploy/nginx/58q8-home-microcache-{http,location}.conf`（未改现网；2026-12-28 已将 cache zone 名与现网 `58q8-cache-zone.conf` 的 `navhub_html` 对齐，避免重复声明 `proxy_cache_path` 冲突；配 20s `proxy_cache_lock`、`use_stale`、`background_update` 及全量防串话/防降级/防弱 CSP `proxy_no_cache` 护栏，详见 `docs/CSP-ROLLOUT.md` §8.5）。未落位该模板并经 `nginx -t` 验收前，现网仍按上条口径禁开裸 `proxy_ignore_headers Cache-Control`。
 
 ## 6. 回滚
 

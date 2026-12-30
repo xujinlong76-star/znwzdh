@@ -1,0 +1,313 @@
+{
+  "status": "PASS",
+  "timestamp": "2026-12-30T08:48:04.143Z",
+  "mode": "healthy-and-bypass",
+  "baseUrl": "http://127.0.0.1:3000",
+  "checks": [
+    {
+      "name": "miss-to-hit-and-hash-csp",
+      "ok": true,
+      "detail": {
+        "c1": "MISS",
+        "c2": "HIT",
+        "status1": 200,
+        "status2": 200,
+        "missOrFirstMs": 352.205,
+        "warmHitMs": 4.958,
+        "payloadMetrics": {
+          "identityBytes": 441666,
+          "gzipBytes": 87066,
+          "brBytes": 42320,
+          "cspHeaderBytes": 1980,
+          "wireContentEncoding": "gzip",
+          "compressionNote": "local-recompressed (node:zlib gzip/brotli on decoded response text; not wire Content-Encoding bytes)"
+        },
+        "inlineAudit": {
+          "totalInline": 15,
+          "execInlineCount": 13,
+          "ldJsonCount": 2,
+          "ldJsonInvalid": 0,
+          "missingHashes": [],
+          "ldJsonLeakedIntoCsp": []
+        }
+      }
+    },
+    {
+      "name": "hit-latency-sampling",
+      "ok": true,
+      "detail": {
+        "count": 10,
+        "min": 2.255,
+        "p50": 2.929,
+        "p95": 4.229,
+        "max": 4.229,
+        "mean": 3.046
+      }
+    },
+    {
+      "name": "head-empty-body",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "bodyBytes": 0
+      }
+    },
+    {
+      "name": "query-coalescing",
+      "ok": true,
+      "detail": {
+        "cache": "HIT",
+        "queryMode": "coalesced"
+      }
+    },
+    {
+      "name": "cookie-auth-sensitive-bypass",
+      "ok": true,
+      "detail": {
+        "bypassConfirmed": true,
+        "distinctNonces": true
+      }
+    },
+    {
+      "name": "forged-headers-stripped",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "live-screenshots-1920-390",
+      "ok": true,
+      "detail": {
+        "390": {
+          "file": "/home/runner/work/_temp/csp-evidence/screenshots/home-390.png",
+          "status": 200,
+          "xHomeCache": "HIT",
+          "cacheControl": "private, no-store, max-age=0, must-revalidate",
+          "cspMode": "hash",
+          "scriptSrc": "script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com",
+          "title": "58q8导航 - 网址导航 | AI工具、短剧与在线工具大全",
+          "scrollWidth": 380,
+          "innerWidth": 390,
+          "overflow": false,
+          "consoleErrorCount": 0,
+          "cspViolationCount": 0,
+          "consoleErrors": [],
+          "cspViolations": []
+        },
+        "1920": {
+          "file": "/home/runner/work/_temp/csp-evidence/screenshots/home-1920.png",
+          "status": 200,
+          "xHomeCache": "HIT",
+          "cacheControl": "private, no-store, max-age=0, must-revalidate",
+          "cspMode": "hash",
+          "scriptSrc": "script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com",
+          "title": "58q8导航 - 网址导航 | AI工具、短剧与在线工具大全",
+          "scrollWidth": 1910,
+          "innerWidth": 1920,
+          "overflow": false,
+          "consoleErrorCount": 0,
+          "cspViolationCount": 0,
+          "consoleErrors": [],
+          "cspViolations": []
+        }
+      }
+    }
+  ],
+  "payloadMetrics": {
+    "identityBytes": 441666,
+    "gzipBytes": 87066,
+    "brBytes": 42320,
+    "cspHeaderBytes": 1980,
+    "wireContentEncoding": "gzip",
+    "compressionNote": "local-recompressed (node:zlib gzip/brotli on decoded response text; not wire Content-Encoding bytes)"
+  },
+  "inlineAudit": {
+    "totalInline": 15,
+    "execInlineCount": 13,
+    "ldJsonCount": 2,
+    "ldJsonInvalid": 0,
+    "missingHashes": [],
+    "ldJsonLeakedIntoCsp": []
+  },
+  "hitLatencyMs": {
+    "count": 10,
+    "min": 2.255,
+    "p50": 2.929,
+    "p95": 4.229,
+    "max": 4.229,
+    "mean": 3.046
+  },
+  "screenshots": {
+    "390": {
+      "file": "/home/runner/work/_temp/csp-evidence/screenshots/home-390.png",
+      "status": 200,
+      "xHomeCache": "HIT",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "cspMode": "hash",
+      "scriptSrc": "script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com",
+      "title": "58q8导航 - 网址导航 | AI工具、短剧与在线工具大全",
+      "scrollWidth": 380,
+      "innerWidth": 390,
+      "overflow": false,
+      "consoleErrorCount": 0,
+      "cspViolationCount": 0,
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    "1920": {
+      "file": "/home/runner/work/_temp/csp-evidence/screenshots/home-1920.png",
+      "status": 200,
+      "xHomeCache": "HIT",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "cspMode": "hash",
+      "scriptSrc": "script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com",
+      "title": "58q8导航 - 网址导航 | AI工具、短剧与在线工具大全",
+      "scrollWidth": 1910,
+      "innerWidth": 1920,
+      "overflow": false,
+      "consoleErrorCount": 0,
+      "cspViolationCount": 0,
+      "consoleErrors": [],
+      "cspViolations": []
+    }
+  },
+  "wireLog": [
+    {
+      "label": "anonymous-home-1",
+      "status": 200,
+      "elapsedMs": 352.205,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language, Accept-Encoding",
+      "xHomeCache": "MISS",
+      "xHomeCacheQuery": "canonical",
+      "xHomeCacheCircuit": "closed",
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "anonymous-home-2",
+      "status": 200,
+      "elapsedMs": 4.958,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language, Accept-Encoding",
+      "xHomeCache": "HIT",
+      "xHomeCacheQuery": "canonical",
+      "xHomeCacheCircuit": "closed",
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "anonymous-home-head",
+      "status": 200,
+      "elapsedMs": 2.848,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": null,
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language, Accept-Encoding",
+      "xHomeCache": "HIT",
+      "xHomeCacheQuery": "canonical",
+      "xHomeCacheCircuit": "closed",
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "coalesced-query",
+      "status": 200,
+      "elapsedMs": 4.306,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "Cookie, Authorization, RSC, Next-Router-State-Tree, Accept-Language, Accept-Encoding",
+      "xHomeCache": "HIT",
+      "xHomeCacheQuery": "coalesced",
+      "xHomeCacheCircuit": "closed",
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' 'sha256-le34sw+mJ0s5N5Mav6I+KvH0dVAgZJKaVld5yGnvK+U=' 'sha256-tjtTN4Wcu8QFJyTkjLNoPdRBI89Qd2j/5KGxCu+0l2k=' 'sha256-Xz7CCEsJxFhUW3hsGnawbdZ8t5zHEnx73gAWQjNL2bI=' 'sha256-XjGRYvIEj23hM7FdVteJteeLxmkxk2Ull7qKu/xljBU=' 'sha256-VLoW0R3ta0kw54cpUJIAuz9z+zKhxq0e2PHXKiwPsmo=' 'sha256-6pdbrPBwhIw+gO6YjYomYlka7TRaM/cQmqqbzMtJ5g4=' 'sha256-3Vc5hsxWPgZwh+Uawg/f4mOdIVgImwqVOvRbP/Lo19c=' 'sha256-7mu4H06fwDCjmnxxr/xNHyuQC6pLTHr4M2E4jXw5WZs=' 'sha256-QAlSewaQLi/NPCznjAZSyvQ72heD0VdxmNDDkZeCxgc=' 'sha256-eIYoyS0dWcDCSXc7rsi4gvYAgjUU0TFWyXannOa23co=' 'sha256-OBTN3RiyCV4Bq7dFqZ5a2pAXjnCcCYeTJMO2I/LYKeo=' 'sha256-mittISlxmc7NvOWZ0G3jGLpjNfMZo9tpwY34ebCoP34=' 'sha256-oCMtZ79Oi5GKi6FT9yKDQQpgmykL28tsG3yNkfHzHto=' 'sha256-mYPk2SX0WivsRWDlzN7A4+zBRrfg5fXML2yNXQoBSg4=' 'sha256-ycns1AP6CU+w9yyR17Pq+neR1Wlp9Z7e5ZMt5ZdsjgY=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "cookie-a-bypass",
+      "status": 200,
+      "elapsedMs": 5.108,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+      "xHomeCache": null,
+      "xHomeCacheQuery": null,
+      "xHomeCacheCircuit": null,
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'nonce-NGYzZTVkZWQtNGZmZi00MDczLWIyNjYtM2RhNGJkYzQ4NjI0' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "cookie-b-bypass",
+      "status": 200,
+      "elapsedMs": 3.563,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+      "xHomeCache": null,
+      "xHomeCacheQuery": null,
+      "xHomeCacheCircuit": null,
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'nonce-ZjJmZDYzY2YtMmQ3YS00NGI5LTgxNDMtNmVhZmYwM2VjYjRk' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "auth-bypass",
+      "status": 200,
+      "elapsedMs": 3.942,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+      "xHomeCache": null,
+      "xHomeCacheQuery": null,
+      "xHomeCacheCircuit": null,
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'nonce-M2I4YjQ0OGQtNTMyZi00Nzk0LTkzZDAtN2VmZDc3MDZkZDY1' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "sensitive-query-bypass",
+      "status": 200,
+      "elapsedMs": 4.125,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-store, max-age=0, must-revalidate",
+      "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+      "xHomeCache": null,
+      "xHomeCacheQuery": null,
+      "xHomeCacheCircuit": null,
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'nonce-NjFlMmE5N2ItNzUyYy00MWNmLWE2ZmQtYTJlMjEzZjQ1OWRj' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    },
+    {
+      "label": "forged-headers-sites",
+      "status": 200,
+      "elapsedMs": 6.247,
+      "contentType": "text/html; charset=utf-8",
+      "contentEncoding": "gzip",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+      "xHomeCache": null,
+      "xHomeCacheQuery": null,
+      "xHomeCacheCircuit": null,
+      "xHomeCacheCircuitReason": null,
+      "contentSecurityPolicy": "default-src 'self'; script-src 'self' 'nonce-NDA0MDBhZDYtMzA3ZS00YjVkLWFjZjItZGExYzlkMmYzNjdi' 'sha256-kZbuA3uzKzHyEYye5sAQaFJ/2UYQG0sawX/x+PwXv9s=' 'sha256-vMehup/BrBHjJo2miK44vEvELJQTQ/BacjABqKPmDrM=' 'sha256-cNaI/Qd6BJRQvl0WhVmLXU9XF7JOvYUQ/cP5kb9PS+Q=' 'sha256-vfCjHQmVl+9TG6MumxUZ7daBf/HjWRN/nhpME8Sn/lU=' 'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=' 'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=' 'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=' 'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=' 'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=' https://www.googletagmanager.com https://www.youtube.com https://zz.bdstatic.com; style-src 'self' 'unsafe-inline'; style-src-elem 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; report-uri /api/csp-report; report-to csp-endpoint",
+      "reportingEndpoints": "csp-endpoint=\"/api/csp-report\""
+    }
+  ],
+  "failures": []
+}

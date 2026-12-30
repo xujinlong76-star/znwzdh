@@ -1,0 +1,1 @@
+summary: A_healthy_bypass=0 B_unavailable=0 C_degraded=0

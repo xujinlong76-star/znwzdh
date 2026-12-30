@@ -1,0 +1,118 @@
+{
+  "codeSha": "129313d7d8c36b65a8cb9734c08e392cc3286218",
+  "mode": "component-ssr-zero-loopback-with-brief-island",
+  "note": "基于最新 rebase HEAD 渲染真实 NavigationToolbar + HomeTaskCapsuleHub + BriefIsland + Tailwind v4 globals.css（无回环 TCP，scrollTo instant）；全站真栈整页见 G:/tmp-ci-triage-1230/screenshots-1828/ 与 unified-search-p{1,2}-1228/",
+  "capturedAt": "2026-12-30T16:50:13.745Z",
+  "ssrHasMaxW76px": false,
+  "ssrHasMaxW96px": true,
+  "results": {
+    "desktop-1920": {
+      "overflowX": -10,
+      "visibleSearchInputCount": 1,
+      "bodySearchInputCount": 0,
+      "inputs": [
+        {
+          "type": "search",
+          "name": "q",
+          "hasDataSearchInput": true,
+          "inHeader": true,
+          "inTaskCapsule": false,
+          "inBriefIsland": false,
+          "x": 61,
+          "y": 18,
+          "w": 834,
+          "h": 20
+        }
+      ],
+      "headerBottom": 57,
+      "taskHeadingTop": 90,
+      "headingOccludedByHeader": false,
+      "taskCapsuleForms": 0,
+      "taskCapsuleInputs": 0,
+      "briefIslandRendered": false,
+      "briefIslandForms": 0,
+      "briefIslandInputs": 0,
+      "hasFormActionSearch": true,
+      "hasOpenSearchIconBtn": false,
+      "brandInfo": {
+        "text": "58q8导航",
+        "visible": false,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "truncated": false
+      }
+    },
+    "desktop-1366": {
+      "overflowX": -10,
+      "visibleSearchInputCount": 1,
+      "bodySearchInputCount": 0,
+      "inputs": [
+        {
+          "type": "search",
+          "name": "q",
+          "hasDataSearchInput": true,
+          "inHeader": true,
+          "inTaskCapsule": false,
+          "inBriefIsland": false,
+          "x": 61,
+          "y": 18,
+          "w": 834,
+          "h": 20
+        }
+      ],
+      "headerBottom": 57,
+      "taskHeadingTop": 90,
+      "headingOccludedByHeader": false,
+      "taskCapsuleForms": 0,
+      "taskCapsuleInputs": 0,
+      "briefIslandRendered": false,
+      "briefIslandForms": 0,
+      "briefIslandInputs": 0,
+      "hasFormActionSearch": true,
+      "hasOpenSearchIconBtn": false,
+      "brandInfo": {
+        "text": "58q8导航",
+        "visible": false,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "truncated": false
+      }
+    },
+    "mobile-390": {
+      "overflowX": 0,
+      "visibleSearchInputCount": 1,
+      "bodySearchInputCount": 0,
+      "inputs": [
+        {
+          "type": "search",
+          "name": "q",
+          "hasDataSearchInput": true,
+          "inHeader": true,
+          "inTaskCapsule": false,
+          "inBriefIsland": false,
+          "x": 114,
+          "y": 15,
+          "w": 255,
+          "h": 23
+        }
+      ],
+      "headerBottom": 101,
+      "taskHeadingTop": 130,
+      "headingOccludedByHeader": false,
+      "taskCapsuleForms": 0,
+      "taskCapsuleInputs": 0,
+      "briefIslandRendered": false,
+      "briefIslandForms": 0,
+      "briefIslandInputs": 0,
+      "hasFormActionSearch": true,
+      "hasOpenSearchIconBtn": false,
+      "brandInfo": {
+        "text": "58q8导航",
+        "visible": true,
+        "scrollWidth": 59,
+        "clientWidth": 59,
+        "truncated": false
+      }
+    }
+  }
+}

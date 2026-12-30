@@ -34,6 +34,8 @@ import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { isBriefFresh } from '@/lib/homepage-slim'
 import { formatFreshness, formatFullTimestamp, formatHotlistSubline, isHotlistCacheExpired, STALE_ESCALATION_MS } from '@/lib/relative-time'
 import BriefWatch from './brief-watch'
+import BriefFollowKeywords from './brief-follow-keywords'
+import type { BriefFollowItem } from '@/lib/brief-follow-keywords'
 import BriefResurface from './brief-resurface'
 import HotlistFreshness from './hotlist-freshness'
 import BriefTriage from './brief-triage'
@@ -319,7 +321,7 @@ async function BriefBody() {
     }
     return (
       <>
-        <BriefIslands />
+        <BriefIslands followItems={followItemsFrom(null, hotlist)} />
         <HotlistSection hotlist={hotlist} />
       </>
     )
@@ -346,7 +348,7 @@ async function BriefBody() {
         <p className="text-base leading-relaxed sm:text-lg">{humanizeBriefOpening(brief.opening)}</p>
       </section>
 
-      <BriefIslands />
+      <BriefIslands followItems={followItemsFrom(brief, hotlistForPicks)} />
 
       {brief.hotPicks.length > 0 ? (
         <section aria-label="今日热榜精选">
@@ -416,9 +418,38 @@ async function BriefBody() {
   )
 }
 
-function BriefIslands() {
+/**
+ * 关注词岛的原料：今日精选 + 全网热榜已渲染条目（每源前 30 条，与
+ * SourceColumn 同口径），按链接+标题去重。只传标题/链接/来源名，
+ * 关注词在本机匹配，未命中条目仍由下方原榜渲染、不隐藏不重排。
+ */
+function followItemsFrom(
+  brief: { hotPicks: HubBriefHotPick[] } | null,
+  hotlist: HubHotlist | null,
+): BriefFollowItem[] {
+  const seen = new Set<string>()
+  const items: BriefFollowItem[] = []
+  const push = (item: BriefFollowItem) => {
+    const key = `${item.url}\n${item.title}`
+    if (seen.has(key)) return
+    seen.add(key)
+    items.push(item)
+  }
+  for (const pick of brief?.hotPicks ?? []) {
+    push({ title: pick.title, url: pick.url, sourceName: pick.sourceName })
+  }
+  for (const source of hotlist?.sources ?? []) {
+    for (const item of source.items.slice(0, 30)) {
+      push({ title: item.title, url: item.url, sourceName: source.name })
+    }
+  }
+  return items
+}
+
+function BriefIslands({ followItems }: { followItems: BriefFollowItem[] }) {
   return (
     <>
+      <BriefFollowKeywords items={followItems} />
       <BriefWatch />
       <BriefResurface />
       <BriefTriage />

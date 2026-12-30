@@ -12,6 +12,8 @@
  *    （派生画像、事件聚合、账号行、金库密文、投稿归属等）；
  *  - 互动数据不伪造：评价的作者回复/有用数属他人互动，恢复评价时不带，
  *    申报 pluginReviews.authorReply / pluginReviews.helpfulCount。
+ *  - 价格信任不伪造：sitePrices 的 official_scrape 标记无抓取凭证佐证，
+ *    导入降级 manual 并申报 sitePrices.sourceType，verifiedAt 不晚于导入时刻。
  *
  * 路由层只做鉴权、zod 校验、版本判别、未知字段申报与审计，恢复语义
  * 全部在这里，store 层往返契约测试与 API 往返测试共用同一实现。
@@ -212,6 +214,7 @@ export interface UserDataImportResult {
   sitePricesImported: number;
   sitePricesSkippedNewer: number;
   sitePricesSkippedMissingSite: number;
+  sitePricesSkippedInvalid: number;
   workspacesRestored: number;
   workspacesSkippedNewer: number;
   crdtRestored: boolean;
@@ -295,6 +298,7 @@ export async function importUserData(
     sitePricesImported: 0,
     sitePricesSkippedNewer: 0,
     sitePricesSkippedMissingSite: 0,
+    sitePricesSkippedInvalid: 0,
     workspacesRestored: 0,
     workspacesSkippedNewer: 0,
     crdtRestored: false,
@@ -766,7 +770,27 @@ export async function importUserData(
   }
 
   // 18. 恢复站点价格（updated_at LWW：备份不比现存新则跳过；站点须存在）
+  // 信任字段不伪造（与直写 POST /price 的 NIT 2 同口径）：备份里的
+  // sourceType=official_scrape 无抓取确认凭证佐证，导入一律降级 manual
+  // 并申报；verifiedAt 钳制不晚于导入时刻，防未来时间让价格永不 stale。
+  // 金额/货币/周期与直写同口径复核（路由 zod 之外防直调 store 绕过），
+  // 不合口径跳过计数，不让脏值进枚举域或溢出 PG integer 半程导入。
+  const PRICE_CURRENCIES = new Set(["CNY", "USD", "EUR", "GBP", "JPY", "HKD", "AUD", "CAD", "SGD", "KRW"]);
+  const PRICE_PERIODS = new Set(["month", "year", "once", "usage"]);
+  // 旧备份周期别名归一（monthly/yearly 曾被写入），其余枚举外值跳过。
+  const PERIOD_ALIASES: Record<string, string> = { monthly: "month", yearly: "year" };
+  let sitePriceTrustDeclared = false;
   for (const item of payload.sitePrices ?? []) {
+    if (
+      !Number.isInteger(item.amountMinor) ||
+      item.amountMinor < 1 ||
+      item.amountMinor > 999_999_999 ||
+      !PRICE_CURRENCIES.has(item.currency) ||
+      !PRICE_PERIODS.has(PERIOD_ALIASES[item.period] ?? item.period)
+    ) {
+      result.sitePricesSkippedInvalid += 1;
+      continue;
+    }
     const validSites = await repo.getSitesByIds([item.siteId]);
     if (!validSites.has(item.siteId)) {
       result.sitePricesSkippedMissingSite += 1;
@@ -777,16 +801,25 @@ export async function importUserData(
       result.sitePricesSkippedNewer += 1;
       continue;
     }
+    if (item.sourceType !== "manual" && !sitePriceTrustDeclared) {
+      result.ignoredFields.push("sitePrices.sourceType");
+      sitePriceTrustDeclared = true;
+    }
+    const now = Date.now();
+    const verifiedAt =
+      typeof item.verifiedAt === "number" && Number.isFinite(item.verifiedAt) && item.verifiedAt > 0
+        ? Math.min(item.verifiedAt, now)
+        : now;
     await repo.upsertSitePrice({
       siteId: item.siteId,
       ownerIdentity: identity,
       amountMinor: item.amountMinor,
       currency: item.currency as never,
-      period: item.period as never,
+      period: (PERIOD_ALIASES[item.period] ?? item.period) as never,
       freeTierLimit: item.freeTierLimit ?? null,
-      sourceType: item.sourceType as never,
+      sourceType: "manual",
       sourceUrl: item.sourceUrl ?? null,
-      verifiedAt: item.verifiedAt ?? Date.now(),
+      verifiedAt,
     });
     result.sitePricesImported += 1;
   }

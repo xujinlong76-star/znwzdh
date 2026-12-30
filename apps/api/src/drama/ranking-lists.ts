@@ -198,12 +198,27 @@ const FORMAT_TOKENS: ReadonlySet<string> = new Set([
   "2D",
 ]);
 
-// 从文本里按正则取第一个「万」数值；匹配不到或非法返回 null
-function parseWanNumber(text: string, re: RegExp): number | null {
+/**
+ * 脏数值上限（外部源站数据防护，与 calendar/adapt 同族口径：假值留 null，
+ * 不直入公开榜单、不参与重排仲裁）：
+ * - 评分接口口径 0–10，超界（如「评分999」）判脏；
+ * - 万级数（热度/收藏/分享/点赞，单位万）上限 1e6 万 = 100 亿，
+ *   已超全球人口，超界必是源站脏数据或解析串位；
+ * - 总集数 1–10000 整数（「全0集」「全999999999集」判脏）。
+ */
+const MAX_WAN_VALUE = 1_000_000;
+const MAX_TOTAL_EPISODES = 10_000;
+
+// 从文本里按正则取第一个数值；匹配不到、非有限或超上限返回 null
+function parseWanNumber(
+  text: string,
+  re: RegExp,
+  max: number = MAX_WAN_VALUE,
+): number | null {
   const m = re.exec(text);
   if (!m?.[1]) return null;
   const n = Number(m[1]);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
 }
 
 /**
@@ -241,6 +256,16 @@ export function parseRankingList(
     const right = (RIGHT_RE.exec(slice)?.[1] ?? "").trim();
     const meta = (META_RE.exec(slice)?.[1] ?? "").trim();
     const metricMatch = METRIC_RE.exec(left);
+    // 脏 metric（「1.2.3万热度」→NaN、超长数字→Infinity/超上限）连口径
+    // 标签一并判 null：NaN 进重排比较会污染整榜顺序，标签留着也无数字可释。
+    const metricRaw = metricMatch?.[1] ? Number(metricMatch[1]) : null;
+    const metric =
+      metricRaw !== null &&
+      Number.isFinite(metricRaw) &&
+      metricRaw >= 0 &&
+      metricRaw <= MAX_WAN_VALUE
+        ? metricRaw
+        : null;
     let genre: string | null = null;
     let actors: string[] = [];
     TAG_RE.lastIndex = 0;
@@ -275,13 +300,16 @@ export function parseRankingList(
       title,
       key,
       detailUrl: `https://www.soduanju.com/${detailKind}/${slug}`,
-      metric: metricMatch?.[1] ? Number(metricMatch[1]) : null,
-      metricLabel: metricMatch?.[2]?.trim() || null,
-      rating: parseWanNumber(meta, RATING_RE),
+      metric,
+      metricLabel: metric === null ? null : metricMatch?.[2]?.trim() || null,
+      rating: parseWanNumber(meta, RATING_RE, 10),
       favorites: parseWanNumber(meta, FAVORITES_RE),
       shares: parseWanNumber(meta, SHARES_RE),
       likes: parseWanNumber(meta, LIKES_RE),
-      totalEpisodes: parseWanNumber(right, TOTAL_RE),
+      totalEpisodes: (() => {
+        const n = parseWanNumber(right, TOTAL_RE, MAX_TOTAL_EPISODES);
+        return n !== null && Number.isInteger(n) && n >= 1 ? n : null;
+      })(),
       genre,
       actors,
     });
@@ -289,10 +317,29 @@ export function parseRankingList(
   return { entries, droppedTitles };
 }
 
-/** 源站 JSON-LD 的 dateModified（榜单自身更新时间）。 */
+/**
+ * 源站 JSON-LD 的 dateModified（榜单自身更新时间）。
+ * 脏日期（「2026-13-40」、非闰年 2 月 29 日、非 ISO 形状）判 null，
+ * 不把假更新时间写进快照 sourceDateModified 公开呈现。
+ */
 export function extractRankingsDateModified(html: string): string | null {
   const m = DATE_MODIFIED_RE.exec(html);
-  return m?.[1] ?? null;
+  const raw = m?.[1]?.trim();
+  if (!raw) return null;
+  const dm = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+    raw,
+  );
+  if (!dm) return null;
+  const year = Number(dm[1]);
+  const month = Number(dm[2]);
+  const day = Number(dm[3]);
+  if (month < 1 || month > 12 || day < 1) return null;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][
+    month - 1
+  ];
+  if (daysInMonth === undefined || day > daysInMonth) return null;
+  return Number.isFinite(Date.parse(raw)) ? raw : null;
 }
 
 /**

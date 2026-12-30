@@ -236,12 +236,76 @@ describe("parseRankingList", () => {
   });
 });
 
+describe("parseRankingList 脏数值防护", () => {
+  it("评分超 10、集数 0/天文数字、万级数超上限一律留 null", () => {
+    const html = card({
+      slug: "dirty.html",
+      title: "脏数值剧",
+      left: "99999999万热度",
+      right: "全 999999999 集",
+      meta: "评分999 / 99999999万收藏 / 88888888万分享 / 77777777万次点赞",
+      tag: "喜剧",
+    });
+    const { entries } = parseRankingList(html, "rebo");
+    expect(entries[0]?.metric).toBeNull();
+    expect(entries[0]?.metricLabel).toBeNull();
+    expect(entries[0]?.rating).toBeNull();
+    expect(entries[0]?.favorites).toBeNull();
+    expect(entries[0]?.shares).toBeNull();
+    expect(entries[0]?.likes).toBeNull();
+    expect(entries[0]?.totalEpisodes).toBeNull();
+  });
+
+  it("metric 多点脏值不产生 NaN，连标签一并 null；全0集判 null", () => {
+    const html = card({
+      slug: "nan.html",
+      title: "多点脏值剧",
+      left: "1.2.3万热度",
+      right: "全 0 集",
+      meta: "评分9.9",
+      tag: "喜剧",
+    });
+    const { entries } = parseRankingList(html, "rebo");
+    expect(entries[0]?.metric).toBeNull();
+    expect(entries[0]?.metricLabel).toBeNull();
+    expect(entries[0]?.totalEpisodes).toBeNull();
+    expect(entries[0]?.rating).toBe(9.9);
+  });
+
+  it("边界正常值不受影响：评分10、集数10000、万级数上限内", () => {
+    const html = card({
+      slug: "edge.html",
+      title: "边界正常剧",
+      left: "13866万最高热度",
+      right: "全 10000 集",
+      meta: "评分10 / 100万收藏",
+      tag: "喜剧",
+    });
+    const { entries } = parseRankingList(html, "rebo");
+    expect(entries[0]?.metric).toBe(13866);
+    expect(entries[0]?.metricLabel).toBe("最高热度");
+    expect(entries[0]?.rating).toBe(10);
+    expect(entries[0]?.totalEpisodes).toBe(10000);
+    expect(entries[0]?.favorites).toBe(100);
+  });
+});
+
 describe("extractRankingsDateModified", () => {
   it("取 JSON-LD 的 dateModified，取不到为 null", () => {
     expect(
       extractRankingsDateModified(`{"@type":"ItemList","dateModified":"2026-11-17T08:00:00+08:00"}`),
     ).toBe("2026-11-17T08:00:00+08:00");
     expect(extractRankingsDateModified("<html></html>")).toBeNull();
+  });
+
+  it("假月/假日/非闰年2月29日判 null，闰年2月29日放行", () => {
+    const wrap = (d: string) => `{"dateModified":"${d}"}`;
+    expect(extractRankingsDateModified(wrap("2026-13-40T08:00:00+08:00"))).toBeNull();
+    expect(extractRankingsDateModified(wrap("2026-02-29T08:00:00+08:00"))).toBeNull();
+    expect(extractRankingsDateModified(wrap("not-a-date"))).toBeNull();
+    expect(extractRankingsDateModified(wrap("2028-02-29T08:00:00+08:00"))).toBe(
+      "2028-02-29T08:00:00+08:00",
+    );
   });
 });
 

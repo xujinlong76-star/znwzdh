@@ -133,7 +133,7 @@ async function loadActiveSites(deadlineAt: number): Promise<SiteRef[] | null> {
   const first = await fetchSitePage(0, deadlineAt)
   if (!Array.isArray(first) || first.length > SITE_LIMIT) return null
   if (first.length === 0) return []
-  if (first.length < SITE_LIMIT) return first
+  if (first.length < SITE_LIMIT) return dedupeSiteRefs(first)
 
   const out: SiteRef[] = [...first]
   let offset = SITE_LIMIT
@@ -158,7 +158,23 @@ async function loadActiveSites(deadlineAt: number): Promise<SiteRef[] | null> {
     offset += SITE_LIMIT * SITE_BATCH
   }
 
-  return out
+  return dedupeSiteRefs(out)
+}
+
+/**
+ * 按 id 去重（保首现）：分页期间排序漂移或上游 offset 钳制会让同一页
+ * 重复出现，条目侧虽去重，countCategorySites 不去重会虚增分类计数、
+ * 把未达标分类推过收录门槛提交 404 死链。无 id 行原样保留（条目侧跳过）。
+ */
+function dedupeSiteRefs(rows: SiteRef[]): SiteRef[] {
+  const seen = new Set<string>()
+  return rows.filter(row => {
+    const id = typeof row?.id === 'string' ? row.id.trim() : ''
+    if (!id) return true
+    if (seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
 }
 
 /**

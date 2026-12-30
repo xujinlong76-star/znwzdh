@@ -164,9 +164,14 @@ export function categoryItemListLd(
   categories: Array<{ slug: string; title: string }>,
   name = '子分类',
 ): Record<string, unknown> {
+  const seen = new Set<string>()
   const items = (categories ?? [])
     .map((c) => ({ slug: (c?.slug ?? '').trim(), title: (c?.title ?? '').trim() }))
-    .filter((c) => c.slug && c.title)
+    .filter((c) => {
+      if (!c.slug || !c.title || seen.has(c.slug)) return false
+      seen.add(c.slug)
+      return true
+    })
     .slice(0, MAX_ITEM_LIST)
   return {
     '@context': 'https://schema.org',
@@ -224,9 +229,17 @@ export function collectionItemListLd(
  * URL 走规范 slug 形态，与 sitemap-entries.siteEntries 同一编码规则。
  */
 export function itemListLd(origin: string, sites: ItemListSite[], name = '站点目录'): Record<string, unknown> {
+  const seen = new Set<string>()
   const items = (sites ?? [])
     .map((s) => ({ id: (s?.id ?? '').trim(), slug: s?.slug ?? null, title: (s?.title ?? '').trim() }))
-    .filter((s) => s.id && s.title)
+    .filter((s) => {
+      if (!s.id || !s.title) return false
+      // 去重 key 与 URL 同源：slug 优先退 id，同 slug 异 id 指向同一详情页只列一次
+      const key = siteDetailKey(s)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     .slice(0, MAX_ITEM_LIST)
   return {
     '@context': 'https://schema.org',
@@ -253,9 +266,14 @@ export function subLinksItemListLd(
   name: string,
   links: ReadonlyArray<{ label: string; urlTemplate: string }>,
 ): Record<string, unknown> | null {
+  const seen = new Set<string>()
   const items = (links ?? [])
     .map((l) => ({ label: (l?.label ?? '').trim(), url: (l?.urlTemplate ?? '').trim() }))
-    .filter((l) => l.label && /^https?:\/\//i.test(l.url) && !l.url.includes('{q}'))
+    .filter((l) => {
+      if (!l.label || !/^https?:\/\//i.test(l.url) || l.url.includes('{q}') || seen.has(l.url)) return false
+      seen.add(l.url)
+      return true
+    })
     .slice(0, MAX_ITEM_LIST)
   if (items.length === 0) return null
   return {

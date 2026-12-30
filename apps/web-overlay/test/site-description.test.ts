@@ -540,3 +540,40 @@ describe('siteMetaDescription 扩写（2026-12-24 ㉓规格：门槛120/真实�
     }
   })
 })
+
+describe('脏计数守卫（2026-12-29 fixall）', () => {
+  const dirty = [Number.NaN, Number.POSITIVE_INFINITY, -3, 1.5]
+  it('category/home/hot/brief 脏计数不拼进文案', () => {
+    for (const n of dirty) {
+      expect(categoryMetaDescription({ name: 'AI 工具', total: n })).not.toMatch(/NaN|Infinity|-3|1\.5/)
+      expect(categoryMetaTitle('AI 工具', n, 2026)).toBe('AI 工具网站大全')
+      expect(categoryMetaTitle('AI 工具', 77, n)).toBe('AI 工具网站大全')
+      expect(tagMetaDescription({ name: '免费', total: n })).not.toMatch(/NaN|Infinity/)
+      expect(collectionMetaDescription({ title: '精选', total: n })).not.toMatch(/NaN|Infinity/)
+      const home = homeMetaDescription({
+        brand: '山羊胡',
+        rawDescription: '',
+        totalCollected: n,
+        curatedNavigable: 100,
+        rootCount: 10,
+      })
+      expect(home).not.toMatch(/NaN|Infinity/)
+      expect(hotMetaDescription({ siteEntries: n, pluginEntries: 5 })).not.toMatch(/NaN|Infinity/)
+      expect(briefMetaDescription({ hotPicks: n, newSites: 5 })).not.toMatch(/NaN|Infinity/)
+    }
+  })
+  it('次级计数脏值整槽省略、主计数正常保留', () => {
+    expect(hotMetaDescription({ siteEntries: 20, pluginEntries: Number.NaN })).toContain('20 个热门站点')
+    expect(hotMetaDescription({ siteEntries: 20, pluginEntries: Number.NaN })).not.toContain('插件')
+    expect(briefMetaDescription({ hotPicks: 8, newSites: Number.POSITIVE_INFINITY })).toContain('精选 8 条')
+    const home = homeMetaDescription({
+      brand: '山羊胡',
+      rawDescription: '',
+      totalCollected: 6000,
+      curatedNavigable: 5000,
+      rootCount: Number.NaN,
+    })
+    expect(home).toContain('收录 6000 个网站')
+    expect(home).not.toContain('NaN')
+  })
+})

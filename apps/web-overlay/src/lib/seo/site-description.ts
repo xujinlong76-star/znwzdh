@@ -11,6 +11,18 @@ export const SITE_DESCRIPTION_MIN = 120
 export const SITE_DESCRIPTION_MAX = 160
 
 /**
+ * 计数合成守卫（2026-12-29 fixall）：meta 文案里的每个数字都必须是
+ * 真实计数——正安全整数才许拼进 title/description。NaN/Infinity/
+ * 负数/小数说明上游取数已脏（中枢降级、聚合异常），此时整槽省略
+ * 或退回无数字文案，绝不输出「收录 NaN 个网站」这类自证数据坏掉
+ * 的摘要（与本文件「绝不编数字」红线同口径）。旧写法 `x <= 0`
+ * 拦不住 NaN（比较恒 false），`x > 0` 拦不住 Infinity。
+ */
+function isValidCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
+/**
  * 通用 meta description 收口（2026-12-22 每小时维护）：原始字段直用型页面
  * （视频详情 seoDescription/item.description、公开页 page.description、
  * 相似页合成文案）此前无 160 上限，超长会被搜索引擎截断成半句；纯空白
@@ -177,7 +189,7 @@ export function categoryMetaTitle(name: string, total?: number, year?: number): 
   // 双口径裁定（2026-12-02 W287）：total 必须是 categoryPageTotal 实算真值、
   // year 取运行时当前年——两数都真实才拼数字；任一缺失退回无数字模板，
   // 绝不拿估算或写死年份冒充「最新」。
-  if (typeof total === 'number' && total > 0 && typeof year === 'number' && year > 0) {
+  if (isValidCount(total) && isValidCount(year)) {
     return clampMetaTitle(`${total} 个${n}网站大全（${year}年最新）`)
   }
   return clampMetaTitle(`${n}网站大全`)
@@ -204,7 +216,9 @@ export function categoryMetaDescription(input: {
   const name = (input.name ?? '').trim() || '分类'
   const children = (input.childNames ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 4)
   const tops = (input.topSiteTitles ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3)
-  let composed = `「${name}」分类收录 ${input.total} 个网站`
+  let composed = isValidCount(input.total)
+    ? `「${name}」分类收录 ${input.total} 个网站`
+    : `「${name}」分类网站列表`
   if (children.length > 0) composed += `，含 ${children.join('、')} 等子类`
   if (tops.length > 0) composed += `；代表站点：${tops.join('、')}`
   composed += '。可按标签筛选，进入详情查看简介与同类推荐。'
@@ -245,10 +259,9 @@ export function tagMetaDescription(input: {
 }): string {
   const name = (input.name ?? '').trim() || '标签'
   const tops = topTitles(input.topSiteTitles)
-  const count =
-    typeof input.total === 'number' && input.total > 0
-      ? `收录 ${input.total}${input.hasMore ? '+' : ''} 个站点`
-      : '下的站点列表'
+  const count = isValidCount(input.total)
+    ? `收录 ${input.total}${input.hasMore ? '+' : ''} 个站点`
+    : '下的站点列表'
   const composed =
     `「${name}」标签${count}，按收录顺序排列` +
     (tops.length > 0 ? `，含 ${tops.join('、')} 等站点` : '') +
@@ -264,10 +277,9 @@ export function collectionMetaDescription(input: {
 }): string {
   const title = (input.title ?? '').trim() || '合集'
   const tops = topTitles(input.topSiteTitles)
-  const count =
-    typeof input.total === 'number' && input.total > 0
-      ? `收录 ${input.total} 个站点`
-      : '收录的站点'
+  const count = isValidCount(input.total)
+    ? `收录 ${input.total} 个站点`
+    : '收录的站点'
   const composed =
     `「${title}」合集${count}，按策划顺序排列` +
     (tops.length > 0 ? `，含 ${tops.join('、')} 等站点` : '') +
@@ -298,7 +310,7 @@ export function homeMetaDescription(input: {
 }): string {
   const { brand, rawDescription, totalCollected, curatedNavigable, rootCount } = input
   const raw = (rawDescription ?? '').trim()
-  if (totalCollected <= 0 || curatedNavigable <= 0) {
+  if (!isValidCount(totalCollected) || !isValidCount(curatedNavigable)) {
     // 退回原文案同样守 160 上限（与 site/category 同口径）；原文案为空时
     // 用品牌通用文案兜底，首页 description 绝不留空（空 description 会让
     // 搜索引擎自行摘句、分享卡无摘要）。通用文案不含数字，不编造计数。
@@ -309,7 +321,7 @@ export function homeMetaDescription(input: {
       SITE_DESCRIPTION_MAX,
     )
   }
-  const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
+  const roots = isValidCount(rootCount) ? `按 ${rootCount} 个大类` : '按使用场景'
   // A-10：精选是目录口径（含在途收录），可能大于在架收录数；此时拼「精选 N」
   // 会读成子集大于全集的字面矛盾。只有精选 < 收录时才拼「其中精选」，
   // 否则只报在架收录数（中枢 active 口径，与分类页同源）。
@@ -378,8 +390,8 @@ export function hotMetaDescription(input: {
   pluginEntries: number
 }): string {
   const { siteEntries, pluginEntries } = input
-  if (siteEntries <= 0) return '按热度排序的热门站点与插件排行'
-  const pluginPart = pluginEntries > 0 ? `与 ${pluginEntries} 个插件` : ''
+  if (!isValidCount(siteEntries)) return '按热度排序的热门站点与插件排行'
+  const pluginPart = isValidCount(pluginEntries) ? `与 ${pluginEntries} 个插件` : ''
   return `今日热榜：${siteEntries} 个热门站点${pluginPart}按热度排序，` +
     '数据每 60 秒随中枢重算，抓取时即当时实态。'
 }
@@ -394,8 +406,8 @@ export function briefMetaDescription(input: {
   newSites: number
 }): string {
   const { hotPicks, newSites } = input
-  if (hotPicks <= 0) return '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
-  const newPart = newSites > 0 ? `、站内新收录 ${newSites} 个站点` : ''
+  if (!isValidCount(hotPicks)) return '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
+  const newPart = isValidCount(newSites) ? `、站内新收录 ${newSites} 个站点` : ''
   return `小猫猫每日简报：全网热榜精选 ${hotPicks} 条${newPart}与在追短剧提醒，一页看完今天值得看的。`
 }
 
@@ -451,7 +463,7 @@ export function verifiedFactMetaSuffix(fields: MetaFactField[] | null | undefine
   const price = fresh.get('startingPrice')
   if (parts.length < 3 && price && price.value && typeof price.value === 'object') {
     const p = price.value as { amountMinor?: unknown; currency?: unknown; period?: unknown }
-    if (typeof p.amountMinor === 'number' && typeof p.currency === 'string' && p.currency) {
+    if (typeof p.amountMinor === 'number' && Number.isSafeInteger(p.amountMinor) && p.amountMinor >= 0 && typeof p.currency === 'string' && p.currency) {
       const period = p.period === 'month' ? '/月' : p.period === 'year' ? '/年' : ''
       parts.push(`${p.currency} ${p.amountMinor / 100}${period} 起`)
     }

@@ -119,3 +119,23 @@ describe('videos sitemap lastmod 真实性', () => {
     }
   })
 })
+
+describe('videos sitemap 去重与空 id（#844）', () => {
+  it('同一 id 多分类重复只出一条 loc，片数/index 按去重后算', () => {
+    const dup = makeItem(1)
+    const items = [dup, { ...makeItem(2), id: dup.id }, makeItem(3)]
+    const xml = generateVideoSitemapXml(items, 'https://www.58q8.com', 0)
+    expect(countLoc(xml)).toBe(2)
+    expect(videoSitemapShardCount(items)).toBe(1)
+    const index = generateVideoSitemapIndexXml(items, 'https://www.58q8.com')
+    expect(countLoc(index)).toBe(1)
+  })
+
+  it('空/纯空白 id 不进 sitemap，不产出 /videos/v/ 死链', () => {
+    const items = [{ ...makeItem(4), id: '' }, { ...makeItem(5), id: '   ' }, makeItem(6)]
+    const xml = generateVideoSitemapXml(items, 'https://www.58q8.com', 0)
+    expect(countLoc(xml)).toBe(1)
+    expect(xml).not.toContain('/videos/v/</loc>')
+    expect(videoSitemapShardCount(items)).toBe(1)
+  })
+})

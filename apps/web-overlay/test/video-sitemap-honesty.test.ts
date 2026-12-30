@@ -120,3 +120,14 @@ describe('视频 sitemap 诚实性', () => {
     expect(sitemapServer).toContain("throw new Error('video catalog empty')")
   })
 })
+
+describe('视频 RSS 去重与空 id（#844）', () => {
+  it('重复 id 只出一条 guid，空 id 不进 RSS', () => {
+    const rss = generateVideoRssFeed(
+      [makeItem(), makeItem(), { ...makeItem(), id: '' }, { ...makeItem(), id: 'vid_honesty_02' }],
+      'https://www.58q8.com',
+    )
+    expect(rss.match(/<guid/g)).toHaveLength(2)
+    expect(rss).not.toContain('/videos/v/</link>')
+  })
+})

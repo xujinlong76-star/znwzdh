@@ -179,6 +179,10 @@ describe("selectCnDirect 筛选口径", () => {
     expect(cnDirectTitle(selection)).toContain("10 款");
     expect(cnDirectDescription(selection)).toContain("30 款");
     expect(cnDirectDescription(selection)).toContain("2026-12-17");
+    // description 长度守卫：全名单曾撑到 161 字超 SITE_DESCRIPTION_MAX，
+    // SERP 截断在名单中间；名单截前 3 个后须 ≤100 字且证据句完整。
+    expect(cnDirectDescription(selection).length).toBeLessThanOrEqual(100);
+    expect(cnDirectDescription(selection)).toContain("不推断直连");
     expect(cnDirectDirectAnswer(selection)).toContain("不推断");
     for (const text of [
       cnDirectTitle(selection),

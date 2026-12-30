@@ -173,12 +173,15 @@ export function cnDirectDescription(selection: CnDirectSelection): string {
   if (!selection.indexable) {
     return `国内可用性核验清单正在复核：已核验样本 ${selection.total} 款工具中，新鲜的国内直连证据暂不足 ${MIN_INDEXABLE_DIRECT} 条，本页暂不作收录结论。`
   }
-  const names = selection.direct.map((e) => e.name).join('、')
+  // 名单只列前 3 个（与 title 同口径）：全名单曾把 description 撑到
+  // 161 字，超本站 SITE_DESCRIPTION_MAX=160 且在 SERP 摘要里截断在
+  // 名单中间，证据口径句永远露不出来；direct 条数增长时还会继续变长。
+  const names = selection.direct.slice(0, 3).map((e) => e.name).join('、')
   const date =
     selection.oldestVerifiedAt === selection.newestVerifiedAt
       ? selection.newestVerifiedAt
       : `${selection.oldestVerifiedAt} 至 ${selection.newestVerifiedAt}`
-  return `在已核验的 ${selection.total} 款 AI 创作工具中，${selection.direct.length} 款有官网一手证据证明国内可用：${names}。每条标注核验日期（${date}）与证据范围；官网未声明的 ${selection.pending.length} 款不推断直连。`
+  return `已核验 ${selection.total} 款 AI 工具中 ${selection.direct.length} 款有官网证据证明国内可用：${names}等。逐条标核验日期（${date}）与证据范围，未声明的 ${selection.pending.length} 款不推断直连。`
 }
 
 /**

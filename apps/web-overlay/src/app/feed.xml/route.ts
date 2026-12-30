@@ -142,9 +142,20 @@ async function buildFeedXml(origin: string): Promise<string> {
     })
   }
 
+  // 空集判定必须与 buildSiteFeedXml 的条目过滤同口径：active 站点若
+  // id/title 全空白或非字符串，条目会被全部滤掉，只判 active 非空会
+  // 产出空 channel 的假成功 XML，还覆盖 last-good 快照（2026-12-31）。
   const sites = (rankRes.data?.hits ?? [])
     .map((hit) => hit.site)
-    .filter((site): site is HubSite => Boolean(site) && site.status === 'active')
+    .filter(
+      (site): site is HubSite =>
+        Boolean(site) &&
+        site.status === 'active' &&
+        typeof site.id === 'string' &&
+        Boolean(site.id.trim()) &&
+        typeof site.title === 'string' &&
+        Boolean(site.title.trim()),
+    )
 
   // 空集与取数失败分开记（empty_result 是数据问题、不是中枢问题）：
   // 在 'use cache' 内抛错，空结果不进缓存、GET 层转降级，下一次轮询自愈

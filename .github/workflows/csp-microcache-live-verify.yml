@@ -113,6 +113,7 @@ jobs:
           API_PID=""
           WEB_PID=""
           WEB_C_PID=""
+          WEB_RO_PID=""
           NGINX_WORK=""
           stop_pid() {
             local pid="$1"
@@ -130,6 +131,7 @@ jobs:
             if [ -n "$NGINX_WORK" ] && [ -f "$NGINX_WORK/nginx.pid" ]; then
               nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" -s quit 2>/dev/null || true
             fi
+            stop_pid "$WEB_RO_PID"
             stop_pid "$WEB_C_PID"
             stop_pid "$WEB_PID"
             stop_pid "$API_PID"
@@ -267,6 +269,7 @@ jobs:
             cp "$NGINX_WORK/http-default.conf" "$NGINX_WORK/http-snippet.conf"
             cp deploy/nginx/58q8-home-microcache-location.conf "$NGINX_WORK/loc-a.conf"
             sed "s|127.0.0.1:3000|127.0.0.1:3002|g" deploy/nginx/58q8-home-microcache-location.conf > "$NGINX_WORK/loc-c.conf"
+            sed "s|127.0.0.1:3000|127.0.0.1:3003|g" deploy/nginx/58q8-home-microcache-location.conf > "$NGINX_WORK/loc-ro.conf"
             cat > "$NGINX_WORK/nginx.conf" <<NGINXEOF
           worker_processes 1;
           pid $NGINX_WORK/nginx.pid;
@@ -289,6 +292,11 @@ jobs:
               listen 127.0.0.1:3082;
               server_name 127.0.0.1;
               include $NGINX_WORK/loc-c.conf;
+            }
+            server {
+              listen 127.0.0.1:3083;
+              server_name 127.0.0.1;
+              include $NGINX_WORK/loc-ro.conf;
             }
           }
           NGINXEOF
@@ -325,6 +333,16 @@ jobs:
               ) > "$EVIDENCE_DIR/web-nginx-c.log" 2>&1 &
               WEB_C_PID=$!
               wait_http "http://127.0.0.1:3002/robots.txt" "web-nginx-c" "$WEB_C_PID" "$EVIDENCE_DIR/web-nginx-c.log" || NGINX_EXIT=1
+              (
+                cd apps/web
+                PORT=3003 NODE_ENV=production NAVHUB_E2E_PROD=1 NAVHUB_SITE_URL="http://127.0.0.1:3003" \
+                  NAVHUB_STORAGE_BASE_URL="http://127.0.0.1:8787" \
+                  NAVHUB_HOME_MIN_BYTES="$CI_HOME_MIN_BYTES" \
+                  NAVHUB_CSP_REPORT_ONLY=1 \
+                  exec node node_modules/next/dist/bin/next start -p 3003 -H 127.0.0.1
+              ) > "$EVIDENCE_DIR/web-nginx-ro.log" 2>&1 &
+              WEB_RO_PID=$!
+              wait_http "http://127.0.0.1:3003/robots.txt" "web-nginx-ro" "$WEB_RO_PID" "$EVIDENCE_DIR/web-nginx-ro.log" || NGINX_EXIT=1
 
               # 先以 Mode B（边缘兜底副本 edge=1）直打未预热的 web-nginx-a 验证 MISS->HIT->coalesced->Cookie BYPASS->16s STALE->+1s HIT 与降级双 MISS
               cp "$NGINX_WORK/http-fallback.conf" "$NGINX_WORK/http-snippet.conf"
@@ -350,6 +368,14 @@ jobs:
                 curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3082/"
                 echo "=== [NGINX-C] GET / degraded #2 (expect BYPASS-degraded-catalog + X-Edge-Cache: MISS, NEVER HIT) ==="
                 curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3082/"
+                echo "=== [DIRECT-RO] GET / #1 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: MISS) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3003/"
+                echo "=== [DIRECT-RO] GET / #2 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: HIT) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3003/"
+                echo "=== [NGINX-RO] GET / #1 (expect X-Edge-Cache: MISS fail-closed on report-only) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3083/"
+                echo "=== [NGINX-RO] GET / #2 (expect X-Edge-Cache: MISS, NEVER HIT on report-only) ==="
+                curl -sS -m 10 -D - -o /dev/null -H "Accept: text/html" -H "Accept-Encoding: gzip" "http://127.0.0.1:3083/"
               } > "$CURL_LOG" 2>&1
               nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" -s quit 2>/dev/null || true
               sleep 0.5
@@ -366,7 +392,7 @@ jobs:
               } >> "$CURL_LOG" 2>&1
               {
                 echo "=== Linux RSS snapshot (api / web / nginx) ==="
-                for pair in "api:$API_PID" "web-a:$WEB_PID" "web-c:$WEB_C_PID"; do
+                for pair in "api:$API_PID" "web-a:$WEB_PID" "web-c:$WEB_C_PID" "web-ro:$WEB_RO_PID"; do
                   lbl="${pair%%:*}"; p="${pair#*:}"
                   if [ -n "$p" ] && [ -r "/proc/$p/status" ]; then
                     echo "--- $lbl (pid=$p) ---"
@@ -384,6 +410,7 @@ jobs:
                 fi
               } > "$EVIDENCE_DIR/memory-linux.txt" 2>&1
               nginx -p "$NGINX_WORK" -c "$NGINX_WORK/nginx.conf" -s quit 2>/dev/null || true
+              stop_pid "$WEB_RO_PID"; WEB_RO_PID=""
               stop_pid "$WEB_C_PID"; WEB_C_PID=""
               stop_pid "$WEB_PID"; WEB_PID=""
               stop_pid "$API_PID"; API_PID=""
@@ -425,6 +452,10 @@ jobs:
           const hBR = sections['[NGINX-B] GET / post-refresh (expect X-Edge-Cache: HIT)'] || '';
           const hC1 = sections['[NGINX-C] GET / degraded #1 (expect BYPASS-degraded-catalog + X-Edge-Cache: MISS)'] || '';
           const hC2 = sections['[NGINX-C] GET / degraded #2 (expect BYPASS-degraded-catalog + X-Edge-Cache: MISS, NEVER HIT)'] || '';
+          const hDR1 = sections['[DIRECT-RO] GET / #1 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: MISS)'] || '';
+          const hDR2 = sections['[DIRECT-RO] GET / #2 (expect Report-Only hash CSP, no enforce CSP, x-home-cache: HIT)'] || '';
+          const hRO1 = sections['[NGINX-RO] GET / #1 (expect X-Edge-Cache: MISS fail-closed on report-only)'] || '';
+          const hRO2 = sections['[NGINX-RO] GET / #2 (expect X-Edge-Cache: MISS, NEVER HIT on report-only)'] || '';
           const hDef1 = sections['[NGINX-DEFAULT] GET / #1 (expect X-Edge-Cache: BYPASS, app layer only)'] || '';
           const hDef2 = sections['[NGINX-DEFAULT] GET / #2 (expect X-Edge-Cache: BYPASS, app HIT)'] || '';
           if (hdr(hB1, 'x-edge-cache') !== 'MISS' || hdr(hB1, 'x-home-cache') !== 'MISS') errs.push('NGINX-B #1 edge=' + hdr(hB1, 'x-edge-cache') + ' home=' + hdr(hB1, 'x-home-cache'));
@@ -438,6 +469,11 @@ jobs:
           if (hdr(hBR, 'x-edge-cache') !== 'HIT') errs.push('NGINX-B post-refresh expected HIT got ' + hdr(hBR, 'x-edge-cache'));
           if (hdr(hC1, 'x-edge-cache') !== 'MISS' || !hdr(hC1, 'x-home-cache').startsWith('BYPASS-degraded')) errs.push('NGINX-C #1 edge=' + hdr(hC1, 'x-edge-cache') + ' home=' + hdr(hC1, 'x-home-cache'));
           if (hdr(hC2, 'x-edge-cache') !== 'MISS' || !hdr(hC2, 'x-home-cache').startsWith('BYPASS-degraded')) errs.push('NGINX-C #2 edge=' + hdr(hC2, 'x-edge-cache') + ' home=' + hdr(hC2, 'x-home-cache'));
+          if (hdr(hDR1, 'x-home-cache') !== 'MISS' || hdr(hDR2, 'x-home-cache') !== 'HIT') errs.push('DIRECT-RO home=' + hdr(hDR1, 'x-home-cache') + '->' + hdr(hDR2, 'x-home-cache'));
+          if (hdr(hDR1, 'content-security-policy') || !hdr(hDR1, 'content-security-policy-report-only').includes("'sha256-") || /script-src[^;]*'(unsafe-inline|nonce-|strict-dynamic|unsafe-eval)/.test(hdr(hDR1, 'content-security-policy-report-only'))) errs.push('DIRECT-RO #1 CSP not strict hash report-only');
+          if (hdr(hDR2, 'content-security-policy') || !hdr(hDR2, 'content-security-policy-report-only').includes("'sha256-") || /script-src[^;]*'(unsafe-inline|nonce-|strict-dynamic|unsafe-eval)/.test(hdr(hDR2, 'content-security-policy-report-only'))) errs.push('DIRECT-RO #2 CSP not strict hash report-only');
+          if (hdr(hRO1, 'x-edge-cache') !== 'MISS' || hdr(hRO2, 'x-edge-cache') !== 'MISS') errs.push('NGINX-RO expected MISS->MISS fail-closed got ' + hdr(hRO1, 'x-edge-cache') + '->' + hdr(hRO2, 'x-edge-cache'));
+          if (hdr(hRO1, 'content-security-policy') || !hdr(hRO1, 'content-security-policy-report-only').includes("'sha256-")) errs.push('NGINX-RO #1 expected report-only hash CSP');
           if (hdr(hDef1, 'x-edge-cache') !== 'BYPASS') errs.push('NGINX-DEFAULT #1 expected BYPASS (single app layer) got ' + hdr(hDef1, 'x-edge-cache'));
           if (hdr(hDef2, 'x-edge-cache') !== 'BYPASS' || !/^HIT|MISS$/i.test(hdr(hDef2, 'x-home-cache'))) errs.push('NGINX-DEFAULT #2 edge=' + hdr(hDef2, 'x-edge-cache') + ' home=' + hdr(hDef2, 'x-home-cache'));
           if (errs.length) { console.error('NGINX_LIVE_FAIL:', errs); process.exit(1); }

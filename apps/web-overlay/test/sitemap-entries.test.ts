@@ -55,6 +55,16 @@ describe('countCategorySites', () => {
     expect(counts.has('child')).toBe(false)
     expect(counts.size).toBe(1)
   })
+
+  it('categoryId 带空白与裸 id 合并计数：未 trim 作键会拆桶漏类目', () => {
+    const counts = countCategorySites([
+      { id: 'a', categoryId: ' abc ' },
+      { id: 'b', categoryId: 'abc' },
+      { id: 'c', categoryId: 'abc ' },
+    ])
+    expect(counts.get('abc')).toBe(3)
+    expect(counts.size).toBe(1)
+  })
 })
 
 describe('categoryEntries', () => {
@@ -98,6 +108,11 @@ describe('categoryEntries', () => {
 
   it('计数缺失（中枢失败）时不产出分类条目', () => {
     expect(categoryEntries(base, [{ id: 'ok' }], null)).toHaveLength(0)
+  })
+
+  it('NaN 计数/阈值 fail-closed：未知计数不进 sitemap', () => {
+    expect(categoryEntries(base, [{ id: 'ok' }], new Map([['ok', Number.NaN]]))).toHaveLength(0)
+    expect(categoryEntries(base, [{ id: 'ok' }], new Map([['ok', 1]]), Number.NaN)).toHaveLength(0)
   })
 })
 
@@ -150,6 +165,12 @@ describe('tagEntries', () => {
   it('阈值可配置（分类页上线后可能调高）', () => {
     const entries = tagEntries(base, [{ slug: 'x', count: 10 }], 20)
     expect(entries).toHaveLength(0)
+  })
+
+  it('NaN/Infinity 计数 fail-closed，NaN 阈值退回默认门槛', () => {
+    expect(tagEntries(base, [{ slug: 'x', count: Number.NaN }])).toHaveLength(0)
+    expect(tagEntries(base, [{ slug: 'x', count: Number.POSITIVE_INFINITY }])).toHaveLength(0)
+    expect(tagEntries(base, [{ slug: 'x', count: 1 }], Number.NaN)).toHaveLength(0)
   })
 })
 

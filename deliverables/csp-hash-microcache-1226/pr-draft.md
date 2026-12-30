@@ -1,6 +1,6 @@
 # PR 草稿：feat(web): CSP hash 档 + 首页 15 秒微缓存 + 四旅程真栈补证工具与 CI 工作流
 
-> 状态：**已合流 `github/main@1ef2bcecb`（PR #1691 `fb2d749c2` 已在祖先链中），已收口安全头去重、报告型先行口径、全降级横幅/`175/1018` 判据、`minSiteCount` fail-closed 与 2GiB 容量账（2026-12-29），未部署生产（待 Muse 复核后走上线流水线）**
+> 状态：**已基于 `github/main@89062e1ee`（含 `#1854` 方案 B2）干净 rebase 收口，剔除 `docs/docs-index.json` 与 `docs/metrics.json`（`B2_CHECK_EXIT=0`），已清零 CodeQL #378 / 棘轮 +1 行 / fullscan 2 条写侧命中；未合并、未部署（停等独立审核）**
 > 分支：`feat/csp-hash-microcache-1226` → `main`（PR [#1710](https://github.com/xujinlong76-star/znwzdh/pull/1710)）
 > 红线：不合并、不部署、不改服务器现网 Nginx 配置（仅交仓库内模板与落位/回滚说明）。
 
@@ -119,7 +119,7 @@ check-csp-microcache-inprocess.mjs --browser --json -> status: PASS (exit 0)
 4. **安全头去重 + report-only 先行 + HSTS 保留 + `nginx -t` + 残余 XSS 风险明示（审计 #6）**：`proxy_hide_header X-Content-Type-Options / Referrer-Policy / Strict-Transport-Security` + `map $scheme $navhub_home_hsts_header`（HTTP 省略、HTTPS 单次输出），零重复 `Content-Security-Policy`；Stage 1 `NAVHUB_CSP_REPORT_ONLY=1` 先行（Nginx fail-closed 不缓存未 enforce 响应）→ Stage 2 enforce；明确明示 hash 模式 SSR 注入残余 XSS 风险与 `GA_ID`（非 `NEXT_PUBLIC_GA_ID`）说明。
 5. **workflow PR 路径分类补全（审计 #7）**：`.github/workflows/csp-microcache-live-verify.yml` 的 `pull_request.paths` 按 4 类补全（含 `deploy/nginx/**`、`scripts/nginx-home-microcache-config.test.mjs`、`docker/docker-compose.yml`、`scripts/prod-memory-budget.test.mjs`），真机验 Mode B（`3080`）+ Mode A 默认 `BYPASS` + 11 安全头零重复 + Linux `/proc/<pid>/status` RSS。
 6. **合并最新 `main` 与 CI 归因（审计 #4/#5）**：合流最新 `github/main` 后重跑定向测试与真栈四旅程，新 head SHA 与 CI 红项逐项归因（分支引入 vs 存量）见交付回执与 PR 评论。
-7. **台账如实登记（审计 #8）**：`CHANGELOG.md` 与 `58q8-开发进度总表.md` 均标注「未部署，待 Muse 审核」。
+7. **台账如实登记（审计 #8）**：`CHANGELOG.md` 已标注「未合并、未部署，待独立审核」（`58q8-开发进度总表.md` 在仓内未检出，标未证实）。
 - **慢窗口对比与边界**：应用进程内 `HIT` `p50=3.275ms`（真栈 run `52135473918` 10 次 `HIT` `p50=5.911ms`、`p95=8.515ms`、冷 `MISS=621.953ms`），对照生产慢窗口首页 TTFB 最高 `45.86s`；生产未部署，真实 Linux `docker stats`/`MemAvailable`/`Swap`/`OOMKilled` 需落位后 24h 回读确认。
 
 ## 待回填台账草稿行（未直接修改主树未跟踪台账）

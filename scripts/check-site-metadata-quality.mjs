@@ -196,11 +196,15 @@ export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
         }
       }
     }
+    // 未修复项：清洗后为空串（整条串台）或与原文相同，--fix 不写库，必须回流退出码，
+    // 否则自动化以 exit 0 判清洗完成，脏描述永久漏掉。只读模式下全部 finding 均未修复。
+    const unresolvedCount = findings.filter((f) => !f.after || f.after === f.before).length;
 
     return {
       totalActiveSites: rows.length,
       findingCount: findings.length,
       fixedCount,
+      unresolvedCount,
       findings,
       sharedHostCount: sharedHosts.length,
       topSharedHosts: sharedHosts.slice(0, 15),
@@ -228,7 +232,7 @@ if (isCli) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(
-      `[site-metadata-quality] scanned ${report.totalActiveSites} active sites | findings=${report.findingCount} | fixed=${report.fixedCount} | sharedHosts=${report.sharedHostCount}`,
+      `[site-metadata-quality] scanned ${report.totalActiveSites} active sites | findings=${report.findingCount} | fixed=${report.fixedCount} | unresolved=${report.unresolvedCount} | sharedHosts=${report.sharedHostCount}`,
     );
     for (const f of report.findings) {
       console.log(`- [${f.title}] (${f.url})`);
@@ -237,7 +241,8 @@ if (isCli) {
       console.log(`    after : ${f.after}`);
     }
   }
-  if (!fix && report.findingCount > 0) {
+  // 只读有 finding 即报警；--fix 后仍有未修复项（需人工补写描述）同样 fail-closed。
+  if (report.findingCount > 0 && (!fix || report.unresolvedCount > 0)) {
     process.exitCode = 1;
   }
 }

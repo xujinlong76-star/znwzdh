@@ -356,3 +356,35 @@ describe('siteDetailWebPageLd', () => {
     expect((ld.description as string).length).toBe(300)
   })
 })
+
+describe('description 截断孤代理守卫（fixall 2026-12-29）', () => {
+  const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+  // 299 个 ASCII + emoji（代理对占 2 单元）：slice(0,300) 会切出孤立高代理
+  const boundary = 'a'.repeat(299) + '\u{1F600}' + '尾巴'
+
+  it('五处 description 截断均不产孤代理且长度 ≤300', () => {
+    const descs = [
+      webSiteLd(ORIGIN, '58q8', boundary).description,
+      organizationLd(ORIGIN, '58q8', undefined, boundary).description,
+      softwareApplicationLd(ORIGIN, { slug: 'x', name: '插件', description: boundary }).description,
+      (profilePageLd(ORIGIN, { name: '作者', path: '/u/x', description: boundary }).mainEntity as Record<string, unknown>).description,
+      siteDetailWebPageLd(ORIGIN, { id: '1', title: '站', description: boundary }).description,
+    ] as string[]
+    for (const d of descs) {
+      expect(d.length).toBeLessThanOrEqual(300)
+      expect(loneSurrogate.test(d)).toBe(false)
+      expect(d).toBe('a'.repeat(299))
+    }
+  })
+
+  it('输入本身带孤代理时剔除，全孤代理不产空 description', () => {
+    expect(webSiteLd(ORIGIN, '58q8', '前\uD83D后').description).toBe('前后')
+    expect(webSiteLd(ORIGIN, '58q8', '\uD83D\uDE00'.slice(0, 1))).not.toHaveProperty('description')
+  })
+
+  it('普通中文长描述截断与 slice(0,300) 逐字一致，短描述不变', () => {
+    const zh = '国内直连工具核验'.repeat(60)
+    expect(webSiteLd(ORIGIN, '58q8', zh).description).toBe(zh.slice(0, 300))
+    expect(webSiteLd(ORIGIN, '58q8', '短描述').description).toBe('短描述')
+  })
+})

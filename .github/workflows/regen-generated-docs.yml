@@ -1,25 +1,23 @@
-# 方案 B2「主干后置生成」的 main 侧（#1019 扩围，用户 2026-12-19 拍板）：
-# PR 阶段禁带文档生成物三件套（check-generated-not-in-pr 判红），PR 阶段
-# 同时豁免三件套 --check（ci.yml verify-gates）；合并到 main 后由本 job
-# 唯一重出三件套并回推 main，消除并行 PR 在同一行各写各的必然冲突。
+# 方案 B2「主干后置生成」的 main 侧（#1019 扩围，2026-12-30 解耦收口）：
+# PR 阶段禁带文档生成物三件套（check-generated-not-in-pr 与本地 pre-commit
+# 双侧同口径判红），PR 阶段豁免三件套 --check（ci.yml verify-gates）；
+# 合并到 main 后由本 job 唯一重出三件套并回推 main，消除并行 PR 冲突。
 #
-# 边界：
+# 边界与防线：
+# - 回推门槛只跑 check-generated-consistency.mjs --generated-only：
+#   源侧 manifest/登记漂移（bot 无权修）不再连带堵死三件套重出；
+#   源侧漂移改由 --source-only 只打 ::warning:: + 置 source_drift=true
+#   开/更去重告警 issue，同时 main CI 全量照常判红，信号不丢。
+# - bot 永不自动重签迁移 manifest（审阅闸不可取消）。
 # - 只提交三件套三个路径；生成器若改动其它文件直接判红不提交。
-# - paths-ignore 三件套：本 job 自己的 regen 提交只含三件套，不再触发
-#   自己（防回环）；普通合并必含其它文件，照常触发。
-# - 回推 main 用 deploy key（secret REGEN_DEPLOY_KEY，仓库 deploy key
-#   regen-generated-docs，write）。个人仓库经典分支保护与 ruleset 均不
-#   接受 github-actions integration 作 bypass actor（2026-12-22 实测
-#   422），故 main 保护迁至 ruleset main-protection（PR+必经检查同口径），
-#   bypass actor 为 DeployKey，本 job 经 SSH 回推即走该例外。
-# - regen 落地前 ci.yml verify-gates 在 main 上三件套 --check 会红，
-#   regen 提交推送后新一轮 CI 转绿；红是「三件套还没重出」的真实信号，
-#   不用 continue-on-error 掩盖。
+# - paths-ignore 三件套：本 job 自己的 regen 提交不再触发自己（防回环）。
+# - 每轮从最新 origin/main 重生成，non-ff 有界重试（3 次），写死 HEAD:main，禁 force。
+# - 回推 main 用 deploy key（secret REGEN_DEPLOY_KEY，ruleset DeployKey bypass）。
 name: Regen Generated Docs
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
     paths-ignore:
       - docs/CODEBASE_FILE_INDEX.md
       - docs/docs-index.json
@@ -28,6 +26,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: regen-generated-docs-${{ github.ref }}
@@ -35,43 +34,97 @@ concurrency:
 
 jobs:
   regen:
-    timeout-minutes: 10
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 15
     name: 重出文档生成物三件套
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # 回推 main 需要凭据落盘；本 job 唯一职责就是回推三件套。
-          # ssh-key 使 remote 走 SSH + deploy key，命中 ruleset 的
-          # DeployKey bypass；GITHUB_TOKEN 回推会被必经检查拦下。
+          ref: main
           ssh-key: ${{ secrets.REGEN_DEPLOY_KEY }}
           persist-credentials: true
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - name: 两轮真重生成三件套（docs-index → metrics → file-index）
+      - name: 两轮重生成三件套、解耦校验并回推 main（non-ff 有界重试）
+        id: regen
         run: |
-          for round in 1 2; do
-            node scripts/gen-docs-index.mjs
-            node scripts/gen-docs-metrics.mjs
-            node scripts/gen-file-index.mjs
-          done
-          node scripts/check-generated-consistency.mjs
-      - name: 只提交三件套并回推
-        run: |
-          other="$(git status --porcelain -- . ':(exclude)docs/CODEBASE_FILE_INDEX.md' ':(exclude)docs/docs-index.json' ':(exclude)docs/metrics.json')"
-          if [ -n "$other" ]; then
-            echo "生成器改动了三件套之外的文件，拒绝提交："
-            echo "$other"
-            exit 1
-          fi
-          if git diff --quiet -- docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json; then
-            echo "三件套已是最新，无需 regen 提交"
-            exit 0
-          fi
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json
-          git commit -m "chore(docs): regen 文档生成物三件套（方案 B2 主干后置生成）"
-          git push origin HEAD:${{ github.ref_name }}
+
+          if node scripts/check-generated-consistency.mjs --source-only; then
+            echo "source_drift=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::源侧一致性漂移（migration manifest 或 check 脚本登记），bot 无权自动写入；继续重出三件套并触发告警 issue"
+            echo "source_drift=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          pushed=0
+          for attempt in 1 2 3; do
+            echo "=== regen attempt ${attempt}/3 ==="
+            git fetch origin main
+            git reset --hard origin/main
+            git clean -fd
+
+            for round in 1 2; do
+              node scripts/gen-docs-index.mjs
+              node scripts/gen-docs-metrics.mjs
+              node scripts/gen-file-index.mjs
+            done
+            node scripts/check-generated-consistency.mjs --generated-only
+
+            other="$(git status --porcelain -- . ':(exclude)docs/CODEBASE_FILE_INDEX.md' ':(exclude)docs/docs-index.json' ':(exclude)docs/metrics.json')"
+            if [ -n "$other" ]; then
+              echo "生成器改动了三件套之外的文件，拒绝提交："
+              echo "$other"
+              exit 1
+            fi
+
+            if git diff --quiet -- docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json; then
+              echo "三件套已是最新，无需 regen 提交"
+              pushed=1
+              break
+            fi
+
+            git add docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json
+            git commit -m "chore(docs): regen 文档生成物三件套（方案 B2 主干后置生成）"
+            if git push origin HEAD:main; then
+              echo "regen 提交已回推 main"
+              pushed=1
+              break
+            fi
+            echo "::warning::attempt ${attempt}/3 回推失败（可能遭遇并发 non-fast-forward），准备拉取最新 main 重试"
+            sleep $((attempt * 3))
+          done
+
+          if [ "$pushed" -ne 1 ]; then
+            echo "::error::regen 连续 3 次回推 main 失败"
+            exit 1
+          fi
+      - name: 失败或源侧漂移告警（去重 issue + Step Summary）
+        if: failure() || steps.regen.outputs.source_drift == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_DRIFT: ${{ steps.regen.outputs.source_drift }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## regen-generated-docs 告警"
+            echo "- Run: ${RUN_URL}"
+            echo "- source_drift: \`${SOURCE_DRIFT:-unknown}\`"
+            echo "- job status: \`${{ job.status }}\`"
+            echo "- 提示：源侧 migration manifest 漂移需人工审阅变更后本地重签，bot 永不自动写入。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          TITLE="chore(ci): regen-generated-docs 异常或源侧漂移告警"
+          EXISTING="$(gh issue list --state open --search "in:title regen-generated-docs" --json number --jq '.[0].number // empty' || true)"
+          BODY="regen-generated-docs 运行需要关注：${RUN_URL}（job=${{ job.status }}，source_drift=${SOURCE_DRIFT:-unknown}）。若为 migration manifest 漂移，请人工审阅变更后在本地重签迁移 manifest。"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY" || true
+          else
+            gh issue create --title "$TITLE" --body "$BODY" || true
+          fi

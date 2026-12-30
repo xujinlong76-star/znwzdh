@@ -136,7 +136,7 @@ if (check) {
     const firstDiff = Array.from({ length: maxLines }, (_, i) => i).find(
       (i) => currentLines[i] !== generatedLines[i],
     );
-    console.error("[file-index] ❌ 索引漂移：请运行 node scripts/gen-file-index.mjs 重出并同批提交");
+    console.error("[file-index] ❌ 索引漂移：PR 阶段勿带三件套（方案 B2，合并后由 regen job 统一重出）；main 上出现此红说明 regen 未落地，查 regen-generated-docs workflow");
     if (firstDiff !== undefined) {
       console.error(`[file-index] 首个差异行 ${firstDiff + 1}`);
       console.error(`[file-index] 当前：${JSON.stringify(currentLines[firstDiff] ?? "<missing>")}`);

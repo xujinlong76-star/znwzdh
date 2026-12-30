@@ -443,7 +443,7 @@ function check() {
   if (problems.length) {
     console.error("[docs-index] ❌ --check 未通过（" + problems.length + " 项）：");
     for (const p of problems) console.error("  - " + p);
-    console.error("  修法：node scripts/gen-docs-index.mjs（重新生成）后连同新增文档一起提交。");
+    console.error("  修法：PR 阶段勿带三件套（方案 B2，合并后由 regen job 统一重出）；main 上出现此红说明 regen 未落地，查 regen-generated-docs workflow，勿本地 regen 提交。");
     process.exit(1);
   }
   const idx = existing.json;

@@ -297,8 +297,11 @@ export async function removeOfflineVideo(id: string): Promise<void> {
       tx.onerror = () => reject(tx.error)
     })
   } catch {
-    lsRemove(id)
+    // IDB 失败时下方 finally 仍会清兜底，双后端都删才算删
   } finally {
+    // 双后端删除：IDB 成功时也要清 localStorage 兜底里的同 id 旧副本，
+    // 否则 IDB 后续失败/不可用时 list 回退 lsList，已删条目会复活。
+    lsRemove(id)
     invalidateOfflineIdSet()
   }
 }
@@ -502,8 +505,11 @@ export async function clearOfflineCache(): Promise<void> {
       tx.onerror = () => reject(tx.error)
     })
   } catch {
-    lsClear()
+    // IDB 失败时下方 finally 仍会清兜底，双后端都清才算清
   } finally {
+    // 双后端清空：IDB 成功时也要清 localStorage 兜底，
+    // 否则 IDB 后续失败/不可用时 list 回退 lsList，已清条目会整批复活。
+    lsClear()
     invalidateOfflineIdSet()
   }
 }

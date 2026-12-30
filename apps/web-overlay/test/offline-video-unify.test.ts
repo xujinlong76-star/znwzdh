@@ -64,3 +64,22 @@ describe('离线管理器走统一存储', () => {
     expect(source).toContain('播放仍需联网')
   })
 })
+
+describe('删除/清空双后端同清（防兜底复活）', () => {
+  const source = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../src/lib/offline-video-cache.ts'),
+    'utf8',
+  )
+
+  it('removeOfflineVideo 的 finally 清 localStorage 兜底', () => {
+    const fn = source.slice(source.indexOf('export async function removeOfflineVideo'))
+    const body = fn.slice(0, fn.indexOf('\n}\n'))
+    expect(body).toContain('finally')
+    expect(body.slice(body.indexOf('finally'))).toContain('lsRemove(id)')
+  })
+
+  it('clearOfflineCache 的 finally 清 localStorage 兜底', () => {
+    const fn = source.slice(source.indexOf('export async function clearOfflineCache'))
+    expect(fn.slice(fn.indexOf('finally'))).toContain('lsClear()')
+  })
+})

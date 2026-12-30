@@ -623,7 +623,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               asChild
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 inline-flex"
+              className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 hidden sm:inline-flex"
             >
               <Link href="/me" title="用户中心" aria-label="用户中心">
                 <User className="h-4 w-4" />

@@ -1,10 +1,10 @@
 # 全站重复功能与重复入口研究修复证据包（dedupe-features-1229）
 
 - **分支**：`feat/dedupe-features-1229`
-- **基线**：`github/main@fb588b6eeb2f698e483ea2185749cbc67feaae36`
-- **部署状态**：**未合并、未部署**（待 PR #1828 先合并后合入）
+- **基线**：`github/main@89062e1ee`（已自 `fb588b6ee` rebase 至 PR `#1854` + regen 后主干；按方案 B2 移除 `5be9968b4` 生成物提交，且 `9df05c81e` 的 `opensearch.test.ts` 已上游合并自动丢弃）
+- **部署状态**：**未合并、未部署**（待 PR `#1828` 先合并后合入）
 - **参考审计**：豆包 `design-bench-1219/evidence/duplicate-entry-{audit,desktop,fullpage}-1229.md`（已逐条回源 `github/main` 核实，未照抄）
-- **PR #1828 依赖顺序**：`PR #1828 (feat/search-merge-1228@752d50088)` → `feat/dedupe-features-1229` →（可选）`feat/search-merge-p3-1228@d0664575e`
+- **依赖顺序与冲突面**：`PR #1828 (feat/search-merge-1228@752d50088)` → `PR #1829 (feat/detail-subsites-enhance-1229@9f1097775)` / `feat/dedupe-features-1229`（`#1829` 与本分支在 `site-detail-view.tsx` 存在内容冲突，与 `#1828` 仅台账/测试文件重叠，详见 §5） →（可选）`feat/search-merge-p3-1228@d0664575e`
 
 > **采集方式诚实说明**：`before/` 与 `after/` 各 8 张 PNG 为 **零回环组件级 Chrome headless 实拍**（`esbuild` + `react-dom/server renderToStaticMarkup` + 轻量 preflight/layout CSS + 系统 Chrome `1440×900` / `390×844`），未启 Next 全站构建（本机 C 盘仅余 6.87 GB 禁重构建、可用物理内存 0.16–5.16 GB / 15.90 GB、Windows 阻断回环 TCP）。完整线上基线截图见豆包 57/58/59 证据目录。
 
@@ -40,10 +40,19 @@
 | `relatedTagsTruncated_search_tag_links` | `1` | `0` |
 | `relatedTagsDefault_search_tag_links` | `1` | `1` |
 
-## 3. 存量说明
+## 3. 存量说明与 2026-12-30 rebase/归因记录
 
-- `58q8-开发进度总表.md` 在 `github/main` 仓库内未检索到（标未证实）；本表与 `CHANGELOG.md` + `apps/web-overlay/src/app/changelog/changelog-data.ts` 同步记账。
-- `knn-detail-link-guard.test.ts` 与 `site-detail-404.test.ts` 在 `github/main@fb588b6ee` 存量断言硬编码 `href={/site/${encodeURIComponent(s.id)}}`（已被主干 `siteDetailPath(s)` 迁移替代）且依赖生成的 `apps/web/` 镜像，属主干既有问题，本 PR 未越界修改。
+- `58q8-开发进度总表.md` 为主工作树本地未跟踪台账（`git ls-files` 无此文件）；本表与 `CHANGELOG.md` + `apps/web-overlay/src/app/changelog/changelog-data.ts` 同步记账。
+- **守卫先红后绿证伪（`fb588b6ee` 旧代码）**：回退 16 个改动源码至 `fb588b6ee` 复跑 `dedupe-features-guard.test.ts` 得 **12 failed / 1 passed**（12 条结构守卫全红，仅纯函数单测 `dedupeHotPicks` 通过）；合入本分支后 13/13 全绿。
+- **影响面 143 套定向测试归因（对照 `github/main@89062e1ee`）**：`14 failed | 129 passed (143)`；将 16 个改动源码临时还原 `github/main@89062e1ee` 复跑 14 个失败文件得 `12 failed | 2 passed (14)`：
+  - **2 条分支引入红（已修复清零）**：① `plugin-phase2e-feedback.test.ts`「卡片标题有 active: 按下态」（`plugin-card.tsx` 恢复 stretched-link 上的 `active:opacity-70`）；② `plugin-similar-degrade.test.ts`「区分服务端 degraded 与真空态」（改为语义结构断言 `degraded` 分支不静默 `return null`，`ready` 分支过滤 `visibleItems` 为空才返回 `null`；双向变异 `M1_EXIT=1` / `M2_EXIT=1` 均捕获）。修后 8 套关键测试 `8/8` 全绿。
+  - **12 个存量失败文件（`main@89062e1ee` 同红，本分支未引入）**：`a11y-contrast.test.ts`、`ask-page.test.ts`、`fullscan-a8-visit-reporting.test.ts`、`fullscan-l-residuals.test.ts`、`knn-detail-link-guard.test.ts`（`siteDetailPath(s)` 迁移存量断言）、`list-degrade.test.ts`、`og-metadata.test.ts`、`opaque-code-sandbox-guard.test.ts`、`quicklinks-wiring.test.ts`、`route-state-coverage.test.ts`、`site-detail-404.test.ts`（同上存量断言）、`url-hygiene.test.ts`。
+
+## 5. 与 PR #1828 / PR #1829 冲突面（`git merge-tree` 实测）
+
+- **vs PR `#1828`（`752d50088`，`behindMain=2`，含旧生成物）**：重叠 3 文件（`CHANGELOG.md`、`changelog-data.ts`、`en-html-lang-changelog-1224.test.ts`）；`merge-tree` 内容冲突为 `en-html-lang-changelog-1224.test.ts` + 旧版遗留 `opensearch.test.ts`/`docs-index.json`/`metrics.json`（零业务源码冲突）。
+- **vs PR `#1829`（`9f1097775`，`behindMain=2`，含旧生成物）**：重叠 4 文件（`CHANGELOG.md`、`changelog-data.ts`、`site-detail-view.tsx`、`en-html-lang-changelog-1224.test.ts`）；`merge-tree` 内容冲突为 `changelog-data.ts`、`site-detail-view.tsx`、`en-html-lang-changelog-1224.test.ts` + 旧版遗留 `docs-index.json`/`metrics.json`。
+- **推荐顺序**：`#1854`（已合入 `5103e45bf`）→ `#1828`（先解 B2 生成物并合入，同步 `navigation-toolbar.tsx` 等搜索入口）→ `#1829` 或本 PR（后合入方解 `site-detail-view.tsx` 与台账 `en-html-lang-changelog-1224.test.ts` 计数冲突）。
 
 ## 4. 视觉核对记录（独立子代理审阅 `before/` vs `after/` 16 张 PNG）
 

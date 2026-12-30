@@ -683,7 +683,7 @@ export function PluginCard<T extends MarketplaceCard>({
             href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
             aria-label={`查看插件「${plugin.name}」详情`}
             title={`查看插件「${plugin.name}」详情`}
-            className="h-8 px-2.5 inline-flex items-center text-xs whitespace-nowrap text-muted-foreground hover:text-foreground font-medium rounded-lg hover:bg-muted/60 transition-colors after:absolute after:inset-0 after:z-0 after:rounded-2xl after:content-['']"
+            className="h-8 px-2.5 inline-flex items-center text-xs whitespace-nowrap text-muted-foreground hover:text-foreground font-medium rounded-lg hover:bg-muted/60 active:opacity-70 transition-colors after:absolute after:inset-0 after:z-0 after:rounded-2xl after:content-['']"
           >
             详情
           </Link>

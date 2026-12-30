@@ -9,6 +9,8 @@
  * 纯算法实现，0 DOM 依赖，跨 Node.js 和浏览器通用。
  */
 
+import { parseSiteUrl } from "./url-host.ts"
+
 export interface WaybackSnapshotInfo {
   available: boolean
   url?: string
@@ -23,7 +25,10 @@ export function normalizeTargetUrl(url: string): string {
   if (!url) return ''
   try {
     const raw = url.trim()
-    const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`)
+    // parseSiteUrl 替代 startsWith('http') 嗅探：httpbin.org 类裸域名不再误判、
+    // httpx:// 等非 http(s) 方案直接拒收（返回空串走既有回落）。
+    const parsed = parseSiteUrl(raw)
+    if (!parsed) return ''
     // 移除常见跟踪参数
     const paramsToDelete: string[] = []
     parsed.searchParams.forEach((_, key) => {

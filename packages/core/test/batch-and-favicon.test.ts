@@ -93,6 +93,9 @@ describe('确定性渐变徽标与自适应 Favicon 生成管线 (Deterministic 
 
     // 3. 通用域名直取站点自身 favicon（历史上的 icon.horse CDN 已移除：不再外泄浏览记录）
     expect(resolveSiteIcon('https://github.com/features/copilot', 'GitHub Copilot')).toBe('https://github.com/favicon.ico')
+    // 以 http 开头的裸域名走 parseSiteUrl 补方案，不再解析失败返回空串
+    expect(resolveSiteIcon('httpbin.org')).toBe('https://httpbin.org/favicon.ico')
+    expect(resolveSiteIcon('httpx://evil.com')).toBe('')
     expect(resolveSiteIcon('https://bilibili.com', '哔哩哔哩')).toBe('https://bilibili.com/favicon.ico')
     expect(resolveSiteIcon('https://taobao.com', '淘宝')).toBe('https://taobao.com/favicon.ico')
 

@@ -133,6 +133,10 @@ describe('坏链自愈与时间机器历史镜像回溯 (Wayback Resolver Engine
 
   it('无协议头的输入会补成 https', () => {
     expect(normalizeTargetUrl('example.com/x')).toBe('https://example.com/x')
+    // 以 http 开头的裸域名不得被 startsWith('http') 嗅探误判为绝对 URL
+    expect(normalizeTargetUrl('httpbin.org/get')).toBe('https://httpbin.org/get')
+    // 非 http(s) 方案直接拒收，不拼进 archive.org 请求
+    expect(normalizeTargetUrl('httpx://evil.com/x')).toBe('')
   })
 
   it('构造准确的 Wayback Machine 历史快照与存档 URL', () => {

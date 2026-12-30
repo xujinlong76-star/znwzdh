@@ -14,7 +14,10 @@
  *    不猜集数；
  *  - 同一页出现多个不一致的集数时返回 null（不挑一个当真的）；
  *  - 空壳详情页（如满院亲戚 S7，13KB、无正文无数据）无集数，返回 null。
+ *  - 集数须过合理性守卫（1..100000，见 ranking.ts），日期须验真，
+ *    脏值不采信（集数脏 → 整体 null；日期脏 → releasedAt 置 null）。
  */
+import { isPlausibleEpisode, plausibleDateOrNull } from "./ranking.ts";
 export interface SoduanjuSubjectInfo {
   /** 最新集数：已完结 = 全集数；连载中 = 已更新集数。 */
   episodes: number;
@@ -39,7 +42,8 @@ function uniqueNumber(re: RegExp, html: string): number | null {
   let m: RegExpExecArray | null;
   while ((m = re.exec(html)) !== null) {
     const n = Number(m[1]);
-    if (Number.isFinite(n)) values.add(n);
+    if (!isPlausibleEpisode(n)) return null;
+    values.add(n);
   }
   if (values.size === 0) return null;
   if (values.size > 1) return null;
@@ -57,6 +61,6 @@ export function parseSoduanjuSubject(html: string): SoduanjuSubjectInfo | null {
   const episodes =
     uniqueNumber(FULL_EPISODES_RE, html) ?? uniqueNumber(UPDATED_EPISODES_RE, html);
   if (episodes === null) return null;
-  const releasedAt = RELEASE_DATE_RE.exec(html)?.[1] ?? null;
+  const releasedAt = plausibleDateOrNull(RELEASE_DATE_RE.exec(html)?.[1] ?? null);
   return { episodes, finished, releasedAt };
 }

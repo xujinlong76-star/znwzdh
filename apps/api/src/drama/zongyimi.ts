@@ -10,7 +10,7 @@
  * 顺带提取，用于在每日检查事件里记录陈旧度——资料站停更时（如某剧
  * 2026-11-06 后再未动）不要长期拿冻结数充当“在查”。
  */
-import { parseRankingEpisode } from "./ranking.ts";
+import { isPlausibleEpisode, parseRankingEpisode, plausibleDateOrNull } from "./ranking.ts";
 
 export interface ZongyimiSubjectResult {
   episode: number | null;
@@ -26,13 +26,17 @@ export interface ZongyimiSubjectResult {
  */
 export function parseZongyimiSubject(html: string, titleMatch: string): ZongyimiSubjectResult {
   const updatedMatch = html.match(/<dt>\s*资料更新\s*<\/dt>\s*<dd>\s*(\d{4}-\d{2}-\d{2})\s*<\/dd>/);
-  const sourceUpdatedAt = updatedMatch?.[1] ?? null;
+  const sourceUpdatedAt = plausibleDateOrNull(updatedMatch?.[1] ?? null);
   if (!html) return { episode: null, sourceUpdatedAt };
   const values: number[] = [];
   const totalRe = /<dt>\s*总集数\s*<\/dt>\s*<dd>\s*(\d+)\s*集\s*<\/dd>/g;
   for (const match of html.matchAll(totalRe)) {
     const value = match[1];
-    if (value !== undefined) values.push(Number(value));
+    if (value !== undefined) {
+      const n = Number(value);
+      if (!isPlausibleEpisode(n)) return { episode: null, sourceUpdatedAt };
+      values.push(n);
+    }
   }
   if (values.length > 0) {
     const first = values[0];

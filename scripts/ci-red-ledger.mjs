@@ -17,7 +17,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseJunit } from "./junit-summary.mjs";
+import { parseJunit, validateJunitReport } from "./junit-summary.mjs";
 import { diffLedger, renderLedger, updateLedger, validateLedger } from "./lib/ci-red-ledger.mjs";
 
 const P = "[ci-red-ledger] ";
@@ -105,6 +105,11 @@ function main(argv) {
       return 2;
     }
     const report = parseJunit(readFileSync(file, "utf8"));
+    const problems = validateJunitReport(report);
+    if (problems.length > 0) {
+      console.error(`${P}junit 产物不可解析：${file}——${problems.join("；")}（不能把没解析出来当没有新红，更不能 --update 洗账）`);
+      return 2;
+    }
     totals.tests += report.totals.tests;
     totals.failures += report.totals.failures;
     totals.errors += report.totals.errors;

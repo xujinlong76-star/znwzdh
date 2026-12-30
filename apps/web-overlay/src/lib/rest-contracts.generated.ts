@@ -207,6 +207,54 @@ export interface SearchHotwordsResponse {
 }
 
 /**
+ * GET /api/admin/search/measurement
+ */
+export interface SearchMeasurementResponse {
+  ok: true;
+  storage: "memory-rolling-utc";
+  days: number;
+  retentionDays: number;
+  privacy: {
+    storesRawIp: false;
+    uvMethod: "daily-salted-hmac-sha256-16hex";
+    [key: string]: unknown;
+  };
+  totals: {
+    searchCount: number;
+    exactZeroResultCount: number;
+    keywordZeroResultCount: number;
+    zeroResultRate: number | null;
+    keywordZeroResultRate: number | null;
+    uvSumByDay: number;
+    [key: string]: unknown;
+  };
+  daily: ({
+    day: string;
+    searchCount: number;
+    exactZeroResultCount: number;
+    keywordZeroResultCount: number;
+    zeroResultRate: number | null;
+    uvCount: number;
+    uvCapped: boolean;
+    queriesCapped: boolean;
+    [key: string]: unknown;
+  })[];
+  topQueries: {
+    query: string;
+    count: number;
+    lastAt: number;
+    [key: string]: unknown;
+  }[];
+  zeroResultQueries: {
+    query: string;
+    count: number;
+    lastAt: number;
+    [key: string]: unknown;
+  }[];
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/sites
  * GET /api/sites/{id}/similar
  */
@@ -4396,6 +4444,7 @@ export interface RestContractRoutes {
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
   "GET /api/admin/screenshots/due": ScreenshotDueResponse;
   "GET /api/admin/screenshots/stats": ScreenshotStatsResponse;
+  "GET /api/admin/search/measurement": SearchMeasurementResponse;
   "GET /api/admin/site-reports": SiteReportsListResponse;
   "GET /api/admin/visual/health": AdminVisualHealthResponse;
   "GET /api/admin/visual/jobs": AdminVisualJobsResponse;

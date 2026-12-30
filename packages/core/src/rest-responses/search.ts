@@ -90,3 +90,50 @@ export const SearchHotwordsResponse = z.looseObject({
   hotwords: z.array(z.string()),
   suggestionsDegraded: z.literal(true).optional(),
 });
+
+/* ------------------------------------------------------------------ *
+ * 轻量搜索量测聚合（管理只读）
+ * ------------------------------------------------------------------ */
+
+const SearchMeasurementQueryItem = z.looseObject({
+  query: z.string(),
+  count: z.number().int(),
+  lastAt: z.number(),
+});
+
+const SearchMeasurementDayBucket = z.looseObject({
+  day: z.string(),
+  searchCount: z.number().int(),
+  exactZeroResultCount: z.number().int(),
+  keywordZeroResultCount: z.number().int(),
+  zeroResultRate: z.number().nullable(),
+  uvCount: z.number().int(),
+  uvCapped: z.boolean(),
+  queriesCapped: z.boolean(),
+});
+
+/**
+ * GET /api/admin/search/measurement：进程内存滚动 7 日 UTC 搜索量测聚合读数。
+ * 隐私边界：不存储或返回明文 IP / UV 哈希值；空态 zeroResultRate 为 null。
+ */
+export const SearchMeasurementResponse = z.looseObject({
+  ok: z.literal(true),
+  storage: z.literal("memory-rolling-utc"),
+  days: z.number().int(),
+  retentionDays: z.number().int(),
+  privacy: z.looseObject({
+    storesRawIp: z.literal(false),
+    uvMethod: z.literal("daily-salted-hmac-sha256-16hex"),
+  }),
+  totals: z.looseObject({
+    searchCount: z.number().int(),
+    exactZeroResultCount: z.number().int(),
+    keywordZeroResultCount: z.number().int(),
+    zeroResultRate: z.number().nullable(),
+    keywordZeroResultRate: z.number().nullable(),
+    uvSumByDay: z.number().int(),
+  }),
+  daily: z.array(SearchMeasurementDayBucket),
+  topQueries: z.array(SearchMeasurementQueryItem),
+  zeroResultQueries: z.array(SearchMeasurementQueryItem),
+});

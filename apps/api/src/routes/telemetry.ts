@@ -6,7 +6,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { TelemetryEventBody, TelemetryVitalsBody, type RetrievalChannel } from "@navhub/core";
 import { refreshUserProfile } from "../profile-service.ts";
-import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
+import { identityTrusted, parseTimeWindow, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
+import { getSearchMeasurementSummary } from "../search-measurement.ts";
 
 import type { AppContext } from "../context.ts";
 import { cachedSiteStats } from "../stats-cache.ts";
@@ -20,6 +21,17 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
 
   // 计数走进程内缓存（P1-5）：SSE 心跳、health 探针与这里共用同一次刷新
   app.get("/api/stats", { config: { scope: "read" } }, async () => cachedSiteStats(ctx));
+
+  // 轻量搜索量测聚合读接口（仅需 read 权限；每日盐哈希 UV、零 IP 明细、进程内存 7 日滚动桶）
+  app.get(
+    "/api/admin/search/measurement",
+    { config: { scope: "read", cache: { maxAge: 10 } } },
+    async (req) => {
+      const days = parseTimeWindow(req.query as Record<string, unknown>, "days", 1, 1, 7);
+      const limit = parseTimeWindow(req.query as Record<string, unknown>, "limit", 20, 1, 100);
+      return getSearchMeasurementSummary(days, Date.now(), limit);
+    },
+  );
 
   /**
    * 事件上报（前端点击/收藏等行为）。

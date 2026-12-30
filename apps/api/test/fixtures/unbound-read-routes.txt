@@ -188,6 +188,8 @@ HEAD /api/admin/plugins/seed-sync/status/{jobId}
 HEAD /api/admin/scene-submissions
 HEAD /api/admin/screenshots/due
 HEAD /api/admin/screenshots/stats
+# GET /api/admin/search/measurement 已绑定 SearchMeasurementResponse；HEAD 由 Fastify 自动生成，无独立响应体
+HEAD /api/admin/search/measurement
 HEAD /api/admin/site-reports
 HEAD /api/admin/stats/trends
 HEAD /api/admin/user-center/metrics

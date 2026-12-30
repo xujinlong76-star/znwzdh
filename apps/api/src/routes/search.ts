@@ -7,6 +7,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
 import { slugify } from "@navhub/store";
 import { recordSearchChannels, recordSearchSuggestionsDegraded, recordSearchWriteFailure } from "../metrics.ts";
+import { recordSearchMeasurement } from "../search-measurement.ts";
 import { refreshUserProfile } from "../profile-service.ts";
 import { badRequest, clampFacets, FACET_MAX_JSON_LENGTH, identityTrusted, requestIdentityOf } from "./shared.ts";
 
@@ -278,7 +279,24 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     /** 建议读侧失败：hits 已经算出，不能因为「附加信息」读不出来而整单 5xx */
     let suggestionsDegraded = false;
     if (q) {
+      const keywordChannels = new Set(["exact", "fts", "pinyin"]);
+      const hasKeywordHit =
+        result.hits.length > 0 &&
+        result.hits.some((h) =>
+          Object.keys(h.contributions ?? {}).some((c) => keywordChannels.has(c)),
+        );
       if (isFirstPage && !isProbe) {
+        try {
+          recordSearchMeasurement({
+            query: q,
+            exactZero: result.hits.length === 0,
+            keywordZero: !hasKeywordHit,
+            visitorKey: req?.ip || attributedIdentity || undefined,
+            telemetryEnabled,
+          });
+        } catch {
+          // 轻量内存量测尽力而为，不阻断搜索主路径
+        }
         await ctx.repo
           .recordEvent("search", { query: q, identity: attributedIdentity ?? undefined })
           .catch(() => recordSearchWriteFailure("event_search"));
@@ -318,10 +336,6 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         // 对热词口径等同零结果——「zzzz不存在的站」正是靠语义近邻躲过 zero_result
         // 记录、混进热词榜的。语义近邻是未满足的需求信号，记 zero_result 让
         // 热词排除与分类治理都看得见它。
-        const keywordChannels = new Set(["exact", "fts", "pinyin"]);
-        const hasKeywordHit = result.hits.some((h) =>
-          Object.keys(h.contributions ?? {}).some((c) => keywordChannels.has(c)),
-        );
         if (!hasKeywordHit) {
           await ctx.repo
             .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined })

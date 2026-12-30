@@ -8,6 +8,12 @@
 
 ### 新增
 
+- **量测落地（GA 核查 + 80 条搜索金标 + 轻量量测端点，未合并未部署，待独立审核）**：基于 `github/main@75effcf63`，新增 `docs/audits/measurement-ga-golden-2026-12-30.md`、`scripts/fixtures/search-golden-80.json`、`scripts/run-search-golden-eval.mts`、`apps/api/src/search-measurement.ts` 与 `apps/api/test/search-measurement.test.ts`，并在 `apps/api/src/routes/search.ts`、`apps/api/src/routes/telemetry.ts` 与 `packages/core/src/rest-responses/{search,bindings}.ts`（同步重生 `apps/web-overlay/src/lib/rest-contracts.generated.ts`，`HEAD` 自动路由按同范式登记 `unbound-read-routes.txt`）完成最小接线与契约绑定。
+  - **GA 核查**：代码读 `process.env.GA_ID`（白名单 `/^G-[A-Z0-9]+$/`）、CSP 已放行 GTM/GA、compose 已透传；线上 `www.58q8.com` 返回 `HTTP 200` 且未注入 `gtag`（缺口：生产未配置 `GA_ID`，非代码故障）。
+  - **80 条搜索金标基线（真实 6,457 活跃站点快照、`keyword` 模式、`k=10`）**：`Hit@1=63/80 (78.8%)`、`Hit@3=76/80 (95.0%)`、`Hit@10=79/80 (98.8%)`、`MRR@10=0.8897`、精确/无关键词零结果率均为 `0/80 (0.0%)`；真实暴露 `q19` `"ai"` 返回 `Airsonic`/`Airtable` 及 `"vue"`/`"feishu"`/`"bilibili"`/`"知网"` 子站压过主站等问题。
+  - **轻量量测端点**：`GET /api/admin/search/measurement`（`scope: "read"`，匿名 `401`），进程内存滚动 7 日 UTC 聚合、每日盐 `HMAC-SHA256` 16-hex UV、不存明文 IP、空态 `zeroResultRate: null`、尊重 `telemetryEnabled=false` 与容量上限；重启归零（长期趋势仍由 `events` 表承担）。
+  - **验证**：先红（缺模块 `exit 1`）后绿，`search-measurement.test.ts` + `response-contracts.test.ts` `72/72` 绿（`exit 0`），`route-policy`/`search-telemetry-identity`/`telemetry-first-visit` `31/31` 绿，`check-rest-contract-coverage` / `typecheck`（6 包）/ `check-generated-consistency --source-only` 均 `exit 0`。
+
 ### 变更
 
 - **长期 C · 首页任务胶囊重构（阶段 1，待 Muse 审核，未合并未部署）**：基于 `github/main@898b606c4`，新增 `apps/web-overlay/src/lib/home-task-capsules.ts`、`apps/web-overlay/src/components/home-task-capsule-hub.tsx` 与 `apps/web-overlay/test/home-task-capsule-hub.test.ts`，在 `navigation-content.tsx`（及镜像 `apps/web/src/components/navigation-content.tsx`）最小挂载并默认折叠传统分类网格为二级区（编辑态/单分类聚焦/工作区筛选自动展开，底部 SEO 目录带与全部详情/子站路由保留）。覆盖精选 + 10 个高频任务胶囊（含查快递/看剧/找免费AI/办政务/抠图/写论文等），原生 `GET /search` 表单复用 `buildZeroResultEngines` 多引擎出口，59/59 本地图标实存且无竞价混排。证据：守卫先红后绿（7/7 + 双向变异 exit 1 还原）、12/14 套定向守卫全绿（143/145，唯一既有项为 `tw-source-coverage` 主干 `sitemap` 2 路由）、`check-frontend-typecheck.mjs` 0 错、`check-web-overlay.mjs` exit 0、`next build --webpack` exit 0、零回环真实 Chrome 1920/390 截图（溢出 0 / 破图 0 / 圆角图 0 / 小按钮 0 / 控制台报错 0）；因当前 Windows 环境阻断 `127.0.0.1` 回环 TCP，完整 HTTP 跨页全栈旅程与 `feat/integration10-1225` 在 `navigation-content.tsx` 的 2 处合并点留待 Muse 审核环境复验。

@@ -11,7 +11,7 @@ import { FacetsResponse, PluginDetailResponse, RelatedTagsResponse, RelationsUpd
 import { BriefHistoryResponse, BriefTodayResponse, DramaCalendarResponse, DramaCheckStatesResponse, DramaRankingsResponse, HotlistResponse, RankNewResponse, RankTrendingResponse } from "./rank-brief.ts";
 import { SceneDetailResponse, SceneListResponse } from "./scene.ts";
 import { SearchHistoryPageResponse } from "./search-history.ts";
-import { SearchHotwordsResponse, SearchResponse } from "./search.ts";
+import { SearchHotwordsResponse, SearchMeasurementResponse, SearchResponse } from "./search.ts";
 import { HealthResponse, SiteListResponse, SitePayload } from "./site.ts";
 import { ShortlinkCreateResponse, SiteReportCreateResponse, SiteReportReviewResponse, SiteReportsListResponse, SubmissionCreateResponse, SubmissionReceiptResponse } from "./submissions.ts";
 import { TaxonomyAuditResponse, TaxonomyBatchResponse, TaxonomyProposalMutationResponse } from "./taxonomy-admin.ts";
@@ -82,6 +82,8 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/search": { schema: SearchResponse, name: "SearchResponse" },
   // 搜索框热词：/search 空态「大家都在搜」chips 的数据源（只读公开端点）
   "GET /api/search/hotwords": { schema: SearchHotwordsResponse, name: "SearchHotwordsResponse" },
+  // 轻量搜索量测聚合：滚动 7 日 UTC 计数/零结果率/日盐 HMAC UV（管理只读，零 IP 明细）
+  "GET /api/admin/search/measurement": { schema: SearchMeasurementResponse, name: "SearchMeasurementResponse" },
   "GET /api/sites": { schema: SiteListResponse, name: "SiteListResponse" },
   "GET /api/categories": { schema: CategoryListResponse, name: "CategoryListResponse" },
   "GET /api/categories/page": { schema: CategoryPageResponse, name: "CategoryPageResponse" },

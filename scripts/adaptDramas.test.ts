@@ -474,3 +474,44 @@ test('14. Webhook 异常响应处理：远端返回非 2xx 时抛出带渠道信
     }
   );
 });
+
+test('15. 脏日期防护：假月/假日不直入排播，非法日降到月、非法月降 unknown', () => {
+  const dirty = adaptAndCleanDramas({
+    charts: [],
+    hot: [],
+    todayISO: TODAY,
+    calendar: {
+      upcoming: [
+        { title: '假月剧', releaseDate: '2026-13-40', previousDate: '2026-13-01' },
+        { title: '假日剧', releaseDate: '2027-02-31' },
+        { title: '中文假月剧', releaseDate: '13月40日' },
+        { title: '中文假日剧', releaseDate: '2月31日' },
+        { title: '预期假月剧', expectedText: '预计13月上线' },
+        { title: '闰年真日剧', releaseDate: '2028-02-29', previousDate: '2028-2-9' },
+      ],
+      justLaunched: [
+        { title: '退榜脏日剧', releaseDate: '2026-11-20', leftReserveListAt: '2026-02-31' },
+      ],
+    },
+  });
+  const find = (base: string) =>
+    dirty.dramas.find((d) => d.normalizedBaseTitle === base);
+
+  // 非法月：releaseDate/expectedMonth/previousDate 全部不编造
+  assert.equal(find('假月剧')?.schedule?.releaseDate, undefined);
+  assert.equal(find('假月剧')?.schedule?.expectedMonth, undefined);
+  assert.equal(find('假月剧')?.schedule?.previousDate, undefined);
+  assert.equal(find('中文假月剧')?.schedule?.releaseDate, undefined);
+  assert.equal(find('中文假月剧')?.schedule?.expectedMonth, undefined);
+  assert.equal(find('预期假月剧')?.schedule?.expectedMonth, undefined);
+  // 合法月非法日：只保留到月
+  assert.equal(find('假日剧')?.schedule?.releaseDate, undefined);
+  assert.equal(find('假日剧')?.schedule?.expectedMonth, '2027-02');
+  assert.equal(find('中文假日剧')?.schedule?.releaseDate, undefined);
+  assert.equal(find('中文假日剧')?.schedule?.expectedMonth, '2027-02');
+  // 闰年真日期与 previousDate 归一化不受影响
+  assert.equal(find('闰年真日剧')?.schedule?.releaseDate, '2028-02-29');
+  assert.equal(find('闰年真日剧')?.schedule?.previousDate, '2028-02-09');
+  // 退榜脏日期降为今日，不透传假日期
+  assert.equal(find('退榜脏日剧')?.schedule?.leftReserveListAt, TODAY);
+});

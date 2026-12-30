@@ -49,6 +49,19 @@ export {
 
 const VIDEOS_FILE_PATH = 'src/navsphere/content/videos.json'
 
+/**
+ * 外部接口的发布时间（Unix 秒）转 ISO。pubdate/ctime 来自 B 站等外部 API，
+ * 类型漂移或脏数据（非数字、NaN、超大值）时裸 `new Date(x*1000).toISOString()`
+ * 抛 RangeError：采集循环里一条坏数据会中断整批。无效一律返回 undefined，
+ * 调用方不写 publishedAt（不用 now 冒充，见下方采集处注释）。
+ */
+export function pubdateSecondsToIso(value: unknown): string | undefined {
+  const sec = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN
+  if (!Number.isFinite(sec) || sec <= 0) return undefined
+  const date = new Date(sec * 1000)
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
+}
+
 interface ResolvedVideoInfo {
   title: string
   href: string
@@ -102,7 +115,7 @@ export async function resolveVideoUrl(rawUrl: string): Promise<ResolvedVideoInfo
           }
 
           const durationSec = d.duration || 0
-          const pubDate = d.pubdate ? new Date(d.pubdate * 1000).toISOString() : new Date().toISOString()
+          const pubDate = pubdateSecondsToIso(d.pubdate)
           const qualityScore = calculateQualityScore(stats, durationSec, d.pubdate)
           const freshnessScore = calculateFreshnessScore(pubDate, qualityScore, 90)
 
@@ -160,9 +173,7 @@ export async function resolveVideoUrl(rawUrl: string): Promise<ResolvedVideoInfo
           favorites: xz.stat?.favorite || 0,
           danmaku: xz.stat?.danmaku || 0,
         }
-        const pubDate = xz.stat?.ctime
-          ? new Date(xz.stat.ctime * 1000).toISOString()
-          : new Date().toISOString()
+        const pubDate = pubdateSecondsToIso(xz.stat?.ctime)
         // 星之阁解析不返回时长：传 undefined 得 0 分时长项，不按 300 秒猜。
         const qualityScore = calculateQualityScore(stats, undefined, xz.stat?.ctime)
         const freshnessScore = calculateFreshnessScore(pubDate, qualityScore, 90, xz.title)
@@ -423,7 +434,7 @@ export async function harvestVideosForTopic(
         const qualityScore = calculateQualityScore(stats, durationSec, item.pubdate)
 
         // 没有 pubdate 就**不写** publishedAt：原来兜底成 now 会把老视频标成今天发布
-        const pubDate = item.pubdate ? new Date(item.pubdate * 1000).toISOString() : undefined
+        const pubDate = pubdateSecondsToIso(item.pubdate)
         const freshnessScore = calculateFreshnessScore(pubDate, qualityScore, 90, cleanTitle)
 
         let cover = item.pic || ''

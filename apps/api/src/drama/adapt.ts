@@ -263,6 +263,30 @@ function parseMonetization(raw?: string): MonetizationType {
  * - "预计3月上线"  -> 滞后 8 个月，视为 2027-03（次年远期）
  * 与 apps/api/src/drama/calendar.ts 的 resolveYear 同一规则。
  */
+/** 真实月份校验：外部脏数据 13 月 / 0 月不得直入 expectedMonth 污染仲裁。 */
+function isValidMonth(month: number): boolean {
+  return Number.isInteger(month) && month >= 1 && month <= 12;
+}
+
+/** 真实日期校验（含闰年）：2 月 31 日这类假日期不得直入 releaseDate。 */
+function isValidDay(year: number, month: number, day: number): boolean {
+  if (!isValidMonth(month) || !Number.isInteger(day) || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= (daysInMonth[month - 1] ?? 0);
+}
+
+/** previousDate / leftReserveListAt 只放行合法 ISO 日期，脏值降为缺失不透传。 */
+function normalizeIsoDate(raw: string | undefined): string | undefined {
+  const iso = raw?.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (!iso) return undefined;
+  const year = Number(iso[1]);
+  const month = Number(iso[2]);
+  const day = Number(iso[3]);
+  if (!isValidDay(year, month, day)) return undefined;
+  return `${iso[1]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 function parseScheduleTime(
   releaseDateRaw: string | undefined,
   expectedText: string | undefined,
@@ -280,16 +304,25 @@ function parseScheduleTime(
   if (releaseDateRaw) {
     const iso = releaseDateRaw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
     if (iso) {
-      const m = (iso[2] ?? '').padStart(2, '0');
-      const d = (iso[3] ?? '').padStart(2, '0');
+      const year = Number(iso[1]);
+      const month = Number(iso[2]);
+      const day = Number(iso[3]);
+      // 非法月整体降 unknown；合法月非法日只降到月，不编造具体日期
+      if (!isValidMonth(month)) return {};
+      const m = String(month).padStart(2, '0');
+      if (!isValidDay(year, month, day)) return { expectedMonth: `${iso[1]}-${m}` };
+      const d = String(day).padStart(2, '0');
       return { releaseDate: `${iso[1]}-${m}-${d}`, expectedMonth: `${iso[1]}-${m}` };
     }
     const cnDay = releaseDateRaw.match(/(\d{1,2})月(\d{1,2})[日号]?/);
     if (cnDay) {
       const mNum = Number(cnDay[1]);
+      const day = Number(cnDay[2]);
+      if (!isValidMonth(mNum)) return {};
       const y = inferYear(mNum);
       const m = String(mNum).padStart(2, '0');
-      const d = (cnDay[2] ?? '').padStart(2, '0');
+      if (!isValidDay(y, mNum, day)) return { expectedMonth: `${y}-${m}` };
+      const d = String(day).padStart(2, '0');
       return { releaseDate: `${y}-${m}-${d}`, expectedMonth: `${y}-${m}` };
     }
   }
@@ -297,11 +330,14 @@ function parseScheduleTime(
   const text = `${releaseDateRaw ?? ''} ${expectedText ?? ''}`;
   const ym = text.match(/(\d{4})[-年/.](\d{1,2})/);
   if (ym) {
-    return { expectedMonth: `${ym[1]}-${(ym[2] ?? '').padStart(2, '0')}` };
+    const month = Number(ym[2]);
+    if (!isValidMonth(month)) return {};
+    return { expectedMonth: `${ym[1]}-${String(month).padStart(2, '0')}` };
   }
   const mOnly = text.match(/(\d{1,2})月/);
   if (mOnly) {
     const mNum = Number(mOnly[1]);
+    if (!isValidMonth(mNum)) return {};
     const y = inferYear(mNum);
     return { expectedMonth: `${y}-${String(mNum).padStart(2, '0')}` };
   }
@@ -479,7 +515,7 @@ export function adaptAndCleanDramas(params: {
       status,
       releaseDate: releaseDate ?? drama.schedule?.releaseDate,
       expectedMonth: expectedMonth ?? drama.schedule?.expectedMonth,
-      previousDate: item.previousDate ?? drama.schedule?.previousDate,
+      previousDate: normalizeIsoDate(item.previousDate) ?? drama.schedule?.previousDate,
     };
   };
 
@@ -506,7 +542,7 @@ export function adaptAndCleanDramas(params: {
         title: drama.title,
         resolution: '同时出现在待播日历与退榜列表，保留待播状态并记录退榜时间',
       });
-      drama.schedule.leftReserveListAt = item.leftReserveListAt;
+      drama.schedule.leftReserveListAt = normalizeIsoDate(item.leftReserveListAt);
       continue;
     }
 
@@ -521,7 +557,7 @@ export function adaptAndCleanDramas(params: {
         status: 'upcoming',
         releaseDate: parsed.releaseDate,
         expectedMonth: targetMonth,
-        leftReserveListAt: item.leftReserveListAt,
+        leftReserveListAt: normalizeIsoDate(item.leftReserveListAt),
       };
       continue;
     }
@@ -530,7 +566,7 @@ export function adaptAndCleanDramas(params: {
       status: 'suspected_live',
       releaseDate: parsed.releaseDate,
       expectedMonth: targetMonth,
-      leftReserveListAt: item.leftReserveListAt ?? todayISO,
+      leftReserveListAt: normalizeIsoDate(item.leftReserveListAt) ?? todayISO,
     };
   }
 

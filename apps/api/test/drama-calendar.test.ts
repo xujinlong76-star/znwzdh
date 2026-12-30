@@ -20,6 +20,7 @@ import {
   buildDramaCalendarView,
   DRAMA_CALENDAR_SNAPSHOT_KEY,
   dramaSeriesKey,
+  extractYuyueDateModified,
   parseYuyueList,
   type DramaCalendarSnapshot,
   type YuyueEntry,
@@ -121,6 +122,75 @@ describe("parseYuyueList", () => {
 
   it("空页面返回空数组", () => {
     expect(parseYuyueList("", NOW)).toEqual([]);
+  });
+
+  it("脏日期降级：非法月降 unknown，月合法但日不存在降仅到月", () => {
+    const html = yuyueHtml([
+      card("假月日剧", "预告 / 10万人预约 / 预计13月40日上线"),
+      card("假日剧", "预告 / 10万人预约 / 预计2月31日上线"),
+      card("假月剧", "预告 / 10万人预约 / 预计13月上线"),
+      card("零月剧", "预告 / 10万人预约 / 预计0月0日上线"),
+    ]);
+    const entries = parseYuyueList(html, NOW);
+    expect(entries).toHaveLength(4);
+    expect(entries[0]?.dateKind).toBe("unknown");
+    expect(entries[0]?.month).toBe(0);
+    expect(entries[0]?.premiereDate).toBeNull();
+    expect(entries[1]?.dateKind).toBe("month");
+    expect(entries[1]?.month).toBe(2);
+    expect(entries[1]?.day).toBeNull();
+    expect(entries[1]?.premiereDate).toBeNull();
+    expect(entries[2]?.dateKind).toBe("unknown");
+    expect(entries[2]?.month).toBe(0);
+    expect(entries[3]?.dateKind).toBe("unknown");
+    expect(entries[3]?.premiereDate).toBeNull();
+  });
+
+  it("脏预约数标缺失：多小数点/纯小数点不得解析为 NaN 入账", () => {
+    const html = yuyueHtml([
+      card("脏数剧", "预告 / 1.2.3万人预约 / 即将上线"),
+      card("点数剧", "预告 / .万人预约 / 即将上线"),
+      card("正常剧", "预告 / 546.1万人预约 / 即将上线"),
+    ]);
+    const entries = parseYuyueList(html, NOW);
+    expect(entries[0]?.reservations).toBeNull();
+    expect(entries[1]?.reservations).toBeNull();
+    expect(entries[2]?.reservations).toBe(546.1);
+  });
+
+  it("闰年锚点：2月29日按推断年份验闰，平年降仅到月", () => {
+    const leap = parseYuyueList(
+      yuyueHtml([card("闰年剧", "预告 / 10万人预约 / 预计2月29日上线")]),
+      Date.parse("2027-11-14T18:00:00+08:00"),
+    );
+    expect(leap[0]?.dateKind).toBe("day");
+    expect(leap[0]?.premiereDate).toBe("2028-02-29");
+    const plain = parseYuyueList(
+      yuyueHtml([card("平年剧", "预告 / 10万人预约 / 预计2月29日上线")]),
+      NOW,
+    );
+    expect(plain[0]?.dateKind).toBe("month");
+    expect(plain[0]?.premiereDate).toBeNull();
+  });
+});
+
+describe("extractYuyueDateModified", () => {
+  const wrap = (v: string) => `<script>{"dateModified":"${v}"}</script>`;
+
+  it("合法 ISO 日期/时间原样返回，抓不到为 null", () => {
+    expect(extractYuyueDateModified(wrap("2026-12-30"))).toBe("2026-12-30");
+    expect(extractYuyueDateModified(wrap("2028-02-29T10:00:00+08:00"))).toBe(
+      "2028-02-29T10:00:00+08:00",
+    );
+    expect(extractYuyueDateModified("<html></html>")).toBeNull();
+  });
+
+  it("脏日期判 null：假月假日、非闰年2月29日、非 ISO 形状", () => {
+    expect(extractYuyueDateModified(wrap("2026-13-40"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("2026-02-29"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("2026-02-31"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("昨天更新"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("2026/12/30"))).toBeNull();
   });
 });
 

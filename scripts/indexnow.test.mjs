@@ -11,7 +11,7 @@ const TEST_KEY = "testkey1234567890";
 // 本地假站点 + 假 IndexNow 端点：/indexnow-key.txt 返回 key、/sitemap.xml 返回
 // 同源 loc、POST /indexnow 记录提交体。keyAt 决定 key 放在哪个路径，
 // 用于证明脚本只认运行时路由 /indexnow-key.txt，不再走构建期 /{key}.txt。
-function startStub(keyAt) {
+function startStub(keyAt, mode = "urlset") {
   const submissions = [];
   const server = createServer((req, res) => {
     const port = server.address().port;
@@ -32,8 +32,27 @@ function startStub(keyAt) {
     }
     if (req.url === "/sitemap.xml") {
       res.writeHead(200, { "content-type": "application/xml" });
+      if (mode === "index" || mode === "index-broken-shard") {
+        // index 形态：<loc> 是子片地址；broken 模式第二片指向不存在路径
+        const second = mode === "index" ? "/sitemap-b.xml" : "/sitemap-missing.xml";
+        res.end(
+          `<?xml version="1.0"?><sitemapindex>` +
+            `<sitemap><loc>http://127.0.0.1:${port}/sitemap-a.xml</loc></sitemap>` +
+            `<sitemap><loc>http://127.0.0.1:${port}${second}</loc></sitemap>` +
+            `</sitemapindex>`,
+        );
+      } else {
+        res.end(
+          `<?xml version="1.0"?><urlset><url><loc>http://127.0.0.1:${port}/</loc></url></urlset>`,
+        );
+      }
+      return;
+    }
+    if (req.url === "/sitemap-a.xml" || req.url === "/sitemap-b.xml") {
+      const page = req.url === "/sitemap-a.xml" ? "/a" : "/b";
+      res.writeHead(200, { "content-type": "application/xml" });
       res.end(
-        `<?xml version="1.0"?><urlset><url><loc>http://127.0.0.1:${port}/</loc></url></urlset>`,
+        `<?xml version="1.0"?><urlset><url><loc>http://127.0.0.1:${port}${page}</loc></url></urlset>`,
       );
       return;
     }
@@ -86,6 +105,38 @@ describe("scripts/indexnow.mjs keyLocation 口径", () => {
       expect(submissions).toHaveLength(0);
       expect(result.stderr).toContain("NAVHUB_INDEXNOW_KEY");
       expect(result.stderr).not.toContain(TEST_KEY);
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe("scripts/indexnow.mjs sitemap index 展开", () => {
+  it("根 sitemap 为 index 时展开子片，提交页面 URL 而非子片 URL", async () => {
+    const { server, port, submissions } = await startStub("/indexnow-key.txt", "index");
+    try {
+      const result = await runIndexnow(port);
+      expect(result.code).toBe(0);
+      expect(submissions).toHaveLength(1);
+      expect(submissions[0].urlList).toEqual([
+        `http://127.0.0.1:${port}/a`,
+        `http://127.0.0.1:${port}/b`,
+      ]);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("子片抓取失败时整轮退出 1 且不提交（不部分推送报成功）", async () => {
+    const { server, port, submissions } = await startStub(
+      "/indexnow-key.txt",
+      "index-broken-shard",
+    );
+    try {
+      const result = await runIndexnow(port);
+      expect(result.code).toBe(1);
+      expect(submissions).toHaveLength(0);
+      expect(result.stderr).toContain("sitemap-missing.xml");
     } finally {
       server.close();
     }

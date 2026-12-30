@@ -88,4 +88,25 @@ describe("pre-commit 与三份生成器方案 B2 口径（旧死锁回放）", (
     expect(FILE_INDEX_GEN_SRC).not.toContain("并同批提交");
     expect(FILE_INDEX_GEN_SRC).toContain("regen");
   });
+
+  it("钩子复用的 check-generated-not-in-pr.mjs 与 B2 一致：纯文档放行、任一生成物阻断", () => {
+    const gate = join(REPO_ROOT, "scripts/check-generated-not-in-pr.mjs");
+    const runGate = (files: string[]) => {
+      try {
+        execFileSync(process.execPath, [gate], {
+          cwd: REPO_ROOT,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          env: { ...process.env, NAVHUB_PR_FILES: files.join("\n"), GITHUB_EVENT_PATH: "" },
+        });
+        return 0;
+      } catch (err) {
+        return (err as { status?: number }).status ?? 1;
+      }
+    };
+    expect(runGate(["docs/specs/SPEC-foo.md"])).toBe(0);
+    for (const gen of ["docs/docs-index.json", "docs/metrics.json", "docs/CODEBASE_FILE_INDEX.md"]) {
+      expect(runGate(["docs/specs/SPEC-foo.md", gen]), gen).toBe(1);
+    }
+  });
 });

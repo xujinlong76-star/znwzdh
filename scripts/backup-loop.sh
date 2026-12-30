@@ -24,6 +24,28 @@ KEEP="${NAVHUB_BACKUP_KEEP:-35}"
 INTERVAL="${NAVHUB_BACKUP_INTERVAL_SECONDS:-86400}"
 INITIAL_DELAY="${NAVHUB_BACKUP_INITIAL_DELAY_SECONDS:-120}"
 
+# env 脏值 fail-closed：KEEP 负数曾直传 --keep 触发轮换批量删备份；
+# INTERVAL 脏值让 sleep 立即失败、while 变成无间隔连续备份的忙循环。
+# 非法即退出让 compose restart 策略暴露问题，不带病运行。
+is_uint() {
+  case "$1" in
+    ""|*[!0-9]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+if ! is_uint "$KEEP" || [ "$KEEP" -lt 1 ] || [ "$KEEP" -gt 3650 ]; then
+  echo "[backup-loop] 错误：NAVHUB_BACKUP_KEEP 非法: $KEEP（须为 1–3650 的正整数）" >&2
+  exit 1
+fi
+if ! is_uint "$INTERVAL" || [ "$INTERVAL" -lt 60 ]; then
+  echo "[backup-loop] 错误：NAVHUB_BACKUP_INTERVAL_SECONDS 非法: $INTERVAL（须为不小于 60 的正整数秒）" >&2
+  exit 1
+fi
+if ! is_uint "$INITIAL_DELAY"; then
+  echo "[backup-loop] 错误：NAVHUB_BACKUP_INITIAL_DELAY_SECONDS 非法: $INITIAL_DELAY（须为非负整数秒）" >&2
+  exit 1
+fi
+
 echo "[backup-loop] 自动备份已启动：源库 $DB → $OUT（保留 $KEEP 份，周期 ${INTERVAL}s，首次延后 ${INITIAL_DELAY}s）"
 sleep "$INITIAL_DELAY"
 

@@ -27,6 +27,29 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** 从 packages/store 解析 better-sqlite3（pnpm workspace：它是 store 的依赖，root 未必直接可见） */
 const storeRequire = createRequire(path.join(ROOT, "packages/store/package.json"));
 
+
+// 取值参数 fail-closed：缺值或下一 token 是另一个参数时报错退出，
+// 绝不静默回退默认库/目录（备份了错目标却报成功比直接失败更危险）。
+function takeValue(argv, i, flag) {
+  const v = argv[i + 1];
+  if (v === undefined || v === "" || v.startsWith("--")) {
+    console.error(`参数 ${flag} 缺少取值（--help 查看用法）`);
+    process.exit(1);
+  }
+  return v;
+}
+
+// --keep 须为 1–3650 的正整数：负数曾被 clamp 到 1 触发轮换批量删备份，
+// abc/0 静默回退 35、Infinity 永不轮换——脏值一律报错，不回退不 clamp。
+function parseKeep(argv, i) {
+  const v = takeValue(argv, i, "--keep");
+  if (!/^\d+$/.test(v) || Number(v) < 1 || Number(v) > 3650) {
+    console.error(`参数 --keep 取值非法: ${v}（须为 1–3650 的正整数）`);
+    process.exit(1);
+  }
+  return Number(v);
+}
+
 // 解析命令行参数：--db/--out/--keep/--no-rotate；未知参数报错退出，--help 打印用法
 function parseArgs(argv) {
   // 保留 35 份而不是 7 份：purge_trash 每天清理 30 天前进入回收站的站点，
@@ -35,9 +58,9 @@ function parseArgs(argv) {
   const args = { db: null, out: null, keep: 35, rotate: true };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--db") args.db = argv[++i];
-    else if (a === "--out") args.out = argv[++i];
-    else if (a === "--keep") args.keep = Math.max(1, Number(argv[++i]) || 35);
+    if (a === "--db") { args.db = takeValue(argv, i, "--db"); i++; }
+    else if (a === "--out") { args.out = takeValue(argv, i, "--out"); i++; }
+    else if (a === "--keep") { args.keep = parseKeep(argv, i); i++; }
     else if (a === "--no-rotate") args.rotate = false;
     else if (a === "--help" || a === "-h") {
       console.log("用法: node scripts/backup.mjs [--db <path>] [--out <dir>] [--keep <n>] [--no-rotate]  （默认保留 35 份）");

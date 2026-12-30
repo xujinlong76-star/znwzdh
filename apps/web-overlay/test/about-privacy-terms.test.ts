@@ -24,19 +24,17 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain("找相似站与平替");
   });
 
-  it("关于页：收录与排序原则（官方入口/付费隔离/核验时间）", () => {
+  it("关于页：收录与排序原则摘要，详版在 /trust（2026-12-29 去重）", () => {
     const html = renderToString(createElement(AboutPage));
     expect(html).toContain("收录、排序与付费隔离规则");
     expect(html).toContain('id="trust"');
     expect(html).toContain("不买评分与平替首选");
-    expect(html).toContain("逐项回官方页面核对");
     expect(html).toContain("只指向官方入口");
     expect(html).toContain("付费不买自然排序位置");
-    expect(html).toContain("不与自然条目混排");
     expect(html).toContain("待核验");
-    expect(html).toContain("核验覆盖（截至 2026-12-17）");
-    expect(html).toContain("已逐项回官网核验 27 个工具");
-    expect(html).toContain("不展示中位价等类目统计");
+    expect(html).toContain('href="/trust"');
+    // 详版口径（核验覆盖数等）只在 /trust 一份，守卫见 trust-page.test.ts
+    expect(html).not.toContain("已逐项回官网核验 27 个工具");
   });
 
   it("隐私页：账号/收藏加密/本机数据/遥测口径", () => {
@@ -54,9 +52,10 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain('href="/privacy"');
   });
 
-  it("页脚含关于/隐私政策/服务条款链接", () => {
+  it("页脚含关于/核验透明/隐私政策/服务条款链接", () => {
     const html = renderToString(createElement(Footer));
     expect(html).toContain('href="/about"');
+    expect(html).toContain('href="/trust"');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('href="/terms"');
   });

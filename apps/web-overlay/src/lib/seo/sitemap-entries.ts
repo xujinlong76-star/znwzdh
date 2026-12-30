@@ -89,6 +89,8 @@ export const STATIC_PATHS = [
   '/videos',
   '/scenes',
   '/about',
+  // 核验透明页：信任规则唯一详版（2026-12-29 自 /about#trust 提升为独立页）。
+  '/trust',
   // 英文入口（INT 波次）：/en 真实英文页，canonical 自指、hreflang 双向。
   '/en',
   '/changelog',

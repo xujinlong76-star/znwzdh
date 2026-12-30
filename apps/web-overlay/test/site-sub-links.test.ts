@@ -590,6 +590,22 @@ describe('跨区块去重与母站自链去重守卫（2026-12-29）', () => {
     // 移除重复的空态视频引导横幅，保留顶部唯一「相关精选技术视频」入口
     expect(detail).not.toContain('在视频中心检索相关资源')
   })
+
+  it('同区块外链去重：Hero site.url 与平替区 alt.targetUrl 各自只保留 1 个外链锚点', () => {
+    const heroStart = detail.indexOf('{/* 核心站点展板')
+    const subStart = detail.indexOf('<SiteSubLinks')
+    expect(heroStart).toBeGreaterThan(-1)
+    expect(subStart).toBeGreaterThan(heroStart)
+    const heroBlock = detail.slice(heroStart, subStart)
+    expect(heroBlock.match(/href=\{safeHref\(site\.url\)\}/g) ?? []).toHaveLength(1)
+
+    const altStart = detail.indexOf('{alternatives.length > 0 && (')
+    const altEnd = detail.indexOf('{/* 死链替代回退')
+    expect(altStart).toBeGreaterThan(-1)
+    expect(altEnd).toBeGreaterThan(altStart)
+    const altBlock = detail.slice(altStart, altEnd)
+    expect(altBlock.match(/href=\{safeHref\(alt\.targetUrl\)\}/g) ?? []).toHaveLength(1)
+  })
 })
 
 describe('sheet 焦点管理 + 触摸出站上报守卫（a11y-v2 合入）', () => {

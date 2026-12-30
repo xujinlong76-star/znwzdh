@@ -21,7 +21,7 @@ import { useRouter } from 'next/navigation'
 import { Container } from '@/components/ui/container'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Footer } from '@/components/footer'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { formatArchiveDay, visibleSiteUpdatedMs } from '@/lib/seo/site-dates'
 import {
@@ -746,16 +746,9 @@ export function SiteDetailView({
               </div>
 
               <div className="flex items-center gap-2">
-                <SiteOutboundLink
-                  siteId={site.id}
-                  href={safeHref(site.url)}
-                  title={site.title}
-                  icon={site.iconKey ?? undefined}
-                  rel={externalRel}
-                  className="inline-block min-h-6 py-1 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
-                >
+                <span className="inline-block min-h-6 py-1 text-xs sm:text-sm text-muted-foreground break-all font-mono select-all">
                   {site.url}
-                </SiteOutboundLink>
+                </span>
                 <button
                   onClick={handleCopyUrl}
                   aria-label={
@@ -858,17 +851,17 @@ export function SiteDetailView({
                   「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
                   （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
                   改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
-              <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
-                <a
-                  href={safeHref(site.url)}
-                  target="_blank"
-                  rel={externalRel}
-                  onClick={() => reportVisit(site.id, site.title, site.url, site.iconKey)}
-                >
-                  <span>立即直达官方主站</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </Button>
+              <SiteOutboundLink
+                siteId={site.id}
+                href={safeHref(site.url)}
+                title={site.title}
+                icon={site.iconKey ?? undefined}
+                rel={externalRel}
+                className={cn(buttonVariants({ size: 'sm' }), 'h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold')}
+              >
+                <span>立即直达官方主站</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </SiteOutboundLink>
               <Button
                 type="button"
                 variant="outline"
@@ -1266,15 +1259,9 @@ export function SiteDetailView({
                           </span>
                         )}
                       </div>
-                      <SiteOutboundLink
-                        siteId={alt.targetSiteId ?? undefined}
-                        href={safeHref(alt.targetUrl)}
-                        title={alt.targetTitle} context={{ source: 'detail_alt_list' }}
-                        rel={externalRel}
-                        className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
-                      >
+                      <span className="text-xs text-muted-foreground font-mono truncate block mt-0.5 select-all">
                         {alt.targetUrl}
-                      </SiteOutboundLink>
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1306,6 +1293,7 @@ export function SiteDetailView({
                           href={safeHref(alt.targetUrl)}
                           target="_blank"
                           rel={externalRel}
+                          aria-label={`访问 ${alt.targetTitle} 官网`}
                           onClick={() => {
                             if (alt.targetSiteId) reportVisit(alt.targetSiteId, alt.targetTitle, alt.targetUrl)
                           }}

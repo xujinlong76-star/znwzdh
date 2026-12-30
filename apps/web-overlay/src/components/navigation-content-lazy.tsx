@@ -91,10 +91,6 @@ export const AppearanceGuideDialog = dynamic(
   () => import('@/components/home-windows/appearance-guide-dialog').then((m) => m.AppearanceGuideDialog),
   { ssr: false, loading: () => null },
 )
-export const AiFinderDialog = dynamic(
-  () => import('@/components/home-windows/ai-finder-dialog').then((m) => m.AiFinderDialog),
-  { ssr: false, loading: () => null },
-)
 // 拖拽 provider 边界（DRAG-2 接线）：dnd-kit 约 133KB，绝不能静态进首屏。
 // kit 在挂载后后台 import。P1-6：provider 只在编辑态挂载——
 // 旧写法是 kit 一到就包上 provider，首屏水合后不久整片网格子树会被卸载重建一次

@@ -64,11 +64,10 @@ describe('首页「站内搜索 × AI 找站 × 找相似」三合一唯一搜�
     expect(palette).toContain('detectDiscoveryIntent')
   })
 
-  it('ai-finder-dialog.tsx 融合 AiFinderPanel 与 SimilarSitesExplorer 双标签页', () => {
-    const dlg = readOverlay('src/components/home-windows/ai-finder-dialog.tsx')
-    expect(dlg).toContain('AiFinderPanel')
-    expect(dlg).toContain('SimilarSitesExplorer')
-    expect(dlg).toContain('找相似网站')
+  it('遗留独立 AiFinderDialog 已彻底删除，不再保留死代码', () => {
+    expect(() => readOverlay('src/components/home-windows/ai-finder-dialog.tsx')).toThrow()
+    const lazy = readOverlay('src/components/navigation-content-lazy.tsx')
+    expect(lazy).not.toContain('AiFinderDialog')
   })
 
   it('P0-1：存在精确命中站点时 buildPaletteNavItems 把站点排在插件包之前', () => {

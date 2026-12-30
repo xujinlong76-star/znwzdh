@@ -41,7 +41,7 @@ function walkSrc(dir: string, out: string[] = []): string[] {
 }
 
 describe('阶段 2：单一内核、单点收口与零重复', () => {
-  it('navhub.similar.history.v1 仅在 lib/search/similar-history.ts 定义，3 个消费方统一复用', () => {
+  it('navhub.similar.history.v1 仅在 lib/search/similar-history.ts 定义，现存 2 个消费方统一复用（遗留 AiFinderDialog 已删）', () => {
     const helperPath = join(ROOT, 'src/lib/search/similar-history.ts')
     expect(existsSync(helperPath)).toBe(true)
 
@@ -56,11 +56,11 @@ describe('阶段 2：单一内核、单点收口与零重复', () => {
 
     for (const rel of [
       'src/components/search/search-palette-similar-tab.tsx',
-      'src/components/home-windows/ai-finder-dialog.tsx',
       'src/components/similar-hub-client.tsx',
     ]) {
       expect(read(rel), `${rel} 应复用 similar-history`).toContain('@/lib/search/similar-history')
     }
+    expect(existsSync(join(ROOT, 'src/components/home-windows/ai-finder-dialog.tsx'))).toBe(false)
   })
 
   it('统一事件总线存在并同时支持 open-unified-search 与兼容 open-spotlight', () => {

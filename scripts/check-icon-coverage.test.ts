@@ -271,13 +271,13 @@ describe("check-icon-coverage 坏夹具自测", () => {
   });
 });
 
-function runUpdate(root: string): { status: number } {
+function runUpdate(root: string): { status: number; out: string } {
   try {
-    execFileSync(process.execPath, [SCRIPT, "--root", root, "--update"], { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    return { status: 0 };
+    const out = execFileSync(process.execPath, [SCRIPT, "--root", root, "--update"], { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return { status: 0, out };
   } catch (error) {
-    const e = error as { status?: number };
-    return { status: e.status ?? -1 };
+    const e = error as { status?: number; stdout?: string; stderr?: string };
+    return { status: e.status ?? -1, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
   }
 }
 
@@ -291,5 +291,39 @@ describe("基线确定性（C 项：去运行时间戳）", () => {
     const second = readFileSync(join(root, "scripts", "icon-coverage-baseline.json"), "utf8");
     expect(second).toBe(first);
     expect(first).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+});
+
+describe("基线读写竞态修复（CodeQL #358 js/file-system-race）", () => {
+  it("--update 时基线不存在 → 按首次生成写入（ENOENT 不判红）", () => {
+    const root = fixture("update-no-baseline", { navSites: [GOOD, NOICON], baseline: { maxMissing: 0, pendingQueue: [] } });
+    rmSync(join(root, "scripts", "icon-coverage-baseline.json"));
+    const r = runUpdate(root);
+    expect(r.status).toBe(0);
+    const written = JSON.parse(readFileSync(join(root, "scripts", "icon-coverage-baseline.json"), "utf8")) as {
+      maxMissing: number;
+      pendingQueue: { id: string; reason: string }[];
+    };
+    expect(written.maxMissing).toBe(1);
+    expect(written.pendingQueue.map((q) => q.id)).toEqual(["nav-noicon"]);
+    expect(written.pendingQueue[0].reason).toContain("待取图标");
+  });
+
+  it("--update 时基线损坏 → exit 2 且不覆盖原文件", () => {
+    const root = fixture("update-corrupt-baseline", { navSites: [GOOD], baseline: { maxMissing: 0, pendingQueue: [] } });
+    const baselinePath = join(root, "scripts", "icon-coverage-baseline.json");
+    writeFileSync(baselinePath, "{损坏的基线", "utf8");
+    const r = runUpdate(root);
+    expect(r.status).toBe(2);
+    expect(r.out).toContain("不覆盖原基线");
+    expect(readFileSync(baselinePath, "utf8")).toBe("{损坏的基线");
+  });
+
+  it("校验模式基线不存在 → exit 2（不做文件不在就跳过的推断）", () => {
+    const root = fixture("check-no-baseline", { navSites: [GOOD], baseline: { maxMissing: 0, pendingQueue: [] } });
+    rmSync(join(root, "scripts", "icon-coverage-baseline.json"));
+    const r = run(root);
+    expect(r.status).toBe(2);
+    expect(r.out).toContain("找不到图标覆盖基线");
   });
 });

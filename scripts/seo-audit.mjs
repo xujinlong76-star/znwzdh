@@ -35,6 +35,7 @@
 import {
   analyzeHtml,
   auditPageDetailed,
+  isSitemapIndex,
   buildSoft404Probes,
   normalizeUrl,
   parseSitemapLocs,
@@ -76,6 +77,8 @@ const report = {
   issues: [],
   summary: {
     sitemapUrls: 0,
+    /** sitemap index 的子片数；urlset 形态为 0。sitemapUrls 恒为展开后的页面数。 */
+    sitemapShards: 0,
     pages: 0,
     /** 真正没拿到 HTTP 200 的页（状态码非 200 或请求异常）；2026-10-22 之前这个字段
      *  被写成 issues.length，于是「1109 个问题」在报告里长成像「1109 页打不开」，
@@ -241,10 +244,40 @@ try {
   if (sitemap.status !== 200) {
     issue("/sitemap.xml", `HTTP ${sitemap.status}`);
   } else {
-    const locs = parseSitemapLocs(sitemap.body);
+    let locs = parseSitemapLocs(sitemap.body);
+    if (isSitemapIndex(sitemap.body)) {
+      // index 形态：locs 是子片地址不是页面。逐片展开再抽样；任一片失败
+      // 记 issue 并继续其余片，不静默拿残缺清单冒充全量，也不递归展开
+      // 嵌套 index（协议不允许，出现即站点配置错误）。
+      const shards = locs.slice(0, 256);
+      if (locs.length > shards.length) {
+        issue("/sitemap.xml", `子片 ${locs.length} 片超过审计上限 256，只展开前 256 片`);
+      }
+      report.summary.sitemapShards = shards.length;
+      const perShard = await mapPool(shards, concurrency, async (shardUrl) => {
+        try {
+          const shard = await fetchText(shardUrl);
+          if (shard.status !== 200) {
+            issue(shardUrl, `sitemap 子片 HTTP ${shard.status}`);
+            return [];
+          }
+          if (isSitemapIndex(shard.body)) {
+            issue(shardUrl, "sitemap 子片仍是 index（嵌套），未展开");
+            return [];
+          }
+          return parseSitemapLocs(shard.body);
+        } catch (error) {
+          issue(shardUrl, `sitemap 子片请求失败：${error.message}`);
+          return [];
+        }
+      });
+      locs = [...new Set(perShard.flat())];
+    }
     if (locs.length === 0) issue("/sitemap.xml", "未解析到任何 URL");
     sample = pickSample(locs, limit);
-    log(`✓ sitemap.xml（${locs.length} 条 URL，${all ? "全量" : "抽样"} ${sample.length} 条）`);
+    log(
+      `✓ sitemap.xml（${report.summary.sitemapShards ? `${report.summary.sitemapShards} 子片展开 ` : ""}${locs.length} 条 URL，${all ? "全量" : "抽样"} ${sample.length} 条）`,
+    );
     report.summary.sitemapUrls = locs.length;
   }
 } catch (error) {

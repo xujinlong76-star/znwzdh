@@ -8,6 +8,7 @@ import {
   buildSoft404Probes,
   decodeHtmlEntities,
   isBogusLocalOriginAsset,
+  isSitemapIndex,
   linkHref,
   metaContent,
   normalizeUrl,
@@ -329,6 +330,20 @@ describe("auditPage：收录底线", () => {
     expect(normalizeUrl("https://nav.example/a/?p=2#x", "https://nav.example/a/")).toBe(
       "https://nav.example/a?p=2",
     );
+  });
+});
+
+describe("isSitemapIndex", () => {
+  it("index 形态（含属性/命名空间前缀）判真，urlset 与空判假", () => {
+    expect(
+      isSitemapIndex(
+        `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://nav.example/sitemap/a.xml</loc></sitemap></sitemapindex>`,
+      ),
+    ).toBe(true);
+    expect(isSitemapIndex(`<sm:sitemapindex><sm:sitemap/></sm:sitemapindex>`)).toBe(true);
+    expect(isSitemapIndex(`<urlset><url><loc>https://nav.example/a</loc></url></urlset>`)).toBe(false);
+    expect(isSitemapIndex("")).toBe(false);
+    expect(isSitemapIndex(null)).toBe(false);
   });
 });
 

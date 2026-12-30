@@ -55,6 +55,16 @@ export function parseSitemapLocs(xml) {
   return [...new Set(out)];
 }
 
+/**
+ * 是否为 sitemap index（子片清单）而非 urlset（页面清单）。
+ * 2026-12-24 起 /sitemap.xml 是 index：只列 /sitemap/{name}.xml 子片。
+ * 审计若不判定形态，就会把子片 XML 当页面抽样——页面级检查零覆盖，
+ * 还对每片报「不是 HTML」的假红。判定只看根元素名，容忍属性与命名空间前缀。
+ */
+export function isSitemapIndex(xml) {
+  return /<(?:[a-z][\w.-]*:)?sitemapindex[\s>]/i.test(String(xml ?? ""));
+}
+
 /** 按属性名取 `<meta>` 的 content（name= 与 content= 顺序任意） */
 export function metaContent(html, name) {
   const wanted = String(name).toLowerCase();

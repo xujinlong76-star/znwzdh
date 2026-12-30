@@ -34,7 +34,8 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       // 之后补的是「取全量再 slice」——真库实测每次仍要算满 2258 条（143ms 裸 SQL）。
       // 现在把 limit 下沉进 SQL：标签云只要 top-N，没必要 materialize 全量再丢。
       const lim = Number(q.limit);
-      const limit = Number.isFinite(lim) && lim > 0 ? Math.min(200, Math.trunc(lim)) : undefined;
+      // lim>0 时钳最小 1：limit=0.5 此前截断为 0，仓储层把 0 当无限制返回全量
+      const limit = Number.isFinite(lim) && lim > 0 ? Math.max(1, Math.min(200, Math.trunc(lim))) : undefined;
       const rows = await ctx.repo.listTagsWithCounts(
         Number.isFinite(minCount) && minCount > 0 ? minCount : 1,
         group,
@@ -83,7 +84,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     if (!tag) return notFound(reply, "未找到该标签");
     const q = (req.query ?? {}) as Record<string, string>;
     const lim = Number(q.limit);
-    const limit = Number.isFinite(lim) && lim > 0 ? Math.min(50, Math.trunc(lim)) : 12;
+    const limit = Number.isFinite(lim) && lim > 0 ? Math.max(1, Math.min(50, Math.trunc(lim))) : 12;
     const related = await ctx.repo.listRelatedTags(tag.id, limit);
     return { ok: true, tagId: tag.id, tagSlug: tag.slug, related };
   });

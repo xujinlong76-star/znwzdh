@@ -24,7 +24,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CONTRACT_KINDS_DEFAULT, contractFindings, sitemapEntries } from './check-isr-routes.mjs';
+import { CONTRACT_KINDS_DEFAULT, contractFindings, fetchSitemapEntries } from './check-isr-routes.mjs';
 
 // 取 --name=value 或 --name value 形式的命令行参数，缺失返回 undefined
 const valueOf = (name) => {
@@ -158,12 +158,15 @@ export function verdict(html, url) {
  * 只发 GET 请求抓本站页面，sitemap 为空或页面抓不到返回 1。
  */
 async function main() {
-  const sm = await fetch(`${BASE}/sitemap.xml`);
-  if (!sm.ok) {
-    console.error(`✖ /sitemap.xml 返回 ${sm.status} —— 站点没起来，或 --base 指错`);
+  // 根 /sitemap.xml 是 sitemap index，必须展开子片才有条目（直接解析根
+  // XML 恒 0 条、恒报「sitemap 为空」）；子片失败 fail-closed 不残缺抓取。
+  let entries;
+  try {
+    entries = await fetchSitemapEntries(BASE);
+  } catch (err) {
+    console.error(`✖ 取不到 ${BASE}/sitemap.xml（index 子片一并展开）：${err.message} —— 站点没起来，或 --base 指错`);
     return 1;
   }
-  const entries = sitemapEntries(await sm.text());
   if (!entries.length) {
     console.error('✖ sitemap 为空，取不到任何族的样本');
     return 1;

@@ -519,11 +519,23 @@ function localOriginAssetFindings(html, pageUrl) {
   return [...found];
 }
 
-// 抓 sitemap.xml 文本；非 2xx 抛错
-async function fetchSitemapXml(base) {
-  const res = await fetch(`${base}/sitemap.xml`, { headers: { 'user-agent': 'NavHub-ISR-Check/1.0' } });
-  if (!res.ok) throw new Error(`sitemap.xml HTTP ${res.status}`);
+// 抓 sitemap XML 文本；非 2xx 抛错
+async function fetchSitemapXmlAt(url, fetchImpl = fetch) {
+  const res = await fetchImpl(url, { headers: { 'user-agent': 'NavHub-ISR-Check/1.0' } });
+  if (!res.ok) throw new Error(`${url} HTTP ${res.status}`);
   return res.text();
+}
+
+/** 根 sitemap 是不是 sitemap index（子片清单，本身没有 <url> 条目）。 */
+export function isSitemapIndex(xml) {
+  return /<sitemapindex\b/i.test(String(xml));
+}
+
+/** sitemap index 里的子片地址（<sitemap><loc>…</loc></sitemap>）。 */
+export function sitemapShardLocs(xml) {
+  return [...String(xml).matchAll(/<sitemap>([\s\S]*?)<\/sitemap>/g)]
+    .map((m) => (/<loc>([^<]+)<\/loc>/.exec(m[1])?.[1] ?? '').trim())
+    .filter(Boolean);
 }
 
 /** sitemap 里的一条 URL：路径（同源比较用）+ 有没有 lastmod。 */
@@ -550,9 +562,31 @@ export function sitemapEntries(xml) {
   });
 }
 
-// 从 sitemap XML 里提取全部路径
-function pathsFromSitemapXml(xml) {
-  return sitemapEntries(xml).map((e) => e.path);
+/**
+ * 取本站 sitemap 的全部条目：根是 index 就逐片展开再合并。
+ *
+ * 根 /sitemap.xml 已是 sitemap index（子片清单、无 <url> 块），直接对根
+ * XML 跑 sitemapEntries 恒得 0 条——ISR 抽查全族跳过、收录面计数全 0、
+ * 语料抓取恒报「sitemap 为空」，门禁等于没跑（#1891 修的是 seo-audit
+ * 同一形态，这里是另外两个消费方）。
+ *
+ * 子片地址重写到 base 的 origin 再抓：sitemap 里的 loc 是 canonical
+ * 绝对地址，对着 localhost 验时照 loc 抓会抓到线上、验的就不是本地
+ * 构建。任一子片失败直接抛错（fail-closed）：残缺清单会让族下限与
+ * lastmod 覆盖率在假分母上判定，静默少一片比整轮红更坏。
+ */
+export async function fetchSitemapEntries(base, fetchImpl = fetch) {
+  const rootXml = await fetchSitemapXmlAt(`${base}/sitemap.xml`, fetchImpl);
+  if (!isSitemapIndex(rootXml)) return sitemapEntries(rootXml);
+  const shards = sitemapShardLocs(rootXml);
+  if (!shards.length) throw new Error('sitemap index 里没有子片（<sitemap><loc> 为空）');
+  const entries = [];
+  for (const loc of shards) {
+    const parsed = new URL(loc, base);
+    const shardUrl = `${new URL(base).origin}${parsed.pathname}${parsed.search}`;
+    entries.push(...sitemapEntries(await fetchSitemapXmlAt(shardUrl, fetchImpl)));
+  }
+  return entries;
 }
 
 /**
@@ -673,14 +707,14 @@ async function checkLive() {
     console.log(`· 轮换取样 key=${rotateKey}（同 key 同结果；去掉 --rotate 则永远取族内前 ${perFamily} 个）`);
   }
 
-  let xml = '';
+  let sitemapEntryList;
   try {
-    xml = await fetchSitemapXml(base);
+    sitemapEntryList = await fetchSitemapEntries(base);
   } catch (err) {
-    console.error(`✖ 取不到 ${base}/sitemap.xml：${err.message}`);
+    console.error(`✖ 取不到 ${base}/sitemap.xml（index 子片一并展开）：${err.message}`);
     return 1;
   }
-  const paths = pathsFromSitemapXml(xml);
+  const paths = sitemapEntryList.map((e) => e.path);
 
   for (const entry of WHITELIST) {
     const { route, urlPrefix, paged, exact } = entry;
@@ -868,7 +902,7 @@ async function checkLive() {
   // 为什么单独判：抽查只看「sitemap 里有的页」形态对不对，而 sitemap 自己漏了一整族
   // （中枢失联只剩 9 条静态条目、或某族取数分页坏掉）时，抽到的页照样全绿 ——
   // 门禁没跑到和门禁通过是两回事，这里补的就是这一层。
-  const entries = sitemapEntries(xml);
+  const entries = sitemapEntryList;
   const observed = SITEMAP_FAMILIES.map((f) => ({
     ...f,
     count: entries.filter((e) => f.re.test(e.path)).length,

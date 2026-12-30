@@ -13,7 +13,16 @@ import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { CONTRACT_KINDS_DEFAULT, contractFindings, pickSample, rotateHash } from "./check-isr-routes.mjs";
+import {
+  CONTRACT_KINDS_DEFAULT,
+  contractFindings,
+  fetchSitemapEntries,
+  isSitemapIndex,
+  pickSample,
+  rotateHash,
+  sitemapEntries,
+  sitemapShardLocs,
+} from "./check-isr-routes.mjs";
 import { corpusSourcePath, shape, shapeDiff, verdict } from "./capture-isr-corpus.mjs";
 
 const SCRIPT = resolve("scripts/check-isr-routes.mjs");
@@ -1198,4 +1207,97 @@ describe("capture-isr-corpus.mjs --check 的漂移判据", () => {
       ).toBe(true);
     });
   }
+});
+
+/**
+ * 根 /sitemap.xml 是 sitemap index 时的取数（#844）。
+ *
+ * index 本身没有 <url> 块，直接 sitemapEntries(根XML) 恒 0 条：ISR 线上
+ * 抽查全族跳过、收录面计数全 0、语料抓取恒报「sitemap 为空」——门禁没跑
+ * 到和门禁通过是两回事。fetchSitemapEntries 必须展开子片再合并。
+ */
+describe("fetchSitemapEntries 展开 sitemap index", () => {
+  const INDEX_XML =
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+    "<sitemap><loc>https://www.58q8.com/sitemap/core.xml</loc><lastmod>2026-12-28</lastmod></sitemap>" +
+    "<sitemap><loc>https://www.58q8.com/sitemap/sites-1.xml</loc></sitemap>" +
+    "</sitemapindex>";
+  const CORE_XML =
+    "<urlset><url><loc>https://www.58q8.com/</loc><lastmod>2026-12-28</lastmod></url>" +
+    "<url><loc>https://www.58q8.com/cn-direct</loc></url></urlset>";
+  const SITES_XML =
+    "<urlset><url><loc>https://www.58q8.com/site/abc</loc><lastmod>2026-12-27</lastmod></url></urlset>";
+
+  const fakeFetch = (routes: Record<string, { status?: number; body: string }>, seen: string[]) =>
+    (async (url: string) => {
+      seen.push(String(url));
+      const hit = routes[String(url)];
+      if (!hit) return { ok: false, status: 404, text: async () => "" };
+      const status = hit.status ?? 200;
+      return { ok: status >= 200 && status < 300, status, text: async () => hit.body };
+    }) as unknown as typeof fetch;
+
+  it("index 判定与子片提取；根 XML 直接解析恒 0 条（缺陷形态）", () => {
+    expect(isSitemapIndex(INDEX_XML)).toBe(true);
+    expect(isSitemapIndex(CORE_XML)).toBe(false);
+    expect(sitemapShardLocs(INDEX_XML)).toEqual([
+      "https://www.58q8.com/sitemap/core.xml",
+      "https://www.58q8.com/sitemap/sites-1.xml",
+    ]);
+    expect(sitemapEntries(INDEX_XML)).toEqual([]);
+  });
+
+  it("展开全部子片合并条目，子片地址重写到 base origin（localhost 不误抓线上）", async () => {
+    const seen: string[] = [];
+    const entries = await fetchSitemapEntries(
+      "http://localhost:3000",
+      fakeFetch(
+        {
+          "http://localhost:3000/sitemap.xml": { body: INDEX_XML },
+          "http://localhost:3000/sitemap/core.xml": { body: CORE_XML },
+          "http://localhost:3000/sitemap/sites-1.xml": { body: SITES_XML },
+        },
+        seen,
+      ),
+    );
+    expect(entries.map((e) => e.path)).toEqual(["/", "/cn-direct", "/site/abc"]);
+    expect(entries.filter((e) => e.lastmod).length).toBe(2);
+    expect(seen.every((u) => u.startsWith("http://localhost:3000/"))).toBe(true);
+  });
+
+  it("任一子片失败 fail-closed 抛错，不拿残缺清单判定", async () => {
+    const seen: string[] = [];
+    await expect(
+      fetchSitemapEntries(
+        "http://localhost:3000",
+        fakeFetch(
+          {
+            "http://localhost:3000/sitemap.xml": { body: INDEX_XML },
+            "http://localhost:3000/sitemap/core.xml": { body: CORE_XML },
+            "http://localhost:3000/sitemap/sites-1.xml": { status: 503, body: "" },
+          },
+          seen,
+        ),
+      ),
+    ).rejects.toThrow(/sites-1\.xml HTTP 503/);
+  });
+
+  it("非 index 的普通 urlset 行为不变；空 index 抛错不静默 0 条", async () => {
+    const seen: string[] = [];
+    const entries = await fetchSitemapEntries(
+      "http://localhost:3000",
+      fakeFetch({ "http://localhost:3000/sitemap.xml": { body: CORE_XML } }, seen),
+    );
+    expect(entries.map((e) => e.path)).toEqual(["/", "/cn-direct"]);
+    await expect(
+      fetchSitemapEntries(
+        "http://localhost:3000",
+        fakeFetch(
+          { "http://localhost:3000/sitemap.xml": { body: "<sitemapindex></sitemapindex>" } },
+          seen,
+        ),
+      ),
+    ).rejects.toThrow(/没有子片/);
+  });
 });

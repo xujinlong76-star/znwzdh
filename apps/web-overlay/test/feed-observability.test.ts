@@ -201,4 +201,20 @@ describe('feed 路由降级日志接线', () => {
     })
     expect(line).not.toMatch(/token|authorization|cookie/i)
   })
+
+  it('请求头兜底 origin 的 feed 不进共享缓存，配置 origin 保持原长缓存', async () => {
+    const { feedCacheControl } = await import('../src/lib/seo/feed-log')
+    // Host 可伪造：兜底成功与 last-good 两响应都不得 public/s-maxage
+    expect(feedCacheControl(true)).toBe('private, no-store')
+    expect(feedCacheControl(true, true)).toBe('private, no-store')
+    // 配置 origin 行为不变
+    expect(feedCacheControl(false)).toBe('public, s-maxage=3600, stale-while-revalidate=86400')
+    expect(feedCacheControl(false, true)).toBe(
+      'public, s-maxage=300, stale-while-revalidate=86400',
+    )
+    // route 两处响应都走分档助手，不再裸写 public 长缓存
+    expect(feed).toContain('feedCacheControl(originFromHeader, true)')
+    expect(feed).toContain('feedCacheControl(originFromHeader)')
+    expect(feed).not.toContain("'cache-control': 'public, s-maxage=")
+  })
 })

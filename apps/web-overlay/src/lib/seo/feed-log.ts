@@ -29,6 +29,22 @@ export function logFeedDegraded(entry: FeedDegradedLog): void {
  * 口径统一到 configured-only 有硬门（须先确认生产 env 已配），未确认前
  * 保留请求头兜底、只留这一行让运维能发现 env 未配。
  */
+/**
+ * feed 响应 Cache-Control 按 origin 来源分档。
+ *
+ * origin 来自 NAVHUB_SITE_URL 配置时可共享长缓存（成功 3600s、last-good
+ * 300s，与既有口径一致）；origin 靠请求头 Host 兜底时 Host 可由客户端
+ * 伪造，若仍给 public s-maxage，投毒域名会被 CDN/共享缓存放大给所有
+ * 订阅者一小时。硬门（确认生产 env 已配后切 configured-only）未过前
+ * 保留兜底可用性，但兜底响应一律 private, no-store，不进共享缓存。
+ */
+export function feedCacheControl(originFromHeader: boolean, stale = false): string {
+  if (originFromHeader) return 'private, no-store'
+  return stale
+    ? 'public, s-maxage=300, stale-while-revalidate=86400'
+    : 'public, s-maxage=3600, stale-while-revalidate=86400'
+}
+
 export function logFeedOriginFromHeader(route: FeedDegradedLog['route']): void {
   console.warn(
     `[feed] ${JSON.stringify({ event: 'feed_origin_from_header', route, reason: 'origin_from_header' })}`,

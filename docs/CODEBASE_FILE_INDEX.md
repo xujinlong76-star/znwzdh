@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-30T06:32:07.250Z（--check 比对时忽略本行）
+> 生成时间：2026-12-30T08:34:20.494Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -12,7 +12,7 @@
 | :--- | ---: | ---: | ---: |
 | `根级文件` | 41 | 40 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
-| `.github` | 23 | 23 | 0 |
+| `.github` | 24 | 24 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 676 | 673 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
@@ -28,9 +28,9 @@
 | `packages/core` | 229 | 229 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 282 | 282 | 0 |
-| `scripts` | 431 | 431 | 0 |
+| `scripts` | 434 | 434 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12816** | **6120** | **6695** |
+| **合计** | **12820** | **6124** | **6695** |
 
 ## `根级文件`
 
@@ -45,7 +45,7 @@
 | `.nvmrc` | 1 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
 | `AGENTS.md` | 22 |
-| `CHANGELOG.md` | 104 |
+| `CHANGELOG.md` | 106 |
 | `CODE_OF_CONDUCT.md` | 98 |
 | `CONTRIBUTING.md` | 113 |
 | `Dockerfile` | 53 |
@@ -93,12 +93,13 @@
 | `.github/ISSUE_TEMPLATE/feature_request.yml` | 37 |
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 56 |
+| `.github/deploy-ci-exemptions.json` | 190 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 63 |
 | `.github/workflows/ci.yml` | 1737 |
 | `.github/workflows/codeql.yml` | 63 |
 | `.github/workflows/deploy-plan.yml` | 64 |
-| `.github/workflows/deploy.yml` | 780 |
+| `.github/workflows/deploy.yml` | 846 |
 | `.github/workflows/diy-layout-e2e.yml` | 150 |
 | `.github/workflows/health-probe.yml` | 87 |
 | `.github/workflows/indexnow.yml` | 146 |
@@ -4528,7 +4529,7 @@
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
 | `docs/CI-BRANCH-PROTECTION.md` | 85 |
-| `docs/CI-CD-PIPELINE.md` | 181 |
+| `docs/CI-CD-PIPELINE.md` | 210 |
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
@@ -5998,6 +5999,8 @@
 | `scripts/deploy-accept-wire.test.mjs` | 412 |
 | `scripts/deploy-atomic-readiness.test.mjs` | 60 |
 | `scripts/deploy-atomic-rollback-env.test.mjs` | 47 |
+| `scripts/deploy-ci-gate.mjs` | 236 |
+| `scripts/deploy-ci-gate.test.mjs` | 799 |
 | `scripts/deploy-pack.mjs` | 188 |
 | `scripts/deploy-pack.test.mjs` | 85 |
 | `scripts/deploy-plan.mjs` | 273 |
@@ -6100,6 +6103,7 @@
 | `scripts/lib/commit-scope.test.ts` | 128 |
 | `scripts/lib/core-mirror.mjs` | 238 |
 | `scripts/lib/core-mirror.test.ts` | 302 |
+| `scripts/lib/deploy-ci-gate.mjs` | 975 |
 | `scripts/lib/failure-scope.mjs` | 195 |
 | `scripts/lib/failure-scope.test.ts` | 292 |
 | `scripts/lib/gates-registry.mjs` | 268 |

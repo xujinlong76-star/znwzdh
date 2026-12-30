@@ -38,12 +38,22 @@ export const stateSyncHandlers = {
       const existing = await ctx.repo.getUserVault(crdtKey);
       let serverOps: CRDTOperation[] = [];
       if (existing?.payload) {
+        // 存量日志损坏（坏 JSON / operations 非数组）绝不当空日志合流覆盖：
+        // 那会无声抹掉存量排版还报 merged 成功。fail-closed 原样保留待恢复。
+        let stored: CRDTOperation[] | null = null;
         try {
-          const parsed = JSON.parse(existing.payload) as { operations?: CRDTOperation[] };
-          if (Array.isArray(parsed.operations)) {
-            serverOps = parsed.operations;
-          }
-        } catch { /* 容错 */ }
+          const parsed = JSON.parse(existing.payload) as { operations?: unknown };
+          if (Array.isArray(parsed.operations)) stored = parsed.operations as CRDTOperation[];
+        } catch { /* 落到下方损坏分支 */ }
+        if (stored === null) {
+          return ok({
+            merged: false,
+            rejected: "crdt-log-corrupt",
+            error: "云端排版日志已损坏，本次未写入以免覆盖存量数据。",
+            hint: "原始日志已原样保留；请联系支持恢复，或删除云端日志后重新同步。",
+          });
+        }
+        serverOps = stored;
       }
 
       const merged = mergeOperationLogs(serverOps, input.operations as CRDTOperation[]);

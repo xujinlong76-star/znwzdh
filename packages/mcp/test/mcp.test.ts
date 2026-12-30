@@ -640,6 +640,25 @@ describe("次世代 Agentic 工具：架构配方与选型对比", () => {
     expect(afterConflict.merged).toBe(true);
     expect(afterConflict.version).toBe(stale.currentVersion + 1);
     expect(afterConflict.state.pinnedCategoryIds).toContain("cat_late");
+
+    // 6. 存量日志损坏：fail-closed 拒绝合并，原始行一字节不改
+    //    （旧行为 catch 容错当空日志合流覆盖并报 merged 成功，存量无声丢失）
+    await ctx.repo.saveUserVault("crdt:mcp_crdt_user", "{not json");
+    const corrupt = payload(await handlers.sync_crdt_operations({
+      operations: [
+        {
+          id: "op_mcp_7",
+          type: "SET_CATEGORY_PIN",
+          entityId: "cat_late",
+          payload: { isPinned: false },
+          timestamp: 7000,
+          clientId: "mcp_client",
+        },
+      ],
+    }, CRDT_OWNER));
+    expect(corrupt.merged).toBe(false);
+    expect(corrupt.rejected).toBe("crdt-log-corrupt");
+    expect((await ctx.repo.getUserVault("crdt:mcp_crdt_user"))?.payload).toBe("{not json");
   });
 
   it("evaluate_developer_intent 秒级解析开发者输入语义意图", async () => {

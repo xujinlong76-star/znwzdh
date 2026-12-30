@@ -20,6 +20,7 @@ import {
   buildDramaCalendarView,
   DRAMA_CALENDAR_SNAPSHOT_KEY,
   dramaSeriesKey,
+  extractYuyueDateModified,
   parseYuyueList,
   type DramaCalendarSnapshot,
   type YuyueEntry,
@@ -170,6 +171,26 @@ describe("parseYuyueList", () => {
     );
     expect(plain[0]?.dateKind).toBe("month");
     expect(plain[0]?.premiereDate).toBeNull();
+  });
+});
+
+describe("extractYuyueDateModified", () => {
+  const wrap = (v: string) => `<script>{"dateModified":"${v}"}</script>`;
+
+  it("合法 ISO 日期/时间原样返回，抓不到为 null", () => {
+    expect(extractYuyueDateModified(wrap("2026-12-30"))).toBe("2026-12-30");
+    expect(extractYuyueDateModified(wrap("2028-02-29T10:00:00+08:00"))).toBe(
+      "2028-02-29T10:00:00+08:00",
+    );
+    expect(extractYuyueDateModified("<html></html>")).toBeNull();
+  });
+
+  it("脏日期判 null：假月假日、非闰年2月29日、非 ISO 形状", () => {
+    expect(extractYuyueDateModified(wrap("2026-13-40"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("2026-02-29"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("2026-02-31"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("昨天更新"))).toBeNull();
+    expect(extractYuyueDateModified(wrap("2026/12/30"))).toBeNull();
   });
 });
 

@@ -246,10 +246,22 @@ export function parseYuyueList(html: string, fetchedAt: number): YuyueEntry[] {
   return entries;
 }
 
-/** 源站 JSON-LD 的 dateModified（榜单自身更新时间）。 */
+/**
+ * 源站 JSON-LD 的 dateModified（榜单自身更新时间）。
+ * 脏日期（「2026-13-40」、非闰年 2 月 29 日、非 ISO 形状）判 null，
+ * 与 ranking-lists 同口径，不把假更新时间写进快照 sourceDateModified。
+ */
 export function extractYuyueDateModified(html: string): string | null {
   const m = DATE_MODIFIED_RE.exec(html);
-  return m?.[1] ?? null;
+  const raw = m?.[1]?.trim();
+  if (!raw) return null;
+  const dm =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(
+      raw,
+    );
+  if (!dm) return null;
+  if (!isRealDate(Number(dm[1]), Number(dm[2]), Number(dm[3]))) return null;
+  return Number.isFinite(Date.parse(raw)) ? raw : null;
 }
 
 /** 预计标签：day 精确用完整日期，month 只写月份，unknown 写原标签。 */

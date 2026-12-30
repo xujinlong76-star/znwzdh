@@ -454,6 +454,22 @@ function isVideoSitemapIndexable(item: NavigationSubItem): boolean {
 }
 
 /**
+ * 可索引条目按 id 去重（保留首条，与视频首页 ItemList 口径一致）并过滤
+ * 空/纯空白 id：同一视频挂多分类时目录展平会出现重复 id，重复 loc
+ * 浪费抓取预算、虚增分片数、RSS 重复 guid；空 id 产出 /videos/v/ 死链。
+ * sitemap 子片/index/片数与 RSS 四出口共用，保证口径一致（#844）。
+ */
+function dedupeIndexableVideos(items: NavigationSubItem[]): NavigationSubItem[] {
+  const seen = new Set<string>()
+  return items.filter((item) => {
+    const id = typeof item?.id === 'string' ? item.id.trim() : ''
+    if (!id || seen.has(id) || !isVideoSitemapIndexable(item)) return false
+    seen.add(id)
+    return true
+  })
+}
+
+/**
  * 单条视频的真实 lastmod：优先 harvestedAt（采集入库时间，详情页内容
  * 自此存在），缺失回落 publishedAt（源站发布时间）；两者皆无/非法返回
  * null 省略标签——不拿当前时间或探测时间造假，搜索引擎会因此忽略整表。
@@ -472,7 +488,7 @@ export function videoSitemapLastmod(item: NavigationSubItem): string | null {
 
 /** 可索引条目需要的子片数（0 条为 0）。 */
 export function videoSitemapShardCount(items: NavigationSubItem[]): number {
-  const count = items.filter(isVideoSitemapIndexable).length
+  const count = dedupeIndexableVideos(items).length
   return Math.ceil(count / VIDEO_SITEMAP_SHARD_SIZE)
 }
 
@@ -485,7 +501,7 @@ export function generateVideoSitemapIndexXml(
   siteUrl: string = 'https://devops.example.com'
 ): string {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
-  const indexable = items.filter(isVideoSitemapIndexable)
+  const indexable = dedupeIndexableVideos(items)
   let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`
   xml += `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
   for (let start = 0, shard = 1; start < indexable.length; start += VIDEO_SITEMAP_SHARD_SIZE, shard++) {
@@ -519,7 +535,7 @@ export function generateVideoSitemapXml(
   xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n`
   xml += `        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n`
 
-  const indexable = items.filter(isVideoSitemapIndexable)
+  const indexable = dedupeIndexableVideos(items)
   const shardItems =
     shardIndex === undefined
       ? indexable
@@ -611,14 +627,7 @@ export function generateVideoRssFeed(
   rss += `    <description>收录精选技术视频、Kubernetes 架构演进与全栈开发教程</description>\n`
   rss += `    <language>zh-cn</language>\n`
 
-  for (const item of items) {
-    if (!item.videoConfig) continue
-    if (
-      item.enabled === false ||
-      item.videoConfig.healthStatus === 'broken' ||
-      item.videoConfig.indexable === false
-    )
-      continue
+  for (const item of dedupeIndexableVideos(items)) {
 
     const config = item.videoConfig
     const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null

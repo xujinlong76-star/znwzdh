@@ -226,7 +226,13 @@ function homeCacheResponse(
     'x-home-cache-query': queryMode,
     'x-home-cache-circuit': circuitState,
   }
-  if (cspPair) headers[cspPair.headerName] = cspPair.value
+  if (cspPair) {
+    if (cspPair.headerName === 'Content-Security-Policy') {
+      headers['Content-Security-Policy'] = cspPair.value
+    } else {
+      headers['Content-Security-Policy-Report-Only'] = cspPair.value
+    }
+  }
   if (reportingEndpoints) headers['Reporting-Endpoints'] = reportingEndpoints
   return new NextResponse(req.method === 'HEAD' ? null : html, { status: 200, headers })
 }

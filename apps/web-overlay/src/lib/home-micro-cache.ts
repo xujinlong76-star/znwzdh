@@ -37,10 +37,11 @@ export const HOME_MICRO_CACHE_MAX_BYTES = 2_000_000
  */
 export const HOME_MICRO_CACHE_MIN_BYTES = 650_000
 /**
- * 站点数（flight totalCount 之和）下限默认启用（Muse 审计 #3）：
- * 1,649 站种子库之和约 3,298（单键 mock 为 1,649），6,770 站生产库之和 >= 13,540。
+ * 站点数（flight 内全部 `totalCount` 字段之和）下限默认启用（Muse 审计 #3）：
+ * 1,649 站种子库之和约 3,298（单键 mock 为 1,649）；2026-12-30 实测生产 `www.58q8.com`
+ * 首页（981,664 B）含 612 处 `totalCount`，求和值为 34,852（并非单站数 6,770）。
  * 默认 1,000 拦截空/残缺/剥除 totalCount 的降级响应（fail-closed）；
- * 生产建议经 .env 显式上调 NAVHUB_HOME_MIN_SITE_COUNT（如 10000）进一步区分 1,649 基线回落。
+ * 生产建议经 .env 显式上调 NAVHUB_HOME_MIN_SITE_COUNT（如 10000，介于种子 3,298 与生产 34,852 之间，非笔误）进一步区分 1,649 基线回落。
  */
 export const HOME_MICRO_CACHE_MIN_SITE_COUNT = 1_000
 export const HOME_MICRO_CACHE_MAX_HASHES = 64
@@ -574,11 +575,13 @@ interface HomeMicroCacheStore {
   stats: HomeMicroCacheStats
 }
 
-const STORE_KEY = '__navhubHomeMicroCacheStore'
+type GlobalWithHomeMicroCache = typeof globalThis & {
+  __navhubHomeMicroCacheStore?: HomeMicroCacheStore
+}
 
 function store(): HomeMicroCacheStore {
-  const g = globalThis as Record<string, unknown>
-  let s = g[STORE_KEY] as HomeMicroCacheStore | undefined
+  const g = globalThis as GlobalWithHomeMicroCache
+  let s = g.__navhubHomeMicroCacheStore
   if (!s) {
     s = {
       entry: null,
@@ -601,7 +604,7 @@ function store(): HomeMicroCacheStore {
         lastRecoveredAt: null,
       },
     }
-    g[STORE_KEY] = s
+    g.__navhubHomeMicroCacheStore = s
   }
   return s
 }

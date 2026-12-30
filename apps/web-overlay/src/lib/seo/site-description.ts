@@ -11,6 +11,16 @@ export const SITE_DESCRIPTION_MIN = 120
 export const SITE_DESCRIPTION_MAX = 160
 
 /**
+ * description 截断收口（2026-12-29 fixall，#1809 同族补全）：slice 按
+ * UTF-16 码元切，emoji 等代理对恰落第 160 码元边界时只剩孤高代理，
+ * 进 meta/og description 后编码成 U+FFFD 乱码。截断后剥尾随高代理，
+ * 完整落在边界内的 emoji 不误删，总长仍不超过上限。
+ */
+function truncateDescription(text: string): string {
+  return text.slice(0, SITE_DESCRIPTION_MAX).replace(/[\uD800-\uDBFF]$/, '')
+}
+
+/**
  * 通用 meta description 收口（2026-12-22 每小时维护）：原始字段直用型页面
  * （视频详情 seoDescription/item.description、公开页 page.description、
  * 相似页合成文案）此前无 160 上限，超长会被搜索引擎截断成半句；纯空白
@@ -24,7 +34,7 @@ export function clampMetaDescription(
 ): string {
   const text = (raw ?? '').trim()
   const chosen = text || fallback.trim()
-  return chosen.slice(0, SITE_DESCRIPTION_MAX)
+  return truncateDescription(chosen)
 }
 
 /**
@@ -84,8 +94,11 @@ export function siteMetaDescription(
     const body =
       raw.length <= budget
         ? raw
-        : raw.slice(0, Math.max(0, budget - 1)).replace(/[。？！.!?]?$/, '。')
-    return `${broken}${body}${factSuffix}`.slice(0, SITE_DESCRIPTION_MAX)
+        : raw
+            .slice(0, Math.max(0, budget - 1))
+            .replace(/[\uD800-\uDBFF]$/, '')
+            .replace(/[。？！.!?]?$/, '。')
+    return truncateDescription(`${broken}${body}${factSuffix}`)
   }
 
   const title = (site.title ?? '').trim()
@@ -158,7 +171,7 @@ export function siteMetaDescription(
     composed = build()
   }
   // 病理兜底：broken+本义句本身超上限时才硬截（正常数据走不到）。
-  return composed.slice(0, SITE_DESCRIPTION_MAX)
+  return truncateDescription(composed)
 }
 
 /**
@@ -199,7 +212,7 @@ export function categoryMetaDescription(input: {
   topSiteTitles?: string[]
 }): string {
   const raw = (input.rawDescription ?? '').trim()
-  if (raw.length >= CATEGORY_DESCRIPTION_MIN) return raw.slice(0, SITE_DESCRIPTION_MAX)
+  if (raw.length >= CATEGORY_DESCRIPTION_MIN) return truncateDescription(raw)
 
   const name = (input.name ?? '').trim() || '分类'
   const children = (input.childNames ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 4)
@@ -210,7 +223,7 @@ export function categoryMetaDescription(input: {
   composed += '。可按标签筛选，进入详情查看简介与同类推荐。'
 
   const merged = raw.length >= 8 ? `${raw}。${composed}` : composed
-  return merged.slice(0, SITE_DESCRIPTION_MAX)
+  return truncateDescription(merged)
 }
 
 /**
@@ -226,10 +239,10 @@ function listMetaDescription(input: {
   rawDescription?: string | null
 }): string {
   const raw = (input.rawDescription ?? '').trim()
-  if (raw.length >= CATEGORY_DESCRIPTION_MIN) return raw.slice(0, SITE_DESCRIPTION_MAX)
-  if (raw.length < 8) return input.composed.slice(0, SITE_DESCRIPTION_MAX)
+  if (raw.length >= CATEGORY_DESCRIPTION_MIN) return truncateDescription(raw)
+  if (raw.length < 8) return truncateDescription(input.composed)
   const sep = /[。？！.!?]$/.test(raw) ? '' : '。'
-  return `${raw}${sep}${input.composed}`.slice(0, SITE_DESCRIPTION_MAX)
+  return truncateDescription(`${raw}${sep}${input.composed}`)
 }
 
 function topTitles(titles?: string[]): string[] {
@@ -302,11 +315,10 @@ export function homeMetaDescription(input: {
     // 退回原文案同样守 160 上限（与 site/category 同口径）；原文案为空时
     // 用品牌通用文案兜底，首页 description 绝不留空（空 description 会让
     // 搜索引擎自行摘句、分享卡无摘要）。通用文案不含数字，不编造计数。
-    if (raw) return raw.slice(0, SITE_DESCRIPTION_MAX)
+    if (raw) return truncateDescription(raw)
     const name = (brand ?? '').trim() || '本站'
-    return `${name}网址导航：按大类与场景包整理 AI 工具、热门短剧、效率办公、学习考试与设计创作网站，输入一句需求即可找到顺手的网站。`.slice(
-      0,
-      SITE_DESCRIPTION_MAX,
+    return truncateDescription(
+      `${name}网址导航：按大类与场景包整理 AI 工具、热门短剧、效率办公、学习考试与设计创作网站，输入一句需求即可找到顺手的网站。`,
     )
   }
   const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
@@ -319,10 +331,10 @@ export function homeMetaDescription(input: {
     curatedNavigable < totalCollected
       ? `，其中精选 ${curatedNavigable} 个常用入口（首页目录）`
       : ''
-  return (
+  return truncateDescription(
     `${brand}收录 ${totalCollected} 个网站（当前在架）${curatedPart}，${roots}与场景包整理；` +
-    `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`
-  ).slice(0, SITE_DESCRIPTION_MAX)
+      `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`,
+  )
 }
 
 /**

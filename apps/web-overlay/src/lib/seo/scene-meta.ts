@@ -1,4 +1,4 @@
-import { SITE_DESCRIPTION_MAX } from './site-description'
+import { clampMetaDescription } from './site-description'
 import { clampMetaTitle } from './meta-title'
 
 /**
@@ -56,12 +56,15 @@ export function sceneMetaDescription(input: SceneMetaInput): string {
     facts.push(`每步都给能直接打开的网站（共 ${input.siteCount} 个${tops.length > 0 ? `，含 ${tops.join('、')}` : ''}）`)
   }
   const factText = facts.join('；')
-  if (!factText) return base.slice(0, SITE_DESCRIPTION_MAX)
+  if (!factText) return clampMetaDescription(base)
   const sep = base && !/[。！？.!?]$/.test(base) ? '。' : ''
-  return `${base}${sep}${factText}。`.slice(0, SITE_DESCRIPTION_MAX)
+  return clampMetaDescription(`${base}${sep}${factText}。`)
 }
 
-/** 索引页 description：总数与覆盖站点数全部来自列表接口的真实汇总 */
+/** 索引页 description：总数与覆盖站点数全部来自列表接口的真实汇总。
+ * 三处截断统一走 clampMetaDescription（2026-12-31 fixall 搭车 #1809）：
+ * 裸 slice 按 UTF-16 码元切，emoji 代理对恰落 160 边界会留孤高代理进
+ * meta description 编码成 U+FFFD；收口函数截断后剥尾随高代理。 */
 export function scenesIndexDescription(input: {
   sceneCount: number
   totalSites: number
@@ -72,5 +75,5 @@ export function scenesIndexDescription(input: {
   if (titles.length > 0) text += `：${titles.join('、')}等`
   text += '。每个场景都按先后顺序拆成几步，每步给出能直接打开的网站，照着走就能把一件事办完'
   if (input.totalSites > 0) text += `；全部场景合计覆盖 ${input.totalSites} 个真实收录的网站`
-  return `${text}。`.slice(0, SITE_DESCRIPTION_MAX)
+  return clampMetaDescription(`${text}。`)
 }

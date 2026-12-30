@@ -22,5 +22,8 @@ export const META_TITLE_MAX = 60
 export function clampMetaTitle(title: string | null | undefined, max = META_TITLE_MAX): string {
   const t = (title ?? '').replace(/\s+/g, ' ').trim()
   if (t.length <= max) return t
-  return `${t.slice(0, max - 1).trimEnd()}…`
+  // slice 按 UTF-16 码元切：emoji 等代理对恰落边界时只剩孤高代理，
+  // 进 <title>/og:title 后编码成 U+FFFD 乱码，截断后剥掉尾随高代理。
+  const cut = t.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '')
+  return `${cut.trimEnd()}…`
 }

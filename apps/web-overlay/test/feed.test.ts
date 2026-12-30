@@ -84,6 +84,22 @@ describe("buildSiteFeedXml：合法且可解析的 RSS 2.0", () => {
     expect(xml.split("<item>").length - 1).toBe(50);
   });
 
+  it("非字符串/空白 id/title 脏行跳过不崩，混合数据只出好条目", () => {
+    const xml = buildSiteFeedXml({
+      origin: "https://nav.example",
+      title: "t",
+      sites: [
+        { id: 123, title: "数字 id" },
+        { id: "  ", title: "空白 id" },
+        { id: "ok-1", title: "好站点", slug: 42, description: 7, tags: ["好", 9, ""] },
+        { id: "ok-2", title: 99 },
+      ] as never,
+    });
+    expect(xml.split("<item>").length - 1).toBe(1);
+    expect(xml).toContain("好站点");
+    expect(xml).toContain("/site/ok-1");
+  });
+
   it("escapeXml 清理 XML 1.0 拒绝的控制字符", () => {
     expect(escapeXml("a\u0000b\u0007c\nd")).toBe("abc\nd");
   });
@@ -101,6 +117,10 @@ describe("路由与入口接线", () => {
     expect(src).toContain("siteOrigin()");
     // 只收录 active：feed 里的链接不能指向 broken/archived
     expect(src).toContain("site.status === 'active'");
+    // 空集判定与条目过滤同口径：全空白/非字符串时抛 empty_result，
+    // 不产出空 channel 假成功覆盖 last-good（2026-12-31）
+    expect(src).toContain("typeof site.id === 'string'");
+    expect(src).toContain("typeof site.title === 'string'");
   });
 
   it("feed 自动发现全站一份（根布局 link），验证 meta 由环境变量驱动", () => {

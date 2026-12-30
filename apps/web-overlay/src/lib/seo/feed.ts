@@ -76,7 +76,17 @@ export function buildSiteFeedXml({
 }: FeedInput): string {
   const base = origin.replace(/\/+$/, '')
   const self = `${base}/feed.xml`
-  const items = (sites ?? []).filter((site) => site?.id?.trim() && site?.title?.trim()).slice(0, limit)
+  // 非字符串 id/title（中枢脏行）直接跳过：对数字型脏值调 .trim() 会抛
+  // TypeError，一条脏行拖垮整份 feed（2026-12-31 fixall）。
+  const items = (sites ?? [])
+    .filter(
+      (site) =>
+        typeof site?.id === 'string' &&
+        site.id.trim() &&
+        typeof site?.title === 'string' &&
+        site.title.trim(),
+    )
+    .slice(0, limit)
 
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -91,10 +101,10 @@ export function buildSiteFeedXml({
   ]
 
   for (const site of items) {
-    const link = `${base}/site/${encodeURIComponent(site.slug?.trim() || site.id)}`
-    const tags = (site.tags ?? []).filter((tag) => tag.trim()).slice(0, 5)
+    const link = `${base}/site/${encodeURIComponent((typeof site.slug === 'string' && site.slug.trim()) || site.id)}`
+    const tags = (Array.isArray(site.tags) ? site.tags : []).filter((tag) => typeof tag === 'string' && tag.trim()).slice(0, 5)
     const summary =
-      (site.description ?? '').trim() || `${site.title}${tags.length ? `（${tags.join(' / ')}）` : ''}`
+      (typeof site.description === 'string' ? site.description : '').trim() || `${site.title}${tags.length ? `（${tags.join(' / ')}）` : ''}`
     const pubDate = toRfc822(site.createdAt)
     lines.push(
       '    <item>',

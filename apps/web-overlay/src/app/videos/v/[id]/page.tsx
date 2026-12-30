@@ -368,7 +368,7 @@ export default async function VideoSeoDetailPage({
                   <a
                     href={safeHref(item.href)}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="nofollow noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-700 hover:border-slate-500 text-slate-200 text-xs transition-colors"
                   >
                     前往 {platformMeta.shortName} 原站观看 ↗

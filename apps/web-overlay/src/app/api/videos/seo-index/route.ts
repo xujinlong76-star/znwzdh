@@ -58,7 +58,7 @@ export async function GET() {
       sitemapUrl: `${siteOrigin}/videos/sitemap.xml`,
       rssFeedUrl: `${siteOrigin}/videos/feed.xml`,
       sampleLandingUrls: items
-        .filter((it) => it.enabled !== false && it.videoConfig?.indexable !== false)
+        .filter((it) => it.enabled !== false && it.videoConfig && it.videoConfig.indexable !== false)
         .slice(0, 12)
         .map((it) => ({
           id: it.id,
@@ -180,14 +180,16 @@ export async function POST(request: Request) {
       try {
         const freshData = await readVideoLibrary()
         // 只推可索引落地页：indexable=false 是运营决定 noindex（详情页 robots 同口径），
-        // 主动推 IndexNow 与收录决定相悖；sitemap.xml 本身不是落地页，不进 urlList。
+        // 主动推 IndexNow 与收录决定相悖；无 videoConfig 条目 sitemap/RSS/audit 全线排除
+        // （isVideoSitemapIndexable 同口径），可选链 undefined 会误放行，必须显式判存在；
+        // sitemap.xml 本身不是落地页，不进 urlList。
         const urlList: string[] = []
         for (const cat of freshData.navigationItems || []) {
           for (const it of [
             ...(cat.items || []),
             ...(cat.subCategories || []).flatMap((s) => s.items || []),
           ]) {
-            if (it.id?.trim() && it.enabled !== false && it.videoConfig?.indexable !== false && it.videoConfig?.healthStatus !== 'broken') {
+            if (it.id?.trim() && it.enabled !== false && it.videoConfig && it.videoConfig.indexable !== false && it.videoConfig.healthStatus !== 'broken') {
               urlList.push(`${siteOrigin}/videos/v/${encodeURIComponent(it.id)}`)
             }
           }

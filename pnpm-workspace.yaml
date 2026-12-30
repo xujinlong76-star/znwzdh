@@ -55,7 +55,7 @@ auditConfig:
 # （v5 的 peer 覆盖 zod ^3.25 || ^4），此前的 v3 override 与「前端只支持 v3」
 # 的约束随之解除，不再需要 overrides 钉版本。若未来再出现大版本分裂，
 # 在这里恢复 override 前先读 docs/UPGRADE-PROPOSAL-V3-2026-10-19.md 的实测记录。
-minimumReleaseAgeExclude: []
+minimumReleaseAgeExclude: [ minimatch@11.0.31 ]
 
 # ---------------------------------------------------------------------------
 # overrides 到期台账（review-by）
@@ -78,6 +78,7 @@ minimumReleaseAgeExclude: []
 #  qs / ip-address                               GHSA-6pq8-jhm2-2vcw / GHSA-rxp7-6hxx-x8q5  2027-03-31
 #  zod                                           GHSA-mrhx-c7xc-m3w5                2026-12-31
 #  vite@>=7.0.0 <7.3.8                          GHSA-p4f5-76q4-ffq7 critical        2027-03-31
+#  minimatch@>=10 <12                           GHSA-p9q2-3w37-w9wr 钉 11.0.31    2027-03-31
 #  ignoreGhsas: braces（dev-only）                上游未发修复版，季度复核            2026-12-31
 # ---------------------------------------------------------------------------
 overrides:
@@ -108,8 +109,12 @@ overrides:
   #   2026-12-07 再抬到 11.0.10：GHSA-3924-r96c-gp9w / CVE-2026-141514
   #   （Proto Key 绕过共享 matcher 缓存权重，low），影响 >=11.0.6 <=11.0.9，
   #   修复版 11.0.10；对应 Dependabot 告警 #75（全仓唯一开放告警）。
-  minimatch@>=10.0.0 <11.0.0: 11.0.10
-  minimatch@>=11.0.0 <12.0.0: 11.0.10
+  #   2026-12-30 再抬到 11.0.31：GHSA-p9q2-3w37-w9wr / CVE-2026-162207
+  #   （mergeRows 重复 #mergeKeys 超线性编译期 CPU DoS，medium），
+  #   影响 >=11.0.0 <11.0.25，修复版 11.0.25；对应 Dependabot 告警 #76。
+  #   钉 npm latest 11.0.31 而非 11.0.25，避免只修一条又留后续修复。
+  minimatch@>=10.0.0 <11.0.0: 11.0.31
+  minimatch@>=11.0.0 <12.0.0: 11.0.31
   undici: '>=7.29.1'
   # body-parser <2.4.0 的高危 DoS（生产依赖）：express@5.3.0（经 MCP SDK）仍解析到
   # 2.3.0，而 ci.yml 的 `audit --prod --audit-level high` 因此变红。统一到修复版。

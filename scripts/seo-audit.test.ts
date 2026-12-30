@@ -51,7 +51,7 @@ function pageHtml(path: string): string {
 </head><body><h1>${title}</h1></body></html>`;
 }
 
-function serve(options: { soft404Prefix?: string } = {}): Promise<{ base: string; close: () => Promise<void> }> {
+function serve(options: { soft404Prefix?: string; sitemapIndex?: boolean; brokenShard?: boolean } = {}): Promise<{ base: string; close: () => Promise<void> }> {
   return new Promise((resolvePromise) => {
     const server = createServer((req, res) => {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -63,10 +63,31 @@ function serve(options: { soft404Prefix?: string } = {}): Promise<{ base: string
       }
       if (url.pathname === "/sitemap.xml") {
         res.writeHead(200, { "content-type": "application/xml" });
+        if (options.sitemapIndex) {
+          res.end(
+            `<?xml version="1.0"?><sitemapindex>${["one", "two"]
+              .map((n) => `<sitemap><loc>${origin}/sitemap/${n}.xml</loc></sitemap>`)
+              .join("")}</sitemapindex>`,
+          );
+          return;
+        }
         res.end(
           `<?xml version="1.0"?><urlset>${Object.keys(PAGES)
             .map((p) => `<url><loc>${origin}${p}</loc></url>`)
             .join("")}</urlset>`,
+        );
+        return;
+      }
+      if (url.pathname === "/sitemap/one.xml" || url.pathname === "/sitemap/two.xml") {
+        if (options.brokenShard && url.pathname === "/sitemap/two.xml") {
+          res.writeHead(500, { "content-type": "text/plain" });
+          res.end("boom");
+          return;
+        }
+        const paths = Object.keys(PAGES).filter((_, i) => (url.pathname.endsWith("one.xml") ? i % 2 === 0 : i % 2 === 1));
+        res.writeHead(200, { "content-type": "application/xml" });
+        res.end(
+          `<?xml version="1.0"?><urlset>${paths.map((p) => `<url><loc>${origin}${p}</loc></url>`).join("")}</urlset>`,
         );
         return;
       }
@@ -127,7 +148,7 @@ async function runAudit(base: string, extra: string[] = []) {
   return { code, out };
 }
 
-async function audit(extra: string[] = [], serveOptions: { soft404Prefix?: string } = {}) {
+async function audit(extra: string[] = [], serveOptions: { soft404Prefix?: string; sitemapIndex?: boolean; brokenShard?: boolean } = {}) {
   const { base, close } = await serve(serveOptions);
   try {
     const { code, out } = await runAudit(base, extra);
@@ -202,5 +223,28 @@ describe("seo-audit.mjs 软 404 探针扩族", () => {
     expect(soft).toHaveLength(1);
     expect(soft[0].message).toContain("/tags/seo-audit-missing-");
     expect(soft[0].message).toContain("返回 200");
+  });
+});
+
+describe("seo-audit.mjs sitemap index 展开", () => {
+  it("index 形态展开子片后抽样页面，sitemapUrls 记页面数而非子片数", async () => {
+    const { report } = await audit([], { sitemapIndex: true });
+    expect(report.summary.sitemapShards).toBe(2);
+    expect(report.summary.sitemapUrls).toBe(Object.keys(PAGES).length);
+    expect(report.summary.pages).toBe(Object.keys(PAGES).length);
+    // 子片 XML 不得被当页面审计（旧实现对每片报「不是 HTML」）
+    expect(report.issues.filter((i: { scope: string }) => i.scope.includes("/sitemap/"))).toEqual([]);
+    expect(report.results.filter((r: { kind: string }) => r.kind === "page")).toHaveLength(
+      Object.keys(PAGES).length,
+    );
+  });
+
+  it("子片 500 记 issue 且其余片照常展开，不静默残缺", async () => {
+    const { report } = await audit([], { sitemapIndex: true, brokenShard: true });
+    expect(report.summary.sitemapShards).toBe(2);
+    expect(report.summary.sitemapUrls).toBe(3);
+    const shardIssues = report.issues.filter((i: { scope: string }) => i.scope.includes("/sitemap/two.xml"));
+    expect(shardIssues).toHaveLength(1);
+    expect(shardIssues[0].message).toContain("500");
   });
 });

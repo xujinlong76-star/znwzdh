@@ -41,6 +41,7 @@ import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
+import { buildGtagConfigScript, resolveGaId } from '@/lib/ga-config'
 import { BAIDU_AUTO_PUSH_SCRIPT } from '@/lib/baidu-auto-push'
 import { cspNonceEnabled } from '@/lib/csp-policy'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
@@ -261,12 +262,7 @@ async function CspNonceScripts({ gaId }: { gaId: string | null }) {
             nonce={nonce}
             strategy="afterInteractive"
             dangerouslySetInnerHTML={{
-              __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${gaId}');
-                `,
+              __html: buildGtagConfigScript(gaId),
             }}
           />
         </>
@@ -306,11 +302,9 @@ export default async function RootLayout({
     footerText: settings.footer?.text,
     icp: settings.footer?.icp,
   }
-  // 安全：GA_ID 会内插进 dangerouslySetInnerHTML 与 script src，必须白名单。
+  // 安全：GA_ID 会内插进 dangerouslySetInnerHTML 与 script src，经 resolveGaId trim + 白名单校验。
   // 非法值（如攻击者通过环境注入 `"'><script>`）直接不注入，避免存储型 XSS。
-  const rawGaId = process.env.GA_ID
-  const safeGaId = rawGaId && /^G-[A-Z0-9]+$/.test(rawGaId) ? rawGaId : null
-  const gaId = safeGaId
+  const gaId = resolveGaId(process.env.GA_ID)
   // CSP nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）分工（Cache Components 兼容）：
   // 首屏预绘脚本（主题/密度/字号/长辈/高对比/插件护盾）内容是编译期
   // 常量，靠 script-src 的 sha256 哈希放行（lib/csp-script-hashes.ts），

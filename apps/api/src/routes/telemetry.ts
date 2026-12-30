@@ -6,7 +6,12 @@
 import type { FastifyPluginAsync } from "fastify";
 import { TelemetryEventBody, TelemetryVitalsBody, type RetrievalChannel } from "@navhub/core";
 import { refreshUserProfile } from "../profile-service.ts";
-import { identityTrusted, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
+import { identityTrusted, parseTimeWindow, requestIdentityOf, resolveCanonicalIdentity } from "./shared.ts";
+import {
+  aggregateSearchTelemetry,
+  MAX_SEARCH_TELEMETRY_ROWS,
+  type SearchTelemetryRow,
+} from "../search-telemetry.ts";
 
 import type { AppContext } from "../context.ts";
 import { cachedSiteStats } from "../stats-cache.ts";
@@ -20,6 +25,50 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
 
   // 计数走进程内缓存（P1-5）：SSE 心跳、health 探针与这里共用同一次刷新
   app.get("/api/stats", { config: { scope: "read" } }, async () => cachedSiteStats(ctx));
+
+  /**
+   * 轻量搜索量测聚合端点（只读，运维/管理 read 域）：
+   * 返回聚合搜索量、零结果率、日盐 HMAC-SHA256 UV（daily-sum）、分日曲线与 Top 零结果词；
+   * 绝不返回 IP、identity 或 uvHash 原值。
+   */
+  app.get(
+    "/api/telemetry/search/summary",
+    {
+      config: {
+        scope: "read",
+        cache: { maxAge: 15 },
+        rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" },
+      },
+    },
+    async (req) => {
+      const q = (req.query ?? {}) as Record<string, unknown>;
+      const days = parseTimeWindow(q, "days", 7, 1, 90);
+      const limit = parseTimeWindow(q, "limit", 20, 1, 50);
+      const nowMs = Date.now();
+      const since = nowMs - days * 86_400_000;
+      const rawRows = await ctx.repo.raw(
+        "SELECT kind, query, meta, created_at FROM events " +
+          "WHERE kind IN ('search', 'zero_result') AND created_at >= ? " +
+          "ORDER BY created_at DESC LIMIT ?",
+        [since, MAX_SEARCH_TELEMETRY_ROWS],
+      );
+      const rows: SearchTelemetryRow[] = rawRows.map((r) => ({
+        kind: String(r.kind ?? ""),
+        query: r.query == null ? null : String(r.query),
+        meta:
+          typeof r.meta === "string" || (r.meta && typeof r.meta === "object")
+            ? (r.meta as string | Record<string, unknown>)
+            : null,
+        created_at: Number(r.created_at ?? 0),
+      }));
+      return aggregateSearchTelemetry(rows, {
+        days,
+        limit,
+        nowMs,
+        truncated: rawRows.length >= MAX_SEARCH_TELEMETRY_ROWS,
+      });
+    },
+  );
 
   /**
    * 事件上报（前端点击/收藏等行为）。

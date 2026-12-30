@@ -1,0 +1,1021 @@
+{
+  "$comment": [
+    "核心列车 3/3：80 条真实搜索意图金标集（全部预期 host/title 经 apps/web-overlay/src/navsphere/content/navigation.json 实证存在，零编造）。",
+    "由 scripts/run-search-golden-weekly.mjs 周跑输出 Top1/Top3/TopK 命中率、零结果率与 MRR@10。",
+    "thresholds 为首期只读观察占位（null = 仅报告不阻断），待连续 2–4 周实测基线稳定后再由人工签核收紧。"
+  ],
+  "version": 1,
+  "expectedCount": 80,
+  "sourceCatalog": "apps/web-overlay/src/navsphere/content/navigation.json",
+  "thresholds": {
+    "minTop1": null,
+    "minTop3": null,
+    "maxZero": null
+  },
+  "cases": [
+    {
+      "id": "be-01",
+      "query": "GitHub",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "github.com",
+          "title": "GitHub"
+        }
+      ],
+      "note": "英文主品牌：代码托管龙头"
+    },
+    {
+      "id": "be-02",
+      "query": "Docker",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "docker.com"
+        }
+      ],
+      "note": "英文主品牌：容器平台"
+    },
+    {
+      "id": "be-03",
+      "query": "Kubernetes",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "kubernetes.io"
+        }
+      ],
+      "note": "英文主品牌：容器编排"
+    },
+    {
+      "id": "be-04",
+      "query": "Notion",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "notion.com"
+        }
+      ],
+      "note": "英文主品牌：协作文档空间"
+    },
+    {
+      "id": "be-05",
+      "query": "Figma",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "figma.com"
+        }
+      ],
+      "note": "英文主品牌：界面设计协作"
+    },
+    {
+      "id": "be-06",
+      "query": "Vercel",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "vercel.com"
+        }
+      ],
+      "note": "英文主品牌：前端托管"
+    },
+    {
+      "id": "be-07",
+      "query": "Cloudflare",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "cloudflare.com"
+        }
+      ],
+      "note": "英文主品牌：边缘网络与托管"
+    },
+    {
+      "id": "be-08",
+      "query": "DeepSeek",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "deepseek.com"
+        }
+      ],
+      "note": "英文主品牌：国产大模型"
+    },
+    {
+      "id": "be-09",
+      "query": "ChatGPT",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "chatgpt.com"
+        }
+      ],
+      "note": "英文主品牌：通用对话 AI"
+    },
+    {
+      "id": "be-10",
+      "query": "Claude",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "claude.ai"
+        }
+      ],
+      "note": "英文主品牌：Anthropic 对话助手"
+    },
+    {
+      "id": "be-11",
+      "query": "Midjourney",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "midjourney.com"
+        }
+      ],
+      "note": "英文主品牌：AI 图像生成"
+    },
+    {
+      "id": "be-12",
+      "query": "Perplexity",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "perplexity.ai"
+        }
+      ],
+      "note": "英文主品牌：AI 搜索引擎"
+    },
+    {
+      "id": "be-13",
+      "query": "Canva",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "canva.com"
+        }
+      ],
+      "note": "英文主品牌：在线设计工具"
+    },
+    {
+      "id": "be-14",
+      "query": "Vite",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "vite.dev"
+        }
+      ],
+      "note": "英文主品牌：前端构建工具"
+    },
+    {
+      "id": "be-15",
+      "query": "Tailwind CSS",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "tailwindcss.com"
+        }
+      ],
+      "note": "英文主品牌：原子化 CSS 框架"
+    },
+    {
+      "id": "be-16",
+      "query": "Ollama",
+      "category": "brand_en",
+      "expect": [
+        {
+          "host": "ollama.com"
+        }
+      ],
+      "note": "英文主品牌：本地大模型运行器"
+    },
+    {
+      "id": "bz-01",
+      "query": "知乎",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "zhihu.com"
+        }
+      ],
+      "note": "中文主品牌：问答社区"
+    },
+    {
+      "id": "bz-02",
+      "query": "哔哩哔哩",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "bilibili.com"
+        }
+      ],
+      "note": "中文主品牌：视频社区"
+    },
+    {
+      "id": "bz-03",
+      "query": "飞书",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "feishu.cn"
+        }
+      ],
+      "note": "中文主品牌：办公协作套件"
+    },
+    {
+      "id": "bz-04",
+      "query": "腾讯文档",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "docs.qq.com"
+        }
+      ],
+      "note": "中文主品牌：多人协作文档"
+    },
+    {
+      "id": "bz-05",
+      "query": "金山文档",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "kdocs.cn"
+        }
+      ],
+      "note": "中文主品牌：WPS 在线文档"
+    },
+    {
+      "id": "bz-06",
+      "query": "豆包",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "doubao.com"
+        }
+      ],
+      "note": "中文主品牌：字节 AI 助手"
+    },
+    {
+      "id": "bz-07",
+      "query": "小红书",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "xiaohongshu.com"
+        }
+      ],
+      "note": "中文主品牌：生活方式社区"
+    },
+    {
+      "id": "bz-08",
+      "query": "微博",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "weibo.com"
+        }
+      ],
+      "note": "中文主品牌：中文社交媒体"
+    },
+    {
+      "id": "bz-09",
+      "query": "淘宝",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "taobao.com"
+        }
+      ],
+      "note": "中文主品牌：综合电商"
+    },
+    {
+      "id": "bz-10",
+      "query": "京东",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "jd.com"
+        }
+      ],
+      "note": "中文主品牌：自营电商"
+    },
+    {
+      "id": "bz-11",
+      "query": "高德地图",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "amap.com"
+        }
+      ],
+      "note": "中文主品牌：导航地图"
+    },
+    {
+      "id": "bz-12",
+      "query": "网易云音乐",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "music.163.com"
+        }
+      ],
+      "note": "中文主品牌：在线音乐"
+    },
+    {
+      "id": "bz-13",
+      "query": "豆瓣",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "douban.com"
+        }
+      ],
+      "note": "中文主品牌：书影音社区"
+    },
+    {
+      "id": "bz-14",
+      "query": "东方财富",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "eastmoney.com"
+        }
+      ],
+      "note": "中文主品牌：财经门户"
+    },
+    {
+      "id": "bz-15",
+      "query": "同花顺",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "10jqka.com.cn"
+        }
+      ],
+      "note": "中文主品牌：股票行情"
+    },
+    {
+      "id": "bz-16",
+      "query": "支付宝",
+      "category": "brand_zh",
+      "expect": [
+        {
+          "host": "alipay.com"
+        }
+      ],
+      "note": "中文主品牌：支付入口"
+    },
+    {
+      "id": "py-01",
+      "query": "zhihu",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "zhihu.com"
+        }
+      ],
+      "note": "全拼查知乎"
+    },
+    {
+      "id": "py-02",
+      "query": "feishu",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "feishu.cn"
+        }
+      ],
+      "note": "全拼查飞书"
+    },
+    {
+      "id": "py-03",
+      "query": "doubao",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "doubao.com"
+        }
+      ],
+      "note": "全拼查豆包"
+    },
+    {
+      "id": "py-04",
+      "query": "weibo",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "weibo.com"
+        }
+      ],
+      "note": "全拼查微博"
+    },
+    {
+      "id": "py-05",
+      "query": "taobao",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "taobao.com"
+        }
+      ],
+      "note": "全拼查淘宝"
+    },
+    {
+      "id": "py-06",
+      "query": "douban",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "douban.com"
+        }
+      ],
+      "note": "全拼查豆瓣"
+    },
+    {
+      "id": "py-07",
+      "query": "jingdong",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "jd.com"
+        }
+      ],
+      "note": "全拼查京东"
+    },
+    {
+      "id": "py-08",
+      "query": "zhifubao",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "alipay.com"
+        }
+      ],
+      "note": "全拼查支付宝"
+    },
+    {
+      "id": "py-09",
+      "query": "gaodedit",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "amap.com"
+        }
+      ],
+      "note": "前缀拼音查高德地图"
+    },
+    {
+      "id": "py-10",
+      "query": "tianqi",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "weather.com.cn"
+        },
+        {
+          "host": "moji.com"
+        },
+        {
+          "host": "windy.com"
+        }
+      ],
+      "note": "全拼查天气站点"
+    },
+    {
+      "id": "py-11",
+      "query": "bilbili",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "bilibili.com"
+        }
+      ],
+      "note": "常见拼写微差查哔哩哔哩"
+    },
+    {
+      "id": "py-12",
+      "query": "xiaohongshu",
+      "category": "pinyin",
+      "expect": [
+        {
+          "host": "xiaohongshu.com"
+        }
+      ],
+      "note": "全拼查小红书"
+    },
+    {
+      "id": "ct-01",
+      "query": "代码托管",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "github.com"
+        },
+        {
+          "host": "gitee.com"
+        },
+        {
+          "host": "about.gitlab.com"
+        }
+      ],
+      "note": "任务意图：找代码托管平台"
+    },
+    {
+      "id": "ct-02",
+      "query": "在线文档",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "docs.qq.com"
+        },
+        {
+          "host": "kdocs.cn"
+        },
+        {
+          "host": "shimo.im"
+        },
+        {
+          "host": "feishu.cn"
+        }
+      ],
+      "note": "任务意图：找在线协作文档"
+    },
+    {
+      "id": "ct-03",
+      "query": "图片压缩",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "tinypng.com"
+        },
+        {
+          "host": "squoosh.app"
+        }
+      ],
+      "note": "任务意图：在线压缩图片"
+    },
+    {
+      "id": "ct-04",
+      "query": "在线修图",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "photopea.com"
+        },
+        {
+          "host": "cleanup.pictures"
+        }
+      ],
+      "note": "任务意图：浏览器修图"
+    },
+    {
+      "id": "ct-05",
+      "query": "思维导图",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "processon.com"
+        },
+        {
+          "host": "boardmix.cn"
+        },
+        {
+          "host": "whimsical.com"
+        }
+      ],
+      "note": "任务意图：绘制思维导图"
+    },
+    {
+      "id": "ct-06",
+      "query": "简历模板",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "wondercv.com"
+        },
+        {
+          "host": "500d.me"
+        },
+        {
+          "host": "pandaresume.cn"
+        }
+      ],
+      "note": "任务意图：在线做简历"
+    },
+    {
+      "id": "ct-07",
+      "query": "在线翻译",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "translate.google.com"
+        },
+        {
+          "host": "deepl.com"
+        },
+        {
+          "host": "bing.com"
+        }
+      ],
+      "note": "任务意图：文本翻译"
+    },
+    {
+      "id": "ct-08",
+      "query": "天气预报",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "weather.com.cn"
+        },
+        {
+          "host": "moji.com"
+        },
+        {
+          "host": "windy.com"
+        }
+      ],
+      "note": "任务意图：查天气"
+    },
+    {
+      "id": "ct-09",
+      "query": "免费小说",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "fanqienovel.com"
+        },
+        {
+          "host": "qimao.com"
+        },
+        {
+          "host": "shuqi.com"
+        }
+      ],
+      "note": "任务意图：免费网文阅读"
+    },
+    {
+      "id": "ct-10",
+      "query": "免费短剧",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "hongguoduanju.com"
+        },
+        {
+          "host": "netshort.com"
+        },
+        {
+          "host": "melolo.com"
+        }
+      ],
+      "note": "任务意图：短剧观看"
+    },
+    {
+      "id": "ct-11",
+      "query": "股票行情",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "10jqka.com.cn"
+        },
+        {
+          "host": "eastmoney.com"
+        }
+      ],
+      "note": "任务意图：查股票与财经行情"
+    },
+    {
+      "id": "ct-12",
+      "query": "前端部署",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "vercel.com"
+        },
+        {
+          "host": "netlify.com"
+        },
+        {
+          "host": "cloudflare.com"
+        }
+      ],
+      "note": "任务意图：静态与全栈托管"
+    },
+    {
+      "id": "ct-13",
+      "query": "海报制作",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "canva.com"
+        },
+        {
+          "host": "gaoding.com"
+        },
+        {
+          "host": "chuangkit.com"
+        }
+      ],
+      "note": "任务意图：做海报"
+    },
+    {
+      "id": "ct-14",
+      "query": "网盘",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "pan.baidu.com"
+        }
+      ],
+      "note": "任务意图：云存储网盘"
+    },
+    {
+      "id": "ct-15",
+      "query": "邮箱",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "mail.qq.com"
+        }
+      ],
+      "note": "任务意图：电子邮箱入口"
+    },
+    {
+      "id": "ct-16",
+      "query": "AI 编程助手",
+      "category": "category_task",
+      "expect": [
+        {
+          "host": "cursor.com"
+        },
+        {
+          "host": "claude.com"
+        },
+        {
+          "host": "lingma.aliyun.com"
+        }
+      ],
+      "note": "任务意图：AI 辅助编码"
+    },
+    {
+      "id": "dl-01",
+      "query": "淘宝 NPM 镜像",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "npmmirror.com"
+        }
+      ],
+      "note": "长尾描述：国内 npm 加速镜像"
+    },
+    {
+      "id": "dl-02",
+      "query": "多维表格",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "feishu.cn"
+        }
+      ],
+      "note": "长尾描述：表格化业务与工作流"
+    },
+    {
+      "id": "dl-03",
+      "query": "端侧图片压缩",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "squoosh.app"
+        }
+      ],
+      "note": "长尾描述：不上传图片的压缩工具"
+    },
+    {
+      "id": "dl-04",
+      "query": "开源设计系统",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "ant.design"
+        },
+        {
+          "host": "element-plus.org"
+        },
+        {
+          "host": "naiveui.com"
+        }
+      ],
+      "note": "长尾描述：UI 组件库"
+    },
+    {
+      "id": "dl-05",
+      "query": "工作流自动化",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "n8n.io"
+        },
+        {
+          "host": "dify.ai"
+        },
+        {
+          "host": "coze.cn"
+        }
+      ],
+      "note": "长尾描述：低代码 AI 与自动化编排"
+    },
+    {
+      "id": "dl-06",
+      "query": "模型托管平台",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "huggingface.co"
+        }
+      ],
+      "note": "长尾描述：开源模型社区"
+    },
+    {
+      "id": "dl-07",
+      "query": "静态站托管",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "cloudflare.com"
+        },
+        {
+          "host": "netlify.com"
+        },
+        {
+          "host": "vercel.com"
+        }
+      ],
+      "note": "长尾描述：Git 推送自动部署"
+    },
+    {
+      "id": "dl-08",
+      "query": "技术社区",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "infoq.cn"
+        },
+        {
+          "host": "v2ex.com"
+        },
+        {
+          "host": "gitcode.com"
+        }
+      ],
+      "note": "长尾描述：软件开发者社区与媒体"
+    },
+    {
+      "id": "dl-09",
+      "query": "算法刷题",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "leetcode.cn"
+        },
+        {
+          "host": "leetcode.com"
+        }
+      ],
+      "note": "长尾描述：LeetCode 练习平台"
+    },
+    {
+      "id": "dl-10",
+      "query": "模拟面试",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "52cv.com"
+        },
+        {
+          "host": "zdjianli.cn"
+        },
+        {
+          "host": "lanzidian.com"
+        }
+      ],
+      "note": "长尾描述：简历与 AI 面试训练"
+    },
+    {
+      "id": "dl-11",
+      "query": "女性向小说",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "jjwxc.net"
+        }
+      ],
+      "note": "长尾描述：晋江言情与原创"
+    },
+    {
+      "id": "dl-12",
+      "query": "智能体开发平台",
+      "category": "description_longtail",
+      "expect": [
+        {
+          "host": "dify.ai"
+        },
+        {
+          "host": "coze.cn"
+        },
+        {
+          "host": "agents.baidu.com"
+        }
+      ],
+      "note": "长尾描述：Agent 编排平台"
+    },
+    {
+      "id": "av-01",
+      "query": "B站",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "bilibili.com"
+        }
+      ],
+      "note": "口语简称：哔哩哔哩"
+    },
+    {
+      "id": "av-02",
+      "query": "WPS",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "kdocs.cn"
+        }
+      ],
+      "note": "别名：金山文档 / WPS"
+    },
+    {
+      "id": "av-03",
+      "query": "码云",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "gitee.com"
+        }
+      ],
+      "note": "中文别名：Gitee 码云"
+    },
+    {
+      "id": "av-04",
+      "query": "力扣",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "leetcode.cn"
+        }
+      ],
+      "note": "中文别名：LeetCode 力扣"
+    },
+    {
+      "id": "av-05",
+      "query": "阿里云",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "aliyun.com"
+        }
+      ],
+      "note": "中文名查 Alibaba Cloud"
+    },
+    {
+      "id": "av-06",
+      "query": "亚马逊云",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "aws.amazon.com"
+        }
+      ],
+      "note": "中文名查 AWS"
+    },
+    {
+      "id": "av-07",
+      "query": "谷歌云",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "cloud.google.com"
+        }
+      ],
+      "note": "中文名查 Google Cloud"
+    },
+    {
+      "id": "av-08",
+      "query": "起点",
+      "category": "alias_variant",
+      "expect": [
+        {
+          "host": "qidian.com"
+        }
+      ],
+      "note": "简称：起点中文网"
+    }
+  ]
+}

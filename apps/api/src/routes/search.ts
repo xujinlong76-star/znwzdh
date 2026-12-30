@@ -7,6 +7,12 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
 import { slugify } from "@navhub/store";
 import { recordSearchChannels, recordSearchSuggestionsDegraded, recordSearchWriteFailure } from "../metrics.ts";
+import {
+  buildSearchTelemetryMeta,
+  hashDailyUv,
+  resolveSearchTelemetrySecret,
+  utcDayKey,
+} from "../search-telemetry.ts";
 import { refreshUserProfile } from "../profile-service.ts";
 import { badRequest, clampFacets, FACET_MAX_JSON_LENGTH, identityTrusted, requestIdentityOf } from "./shared.ts";
 
@@ -278,9 +284,23 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     /** 建议读侧失败：hits 已经算出，不能因为「附加信息」读不出来而整单 5xx */
     let suggestionsDegraded = false;
     if (q) {
+      const keywordChannels = new Set(["exact", "fts", "pinyin"]);
+      const isZeroResult =
+        result.hits.length === 0 ||
+        !result.hits.some((h) => Object.keys(h.contributions ?? {}).some((c) => keywordChannels.has(c)));
+      const telemetryDay = utcDayKey();
+      // 隐私：req.ip 仅在同步 HMAC 计算期间驻留调用栈，绝不落库、入日志或出响应；
+      // 关掉遥测的用户连日盐哈希也不生成。
+      const uvKey = telemetryEnabled ? (attributedIdentity ?? (req?.ip || null)) : null;
+      const uvHash = uvKey
+        ? hashDailyUv(telemetryDay, uvKey, resolveSearchTelemetrySecret(ctx.config.identitySecret))
+        : null;
+      const searchMeta = buildSearchTelemetryMeta({ dayKey: telemetryDay, uvHash, zeroResult: isZeroResult });
+      const zeroMeta = buildSearchTelemetryMeta({ dayKey: telemetryDay, uvHash, zeroResult: true });
+
       if (isFirstPage && !isProbe) {
         await ctx.repo
-          .recordEvent("search", { query: q, identity: attributedIdentity ?? undefined })
+          .recordEvent("search", { query: q, identity: attributedIdentity ?? undefined, meta: searchMeta })
           .catch(() => recordSearchWriteFailure("event_search"));
       }
       // U-85：单字查询的 relation 补救只对 CJK 单字放行，与
@@ -318,13 +338,9 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         // 对热词口径等同零结果——「zzzz不存在的站」正是靠语义近邻躲过 zero_result
         // 记录、混进热词榜的。语义近邻是未满足的需求信号，记 zero_result 让
         // 热词排除与分类治理都看得见它。
-        const keywordChannels = new Set(["exact", "fts", "pinyin"]);
-        const hasKeywordHit = result.hits.some((h) =>
-          Object.keys(h.contributions ?? {}).some((c) => keywordChannels.has(c)),
-        );
-        if (!hasKeywordHit) {
+        if (isZeroResult) {
           await ctx.repo
-            .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined })
+            .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined, meta: zeroMeta })
             .catch(() => recordSearchWriteFailure("event_zero_result"));
         }
       }
@@ -333,7 +349,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         // 否则 HEAD 与 GET 的 payload 不同 → 同一 URL 的 ETag 会不一致（RFC 9110 §9.3.2 要求 HEAD 的头与 GET 相同）。
         if (!isProbe) {
           await ctx.repo
-            .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined })
+            .recordEvent("zero_result", { query: q, identity: attributedIdentity ?? undefined, meta: zeroMeta })
             .catch(() => recordSearchWriteFailure("event_zero_result"));
         }
         // 建议是附加信息：任一读失败都不该连坐已经算出的 hits（此前 Promise.all

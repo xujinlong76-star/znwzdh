@@ -12,10 +12,16 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CURATED_TOOL_FACTS, TOOL_FACT_TTL_DAYS } from "@navhub/core";
+import {
+  CURATED_TOOL_FACTS,
+  PROMO_PRICE_TTL_DAYS,
+  TOOL_FACT_TTL_DAYS,
+} from "@navhub/core";
 import {
   CN_AVAILABILITY_TTL_DAYS,
   CN_DIRECT_SNAPSHOT,
+  CN_FACT_TTL_DAYS,
+  CN_PROMO_PRICE_TTL_DAYS,
   type CnDirectSnapshotEntry,
 } from "@/lib/cn-direct-snapshot";
 import {
@@ -26,6 +32,7 @@ import {
   hasDirectEvidence,
   selectCnDirect,
   startingPriceLabel,
+  verifiedText,
 } from "@/lib/cn-direct";
 import { cnDirectEntries } from "@/lib/seo/sitemap-entries";
 
@@ -115,13 +122,13 @@ describe("selectCnDirect 筛选口径", () => {
     }
     const hailuo = selection.direct.find((e) => e.key === "hailuoai.com")!;
     expect(hailuo.freeQuota?.status).toBe("pending");
-    expect(startingPriceLabel(hailuo)).toContain("iOS 内购口径");
+    expect(startingPriceLabel(hailuo, NOW)).toContain("iOS 内购口径");
     const vidu = selection.direct.find((e) => e.key === "vidu.cn")!;
     expect(vidu.startingPrice?.status).toBe("pending");
-    expect(startingPriceLabel(vidu)).toBeNull();
+    expect(startingPriceLabel(vidu, NOW)).toBeNull();
     const hunyuan = selection.direct.find((e) => e.key === "hunyuan.tencent.com")!;
     expect(hunyuan.startingPrice?.status).toBe("pending");
-    expect(startingPriceLabel(hunyuan)).toBeNull();
+    expect(startingPriceLabel(hunyuan, NOW)).toBeNull();
     // 全球三项不叠加，维持 30 条上限
     for (const key of ["elevenlabs.io", "suno.com", "canva.com"])
       expect(keys).not.toContain(key);
@@ -192,9 +199,64 @@ describe("selectCnDirect 筛选口径", () => {
 
   it("起步价带口径 basis；pending 起步价不拼价", () => {
     const kling = CN_DIRECT_SNAPSHOT.find((e) => e.key === "klingai.com")!;
-    expect(startingPriceLabel(kling)).toContain("CNY 58/月");
+    expect(startingPriceLabel(kling, NOW)).toContain("CNY 58/月");
     const bcut = CN_DIRECT_SNAPSHOT.find((e) => e.key === "bcut.bilibili.cn")!;
-    expect(startingPriceLabel(bcut)).toBeNull();
+    expect(startingPriceLabel(bcut, NOW)).toBeNull();
+  });
+
+  it("呈现层字段 TTL 与 core 同源（快照漂移守卫）", () => {
+    for (const field of [
+      "pricingModel",
+      "freeQuota",
+      "startingPrice",
+      "commercialUse",
+      "chineseSupport",
+    ] as const)
+      expect(CN_FACT_TTL_DAYS[field], field).toBe(TOOL_FACT_TTL_DAYS[field]);
+    expect(CN_PROMO_PRICE_TTL_DAYS).toBe(PROMO_PRICE_TTL_DAYS);
+  });
+
+  it("过期 promo 起步价不展示：即梦 ¥33 活动价 7 天 TTL 后降级", () => {
+    const jimeng = CN_DIRECT_SNAPSHOT.find(
+      (e) => e.key === "jimeng.jianying.com",
+    )!;
+    expect(jimeng.startingPrice?.value?.promo).toBe(true);
+    // verifiedAt 2026-12-16；7 天内仍展示，恰好满 7 天即降级（边界失效）。
+    expect(
+      startingPriceLabel(jimeng, new Date("2026-12-22T12:00:00Z")),
+    ).toContain("CNY 33/月");
+    expect(
+      startingPriceLabel(jimeng, new Date("2026-12-23T00:00:00Z")),
+    ).toBeNull();
+    expect(
+      startingPriceLabel(jimeng, new Date("2026-12-27T12:00:00Z")),
+    ).toBeNull();
+  });
+
+  it("非 promo 起步价按 30 天 TTL 降级", () => {
+    const kling = CN_DIRECT_SNAPSHOT.find((e) => e.key === "klingai.com")!;
+    expect(
+      startingPriceLabel(kling, new Date("2027-01-14T12:00:00Z")),
+    ).toContain("CNY 58/月");
+    expect(
+      startingPriceLabel(kling, new Date("2027-01-15T00:00:00Z")),
+    ).toBeNull();
+  });
+
+  it("过期文本字段不展示：30 天字段与中文 90 天分档", () => {
+    const jimeng = CN_DIRECT_SNAPSHOT.find(
+      (e) => e.key === "jimeng.jianying.com",
+    )!;
+    const day31 = new Date("2027-01-16T12:00:00Z"); // verifiedAt 2026-12-16 后 31 天
+    expect(verifiedText(jimeng.pricingModel, CN_FACT_TTL_DAYS.pricingModel, day31)).toBeNull();
+    expect(verifiedText(jimeng.freeQuota, CN_FACT_TTL_DAYS.freeQuota, day31)).toBeNull();
+    expect(
+      verifiedText(jimeng.chineseSupport, CN_FACT_TTL_DAYS.chineseSupport, day31),
+    ).not.toBeNull();
+    const day91 = new Date("2027-03-17T12:00:00Z"); // 91 天后，中文亦过期
+    expect(
+      verifiedText(jimeng.chineseSupport, CN_FACT_TTL_DAYS.chineseSupport, day91),
+    ).toBeNull();
   });
 });
 
@@ -233,6 +295,15 @@ describe("cn-direct 页面守卫", () => {
   it("未达门槛自动 noindex，与 sitemap 条件同频", () => {
     expect(page).toContain("robots: { index: false, follow: true }");
     expect(page).toContain("selection.indexable");
+  });
+
+  it("TTL 判定时刻在缓存内取并透传，缓存外不读当前时间（预渲染 unstable value 守卫）", () => {
+    expect(page).toContain("nowIso");
+    expect(page).toContain("<DirectCard key={entry.key} entry={entry} now={now} />");
+    // 呈现层调用必须显式传 now，禁止回退到默认参数 new Date()
+    expect(page).not.toMatch(/verifiedText\(entry\.\w+\)/);
+    expect(page).not.toMatch(/startingPriceLabel\(entry\)/);
+    expect(page).not.toMatch(/verifiedText\(entry\.\w+, CN_FACT_TTL_DAYS\.\w+\)/);
   });
 
   it("内链：场景/对比/目录/首页齐全", () => {

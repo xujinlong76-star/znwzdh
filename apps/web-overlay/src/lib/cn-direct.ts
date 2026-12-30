@@ -10,8 +10,10 @@
  *   最后一项与 #845 的 core 守卫同口径，但本页不依赖 #845 合并：
  *   快照里无 note 的 verified direct 在这里同样被挡下，裸「直连」
  *   标签不进页面（首页可达 ≠ 可注册/可支付，证据范围不明即误标）。
- * - 过期（verifiedAt 超 TTL，与 core TOOL_FACT_TTL_DAYS.cnAvailability
- *   同源）即降级：不进清单、不进结构化数据，只计入「待复核」数。
+ * - 过期（verifiedAt 超 TTL，与 core TOOL_FACT_TTL_DAYS 同源）即降级：
+ *   cnAvailability 过期不进清单、不进结构化数据，只计入「待复核」数；
+ *   价格/额度/商用/中文等呈现字段过期同样不展示（promo 起步价 TTL
+ *   7 天，与 core isToolFactStale 同口径），过期活动价不冒充现价。
  * - pending 是「官网未声明」，不是「国内不能用」：只在待核验区
  *   明示口径，绝不与 direct 混排冒充结论。
  * - 收录门槛：新鲜 direct 少于 MIN_INDEXABLE_DIRECT 时页面 noindex
@@ -20,6 +22,8 @@
 import {
   CN_AVAILABILITY_TTL_DAYS,
   CN_DIRECT_SNAPSHOT,
+  CN_FACT_TTL_DAYS,
+  CN_PROMO_PRICE_TTL_DAYS,
   type CnDirectSnapshotEntry,
   type CnFactEnvelope,
 } from './cn-direct-snapshot'
@@ -132,10 +136,15 @@ export const COMMERCIAL_USE_LABELS: Record<string, string> = {
   undeclared: '官网未声明商用口径',
 }
 
-/** 起步价展示：金额+币种+周期+口径 basis，口径缺失不拼价。 */
-export function startingPriceLabel(entry: CnDirectSnapshotEntry): string | null {
+/** 起步价展示：金额+币种+周期+口径 basis，口径缺失或已过 TTL 不拼价。 */
+export function startingPriceLabel(
+  entry: CnDirectSnapshotEntry,
+  now: Date = new Date(),
+): string | null {
   const fact = entry.startingPrice
   if (!fact || fact.status !== 'verified' || !fact.value) return null
+  const ttlDays = fact.value.promo ? CN_PROMO_PRICE_TTL_DAYS : CN_FACT_TTL_DAYS.startingPrice
+  if (isCnFactStale(fact, now, ttlDays)) return null
   const { amountMinor, currency, period, basis, promo } = fact.value
   if (!basis?.trim()) return null
   const amount = (amountMinor / 100).toFixed(2).replace(/\.00$/, '')
@@ -143,11 +152,14 @@ export function startingPriceLabel(entry: CnDirectSnapshotEntry): string | null 
   return `${currency} ${amount}${periodLabel}${promo ? '（活动价）' : ''}，${basis}`
 }
 
-/** 已核验文本字段取值：verified 且有值才返回，否则 null（页面明示未核验）。 */
+/** 已核验文本字段取值：verified、有值且未过 TTL 才返回，否则 null（页面明示未核验）。 */
 export function verifiedText(
   fact: CnFactEnvelope<string> | undefined,
+  ttlDays: number = CN_FACT_TTL_DAYS.pricingModel,
+  now: Date = new Date(),
 ): { value: string; verifiedAt: string | null; sourceUrl: string | null; note: string | null } | null {
   if (!fact || fact.status !== 'verified' || !fact.value?.trim()) return null
+  if (isCnFactStale(fact, now, ttlDays)) return null
   return {
     value: fact.value,
     verifiedAt: fact.verifiedAt,

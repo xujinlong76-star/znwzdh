@@ -78,10 +78,45 @@ describe("buildSiteFeedXml：合法且可解析的 RSS 2.0", () => {
     expect(secondItem).not.toContain("<pubDate>");
   });
 
+  it("秒级 createdAt 归一为真实 pubDate，未来/0 省略（与 site-dates 同口径）", () => {
+    const build = Date.UTC(2026, 9, 21, 12, 0, 0);
+    const xml = buildSiteFeedXml({
+      origin: "https://nav.example",
+      title: "t",
+      lastBuildDate: build,
+      sites: [
+        { id: "sec", title: "秒级", createdAt: Date.UTC(2026, 9, 20, 8, 0, 0) / 1000 },
+        { id: "future", title: "未来", createdAt: build + 48 * 3600 * 1000 },
+        { id: "zero", title: "零", createdAt: 0 },
+      ],
+    });
+    expect(xml).toContain("<pubDate>Tue, 20 Oct 2026 08:00:00 GMT</pubDate>");
+    expect(xml).not.toContain("1970");
+    expect(xml.split("<pubDate>").length - 1).toBe(1);
+  });
+
   it("limit 截断条目数（feed 不承担分页）", () => {
     const many = Array.from({ length: 70 }, (_, i) => ({ id: `s-${i}`, title: `站点 ${i}` }));
     const xml = buildSiteFeedXml({ origin: "https://nav.example", title: "t", sites: many, limit: 50 });
     expect(xml.split("<item>").length - 1).toBe(50);
+  });
+
+  it("脏行非字符串字段不崩整份 feed：按缺失收敛，正常条目照常", () => {
+    const xml = buildSiteFeedXml({
+      origin: "https://nav.example",
+      title: "t",
+      sites: [
+        // 中枢 JSON 未经运行时校验的脏行：slug/description/tags 元素非字符串
+        { id: "dirty", title: "脏行", slug: 42, description: 123, tags: [null, " 工具 ", 7] },
+        { id: 99, title: "无 id" },
+        { id: "ok", title: "正常", description: "简介" },
+      ] as never,
+    });
+    expect(xml).toContain("/site/dirty");
+    expect(xml).toContain("脏行（工具）");
+    expect(xml).not.toContain("无 id");
+    expect(xml).toContain("/site/ok");
+    expect(xml).toContain("简介");
   });
 
   it("escapeXml 清理 XML 1.0 拒绝的控制字符", () => {

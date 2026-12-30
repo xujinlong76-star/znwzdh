@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { getCanonicalUrlKey } from "./clean-taxonomy-url-key.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, "..");
@@ -178,18 +179,7 @@ if (leetCodeDup.length > 0 && leetCodeDup[0].title.includes("LeetCode")) {
 const allSites = db.prepare("SELECT id, url, title, created_at FROM sites WHERE deleted_at IS NULL ORDER BY created_at ASC").all();
 const seenByCanonical = new Map();
 
-// 由 URL 生成去重键：小写域名（去 www）+ 去尾斜杠路径；解析失败退回小写去协议原串
-const getCanonicalUrlKey = (u) => {
-  try {
-    const parsed = new URL(u.startsWith("http") ? u : `https://${u}`);
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    let path = parsed.pathname.replace(/\/+$/, "");
-    if (!path) path = "";
-    return `${host}${path}`;
-  } catch {
-    return u.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
-  }
-};
+// 去重键见 ./clean-taxonomy-url-key.mjs（含 port+query，query 不同非重复）
 
 for (const s of allSites) {
   const key = getCanonicalUrlKey(s.url);

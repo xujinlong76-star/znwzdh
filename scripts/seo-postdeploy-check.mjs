@@ -31,6 +31,7 @@ import {
   hasNoindex,
   normalizeOrigin,
   parseRobots,
+  parseSitemapIndex,
   SITEMAP_MAX_BYTES,
   summarize,
   VERIFICATION_METAS,
@@ -164,6 +165,53 @@ async function main() {
       continue;
     }
     const bytes = Buffer.byteLength(res.body);
+    const index = parseSitemapIndex(res.body, base);
+    if (index.isIndex) {
+      // index 的 <loc> 是子片不是落地页：逐片抓取校验，条数下限按
+      // 子片落地 URL 总数计；异 host 子片已在 problems 登记且不抓取
+      const problems = [...index.problems];
+      let total = 0;
+      let shardBytes = 0;
+      for (const shard of index.shards) {
+        let shardUrl;
+        try {
+          shardUrl = new URL(shard);
+        } catch {
+          continue;
+        }
+        if (shardUrl.origin !== base) continue;
+        const shardRes = await get(shard);
+        if (shardRes.status !== 200) {
+          problems.push(`子片 ${shardUrl.pathname} 返回 ${shardRes.status}`);
+          continue;
+        }
+        const shardSize = Buffer.byteLength(shardRes.body);
+        shardBytes += shardSize;
+        if (shardSize > SITEMAP_MAX_BYTES) {
+          problems.push(`子片 ${shardUrl.pathname} ${shardSize}B 超过单文件 50MB 上限，需再分片`);
+        }
+        if (parseSitemapIndex(shardRes.body, base).isIndex) {
+          problems.push(`子片 ${shardUrl.pathname} 本身是 sitemap index（协议不许嵌套）`);
+          continue;
+        }
+        const shardStats = analyzeSitemap(shardRes.body, base);
+        total += shardStats.count;
+        for (const problem of shardStats.problems) {
+          problems.push(`子片 ${shardUrl.pathname}：${problem}`);
+        }
+      }
+      if (total < min) {
+        problems.push(`${path} 子片合计仅 ${total} 条，低于下限 ${min}（疑似空库/取数失败降级）`);
+      }
+      add(
+        name,
+        problems.length === 0 ? "pass" : "fail",
+        problems.length === 0
+          ? `${path} index ${index.shards.length} 子片共 ${total} 条，${shardBytes}B，全同 host`
+          : problems.join("；"),
+      );
+      continue;
+    }
     const stats = analyzeSitemap(res.body, base);
     const problems = [...stats.problems];
     if (stats.count < min) problems.push(`${path} 仅 ${stats.count} 条，低于下限 ${min}（疑似空库/取数失败降级）`);

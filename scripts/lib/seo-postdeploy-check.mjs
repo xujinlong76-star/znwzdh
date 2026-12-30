@@ -244,6 +244,47 @@ export function analyzeSitemap(xml, expectedOrigin) {
 }
 
 /**
+ * 解析 sitemap index（分片索引）：识别 index 形态并列出子片 URL。
+ * videos sitemap 自分片后是 index，子片 URL 本身不是落地页——只数
+ * index 的 <loc> 会把「7 条子片」误当「7 条落地页」恒过下限，子片
+ * 404/异 host/空片全漏检（与 IndexNow 推送漏推同根，#1407）。
+ * 调用方对 index 必须逐片抓取再用 analyzeSitemap 校验子片内容。
+ * @param xml sitemap 全文
+ * @param expectedOrigin 期望 origin
+ * @returns { isIndex, shards, problems }（problems 为硬问题描述）
+ */
+export function parseSitemapIndex(xml, expectedOrigin) {
+  const text = String(xml ?? "");
+  if (!/<sitemapindex[\s>]/i.test(text)) {
+    return { isIndex: false, shards: [], problems: [] };
+  }
+  const shards = [];
+  for (const match of text.matchAll(/<loc>\s*([\s\S]*?)\s*<\/loc>/gi)) {
+    shards.push(decodeAttr(match[1].trim()));
+  }
+  const problems = [];
+  const seen = new Set();
+  let duplicates = 0;
+  let foreign = 0;
+  for (const shard of shards) {
+    if (seen.has(shard)) duplicates += 1;
+    seen.add(shard);
+    let url;
+    try {
+      url = new URL(shard);
+    } catch {
+      foreign += 1;
+      continue;
+    }
+    if (url.origin !== expectedOrigin) foreign += 1;
+  }
+  if (shards.length === 0) problems.push("sitemap index 无子片条目");
+  if (foreign > 0) problems.push(`sitemap index 有 ${foreign} 条异 host/非法子片 URL`);
+  if (duplicates > 0) problems.push(`sitemap index 有 ${duplicates} 条重复子片 URL`);
+  return { isIndex: true, shards, problems };
+}
+
+/**
  * 判定 IndexNow key 路由响应。只报状态与长度，永不回传 key 值。
  * 404 = 未配置（调用方按 warn/跳过计）；200 但格式非法 = 已配置却坏，按 fail。
  * @param status HTTP 状态码

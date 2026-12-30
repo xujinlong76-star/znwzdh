@@ -37,7 +37,7 @@ import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota
 import type { AppContext } from "../context.ts";
 import { identityTrusted, requestIdentityOf, safeJsonParse, siteVisibleToCaller } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
-import { normalizeModelComparisonMatrix, sanitizeRecipeLayers } from "./recipes-helpers.ts";
+import { matchCandidateByTitle, normalizeModelComparisonMatrix, sanitizeRecipeLayers } from "./recipes-helpers.ts";
 
 // 注册配方路由：技术对比矩阵等配方页数据（公开）
 export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -1019,11 +1019,9 @@ ${candidateContext}
         // 校验 primaryTool 真实性并补全链接：模型的标题必须真能对回某个候选。
         // 旧实现对不上时静默拿候选第一名顶替、却仍挂着模型给原工具写的 whyBest
         // 下发——理由与工具对不上，是另一种编造。现在对不上就如实回不可执行。
-        const primaryMatch = candidateSites.find(
-          (s) =>
-            s.title.toLowerCase().includes(parsed.primaryTool.title.toLowerCase()) ||
-            parsed.primaryTool.title.toLowerCase().includes(s.title.toLowerCase())
-        );
+        // 互含兜底走 matchCandidateByTitle：空标题候选不劫持、短标题须词
+        // 边界、多命中取最长（裸 includes 会让空标题站恒命中任意模型标题）。
+        const primaryMatch = matchCandidateByTitle(candidateSites, parsed.primaryTool.title);
 
         if (!primaryMatch) {
           return { ok: true, cached: false, isActionable: false, actionSummary: "模型推荐与站内收录对不上，这次先不给方案", primaryTool: null, steps: [], proTip: "", alternativeTool: undefined, model: res.model };
@@ -1031,11 +1029,9 @@ ${candidateContext}
 
         let altMatch = undefined;
         if (parsed.alternativeTool?.title) {
-          const found = candidateSites.find(
-            (s) =>
-              s.id !== primaryMatch.id &&
-              (s.title.toLowerCase().includes(parsed.alternativeTool.title.toLowerCase()) ||
-                parsed.alternativeTool.title.toLowerCase().includes(s.title.toLowerCase()))
+          const found = matchCandidateByTitle(
+            candidateSites.filter((s) => s.id !== primaryMatch.id),
+            parsed.alternativeTool.title,
           );
           if (found) {
             altMatch = {

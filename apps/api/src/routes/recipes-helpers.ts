@@ -17,6 +17,56 @@ export interface RecipeCandidate {
 }
 
 /**
+ * 按模型给出的标题在候选里找对应站点：先精确（trim+小写），再互含兜底。
+ * 兜底纪律（防空/短标题劫持）：
+ *  - 候选标题 trim 后为空一律跳过——`t.includes("")` 恒真，空标题站会
+ *    劫持任意模型标题（导入路径可入库空串标题）；
+ *  - 互含要求较短一方至少 2 字；纯 ASCII 字母数字的短标题还须在长标题
+ *    里以词边界出现（"Bun" 不许命中 "Bundle 分析工具"、"npm" 不许命中
+ *    "pnpm"），中文无词边界概念，按子串计；
+ *  - 多个互含命中取候选标题最长者（"企业微信协作" 对回企业微信而非微信），
+ *    不按候选顺序取首个。
+ * 对不回返回 null，调用方按「对不上」如实处理，不顶替。
+ */
+export function matchCandidateByTitle<T extends { title: string }>(
+  candidates: readonly T[],
+  modelTitle: unknown,
+): T | null {
+  if (typeof modelTitle !== "string") return null;
+  const t = modelTitle.trim().toLowerCase();
+  if (!t) return null;
+  const norm = candidates
+    .map((c) => ({ c, ct: typeof c.title === "string" ? c.title.trim().toLowerCase() : "" }))
+    .filter((x) => x.ct.length > 0);
+  const exact = norm.find((x) => x.ct === t);
+  if (exact) return exact.c;
+  const hits = norm.filter((x) => isTitleSubstringMatch(x.ct, t));
+  if (hits.length === 0) return null;
+  hits.sort((a, b) => b.ct.length - a.ct.length);
+  return hits[0].c;
+}
+
+function isTitleSubstringMatch(candidateTitle: string, modelTitle: string): boolean {
+  const [shorter, longer] =
+    candidateTitle.length <= modelTitle.length
+      ? [candidateTitle, modelTitle]
+      : [modelTitle, candidateTitle];
+  if (shorter.length < 2) return false;
+  if (/^[a-z0-9]+$/.test(shorter)) {
+    // ASCII 短标题须词边界出现，避免 bun⊂bundle、npm⊂pnpm 这类误配
+    let idx = longer.indexOf(shorter);
+    while (idx !== -1) {
+      const before = idx === 0 ? "" : longer[idx - 1];
+      const after = longer[idx + shorter.length] ?? "";
+      if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+      idx = longer.indexOf(shorter, idx + 1);
+    }
+    return false;
+  }
+  return longer.includes(shorter);
+}
+
+/**
  * 把模型给出的配方层逐条对回站内候选（与 ai-finder 的 validateModelPicks 同款纪律）：
  *  - recommended / alternatives 先按 id 精确命中候选，再按标题精确/互含兜底；
  *  - 命中后 id/title/url 一律换成候选的真实值（模型写错的网址不下发）；
@@ -32,15 +82,7 @@ export function sanitizeRecipeLayers(
   const resolve = (entry: { id?: unknown; title?: unknown } | undefined): RecipeCandidate | null => {
     if (!entry || typeof entry !== "object") return null;
     if (typeof entry.id === "string" && byId.has(entry.id)) return byId.get(entry.id)!;
-    if (typeof entry.title === "string" && entry.title.trim()) {
-      const t = entry.title.trim().toLowerCase();
-      return (
-        candidates.find((c) => c.title.toLowerCase() === t) ??
-        candidates.find((c) => c.title.toLowerCase().includes(t) || t.includes(c.title.toLowerCase())) ??
-        null
-      );
-    }
-    return null;
+    return matchCandidateByTitle(candidates, entry.title);
   };
 
   const layers: ArchitectureRecipe["layers"] = [];

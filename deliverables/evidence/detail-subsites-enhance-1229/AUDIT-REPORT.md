@@ -73,3 +73,12 @@
 - **真实 Next.js 16 SSR 整页 `/site/google` 实拍与重复入口复数**：见 [`ssr-google-audit-1230.json`](./ssr-google-audit-1230.json) 与 `screenshots/ssr-desktop-1366-*.png`、`screenshots/ssr-mobile-390-*.png`（9 张；G 盘 `next build --webpack` `EXIT=0` + 进程内 `app.renderToHTML()` + Playwright 内存路由，非组件夹具页）：`232,271 B` / `HTTP 200` / 4 类 JSON-LD（`ItemList: 89`）/ `h1Count: 1` / 桌面移动 0 横向溢出 / 65/65 本地图标加载 / 跨区外部重复 `0` / `/videos?q=Google` 仅 `1` 处 / 控制台·页面·水合错误与缺失静态资源均 `0`。
 - **实拍顺带发现基线非阻断项**：`apps/web-overlay/src/lib/site-decision.ts:430` 的 `cleanFaqList(input.subLinkTitles, 50)` 将 Google 89 条截断为 50，导致 FAQ/FAQPage JSON-LD 写「50 个子站」（基线存量，另单修复，不混入本 PR）；`apps/web-overlay/src/app/layout.tsx` 的 `ssr: false` 后台 revalidation 告警在 `/terms` 亦复现（基线存量）。
 - **定向测试 + 前端 tsc**：Vitest 11 文件 `128/128` 通过；`node scripts/check-frontend-typecheck.mjs` `0` 错误（`TSC_EXIT=0`）。
+
+## 7. 2026-12-30 Round 3 关缺口补证
+
+- **同区块重复外链清零**：`site-detail-view.tsx` 双镜像（`1768→1756` 行）Hero `site.url` 与平替区 `alt.targetUrl` 均各仅留 `1` 条外链锚点；`site-sub-links.test.ts` 新增守卫先红（`RED_EXIT=1`，`2≠1`）→ 修后 `29/29` 绿。
+- **顶栏与紧凑截图槽**：`site/[id]/layout.tsx` 复用 `GlobalTopBar`（`57px`）；`site-screenshot.tsx` `!shot` 空态收紧为 `58px` 单行诚实占位（真图槽不变）。
+- **CI 19 红归因**：见 [`ci-19-attribution-1230-r3.md`](./ci-19-attribution-1230-r3.md)（`NEW_IN_CE56=[]`、`E2E mobile-narrow` 属基线 flaky `diy-layout.spec.ts:903`；PR `#1854` 仍 `open/merged=false`，生成物剔除待 `#1854` 合入后执行）。
+- **真实 SSR Round 3 整页实拍**：见 [`ssr-google-audit-r3.json`](./ssr-google-audit-r3.json) 与 9 张 `screenshots/ssr-r3-*.png`（`237,213 B` / `HTTP 200` / `hasHeader: true` / `dupExternalSameSection: []` / `dupExternalAcrossSections: []` / `allOpenIcons: 89/89` 零灰块零破图 / `pageErrors: 0` / `hydrationWarnings: 0` / `missingAssets: 0`）。
+- **QA 登记非阻断微瑕**：① `.sl-backdrop` `z-index: 60` 受 `<main>` 层叠上下文约束未压暗 `GlobalTopBar`（后续另单 `createPortal` 根治）；② `site-decision.ts:430` FAQ 截断报 `50`；③ `google-com.png` 图标样式待品牌资源线复核。
+- **定向测试 + tsc**：12/12 套 Vitest `173/173` 通过，`fullscan-a8` 对 `site-detail-view.tsx` `0` 命中，`check-frontend-typecheck.mjs` `0` 错误。

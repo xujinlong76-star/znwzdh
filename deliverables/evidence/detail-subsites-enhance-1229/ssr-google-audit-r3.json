@@ -1,0 +1,96 @@
+{
+  "mode": "REAL_INPROC_NEXTJS_16_SSR_R3",
+  "note": "真实 next build --webpack (.next-ssr-1829-r3) + 进程内 app.renderToHTML() (零 TCP/零 loopback) + Playwright page.route() 内存响应；含真实 GlobalTopBar 顶栏、紧凑 SiteScreenshot 空态、本地真标 (Google/Bing/Baidu/DuckDuckGo/Kagi + 65/89 子站)；余 24/89 代理图标因离线无上游返回确定性首字母 SVG 徽标占位。",
+  "capturedAt": "2026-12-30T04:16:48.084Z",
+  "iconsUsed": {
+    "google": "/brand-icons/google-com.png",
+    "bing": "/brand-icons/bing-com.png",
+    "baidu": "/brand-icons/baidu.png",
+    "ddg": "/brand-icons/duckduckgo-com.png",
+    "kagi": "/brand-icons/kagi-com.png"
+  },
+  "ssrStats": {
+    "status": 200,
+    "htmlBytes": 237213,
+    "title": "Google · 搜索引擎 - 58q8",
+    "hasH1": true,
+    "hasHeader": true,
+    "hasFooter": true,
+    "hasSubLinksWall": true,
+    "hasNextError": false,
+    "jsonLdTypes": [
+      "WebPage",
+      "ItemList",
+      "BreadcrumbList",
+      "FAQPage"
+    ],
+    "subLinksItemListCount": 89
+  },
+  "desktopAudit": {
+    "hasHeader": true,
+    "headerText": "58q8 分类 合集 场景包 热榜 插件市场 登录 我的",
+    "headerHeight": 57,
+    "screenshotSlotHeight": 58,
+    "h1Count": 1,
+    "hOverflow": false,
+    "scrollWidth": 1356,
+    "innerWidth": 1366,
+    "totalSubLinkCards": 89,
+    "subLinkUniqueCount": 89,
+    "subLinkInternalDups": [],
+    "selfUrlInSubLinks": false,
+    "dupExternalAcrossSections": [],
+    "dupExternalSameSection": [],
+    "videoLinks": [
+      {
+        "url": "INTERNAL:/videos?q=Google",
+        "count": 1,
+        "sections": [
+          "main_other"
+        ]
+      },
+      {
+        "url": "INTERNAL:/videos",
+        "count": 1,
+        "sections": [
+          "footer"
+        ]
+      }
+    ],
+    "dedupBadge": [
+      "已去重 1 项"
+    ],
+    "allOpenIcons": {
+      "total": 89,
+      "loaded": 89,
+      "localTotal": 65,
+      "localLoaded": 65,
+      "broken": []
+    }
+  },
+  "mobileAudit": {
+    "hasHeader": true,
+    "headerHeight": 57,
+    "screenshotSlotHeight": 58,
+    "hOverflow": false,
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "minPillH": 44,
+    "g2Before": {
+      "aria": "false",
+      "text": "办公与创作 16 个 ▸"
+    },
+    "g2After": {
+      "aria": "true",
+      "text": "办公与创作 16 个 ▾"
+    },
+    "sheetHasModal": 3
+  },
+  "consoleErrors": [
+    "[desktop] Failed to load resource: net::ERR_FAILED",
+    "[mobile] Failed to load resource: net::ERR_FAILED"
+  ],
+  "pageErrors": [],
+  "hydrationWarnings": [],
+  "missingAssets": []
+}

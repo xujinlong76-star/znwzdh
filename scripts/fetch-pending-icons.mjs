@@ -120,12 +120,37 @@ const MAX_MANIFEST_BYTES = 256 * 1024;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 
 function readJson(path, label) {
-  if (!existsSync(path)) {
-    console.error(`${P}找不到${label}：${path}`);
+  let raw;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (e) {
+    if (e?.code === "ENOENT") {
+      console.error(`${P}找不到${label}：${path}`);
+      process.exit(2);
+    }
+    console.error(`${P}${label}解析失败：${e.message}`);
     process.exit(2);
   }
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return JSON.parse(raw);
+  } catch (e) {
+    console.error(`${P}${label}解析失败：${e.message}`);
+    process.exit(2);
+  }
+}
+// 可选 JSON：文件缺失返回 undefined（原 existsSync 前置检查语义；JSON.parse 永不返回 undefined），其余错误照旧退出。
+// 直接读+捕获 ENOENT，避免 check-then-write 文件系统竞态（CodeQL js/file-system-race）。
+function readJsonIfExists(path, label) {
+  let raw;
+  try {
+    raw = readFileSync(path, "utf8");
+  } catch (e) {
+    if (e?.code === "ENOENT") return undefined;
+    console.error(`${P}${label}解析失败：${e.message}`);
+    process.exit(2);
+  }
+  try {
+    return JSON.parse(raw);
   } catch (e) {
     console.error(`${P}${label}解析失败：${e.message}`);
     process.exit(2);
@@ -724,9 +749,11 @@ function targetFilename(site, ext, sha) {
   if (u.port) slug += `-${u.port}`;
   let name = `${slug}.${ext}`;
   const existingPath = resolve(BRAND_DIR, name);
-  if (existsSync(existingPath)) {
+  try {
     const existingSha = sha256hex(readFileSync(existingPath));
     if (existingSha !== sha) name = `${slug}-${sha.slice(0, 6)}.${ext}`;
+  } catch (e) {
+    if (e?.code !== "ENOENT") throw e; // 文件缺失用原名，其余错误照旧抛出
   }
   return name;
 }
@@ -748,8 +775,9 @@ function insertIcon(obj, iconPath) {
   return true;
 }
 function patchNavFile(path, idToIcon) {
-  if (!existsSync(path) || idToIcon.size === 0) return 0;
-  const data = readJson(path, path);
+  if (idToIcon.size === 0) return 0;
+  const data = readJsonIfExists(path, path);
+  if (data === undefined) return 0;
   let patched = 0;
   const walk = (items) => {
     for (const it of items ?? []) {
@@ -763,8 +791,9 @@ function patchNavFile(path, idToIcon) {
   return patched;
 }
 function patchSeedFile(path, urlToIcon) {
-  if (!existsSync(path) || urlToIcon.size === 0) return 0;
-  const data = readJson(path, path);
+  if (urlToIcon.size === 0) return 0;
+  const data = readJsonIfExists(path, path);
+  if (data === undefined) return 0;
   let patched = 0;
   for (const s of data.sites ?? []) {
     if (urlToIcon.has(s.url) && insertIcon(s, urlToIcon.get(s.url))) patched++;
@@ -823,7 +852,13 @@ for (const r of results) {
   const filename = targetFilename(r, r._ext, r.sha256);
   const iconPath = `/brand-icons/${filename}`;
   const dest = resolve(BRAND_DIR, filename);
-  if (!existsSync(dest) || sha256hex(readFileSync(dest)) !== r.sha256) writeFileSync(dest, r._buf);
+  let destSha = null;
+  try {
+    destSha = sha256hex(readFileSync(dest));
+  } catch (e) {
+    if (e?.code !== "ENOENT") throw e; // 文件缺失落盘，其余错误照旧抛出
+  }
+  if (destSha !== r.sha256) writeFileSync(dest, r._buf);
   r.icon = iconPath;
   for (const e of r.entries) {
     if (e.source === "navigation") navPatch.set(e.id, iconPath);

@@ -9,10 +9,24 @@ import { loadBriefHistory } from '@/lib/server/brief'
  * limit 由 loadBriefHistory 按契约截断（1–60）。中枢不可达回
  * 502 可读错误，客户端据此显重试入口，不把故障冒充「没有更早」。
  */
+/** 与 /brief/[date] 详情页同口径：格式对但非真实日期（2026-02-30）也算非法。 */
+function isRealDateKey(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!m) return false
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
+  return (
+    dt.getUTCFullYear() === Number(m[1]) &&
+    dt.getUTCMonth() === Number(m[2]) - 1 &&
+    dt.getUTCDate() === Number(m[3])
+  )
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const beforeDate = searchParams.get('beforeDate') ?? undefined
-  if (beforeDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(beforeDate)) {
+  // 非真实日期若透传中枢，失败会被折叠成 502 冒充上游故障；客户端
+  // 参数错误应回 400，不调中枢。
+  if (beforeDate !== undefined && !isRealDateKey(beforeDate)) {
     return apiErrorResponse(400, 'BAD_REQUEST', 'beforeDate 格式无效（应为 YYYY-MM-DD）')
   }
   const rawLimit = Number(searchParams.get('limit'))

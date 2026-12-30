@@ -210,9 +210,30 @@ export const GetHotlistInput = z.object({
   limit: z.number().int().min(1).max(50).default(10).describe("每个来源返回条数上限"),
 });
 
+/**
+ * 真实日历日期校验（与 apps/api hotlist.ts isRealDateKey 同口径 UTC 回读）。
+ * 仅格式正则会放行 2026-02-30 这类不存在的日期，handler 查库无果后回
+ * 「这一天还没有简报」，把参数非法冒充无简报，AI 客户端可能误判/重试。
+ */
+function isRealDateKey(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+
 /** MCP 当日/指定日简报（对齐 GET /api/brief/today，纯读不生成） */
 export const GetTodayBriefInput = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD，省略取今天"),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isRealDateKey, "date 不是真实存在的日期（应为 YYYY-MM-DD）")
+    .optional()
+    .describe("YYYY-MM-DD，省略取今天"),
 });
 
 export const ListTagsInput = z.object({

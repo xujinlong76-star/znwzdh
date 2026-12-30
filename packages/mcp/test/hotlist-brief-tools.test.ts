@@ -105,6 +105,17 @@ describe("MCP get_today_brief（简报，纯读不生成）", () => {
     expect(Array.isArray(body.hotPicks)).toBe(true);
   });
 
+  it("非法真实日期 → parse 期拒绝，不冒充无简报（与 REST isRealDateKey 同口径）", async () => {
+    await expect(catalogHandlers.get_today_brief(deps(), { date: "2026-02-30" }, tc)).rejects.toThrow();
+    await expect(catalogHandlers.get_today_brief(deps(), { date: "2023-02-29" }, tc)).rejects.toThrow();
+  });
+
+  it("闰日 2024-02-29 合法 → 走无简报 fail 而非参数拒绝", async () => {
+    const res = await catalogHandlers.get_today_brief(deps(), { date: "2024-02-29" }, tc);
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain("还没有简报");
+  });
+
   it("无读权限身份 → McpAuthError（只读工具也走 scope 守卫）", async () => {
     const noRead = { actor: "x", scopes: [], has: () => false };
     await expect(catalogHandlers.get_today_brief(deps(), {}, noRead)).rejects.toThrow(/read/);

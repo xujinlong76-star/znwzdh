@@ -118,3 +118,41 @@ describe("summarizeBatches", () => {
     expect(s.shouldStop).toBe(false);
   });
 });
+
+describe("parsePushResponse 严格校验（脏值 fail-closed，防假成功）", () => {
+  it("非 2xx 即使带 success 也不算成功", () => {
+    expect(parsePushResponse(500, JSON.stringify({ success: 10, remain: 5 })).ok).toBe(false);
+    expect(parsePushResponse(401, JSON.stringify({ success: 10 })).ok).toBe(false);
+  });
+
+  it("success 负数/小数/非数字/布尔一律 ok=false，不归一为 0 假成功", () => {
+    for (const success of [-1, 1.5, "abc", "10", true, null]) {
+      expect(parsePushResponse(200, JSON.stringify({ success, remain: 5 })).ok).toBe(false);
+    }
+  });
+
+  it("remain 负数/小数/字符串 ok=false；缺失或 null 仍可成功且 remain=null", () => {
+    for (const remain of [-5, 2.5, "100"]) {
+      expect(parsePushResponse(200, JSON.stringify({ success: 1, remain })).ok).toBe(false);
+    }
+    expect(parsePushResponse(200, JSON.stringify({ success: 1 })).remain).toBeNull();
+    expect(parsePushResponse(200, JSON.stringify({ success: 1, remain: null })).ok).toBe(true);
+  });
+
+  it("not_same_site/not_valid 非字符串数组 ok=false，不静默当空", () => {
+    expect(parsePushResponse(200, JSON.stringify({ success: 1, not_valid: "bad" })).ok).toBe(false);
+    expect(parsePushResponse(200, JSON.stringify({ success: 1, not_same_site: [42] })).ok).toBe(false);
+  });
+
+  it("success=0 的合法响应仍 ok（整批被拒由计数呈现，不误判失败）", () => {
+    const r = parsePushResponse(200, JSON.stringify({ success: 0, remain: 0, not_valid: ["x"] }));
+    expect(r.ok).toBe(true);
+    expect(r.success).toBe(0);
+  });
+});
+
+describe("summarizeBatches remain 防御", () => {
+  it("remain 负数也停推（不继续烧配额）", () => {
+    expect(summarizeBatches([{ ok: true, success: 1, remain: -1 }]).shouldStop).toBe(true);
+  });
+});

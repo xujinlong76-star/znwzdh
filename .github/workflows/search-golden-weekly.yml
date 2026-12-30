@@ -1,0 +1,56 @@
+name: 搜索金标集周跑评测
+
+# 每周对 80 条搜索金标集跑一次确定性离线引擎评测（基于仓库 navigation.json），
+# 输出 Top1 / Top3 命中率、零结果率与 MRR@10 报告 artifact；不进 ci-passed.needs。
+# 若仓库配置了 vars.NAVHUB_API_URL，额外跑一次线上只读探测（record=0 不污染热词与量测）。
+
+on:
+  schedule:
+    - cron: '17 4 * * 3'        # 每周三 04:17 UTC（北京 12:17），与 SEO 周体检/IndexNow 错峰
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: '可选：线上/预发 API 根地址（仅只读 record=0 查询）'
+        type: string
+        default: ''
+
+permissions:
+  contents: none
+
+concurrency:
+  group: search-golden-weekly
+  cancel-in-progress: false
+
+jobs:
+  golden:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c8fd1e94f9c5ce # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - name: 安装 store / api 最小依赖
+        run: pnpm install --frozen-lockfile --filter @navhub/core --filter @navhub/store
+      - name: 离线确定性周跑（navigation.json 真站库）
+        run: node scripts/run-search-golden-weekly.mjs --from-content --k 10 --json --no-fail --out search-golden-offline-report.json
+      - name: 线上只读周跑（可选，record=0）
+        env:
+          TARGET_URL: ${{ inputs.base_url || vars.NAVHUB_API_URL }}
+        run: |
+          if [ -z "${TARGET_URL:-}" ]; then
+            echo "⏭️ 未配置 NAVHUB_API_URL，跳过线上只读评测"
+            exit 0
+          fi
+          node scripts/run-search-golden-weekly.mjs --base-url "$TARGET_URL" --k 10 --json --no-fail --out search-golden-live-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ always() }}
+        with:
+          name: search-golden-weekly-report
+          path: search-golden-*-report.json
+          if-no-files-found: error
+          retention-days: 14

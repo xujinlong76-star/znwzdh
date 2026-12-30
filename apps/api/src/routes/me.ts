@@ -889,6 +889,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           .array(
             z.object({
               siteId: z.string().min(1).max(64),
+              // 形状校验保持宽松：一条脏价格不该 400 整个导入。金额/货币/
+              // 周期口径与 sourceType 信任降级在 store 层执行（不合口径
+              // 跳过计数 sitePricesSkippedInvalid，official_scrape 降级
+              // manual 并申报），与直写 POST /price 防伪造同口径。
               amountMinor: z.number().int().min(0),
               currency: z.string().min(1).max(8),
               period: z.string().min(1).max(16),
@@ -1174,6 +1178,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         sitePricesImported: result.sitePricesImported,
         sitePricesSkippedNewer: result.sitePricesSkippedNewer,
         sitePricesSkippedMissingSite: result.sitePricesSkippedMissingSite,
+        sitePricesSkippedInvalid: result.sitePricesSkippedInvalid,
         workspacesRestored: result.workspacesRestored,
         workspacesSkippedNewer: result.workspacesSkippedNewer,
         crdtRestored: result.crdtRestored,

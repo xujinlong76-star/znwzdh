@@ -267,7 +267,7 @@ describe("导出→注销→导入往返", () => {
 
     const price = await repo.getSitePrice(B, siteId);
     expect(price?.amountMinor).toBe(2999);
-    expect(price?.period).toBe("yearly");
+    expect(price?.period).toBe("year"); // 旧别名 yearly 导入归一为 year
 
     const installs = await repo.listPluginInstallsByIdentity(B);
     expect(installs).toHaveLength(1);

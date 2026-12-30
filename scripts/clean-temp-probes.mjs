@@ -67,7 +67,18 @@ function parseArgs(argv) {
     else if (k === "--force") out.force = true;
     else if (k === "--json") out.json = true;
     else if (k === "--root") out.root = next();
-    else if (k === "--min-age-min") out.minAgeMin = Number(next());
+    else if (k === "--min-age-min") {
+      // 脏值必须 fail-closed：NaN 会让 ageMs < minAgeMs 恒 false，新鲜目录保护与
+      // 「有测试在跑」拒绝一并失效，--apply 可直接删刚建的目录；负数/空值静默钳 0
+      // 同样无声关闭保护。显式 0 是文档化自检模式，保留。
+      const raw = next();
+      const v = Number(raw);
+      if (raw.trim() === "" || !Number.isFinite(v) || v < 0 || !Number.isFinite(v * 60_000)) {
+        console.error(`✗ 参数 --min-age-min 须为非负有限数（分钟），收到：${raw}`);
+        process.exit(1);
+      }
+      out.minAgeMin = v;
+    }
     else {
       console.error(`✗ 未知参数：${k}`);
       process.exit(1);

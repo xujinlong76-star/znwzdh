@@ -30,4 +30,22 @@ describe('降级产物不进 public 缓存（similar/favicon 残留）', () => {
       expect(src).toContain("'Cache-Control': 'no-store'")
     },
   )
+
+  it.each(['src/app/api/favicon/route.ts', 'src/app/api/favicon-im/route.ts'])(
+    '%s 接入共用出站预算，超限回 429/503 且 finally 释放',
+    (rel) => {
+      const src = read(rel)
+      expect(src).toContain('acquireFaviconBudget(req.headers)')
+      expect(src).toContain("denial === 'rate_limited'")
+      expect(src).toContain('status: 429')
+      expect(src).toContain('releaseFaviconBudget()')
+    },
+  )
+
+  it('favicon 双端点共用同一 StreamBudget 桶（防切换端点绕过）', () => {
+    const src = read('src/lib/favicon-host.ts')
+    expect(src).toContain('new StreamBudget({')
+    expect(src).toContain('maxPerWindow: 300')
+    expect(src).toContain('export function acquireFaviconBudget')
+  })
 })

@@ -6,6 +6,8 @@
  * 构成参数注入 + 无界第三方代取面。这里统一收敛为「先解析出纯主机名再拼接」。
  */
 
+import { StreamBudget } from './stream-budget'
+
 /** 合法主机名：至少一段点分结构，禁止空白/路径/查询字符。 */
 const DOMAIN_RE = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/
 
@@ -25,4 +27,40 @@ export function extractFaviconHostname(raw: string | null): string | null {
   if (/[\/?#@\s]/.test(host)) return null
   host = host.split(':')[0].replace(/\.$/, '')
   return DOMAIN_RE.test(host) ? host : null
+}
+
+/**
+ * favicon 双端点共用出站预算（fixall 2026-12-30 搭车 #1779）：
+ * 两端点匿名可达、无服务端缓存，换 domain 即可绕过 CDN/浏览器缓存，
+ * 每请求驱动一次上游抓取（最长 8s、2MB）——同族 weather/rss/similar
+ * 均已设闸，唯独这里连 per-IP 都没有。两端点共用同一桶，防切换端点绕过；
+ * 首页一屏并发加载数十图标且 NAT 共享 IP，单 IP 额度宽于 rss/weather。
+ */
+const faviconBudget = new StreamBudget({
+  maxConcurrent: 32,
+  maxPerWindow: 300,
+  windowMs: 60_000,
+})
+
+/** 取客户端 IP（优先 x-real-ip，XFF 取末段防伪造），与 weather 路由同口径。 */
+function faviconClientKey(headers: Headers): string {
+  const realIp = headers.get('x-real-ip')?.trim()
+  if (realIp) return realIp.slice(0, 64)
+  const parts = headers.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean)
+  const client = parts && parts.length > 0 ? parts[parts.length - 1] : undefined
+  return (client || 'unknown').slice(0, 64)
+}
+
+/**
+ * 申请一个 favicon 出站槽位。
+ * @returns null 表示已占用（调用方必须在 finally 里 releaseFaviconBudget）；
+ *          否则为拒绝原因 rate_limited / saturated
+ */
+export function acquireFaviconBudget(headers: Headers): 'rate_limited' | 'saturated' | null {
+  return faviconBudget.tryAcquire(faviconClientKey(headers))
+}
+
+/** 释放一个 favicon 出站并发槽位；窗口计数不回退。 */
+export function releaseFaviconBudget(): void {
+  faviconBudget.release()
 }

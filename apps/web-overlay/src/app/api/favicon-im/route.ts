@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { guardedFetch, readBodyLimited, SsrfBlockedError } from '@/lib/ssrf-guard'
-import { extractFaviconHostname } from '@/lib/favicon-host'
+import { acquireFaviconBudget, extractFaviconHostname, releaseFaviconBudget } from '@/lib/favicon-host'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 const MAX_FAVICON_BYTES = 2 * 1024 * 1024
@@ -12,6 +12,13 @@ const MAX_FAVICON_BYTES = 2 * 1024 * 1024
 export async function GET(req: NextRequest) {
   const hostname = extractFaviconHostname(req.nextUrl.searchParams.get('domain'))
   if (!hostname) return NextResponse.json({ error: '缺少有效的 domain 参数' }, { status: 400 })
+  const denial = acquireFaviconBudget(req.headers)
+  if (denial === 'rate_limited') {
+    return NextResponse.json({ error: '请求过于频繁，请稍后再试' }, { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } })
+  }
+  if (denial === 'saturated') {
+    return NextResponse.json({ error: '服务繁忙，请稍后再试' }, { status: 503, headers: { 'Retry-After': '5', 'Cache-Control': 'no-store' } })
+  }
   // larger 参数真正生效（历史实现读取后未使用，且 URL 尾部残留 `' }` 字面量）
   const larger = req.nextUrl.searchParams.get('larger') === 'true'
   const faviconUrl = `https://favicon.im/zh/${encodeURIComponent(hostname)}?larger=${larger}`
@@ -43,5 +50,7 @@ export async function GET(req: NextRequest) {
     if (error instanceof SsrfBlockedError) return NextResponse.json({ error: '目标地址不被允许' }, { status: 403 })
     console.error('[favicon-im] 抓取失败:', error)
     return NextResponse.json({ error: '发生错误，请重试。' }, { status: 502 })
+  } finally {
+    releaseFaviconBudget()
   }
 }

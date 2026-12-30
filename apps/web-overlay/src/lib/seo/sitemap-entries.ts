@@ -122,6 +122,23 @@ export function maxTimestamp(
 }
 
 /**
+ * 日更枢纽页 lastmod（2026-12-29 补：/brief、/hot 此前不在 hubLastModified，
+ * 日更页无新鲜信号）：/brief 取当日简报真实生成时刻 generatedAt，
+ * /hot 取热度榜上次重算时刻 recomputedAt（与两页数据源同口径）。
+ * 数据源失败/无记录/非法一律 null 省略，绝不拿生成时刻造假。
+ */
+export function dailyHubLastModified(
+  brief: { generatedAt?: unknown } | null | undefined,
+  rank: { recomputedAt?: unknown } | null | undefined,
+): Record<'/brief' | '/hot', number | null> {
+  const pick = (v: unknown) => {
+    const d = toDate(typeof v === 'number' ? v : null)
+    return d ? d.getTime() : null
+  }
+  return { '/brief': pick(brief?.generatedAt), '/hot': pick(rank?.recomputedAt) }
+}
+
+/**
  * 生成 sitemap 的静态入口。
  * @param origin 站点根地址
  * @param lastModifiedByPath 枢纽页真实聚合时间（成员最新更新 / changelog 最新日期），

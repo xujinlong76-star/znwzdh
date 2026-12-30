@@ -238,12 +238,9 @@ export function generateVideoObjectSchema(
 ): Record<string, unknown> {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   const config = item.videoConfig
-  // 发布日缺失/非法时省略 uploadDate，不拿当前时间冒充发布时间
-  const parsedPublishedAt = config?.publishedAt ? new Date(config.publishedAt) : null
-  const uploadDate =
-    parsedPublishedAt && Number.isFinite(parsedPublishedAt.getTime())
-      ? parsedPublishedAt.toISOString()
-      : undefined
+  // 发布日缺失/非法/未来（超 24h 容差）/非正时省略 uploadDate，与 sitemap/feed
+  // 同走 parseVideoDate 守卫，不拿当前时间或预约发布时间冒充已发布（#844）
+  const uploadDate = parseVideoDate(config?.publishedAt)?.toISOString()
 
   const embedUrl = buildVideoEmbedUrlForSeo(item)
   const durationIso = formatIso8601Duration(config?.durationSec)
@@ -458,14 +455,29 @@ function isVideoSitemapIndexable(item: NavigationSubItem): boolean {
  * 自此存在），缺失回落 publishedAt（源站发布时间）；两者皆无/非法返回
  * null 省略标签——不拿当前时间或探测时间造假，搜索引擎会因此忽略整表。
  */
+const VIDEO_DATE_FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000
+
+/**
+ * 视频日期统一校验（与 sitemap-entries toDate / site-dates 同口径「宁缺勿错」）：
+ * 非法、非正、或超过 now+24h 的未来值（源站预约发布/采集脏数据）一律返回 null
+ * 省略——未来 lastmod 会毒化 sitemap index 片级 max，未来 pubDate 会让订阅端
+ * 把条目钉在最前。24h 容差吸收源站时区/时钟偏差。
+ */
+function parseVideoDate(raw: unknown, nowMs: number = Date.now()): Date | null {
+  if (raw === undefined || raw === null || raw === '') return null
+  const parsed = new Date(raw as string)
+  const time = parsed.getTime()
+  if (!Number.isFinite(time) || time <= 0) return null
+  if (time > nowMs + VIDEO_DATE_FUTURE_TOLERANCE_MS) return null
+  return parsed
+}
+
 export function videoSitemapLastmod(item: NavigationSubItem): string | null {
   const config = item.videoConfig
   if (!config) return null
   for (const raw of [config.harvestedAt, config.publishedAt]) {
-    if (raw === undefined || raw === null || raw === '') continue
-    const parsed = new Date(raw)
-    const time = parsed.getTime()
-    if (Number.isFinite(time) && time > 0) return parsed.toISOString()
+    const parsed = parseVideoDate(raw)
+    if (parsed) return parsed.toISOString()
   }
   return null
 }
@@ -545,11 +557,8 @@ export function generateVideoSitemapXml(
       typeof config.durationSec === 'number' && Number.isFinite(config.durationSec) && config.durationSec > 0
         ? Math.max(1, Math.min(28800, Math.floor(config.durationSec)))
         : null
-    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
-    const pubDate =
-      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
-        ? parsedPubDate.toISOString()
-        : null
+    const parsedPubDate = parseVideoDate(config.publishedAt)
+    const pubDate = parsedPubDate ? parsedPubDate.toISOString() : null
     const embedUrl = buildVideoEmbedUrlForSeo(item)
     const desc = (item.description || config.seoDescription || item.title).slice(0, 2000)
     const tags = (config.seoKeywords || item.tags || []).slice(0, 32)
@@ -621,11 +630,8 @@ export function generateVideoRssFeed(
       continue
 
     const config = item.videoConfig
-    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
-    const pubDate =
-      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
-        ? parsedPubDate.toUTCString()
-        : null
+    const parsedPubDate = parseVideoDate(config.publishedAt)
+    const pubDate = parsedPubDate ? parsedPubDate.toUTCString() : null
     const itemUrl = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
     rss += `    <item>\n`

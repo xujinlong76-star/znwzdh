@@ -45,6 +45,24 @@ export type CompareDimensionKey = (typeof COMPARE_DIMENSIONS)[number]['key']
 /** U-7 对比模式：favorites=全部在本人收藏（个人格齐全）；public=只比公开数据。 */
 export type CompareMode = 'favorites' | 'public'
 
+/** tool-facts 核验五维：日期是核实时间，stale 表示已过核验 TTL。 */
+export const TOOL_FACT_DIMENSIONS: readonly CompareDimensionKey[] = [
+  'freeQuota',
+  'cnAvailability',
+  'commercialUse',
+  'chineseSupport',
+  'watermarkExport',
+]
+
+/** 格子副行日期定语：维护/价格/tool-facts 核验格是核实时间，其余是更新时间。 */
+export function compareCellDateLabel(dimensionKey: CompareDimensionKey): '核实于' | '更新于' {
+  return dimensionKey === 'maintenance' ||
+    dimensionKey === 'price' ||
+    TOOL_FACT_DIMENSIONS.includes(dimensionKey)
+    ? '核实于'
+    : '更新于'
+}
+
 /** 仅收藏模式展示的个人维度（公开模式不渲染，避免空行误导）。 */
 export const FAVORITES_ONLY_DIMENSIONS: readonly CompareDimensionKey[] = ['note', 'migration']
 
@@ -74,7 +92,7 @@ export interface ComparisonCell {
   verified: boolean
   verifiedAt: number | null
   lastCheckedAt?: number | null
-  /** 仅 price 格：90–180 天未核实的“可能过期”标记。 */
+  /** price 格 90–180 天未核实、或 tool-facts 核验格已过 TTL 的过期标记。 */
   stale?: boolean
   /** 仅 price 格：官方定价页 URL（有它前端才启用“从官方定价页抓取”）。 */
   sourceUrl?: string | null

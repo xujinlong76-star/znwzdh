@@ -14,6 +14,12 @@
 
 ### 修复
 
+- **生成物漂移治理与方案 B2 规则对齐（PR 待合入，未部署）**：解决 `main@fb588b6e` 存量三件套漂移（`docs-index` `581→582`、`docs-metrics` `bffRoutes 71→73`、`FILE_INDEX` `12755→12811`）及本地 `pre-commit` 与 CI `check-generated-not-in-pr.mjs` 互斥死锁（堵死 PR `#1828`/`#1829` 等）。
+  - **一致规则（方案 B2 主干后置生成）**：`docs/CODEBASE_FILE_INDEX.md`、`docs/docs-index.json`、`docs/metrics.json` 一律不进 PR，合并后由 `regen-generated-docs.yml` 统一重出回推 `main`。
+  - **本地钩子与清单对齐**：`scripts/install-git-hooks.mjs` 移除旧 `gen-docs-index/metrics --check` 阻断，复用 `scripts/check-generated-not-in-pr.mjs` 拦暂存区三件套；`scripts/gates.json` 撤下 `docs-index-check`/`docs-metrics-check`，改登 `generated-not-in-staged`；三份生成器（`gen-docs-metrics.mjs` 另去 `node: process.version` 环境 churn、`gen-docs-index.mjs`、`gen-file-index.mjs`）提示语统一改为 B2 口径。
+  - **regen 解耦与源侧解锁**：`scripts/check-generated-consistency.mjs` 新增互斥校验的 `--generated-only`（只验三件套交叉口径，导出 `parseConsistencyMode`）；`.github/workflows/regen-generated-docs.yml` 改用 `--generated-only` 作回推门槛（源侧 `--source-only` 仅告警 + 开/更去重 issue，永不自动写 manifest），并加 `origin/main` 重生成、non-ff 3 次重试、`if: github.ref == 'refs/heads/main'`；`packages/store/migration-source-manifest.json` 同步 `driver.ts`（`fb2d749c2` / PR `#1691` 遗留，合并后替代开放 PR `#1743`）与 `check-generated-consistency.mjs` 2 项 SHA-256。
+  - **先红后绿验证**：`scripts/precommit-generated-b2.test.ts`、`scripts/regen-generated-docs-workflow.test.ts`、`scripts/generated-consistency-mode.test.ts` 改前全红 → 改后连同 `check-generated-not-in-pr`/`check-gates-registry`/`check-hooks-fresh`/`gen-docs-metrics`/`gen-docs-index` 全部通过；`check-hooks-fresh`、`check-gates-registry`、`check-ci-gate`、`--source-only` 均 `exit 0`；两轮本地 `regen` 演练验证 `582`/`bffRoutes:73`/`12811` `--generated-only` `exit 0` 后还原三件套（本 PR 零带生成物）。合入后各工作树请执行 `node scripts/install-git-hooks.mjs` 重装本地钩子。
+
 ### 移除
 
 ### 安全

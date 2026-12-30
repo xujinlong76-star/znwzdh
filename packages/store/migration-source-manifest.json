@@ -46,7 +46,7 @@
     "20261224_hover_seo_fields"
   ],
   "sourceFiles": {
-    "packages/store/src/driver.ts": "76dc90475d593df9ef3a57efeef7bf34122d7ee25c30b910a1a7581d52455cc4",
+    "packages/store/src/driver.ts": "5eb56fafa4eb79e1562550d9f5dc29b445b08533ccbf2abf166266ffa382761e",
     "packages/store/src/jobs-schema.ts": "f70ed6aeb2247f4bcb0395bf77b84085d219aa472ff9dc4c13d8429b511e8d71",
     "packages/store/src/migrate.ts": "1a36756eaad7a60a82b85eab487984be7ccce491533912c9ed3896ab94d842ae",
     "packages/store/src/migrations/category-audit-20261202-data.ts": "0523b9397427b75f01779fc7882493c2f7258d53240c46a051636065fc760ff7",
@@ -80,6 +80,6 @@
     "package.json": "6eaf197ae83b46f02035ab39fb14359ce6c7da3bb1a622e3460a58fcb13e915c",
     "packages/store/test/schema-migrations.test.ts": "a35991c4429a424222f4e72a34d8e26d533eea8f33704b6e7cddc958e752e2c5",
     "pnpm-lock.yaml": "3332be8cc06b58431be7e65e99dd27ae50f5f340ef2dea47a8ff6f0cd4b8d107",
-    "scripts/check-generated-consistency.mjs": "a257acc38765c41356f61495640ab93b6fe61b7e33e1127ded03070af396ccac"
+    "scripts/check-generated-consistency.mjs": "71ad7998d11827fe9d240a7a01f7554290d161a6298d603ba64112dd13d39808"
   }
 }

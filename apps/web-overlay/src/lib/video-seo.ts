@@ -9,6 +9,22 @@ function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
   return chapterStartSec(ch)
 }
 
+/**
+ * 解析「已发生」的真实时间：缺失/非法/未来一律返回 null。
+ * 已入库可索引视频的 publishedAt/harvestedAt 在未来只可能是脏数据
+ * （时钟漂移、秒/毫秒混写、源站预告时间误入已发布字段）：一条未来
+ * 日期会顶高整片 sitemap index 的 lastmod（取片内最大值），并让
+ * publication_date/uploadDate/pubDate 指向未来，搜索引擎会因此忽略
+ * lastmod 甚至整表。宁可省略对应标签，不输出未来时间（#844）。
+ */
+function parsePastDate(raw: unknown): Date | null {
+  if (raw === undefined || raw === null || raw === '') return null
+  const parsed = new Date(raw as string | number)
+  const time = parsed.getTime()
+  if (!Number.isFinite(time) || time <= 0 || time > Date.now()) return null
+  return parsed
+}
+
 interface VideoSeoAuditReport {
   totalVideos: number
   indexableVideos: number
@@ -238,12 +254,8 @@ export function generateVideoObjectSchema(
 ): Record<string, unknown> {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   const config = item.videoConfig
-  // 发布日缺失/非法时省略 uploadDate，不拿当前时间冒充发布时间
-  const parsedPublishedAt = config?.publishedAt ? new Date(config.publishedAt) : null
-  const uploadDate =
-    parsedPublishedAt && Number.isFinite(parsedPublishedAt.getTime())
-      ? parsedPublishedAt.toISOString()
-      : undefined
+  // 发布日缺失/非法/在未来时省略 uploadDate，不拿当前时间冒充发布时间
+  const uploadDate = parsePastDate(config?.publishedAt)?.toISOString()
 
   const embedUrl = buildVideoEmbedUrlForSeo(item)
   const durationIso = formatIso8601Duration(config?.durationSec)
@@ -455,17 +467,16 @@ function isVideoSitemapIndexable(item: NavigationSubItem): boolean {
 
 /**
  * 单条视频的真实 lastmod：优先 harvestedAt（采集入库时间，详情页内容
- * 自此存在），缺失回落 publishedAt（源站发布时间）；两者皆无/非法返回
- * null 省略标签——不拿当前时间或探测时间造假，搜索引擎会因此忽略整表。
+ * 自此存在），缺失回落 publishedAt（源站发布时间）；两者皆无/非法/在
+ * 未来返回 null 省略标签——不拿当前时间或探测时间造假，未来日期会
+ * 顶高整片 index lastmod，搜索引擎会因此忽略整表。
  */
 export function videoSitemapLastmod(item: NavigationSubItem): string | null {
   const config = item.videoConfig
   if (!config) return null
   for (const raw of [config.harvestedAt, config.publishedAt]) {
-    if (raw === undefined || raw === null || raw === '') continue
-    const parsed = new Date(raw)
-    const time = parsed.getTime()
-    if (Number.isFinite(time) && time > 0) return parsed.toISOString()
+    const parsed = parsePastDate(raw)
+    if (parsed) return parsed.toISOString()
   }
   return null
 }
@@ -545,11 +556,7 @@ export function generateVideoSitemapXml(
       typeof config.durationSec === 'number' && Number.isFinite(config.durationSec) && config.durationSec > 0
         ? Math.max(1, Math.min(28800, Math.floor(config.durationSec)))
         : null
-    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
-    const pubDate =
-      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
-        ? parsedPubDate.toISOString()
-        : null
+    const pubDate = parsePastDate(config.publishedAt)?.toISOString() ?? null
     const embedUrl = buildVideoEmbedUrlForSeo(item)
     const desc = (item.description || config.seoDescription || item.title).slice(0, 2000)
     const tags = (config.seoKeywords || item.tags || []).slice(0, 32)
@@ -621,11 +628,7 @@ export function generateVideoRssFeed(
       continue
 
     const config = item.videoConfig
-    const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
-    const pubDate =
-      parsedPubDate && Number.isFinite(parsedPubDate.getTime())
-        ? parsedPubDate.toUTCString()
-        : null
+    const pubDate = parsePastDate(config.publishedAt)?.toUTCString() ?? null
     const itemUrl = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
 
     rss += `    <item>\n`

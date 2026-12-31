@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   VIDEO_SITEMAP_SHARD_SIZE,
+  generateVideoObjectSchema,
+  generateVideoRssFeed,
   generateVideoSitemapIndexXml,
   generateVideoSitemapXml,
   videoSitemapLastmod,
@@ -117,5 +119,46 @@ describe('videos sitemap lastmod 真实性', () => {
       item.videoConfig = { ...item.videoConfig!, harvestedAt: bad, publishedAt: 'not-a-date' }
       expect(videoSitemapLastmod(item)).toBeNull()
     }
+  })
+
+  it('未来 harvestedAt 回落真实 publishedAt；两者皆未来省略 lastmod', () => {
+    const futureMs = Date.now() + 365 * 24 * 60 * 60 * 1000
+    const futureHarvest = makeItem(5)
+    futureHarvest.videoConfig = { ...futureHarvest.videoConfig!, harvestedAt: futureMs }
+    expect(videoSitemapLastmod(futureHarvest)).toBe('2025-01-10T10:00:00.000Z')
+
+    const bothFuture = makeItem(6)
+    bothFuture.videoConfig = {
+      ...bothFuture.videoConfig!,
+      harvestedAt: futureMs,
+      publishedAt: new Date(futureMs).toISOString(),
+    }
+    expect(videoSitemapLastmod(bothFuture)).toBeNull()
+  })
+
+  it('一条未来日期不顶高整片 sitemap index lastmod', () => {
+    const futureMs = Date.now() + 365 * 24 * 60 * 60 * 1000
+    const dirty = makeItem(7)
+    dirty.videoConfig = {
+      ...dirty.videoConfig!,
+      harvestedAt: futureMs,
+      publishedAt: new Date(futureMs).toISOString(),
+    }
+    const xml = generateVideoSitemapIndexXml([makeItem(8), dirty], 'https://www.58q8.com')
+    expect(xml).toContain('<lastmod>2026-11-14T08:00:00.000Z</lastmod>')
+    expect(xml).not.toContain(new Date(futureMs).toISOString())
+  })
+
+  it('未来 publishedAt 不进 publication_date / RSS pubDate / uploadDate', () => {
+    const futureIso = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+    const item = makeItem(9)
+    item.videoConfig = { ...item.videoConfig!, publishedAt: futureIso }
+    expect(generateVideoSitemapXml([item], 'https://www.58q8.com', 0)).not.toContain(
+      '<video:publication_date>'
+    )
+    expect(generateVideoRssFeed([item], 'https://www.58q8.com')).not.toContain('<pubDate>')
+    expect(generateVideoObjectSchema(item, 'https://www.58q8.com')).not.toHaveProperty(
+      'uploadDate'
+    )
   })
 })

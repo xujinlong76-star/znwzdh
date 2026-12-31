@@ -74,7 +74,11 @@ export async function POST(request: Request) {
             return new Response(authCheck.error, { status: authCheck.status });
         }
 
-        const { image, folder = 'assets', prefix = 'img' } = await request.json();
+        const parsed: unknown = await request.json().catch(() => null);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 });
+        }
+        const { image, folder = 'assets', prefix = 'img' } = parsed as { image?: unknown; folder?: unknown; prefix?: unknown };
         if (typeof image !== 'string' || !image.includes(',')) {
             return NextResponse.json({ error: '无效的图片数据格式' }, { status: 400 });
         }
@@ -269,7 +273,11 @@ export async function DELETE(request: Request) {
 
         // force: 删除确认对话框在展示引用警告后由管理员确认时置 true（知情强删）；
         // 直连 API 不带 force 则被引用的资源一律拒绝（防误删/滥用绕过前端预检）。
-        const { resourceHashes, force } = await request.json() as { resourceHashes?: unknown; force?: unknown };
+        const parsed: unknown = await request.json().catch(() => null);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 });
+        }
+        const { resourceHashes, force } = parsed as { resourceHashes?: unknown; force?: unknown };
 
         if (!Array.isArray(resourceHashes) || resourceHashes.length === 0) {
             return NextResponse.json({ error: 'Invalid resource hashes' }, { status: 400 });

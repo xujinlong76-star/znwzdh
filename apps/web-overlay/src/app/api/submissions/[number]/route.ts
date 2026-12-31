@@ -67,7 +67,14 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                 { status: 400 }
             )
         }
-        const { action, reason } = await request.json()
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return NextResponse.json(
+                { success: false, message: '请求体必须是 JSON 对象' },
+                { status: 400 }
+            )
+        }
+        const { action, reason } = parsed as { action?: string; reason?: string }
 
         if (!action || !['approve', 'reject'].includes(action)) {
             return NextResponse.json(

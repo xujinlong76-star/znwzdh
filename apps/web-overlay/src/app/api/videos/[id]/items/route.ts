@@ -58,9 +58,16 @@ export async function POST(
             return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
         }
 
-        const body = await request.json()
-        const newItem: NavigationSubItem = body.item || body
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+        }
+        const body = parsed as { item?: NavigationSubItem; subCategoryId?: string }
+        const newItem: NavigationSubItem = body.item || (body as unknown as NavigationSubItem)
         const subCategoryId: string | undefined = body.subCategoryId
+        if (!newItem || typeof newItem !== 'object' || Array.isArray(newItem) || typeof newItem.id !== 'string' || !newItem.id.trim() || typeof newItem.title !== 'string' || !newItem.title.trim()) {
+          return NextResponse.json({ error: 'item 必须是非空对象且包含非空 id 与 title' }, { status: 400 })
+        }
 
         const outcome = await mutateVideoLibrary<{ kind: 'ok' } | { kind: 'not-found' }>(
             (data) => {
@@ -152,7 +159,15 @@ export async function PUT(
             return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
         }
 
-        const { index, item, subCategoryId }: { index: number; item: NavigationSubItem; subCategoryId?: string } = await request.json()
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+        }
+        const { index, item, subCategoryId } = parsed as { index: number; item: NavigationSubItem; subCategoryId?: string }
+        // item:null 会污染落盘且使下游 GET signIcon 读 item.icon 500，须在 mutate 前拦截。
+        if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string' || !item.id.trim() || typeof item.title !== 'string' || !item.title.trim()) {
+          return NextResponse.json({ error: 'item 必须是非空对象且包含非空 id 与 title' }, { status: 400 })
+        }
 
         const outcome = await mutateVideoLibrary<{ kind: 'ok' } | { kind: 'not-found' } | { kind: 'invalid-index' }>(
             (data) => {
@@ -231,7 +246,11 @@ export async function DELETE(
             return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
         }
 
-        const { index, subCategoryId }: { index: number; subCategoryId?: string } = await request.json()
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+        }
+        const { index, subCategoryId } = parsed as { index: number; subCategoryId?: string }
 
         const outcome = await mutateVideoLibrary<{ kind: 'ok' } | { kind: 'not-found' } | { kind: 'invalid-index' }>(
             (data) => {

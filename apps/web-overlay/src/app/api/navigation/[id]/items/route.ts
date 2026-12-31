@@ -50,7 +50,14 @@ export async function POST(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const newItem: NavigationSubItem = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const newItem: NavigationSubItem = parsed as NavigationSubItem
+    if (typeof newItem.id !== 'string' || !newItem.id.trim() || typeof newItem.title !== 'string' || !newItem.title.trim()) {
+      return NextResponse.json({ error: 'item 必须包含非空 id 与 title' }, { status: 400 })
+    }
     const loaded = await loadNavigationForWrite()
     if (!loaded) return navigationDegradedResponse()
     const data = loaded.data
@@ -94,7 +101,15 @@ export async function PUT(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const { index, item }: { index: number, item: NavigationSubItem } = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const { index, item }: { index: number, item: NavigationSubItem } = parsed as { index: number; item: NavigationSubItem }
+    // item:null 会直接污染落盘（该位变 null），须在 load/save 前拦截。
+    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string' || !item.id.trim() || typeof item.title !== 'string' || !item.title.trim()) {
+      return NextResponse.json({ error: 'item 必须是非空对象且包含非空 id 与 title' }, { status: 400 })
+    }
     const loaded = await loadNavigationForWrite()
     if (!loaded) return navigationDegradedResponse()
     const data = loaded.data
@@ -144,7 +159,11 @@ export async function DELETE(
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const { index } = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const { index } = parsed as { index: number }
     const loaded = await loadNavigationForWrite()
     if (!loaded) return navigationDegradedResponse()
     const data = loaded.data

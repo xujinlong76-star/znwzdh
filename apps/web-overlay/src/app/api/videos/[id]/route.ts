@@ -55,7 +55,11 @@ export async function PUT(
         }
 
         const { id } = await params
-        const updatedItem = await request.json()
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+        }
+        const updatedItem = parsed as Partial<NavigationItem>
 
         // 读-改-写走统一入口：带 ifVersion + 冲突重放。此前的整包覆盖写会
         // 把「打开编辑框之后」发生的采集结果整批抹掉（last-write-wins）。

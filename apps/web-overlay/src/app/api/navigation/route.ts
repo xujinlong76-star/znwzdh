@@ -9,6 +9,7 @@ import {
   navigationDegradedResponse,
 } from '@/lib/navigation-write'
 import type { NavigationData, NavigationItem } from '@/types/navigation'
+import { validateNavigationElements } from '@/lib/navigation-payload-validation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 
@@ -163,7 +164,15 @@ export async function POST(request: Request) {
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const data = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const data = parsed as NavigationData
+    const elementError = validateNavigationElements(data)
+    if (elementError) {
+      return NextResponse.json({ error: `整包数据不合法：${elementError}` }, { status: 400 })
+    }
     const ifVersion = parseIfVersion(request)
     const result = await validateAndSaveNavigationData(data, authCheck.githubToken || undefined, ifVersion)
     if (result === 'degraded') return navigationDegradedResponse()
@@ -187,7 +196,15 @@ export async function PUT(request: Request) {
       return new Response(authCheck.error, { status: authCheck.status })
     }
 
-    const data = await request.json()
+    const parsed: unknown = await request.json().catch(() => null)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: '请求体必须是 JSON 对象' }, { status: 400 })
+    }
+    const data = parsed as NavigationData
+    const elementError = validateNavigationElements(data)
+    if (elementError) {
+      return NextResponse.json({ error: `整包数据不合法：${elementError}` }, { status: 400 })
+    }
     const ifVersion = parseIfVersion(request)
     const result = await validateAndSaveNavigationData(data, authCheck.githubToken || undefined, ifVersion)
     if (result === 'degraded') return navigationDegradedResponse()

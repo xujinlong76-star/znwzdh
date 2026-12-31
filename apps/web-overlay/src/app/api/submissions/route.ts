@@ -178,7 +178,14 @@ async function getSubmissionsFromHub(status: string): Promise<NextResponse> {
 // 创建投稿 (POST)
 export async function POST(request: NextRequest) {
     try {
-        const data: SubmissionData = await request.json()
+        const parsed: unknown = await request.json().catch(() => null)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return NextResponse.json(
+                { success: false, message: '请求体必须是 JSON 对象' },
+                { status: 400 }
+            )
+        }
+        const data = parsed as SubmissionData
 
         // 验证必填字段
         if (!data.title || !data.url || !data.description || !data.category) {

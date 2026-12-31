@@ -33,6 +33,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { collectChangedFiles } from "./lib/changed-files.mjs";
 import { decideTestOutcome, escalateFlaky, parseFailedTestFiles } from "./lib/test-retry.mjs";
 
 const env = {
@@ -143,20 +144,21 @@ function skip(label, reason) {
  * ------------------------------------------------------------------ */
 const CHANGED_MODE = process.argv.includes("--changed");
 
-// 取相对 VERIFY_BASE（默认 HEAD）的改动文件清单：git 失败时返回空清单。
-function changedFiles() {
-  try {
-    const base = process.env.VERIFY_BASE || "HEAD";
-    const out = execFileSync("git", ["diff", "--name-only", base], { encoding: "utf8" });
-    return out.split("\n").map((l) => l.trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
+// 取相对 VERIFY_BASE（默认 HEAD）的改动文件清单（含未跟踪文件）。
+// git 失败返回 null（未知）：条件门禁一律全跑，绝不把「查不到」当「没改动」
+// 整批 skip 后退出码 0——那是验证工具自己失效时报告一切正常（假绿）。
+const CHANGED = CHANGED_MODE
+  ? collectChangedFiles(
+      (args) => execFileSync("git", args, { encoding: "utf8" }),
+      process.env.VERIFY_BASE || "HEAD",
+    )
+  : null;
+const CHANGED_UNKNOWN = CHANGED_MODE && CHANGED === null;
+if (CHANGED_UNKNOWN) {
+  console.warn("[verify] --changed：git 改动清单获取失败，条件门禁全部执行（不按无改动跳过）");
 }
-
-const CHANGED = CHANGED_MODE ? changedFiles() : null;
-// 判断改动文件里是否有人以前缀开头（供 --changed 模式的条件门禁）。
-const touches = (prefix) => (CHANGED ?? []).some((f) => f.startsWith(prefix));
+// 判断改动文件里是否有人以前缀开头（供 --changed 模式的条件门禁）；清单未知时一律视为触及。
+const touches = (prefix) => CHANGED_UNKNOWN || (CHANGED ?? []).some((f) => f.startsWith(prefix));
 
 /** 代码或测试改动才可能影响文本不变量守卫；纯文档改动不必为它付 10 秒 */
 const GUARD_INPUT_PREFIXES = [
@@ -168,7 +170,8 @@ const GUARD_INPUT_PREFIXES = [
   "packages/",
 ];
 // 判断改动是否触及文本不变量守卫的输入面（源码与测试目录）；纯文档改动不触发。
-const touchesGuardInputs = () => (CHANGED ?? []).some((f) => GUARD_INPUT_PREFIXES.some((p) => f.startsWith(p)));
+const touchesGuardInputs = () =>
+  CHANGED_UNKNOWN || (CHANGED ?? []).some((f) => GUARD_INPUT_PREFIXES.some((p) => f.startsWith(p)));
 
 /**
  * 全库文本不变量守卫（源文件扫描，不依赖构建产物）。
@@ -211,7 +214,7 @@ const VITEST_ARGV = ["node_modules/vitest/vitest.mjs", "run"];
 /** 条件门禁：--changed 模式下不相关就 skip，其余模式一律执行 */
 function gate(label, cmd, args, shouldRun, options) {
   if (!CHANGED_MODE || shouldRun) run(label, cmd, args, options);
-  else skip(label, `--changed：本次改动未触及相关文件（${CHANGED.length} 个变更）`);
+  else skip(label, `--changed：本次改动未触及相关文件（${CHANGED?.length ?? 0} 个变更）`);
 }
 
 // 守卫档：组件 props 契约 + 全库文本不变量（GUARD_TESTS 清单）。

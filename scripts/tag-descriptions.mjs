@@ -25,7 +25,7 @@
  *   node --experimental-strip-types scripts/tag-descriptions.mjs --db <path>  # 指定 SQLite
  *   环境变量：NAVHUB_SQLITE_PATH（与 data-retention.mjs 同口径，兜底 data/navhub.db）
  *
- * 退出码：0 成功（含 dry-run）；1 失败（含存在 missing/超长行）。
+ * 退出码：0 成功（含 dry-run/--help）；1 失败（含存在 missing/超长行）；2 参数错误（fail-closed，不开库）。
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -37,12 +37,30 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DRAFT = path.join(ROOT, "docs", "seo", "tag-descriptions-draft.md");
 const MAX_LEN = 200; // 与 apps/api/src/routes/tags.ts 的 z.string().max(200) 一致
 
-// 解析参数：--apply 真写库（默认只打印预览），--db 指定 SQLite 路径。
+const USAGE =
+  "用法：node --experimental-strip-types scripts/tag-descriptions.mjs [--apply] [--db <path>]";
+
+// 解析参数（fail-closed）：--apply 真写库（默认只打印预览），--db 指定 SQLite 路径。
+// 未知参数、--db 缺值、--db=<path> 等号形式一律抛错，绝不回落默认库——
+// 否则 --apply --db（漏写路径）会静默批量 updateTag 写进 data/navhub.db。
 function parseArgs(argv) {
-  const args = { apply: false, db: null };
+  const args = { apply: false, db: null, help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--apply") args.apply = true;
-    else if (argv[i] === "--db") args.db = argv[++i] ?? null;
+    const arg = argv[i];
+    if (arg === "--apply") args.apply = true;
+    else if (arg === "--help" || arg === "-h") args.help = true;
+    else if (arg === "--db") {
+      const value = argv[++i];
+      if (!value || value.startsWith("--")) {
+        throw new Error("--db 缺少路径值（拒绝回落默认库）");
+      }
+      args.db = value;
+    } else {
+      throw new Error(`未知参数：${arg}`);
+    }
+  }
+  if (args.help && argv.length > 1) {
+    throw new Error("--help 不能与其它参数组合");
   }
   return args;
 }
@@ -65,7 +83,18 @@ function parseDraft(file) {
 
 // 标签描述回填入口：读 draft 表格，超长描述拒绝写入；默认 dry-run 只预览，--apply 时逐条 updateTag 写库（幂等）。
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  let args;
+  try {
+    args = parseArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(`[tag-descriptions] 参数错误：${err.message}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   const rows = parseDraft(DRAFT);
   if (rows.length === 0) {
     console.error(`[tag-descriptions] draft 解析出 0 行：${DRAFT}`);

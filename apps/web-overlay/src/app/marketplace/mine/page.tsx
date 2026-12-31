@@ -164,12 +164,14 @@ export default function MyPluginsPage() {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>返回插件市场</span>
           </Link>
-          <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
-            <Link href="/marketplace/publish">
-              <Plus className="w-3.5 h-3.5" />
-              发布新插件
-            </Link>
-          </Button>
+          {list.items.length > 0 && (
+            <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
+              <Link href="/marketplace/publish">
+                <Plus className="w-3.5 h-3.5" />
+                发布新插件
+              </Link>
+            </Button>
+          )}
         </div>
 
         <div className="rounded-2xl border border-border/70 glass-surface market-hero p-4 sm:p-7 space-y-3">

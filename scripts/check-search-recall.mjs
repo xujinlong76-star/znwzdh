@@ -68,6 +68,24 @@ export function loadCorpus(file) {
     const where = `第 ${i + 1} 条（query=${JSON.stringify(c?.query ?? "")}）`;
     if (!c || typeof c !== "object") throw new Error(`${where} 不是对象`);
     if (typeof c.query !== "string" || !c.query.trim()) throw new Error(`${where} query 不能为空`);
+    // 判据字段写成非数组（如 didYouMean: "Docker"）时 runCase 会静默忽略，
+    // 用例看似声明了判据、实际少判一条——出现即须为数组，写歪直接报错。
+    for (const kind of ["expect", "forbid", "didYouMean"]) {
+      if (c[kind] !== undefined && !Array.isArray(c[kind])) {
+        throw new Error(`${where} 的 ${kind} 必须是数组`);
+      }
+    }
+    // 空建议条目是空转判据：引擎无建议时 got=""，didYouMean:[""] 恒判通过。
+    for (const w of c.didYouMean ?? []) {
+      if (typeof w !== "string" || !w.trim()) {
+        throw new Error(`${where} 的 didYouMean 条目必须是非空字符串`);
+      }
+    }
+    // 单条 k 与 --k 同口径封顶：k 写成 9999 会把 expect 稀释成几乎必过，
+    // 写成 0/小数/字符串则被 runCase 静默回落默认值，账面与实跑不一致。
+    if (c.k !== undefined && (!Number.isInteger(c.k) || c.k < 1 || c.k > 20)) {
+      throw new Error(`${where} 的 k 必须是 1..20 的整数`);
+    }
     const hasExpect = Array.isArray(c.expect) && c.expect.length > 0;
     const hasForbid = Array.isArray(c.forbid) && c.forbid.length > 0;
     const hasSuggest = Array.isArray(c.didYouMean) && c.didYouMean.length > 0;

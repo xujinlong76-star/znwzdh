@@ -41,6 +41,7 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteFavicon } from '@/components/site-favicon'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
+import { aiFindModeOf, aiFindOutcomeOf, trackAiFindQuery } from '@/lib/ai-find-telemetry'
 
 interface FinderSite {
   siteId: string
@@ -174,6 +175,11 @@ export function SearchPaletteAiTab({
       })
       if (!res.ok) throw new Error('找站服务暂时不可用，请稍后再试')
       const raw = await res.json()
+      // 漏斗分母：只记结果形态与 mode，不带查询原文（见 ai-find-telemetry）
+      trackAiFindQuery(aiFindOutcomeOf(raw as FinderResponse), {
+        mode: aiFindModeOf((raw as FinderResponse).mode),
+        ...(sceneId ? { sceneId } : {}),
+      })
       setResult((() => {
         const body = raw as FinderResponse
         return {
@@ -184,6 +190,7 @@ export function SearchPaletteAiTab({
         }
       })())
     } catch {
+      trackAiFindQuery('failed', { ...(sceneId ? { sceneId } : {}) })
       setError('AI 找站暂时没连上，你可以换个说法再试，或稍后再试。')
     } finally {
       setLoading(false)

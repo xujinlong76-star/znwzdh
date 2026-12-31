@@ -175,7 +175,6 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/components/modular/modules/github-heatmap-widget.tsx", snippet: "github.com/", reason: "GitHub 主页字面量链接无收录 siteId" },
     { file: "src/app/marketplace/[slug]/plugin-detail-view.tsx", snippet: "plugin.homepage", reason: "插件主页链接无收录 siteId" },
     { file: "src/app/weather/weather-page.tsx", snippet: "open-meteo.com", reason: "天气数据来源字面量链接" },
-    { file: "src/components/ai/ai-finder-panel.tsx", snippet: "so.qq.com", reason: "搜索引擎字面量链接" },
     { file: "src/components/footer.tsx", snippet: "beian.miit.gov.cn", reason: "备案号官方链接" },
     { file: "src/components/navigation-toolbar.tsx", snippet: "NavSphere", reason: "上游仓库字面量链接" },
     { file: "src/components/search/search-palette-ai-tab.tsx", snippet: "so.qq.com", reason: "搜索引擎字面量链接" },

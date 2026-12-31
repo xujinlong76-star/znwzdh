@@ -87,7 +87,6 @@
     "apps/web-overlay/src/components/admin/load-error-notice.tsx": 4,
     "apps/web-overlay/src/components/admin/notification-delivery-panel.tsx": 20,
     "apps/web-overlay/src/components/ai/ai-copilot-drawer.tsx": 19,
-    "apps/web-overlay/src/components/ai/ai-finder-panel.tsx": 2,
     "apps/web-overlay/src/components/ai/ai-observability-panel.tsx": 59,
     "apps/web-overlay/src/components/ai/ai-price-book-panel.tsx": 7,
     "apps/web-overlay/src/components/ai/enrichment-review-panel.tsx": 14,

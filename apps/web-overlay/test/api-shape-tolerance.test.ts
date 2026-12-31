@@ -16,19 +16,11 @@ describe('API 响应数组字段容错（2026-11-25）', () => {
     expect(s).toContain('(f.options ?? []).reduce')
   })
 
-  it('AI 找站面板对 FinderResponse 三个数组做运行时归一化', () => {
-    const s = read('components/ai/ai-finder-panel.tsx')
+  it('命令面板 AI Tab 对 FinderResponse 三个数组做运行时归一化（已替代删除的 ai-finder-panel）', () => {
+    const s = read('components/search/search-palette-ai-tab.tsx')
     expect(s).toContain('steps: Array.isArray(body.steps) ? body.steps : []')
     expect(s).toContain('recommendations: Array.isArray(body.recommendations) ? body.recommendations : []')
     expect(s).toContain('categorySuggestions: Array.isArray(body.categorySuggestions) ? body.categorySuggestions : []')
-  })
-
-  it('命令面板 AI Tab（在途工作线文件，存在时）同样做数组归一化', () => {
-    const rel = 'components/search/search-palette-ai-tab.tsx'
-    if (!existsSync(join(ROOT, rel))) return // 该文件属另一条工作线在途批次，未入库时不锁
-    const s = read(rel)
-    expect(s).toContain('steps: Array.isArray(body.steps) ? body.steps : []')
-    expect(s).toContain('recommendations: Array.isArray(body.recommendations) ? body.recommendations : []')
   })
 
   it('插件健康面板的 autoApplied.items 两处都有 ?? []', () => {

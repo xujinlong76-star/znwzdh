@@ -635,3 +635,46 @@ describe('sheet 焦点管理 + 触摸出站上报守卫（a11y-v2 合入）', ()
     expect(component).toContain('前往官网')
   })
 })
+
+describe('Round 5 优化守卫：Portal 顶层遮罩 + 移动端横滑渐隐 + 标题防孤字', () => {
+  const component = readFileSync(
+    fileURLToPath(new URL('../src/components/site-sub-links.tsx', import.meta.url)),
+    'utf8',
+  )
+  const css = readFileSync(
+    fileURLToPath(new URL('../src/styles/globals.css', import.meta.url)),
+    'utf8',
+  )
+
+  it('popover 与 sheet 经 createPortal 挂载至 document.body（脱离 <main> 层叠上下文以压暗顶栏），且 sheet 锁背景滚动', () => {
+    expect(component).toMatch(/import\s+\{\s*createPortal\s*\}\s+from\s+'react-dom'/)
+    expect(component).toContain('createPortal(')
+    expect(component).toContain('document.body')
+    expect(component).toContain("document.body.style.overflow = 'hidden'")
+    expect(component).toContain('document.body.style.overflow = prevOverflow')
+  })
+
+  it('移动端横滑容器（.sl-nav 与 .sl-top）接通滚动渐隐状态与 CSS 遮罩提示', () => {
+    expect(component).toContain('dataset.fadeRight')
+    expect(component).toContain('dataset.fadeLeft')
+    expect(component).toContain('navRef')
+    expect(component).toContain('wallRef')
+    expect(css).toMatch(/\[data-fade-right="true"\]/)
+    expect(css).toMatch(/mask-image:\s*linear-gradient/)
+  })
+
+  it('子站卡标题与说明启用 text-wrap: pretty 且不再用 overflow-wrap: anywhere 硬拆中文词', () => {
+    const titleStart = css.indexOf('[data-sub-links-wall] > a b {')
+    const titleEnd = css.indexOf('}', titleStart)
+    const titleBlock = css.slice(titleStart, titleEnd)
+    expect(titleStart).toBeGreaterThan(-1)
+    expect(titleBlock).toContain('text-wrap: pretty')
+    expect(titleBlock).toContain('overflow-wrap: break-word')
+    expect(titleBlock).not.toContain('overflow-wrap: anywhere')
+    const descStart = css.indexOf('[data-sub-links-wall] > a small {')
+    const descEnd = css.indexOf('}', descStart)
+    const descBlock = css.slice(descStart, descEnd)
+    expect(descStart).toBeGreaterThan(-1)
+    expect(descBlock).toContain('text-wrap: pretty')
+  })
+})

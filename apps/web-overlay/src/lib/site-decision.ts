@@ -427,9 +427,10 @@ export function buildDecisionFaq(
       }
     } catch { /* 非法 URL 该问不生成 */ }
   }
-  const subLinks = cleanFaqList(input.subLinkTitles, 50)
+  // 入参已按直达 URL 去重；不同入口可以同名。总数不截断，只给示例去重、限长（修复 Google 89 条被截断误报 50）。
+  const subLinks = (input.subLinkTitles ?? []).map(cleanFaqText).filter((v): v is string => v !== null)
   if (subLinks.length > 0) {
-    const shown = subLinks.slice(0, 8)
+    const shown = [...new Set(subLinks)].slice(0, 8)
     extras.push({
       q: `${title}有哪些子站或常用入口？`,
       a: `本站收录了 ${title} 的 ${subLinks.length} 个子站/常用入口，包括：${shown.join('、')}${subLinks.length > shown.length ? '等' : ''}。完整清单与直达链接见本页子站区。`,

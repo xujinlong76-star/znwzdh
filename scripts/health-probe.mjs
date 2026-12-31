@@ -22,10 +22,31 @@ export function evaluateHealth({ httpStatus, body }, { allowDegraded = false, ex
   if (expectedBuildSha) {
     const actual = typeof body.build?.sha === "string" ? body.build.sha.trim().toLowerCase() : "";
     if (!actual) return { ok: false, reason: "build_sha_missing" };
+    // 前缀匹配前先验格式：脏值如 "<期望前缀>evil" 不是 commit SHA，不得靠 startsWith 蒙混过关
+    if (!/^[0-9a-f]{7,40}$/.test(actual)) return { ok: false, reason: "build_sha_malformed" };
     if (!actual.startsWith(expectedBuildSha.toLowerCase())) return { ok: false, reason: "build_sha_mismatch" };
   }
   return { ok: true, reason: body.status };
 }
+
+/**
+ * 事件里回显的 URL 脱敏：只留 origin+path。
+ * HEALTH_PROBE_URL / --url 若含 userinfo 或 query token，原样输出会进
+ * workflow 日志，并被 health-probe.yml 嵌进告警 issue 正文——等于公开密钥。
+ */
+export function redactProbeUrl(raw) {
+  try {
+    const u = new URL(raw);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return "(invalid-url)";
+  }
+}
+
+export const USAGE =
+  "用法: node scripts/health-probe.mjs [--url https://www.58q8.com/api/health] " +
+  "[--retries 3] [--timeout-ms 10000] [--interval-ms 5000] [--allow-degraded] " +
+  "[--expect-build-sha <7-40位提交 SHA>]";
 
 export function parseArgs(argv) {
   const args = {
@@ -106,11 +127,24 @@ export async function runProbe(args, probe = probeOnce, sleep = (ms) => new Prom
 
 const isMain = process.argv[1] && process.argv[1].endsWith("health-probe.mjs");
 if (isMain) {
-  const args = parseArgs(process.argv);
+  let args;
+  try {
+    args = parseArgs(process.argv);
+  } catch (err) {
+    // 参数错误按文档退出 2、无栈：未捕获抛栈退出 1 会被 workflow 误判为健康告警
+    console.error(`[health-probe] ${err.message}`);
+    console.error(USAGE);
+    process.exit(2);
+  }
+  if (args.help) {
+    // --help 只打用法绝不探活（此前 help 标志被忽略，会真探生产站）
+    console.log(USAGE);
+    process.exit(0);
+  }
   const result = await runProbe(args);
   const event = {
     event: result.ok ? "health_probe_ok" : "health_probe_failed",
-    url: args.url,
+    url: redactProbeUrl(args.url),
     attempts: result.attempt,
     httpStatus: result.httpStatus,
     reason: result.reason,

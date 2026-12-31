@@ -97,6 +97,20 @@ describe('categoryEntries', () => {
   it('计数缺失（中枢失败）时不产出分类条目', () => {
     expect(categoryEntries(base, [{ id: 'ok' }], null)).toHaveLength(0)
   })
+
+  it('NaN/Infinity 脏计数不绕过门槛；categoryId 带空白仍按 trim 键计数', () => {
+    expect(
+      categoryEntries(base, [{ id: 'nan' }, { id: 'inf' }], new Map([
+        ['nan', Number.NaN],
+        ['inf', Number.POSITIVE_INFINITY],
+      ])),
+    ).toHaveLength(0)
+    const counts = countCategorySites(
+      Array.from({ length: 12 }, (_, i) => ({ id: `s${i}`, categoryId: ' ok ' })),
+    )
+    expect(counts.get('ok')).toBe(12)
+    expect(categoryEntries(base, [{ id: 'ok' }], counts)).toHaveLength(1)
+  })
 })
 
 describe('siteEntries', () => {
@@ -148,6 +162,15 @@ describe('tagEntries', () => {
   it('阈值可配置（分类页上线后可能调高）', () => {
     const entries = tagEntries(base, [{ slug: 'x', count: 10 }], 20)
     expect(entries).toHaveLength(0)
+  })
+
+  it('NaN/Infinity 脏计数不绕过门槛（fail-closed）', () => {
+    const entries = tagEntries(base, [
+      { slug: 'nan', count: Number.NaN },
+      { slug: 'inf', count: Number.POSITIVE_INFINITY },
+      { slug: 'ok', count: MIN_SITES_FOR_TAG_INDEX },
+    ])
+    expect(entries.map((e) => e.url)).toEqual([`${base}/tags/ok`])
   })
 })
 

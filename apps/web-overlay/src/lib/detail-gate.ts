@@ -559,6 +559,29 @@ async function gateSimilar(domain: string): Promise<GateVerdict> {
   return verdict
 }
 
+// 场景存在性判定缓存：与 similarGateCache 同口径，只缓存中枢明确确认的判定
+// （HTTP 200 -> 'pass'，HTTP 404 -> 'notfound'）；网络异常/超时/5xx 触发的
+// fail-open 绝不缓存，故障恢复后立即回到真判定。
+const SCENE_GATE_TTL_MS = 60_000
+const SCENE_GATE_CACHE_MAX = 256
+const sceneGateCache = new Map<string, { at: number; verdict: GateVerdict }>()
+
+async function gateSceneProbe(path: string): Promise<GateVerdict> {
+  const cached = sceneGateCache.get(path)
+  if (cached && Date.now() - cached.at < SCENE_GATE_TTL_MS) return cached.verdict
+
+  const res = await hubFetch(path)
+  const verdict = decideProbeGate(res.status)
+  if (res.status === 200 || res.status === 404) {
+    if (sceneGateCache.size >= SCENE_GATE_CACHE_MAX) {
+      const oldest = sceneGateCache.keys().next().value
+      if (oldest !== undefined) sceneGateCache.delete(oldest)
+    }
+    sceneGateCache.set(path, { at: Date.now(), verdict })
+  }
+  return verdict
+}
+
 /**
  * proxy 入口：对公开详情路径做存在性判定。
  * 返回 'notfound' 时 proxy 回真 404；其余放行给页面渲染/跳转/降级。
@@ -571,6 +594,7 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
     case 'notfound':
       return 'notfound'
     case 'probe': {
+      if (plan.path.startsWith('/api/scenes/')) return gateSceneProbe(plan.path)
       const res = await hubFetch(plan.path)
       return decideProbeGate(res.status)
     }

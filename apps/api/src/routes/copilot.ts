@@ -162,6 +162,61 @@ function affinityPartition(
   return [...front, ...back];
 }
 
+type CategoryRow = Awaited<ReturnType<AppContext["repo"]["listCategories"]>>[number];
+
+interface CategoriesCacheEntry {
+  at: number;
+  generation: number;
+  value?: CategoryRow[];
+  pending?: Promise<CategoryRow[]>;
+  subscribed: boolean;
+}
+
+const CATEGORIES_CACHE_TTL_MS = 30_000;
+const categoriesCache = new WeakMap<AppContext, CategoriesCacheEntry>();
+
+/**
+ * 按 ctx 隔离的分类表短 TTL 缓存（30s）+ 单飞并发去重 + 写漏斗即时失效。
+ * 失败绝不缓存，避免场景包展开（24 场景×多步骤）重复查表 200+ 次，同时保证
+ * categories 写入（含单测中途 createCategory）立刻可见。
+ */
+export function listCategoriesCached(ctx: AppContext): Promise<CategoryRow[]> {
+  let entry = categoriesCache.get(ctx);
+  if (!entry) {
+    entry = { at: 0, generation: 0, subscribed: false };
+    categoriesCache.set(ctx, entry);
+  }
+  if (!entry.subscribed && typeof ctx.repo?.onSearchDataChanged === "function") {
+    entry.subscribed = true;
+    const target = entry;
+    ctx.repo.onSearchDataChanged((table) => {
+      if (table === "categories") {
+        target.generation += 1;
+        target.value = undefined;
+        target.at = 0;
+        target.pending = undefined;
+      }
+    });
+  }
+  if (entry.value && Date.now() - entry.at < CATEGORIES_CACHE_TTL_MS) {
+    return Promise.resolve(entry.value);
+  }
+  if (entry.pending) return entry.pending;
+  const gen = entry.generation;
+  const pending = (async () => {
+    const rows = await ctx.repo.listCategories();
+    if (entry.generation === gen) {
+      entry.value = rows;
+      entry.at = Date.now();
+    }
+    return rows;
+  })().finally(() => {
+    if (entry.pending === pending) entry.pending = undefined;
+  });
+  entry.pending = pending;
+  return pending;
+}
+
 /**
  * 用全站混合检索（exact/fts/pinyin/语义）为本次提问召回候选站点。
  *
@@ -179,8 +234,10 @@ export async function retrieveCopilotCandidates(
       q: query,
       limit: COPILOT_RETRIEVAL_LIMIT * CANDIDATE_OVERFETCH,
       statuses: ["active"],
+      ...(opts.lexicalOnly ? { mode: "keyword" as const } : {}),
     });
-    // 策展场景（lexicalOnly）：只保留有词法通道（exact/fts/pinyin）佐证的命中。
+    // 策展场景（lexicalOnly）：向检索引擎显式传 mode:"keyword" 跳过 ONNX 向量推理，
+    // 同时保留 hits 过滤兜底兼容 mock search。
     // 为什么不在检索引擎里一刀切：通用搜索是召回导向，弱语义近邻作为低权重
     // 补充是引擎的既定契约（见 store 的语义闸门测试）；但场景包步骤是「按顺序
     // 用这些工具把事办完」的策展呈现，每步只有 4 个位置，无佐证的语义近邻
@@ -196,9 +253,9 @@ export async function retrieveCopilotCandidates(
 
     // 分类表供两处共用：分类意图置顶与下面的判别词亲和重排（覆盖判定要
     // 读分类标题链）。取不到时两处同时降级为无操作，不拖垮主检索。
-    let categories: Awaited<ReturnType<typeof ctx.repo.listCategories>> = [];
+    let categories: CategoryRow[] = [];
     try {
-      categories = await ctx.repo.listCategories();
+      categories = await listCategoriesCached(ctx);
     } catch {
       /* 降级：categories 留空 */
     }

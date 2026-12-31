@@ -121,14 +121,17 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
   const { id } = await params
   const safeId = safeDecodeParam(id)
   if (!safeId) notFound()
-  const probe = await loadSceneDetail(safeId)
+  const [probe, rawSummaries] = await Promise.all([
+    loadSceneDetail(safeId),
+    loadScenes(300),
+  ])
   if (probe.status === 'miss') notFound()
 
   const origin = configuredSiteOrigin()
   const ok = probe.status === 'ok'
   const scene: HubSceneDetail | null = ok ? probe.data.scene : null
   const degraded = ok ? probe.data.degraded : null
-  const summaries = ok ? await loadScenes(300) : null
+  const summaries = ok ? rawSummaries : null
   const siblings = (summaries ?? []).filter((s) => s.id !== safeId).slice(0, 8)
   const allSites = scene ? scene.steps.flatMap((s) => s.sites) : []
 

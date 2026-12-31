@@ -82,3 +82,22 @@
 - **真实 SSR Round 3 整页实拍**：见 [`ssr-google-audit-r3.json`](./ssr-google-audit-r3.json) 与 9 张 `screenshots/ssr-r3-*.png`（`237,213 B` / `HTTP 200` / `hasHeader: true` / `dupExternalSameSection: []` / `dupExternalAcrossSections: []` / `allOpenIcons: 89/89` 零灰块零破图 / `pageErrors: 0` / `hydrationWarnings: 0` / `missingAssets: 0`）。
 - **QA 登记非阻断微瑕**：① `.sl-backdrop` `z-index: 60` 受 `<main>` 层叠上下文约束未压暗 `GlobalTopBar`（后续另单 `createPortal` 根治）；② `site-decision.ts:430` FAQ 截断报 `50`；③ `google-com.png` 图标样式待品牌资源线复核。
 - **定向测试 + tsc**：12/12 套 Vitest `173/173` 通过，`fullscan-a8` 对 `site-detail-view.tsx` `0` 命中，`check-frontend-typecheck.mjs` `0` 错误。
+
+## 8. 2026-12-31 Round 5 优化收口
+
+- **解决 Round 3 遗留的 3 项非阻断 UX/语义微瑕 + 1 处陈旧注释（先红后绿）**：
+  - **FAQ 截断 50→89 与单一数据源**：`apps/web-overlay/src/lib/site-decision.ts`（及镜像）移除 `cleanFaqList(input.subLinkTitles, 50)` 截断，保留全量去重计数并以 `[...new Set(subLinks)].slice(0, 8)` 仅截展示示例；`apps/web-overlay/src/components/site-decision-kit.tsx`（及镜像）改为复用 `directSubLinks(site.actions, { selfUrl: site.url }).map((a) => a.label)`，与 `SiteSubLinks` 及 `ItemList` JSON-LD 同源。
+  - **Portal 逃逸层叠上下文 + 锁滚**：`apps/web-overlay/src/components/site-sub-links.tsx`（及镜像）使用 `createPortal(..., document.body)` 渲染桌面 Hover `popover` 与移动 `sheet`/`backdrop`（脱离 `<main>` 层叠上下文，`.sl-backdrop` `z-index: 60` 压住 `GlobalTopBar` `z-index: 30`）；`sheet` 打开时锁 `document.body.style.overflow = 'hidden'` 并在关闭/卸载时恢复。
+  - **移动端横滑右缘渐隐 + 桌面单字孤行收口**：`site-sub-links.tsx` 与 `globals.css`（双镜像）补充 `ResizeObserver` + `resize` + `onScroll` 更新 `dataset.fadeLeft`/`dataset.fadeRight` 配合 `@media (max-width: 639px)` `mask-image` 渐隐；子站卡片 `b` 改 `overflow-wrap: break-word; text-wrap: pretty;`，`small` 加 `text-wrap: pretty;`（移除 `overflow-wrap: anywhere`）。
+  - **陈旧注释修正**：`packages/core/src/ecosystem-batch1.ts` 第 10–11 行更新为「百度学术已实测 200，百度贴吧仍为 403 反爬拦截」。
+  - **回归守卫**：`site-decision-kit.test.ts` 与 `site-sub-links.test.ts`（双镜像）新增 Round 5 守卫（旧码先红 `RED_EXIT=1`，修后定向 Vitest `3/3` 文件 `76/76` 通过、`check-frontend-typecheck.mjs` `0` 错）。
+- **真实 Next.js 16 SSR Round 5 实拍（7 张 + JSON，零回环）**：见 [`ssr-google-audit-r5.json`](./ssr-google-audit-r5.json) 与 `screenshots/ssr-r5-{desktop-1366-viewport,desktop-1366-fullpage,desktop-1366-hover,desktop-1366-all-open,mobile-390-viewport,mobile-390-sl-region,mobile-390-sheet}.png`（G 盘 `next build --webpack` `EXIT=0`，`status=200`，`231,000 B`）：
+  - `jsonLdTypes`: `["WebPage", "ItemList", "BreadcrumbList", "FAQPage"]`、`itemListCount: 89`、FAQ 实显「本站收录了 Google 的 **89** 个子站/常用入口……」（不再是 50）。
+  - 桌面 `1366`：`hasHeader: true (57px)`、`h1Count: 1`、`hOverflow: false`、`popoverInBodyDirect: true`、`allOpenIcons: 89/89`（`65/65` 本地图标加载）、`allOpenBoxHeight: 3624`、`allOpenPopoverCount: 0`；6 处历史单字孤行全部消除。
+  - 移动 `390`：`hOverflow: false`、`navFadeRight: "true"`、`wallFadeRight: "true"`（`mask-image` 生效）、`backdropParentIsBody: true`、`bodyOverflowLocked: true`、`topBarCoveredByBackdrop: true`（`headerZIndex: "30"` / `backdropZIndex: "60"` / `topCenterTag: "DIV.sl-backdrop"`；因 `body` `overflow: hidden` 锁滚，sticky 顶栏停在文档顶 `topBarRect: -576..-519`，视口全幅被遮罩均匀压暗）、`focusInSheet: true`、`bodyOverflowRestored: true`、`focusReturnedToGmail: true`。
+  - 报错统计：`missingAssets: []`、`pageErrors: []`、`hydrationWarnings: []`，`consoleErrors` 为离线 `abort()` 外源各 1 条 `net::ERR_FAILED`（0 `MOCK_404`、0 警告条、0 骨架占位）；Hero 右上 6 点折线确认为原有 `HealthSparkline` 组件（`site-detail-view.tsx:123-147`）正常渲染。
+  - **独立视觉 QA 子代理复检结论**：**PASS**（核心 4 项均通过；保留既有/环境注记：相似夹具名 `Google Maps 地图(测试关联)`、Hero 通用蓝波浪图与 `暂无截图` 占位、`公司与帮助 4` 胶囊单独折行、`Vertex AI` 字母 `C` 回退、移动端 `sl-region` 右缘 `<` 悬浮箭头轻压 `YouTube` 卡文区、`all-open` 最顶边 `y=0` 处 `GlobalTopBar` 正常贴顶叠加）。
+- **前序 head `a5a18919d` CI 状态快照与并行 worktree 注记**：
+  - `a5a18919d` 上零分支引入红（`PR 不带文档生成物` 与 `跨生成物一致性 --source-only` `28 / 41` 已绿；`依赖审计` 为临时 `onnxruntime-node` postinstall `ETIMEDOUT`；`file-line-ratchet` 19 存量项 `site-detail-view.tsx 1756 ≤ 1769`；`覆盖率门禁` `32 failed | 1799 passed | 6 skipped` / `41 failed | 20977 passed`；`前端门禁` `sites-directory-filterable-grid.tsx` 4 处 raw palette）。
+  - `github/main` 较基底 `89062e1ee` 新增 6 个非源码重叠提交（文档/CHANGELOG/`deploy-ci-gate`/`deploy.yml`）；为遵守不 force-push 铁律，未执行 rebase。
+  - **相邻 worktree 提示**：只读核实 `G:/wt-dsh-w1-subsites-faq`（分支 `fix/dsh-subsites-faq-dedupe-1231`）存在未提交 WIP，同样涉及 `apps/web-overlay/src/lib/site-decision.ts` 与 `apps/web-overlay/test/site-sub-links.test.ts`（另有 `site-detail-view.tsx`、`site-sub-links.ts`、`compare-pick-guard.test.ts`、`site-detail-recommendations.test.ts`）；本轮未改动该 worktree，合入时请协调 `site-decision.ts` 重叠。

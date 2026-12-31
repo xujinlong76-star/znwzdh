@@ -1,0 +1,65 @@
+{
+  "mode": "REAL_INPROC_NEXTJS_16_SSR_R5",
+  "capturedAt": "2026-12-31T06:52:09.044Z",
+  "ssrStats": {
+    "status": 200,
+    "htmlBytes": 231000,
+    "jsonLdTypes": [
+      "WebPage",
+      "ItemList",
+      "BreadcrumbList",
+      "FAQPage"
+    ],
+    "itemListCount": 89,
+    "faqSubLinkAnswer": "本站收录了 Google 的 89 个子站/常用入口，包括：Gmail、YouTube、Google Maps 地图、Google Drive 云端硬盘、Google Docs 文档、Google Translate 翻译、Google Calendar 日历、Google Photos 相册等。完整清单与直达链接见本页子站区。"
+  },
+  "desktop": {
+    "hasHeader": true,
+    "headerHeight": 57,
+    "h1Count": 1,
+    "hOverflow": false,
+    "faqVisibleSentence": "本站收录了 Google 的 89 个子站/常用入口，包括：Gmail、YouTube、Google Maps 地图、Google Drive 云端硬盘、Google Docs 文档、Google Translate 翻译、Google Calendar 日历、Google Photos 相册等。",
+    "subLinksCount": 89,
+    "popoverInBodyDirect": true,
+    "allOpenIcons": {
+      "total": 89,
+      "loaded": 89,
+      "localTotal": 65,
+      "localLoaded": 65
+    },
+    "allOpenBoxHeight": 3624,
+    "allOpenPopoverCount": 0
+  },
+  "mobile": {
+    "hOverflow": false,
+    "navFadeRight": "true",
+    "wallFadeRight": "true",
+    "navMask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 28px), rgba(0, 0, 0, 0))",
+    "wallMask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 28px), rgba(0, 0, 0, 0))",
+    "sheetPortalAndLock": {
+      "backdropParentIsBody": true,
+      "bodyOverflowLocked": true,
+      "topBarCoveredByBackdrop": true,
+      "headerZIndex": "30",
+      "backdropZIndex": "60",
+      "topBarRect": {
+        "top": -576,
+        "bottom": -519
+      },
+      "topCenterTag": "DIV.sl-backdrop",
+      "scrollY": 576,
+      "focusInSheet": true
+    },
+    "afterClose": {
+      "bodyOverflowRestored": true,
+      "focusReturnedToGmail": true
+    }
+  },
+  "missingAssets": [],
+  "consoleErrors": [
+    "[desktop] Failed to load resource: net::ERR_FAILED",
+    "[mobile] Failed to load resource: net::ERR_FAILED"
+  ],
+  "pageErrors": [],
+  "hydrationWarnings": []
+}

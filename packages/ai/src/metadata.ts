@@ -35,22 +35,33 @@ export interface ExtractedMetadata {
  * （PG 的 text 不接受孤立代理码位）。
  */
 function decodeCodePoint(cp: number): string {
-  if (!Number.isInteger(cp) || cp < 0 || cp > 0x10ffff) return "\uFFFD";
+  // cp===0 同样降级：NUL 会被 PG text 拒收，写库整条失败（与孤立代理项同理）。
+  if (!Number.isInteger(cp) || cp <= 0 || cp > 0x10ffff) return "\uFFFD";
   if (cp >= 0xd800 && cp <= 0xdfff) return "\uFFFD";
   return String.fromCodePoint(cp);
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  nbsp: " ",
+};
+
 // 解码 HTML 实体：命名实体与数字实体，越界码位降级为 U+FFFD。
+// 必须单遍扫描：链式 replace 会把 `&amp;lt;` 先解成 `&lt;` 再解成 `<`，
+// 把页面里本应是字面文本的实体还原成真标记字符存入库（双重解码）。
+// 一趟正则 alternation + 回调分发，解码产物不再回扫，只解一层。
 function decodeEntities(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, d: string) => decodeCodePoint(Number(d)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => decodeCodePoint(parseInt(h, 16)));
+  return s.replace(
+    /&(amp|lt|gt|quot|nbsp);|&#(\d+);|&#x([0-9a-f]+);/gi,
+    (whole, name: string | undefined, dec: string | undefined, hex: string | undefined) => {
+      if (name !== undefined) return NAMED_ENTITIES[name.toLowerCase()] ?? whole;
+      if (dec !== undefined) return decodeCodePoint(Number(dec));
+      return decodeCodePoint(parseInt(hex as string, 16));
+    },
+  );
 }
 
 // 解实体、压空白、去首尾；空串返回 null。

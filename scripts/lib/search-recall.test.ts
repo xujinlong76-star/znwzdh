@@ -311,6 +311,29 @@ describe("loadCorpus 把写歪的语料挡在门外", () => {
     expect(() => loadCorpus(none)).toThrow(/非空 cases/);
   });
 
+  it("didYouMean 空条目 / 判据非数组 / k 越界 → 报错（空转或稀释判据不许进账）", () => {
+    const bad = (c) => () => loadCorpus(corpusFile([c]));
+    // 空建议：引擎无建议时 got=""，[""] 恒判通过，是永远不会失败的用例
+    expect(bad({ query: "dockr", didYouMean: [""], note: "n" })).toThrow(/didYouMean 条目必须是非空字符串/);
+    expect(bad({ query: "dockr", didYouMean: ["  "], note: "n" })).toThrow(/didYouMean 条目必须是非空字符串/);
+    expect(bad({ query: "dockr", didYouMean: [42], note: "n" })).toThrow(/didYouMean 条目必须是非空字符串/);
+    // 判据写成非数组会被 runCase 静默忽略，少判一条还报绿
+    expect(bad({ query: "dockr", didYouMean: "Docker", note: "n" })).toThrow(/didYouMean 必须是数组/);
+    expect(bad({ query: "docker", expect: { host: "docker.com" }, note: "n" })).toThrow(/expect 必须是数组/);
+    expect(bad({ query: "docker", expect: [{ host: "docker.com" }], forbid: "evil.io", note: "n" })).toThrow(
+      /forbid 必须是数组/,
+    );
+    // k 与 --k 同口径：9999 稀释 expect，0/小数/字符串会被静默回落
+    expect(bad({ query: "docker", k: 9999, expect: [{ host: "docker.com" }], note: "n" })).toThrow(/k 必须是 1\.\.20 的整数/);
+    expect(bad({ query: "docker", k: 0, expect: [{ host: "docker.com" }], note: "n" })).toThrow(/k 必须是 1\.\.20 的整数/);
+    expect(bad({ query: "docker", k: 2.5, expect: [{ host: "docker.com" }], note: "n" })).toThrow(/k 必须是 1\.\.20 的整数/);
+    expect(bad({ query: "docker", k: "5", expect: [{ host: "docker.com" }], note: "n" })).toThrow(/k 必须是 1\.\.20 的整数/);
+    // 合法边界不误伤：k=20、didYouMean 正常条目照常过
+    expect(
+      loadCorpus(corpusFile([{ query: "dockr", k: 20, didYouMean: ["Docker"], note: "n" }])),
+    ).toHaveLength(1);
+  });
+
   it("仓库里那份真语料自己得过得了校验", () => {
     // 从 import.meta.url 走：测试可能被从别的 cwd 起，相对 process.cwd() 会指错
     const real = fileURLToPath(new URL("../fixtures/search-recall-corpus.json", import.meta.url));

@@ -222,7 +222,10 @@ export function normalizeFacets(
         values = [v.trim().toLowerCase()];
       }
       if (values.length > 0) {
-        setOwnRecordValue(out, key, [...new Set(values)]);
+        // 同轴大小写/空白变体合并去重保序（与 clampFacetFilter 同口径）：
+        // 覆盖写会静默丢掉先到的值；键任意，hasOwn 守卫原型名键。
+        const existing = Object.hasOwn(out, key) ? (out[key] ?? []) : [];
+        setOwnRecordValue(out, key, [...new Set([...existing, ...values])]);
       }
     }
   }

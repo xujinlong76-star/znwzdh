@@ -12,7 +12,9 @@
  *
  * 口径：pending / byCategory 始终是全量待补数，--limit 只截断展示条目
  * （shown）；扫描封顶 5000 条被截断时 truncated=true 并显式警告，
- * 不把截断后的子集冒充全量。
+ * 不把截断后的子集冒充全量。--limit 非法值直接报错不静默改数；
+ * 分类名拉取失败时 categoriesUnavailable=true 并警告，分类分布
+ * 退化为 categoryId 不冒充名称；脏字段（非字符串）清洗不崩报告。
  */
 
 import { pathToFileURL } from "node:url";
@@ -21,17 +23,33 @@ const MIN_DESCRIPTION = 20;
 const MAX_SCAN_PAGES = 5;
 const SCAN_PAGE_SIZE = 1000;
 
-// 纯汇总：全量计数与展示切片分离，截断状态透传。
-export function summarizeShortDescriptions({ sites, categoryNames, limit, truncated }) {
+// --limit 解析：缺省 Infinity；给了就必须是正整数，非法值抛错
+// fail-closed，不静默钳成 1 条让人误以为清单只有一条。
+export function parseLimitArg(args) {
+  const limitArg = args.find((arg) => arg.startsWith("--limit="));
+  if (!limitArg) return Infinity;
+  const raw = limitArg.slice("--limit=".length);
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 1) {
+    throw new Error(`--limit 必须是正整数，收到 "${raw}"`);
+  }
+  return value;
+}
+
+const asText = (value) => (typeof value === "string" ? value : "");
+
+// 纯汇总：全量计数与展示切片分离，截断/分类降级状态透传。
+export function summarizeShortDescriptions({ sites, categoryNames, limit, truncated, categoriesUnavailable }) {
   const pendingAll = sites
     .map((site) => {
-      const description = (site.description ?? "").trim();
+      const description = asText(site.description).trim();
+      const categoryName = asText(categoryNames.get(site.categoryId));
       return {
         id: site.id,
-        title: site.title,
+        title: asText(site.title),
         url: site.url,
         categoryId: site.categoryId ?? "",
-        category: categoryNames.get(site.categoryId) ?? site.categoryId ?? "未分类",
+        category: categoryName || (typeof site.categoryId === "string" && site.categoryId ? site.categoryId : "未分类"),
         visitCount: Number(site.visitCount) || 0,
         length: description.length,
         description,
@@ -52,6 +70,7 @@ export function summarizeShortDescriptions({ sites, categoryNames, limit, trunca
   return {
     activeSites: sites.length,
     truncated: Boolean(truncated),
+    categoriesUnavailable: Boolean(categoriesUnavailable),
     pending: pendingAll.length,
     shown: items.length,
     minLength: MIN_DESCRIPTION,
@@ -64,8 +83,7 @@ async function main() {
   const API = (process.env.NAVHUB_API_URL || "http://127.0.0.1:8787").replace(/\/+$/, "");
   const args = process.argv.slice(2);
   const json = args.includes("--json");
-  const limitArg = args.find((arg) => arg.startsWith("--limit="));
-  const limit = limitArg ? Math.max(1, Number(limitArg.slice("--limit=".length)) || 0) : Infinity;
+  const limit = parseLimitArg(args);
 
   // 调本地 API 取 JSON：30 秒超时，非 2xx 直接抛错。
   async function getJson(path) {
@@ -91,15 +109,27 @@ async function main() {
     return { rows, truncated: lastChunkLength === SCAN_PAGE_SIZE };
   }
 
-  const [{ rows: sites, truncated }, categories] = await Promise.all([
+  // 分类名只是标签：拉取失败不丢整份待补清单，但必须显式声明降级，
+  // 不能让 categoryId 冒充分类名进分布统计还不吭声。
+  const [{ rows: sites, truncated }, categoriesResult] = await Promise.all([
     loadActiveSites(),
-    getJson("/api/categories").catch(() => []),
+    getJson("/api/categories").then(
+      (rows) => ({ rows, unavailable: false }),
+      () => ({ rows: [], unavailable: true }),
+    ),
   ]);
+  const categories = categoriesResult.rows;
   const categoryNames = new Map(
     (Array.isArray(categories) ? categories : []).map((category) => [category.id, category.title]),
   );
 
-  const report = summarizeShortDescriptions({ sites, categoryNames, limit, truncated });
+  const report = summarizeShortDescriptions({
+    sites,
+    categoryNames,
+    limit,
+    truncated,
+    categoriesUnavailable: categoriesResult.unavailable,
+  });
 
   if (json) {
     console.log(JSON.stringify({ api: API, ...report }, null, 2));
@@ -108,6 +138,9 @@ async function main() {
       `描述待补清单 · 活跃站点 ${report.activeSites} 个，少于 ${MIN_DESCRIPTION} 字 ${report.pending} 个` +
         (report.shown < report.pending ? `（仅显示前 ${report.shown} 条）` : ""),
     );
+    if (report.categoriesUnavailable) {
+      console.log("⚠ 分类名拉取失败，分类分布按 categoryId 显示，可能与后台分类名不一致");
+    }
     if (report.truncated) {
       console.log(
         `⚠ 已达 ${MAX_SCAN_PAGES * SCAN_PAGE_SIZE} 条扫描上限，结果可能不完整，待补数只是已扫描范围内的下限`,

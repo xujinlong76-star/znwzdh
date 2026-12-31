@@ -100,11 +100,49 @@ interface QueueFile {
 
 const DEFAULT_STALE_MS = 60_000;
 
-// 校验从磁盘读回的 JSON 是否为合法的队列文件（version=1 且 jobs 为数组），不合法按空队列处理
+const JOB_STATES: ReadonlySet<string> = new Set(["pending", "running", "done", "failed", "canceled"]);
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+// 条目形状校验：坏条目若放行，claim 排序 NaN、drain 读 progress 直接崩，
+// 且下一次 persist 会把坏数据原样写回。宁可整文件隔离（见 openAuditQueue）。
+function isAuditJob(value: unknown): value is AuditJob {
+  if (!value || typeof value !== "object") return false;
+  const j = value as Partial<AuditJob>;
+  const progress = j.progress as Partial<AuditJobProgress> | undefined;
+  return (
+    typeof j.id === "string" &&
+    typeof j.slug === "string" &&
+    typeof j.idempotencyKey === "string" &&
+    Array.isArray(j.urls) &&
+    j.urls.every((u) => typeof u === "string") &&
+    typeof j.state === "string" &&
+    JOB_STATES.has(j.state) &&
+    !!progress &&
+    isFiniteNumber(progress.cursor) &&
+    isFiniteNumber(progress.total) &&
+    isFiniteNumber(progress.ok) &&
+    isFiniteNumber(progress.blocked) &&
+    isFiniteNumber(progress.suspicious) &&
+    isFiniteNumber(progress.broken) &&
+    Array.isArray(j.results) &&
+    isFiniteNumber(j.createdAt) &&
+    isFiniteNumber(j.updatedAt) &&
+    isFiniteNumber(j.attempt)
+  );
+}
+
+// 校验从磁盘读回的 JSON 是否为合法的队列文件（version=1、jobs 为数组且条目形状合法）
 function isQueueFile(value: unknown): value is QueueFile {
   if (!value || typeof value !== "object") return false;
   const v = value as Partial<QueueFile>;
-  return v.version === 1 && Array.isArray(v.jobs);
+  return v.version === 1 && Array.isArray(v.jobs) && v.jobs.every(isAuditJob);
+}
+
+function isNotFound(error: unknown): boolean {
+  return !!error && typeof error === "object" && (error as { code?: unknown }).code === "ENOENT";
 }
 
 // 新任务的初始进度：游标为 0，各类结果计数均为 0
@@ -148,7 +186,7 @@ export function backoffDelayMs(attempt: number, random: () => number = Math.rand
 
 /**
  * 打开体检任务队列：从磁盘文件恢复已有任务，返回队列操作对象。
- * @param file 队列文件路径（不存在或损坏时按空队列处理）
+ * @param file 队列文件路径（不存在按空队列首启；损坏先隔离原文再空队列启动，隔离失败抛错不覆盖）
  * @param options 可选配置：maxJobs 任务上限、now 时钟、newId ID 生成器
  * @returns 队列操作对象（enqueue/claim/save/finish/fail/cancel/retry/get/list/recoverStale）
  */
@@ -166,11 +204,29 @@ export async function openAuditQueue(
   };
 
   let jobs: AuditJob[] = [];
+  let raw: string | null = null;
   try {
-    const parsed: unknown = JSON.parse(await fileStore().read(file));
-    if (isQueueFile(parsed)) jobs = parsed.jobs;
-  } catch {
-    jobs = [];
+    raw = await fileStore().read(file);
+  } catch (error) {
+    // 只有「文件不存在」是首启空队列；权限/IO 等读错误静默当空队列，
+    // 下一次 persist 就会把原文件覆盖掉——任务无声全丢。读错误直接抛。
+    if (!isNotFound(error)) throw error;
+  }
+  if (raw !== null) {
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+    if (isQueueFile(parsed)) {
+      jobs = parsed.jobs;
+    } else {
+      // 损坏/非法形状：先把原文隔离到 .corrupt-<ts> 留证可人工恢复，再空队列启动。
+      // 隔离写失败就抛错 fail-closed——绝不在没留底的情况下让 persist 覆盖原文件。
+      const quarantine = `${file}.corrupt-${opts.now()}`;
+      await fileStore().writeAtomic(quarantine, raw);
+    }
   }
 
   // 落盘串行化：快照按调用顺序写，旧快照不许后落盘覆盖新快照。

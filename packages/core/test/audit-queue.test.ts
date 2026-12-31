@@ -174,11 +174,32 @@ describe("失败与容量", () => {
     expect(left.map((j) => j.slug).sort()).toEqual(["b", "c"]);
   });
 
-  it("文件损坏时当空队列，不抛错", async () => {
+  it("文件损坏时隔离原文后空队列启动，不静默覆盖", async () => {
     const file = await tempFile();
     await writeFile(file, "not json at all", "utf8");
-    const queue = await openAuditQueue(file);
+    const queue = await openAuditQueue(file, { now: () => 42 });
     expect(await queue.list()).toEqual([]);
+    // 原文留底可恢复；新任务落盘只写正式文件，隔离文件不被动
+    expect(await readFile(`${file}.corrupt-42`, "utf8")).toBe("not json at all");
+    await queue.enqueue({ slug: "p", urls: ["https://a.com"] });
+    expect(await readFile(`${file}.corrupt-42`, "utf8")).toBe("not json at all");
+  });
+
+  it("jobs 条目形状非法时整文件隔离，不静默丢弃坏条目", async () => {
+    const file = await tempFile();
+    const raw = JSON.stringify({ version: 1, jobs: [{ id: "x" }] });
+    await writeFile(file, raw, "utf8");
+    const queue = await openAuditQueue(file, { now: () => 7 });
+    expect(await queue.list()).toEqual([]);
+    expect(await readFile(`${file}.corrupt-7`, "utf8")).toBe(raw);
+  });
+
+  it("文件不存在时空队列首启，不产生隔离文件", async () => {
+    const file = await tempFile();
+    const queue = await openAuditQueue(file, { now: () => 9 });
+    expect(await queue.list()).toEqual([]);
+    const names = await readdir(join(file, ".."));
+    expect(names.filter((n) => n.includes(".corrupt-"))).toEqual([]);
   });
 
   it("落盘不残留临时文件", async () => {

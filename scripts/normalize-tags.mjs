@@ -40,6 +40,9 @@ export function slugifyTag(input) {
     .toLowerCase()
     .replace(/\s+/g, '-')
     .replace(/[^a-z0-9\u4e00-\u9fff-]/g, '')
+    // 折叠连续连字符并去首尾（与 store slugify 同步）
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
   return s || 'tag'
 }
 

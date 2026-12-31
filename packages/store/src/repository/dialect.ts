@@ -118,7 +118,11 @@ export function slugify(input: string): string {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9\u4e00-\u9fff-]/g, "");
+    .replace(/[^a-z0-9\u4e00-\u9fff-]/g, "")
+    // 折叠连续连字符并去首尾：符号被剥后两侧空格各变一个 "-"
+    // （"AI & 编程" 原产出 "ai--编程"），纯连字符 "---" 原不触发空兜底。
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
   return s.length > 0 ? s : "tag";
 }
 

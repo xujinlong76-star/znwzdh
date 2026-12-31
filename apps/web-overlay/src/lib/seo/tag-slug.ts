@@ -20,5 +20,9 @@ export function tagSlug(name: string): string {
     .toLowerCase()
     .replace(/\s+/g, '-')
     .replace(/[^a-z0-9\u4e00-\u9fff-]/g, '')
+    // 折叠连续连字符并去首尾（与 store slugify 同步）：
+    // "AI & 编程" 原产出 "ai--编程"，纯连字符 "---" 原不触发空兜底。
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
   return s.length > 0 ? s : 'tag'
 }

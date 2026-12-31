@@ -27,9 +27,12 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(process.cwd());
+// ROOT 锚定脚本所在仓根（scripts/ 的上一级），不随 cwd 漂移：旧版用 process.cwd()，
+// 在子目录运行时会扫错树甚至对空树报绿。
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = resolve(ROOT, "apps/web-overlay/src");
 const TEST_FILE = resolve(ROOT, "apps/web-overlay/test/a11y-token-contrast.test.ts");
 
@@ -109,9 +112,17 @@ function gitDirtySet() {
  * @returns 豁免数组原文、数组体与豁免路径列表；找不到数组时抛错
  */
 export function parseExemptions(testSrc) {
-  const m = testSrc.match(/const WIP_HOT_EXEMPT: string\[\] = \[([\s\S]*?)\n\];/);
+  // 兼容两种形状：多行数组（条目逐行）与一行空数组 `= [];`
+  // （2026-11-22 豁免清退至 0 后守卫测试即为一行式，旧正则只认多行结尾，
+  // 对现行 main 匹配失败、工具除 --self-test 外全模式抛错不可用）。
+  const m = testSrc.match(/const WIP_HOT_EXEMPT: string\[\] = \[([\s\S]*?)\];/);
   if (!m) throw new Error("未找到 WIP_HOT_EXEMPT 数组");
-  const entries = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
+  // 先剥行注释再取引号串：注释里出现的引号不是豁免条目，不得误捕。
+  const body = m[1]
+    .split("\n")
+    .map((line) => line.replace(/\/\/.*$/, ""))
+    .join("\n");
+  const entries = [...body.matchAll(/"([^"]+)"/g)].map((x) => x[1]);
   return { block: m[0], body: m[1], entries };
 }
 
@@ -164,6 +175,8 @@ if (selfTest) {
     [t1.total === 5, "计数=5，实为 " + t1.total],
     [transform("text-destructive-foreground").total === 0, "不得误伤 destructive-foreground"],
     [parseExemptions('const WIP_HOT_EXEMPT: string[] = [\n  "a/b.tsx", // c\n];').entries[0] === "a/b.tsx", "豁免解析"],
+    [parseExemptions("const WIP_HOT_EXEMPT: string[] = [];").entries.length === 0, "一行空数组解析（零豁免现状）"],
+    [parseExemptions('const WIP_HOT_EXEMPT: string[] = [\n  "a/b.tsx", // 见 "c/d.tsx" 说明\n];').entries.length === 1, "注释引号不误捕"],
   ];
   let bad = 0;
   for (const [ok, name] of checks) {
@@ -186,9 +199,17 @@ const policy = existsSync(POLICY_FILE)
   ? JSON.parse(readFileSync(POLICY_FILE, "utf8"))
   : { entries: [] };
 const now = Date.now();
+const listed = new Set(entries);
+const policyEntries = policy.entries ?? [];
+// 孤儿条目：policy 里有、守卫清单里没有（清单清退后未同步清理的残留）。
+// 它们不豁免任何文件，只警告提示清理，不得计入「已到期」误报。
+const orphanPolicy = policyEntries.filter((e) => e && typeof e.rel === "string" && !listed.has(e.rel));
+if (orphanPolicy.length) {
+  console.log(`[a11y] 警告：a11y-exemptions.json 有 ${orphanPolicy.length} 条孤儿条目不在 WIP_HOT_EXEMPT 清单内（不豁免任何文件，应清理）`);
+}
 const expired = new Set(
-  (policy.entries ?? [])
-    .filter((e) => e.expiresAt && Number.isFinite(Date.parse(e.expiresAt)) && Date.parse(e.expiresAt) < now)
+  policyEntries
+    .filter((e) => e && listed.has(e.rel) && e.expiresAt && Number.isFinite(Date.parse(e.expiresAt)) && Date.parse(e.expiresAt) < now)
     .map((e) => e.rel),
 );
 const exemptSet = new Set(entries.filter((rel) => !expired.has(rel)));

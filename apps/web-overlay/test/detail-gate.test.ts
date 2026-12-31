@@ -7,7 +7,7 @@
  * 成 404。分类判定须与 loadCategoryPage 同口径（含整包 doc 回落：
  * 中枢缺类目但整包达标时放行，如 short-drama 22 站）。
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import {
   decideCategoryGate,
@@ -15,6 +15,7 @@ import {
   decideSiteGate,
   decideTagsGate,
   decideVideoGate,
+  gateDetailRequest,
   planDetailGate,
 } from "../src/lib/detail-gate";
 import { notFoundHtml } from "../src/lib/not-found-html";
@@ -357,5 +358,88 @@ describe("decideSiteGate：旧 UUID 单跳 301 到 slug（2026-12-24 slug 化）
   it("planDetailGate 把 /site/<段> 分诊为 site 判定", () => {
     expect(planDetailGate("/site/" + uuid)).toEqual({ kind: "site", segment: uuid });
     expect(planDetailGate("/site/baidu")).toEqual({ kind: "site", segment: "baidu" });
+  });
+});
+
+/**
+ * M2-3：/scenes/:id 与 /scenes/gen-:id 存在性闸的短 TTL 缓存守卫。
+ * 与 similar-soft404.test.ts 保持同款隔离方式：每用例用唯一场景 id，
+ * 避免模块级缓存在 isolate:false 下跨用例串扰。
+ */
+describe("gateDetailRequest：/scenes/:id TTL 缓存与 fail-open 不缓存", () => {
+  type FetchHandler = (url: string) => Promise<{ status: number; text: () => Promise<string> }>;
+  const jsonRes = (status: number, body: unknown = {}) => ({
+    status,
+    text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
+  });
+
+  let handler: FetchHandler = async () => jsonRes(200, { ok: true });
+  const fetchMock = vi.fn((input: unknown) => handler(String(input)));
+  vi.stubGlobal("fetch", fetchMock);
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const callsFor = (segment: string) =>
+    fetchMock.mock.calls.filter(([u]) => String(u).includes(segment)).length;
+
+  it("确认 200 -> pass 在 60s TTL 内命中缓存，不重复打 hub", async () => {
+    handler = async () => jsonRes(200, { ok: true });
+    await expect(gateDetailRequest("/scenes/cache-pass-m23")).resolves.toBe("pass");
+    // 上游随后变 404，60s 缓存期内仍直接返回已确认的 pass 且不再发请求
+    handler = async () => jsonRes(404, { error: "NOT_FOUND" });
+    await expect(gateDetailRequest("/scenes/cache-pass-m23")).resolves.toBe("pass");
+    expect(callsFor("/api/scenes/cache-pass-m23")).toBe(1);
+  });
+
+  it("确认 404 -> notfound 同样缓存（含 gen- 端点），TTL 过期后重新判定", async () => {
+    const nowSpy = vi.spyOn(Date, "now");
+    try {
+      const t0 = 1_900_000_000_000;
+      nowSpy.mockReturnValue(t0);
+      handler = async () => jsonRes(404, { error: "NOT_FOUND" });
+      await expect(gateDetailRequest("/scenes/gen-cache-404-m23")).resolves.toBe("notfound");
+
+      handler = async () => jsonRes(200, { ok: true });
+      nowSpy.mockReturnValue(t0 + 59_999);
+      await expect(gateDetailRequest("/scenes/gen-cache-404-m23")).resolves.toBe("notfound");
+      expect(callsFor("/api/scenes/g/gen-cache-404-m23")).toBe(1);
+
+      nowSpy.mockReturnValue(t0 + 60_001);
+      await expect(gateDetailRequest("/scenes/gen-cache-404-m23")).resolves.toBe("pass");
+      expect(callsFor("/api/scenes/g/gen-cache-404-m23")).toBe(2);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it("网络异常与 5xx 触发的 fail-open 绝不缓存：恢复后立即回到真判定", async () => {
+    // 5xx fail-open
+    handler = async () => jsonRes(503, { error: "UPSTREAM_DOWN" });
+    await expect(gateDetailRequest("/scenes/failopen-503-m23")).resolves.toBe("pass");
+    handler = async () => jsonRes(404, { error: "NOT_FOUND" });
+    await expect(gateDetailRequest("/scenes/failopen-503-m23")).resolves.toBe("notfound");
+    expect(callsFor("/api/scenes/failopen-503-m23")).toBe(2);
+
+    // 传输失败（hubFetch 重试一次仍失败 -> fail-open）
+    handler = async () => {
+      throw new Error("network timeout");
+    };
+    await expect(gateDetailRequest("/scenes/failopen-net-m23")).resolves.toBe("pass");
+    expect(callsFor("/api/scenes/failopen-net-m23")).toBe(2);
+    handler = async () => jsonRes(404, { error: "NOT_FOUND" });
+    await expect(gateDetailRequest("/scenes/failopen-net-m23")).resolves.toBe("notfound");
+    expect(callsFor("/api/scenes/failopen-net-m23")).toBe(3);
+  });
+
+  it("缓存上限 256：超限淘汰最旧，最新判定仍命中缓存", async () => {
+    handler = async () => jsonRes(200, { ok: true });
+    for (let i = 0; i < 264; i++) {
+      await expect(gateDetailRequest(`/scenes/evict-m23-${i}`)).resolves.toBe("pass");
+    }
+    await expect(gateDetailRequest("/scenes/evict-m23-263")).resolves.toBe("pass");
+    expect(callsFor("/api/scenes/evict-m23-263")).toBe(1);
+    await expect(gateDetailRequest("/scenes/evict-m23-0")).resolves.toBe("pass");
+    expect(callsFor("/api/scenes/evict-m23-0")).toBe(2);
   });
 });

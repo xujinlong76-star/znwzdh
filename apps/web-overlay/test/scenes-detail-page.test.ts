@@ -86,14 +86,18 @@ vi.mock('next/link', async () => {
   }
 })
 
-// 取数层桩：loadSceneDetail / loadScenes 由每个用例决定返回值。
+// 取数层桩：loadSceneDetail / loadScenes 由每个用例决定返回值，并支持自定义异步钩子测并发。
 const sceneState = vi.hoisted(() => ({
   detail: null as unknown,
   summaries: null as unknown,
+  onDetail: null as null | ((id: string) => Promise<unknown>),
+  onSummaries: null as null | ((revalidate?: number) => Promise<unknown>),
 }))
 vi.mock('@/lib/server/scenes', () => ({
-  loadSceneDetail: async (id: string) => sceneState.detail,
-  loadScenes: async () => sceneState.summaries,
+  loadSceneDetail: async (id: string) =>
+    sceneState.onDetail ? sceneState.onDetail(id) : sceneState.detail,
+  loadScenes: async (revalidate?: number) =>
+    sceneState.onSummaries ? sceneState.onSummaries(revalidate) : sceneState.summaries,
 }))
 
 // 其余依赖桩：本测试只关心页面的结构与分支，不关心 SEO 外壳。
@@ -162,6 +166,8 @@ beforeEach(() => {
   notFoundSpy.mockReset()
   sceneState.detail = null
   sceneState.summaries = null
+  sceneState.onDetail = null
+  sceneState.onSummaries = null
 })
 
 describe('(a) 正常路径：渲染标题/步骤/站点卡/计数行', () => {
@@ -260,5 +266,70 @@ describe('(d) SSR 枢纽内链：平替/分类/目录/图谱出口（#844）', (
     const html = renderToStaticMarkup(el)
     expect(html).toContain('这个场景暂时加载不出来')
     for (const [href] of HUB) expect(html).toContain(`href="${href}"`)
+  })
+})
+
+describe('(e) M2-3 并发取数与降级契约', () => {
+  it('loadSceneDetail 与 loadScenes 并发发起（loadScenes 不等待 detail 完成）', async () => {
+    const events: string[] = []
+    let releaseDetail!: () => void
+    const detailGate = new Promise<void>((r) => {
+      releaseDetail = r
+    })
+    sceneState.onDetail = async () => {
+      events.push('detail:start')
+      await detailGate
+      events.push('detail:end')
+      return { status: 'ok', data: { scene: sceneFixture(), degraded: null } }
+    }
+    sceneState.onSummaries = async () => {
+      events.push('summaries:start')
+      return [
+        {
+          id: 'edit-video',
+          title: '做短视频',
+          description: 'desc',
+          intro: 'intro',
+          stepCount: 6,
+          resolvedStepCount: 6,
+          siteCount: 12,
+          stepLabels: ['第一步'],
+          updatedAt: null,
+        },
+      ]
+    }
+
+    const Page = await loadPage()
+    const pending = (Page as unknown as (p: unknown) => Promise<ReactElement>)({ params: params('make-ppt') })
+    // 等待微任务让 Promise.all 两条分支都启动
+    await new Promise((r) => setTimeout(r, 10))
+    expect(events).toEqual(['detail:start', 'summaries:start'])
+    releaseDetail()
+    const el = await pending
+    const html = renderToStaticMarkup(el)
+    expect(html).toContain('做短视频')
+    expect(events).toEqual(['detail:start', 'summaries:start', 'detail:end'])
+  })
+
+  it('probe 非 ok（降级）时即便 summaries 有数据，siblings 仍保持为空', async () => {
+    sceneState.detail = { status: 'failed' }
+    sceneState.summaries = [
+      {
+        id: 'edit-video',
+        title: '不应渲染的同类场景',
+        description: 'desc',
+        intro: 'intro',
+        stepCount: 6,
+        resolvedStepCount: 6,
+        siteCount: 12,
+        stepLabels: ['第一步'],
+        updatedAt: null,
+      },
+    ]
+    const Page = await loadPage()
+    const el = await (Page as unknown as (p: unknown) => Promise<ReactElement>)({ params: params('make-ppt') })
+    const html = renderToStaticMarkup(el)
+    expect(html).toContain('这个场景暂时加载不出来')
+    expect(html).not.toContain('不应渲染的同类场景')
   })
 })

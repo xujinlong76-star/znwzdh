@@ -11,7 +11,7 @@
  */
 import type { Site as NavSite } from "@navhub/core";
 import type { AppContext } from "./context.ts";
-import { retrieveCopilotCandidates, retrievalQueryOf } from "./routes/copilot.ts";
+import { listCategoriesCached, retrieveCopilotCandidates, retrievalQueryOf } from "./routes/copilot.ts";
 import { toolFactsOf, type SiteToolFacts } from "./site-decision.ts";
 import {
   SCENE_PACKS,
@@ -280,17 +280,88 @@ function maxUpdatedAt(groups: SceneStepGroup[]): number | null {
   return max;
 }
 
-// 取分类 id 到标题的映射
+// 取分类 id 到标题的映射（复用 copilot 的 30s 短 TTL + 单飞缓存）
 async function categoryTitleMap(ctx: AppContext): Promise<Map<string, string>> {
-  const categories = await ctx.repo.listCategories();
+  const categories = await listCategoriesCached(ctx);
   return new Map(categories.map((c) => [c.id, c.title]));
 }
 
-/** 详情口径：一个场景包的完整展开（落地页用） */
-export async function resolveSceneDetail(
+/** 场景详情短 TTL 缓存：与摘要缓存同口径 30s，按 ctx 隔离并限容 */
+const SCENE_DETAIL_TTL_MS = 30_000;
+const SCENE_DETAIL_CACHE_MAX = 128;
+/** 跨进程/重启的详情快照前缀：仅持久化非 gen- 场景的成功展开结果 */
+const SCENE_DETAIL_STATE_PREFIX = "scenes.detail.v1:";
+
+type SceneDetailResult = { detail: SceneDetailView; retrievalFailed: boolean };
+interface SceneDetailSnapshot {
+  version: 1;
+  builtAt: number;
+  detail: SceneDetailView;
+  retrievalFailed: false;
+}
+
+interface SceneDetailEntry {
+  at: number;
+  result?: SceneDetailResult;
+  pending?: Promise<SceneDetailResult>;
+  snapshotPending?: Promise<SceneDetailResult | null>;
+  snapshotChecked?: boolean;
+}
+
+const sceneDetailCache = new WeakMap<AppContext, Map<string, SceneDetailEntry>>();
+
+function isSceneDetailSnapshot(value: unknown, scene: ScenePack): value is SceneDetailSnapshot {
+  if (!value || typeof value !== "object") return false;
+  const snap = value as Partial<SceneDetailSnapshot>;
+  if (snap.version !== 1 || snap.retrievalFailed !== false) return false;
+  const d = snap.detail as Partial<SceneDetailView> | undefined;
+  if (!d || typeof d !== "object") return false;
+  if (d.id !== scene.id || typeof d.title !== "string" || typeof d.siteCount !== "number") return false;
+  if (!Array.isArray(d.steps)) return false;
+  return d.steps.every(
+    (st) => !!st && typeof st.label === "string" && Array.isArray(st.sites),
+  );
+}
+
+async function readSceneDetailSnapshot(
   ctx: AppContext,
   scene: ScenePack,
-): Promise<{ detail: SceneDetailView; retrievalFailed: boolean }> {
+): Promise<SceneDetailResult | null> {
+  if (typeof ctx.repo?.getSystemState !== "function") return null;
+  try {
+    const snap = await ctx.repo.getSystemState<unknown>(SCENE_DETAIL_STATE_PREFIX + scene.id);
+    if (!isSceneDetailSnapshot(snap, scene)) return null;
+    return { detail: snap.detail, retrievalFailed: false };
+  } catch {
+    return null;
+  }
+}
+
+function persistSceneDetailSnapshot(
+  ctx: AppContext,
+  sceneId: string,
+  detail: SceneDetailView,
+): void {
+  if (typeof ctx.repo?.setSystemState !== "function") return;
+  const snapshot: SceneDetailSnapshot = {
+    version: 1,
+    builtAt: Date.now(),
+    detail,
+    retrievalFailed: false,
+  };
+  try {
+    void ctx.repo.setSystemState(SCENE_DETAIL_STATE_PREFIX + sceneId, snapshot).catch(() => {
+      /* 写快照是 fire-and-forget 的进程内缓存持久化，失败不影响本次展开结果 */
+    });
+  } catch {
+    /* 写快照失败不影响本次结果 */
+  }
+}
+
+async function resolveSceneDetailUncached(
+  ctx: AppContext,
+  scene: ScenePack,
+): Promise<SceneDetailResult> {
   const [categoryTitle, { groups, retrievalFailed }] = await Promise.all([
     categoryTitleMap(ctx),
     resolveSceneGroups(ctx, scene),
@@ -312,6 +383,78 @@ export async function resolveSceneDetail(
     },
     retrievalFailed,
   };
+}
+
+function refreshSceneDetail(
+  ctx: AppContext,
+  scene: ScenePack,
+  entry: SceneDetailEntry,
+): Promise<SceneDetailResult> {
+  if (entry.pending) return entry.pending;
+  const pending = resolveSceneDetailUncached(ctx, scene)
+    .then((result) => {
+      // 失败降级结果（retrievalFailed: true）绝不写入新鲜缓存或 DB 快照：
+      // 若有旧成功结果则保留旧结果，若无旧结果则留空以便下一次请求立即可自愈。
+      if (!result.retrievalFailed) {
+        entry.result = result;
+        entry.at = Date.now();
+        if (!scene.id.startsWith("gen-")) {
+          persistSceneDetailSnapshot(ctx, scene.id, result.detail);
+        }
+      }
+      return result;
+    })
+    .finally(() => {
+      if (entry.pending === pending) entry.pending = undefined;
+    });
+  entry.pending = pending;
+  return pending;
+}
+
+/** 详情口径：一个场景包的完整展开（落地页用；30s TTL + 单飞 + SWR + 冷启动快照） */
+export async function resolveSceneDetail(
+  ctx: AppContext,
+  scene: ScenePack,
+  opts: { forceRefresh?: boolean } = {},
+): Promise<{ detail: SceneDetailView; retrievalFailed: boolean }> {
+  let map = sceneDetailCache.get(ctx);
+  if (!map) {
+    map = new Map<string, SceneDetailEntry>();
+    sceneDetailCache.set(ctx, map);
+  }
+  let entry = map.get(scene.id);
+  if (!entry) {
+    if (map.size >= SCENE_DETAIL_CACHE_MAX) {
+      const oldest = map.keys().next().value;
+      if (oldest !== undefined) map.delete(oldest);
+    }
+    entry = { at: 0 };
+    map.set(scene.id, entry);
+  }
+  if (opts.forceRefresh) return refreshSceneDetail(ctx, scene, entry);
+  if (entry.result && Date.now() - entry.at < SCENE_DETAIL_TTL_MS) return entry.result;
+  if (!entry.result && !entry.pending && !entry.snapshotChecked && !scene.id.startsWith("gen-")) {
+    if (!entry.snapshotPending) {
+      const target = entry;
+      const sp = readSceneDetailSnapshot(ctx, scene).finally(() => {
+        if (target.snapshotPending === sp) target.snapshotPending = undefined;
+        target.snapshotChecked = true;
+      });
+      target.snapshotPending = sp;
+    }
+    const snapshot = await entry.snapshotPending;
+    if (snapshot && !entry.result) {
+      entry.result = snapshot;
+      entry.at = 0;
+    }
+  }
+  if (entry.result) {
+    void refreshSceneDetail(ctx, scene, entry).catch(() => {
+      /* 过期后后台刷新不阻塞：失败保留旧成功结果，下一次请求再试 */
+    });
+    return entry.result;
+  }
+  return refreshSceneDetail(ctx, scene, entry);
 }
 
 /** 列表口径：全部场景包的摘要（索引页与首页场景区用），与详情同一展开逻辑 */

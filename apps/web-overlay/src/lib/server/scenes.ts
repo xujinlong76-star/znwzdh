@@ -1,5 +1,11 @@
+import { cache } from 'react'
 import { hubGet, hubGetProbe, type HubProbe } from './hub'
 import type { SiteToolFacts } from '../site-decision'
+
+// React cache() 在服务端单次渲染内对相同入参去重（让 generateMetadata 与页面体共享 1 次中枢取数）；
+// 非 RSC 环境若无 cache 实现则透明退化为原函数。
+const requestCache = <T extends (...args: never[]) => unknown>(fn: T): T =>
+  typeof cache === 'function' ? cache(fn) : fn
 
 /**
  * 场景包的服务端取数（GET /api/scenes、GET /api/scenes/:id）。
@@ -131,13 +137,17 @@ export function normalizeSceneDetail(raw: unknown): HubSceneDetail | null {
   }
 }
 
-/** 场景列表：失败返回 null，调用方降级（不生成假清单） */
-export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | null> {
+const loadScenesCached = requestCache(async (revalidate: number): Promise<HubSceneSummary[] | null> => {
   // 20s：24 个场景首次展开实测 6–12s（本机 SQLite 冷缓存），默认 10s 会先降级成
   // 「暂时加载不出来」。有界失败仍由 hubGet 收敛为 null，不会挂死页面。
   const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate, 20_000)
   if (!body || !Array.isArray(body.scenes)) return null
   return body.scenes.map(normalizeSceneSummary).filter((s): s is HubSceneSummary => s !== null)
+})
+
+/** 场景列表：失败返回 null，调用方降级（不生成假清单）；同次渲染内由 React cache() 请求级去重 */
+export function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | null> {
+  return loadScenesCached(revalidate)
 }
 
 /**
@@ -169,21 +179,28 @@ export function normalizeSceneSummary(raw: unknown): HubSceneSummary | null {
   }
 }
 
+const loadSceneDetailCached = requestCache(
+  async (id: string, revalidate: number): Promise<HubProbe<HubSceneDetailPayload>> => {
+    // AI 生成清单（gen- 前缀）走独立取数：按落库的步骤重建，站点仍为实时召回。
+    // 不与编辑场景共用 /api/scenes/:id，避免把用户生成内容混进 24 个精选包里。
+    const source = id.startsWith('gen-')
+      ? `/api/scenes/g/${encodeURIComponent(id)}`
+      : `/api/scenes/${encodeURIComponent(id)}`
+    // 详情同样要有界：中枢 tcp 连上但不回包时，默认 0（不设超时）会把 SSR 挂死。
+    const probe = await hubGetProbe<SceneDetailRawPayload>(source, revalidate, 15_000)
+    if (probe.status !== 'ok') return probe
+    if (!probe.data || !probe.data.scene) return { status: 'failed' }
+    const scene = normalizeSceneDetail(probe.data.scene)
+    if (!scene) return { status: 'failed' }
+    return { status: 'ok', data: { scene, degraded: probe.data.degraded ?? null } }
+  },
+)
+
 /**
  * 场景详情：用 probe 区分三种状态——ok（真数据）、miss（中枢明确 404，
  * 页面跟着 404）、failed（中枢不可达，页面降级渲染而不是误杀真页面）。
+ * 同次渲染内由 React cache() 请求级去重（generateMetadata 与页面体共享 1 次请求）。
  */
-export async function loadSceneDetail(id: string, revalidate = 60): Promise<HubProbe<HubSceneDetailPayload>> {
-  // AI 生成清单（gen- 前缀）走独立取数：按落库的步骤重建，站点仍为实时召回。
-  // 不与编辑场景共用 /api/scenes/:id，避免把用户生成内容混进 24 个精选包里。
-  const source = id.startsWith('gen-')
-    ? `/api/scenes/g/${encodeURIComponent(id)}`
-    : `/api/scenes/${encodeURIComponent(id)}`
-  // 详情同样要有界：中枢 tcp 连上但不回包时，默认 0（不设超时）会把 SSR 挂死。
-  const probe = await hubGetProbe<SceneDetailRawPayload>(source, revalidate, 15_000)
-  if (probe.status !== 'ok') return probe
-  if (!probe.data || !probe.data.scene) return { status: 'failed' }
-  const scene = normalizeSceneDetail(probe.data.scene)
-  if (!scene) return { status: 'failed' }
-  return { status: 'ok', data: { scene, degraded: probe.data.degraded ?? null } }
+export function loadSceneDetail(id: string, revalidate = 60): Promise<HubProbe<HubSceneDetailPayload>> {
+  return loadSceneDetailCached(id, revalidate)
 }

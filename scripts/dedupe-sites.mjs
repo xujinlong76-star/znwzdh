@@ -14,27 +14,29 @@
  *  - 在 site_id_aliases 表与 app_settings['site_id_redirects'] 写入 old_site_id → canonical_site_id 映射，避免老收藏 /site/{id} 变 404；
  *  - 事务内删除副记录（同步触发 sites_fts / sites_substr / data_version 清理），保证检索无幽灵残影。
  *
- * 用法：
- *   node scripts/dedupe-sites.mjs --dry-run              # 预览报告（默认）
- *   node scripts/dedupe-sites.mjs --dry-run --json       # 另导出 JSON 报告到 stdout
- *   node scripts/dedupe-sites.mjs --dry-run --out report.json
- *   node scripts/dedupe-sites.mjs --apply                # 自动备份后在单事务内执行安全合并
+ * 用法：node scripts/dedupe-sites.mjs [--dry-run] [--json] [--out report.json]（默认预览）
+ *       node scripts/dedupe-sites.mjs --apply  # 自动备份后在单事务内执行安全合并
  */
 
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import { parseDedupeSitesArgs } from './dedupe-sites-args.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootDir = resolve(__dirname, '..')
 const dbPath = process.env.NAVHUB_SQLITE_PATH || resolve(rootDir, 'data/navhub.db')
 
-const args = new Set(process.argv.slice(2))
-const isApply = args.has('--apply')
-const isJsonStdout = args.has('--json')
-const outIdx = process.argv.indexOf('--out')
-const outPath = outIdx !== -1 ? process.argv[outIdx + 1] : null
+// 参数门 fail-closed：解析错误在开库前退出；被 import 时不解析宿主 argv（默认 dry-run）。
+const isMainModule = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+let parsedArgs = { apply: false, json: false, outPath: null, help: false }
+if (isMainModule) {
+  try { parsedArgs = parseDedupeSitesArgs(process.argv.slice(2)) }
+  catch (err) { console.error(`[dedupe-sites] ${err.message}`); process.exit(2) }
+  if (parsedArgs.help) { console.log('用法: node scripts/dedupe-sites.mjs [--dry-run] [--json] [--out <路径>] | --apply'); process.exit(0) }
+}
+const { apply: isApply, json: isJsonStdout, outPath } = parsedArgs
 
 /* ------------------------------------------------------------------ *
  * 1. URL 规范化（规则 1 & 规则 3）
@@ -1016,6 +1018,4 @@ function printHumanReport(report) {
   })
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  run()
-}
+if (isMainModule) run()

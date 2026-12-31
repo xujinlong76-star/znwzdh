@@ -162,3 +162,44 @@ export const TOOL_DEFS: ToolDefinition[] = MCP_TOOL_DEFS;
 export function toolByName(name: string): ToolDefinition | undefined {
   return TOOL_DEFS.find((t) => t.name === name);
 }
+
+/**
+ * 个人令牌（ownerIdentity 非空）可用的 MCP 工具白名单，默认拒绝。
+ *
+ * 与 REST 侧同一条规则（packages/core/src/authz.ts）：个人令牌的 write
+ * 只在用户域有效，不得借 write 等级触达实例域（站点/插件/任务治理）；
+ * read 只覆盖公开目录读面与自己的用户域数据，实例运维读面
+ * （list_jobs / export_sites / get_stats / 插件清单）一律拒绝。
+ * 此前 MCP 分发只按 scope 过滤，个人 write 令牌可达 delete_site /
+ * install_plugin 等实例写工具——REST 的边界没有复制到 MCP。
+ *
+ * 白名单而非黑名单：新增工具未登记即对个人令牌不可见、不可调，
+ * 不会因漏登记而越权。sync_crdt_operations 是唯一放行的写工具，
+ * 其 handler 内有 requireOwnerIdentity 且落库键只认令牌归属人。
+ * star_plugin 不放行：它写共享 starCount 且 actor 按令牌名记账，
+ * 不是用户域数据。
+ */
+export const PERSONAL_TOKEN_ALLOWED_TOOLS: readonly string[] = [
+  // 用户域（handler 内 requireOwnerIdentity，数据只认令牌归属人）
+  "list_favorites", "search_favorites", "list_favorite_folders",
+  "list_search_history", "get_profile_summary", "sync_crdt_operations",
+  // 公开目录读面（无副作用、不含实例运维数据）
+  "search_sites", "get_site", "list_categories", "list_tags", "list_facets",
+  "get_trending", "get_hotlist", "get_today_brief",
+  "list_collections", "get_collection", "get_alternatives", "compare_sites",
+  "evaluate_developer_intent", "find_tech_path", "compare_technologies",
+  "analyze_stack_compatibility", "cluster_sites", "get_architecture_recipe",
+  "resolve_wayback",
+];
+
+/**
+ * 个人令牌是否可用该工具。实例级令牌（ownerIdentity 为空）不受此闸限制，
+ * 仍只受 scope 约束。
+ * @param toolName 工具名
+ * @param ownerIdentity 令牌归属用户，个人令牌非空
+ * @returns 允许返回 true
+ */
+export function personalTokenMayUseTool(toolName: string, ownerIdentity?: string | null): boolean {
+  if (!ownerIdentity) return true;
+  return PERSONAL_TOKEN_ALLOWED_TOOLS.includes(toolName);
+}

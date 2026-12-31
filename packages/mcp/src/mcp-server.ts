@@ -12,7 +12,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { zodSchemaToJsonSchema } from "@navhub/core";
 import type { McpHostContext } from "./host-context.ts";
-import { TOOL_DEFS, type ToolContext } from "./tools.ts";
+import { TOOL_DEFS, personalTokenMayUseTool, type ToolContext } from "./tools.ts";
 import { createHandlers } from "./handlers.ts";
 
 /**
@@ -30,7 +30,7 @@ export function createMcpServer(ctx: McpHostContext, toolCtx: ToolContext): Serv
   );
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: TOOL_DEFS.filter((t) => toolCtx.has(t.scope)).map((t) => ({
+    tools: TOOL_DEFS.filter((t) => toolCtx.has(t.scope) && personalTokenMayUseTool(t.name, toolCtx.ownerIdentity)).map((t) => ({
       name: t.name,
       description: t.description + (t.mutating ? "（写操作，会修改数据）" : ""),
       inputSchema: zodSchemaToJsonSchema(t.inputSchema),
@@ -41,6 +41,9 @@ export function createMcpServer(ctx: McpHostContext, toolCtx: ToolContext): Serv
     const def = TOOL_DEFS.find((t) => t.name === req.params.name);
     if (!def) {
       return { content: [{ type: "text", text: "未知工具：" + req.params.name }], isError: true };
+    }
+    if (!personalTokenMayUseTool(def.name, toolCtx.ownerIdentity)) {
+      return { content: [{ type: "text", text: "个人令牌无权调用实例域工具：" + def.name + "（权限边界与 REST 一致，个人令牌仅限用户域与公开目录读面）" }], isError: true };
     }
     const handler = handlers[def.name];
     if (!handler) {

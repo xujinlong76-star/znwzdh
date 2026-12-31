@@ -1,6 +1,7 @@
 /**
  * 只读令牌的工具可见性契约（Batch 3 第 4 项）：
- *  - read token 的 tools/list 只返回 29 个只读工具，写/admin 全部不可见；
+ *  - 个人 read token 的 tools/list 只返回 24 个工具（公开目录读面+用户域），
+ *    写/admin 与实例运维读面（list_jobs/export_sites/get_stats/插件清单）全部不可见；
  *  - 经 CallTool 调被隐藏的写工具被拒（不是静默成功）；
  *  - list_facets 经 CallTool 可达（此前只差登记）；
  *  - search_favorites 经 CallTool 可达，用户域守卫在协议层同样生效。
@@ -72,12 +73,12 @@ afterAll(async () => {
 
 describe("read token 的 tools/list", () => {
   // 2026-12-11 #49 玩具工具整删：5 个只读玩具工具（harmony/federated/speculation/synthesize/p2p）删除，34→29。
-  it("只返回 29 个只读工具，写/admin 全部不可见", async () => {
+  it("个人 read token 只返回 24 个工具，写/admin 与实例运维读面全部不可见", async () => {
     const client = await connectClient(readOnlyUserToken());
     try {
       const { tools } = await client.listTools();
       const names = tools.map((t) => t.name).sort();
-      expect(names).toHaveLength(29);
+      expect(names).toHaveLength(24);
       expect(names).toContain("search_favorites");
       expect(names).toContain("list_favorite_folders");
       expect(names).toContain("list_facets");
@@ -86,6 +87,7 @@ describe("read token 的 tools/list", () => {
         "create_site", "update_site", "set_status", "batch_import", "health_check",
         "delete_site", "refresh_site", "run_job", "heal_broken_site",
         "sync_crdt_operations", "install_plugin", "star_plugin", "update_plugin",
+        "list_jobs", "export_sites", "get_stats", "list_plugins", "search_plugins",
       ]) {
         expect(names).not.toContain(hidden);
       }
@@ -148,6 +150,56 @@ describe("read token 的 tools/list", () => {
       const res: any = await instance.callTool({ name: "search_favorites", arguments: { query: "契约备注" } });
       expect(res.isError).toBe(true);
       expect(textOf(res)).toContain("个人令牌");
+    } finally {
+      await instance.close();
+    }
+  });
+});
+
+describe("个人 write token 的实例域边界（与 REST authz 同一条规则）", () => {
+  function personalWriteToken(): ToolContext {
+    const scopes: McpScope[] = ["read", "write"];
+    return { actor: "mcp:alice-write", scopes, ownerIdentity: ALICE, has: (s) => s !== "admin" };
+  }
+
+  it("tools/list 不含实例写工具，含用户域写工具 sync_crdt_operations", async () => {
+    const client = await connectClient(personalWriteToken());
+    try {
+      const { tools } = await client.listTools();
+      const names = tools.map((t) => t.name);
+      expect(names).toContain("sync_crdt_operations");
+      expect(names).toContain("search_favorites");
+      for (const hidden of [
+        "create_site", "update_site", "set_status", "batch_import", "health_check",
+        "delete_site", "refresh_site", "heal_broken_site",
+        "install_plugin", "star_plugin", "update_plugin", "run_job",
+        "list_jobs", "export_sites", "get_stats",
+      ]) {
+        expect(names).not.toContain(hidden);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("CallTool 直调实例写/运维读工具被拒，实例级令牌不受影响", async () => {
+    const client = await connectClient(personalWriteToken());
+    try {
+      for (const name of ["delete_site", "install_plugin", "list_jobs", "export_sites"]) {
+        const res: any = await client.callTool({ name, arguments: {} });
+        expect(res.isError).toBe(true);
+        expect(textOf(res)).toContain("个人令牌");
+      }
+    } finally {
+      await client.close();
+    }
+
+    const instance = await connectClient(instanceToken());
+    try {
+      const { tools } = await instance.listTools();
+      const names = tools.map((t) => t.name);
+      expect(names).toContain("delete_site");
+      expect(names).toContain("list_jobs");
     } finally {
       await instance.close();
     }

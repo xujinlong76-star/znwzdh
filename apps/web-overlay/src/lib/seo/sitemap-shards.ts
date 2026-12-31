@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { categoryUrlKey } from './category-url'
 import { siteEntries, type CategoryRef, type SiteRef } from './sitemap-entries'
+import { siteDetailKey } from './site-url'
 
 /**
  * 主 sitemap 分片纯函数（2026-12-24 PR-A，照视频 sitemap 2026-12-23 先例）。
@@ -61,11 +62,17 @@ export function groupSiteEntries(
   }
 
   const seenIds = new Set<string>()
+  const seenKeys = new Set<string>()
   const grouped = new Map<string, SiteRef[]>()
   for (const site of sites ?? []) {
     const id = typeof site?.id === 'string' ? site.id.trim() : ''
     if (!id || site?.enabled === false || seenIds.has(id)) continue
+    // 全局按 URL key 去重必须在分组前：异 id 同 slug 若分落不同分类根，
+    // 各片 siteEntries 各见一条，跨片仍产出重复 <loc>。
+    const key = siteDetailKey(site)
+    if (seenKeys.has(key)) continue
     seenIds.add(id)
+    seenKeys.add(key)
     const name = rootNameOf(site)
     const bucket = grouped.get(name)
     if (bucket) bucket.push(site)

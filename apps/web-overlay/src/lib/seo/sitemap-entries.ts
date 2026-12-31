@@ -154,15 +154,22 @@ export function staticEntries(
  */
 export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sitemap {
   const seen = new Set<string>()
+  const seenKeys = new Set<string>()
   const out: MetadataRoute.Sitemap = []
   for (const s of sites ?? []) {
     const id = typeof s?.id === 'string' ? s.id.trim() : ''
     if (!id || s?.enabled === false || seen.has(id)) continue
+    // URL key 也要去重：存量重复 slug（异 id 同 slug，唯一索引未建成时
+    // 代码承认其长期存在）只按 id 去重会产出两条相同 <loc>，与分类族
+    // 「同一 slug 挂不同 id 只出一条」同口径。保留首条（确定性排序在上游）。
+    const key = siteDetailKey(s)
+    if (seenKeys.has(key)) continue
     seen.add(id)
+    seenKeys.add(key)
     // updatedAt 缺失/为 0（种子行 live 实测 1129 条）回退真实 createdAt，皆无才省略
     const lastModified = toDate(s.updatedAt) ?? toDate(s.createdAt)
     out.push({
-      url: `${normOrigin(origin)}/site/${encodeURIComponent(siteDetailKey(s))}`,
+      url: `${normOrigin(origin)}/site/${encodeURIComponent(key)}`,
       ...(lastModified ? { lastModified } : {}),
     })
   }

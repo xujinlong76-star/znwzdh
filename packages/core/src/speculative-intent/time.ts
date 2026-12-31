@@ -125,17 +125,18 @@ export function tryParseTimestamp(input: string): SpeculativeIntentResult | null
  */
 export function tryParseCron(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
-  // 显式前缀或严格 5/6 段才判 cron，避免普通短串误触发
+  // 显式前缀或严格 5 段才判 cron，避免普通短串误触发；6 段首段为秒，
+  // 按 5 段解构会整体错位一格，宁可不解释也不说错
   const explicit = trimmed.startsWith('cron:');
   const body = explicit ? trimmed.slice(5).trim() : trimmed;
   const parts = body.split(/\s+/);
-  if (parts.length !== 5 && parts.length !== 6) return null;
+  if (parts.length !== 5) return null;
 
   // 基础 Cron 字符集校验（支持 @daily/MON 等前置校验：含字母时要求显式前缀）
   if (/[A-Za-z@]/.test(body) && !explicit) return null;
   const validChars = /^[0-9\*\/\,\-]+$/;
   if (!parts.every(p => validChars.test(p))) return null;
-  // 范围粗检：分0-59 时0-23 日1-31 月1-12 周0-7
+  // 范围粗检：分0-59 时0-23 日1-31 月1-12 周0-7；步长须>=1，区间须正序
   const ranges: Array<[number, number]> = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
   for (let i = 0; i < 5; i++) {
     const seg = parts[i] ?? "*";
@@ -143,6 +144,12 @@ export function tryParseCron(input: string): SpeculativeIntentResult | null {
     const nums = seg.match(/\d+/g)?.map(Number) ?? [];
     const [lo, hi] = ranges[i]!;
     if (nums.some((n) => n < lo || n > hi)) return null;
+    for (const m of seg.matchAll(/\/(\d+)/g)) {
+      if (Number(m[1]) < 1) return null;
+    }
+    for (const m of seg.matchAll(/(\d+)-(\d+)/g)) {
+      if (Number(m[1]) > Number(m[2])) return null;
+    }
   }
 
   const [min, hour, dom, mon, dow] = parts;

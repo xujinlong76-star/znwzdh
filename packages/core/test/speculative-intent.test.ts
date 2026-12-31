@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { tryParseSemver } from "../src/speculative-intent/semver.ts";
+import { tryParseCron } from "../src/speculative-intent/time.ts";
 import {
   tryDetectIp,
   tryParseCidr,
@@ -197,5 +198,29 @@ describe("tryParseJwt", () => {
     expect(tryParseJwt("eyJx.y")).toBeNull();
     expect(tryParseJwt("eyJ.invalid!base64.x")).toBeNull();
     expect(tryParseJwt("")).toBeNull();
+  });
+});
+
+describe("tryParseCron 校验收口", () => {
+  it("合法表达式仍解释", () => {
+    expect(tryParseCron("0 12 * * *")?.subtitle).toBe("每天 12:00 执行一次");
+    expect(tryParseCron("*/15 * * * *")?.subtitle).toBe("每隔 15 分钟执行一次");
+    expect(tryParseCron("30 9 * * 1-5")?.type).toBe("cron");
+  });
+
+  it("越界字段不再被当合法任务解释", () => {
+    expect(tryParseCron("99 99 99 99 99")).toBeNull();
+    expect(tryParseCron("0 25 * * *")).toBeNull();
+    expect(tryParseCron("*/99 * * * *")).toBeNull();
+    expect(tryParseCron("0 0 0 * *")).toBeNull();
+  });
+
+  it("步长 0 与逆序区间非法", () => {
+    expect(tryParseCron("*/0 * * * *")).toBeNull();
+    expect(tryParseCron("0 0 * * 5-1")).toBeNull();
+  });
+
+  it("6 段不再错位解释", () => {
+    expect(tryParseCron("0 0 12 * * *")).toBeNull();
   });
 });

@@ -7,6 +7,8 @@ import { canonicalUserId } from '@/lib/me-identity'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 import { forwardCorrelationHeaders, pickResponseHeaders, sanitizeForwardedFor } from '@/lib/hub-proxy'
 import { guardedFetch, hubGuardOptions } from '@/lib/ssrf-guard'
+import { RateLimiter } from '@/lib/csp-report'
+import { GITHUB_SUBMISSION_RATE, validateSubmissionFields } from '@/lib/submission-guard'
 import {
     SubmissionData,
     SubmissionIssue,
@@ -65,6 +67,18 @@ function claimedAnonIdentity(request: NextRequest): string | null {
 function hasGithubChannel(): boolean {
     return Boolean(GITHUB_OWNER && GITHUB_REPO && GITHUB_PAT)
 }
+
+/**
+ * GitHub 通道限流：中枢通道有 5 次/小时限流，GitHub 通道此前裸奔——
+ * 未登录脚本可无限建 Issue 洪泛仓库、触发 PAT 风控。单 IP 5/小时与
+ * 中枢对齐，全局 60/小时兜底 XFF 伪造。只加在 GitHub 分支，避免与
+ * 中枢身份+IP 分桶双重限流误伤共享出口 IP。
+ */
+const githubSubmissionLimiter = new RateLimiter(
+    GITHUB_SUBMISSION_RATE.perIpPerHour,
+    GITHUB_SUBMISSION_RATE.globalPerHour,
+    GITHUB_SUBMISSION_RATE.windowMs,
+)
 
 /** 中枢回退：落库为待审核站点（透传清洗后的 X-Forwarded-For 避免全站访客共用同一限流桶） */
 async function submitToHub(data: SubmissionData, request: NextRequest): Promise<NextResponse> {
@@ -188,6 +202,17 @@ export async function POST(request: NextRequest) {
             )
         }
 
+        // 类型与长度校验（两通道共用，按中枢 zod 口径）：非字符串/超长
+        // 此前在 GitHub 通道原样插值进 Issue，超长 title 还会被 GitHub
+        // 422 误报 500。
+        const fieldError = validateSubmissionFields(data)
+        if (fieldError) {
+            return NextResponse.json(
+                { success: false, message: fieldError },
+                { status: 400 }
+            )
+        }
+
         // 验证 URL 格式（仅允许 http/https 协议，阻断 javascript:/data: 等伪协议）
         try {
             const parsedUrl = new URL(data.url)
@@ -207,6 +232,16 @@ export async function POST(request: NextRequest) {
         // NavHub 部署（无 GitHub 配置）走中枢落库
         if (!hasGithubChannel()) {
             return await submitToHub(data, request)
+        }
+
+        // GitHub 通道限流（分桶 key 用清洗后的 XFF 首段，无则 unknown，
+        // 全局帽保证最坏情况有界）
+        const clientKey = sanitizeForwardedFor(request.headers.get('x-forwarded-for'))?.split(',')[0]?.trim() || 'unknown'
+        if (!githubSubmissionLimiter.allow(clientKey)) {
+            return NextResponse.json(
+                { success: false, message: '投稿过于频繁，请稍后再试' },
+                { status: 429, headers: { 'retry-after': '3600', 'cache-control': 'no-store' } }
+            )
         }
 
         // 创建 GitHub Issue

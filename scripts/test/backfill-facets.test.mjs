@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { parseBackfillFacetsArgs } from "../backfill-facets.mjs";
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
@@ -53,6 +54,34 @@ describe("backfill-facets 与 core 口径一致", () => {
       expect(allowed.has(entry.pricing), key).toBe(true);
       expect(entry.pricing, key).not.toBe("unknown");
       expect(entry.evidence?.trim().length, key).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("backfill-facets 参数解析 fail-closed（--apply 写库目标不靠猜）", () => {
+  it("未传 --db 才用默认库，--db 两种写法都解析到指定路径", () => {
+    expect(parseBackfillFacetsArgs([])).toEqual({ apply: false, dbPath: "data/navhub.db" });
+    expect(parseBackfillFacetsArgs(["--apply", "--db", "/tmp/copy.db"])).toEqual({
+      apply: true,
+      dbPath: "/tmp/copy.db",
+    });
+    expect(parseBackfillFacetsArgs(["--db=/tmp/copy.db", "--apply"])).toEqual({
+      apply: true,
+      dbPath: "/tmp/copy.db",
+    });
+  });
+
+  it("--db 缺值/空值/值是旗标/重复/未知参数一律抛错，不回落默认库", () => {
+    for (const bad of [
+      ["--apply", "--db"],
+      ["--db", "--apply"],
+      ["--db="],
+      ["--db", "  "],
+      ["--db", "a.db", "--db", "b.db"],
+      ["--apply", "--bogus"],
+      ["positional.db"],
+    ]) {
+      expect(() => parseBackfillFacetsArgs(bad), bad.join(" ")).toThrow();
     }
   });
 });

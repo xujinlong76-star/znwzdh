@@ -12,8 +12,8 @@ import { canonicalUserId } from '@/lib/me-identity'
  * 缓存口径（2026-12-24 分面爬取防御小步 4② 订正）：中枢 /api/search 的
  * 20s 只是 HTTP 响应头（private, max-age=20），不是服务端响应缓存——
  * SSR 的 fetch 不吃浏览器私有缓存，此前每次 SSR 都真打中枢真算。现按
- * 身份分档：无身份匿名主检索挂 60s Data Cache（归一化后的同组合重复
- * 请求零中枢成本），带身份保持 revalidate=0 防跨用户串缓存。明示
+ * 身份分档：匿名主检索与首屏巡检补查按各自完整 URL 缓存 60s，
+ * 带身份保持 revalidate=0 防跨用户串缓存。明示
  * 副作用：匿名同词 60s 内重复搜不重复记 search 事件，热词微
  * undercount。失败返回 null，由页面把「检索服务没响应」与「零结果」
  * 分开渲染——把两者写成一个，用户会以为站点被删了。
@@ -66,7 +66,7 @@ export async function loadSearchPage(
   // 只在第 1 页取——插件检索无分页，翻页再插一段插件分区会让分页语义错乱；
   // 无 q（纯标签/分类浏览）不取；取数失败（hubGet 返回 null）只隐藏分区。
   // 超时 5s（hubGet 默认 10s 太长，插件慢查询不得拖住整页首屏）；
-  // 插件路 revalidate=0 不挂 Data Cache（小步 4② 只给主检索上缓存）。
+  // 插件路 revalidate=0 不挂 Data Cache。
   // A8：SSR 检索此前不带身份，中枢 recordSearch 因 identity 为空从不落库，
   // 登录用户的 /me/history 搜索记录恒为 0。主查询转发会话身份（签名头与
   // BFF 代理同口径）；身份读失败按匿名检索降级，不阻断结果页。
@@ -88,10 +88,12 @@ export async function loadSearchPage(
   } catch {
     identityHeaders = undefined
   }
+  // 主搜与 broken 补查消耗同一路由配额；只缓存匿名请求，补查仍不转发身份。
+  const searchRevalidate = identityHeaders ? 0 : 60
   const [result, plugins] = await Promise.all([
     hubGet<HubSearchResult>(
       searchApiPath(q, page, tag, { category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect }),
-      identityHeaders ? 0 : 60,
+      searchRevalidate,
       10_000,
       identityHeaders,
     ),
@@ -110,6 +112,7 @@ export async function loadSearchPage(
   if (!failed && page === 1 && q) {
     const broken = await hubGet<HubSearchResult>(
       searchApiPath(q, page, tag, { status: 'broken', category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect, record: false }),
+      searchRevalidate,
     )
     const shownTitles = new Set(
       result.hits.map((hit) => hit.site?.title.trim().toLowerCase()).filter((title): title is string => !!title),

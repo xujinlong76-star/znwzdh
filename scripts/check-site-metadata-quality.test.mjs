@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { scanDatabaseQuality } from "./check-site-metadata-quality.mjs";
+import { parseMetadataQualityArgs, scanDatabaseQuality } from "./check-site-metadata-quality.mjs";
 
 /**
  * --fix 未修复项 fail-closed 守卫：
@@ -87,5 +87,52 @@ describe("check-site-metadata-quality --fix unresolved", () => {
     );
     expect(res.stdout).toContain("unresolved=0");
     expect(res.status).toBe(0);
+  });
+});
+
+/**
+ * 参数 fail-closed 守卫：--db 缺值/等号形式/未知参数不得静默回落默认库，
+ * 否则 --fix 会写错库还 exit 0（13:28 登记候选，本轮搭车补齐）。
+ */
+describe("check-site-metadata-quality 参数解析", () => {
+  it("--db 缺值/空值/旗标值抛错，不回落默认库", () => {
+    expect(() => parseMetadataQualityArgs(["--fix", "--db"])).toThrow("--db 缺少路径值");
+    expect(() => parseMetadataQualityArgs(["--db="])).toThrow("--db 缺少路径值");
+    expect(() => parseMetadataQualityArgs(["--db", "--fix"])).toThrow("--db 缺少路径值");
+  });
+
+  it("--db=<path> 等号形式被真正采用", () => {
+    const opts = parseMetadataQualityArgs(["--db=/tmp/x.db"]);
+    expect(opts.dbPath).toBe("/tmp/x.db");
+    expect(opts.fix).toBe(false);
+  });
+
+  it("未知/拼错/重复参数抛错，--help 只标记不扫库", () => {
+    expect(() => parseMetadataQualityArgs(["--fxi"])).toThrow("未知参数");
+    expect(() => parseMetadataQualityArgs(["--fix", "--fix"])).toThrow("重复参数");
+    expect(() => parseMetadataQualityArgs(["--db", "a.db", "--db", "b.db"])).toThrow("重复参数");
+    expect(parseMetadataQualityArgs(["--help"]).help).toBe(true);
+  });
+
+  it("CLI --fix --db 缺值退出 2 且不写默认库", () => {
+    const dbPath = makeDb([PARTIAL_LEAK]);
+    const res = spawnSync(
+      process.execPath,
+      ["scripts/check-site-metadata-quality.mjs", "--fix", "--db"],
+      { cwd: process.cwd(), encoding: "utf8" },
+    );
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain("--db 缺少路径值");
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    const row = db.prepare("SELECT description FROM sites WHERE id='s2'").get();
+    db.close();
+    expect(row.description).toBe(PARTIAL_LEAK.description);
+  });
+
+  it("库文件不存在 fail-closed，不新建空库", () => {
+    const dir = mkdtempSync(join(tmpdir(), "site-meta-quality-"));
+    dirs.push(dir);
+    const missing = join(dir, "missing.db");
+    expect(() => scanDatabaseQuality(missing, { fix: true })).toThrow("数据库文件不存在");
   });
 });

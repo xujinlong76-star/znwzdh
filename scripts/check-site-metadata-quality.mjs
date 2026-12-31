@@ -13,6 +13,7 @@
  *   node scripts/check-site-metadata-quality.mjs --fix        # 自动清洗高置信度脏文案（实体串台 + 重复句尾）
  *   node scripts/check-site-metadata-quality.mjs --db <path>  # 指定 sqlite 路径
  */
+import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -145,6 +146,11 @@ export function auditSiteDescription(site) {
  * @returns 发现列表与同域分组
  */
 export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
+  // 库文件不存在必须 fail-closed：--fix 打开不存在的路径会新建空库再报无表，
+  // 留下空文件且掩盖路径写错；只读模式虽会抛错，信息也不指向路径问题。
+  if (dbPath !== ":memory:" && !existsSync(dbPath)) {
+    throw new Error(`数据库文件不存在: ${dbPath}`);
+  }
   const db = new DatabaseSync(dbPath, { open: true, readOnly: !fix });
   try {
     const rows = db
@@ -214,18 +220,55 @@ export function scanDatabaseQuality(dbPath, { fix = false } = {}) {
   }
 }
 
+/**
+ * 严格解析 CLI 参数（fail-closed）：未知/重复参数、--db 缺值/空值/旗标值一律抛错。
+ * 旧解析用 includes/indexOf：`--fix --db` 缺值静默回落默认库并写库、
+ * `--db=<path>` 等号形式被忽略扫默认库、`--help`/拼错参数被忽略照常扫库，
+ * 自动化会把写错的库当清洗完成。--db 只在完全未传时才用默认路径。
+ */
+export function parseMetadataQualityArgs(args) {
+  const opts = { fix: false, json: false, help: false, dbPath: null };
+  const seen = new Set();
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const eq = arg.startsWith("--db=") ? arg.slice("--db=".length) : null;
+    const name = eq !== null ? "--db" : arg;
+    if (!["--fix", "--json", "--help", "--db"].includes(name)) {
+      throw new Error(`未知参数: ${arg}`);
+    }
+    if (seen.has(name)) throw new Error(`重复参数: ${name}`);
+    seen.add(name);
+    if (name === "--db") {
+      const value = eq !== null ? eq : args[++i];
+      if (!value || value.startsWith("--")) {
+        throw new Error("--db 缺少路径值");
+      }
+      opts.dbPath = resolve(value);
+    } else {
+      opts[name.slice(2)] = true;
+    }
+  }
+  if (!opts.dbPath) opts.dbPath = resolve(process.cwd(), "data/navhub.db");
+  return opts;
+}
+
 const isCli =
   Boolean(process.argv[1]) && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 
 if (isCli) {
-  const args = process.argv.slice(2);
-  const fix = args.includes("--fix");
-  const json = args.includes("--json");
-  const dbIdx = args.indexOf("--db");
-  const dbPath =
-    dbIdx >= 0 && args[dbIdx + 1]
-      ? resolve(args[dbIdx + 1])
-      : resolve(process.cwd(), "data/navhub.db");
+  let opts;
+  try {
+    opts = parseMetadataQualityArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(`[site-metadata-quality] ${err.message}`);
+    console.error("用法: node scripts/check-site-metadata-quality.mjs [--json] [--fix] [--db <path>]");
+    process.exit(2);
+  }
+  if (opts.help) {
+    console.log("用法: node scripts/check-site-metadata-quality.mjs [--json] [--fix] [--db <path>]");
+    process.exit(0);
+  }
+  const { fix, json, dbPath } = opts;
 
   const report = scanDatabaseQuality(dbPath, { fix });
   if (json) {

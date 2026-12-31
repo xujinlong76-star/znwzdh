@@ -26,7 +26,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CloudOff,
-  Download,
   KeyRound,
   Loader2,
   ShieldCheck,
@@ -150,14 +149,6 @@ export default function VaultPage() {
         eyebrow="端到端加密"
         back={{ href: '/me', label: '用户中心' }}
         description="收藏夹密钥、首页布局等敏感数据以密文形式存储。主密码只在你的浏览器里使用，服务端只保存无法解开的密文。"
-        actions={
-          <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-            <Link href="/favorites">
-              金库导出 / 导入
-              <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
-            </Link>
-          </Button>
-        }
       />
 
       {/* DS1204-D：异步区预留 85vh 防页脚 CLS（同 me/data 口径）。 */}
@@ -249,19 +240,15 @@ export default function VaultPage() {
             <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
                 <Link href="/favorites">
-                  <Download className="mr-2 h-3.5 w-3.5" />
-                  导出加密金库
+                  金库导出 / 导入（收藏页）
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
                 </Link>
               </Button>
-              <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-                <Link href="/favorites">
-                  <Upload className="mr-2 h-3.5 w-3.5" />
-                  解密导入金库
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-                <Link href="/custom">首页布局工作台</Link>
-              </Button>
+              {hasVault ? (
+                <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">
+                  <Link href="/custom">首页布局工作台</Link>
+                </Button>
+              ) : null}
             </div>
           </section>
 

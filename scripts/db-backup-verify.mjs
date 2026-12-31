@@ -36,13 +36,38 @@ const REQUIRED_TABLES = ["categories", "sites", "tags", "site_tags", "events", "
 const COUNT_TABLES = REQUIRED_TABLES;
 
 // 解析命令行参数：--file/--baseline/--max-age-hours/--json/--require-manifest；未知参数退出 1
+// 参数一律 fail-closed：缺值/空值/旗标当值/重复/非法数值直接报错，绝不静默回落——
+// --file 缺值回落到最新备份会验错文件还报成功，--max-age-hours 打错变 0 会
+// 静默关闭新鲜度判据（0 是显式关闭语义），陈年备份也能 fresh=true 通过。
 function parseArgs(argv) {
   const args = { file: null, baseline: null, maxAgeHours: 26, json: false, requireManifest: false };
+  const seen = new Set();
+  const takeValue = (name, i) => {
+    const v = argv[i + 1];
+    if (v === undefined || v === "" || v.startsWith("--")) {
+      console.error(`参数 ${name} 缺少取值（--help 查看用法）`);
+      process.exit(1);
+    }
+    return v;
+  };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--file") args.file = argv[++i];
-    else if (a === "--baseline") args.baseline = argv[++i];
-    else if (a === "--max-age-hours") args.maxAgeHours = Math.max(0, Number(argv[++i]) || 0);
+    if (seen.has(a)) {
+      console.error(`参数重复: ${a}（--help 查看用法）`);
+      process.exit(1);
+    }
+    seen.add(a);
+    if (a === "--file") args.file = takeValue(a, i++);
+    else if (a === "--baseline") args.baseline = takeValue(a, i++);
+    else if (a === "--max-age-hours") {
+      const raw = takeValue(a, i++);
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) {
+        console.error(`参数 --max-age-hours 取值非法: ${raw}（须为有限非负数，0 表示显式关闭新鲜度判据）`);
+        process.exit(1);
+      }
+      args.maxAgeHours = n;
+    }
     else if (a === "--json") args.json = true;
     else if (a === "--require-manifest") args.requireManifest = true;
     else if (a === "--help" || a === "-h") {

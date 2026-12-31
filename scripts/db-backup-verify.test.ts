@@ -194,6 +194,48 @@ describe("备份可恢复性校验（scripts/db-backup-verify.mjs）", () => {
     expect(r.stderr).toContain("清单不匹配");
   });
 
+  it("参数 fail-closed：非法 --max-age-hours 不得静默关闭新鲜度判据", () => {
+    const dir = tempDir();
+    const file = join(dir, backupName);
+    createNavDb(file);
+    const old = new Date(Date.now() - 48 * 3_600_000);
+    utimesSync(file, old, old);
+
+    for (const bad of ["abc", "-5", "Infinity", "NaN"]) {
+      const r = run(["--file", file, "--max-age-hours", bad]);
+      expect(r.status, bad).toBe(1);
+      expect(r.stderr).toContain("--max-age-hours");
+    }
+    // 缺值 / 旗标当值同样报错，不得变 0 关闭判据
+    for (const argv of [["--file", file, "--max-age-hours"], ["--file", file, "--max-age-hours", "--json"]]) {
+      const r = run(argv);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("--max-age-hours");
+    }
+  });
+
+  it("参数 fail-closed：--file/--baseline 缺值不回落、重复参数报错", () => {
+    const dir = tempDir();
+    const file = join(dir, backupName);
+    createNavDb(file);
+
+    const noFile = run(["--file"]);
+    expect(noFile.status).toBe(1);
+    expect(noFile.stderr).toContain("--file");
+
+    const flagAsValue = run(["--file", "--json"]);
+    expect(flagAsValue.status).toBe(1);
+    expect(flagAsValue.stderr).toContain("--file");
+
+    const noBaseline = run(["--file", file, "--baseline"]);
+    expect(noBaseline.status).toBe(1);
+    expect(noBaseline.stderr).toContain("--baseline");
+
+    const dup = run(["--file", file, "--file", file]);
+    expect(dup.status).toBe(1);
+    expect(dup.stderr).toContain("重复");
+  });
+
   it("--require-manifest 时缺清单也判失败；不加该参数时只是不校验", () => {
     const dir = tempDir();
     const file = join(dir, backupName);

@@ -63,12 +63,12 @@ describe("html-budget --file CLI", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  function run(file: string, extra: string[] = []) {
+  function run(file: string, extra: string[] = [], env: Record<string, string> = {}) {
     try {
       const out = execFileSync(
         process.execPath,
         [join(REPO_ROOT, "scripts/html-budget.mjs"), `--file=${file}`, ...extra],
-        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } },
       );
       return { status: 0, out };
     } catch (e) {
@@ -111,5 +111,31 @@ describe("html-budget --file CLI", () => {
     const f = join(dir, "complete.html");
     writeFileSync(f, `<html><body>ok</body></html>\n`);
     expect(run(f).status).toBe(0);
+  });
+
+  // 2026-12-31 实测假绿：--flight-max-kb=Infinity 时 bytes <= Infinity 恒真，
+  // 2.9MB flight 也 exit 0；env HOME_FLIGHT_BUDGET_KB=Infinity 同样绕过。
+  // maxKb/minSites 已校验有限正数，flight 预算与超时此前漏检。
+  it("flight 预算脏值（Infinity/NaN/负数/空）⇒ exit 1 点名参数，不假绿", () => {
+    const f = join(dir, "full2.html");
+    writeFileSync(f, `<html>${flightChunk("x".repeat(2_900_000))}</html>`);
+    for (const bad of ["Infinity", "abc", "-1", ""]) {
+      const r = run(f, ["--max-kb=8192", `--flight-max-kb=${bad}`]);
+      expect(r.status).toBe(1);
+      expect(r.out).toContain("--flight-max-kb 必须是正数");
+    }
+    const envRun = run(f, ["--max-kb=8192"], { HOME_FLIGHT_BUDGET_KB: "Infinity" });
+    expect(envRun.status).toBe(1);
+    expect(envRun.out).toContain("--flight-max-kb 必须是正数");
+  });
+
+  it("超时 env 脏值（Infinity/NaN/负数）⇒ exit 1 点名参数", () => {
+    const f = join(dir, "complete2.html");
+    writeFileSync(f, `<html><body>ok</body></html>\n`);
+    for (const bad of ["Infinity", "abc", "-1"]) {
+      const r = run(f, [], { HTML_BUDGET_TIMEOUT_MS: bad });
+      expect(r.status).toBe(1);
+      expect(r.out).toContain("HTML_BUDGET_TIMEOUT_MS 必须是正数");
+    }
   });
 });

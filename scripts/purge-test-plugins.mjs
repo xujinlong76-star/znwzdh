@@ -19,10 +19,40 @@
 import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 
-const args = process.argv.slice(2)
-const apply = args.includes('--apply')
-const dbFlag = args.indexOf('--db')
-const dbPath = dbFlag >= 0 ? args[dbFlag + 1] : 'data/navhub.db'
+// 严格参数解析（fail-closed）：这是删库脚本，未知参数/缺值绝不能静默回落默认库执行。
+// 历史坑：`--db=路径` 曾被忽略，--apply 时实际删的是默认库 data/navhub.db。
+function parseArgs(argv) {
+  const parsed = { apply: false, dbPath: 'data/navhub.db' }
+  let dbSeen = false
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '--apply') {
+      parsed.apply = true
+    } else if (a === '--help' || a === '-h') {
+      console.log('用法: node scripts/purge-test-plugins.mjs [--apply] [--db <path>|--db=<path>]')
+      console.log('默认预演（只统计不删除），加 --apply 才真正删除测试插件残留。')
+      process.exit(0)
+    } else if (a === '--db' || a.startsWith('--db=')) {
+      if (dbSeen) {
+        console.error('✗ --db 重复指定，拒绝执行（避免删错库）。')
+        process.exit(2)
+      }
+      dbSeen = true
+      const value = a === '--db' ? argv[++i] : a.slice('--db='.length)
+      if (!value || value.startsWith('--')) {
+        console.error('✗ --db 缺少路径值，拒绝回落默认库执行。')
+        process.exit(2)
+      }
+      parsed.dbPath = value
+    } else {
+      console.error(`✗ 未知参数：${a}（--help 查看用法），拒绝执行。`)
+      process.exit(2)
+    }
+  }
+  return parsed
+}
+
+const { apply, dbPath } = parseArgs(process.argv.slice(2))
 
 if (!existsSync(dbPath)) {
   console.error(`✗ 数据库不存在：${dbPath}`)
@@ -66,7 +96,9 @@ const report = {
   plugin_stars: pluginIds.length ? count(`SELECT count(*) n FROM plugin_stars WHERE plugin_id IN ${pluginIn.sql}`, pluginIn.params) : 0,
   plugin_reviews: pluginIds.length ? count(`SELECT count(*) n FROM plugin_reviews WHERE plugin_id IN ${pluginIn.sql}`, pluginIn.params) : 0,
   plugin_versions: pluginIds.length ? count(`SELECT count(*) n FROM plugin_versions WHERE plugin_id IN ${pluginIn.sql}`, pluginIn.params) : 0,
-  plugin_embeddings: pluginIds.length ? count(`SELECT count(*) n FROM plugin_embeddings WHERE ${slugLike}`, slugParams) : 0,
+  // plugin_embeddings 按 slug 匹配、与 plugins 行是否存在无关：孤儿向量行也要如实计数清理，
+  // 不能因 plugins 已删就报 0 并谎报「已清理完成」。
+  plugin_embeddings: count(`SELECT count(*) n FROM plugin_embeddings WHERE ${slugLike}`, slugParams),
   site_tags: siteIds.length ? count(`SELECT count(*) n FROM site_tags WHERE site_id IN ${siteIn.sql}`, siteIn.params) : 0,
   embeddings: siteIds.length ? count(`SELECT count(*) n FROM embeddings WHERE site_id IN ${siteIn.sql}`, siteIn.params) : 0,
 }
@@ -92,9 +124,10 @@ try {
     for (const table of ['plugin_installs', 'plugin_stars', 'plugin_reviews', 'plugin_versions']) {
       db.prepare(`DELETE FROM ${table} WHERE plugin_id IN ${pluginIn.sql}`).run(...pluginIn.params)
     }
-    db.prepare(`DELETE FROM plugin_embeddings WHERE ${slugLike}`).run(...slugParams)
     db.prepare(`DELETE FROM plugins WHERE ${slugLike}`).run(...slugParams)
   }
+  // 孤儿 plugin_embeddings（plugins 行已不存在）同样清理，不受 pluginIds 是否为空影响
+  db.prepare(`DELETE FROM plugin_embeddings WHERE ${slugLike}`).run(...slugParams)
   if (siteIds.length > 0) {
     db.prepare(`DELETE FROM site_tags WHERE site_id IN ${siteIn.sql}`).run(...siteIn.params)
     db.prepare(`DELETE FROM embeddings WHERE site_id IN ${siteIn.sql}`).run(...siteIn.params)

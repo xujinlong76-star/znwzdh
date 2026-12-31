@@ -30,7 +30,10 @@ describe('llms.txt', () => {
   it('链接全部使用传入 origin，不硬编码域名、不写收录计数', () => {
     const txt = buildLlmsTxt('https://www.example.test/')
     const urls = [...txt.matchAll(/\((https?:[^)]+)\)/g)].map((m) => m[1])
-    expect(urls.length).toBe(LLMS_ENTRIES.length)
+    // +1 为「机器可读发现」段与 /.well-known/api-catalog 的互链
+    // （2027-01-01 智能体发现包一期，互链一致性由 agent-discovery.test.ts 守卫）
+    expect(urls.length).toBe(LLMS_ENTRIES.length + 1)
+    expect(urls).toContain('https://www.example.test/.well-known/api-catalog')
     for (const url of urls) {
       expect(url.startsWith('https://www.example.test/')).toBe(true)
     }

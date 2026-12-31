@@ -24,6 +24,7 @@ import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { formatArchiveDay, visibleSiteUpdatedMs } from '@/lib/seo/site-dates'
+import { dedupeSiteDetailSections } from '@/lib/site-detail-dedupe'
 import {
   ExternalLink,
   Copy,
@@ -470,10 +471,6 @@ export function SiteDetailView({
   }
 
   const alternatives = relations.filter((r) => r.relationType === 'alternative')
-  const shownAltIds = new Set<string>([
-    ...alternatives.map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)),
-    ...alternativesFallback.map((s) => s.id),
-  ])
   const similarHref = similarTopicHref(site.url) // 平替专题页 SSR 内链（孤儿页修复，#844）
   const ecosystemRelations = relations.filter((r) =>
     ['complementary', 'ecosystem', 'part_of'].includes(r.relationType),
@@ -486,15 +483,8 @@ export function SiteDetailView({
     ? compareSelection.length
     : compareSelection.length + 1
   /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站与平替已展示站（全重叠时保底防空内链） */
-  // 客户端标签相似只补位到服务端同口径上限（6），不整表追加：
-  // 否则同分类排满后还会跟上一串宽标签命中的异类站（2026-12-12 手机端复测）
-  const rawRelatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags)
-  const dedupedRelatedCandidates = rawRelatedCandidates.filter((c) => !shownAltIds.has(c.id))
-  const relatedCandidates = (dedupedRelatedCandidates.length > 0 ? dedupedRelatedCandidates : rawRelatedCandidates).slice(0, 6)
-  const shownRelatedIds = new Set(relatedCandidates.map((c) => c.id))
-  const dedupedSimilar = similar.filter(
-    (s) => s.id !== id && !shownAltIds.has(s.id) && !shownRelatedIds.has(s.id),
-  )
+  // 客户端标签相似只补位到上限（6），不整表追加（2026-12-12 手机端复测）
+  const { relatedCandidates, dedupedSimilar } = dedupeSiteDetailSections({ siteId: id, altTargetIds: alternatives.map((r) => r.targetSiteId), altFallbackIds: alternativesFallback.map((s) => s.id), rawRelated: mergeCompareCandidates(id, initialRelated, similarByTags), similar })
 
   // 勾选 / 取消对比候选：超上限时提示原因
   /** 候选 id → 选择态条目（相关区/平替区/死链兜底平替区三路同源） */

@@ -152,7 +152,7 @@ describe('组6 · 分类页与标签页重复入口去重', () => {
 describe('组7 · 详情页平替 / 同分类 / KNN 三区跨板块去重', () => {
   it('relatedCandidates 排除平替已展示站点，KNN similar 排除平替与同分类已展示站点', () => {
     const detail = stripComments(read('src/components/site-detail-view.tsx'))
-    expect(detail, '须构建平替已展示集合').toMatch(/shownAltIds|altIdSet/)
+    expect(detail, '须接入三区去重 helper 或构建平替已展示集合').toMatch(/dedupeSiteDetailSections|shownAltIds|altIdSet/)
     expect(detail, 'KNN 渲染须排除平替与同分类已展示项').toMatch(/dedupedSimilar|visibleSimilar/)
     const knnIdx = detail.indexOf('向量图谱相似站点推荐 (KNN)')
     expect(knnIdx, 'KNN 区块锚点须存在').toBeGreaterThan(-1)

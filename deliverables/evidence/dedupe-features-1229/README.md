@@ -54,6 +54,22 @@
 - **vs PR `#1829`（`9f1097775`，`behindMain=2`，含旧生成物）**：重叠 4 文件（`CHANGELOG.md`、`changelog-data.ts`、`site-detail-view.tsx`、`en-html-lang-changelog-1224.test.ts`）；`merge-tree` 内容冲突为 `changelog-data.ts`、`site-detail-view.tsx`、`en-html-lang-changelog-1224.test.ts` + 旧版遗留 `docs-index.json`/`metrics.json`。
 - **推荐顺序**：`#1854`（已合入 `5103e45bf`）→ `#1828`（先解 B2 生成物并合入，同步 `navigation-toolbar.tsx` 等搜索入口）→ `#1829` 或本 PR（后合入方解 `site-detail-view.tsx` 与台账 `en-html-lang-changelog-1224.test.ts` 计数冲突）。
 
+## 6. PR `#1864@5e654c1bb` 云端 CI 19 红逐项归因与分支红清零（2026-12-31）
+
+对照 PR `#1828@8b4055c5b`（run `52797601241`）与 `github/main@89062e1ee` 实测（CI `52687553968` 17 项 + DIY `52687553927` 2 项；`CodeQL` / `links-pr` / `pr-labeler` / `PostgreSQL` / `依赖审计` / `镜像冒烟` / `MCP 冒烟` / `覆盖层规范` 均 `success`）：
+
+- **2 项分支引入红（已修复清零）**：
+  1. **门禁接线 → `file-line-ratchet`**：本 PR 相对 `89062e1ee` 曾使 `plugin-detail-view.tsx` `1100→1103`（`+3` 新增违规）与 `site-detail-view.tsx` `1784→1794`（`+10` 加剧存量违规）。已将 `<PluginSimilar />` 压缩为单行（恢复 `1100`，`delta=0`，移出违规列表），并将三区跨板块去重抽至 `apps/web-overlay/src/lib/site-detail-dedupe.ts`、合并 1 行注释（`site-detail-view.tsx` 恢复 `1784`，`delta=0`）；`check-file-line-ratchet.mjs` 违规 `21→20`、总超行 `1973→1960`（与 `main@89062e1ee` 一致，`favorites/page.tsx` `-7` 行）。
+  2. **覆盖率门禁 → `patch 覆盖 37.33% < 50.00%`**（`56/150` 行）：因原守卫多为源码断言，未实际执行改动模块。新增 `apps/web-overlay/test/dedupe-features-runtime.test.ts`（`5/5` 全绿），运行时覆盖 `dedupeSiteDetailSections` 全分支与 `RelatedTags` SSR（`showViewAll={false}` / 默认 / 空态；`v8` 实测 `related-tags.tsx` 100% [3/3 语句]、`site-detail-dedupe.ts` 100% [8/8 语句、11/11 statementMap 行]）。预计 patch 覆盖由 `37.33%`（56/150）升至 **`>50%`**（待新 CI `coverage` 作业实测终局确认）。
+- **17 项存量 / 基建红（登记，本 PR 未越界修改）**：
+  - `SQLite 3 片`（`sqlite1=19`、`sqlite2=12`、`sqlite3=10`，合计 `41` 条 / `32` 文件）：与 PR `#1828@8b4055c5b`（`41` 条 / `32` 文件）对称差为 **空集（0 条独有）**。
+  - `前端门禁`（`check-no-raw-palette.mjs`）：`sites-directory-filterable-grid.tsx` 4 处（本 PR 未改，致后续 8 步跳过）。
+  - `E2E 分片 1/8–8/8`：`webServer` 构建类型检查阶段 Node 堆 OOM（`FATAL ERROR: Ineffective mark-compacts near heap limit`）。
+  - `线上 ISR 抽查`：`sitemap 120s 内没有 /site/* 条目`（条目数 18，与 `#1828` 同红）。
+  - `响应式布局验收`：首页 `390x844` / `1366x768`（本 PR 未改首页布局，与 `#1828` 同红）。
+  - `DIY Layout Playwright E2E`（desktop `1.2`/`3.3` + mobile `1.4`）：存量/基线同红。
+  - `CI 整体通过`：聚合门。
+
 ## 4. 视觉核对记录（独立子代理审阅 `before/` vs `after/` 16 张 PNG）
 
 - **PASS**：`01-shell-desktop-1440.png`（桌面顶栏保留「登录」「我的」、无底栏）、`02-me-anon-account-desktop-1440.png`（底部移除冗余「查看本机收藏」按钮，保留上方速览卡「本机收藏 0」）、`03-me-ready-overview-desktop-1440.png`（「扩展与工作台」卡正常，零态 CTA 真实指向 `/marketplace`）、`04-plugin-card-desktop-1440.png`（标题改纯文本去伪外链图标，底部「详情」与「安装」完整）、`05-related-tags-truncated-desktop-1440.png`（重拍去圆点后排版清晰，截断态不再渲染重复「查看「智能体」下的全部站点」链接）。

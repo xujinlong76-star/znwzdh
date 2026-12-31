@@ -464,7 +464,7 @@ export function NavigationContent({
       if (!categoryIndex || categoryIndex.length === 0) return navigationData.navigationItems
       const items = categoryIndex.map(
         (entry) =>
-          loadedItemsById.get(entry.id) ?? freshById.get(entry.id) ?? categoryIndexToStub(entry),
+          freshById.get(entry.id) ?? loadedItemsById.get(entry.id) ?? categoryIndexToStub(entry),
       )
       for (const item of navigationData.navigationItems) {
         if (!categoryIndex.some((entry) => entry.id === item.id)) items.push(item)
@@ -1595,7 +1595,8 @@ export function NavigationContent({
           bentoTotalCols={meta.totalCols}
           isBlockSelected={selectedBlockId === block.id}
           onSelectBlock={setSelectedBlockId}
-          onNeedFullCategory={() => void loadCategory(category.id)}
+          onNeedFullCategory={loadCategory}
+          previewLoadState={isLoading ? 'loading' : loadFailed ? 'error' : undefined}
           onQuickToggleWidth={isEditingLayout ? handleQuickToggleBlockWidth : undefined}
           onTrashBlock={isEditingLayout ? handleTrashCategoryBlock : undefined}
           isCompactOutline={Boolean(meta.isCompactOutline)}
@@ -2196,7 +2197,7 @@ export function NavigationContent({
                 if (focusedCategory) {
                   // flight 分片：聚焦态要完整数据——占位分类先显示加载态
                   //（取数由 handleSelectSidebarCategory 触发），取到后自动重渲染为完整分区。
-                  if (isCategoryIndexStub(focusedCategory)) {
+                  if (isCategoryIndexStub(focusedCategory) || focusedCategory.previewTrimmed === true) {
                     return (
                       <div className="grid grid-cols-12 gap-6 sm:gap-8 items-start pt-1">
                         <div className="col-span-12">

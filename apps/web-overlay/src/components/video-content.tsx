@@ -39,6 +39,7 @@ import {
 } from '@/lib/video-caption-store'
 import { getPersonalizedRecommendations } from '@/lib/video-recommendation'
 import { countCategoryVisibleVideos, countSubCategoryVisibleVideos, countVisibleVideos } from '@/lib/video-count'
+import { INITIAL_VISIBLE_CATEGORIES } from '@/lib/video-card-projection'
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
 import { useActionAbortSignal } from '@/lib/use-abort-signal'
@@ -137,6 +138,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
                 const data: NavigationData = { navigationItems: cats }
                 fullCatalogRef.current = data
                 fullCatalogLoadedRef.current = true
+                setCatalogVersion(v => v + 1)
                 return data
             } catch {
                 // 拉取失败返回 null 继续用首屏数据；不缓存失败，下次有词重试。
@@ -162,7 +164,16 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const loadCategory = useCallback(async (categoryId: string) => {
         // 全量池已到位（搜索触发过按分类拉取）时，分类条目已在 Ref 里，不必再拉 view=card。
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return
-        if (categoryCacheRef.current.has(categoryId)) return
+        const cached = categoryCacheRef.current.get(categoryId)
+        if (cached) {
+            // 全库搜索部分失败时，已成功的分类可能只在缓存里，尚未合并进浏览树。
+            if (!fullCatalogRef.current?.navigationItems.includes(cached)) {
+                const pool = fullCatalogRef.current ?? initialData
+                fullCatalogRef.current = { navigationItems: pool.navigationItems.map(c => c.id === categoryId ? cached : c) }
+                setCatalogVersion(v => v + 1)
+            }
+            return
+        }
         const inflight = categoryLoadPromiseRef.current.get(categoryId); if (inflight) return inflight
         const signal = catalogSignal()
         setCategoryLoadState(prev => prev[categoryId] === 'loading' ? prev : { ...prev, [categoryId]: 'loading' })
@@ -173,7 +184,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
                 if (!res.ok) throw new Error(`HTTP ${res.status}`)
                 const data = (await res.json()) as NavigationData
                 const cat = data?.navigationItems?.[0]
-                if (!cat) throw new Error('empty category')
+                if (!cat || cat.id !== categoryId) throw new Error('invalid category')
                 categoryCacheRef.current.set(categoryId, cat)
                 const pool = fullCatalogRef.current ?? { navigationItems: initialData.navigationItems }
                 const next = pool.navigationItems.slice()
@@ -191,22 +202,18 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         })()
         categoryLoadPromiseRef.current.set(categoryId, task)
         return task
-    }, [initialData.navigationItems, catalogSignal])
+    }, [initialData, catalogSignal])
 
     // 构建 CJK 倒排索引：只在真的搜索时才建（浏览不付遍历/bigram 成本）。
     // 依赖用 hasQuery 布尔，输入框反复增删不重复构建；全量池到达后替换检索池重算。
     const hasQuery = searchQuery.trim().length > 0
     useEffect(() => {
         if (!hasQuery) return
-        const ctrl = new AbortController()
-        void loadFullCatalog().then(data => { if (data && !ctrl.signal.aborted) setCatalogVersion(v => v + 1) })
-        return () => { ctrl.abort() }
+        void loadFullCatalog()
     }, [hasQuery, loadFullCatalog])
-    // 有效目录：全量池到达后以全量为准；首屏只是每子分类前 10 条切片，
-    // 只用它建索引会让切片外约 84% 视频搜不到（fullscan-1211 H1）。
+    // 单分类补拉也会替换壳；目录、卡片和检索都从同一个版本读取。
     const effectiveCatalog = useMemo<NavigationData>(() => {
-        if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
-        return navigationData
+        return fullCatalogRef.current ?? navigationData
     }, [navigationData, catalogVersion])
     const searchIndex = useMemo(
         () => (hasQuery ? buildVideoSearchIndex(effectiveCatalog) : null),
@@ -311,15 +318,16 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     // 公开页只渲染有内容的分类：空分类会留下光秃秃的标题，
     // 侧栏也会出现点进去什么都没有的入口。统计、侧栏与正文共用这份数据。
     const visibleNavigationData = useMemo<NavigationData>(() => ({
-        navigationItems: navigationData.navigationItems.flatMap((category) => {
+        navigationItems: effectiveCatalog.navigationItems.flatMap((category) => {
+            if (category.enabled === false) return []
             const subCategories = (category.subCategories ?? []).filter(
-                (sub) => (sub.items?.length ?? 0) > 0
-            )
-            const hasItems = (category.items?.length ?? 0) > 0
-            if (subCategories.length === 0 && !hasItems) return []
-            return [{ ...category, subCategories }]
+                sub => sub.enabled !== false && (sub.totalCount ?? sub.items?.length ?? 0) > 0
+            ).map(sub => ({ ...sub, items: sub.items?.filter(item => item.enabled !== false) }))
+            const items = category.items?.filter(item => item.enabled !== false)
+            if (!subCategories.length && !(category.totalCount ?? items?.length)) return []
+            return [{ ...category, items, subCategories }]
         }),
-    }), [navigationData])
+    }), [effectiveCatalog])
 
     // 稍后再看与学习队列同步
     const [watchLaterList, setWatchLaterList] = useState<NavigationSubItem[]>([])
@@ -568,18 +576,6 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
      */
     const INITIAL_VISIBLE_PER_SUBCAT = 6
 
-/**
- * 首屏完整渲染的一级分类数（2026-11-08 深度扫描 P0-2）。
- *
- * 背景：/videos 原先在「全部」模式下把 12 个一级分类的每个子分类都铺开 10 张卡，
- * 实测单页 365 张卡 / 16,383 个 DOM 节点 / 页高 45,616px，且没有任何分页。
- * 超过此数的分类降级为「分类摘要卡」：标题 + 计数 + 子分类清单 + 进入按钮，
- * 点击后走既有的 selectCategory 进入单分类视图（那条路径本来就存在）。
- *
- * 内链口径：视频详情页由 /videos/sitemap.xml 全覆盖，此处减少的卡片不会
- * 让爬虫失去发现路径 —— 这一点决定了该优化不是拿 SEO 换性能。
- */
-const INITIAL_VISIBLE_CATEGORIES = 2
     const [expandedSubCats, setExpandedSubCats] = useState<Record<string, boolean>>({})
     /** 「全部」模式下是否展开剩余一级分类（默认收起，见 INITIAL_VISIBLE_CATEGORIES） */
     const [showAllCategories, setShowAllCategories] = useState(false)
@@ -664,14 +660,28 @@ const INITIAL_VISIBLE_CATEGORIES = 2
         ? activeSubCategory
         : null
 
-    // 选一级分类：重置二级分类，写进地址栏 c 参数
-    const selectCategory = (id: string | null) => {
+    // 摘要卡、侧栏、分类 chips 和 ?c= 直达共用同一补拉路径。默认浏览不预取。
+    useEffect(() => {
+        if (hasQuery || durationFilter !== 'all' || platformFilter !== 'all') return
+        if (activeCategoryId) {
+            void loadCategory(activeCategoryId)
+        } else if (showAllCategories || sortOrder !== 'default') {
+            for (const cat of initialData.navigationItems) {
+                if ((cat.totalCount ?? 0) > 0 && (sortOrder !== 'default' || countCategoryVisibleVideos(cat) === 0)) {
+                    void loadCategory(cat.id)
+                }
+            }
+        }
+    }, [activeCategoryId, showAllCategories, sortOrder, hasQuery, durationFilter, platformFilter, initialData, loadCategory])
+
+    const selectCategory = (id: string | null, subId: string | null = null) => {
         setActiveCategory(id)
-        setActiveSubCategory(null) // 切换一级分类时重置二级分类
+        setActiveSubCategory(subId)
         const url = new URL(window.location.href)
         if (id) {
             url.searchParams.set('c', id)
-            url.searchParams.delete('sub')
+            if (subId) url.searchParams.set('sub', subId)
+            else url.searchParams.delete('sub')
         } else {
             url.searchParams.delete('c')
             url.searchParams.delete('sub')
@@ -693,16 +703,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
         // 筛选必须在全量上做：在首屏切片上过滤会把「前 10 条不匹配、
         // 第 11 条后有匹配」的子分类整体丢弃，用户无从展开发现。
         const filtering = durationFilter !== 'all' || platformFilter !== 'all'
-        const browseItems = filtering
-            ? effectiveCatalog.navigationItems.flatMap((category) => {
-                const subCategories = (category.subCategories ?? []).filter(
-                    (sub) => (sub.items?.length ?? 0) > 0
-                )
-                const hasItems = (category.items?.length ?? 0) > 0
-                if (subCategories.length === 0 && !hasItems) return []
-                return [{ ...category, subCategories }]
-            })
-            : visibleNavigationData.navigationItems
+        const browseItems = visibleNavigationData.navigationItems
         const base = activeCategoryId
             ? browseItems.filter((category) => category.id === activeCategoryId)
             : browseItems
@@ -745,16 +746,14 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                 items: catItems,
                 subCategories: subCats,
             }
-        }).filter((cat) => (cat.items || []).length > 0 || (cat.subCategories || []).length > 0)
-    }, [activeCategoryId, activeSubCategoryId, visibleNavigationData, effectiveCatalog, durationFilter, platformFilter, sortOrder])
+        }).filter(cat => !filtering || cat.items.length > 0 || cat.subCategories.length > 0)
+    }, [activeCategoryId, activeSubCategoryId, visibleNavigationData, durationFilter, platformFilter, sortOrder])
 
     // 筛选激活即拉全量（与搜索同一通道）；到达前先在切片上出结果，
     // 到达后 catalogVersion 触发重算，子分类不再因切片误杀而消失。
     useEffect(() => {
         if (durationFilter !== 'all' || platformFilter !== 'all') {
-            const ctrl = new AbortController()
-            void loadFullCatalog().then(data => { if (data && !ctrl.signal.aborted) setCatalogVersion(v => v + 1) })
-            return () => { ctrl.abort() }
+            void loadFullCatalog()
         }
     }, [durationFilter, platformFilter, loadFullCatalog])
 
@@ -798,6 +797,9 @@ const INITIAL_VISIBLE_CATEGORIES = 2
             <div className="hidden md:block">
                 <Sidebar
                     navigationData={visibleNavigationData}
+                    onSelectCategory={selectCategory}
+                    focusedCategoryId={activeCategoryId}
+                    focusedSubCategoryId={activeSubCategoryId}
                     siteInfo={siteData}
                     className="sticky top-0 h-screen"
                     brandAsHeading={false}
@@ -822,6 +824,9 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                 >
                     <Sidebar
                         navigationData={visibleNavigationData}
+                        onSelectCategory={selectCategory}
+                        focusedCategoryId={activeCategoryId}
+                        focusedSubCategoryId={activeSubCategoryId}
                         siteInfo={siteData}
                         brandAsHeading={false}
                         onClose={() => setIsSidebarOpen(false)}
@@ -1401,7 +1406,9 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                         )}
 
                         {visibleCategories.map((category, categoryIndex) => {
-                            const totalCategoryVideos = (category.items?.length || 0) + (category.subCategories?.reduce((acc, sub) => acc + (sub.items?.length || 0), 0) || 0)
+                            const totalCategoryVideos = durationFilter !== 'all' || platformFilter !== 'all'
+                                ? countCategoryVisibleVideos(category)
+                                : category.totalCount ?? countCategoryVisibleVideos(category)
                             /**
                              * 「全部」模式下的分类级渐进披露：
                              * 只完整渲染前 INITIAL_VISIBLE_CATEGORIES 个分类，其余折叠为摘要卡。
@@ -1487,6 +1494,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                             setOwnRecordValue(nextState, s.id, !allExpanded)
                                                         })
                                                         setExpandedSubCats(nextState)
+                                                        if (!allExpanded) void loadCategory(category.id)
                                                     }}
                                                     className="text-xs text-primary hover:text-primary/90 font-medium inline-flex items-center gap-1 transition-colors px-2.5 py-1 rounded-md bg-primary/10 hover:bg-primary/15 border border-primary/20"
                                                 >
@@ -1516,22 +1524,14 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         </div>
                                     </div>
 
+                                    {categoryLoadState[category.id] === 'loading' && <span role="status">加载中…</span>}
+                                    {categoryLoadState[category.id] === 'error' && (
+                                        <button type="button" onClick={() => void loadCategory(category.id)} className="text-xs text-destructive-text underline">加载失败，重试</button>
+                                    )}
                                     {category.subCategories && category.subCategories.length > 0 ? (
                                         <div className="space-y-8">
                                             {category.items && category.items.length > 0 && (() => {
-                                                const fullDirectItems = fullCatalogRef.current
-                                                    ? fullCatalogRef.current.navigationItems.find(c => c.id === category.id)?.items
-                                                    : undefined
-                                                let allDirectItems = fullDirectItems && fullDirectItems.length > 0 ? fullDirectItems : category.items
-                                                if (durationFilter !== 'all') {
-                                                    allDirectItems = allDirectItems.filter(it => matchesDuration(it.videoConfig?.durationSec))
-                                                }
-                                                if (platformFilter !== 'all') {
-                                                    allDirectItems = allDirectItems.filter(matchesPlatform)
-                                                }
-                                                if (sortOrder !== 'default') {
-                                                    allDirectItems = sortVideoItems(allDirectItems)
-                                                }
+                                                const allDirectItems = category.items
                                                 // category.totalCount = 直属 + 全部子分类（video-count 口径），
                                                 // 直属真实总数 = totalCount − Σ子分类 totalCount；首屏直属
                                                 // 只下发 6 条，计数与展开判定都不能看切片后 length
@@ -1592,31 +1592,13 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                                     </>
                                                                 )}
                                                             </button>
-                                                            {categoryLoadState[category.id] === 'loading' && (
-                                                                <span role="status" className="text-xs text-muted-foreground">加载中…</span>
-                                                            )}
-                                                            {categoryLoadState[category.id] === 'error' && (
-                                                                <button type="button" onClick={() => void loadCategory(category.id)} className="text-xs text-destructive-text underline">加载失败，重试</button>
-                                                            )}
                                                         </div>
                                                     )}
                                                 </div>
                                                 )
                                             })()}
                                             {category.subCategories.map((subCategory) => {
-                                                const fullSubItems = fullCatalogRef.current
-                                                    ? fullCatalogRef.current.navigationItems.flatMap(c => c.subCategories || []).find(s => s.id === subCategory.id)?.items
-                                                    : undefined
-                                                let allSubItems = fullSubItems && fullSubItems.length > 0 ? fullSubItems : (subCategory.items || [])
-                                                if (durationFilter !== 'all') {
-                                                    allSubItems = allSubItems.filter(it => matchesDuration(it.videoConfig?.durationSec))
-                                                }
-                                                if (platformFilter !== 'all') {
-                                                    allSubItems = allSubItems.filter(matchesPlatform)
-                                                }
-                                                if (sortOrder !== 'default') {
-                                                    allSubItems = sortVideoItems(allSubItems)
-                                                }
+                                                const allSubItems = subCategory.items || []
                                                 const totalSubCount = subCategory.totalCount ?? allSubItems.length
                                                 const isExpanded = !!(Object.hasOwn(expandedSubCats, subCategory.id) && expandedSubCats[subCategory.id]) || activeSubCategoryId === subCategory.id
                                                 const displayedItems = isExpanded || allSubItems.length <= INITIAL_VISIBLE_PER_SUBCAT
@@ -1677,12 +1659,6 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                                         </>
                                                                     )}
                                                                 </button>
-                                                                {categoryLoadState[category.id] === 'loading' && (
-                                                                    <span role="status" className="text-xs text-muted-foreground">加载中…</span>
-                                                                )}
-                                                                {categoryLoadState[category.id] === 'error' && (
-                                                                    <button type="button" onClick={() => void loadCategory(category.id)} className="text-xs text-destructive-text underline">加载失败，重试</button>
-                                                                )}
                                                             </div>
                                                         )}
                                                     </div>
@@ -1692,19 +1668,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         </div>
                                     ) : (
                                         (() => {
-                                            const fullCatItems = fullCatalogRef.current
-                                                ? fullCatalogRef.current.navigationItems.find(c => c.id === category.id)?.items
-                                                : undefined
-                                            let allCatItems = fullCatItems && fullCatItems.length > 0 ? fullCatItems : (category.items || [])
-                                            if (durationFilter !== 'all') {
-                                                allCatItems = allCatItems.filter(it => matchesDuration(it.videoConfig?.durationSec))
-                                            }
-                                            if (platformFilter !== 'all') {
-                                                allCatItems = allCatItems.filter(matchesPlatform)
-                                            }
-                                            if (sortOrder !== 'default') {
-                                                allCatItems = sortVideoItems(allCatItems)
-                                            }
+                                            const allCatItems = category.items || []
                                             const isCatExpanded = !!(Object.hasOwn(expandedSubCats, category.id) && expandedSubCats[category.id])
                                             const displayedCatItems = isCatExpanded || allCatItems.length <= INITIAL_VISIBLE_PER_SUBCAT
                                                 ? allCatItems
@@ -1752,12 +1716,6 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                                     </>
                                                                 )}
                                                             </button>
-                                                            {categoryLoadState[category.id] === 'loading' && (
-                                                                <span role="status" className="text-xs text-muted-foreground">加载中…</span>
-                                                            )}
-                                                            {categoryLoadState[category.id] === 'error' && (
-                                                                <button type="button" onClick={() => void loadCategory(category.id)} className="text-xs text-destructive-text underline">加载失败，重试</button>
-                                                            )}
                                                         </div>
                                                     )}
                                                 </div>

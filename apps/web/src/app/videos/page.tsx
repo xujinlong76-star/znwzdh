@@ -6,7 +6,7 @@ import { getProcessedData } from '@/lib/data-loader'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
-import { projectCardCategory } from '@/lib/video-card-projection'
+import { INITIAL_VISIBLE_CATEGORIES, projectInitialCardCategory as projectCardCategory } from '@/lib/video-card-projection'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { JsonLd } from '@/components/json-ld'
@@ -49,9 +49,7 @@ const getData = cache(async () => {
     getFileContent(SITE_PATH),
   ])
   const videosRaw = catalog.data
-  const processed = getProcessedData(videosRaw as never, siteRaw as never)
-  // 图片代理签名在服务端算好下发：客户端自己签会把 node:crypto 垫片打进首屏包
-  return { ...processed, navigationData: withSignedVideoIcons(processed.navigationData) }
+  return getProcessedData(videosRaw as never, siteRaw as never)
 })
 
 // 视频教程中心页元信息：可索引（库里是真实内容，2026-10-31 改判）。
@@ -96,35 +94,28 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function VideosPage() {
   const { navigationData, siteData } = await getData()
 
-  // 首屏瘦身（2026-12-27 A 方案）：保留全量分类树结构与精准 totalCount，
-  // 每（子）分类只下发前 6 部——与客户端 INITIAL_VISIBLE_PER_SUBCAT=6
-  // 对齐，首屏实际只渲染前 2 分类 × 每组 6 张，展开子分类走
-  // loadCategory→/api/videos?view=card 按需拉全量，不丢功能（view=card
-  // 失败时展开只剩 6 条，现有 error 重试条兜底）。
-  // 条目再过 view=card 同款卡片投影（lib/video-card-projection，与
-  // /api/videos 共用单一白名单）：此前全字段下发，公网实测 /videos
-  // 1,706,087B、单份 RSC flight ~640KB/~394 条（旧注释「~220KB」已
-  // 随分类增长过期）；切片 10→6 + 投影后条目 ~236、单份 flight 目标
-  // 200KB 量级，验收以部署后公网复测 ≤1.05MB 为准（守卫见
-  // test/video-card-on-demand.test.ts 体积预算）。
-  // totalCount 走 lib/video-count 的可见口径（58q8 ③）：与 /api/videos
-  // 响应头、客户端概览计数同源，先补计数再切片再投影，总数不漂移。
-  // 签名顺序：getData 已 withSignedVideoIcons 生成 mediaProxyIconUrl，
-  // 投影在签名之后，白名单保留该字段，封面不破图。
+  // 先按全树计数。空分类不占可见名额；折叠组保留完整目录与计数，展开才拉 view=card。
+  // 签名只做首屏实际下发的封面，仍在投影之前，避免整库签名后再丢弃。
   const counted = applyVideoTotalCounts(navigationData)
-  const slicedCategories = counted.navigationItems.map(category => ({
-    ...category,
-    items: (category.items || []).slice(0, 6),
-    subCategories: (category.subCategories || []).map(sub => ({
-      ...sub,
-      items: (sub.items || []).slice(0, 6),
-    })),
-  }))
+  let visibleCount = 0
+  const slicedCategories = withSignedVideoIcons({
+    navigationItems: counted.navigationItems.map(category => {
+      const expanded = (category.totalCount ?? 0) > 0 && visibleCount++ < INITIAL_VISIBLE_CATEGORIES
+      return {
+        ...category,
+        items: expanded ? (category.items || []).slice(0, 6) : [],
+        subCategories: (category.subCategories || []).map(sub => ({
+          ...sub,
+          items: expanded ? (sub.items || []).slice(0, 6) : [],
+        })),
+      }
+    }),
+  }).navigationItems
 
   // ItemList JSON-LD（2026-12-18，#844 SEO 切片）：索引页此前无任何
   // 结构化数据，视频详情的发现链在总览层断一截。只列首屏可见集
-  // （slicedCategories，每组前 6）展平去重后的条目，helper 内
-  // 再按详情页 robots 口径过滤 indexable=false/broken/disabled 并截 50。
+  // （slicedCategories，每组前 6）展平去重后的前 20 部，helper 内
+  // 再按详情页 robots 口径过滤 indexable=false/broken/disabled。
   // 顺序红线：visibleVideos 必须在投影之前从切片构建——投影丢
   // indexable/healthStatus，helper 靠它们过滤；投影只作用于下方
   // 传给 VideoContentLazy 的 prop。
@@ -143,9 +134,9 @@ export default async function VideosPage() {
       seenVideoIds.add(item.id)
       return true
     })
+    .slice(0, 20)
 
   const initialNavigationData: NavigationData = {
-    ...counted,
     navigationItems: slicedCategories.map(projectCardCategory),
   }
 

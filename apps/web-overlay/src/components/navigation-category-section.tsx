@@ -56,6 +56,7 @@ import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
+import { defaultSubCatIdFor } from '@/lib/modular/category-index'
 import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
@@ -140,42 +141,15 @@ export interface NavigationCategorySectionProps {
   isCompactOutline?: boolean
   /** 预览裁剪 partial 分类需要全量时回调（展开/筛选/切子分类触发，
    * 父级按需取数整类替换）；全量分类传了也不会被误触发取数。 */
-  onNeedFullCategory?: () => void
+  onNeedFullCategory?: (id: string) => void
+  previewLoadState?: 'loading' | 'error'
 }
-
-/**
- * 子分类较多的分类默认只展开第一个子类（2026-11-25 首屏优化，用户拍板「默认折叠子类」）。
- *
- * 背景：「AI 工具」有 17 个子分类 96 张卡，在「全部」视图下 17 组全部平铺，单个分类区块
- * 高 4,645px（整页 42 屏）。子分类切换条（role=tablist）本来就存在，选中某个 tab 即
- * 全量展开该组——所以「默认选中第一个子类」就能把 96 卡收成一组，其余 16 组收在切换条里，
- * 不新增任何 UI，也不改数据。
- *
- * 水合安全：判定只依赖 props（category.subCategories），服务端与客户端首帧结论一致，
- * 不读 mount / 视口 / localStorage。阈值取 8：≤8 个子类的分类保持「全部」视图不变。
- * 筛选态、聚焦直达（initialSelectedSubCatId）、编辑态都不受影响——它们各自显式传值。
- *
- * 2026-11-26 孤儿行规则豁免（主聊裁决）：选中子分类后该组是全量展开的完整列表，
- * 末行不满是自然收尾，不是布局缺陷——孤儿行断言（e2e/category-block-a11y.spec.ts）
- * 只约束收起/限量 teaser 网格。组件侧用 data-grid-expanded 显式标记完整列表
- * （与 data-grid-folded 互斥）；不要为凑整倍数向下切卡片，那会藏掉真实站点。
- */
-const MANY_SUBCATEGORIES_THRESHOLD = 8
 
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
 }
-
-function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
-  const subs = category.subCategories
-  if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
-  const first = subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)
-  return first ? first.id : null
-}
-
-
 
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,
@@ -207,6 +181,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   onTrashBlock,
   isCompactOutline = false,
   onNeedFullCategory,
+  previewLoadState,
 }: NavigationCategorySectionProps) {
   "use memo"
   const {
@@ -659,17 +634,6 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   const isFilterActive = Boolean(filterKeyword.trim() || selectedTag)
 
-  // 预览裁剪 partial：用户展开任一组 / 启用筛选 / 切到非默认子分类时
-  // 需要全量数据，通知父级按需取数替换。默认选中子分类（多子类分类
-  // 的初始态）不触发，避免挂载即全量拉取把 flight 瘦身抵消。
-  const needsFullCategory =
-    Object.values(expandedGroups).some(Boolean) ||
-    isFilterActive ||
-    (selectedSubCatId !== null && selectedSubCatId !== (initialSelectedSubCatId ?? defaultSubCatId))
-  useEffect(() => {
-    if (needsFullCategory) onNeedFullCategory?.()
-  }, [needsFullCategory, onNeedFullCategory])
-
   const filteredDirectItems = useMemo(() => {
     if (!isFilterActive) return sortedDirectItems
     return sortedDirectItems.filter(matchesFilter)
@@ -699,6 +663,20 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
       )
     : sortedDirectItems.length
+  // 从默认 tab 切回「全部」也是一次展开。网格实测比首屏宽时，仅为显示不满的组补拉。
+  const needsFullCategory = category.previewTrimmed === true && !isCollapsed && (
+    forceFull || isEditingLayout || isFilterActive || Object.values(expandedGroups).some(Boolean) ||
+    selectedSubCatId !== defaultSubCatId ||
+    (selectedSubCatId === null && (
+      sortedDirectItems.length < Math.min(limit, directTotalCount) ||
+      sortedSubCategories.some(({ subCategory, sortedSubItems }) =>
+        sortedSubItems.length < Math.min(limit, subCategory.totalCount ?? 0))
+    ))
+  )
+  useEffect(() => {
+    if (needsFullCategory && !previewLoadState) onNeedFullCategory?.(category.id)
+  }, [needsFullCategory, previewLoadState, onNeedFullCategory, category.id])
+
   const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
@@ -709,7 +687,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       revealTotal: Math.max(all.length, directTotalCount),
       revealing: directActive && count < all.length,
     }
-  }, [filteredDirectItems, directActive, revealCountFor])
+  }, [filteredDirectItems, directActive, revealCountFor, directTotalCount])
 
   /** 直属组当前显示的卡片 id（⋯ 菜单移动的基准列表） */
   const directDisplayedIds = useMemo(
@@ -1802,12 +1780,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     )}
                                   >
                                     <span>精选直属</span>
-                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
+                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${directTotalCount})`}</span>
                                   </button>
                                 )}
-                                {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
+                                {subCats.filter((sub) => isEditingLayout || (sub.totalCount ?? sub.items?.length ?? 0) > 0).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
+                                  const subItemCount = sub.totalCount ?? countCountableItems(sub.items)
                                   return (
                                     <button
                                       key={sub.id}
@@ -1851,6 +1829,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   清空此类目筛选
                                 </Button>
                               </div>
+                            )}
+                            {previewLoadState === 'loading' && <span role="status">加载中…</span>}
+                            {previewLoadState === 'error' && (
+                              <button type="button" onClick={() => onNeedFullCategory?.(category.id)}>加载失败，重试</button>
                             )}
                             {/* 一级分类下直接挂载的站点 */}
                             {(showDirectGroup && (sortedDirectItems.length > 0 || isCustom)) && (
@@ -1905,9 +1887,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 const canExpandSub =
                                   !forceFull &&
                                   !isFilterActive &&
-                                  selectedSubCatId === null &&
                                   Number.isFinite(limit) &&
-                                  sortedSubItems.length > limit
+                                  (selectedSubCatId === null ? revealTotal > limit : revealTotal > sortedSubItems.length)
                                 // 同级列表（↑/↓ 与拖拽的锚点）：取全部可见同级，不是当前
                                 // 选中的 tab 过滤后的 subGroups——tab 选中时 subGroups 只有
                                 // 一组，拿它当同级会把 ↑/↓ 全禁掉。
@@ -1926,7 +1907,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                           {subCategory.title}
                                         </h3>
                                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0)}
+                                          {subCategory.totalCount ?? countCountableItems(subCategory.items)}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
@@ -1947,7 +1928,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                         {canExpandSub && (
                                           <button
                                             type="button"
-                                            tabIndex={hasSubCatRail ? -1 : 0}
+                                            tabIndex={hasSubCatRail && !selectedSubCatId ? -1 : 0}
                                             onClick={() => toggleGroupExpanded(subCategory.id)}
                                             aria-expanded={isSubExpanded}
                                             data-group-toggle={subCategory.id}

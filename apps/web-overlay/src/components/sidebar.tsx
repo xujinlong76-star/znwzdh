@@ -670,10 +670,10 @@ export const Sidebar = memo(function Sidebar({
             const renderSidebarCategory = (category: (typeof visibleSidebarCategories)[number]) => {
               const visibleSubCategories = (category.subCategories || []).filter(
                 (sub) =>
-                  (!sub.items || sub.items.length > 0) &&
+                  (!sub.items || sub.items.length > 0 || (sub.totalCount ?? 0) > 0) &&
                   (bypassMaskTemporarily || !isSubcategoryHidden(sub.id))
               );
-              const totalSiteCount = countCategorySites(category);
+              const totalSiteCount = category.totalCount ?? countCategorySites(category);
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
               const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 
@@ -813,7 +813,7 @@ export const Sidebar = memo(function Sidebar({
                     className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden"
                   >
                     {visibleSubCategories.map((subCategory) => {
-                      const subCount = subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0);
+                      const subCount = subCategory.totalCount ?? countCountableItems(subCategory.items);
                       const isSubActive = focusedCategoryId === category.id && focusedSubCategoryId === subCategory.id;
                       return (
                         <Button
@@ -937,4 +937,3 @@ export const Sidebar = memo(function Sidebar({
     </TooltipProvider>
   )
 })
-

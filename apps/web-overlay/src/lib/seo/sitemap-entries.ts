@@ -185,7 +185,10 @@ export function tagEntries(
   const out: MetadataRoute.Sitemap = []
   for (const t of tags ?? []) {
     const slug = typeof t?.slug === 'string' ? t.slug.trim() : ''
-    const count = typeof t?.count === 'number' ? t.count : 0
+    // NaN/Infinity 的 `< minSites` 恒为 false，脏计数会绕过门槛把薄标签页
+    // 提交进 sitemap（页面侧按真实站点数 noindex，信号冲突）；非有限数按 0。
+    const count =
+      typeof t?.count === 'number' && Number.isFinite(t.count) ? t.count : 0
     if (!slug || count < minSites || seen.has(slug)) continue
     seen.add(slug)
     const lastModified = toDate(t.updatedAt)
@@ -207,8 +210,10 @@ export function countCategorySites(sites: SiteRef[]): Map<string, number> {
     // 单主指针：副指针（subCategoryId）在浏览侧不可见，计入会让一级根的
     // 子树合计重复计算同根副指针站点（如 jobs-and-career 11 → 13），
     // 产出指向 404 的 sitemap 条目。
-    const id = site.categoryId
-    if (typeof id === 'string' && id.trim()) counts.set(id, (counts.get(id) ?? 0) + 1)
+    const id = typeof site.categoryId === 'string' ? site.categoryId.trim() : ''
+    // 键须与 categoryEntries 的 trim 后查表口径一致，否则 " abc " 的计数
+    // 查不到，达标分类被误挡出 sitemap（漏收）。
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return counts
 }
@@ -237,7 +242,9 @@ export function categoryEntries(
     if (!id || c?.enabled === false || isHiddenCategory(c)) continue
     const key = categoryUrlKey(c)
     if (seen.has(key)) continue
-    if ((counts?.get(id) ?? 0) < minSites) continue
+    const n = counts?.get(id)
+    // NaN/Infinity 计数 `< minSites` 恒 false 会绕过门槛提交薄分类页；非有限按未达标。
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < minSites) continue
     seen.add(key)
     const lastModified = toDate(c.updatedAt)
     out.push({

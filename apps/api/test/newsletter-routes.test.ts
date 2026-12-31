@@ -83,6 +83,37 @@ describe("newsletter routes", () => {
     expect(again.statusCode).toBe(400);
   });
 
+  it("欢迎信投递失败时成功页直给退订链接，且真能退订（防 confirmed 锁死）", async () => {
+    const sub = await requestSubscribe(store(), "welcome-fail@example.com");
+    const originalMail = ctx.mail;
+    ctx.mail = {
+      isConfigured: () => true,
+      describe: () => "stub-failing",
+      sendMail: async () => ({ ok: false, error: "SMTP 投递失败" }),
+    };
+    try {
+      const q = `email=${encodeURIComponent("welcome-fail@example.com")}&token=${encodeURIComponent(sub.confirmToken ?? "")}`;
+      const confirmed = await app.inject({
+        method: "POST", url: "/api/newsletter/confirm",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        payload: q,
+      });
+      expect(confirmed.statusCode).toBe(200);
+      expect(confirmed.body).toContain("欢迎邮件发送失败");
+      const match = confirmed.body.match(/\/api\/newsletter\/unsubscribe\?email=[^"&]+(?:&amp;|&)token=([A-Za-z0-9_-]+)/);
+      expect(match).not.toBeNull();
+      const unsub = await app.inject({
+        method: "POST", url: "/api/newsletter/unsubscribe",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        payload: `email=${encodeURIComponent("welcome-fail@example.com")}&token=${encodeURIComponent(match?.[1] ?? "")}`,
+      });
+      expect(unsub.statusCode).toBe(200);
+      expect(unsub.body).toContain("已退订");
+    } finally {
+      ctx.mail = originalMail;
+    }
+  });
+
   it("状态自查错令牌 404，不泄漏订阅存在性", async () => {
     const res = await app.inject({
       method: "POST", url: "/api/newsletter/status",

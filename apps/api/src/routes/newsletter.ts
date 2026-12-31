@@ -110,8 +110,10 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         const q = `email=${encodeURIComponent(email)}&token=${encodeURIComponent(outcome.confirmToken)}`;
         const link = `${base()}/api/newsletter/confirm?${q}`;
         const reject = `${base()}/api/newsletter/unsubscribe?${q}`;
-        // 只向订阅者本人发确认信；投递失败不回滚 pending，用户可重新订阅重发
-        await ctx.mail.sendMail({
+        // 只向订阅者本人发确认信；投递失败不回滚 pending，用户可重新订阅重发。
+        // 失败必须留痕（不记邮箱/令牌），否则 SMTP 故障静默吞掉全部确认信；
+        // 响应仍统一 202，不泄漏邮箱订阅状态。
+        const sent = await ctx.mail.sendMail({
           to: email,
           subject: "确认订阅58q8导航快讯",
           text:
@@ -120,6 +122,7 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
             `如果不是你本人操作，忽略这封邮件即可，不会收到任何快讯；` +
             `也可以打开 ${reject} 明确拒绝。`,
         });
+        if (!sent.ok) req.log.warn("newsletter confirm mail delivery failed");
       }
       // 统一响应：不泄漏该邮箱此前是否已订阅
       return reply.code(202).send({ ok: true });
@@ -164,13 +167,22 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       }
       // 欢迎信（事务性，非群发）：把退订链接交到订阅者手里，闭环才成立。
       const unsub = `${base()}/api/newsletter/unsubscribe?email=${encodeURIComponent(email)}&token=${encodeURIComponent(outcome.unsubscribeToken)}`;
-      await ctx.mail.sendMail({
+      const sent = await ctx.mail.sendMail({
         to: email,
         subject: "已订阅58q8导航快讯",
         text:
           `订阅已确认。快讯上线后会发到这个邮箱，每封底部都有退订链接。\n\n` +
           `随时退订：${unsub}\n`,
       });
+      if (!sent.ok) {
+        // 欢迎信失败时退订令牌明文只剩这一处：库里只有哈希，confirmed 后
+        // 重订阅又被短路，不当场给链接用户就被锁死、无自助恢复。确认者
+        // 刚凭本人令牌 POST 成功，同一主体，成功页直给退订链接。
+        req.log.warn("newsletter welcome mail delivery failed");
+        return reply
+          .type("text/html")
+          .send(page("订阅成功", `<p>已确认订阅58q8导航快讯。欢迎邮件发送失败，请先保存你的退订链接：<a href="${esc(unsub)}">退订链接</a>，随时可退。</p>`));
+      }
       return reply
         .type("text/html")
         .send(page("订阅成功", "<p>已确认订阅58q8导航快讯。退订链接已发到你的邮箱，随时可退。</p>"));

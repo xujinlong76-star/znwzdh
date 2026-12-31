@@ -17,7 +17,7 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
   })
   // 本地开发直接放行，不做任何 fetch 拦截
 } else {
-  const CACHE = 'navhub-v7'
+  const CACHE = 'navhub-v8'
   const SHELL = [
     '/',
     '/offline',
@@ -31,6 +31,25 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
     '/icons/icon-512.png',
     '/manifest.webmanifest'
   ]
+
+  // 导航运行时缓存白名单：只缓存离线壳路由的 HTML。/admin、/auth、/me/* 子页等
+  // 登录态页面与带 token 的 URL（重置密码/验证邮箱链接）绝不入 Cache Storage——
+  // Cache.put 不看响应 Cache-Control，登出也不清 Cache Storage，写进去就会在
+  // 共享设备上被下一位使用者离线回放。缓存名升 v8 后 activate 会删旧缓存，
+  // 存量登录态页一并清掉。
+  const SHELL_ROUTES = new Set(SHELL.filter((entry) => !/\/[^/]*\.[^/]+$/.test(entry)))
+  const SENSITIVE_PARAMS = ['token', 'code', 'password', 'secret']
+  function isShellRoute(pathname) {
+    const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+    return SHELL_ROUTES.has(normalized)
+  }
+  function isCacheableNavigation(url, res) {
+    if (!isShellRoute(url.pathname)) return false
+    if (SENSITIVE_PARAMS.some((name) => url.searchParams.has(name))) return false
+    const cacheControl = (res.headers.get('cache-control') || '').toLowerCase()
+    if (cacheControl.includes('no-store') || cacheControl.includes('private')) return false
+    return true
+  }
 
   // 预缓存各离线壳页面引用的构建产物：SHELL 只抓 HTML 不会带 _next/static，
   // 首次离线打开时会白屏，因此在安装阶段顺手把脚本/样式收进缓存。
@@ -94,31 +113,33 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
           .then(async (res) => {
             // 只缓存 200 成功页，避免把 dev 重建期的 404/500 钉进缓存
             if (res && res.ok) {
-              const copy = res.clone()
-              caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined)
+              if (isCacheableNavigation(url, res)) {
+                const copy = res.clone()
+                caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined)
+              }
               return res
             }
             // 部署/上游抖动返回 5xx 时优先给已缓存的同页壳；404 是真不存在，
             // 不能拿离线壳掩盖。无同页缓存才退到 /offline。
             if (res && res.status >= 500) {
-              const hit = await caches.match(req)
+              const hit = isShellRoute(url.pathname) ? await caches.match(req) : undefined
               if (hit) return hit
               const offline = await caches.match('/offline')
               if (offline && url.pathname !== '/offline') {
-                return Response.redirect(`/offline?from=${encodeURIComponent(url.pathname + url.search)}`, 302)
+                return Response.redirect(`/offline?from=${encodeURIComponent(url.pathname)}`, 302)
               }
               if (offline) return offline
             }
             return res
           })
-          .catch(() => caches.match(req).then((hit) => {
+          .catch(() => (isShellRoute(url.pathname) ? caches.match(req) : Promise.resolve(undefined)).then((hit) => {
             if (hit) return hit
             return caches.match('/offline').then((offline) => {
               if (!offline) return offline
               // 已在 /offline 本身：直接返回缓存响应，避免 ?from 自循环
               if (url.pathname === '/offline') return offline
               // 未缓存的站内路由：带上原路径去 /offline，只做展示，不自动跳转
-              return Response.redirect(`/offline?from=${encodeURIComponent(url.pathname + url.search)}`, 302)
+              return Response.redirect(`/offline?from=${encodeURIComponent(url.pathname)}`, 302)
             })
           }))
       )

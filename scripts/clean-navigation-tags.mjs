@@ -526,8 +526,14 @@ export function cleanNavigationDocument(doc, options = {}) {
   }
 }
 
-// 解析命令行参数：--write/--dry-run/--file/--no-extract-orthogonal/--json-report/--limit
-function parseArgs(argv) {
+export const USAGE =
+  '用法: node scripts/clean-navigation-tags.mjs [--dry-run|--write] [--file <path>] ' +
+  '[--no-extract-orthogonal] [--json-report <path>] [--limit <非负整数>]'
+
+// 解析命令行参数（fail-closed）：未知参数、缺值、非法 --limit 一律抛错，
+// 绝不静默回落默认文件——否则 `--write --file`（缺值）或 `--write --file=x`
+// 会在操作者不知情时直接改写默认 navigation.json。
+export function parseArgs(argv) {
   const args = {
     write: false,
     dryRun: true,
@@ -536,22 +542,50 @@ function parseArgs(argv) {
     jsonReport: null,
     limit: 25,
   }
+  const takeValue = (flag, inline, i) => {
+    if (inline !== undefined) {
+      if (inline === '') throw new Error(`${flag} 缺少参数值`)
+      return [inline, i]
+    }
+    const next = argv[i + 1]
+    if (next === undefined || next.startsWith('--')) {
+      throw new Error(`${flag} 缺少参数值`)
+    }
+    return [next, i + 1]
+  }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
-    if (a === '--write') {
-      args.write = true
-      args.dryRun = false
-    } else if (a === '--dry-run') {
-      args.dryRun = true
-      args.write = false
-    } else if (a === '--file' && argv[i + 1]) {
-      args.file = resolve(process.cwd(), argv[++i])
-    } else if (a === '--no-extract-orthogonal') {
-      args.extractOrthogonal = false
-    } else if (a === '--json-report' && argv[i + 1]) {
-      args.jsonReport = resolve(process.cwd(), argv[++i])
-    } else if (a === '--limit' && argv[i + 1]) {
-      args.limit = Number(argv[++i]) || 25
+    const eq = a.indexOf('=')
+    const flag = eq === -1 ? a : a.slice(0, eq)
+    const inline = eq === -1 ? undefined : a.slice(eq + 1)
+    if (flag === '--write' || flag === '--dry-run' || flag === '--no-extract-orthogonal') {
+      if (inline !== undefined) throw new Error(`${flag} 不接受参数值`)
+      if (flag === '--write') {
+        args.write = true
+        args.dryRun = false
+      } else if (flag === '--dry-run') {
+        args.dryRun = true
+        args.write = false
+      } else {
+        args.extractOrthogonal = false
+      }
+    } else if (flag === '--file' || flag === '--json-report' || flag === '--limit') {
+      const [value, nextI] = takeValue(flag, inline, i)
+      i = nextI
+      if (flag === '--file') {
+        args.file = resolve(process.cwd(), value)
+      } else if (flag === '--json-report') {
+        args.jsonReport = resolve(process.cwd(), value)
+      } else {
+        if (!/^\d+$/.test(value)) {
+          throw new Error(`--limit 必须是非负整数，收到: ${value}`)
+        }
+        args.limit = Number(value)
+      }
+    } else if (flag === '--help' || flag === '-h') {
+      args.help = true
+    } else {
+      throw new Error(`未知参数: ${a}`)
     }
   }
   return args
@@ -603,7 +637,17 @@ function printReport(file, report, mode, limit) {
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
-  const args = parseArgs(process.argv.slice(2))
+  let args
+  try {
+    args = parseArgs(process.argv.slice(2))
+  } catch (err) {
+    console.error(`[clean-navigation-tags] ${err.message}\n${USAGE}`)
+    process.exit(2)
+  }
+  if (args.help) {
+    console.log(USAGE)
+    process.exit(0)
+  }
   if (!existsSync(args.file)) {
     console.error(`[clean-navigation-tags] 文件不存在: ${args.file}`)
     process.exit(1)

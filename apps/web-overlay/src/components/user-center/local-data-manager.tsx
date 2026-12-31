@@ -365,7 +365,8 @@ export function LocalDataManager() {
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+      // 延迟回收：个别浏览器（旧 Safari）下载是异步读取 blob 的，立即 revoke 会截断备份文件
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
 
       toast({
         title: '已导出本机全量数据快照',
@@ -390,6 +391,28 @@ export function LocalDataManager() {
       const text = await file.text()
       const data = JSON.parse(text)
 
+      // 信封门（任何写入之前）：导出侧写了 format/version，还原侧此前不验，
+      // {} / [] / 选错的任意 JSON 五段全跳过、终局照样报「还原成功」。
+      // format 存在则必须对上；且至少一个已知段类型正确，否则零写入直接失败。
+      const KNOWN_SEGMENTS = ['favorites', 'diyConfig', 'recentVisits', 'settings', 'localFolders'] as const
+      const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+        typeof v === 'object' && v !== null && !Array.isArray(v)
+      if (!isPlainObject(data)) {
+        throw new Error('不是有效的本机备份文件（顶层不是对象）')
+      }
+      if ('format' in data && data.format !== 'navhub-local-full-backup') {
+        throw new Error('不是有效的本机备份文件（format 不匹配）')
+      }
+      const segmentUsable = (key: (typeof KNOWN_SEGMENTS)[number]): boolean => {
+        const v = (data as Record<string, unknown>)[key]
+        return key === 'diyConfig' || key === 'settings' ? isPlainObject(v) : Array.isArray(v)
+      }
+      if (!KNOWN_SEGMENTS.some(segmentUsable)) {
+        throw new Error('不是有效的本机备份文件（没有任何可还原的数据段）')
+      }
+      /** 各段失败台账：任一段没落地，终局 toast 必须如实列明，不许报全量成功 */
+      const restoreFailures: string[] = []
+
       let restoredFavorites = 0
       let restoredCustomSites = 0
       let restoredVisits = 0
@@ -397,11 +420,19 @@ export function LocalDataManager() {
       let diyRestoreFailed: string | null = null
 
       // 1. 恢复书签收藏
-      if (Array.isArray(data.favorites) && data.favorites.length > 0) {
+      if ('favorites' in data && !Array.isArray(data.favorites)) {
+        restoreFailures.push('书签收藏（备份里该段格式无效，已跳过）')
+      } else if (Array.isArray(data.favorites) && data.favorites.length > 0) {
         const favRes = importFavoritesJson(JSON.stringify(data.favorites))
         if (favRes.ok) {
           // 实际并回数 = 新增 + 更新；已在收藏里的不重复算
           restoredFavorites = favRes.imported + favRes.updated
+          if (favRes.skippedInvalid > 0) {
+            restoreFailures.push(`书签收藏有 ${favRes.skippedInvalid} 条格式无效未导入`)
+          }
+        } else {
+          // 存储被拦 / 落盘失败时 importJson 明确回 ok:false，此前无 else 静默归零
+          restoreFailures.push(`书签收藏未还原（${favRes.error || '导入失败'}）`)
         }
       }
 
@@ -442,9 +473,14 @@ export function LocalDataManager() {
       }
 
       // 3. 恢复离线足迹
-      if (Array.isArray(data.recentVisits)) {
+      if ('recentVisits' in data && !Array.isArray(data.recentVisits)) {
+        restoreFailures.push('历史足迹（备份里该段格式无效，已跳过）')
+      } else if (Array.isArray(data.recentVisits)) {
+        let skippedVisits = 0
         for (const visit of data.recentVisits) {
-          if (visit.id && visit.title && visit.href) {
+          // 条目可能是 null/脏形状：跳过并入账，不让它在前段已落地后
+          // 抛错把整次还原报成「还原失败」（与已发生的半截写入矛盾）
+          if (visit && typeof visit === 'object' && visit.id && visit.title && visit.href) {
             recordOfflineVisit({
               id: visit.id,
               title: visit.title,
@@ -452,30 +488,48 @@ export function LocalDataManager() {
               icon: visit.icon,
             })
             restoredVisits++
+          } else {
+            skippedVisits++
           }
+        }
+        if (skippedVisits > 0) {
+          restoreFailures.push(`历史足迹有 ${skippedVisits} 条格式无效未恢复`)
         }
         await refreshVisits()
       }
 
       // 4. 恢复本地偏好设置
-      if (data.settings && typeof data.settings === 'object') {
-        writeLocalUserSettings(data.settings)
-      }
-
-      // 5. 恢复本地收藏夹分组
-      if (Array.isArray(data.localFolders) && data.localFolders.length > 0) {
-        try {
-          writeRawOrThrow(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(data.localFolders))
-        } catch {
-          /* 忽略本地存储写入异常 */
+      if ('settings' in data && !(data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings))) {
+        restoreFailures.push('偏好设置（备份里该段格式无效，已跳过）')
+      } else if (data.settings && typeof data.settings === 'object') {
+        // writeLocalUserSettings 内部吞错、失败也返回归一化模型：写后回读，
+        // 以 updatedAt 是否等于本次写入值判真落地（配额满时回读是旧值）
+        const written = writeLocalUserSettings(data.settings)
+        if (readLocalUserSettings().updatedAt !== written.updatedAt) {
+          restoreFailures.push('偏好设置未存住（本地存储写入失败）')
         }
       }
 
+      // 5. 恢复本地收藏夹分组
+      if ('localFolders' in data && !Array.isArray(data.localFolders)) {
+        restoreFailures.push('收藏夹分组（备份里该段格式无效，已跳过）')
+      } else if (Array.isArray(data.localFolders) && data.localFolders.length > 0) {
+        try {
+          writeRawOrThrow(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(data.localFolders))
+        } catch {
+          restoreFailures.push('收藏夹分组未存住（本地存储写入失败）')
+        }
+      }
+
+      const failedParts = [
+        ...(diyRestoreFailed ? [`排版配置未还原（${diyRestoreFailed}）`] : []),
+        ...restoreFailures,
+      ]
       toast(
-        diyRestoreFailed
+        failedParts.length > 0
           ? {
               title: '本地数据已部分还原',
-              description: `已恢复 ${restoredFavorites} 条书签、${restoredCustomSites} 个自定义网址与 ${restoredVisits} 条历史足迹；排版配置未还原（${diyRestoreFailed}）。`,
+              description: `已恢复 ${restoredFavorites} 条书签、${restoredCustomSites} 个自定义网址与 ${restoredVisits} 条历史足迹；未落地：${failedParts.join('；')}。`,
               variant: 'destructive' as const,
             }
           : {

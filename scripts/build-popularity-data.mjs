@@ -172,21 +172,77 @@ export function buildPopularityData(csvText, navDoc, { version, generatedAt, pin
   };
 }
 
+export const USAGE =
+  "用法: node scripts/build-popularity-data.mjs --csv <popularity-scores.csv> [--version X] [--date YYYY-MM-DD] [--check]";
+
+const VALUE_FLAGS = new Set(["csv", "version", "date"]);
+
+/**
+ * 严格参数解析（fail-closed）：未知参数、位置参数、缺值（含等号空值、值位被下一
+ * flag 占据）、重复传值、布尔 flag 带值、非法 --date 一律抛错，绝不静默忽略——
+ * 否则 `--chek` 拼错会把只校验变成写盘覆盖 popularity-data.json，`--csv --check`
+ * 会把 flag 当路径，`--version` 缺值会把 undefined 写进数据文件。
+ * 支持 --flag=value 形式（此前被静默忽略）。
+ */
+export function parseArgs(argv) {
+  const args = { version: "2026-12-01.1", date: "2026-12-01", check: false, csv: null, help: false };
+  const seen = new Set();
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i];
+    if (token === "--help" || token === "-h") {
+      args.help = true;
+      continue;
+    }
+    if (token === "--check") {
+      args.check = true;
+      continue;
+    }
+    const m = /^--([a-z-]+)(?:=(.*))?$/.exec(token);
+    if (!m || !VALUE_FLAGS.has(m[1])) {
+      throw new Error(`未知参数: ${token}`);
+    }
+    const name = m[1];
+    if (seen.has(name)) throw new Error(`参数重复: --${name}`);
+    seen.add(name);
+    let value = m[2];
+    if (value === undefined) {
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith("--")) {
+        throw new Error(`参数 --${name} 缺值`);
+      }
+      value = next;
+      i++;
+    }
+    if (value === "") throw new Error(`参数 --${name} 缺值（等号后为空）`);
+    args[name] = value;
+  }
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(args.date);
+  const d = dm ? new Date(Date.UTC(+dm[1], +dm[2] - 1, +dm[3])) : null;
+  if (!d || d.getUTCFullYear() !== +dm[1] || d.getUTCMonth() !== +dm[2] - 1 || d.getUTCDate() !== +dm[3]) {
+    throw new Error(`--date 必须是真实日期 YYYY-MM-DD，收到: ${args.date}`);
+  }
+  if (!args.help && !args.csv) {
+    throw new Error("缺 --csv <popularity-scores.csv>");
+  }
+  return args;
+}
+
 /**
  * 入口：读热度 CSV 与导航文档生成热度数据；--check 只校验不写盘，默认写 popularity-data.json。
- * 缺 --csv 或校验失败退出非 0，不写盘。
+ * 参数错误 exit 2、校验失败 exit 1，均不写盘；--help 只打印用法 exit 0。
  */
 function main(argv) {
-  const args = { version: "2026-12-01.1", date: "2026-12-01", check: false, csv: null };
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--csv") args.csv = argv[++i];
-    else if (argv[i] === "--version") args.version = argv[++i];
-    else if (argv[i] === "--date") args.date = argv[++i];
-    else if (argv[i] === "--check") args.check = true;
-  }
-  if (!args.csv) {
-    console.error("用法: node scripts/build-popularity-data.mjs --csv <popularity-scores.csv> [--version X] [--date YYYY-MM-DD] [--check]");
+  let args;
+  try {
+    args = parseArgs(argv);
+  } catch (err) {
+    console.error(`参数错误: ${err.message}`);
+    console.error(USAGE);
     process.exit(2);
+  }
+  if (args.help) {
+    console.log(USAGE);
+    return;
   }
   const csvText = readFileSync(args.csv, "utf8");
   const navDoc = JSON.parse(readFileSync(NAV_PATH, "utf8"));

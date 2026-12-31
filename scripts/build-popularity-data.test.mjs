@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPopularityData, parseCsv } from "./build-popularity-data.mjs";
+import { buildPopularityData, parseArgs, parseCsv } from "./build-popularity-data.mjs";
 
 /**
  * 知名度数据生成器校验测试（方案 A）：id 唯一、分数 0–100、种子覆盖完整、
@@ -113,5 +113,45 @@ describe("parseCsv", () => {
       ["a", "b,c", 'd"e'],
       ["1", "2", "3"],
     ]);
+  });
+});
+
+describe("parseArgs（fail-closed）", () => {
+  it("正常参数与默认值", () => {
+    expect(parseArgs(["--csv", "a.csv", "--check"])).toMatchObject({
+      csv: "a.csv",
+      check: true,
+      version: "2026-12-01.1",
+      date: "2026-12-01",
+      help: false,
+    });
+  });
+
+  it("支持 --flag=value", () => {
+    expect(parseArgs(["--csv=a.csv", "--version=v2", "--date=2026-12-31"])).toMatchObject({
+      csv: "a.csv",
+      version: "v2",
+      date: "2026-12-31",
+    });
+  });
+
+  it("--help 不要求 --csv", () => {
+    expect(parseArgs(["--help"]).help).toBe(true);
+  });
+
+  it.each([
+    [["--csv", "a.csv", "--chek"], "未知参数"],
+    [["--csv", "a.csv", "extra"], "未知参数"],
+    [["--csv"], "缺值"],
+    [["--csv", "--check"], "缺值"],
+    [["--csv="], "缺值"],
+    [["--csv", "a.csv", "--version"], "缺值"],
+    [["--csv", "a.csv", "--csv", "b.csv"], "重复"],
+    [["--csv", "a.csv", "--check=true"], "未知参数"],
+    [["--csv", "a.csv", "--date", "2026-02-30"], "真实日期"],
+    [["--csv", "a.csv", "--date", "12/31/2026"], "真实日期"],
+    [[], "缺 --csv"],
+  ])("非法参数 %j 抛错", (argv, fragment) => {
+    expect(() => parseArgs(argv)).toThrow(fragment);
   });
 });

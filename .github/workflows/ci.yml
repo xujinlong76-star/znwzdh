@@ -113,6 +113,8 @@ jobs:
           # --no-renames：跨类型重命名（如代码改名为 .md）两侧路径都参与
           # 分类，避免只看到新名被误判纯文档；diff 出错立即失败且不输出
           # docs_only，绝不把「读不到变更面」当成纯文档或全量放行。
+          # 只关闭本步骤的非 ASCII 转义；引号、反斜线和控制符仍由 Git 加引号，保守走全量。
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false
           if ! files=$(git diff --no-ext-diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" --); then
             echo "::error::git diff 读取 PR 变更文件失败，拒绝判定 docs_only"
             exit 1
@@ -669,14 +671,9 @@ jobs:
         # （重跑、比对、复现红灯都靠它），日志第一行就打出生效的 key，
         # 本地 `--rotate=<那个 SHA>` 就能重放那一轮。
         run: |
-          ready=0
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then ready=1; break; fi
-            sleep 2
-          done
-          smcount=$(curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -c '<loc>' || true)
-          if [ "$ready" != "1" ]; then
-            echo "::error::sitemap 120s 内没有 /site/* 条目（中枢失联或 seed 空），当前条目数 ${smcount}"
+          # 根和所有子片共用一次 120s 就绪预算，计数来自同一份完整快照。
+          if ! smcount=$(node scripts/lib/read-isr-sitemap.mjs --ready "http://localhost:$NAVHUB_ISR_WEB_PORT"); then
+            echo "::error::sitemap 120s 内未取得含 /site/* 的完整清单（检查中枢、seed 和子片），当前条目数 ${smcount:-0}"
             tail -20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
@@ -826,11 +823,10 @@ jobs:
           warm=0
           for i in $(seq 1 3); do
             purge_caches
-            sm=$(curl -sf --max-time 30 http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
-            # 每条赋值管道都带 || true：runner 默认可能是 -e（甚至 -eo pipefail），
-            # grep 没匹配到会让整条赋值返回非 0，把「渲染链没跑通」误炸成步骤退出码 1
-            head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -1 | sed 's|<loc>||' || true)
-            tail_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | tail -1 | sed 's|<loc>||' || true)
+            head_url= tail_url= site_count=0
+            if sample=$(node scripts/lib/read-isr-sitemap.mjs --warm "http://localhost:$NAVHUB_ISR_WEB_PORT"); then
+              read -r site_count head_url tail_url <<< "$sample"
+            fi
             if [ -n "${head_url:-}" ] && [ -n "${tail_url:-}" ] && ! is_shell "$(curl -s --max-time 30 "$head_url" || true)"; then
               warm=1
               break
@@ -838,8 +834,7 @@ jobs:
             sleep 3
           done
           if [ "$warm" != "1" ]; then
-            printf '::error::预检失败：公开额度还没抽干，三次都现渲染不出一页正文（sitemap %s 字节、/site/* 条目 %s 条）—— web→中枢的渲染链本身没跑通（连接池/中枢没就绪），与豁免无关\n' \
-              "${#sm}" "$(printf '%s\n' "$sm" | grep -cE '<loc>[^<]*/site/[^<]*' || true)"
+            printf '::error::预检失败：公开额度还没抽干，三次都现渲染不出一页正文（完整清单 /site/* 条目 %s 条）—— web→中枢的渲染链本身没跑通（连接池/中枢没就绪），与豁免无关\n' "$site_count"
             printf '::error::$NAVHUB_ISR_WEB_PORT=%s $NAVHUB_ISR_API_PORT=%s | 中枢日志尾部：%s\n' \
               "$(port_owner $NAVHUB_ISR_WEB_PORT)" "$(port_owner $NAVHUB_ISR_API_PORT)" "$(tail -c 400 $RUNNER_TEMP/hub-limited.log | tr '\n%' '|')"
             tail -20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true

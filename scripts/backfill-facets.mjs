@@ -35,25 +35,35 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 
 const ROOT = process.cwd();
-const storeRequire = createRequire(path.join(ROOT, "packages/store/package.json"));
 
-let Database;
-try {
-  Database = storeRequire("better-sqlite3");
-} catch (err) {
-  console.error("无法加载 better-sqlite3（请先在仓库根执行 pnpm install）:", err.message);
-  process.exit(1);
+/**
+ * 参数解析 fail-closed：--apply 会 DELETE+重写 site_facets，目标库绝不能靠猜。
+ * --db 缺值/空值/值是旗标、--db= 空值、重复 --db、未知参数一律抛错退出，
+ * 绝不静默回落默认库 data/navhub.db（旧实现 `--apply --db` 或 `--db=<副本>`
+ * 都会回落默认库直接写入，操作者以为在写副本）。默认库只在完全未传 --db 时用。
+ */
+export function parseBackfillFacetsArgs(args) {
+  let apply = false;
+  let db = null;
+  const takeDb = (value) => {
+    if (db !== null) throw new Error("--db 只能指定一次，目标库不明确，拒绝执行");
+    if (!value || !value.trim() || value.startsWith("--")) {
+      throw new Error("--db 必须带非空路径值，拒绝回落默认库");
+    }
+    db = value;
+  };
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--apply") apply = true;
+    else if (arg === "--db") takeDb(args[++i]);
+    else if (arg.startsWith("--db=")) takeDb(arg.slice("--db=".length));
+    else throw new Error(`未知参数：${arg}（只接受 --apply 与 --db <path>）`);
+  }
+  return { apply, dbPath: db ?? "data/navhub.db" };
 }
-
-const args = process.argv.slice(2);
-const apply = args.includes("--apply");
-const dbArgIdx = args.indexOf("--db");
-const dbPath = path.resolve(
-  ROOT,
-  dbArgIdx >= 0 && args[dbArgIdx + 1] ? args[dbArgIdx + 1] : "data/navhub.db",
-);
 
 /**
  * 受控词表白名单——**唯一事实源是 packages/core/src/facets.ts**。
@@ -184,6 +194,25 @@ function deriveFacets(site, tags) {
  * 加 --apply 才写 site_facets 表（写库操作）。
  */
 function main() {
+  let parsed;
+  try {
+    parsed = parseBackfillFacetsArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error("[facets] 参数错误:", err.message);
+    process.exitCode = 1;
+    return;
+  }
+  const { apply } = parsed;
+  const dbPath = path.resolve(ROOT, parsed.dbPath);
+  let Database;
+  try {
+    const storeRequire = createRequire(path.join(ROOT, "packages/store/package.json"));
+    Database = storeRequire("better-sqlite3");
+  } catch (err) {
+    console.error("无法加载 better-sqlite3（请先在仓库根执行 pnpm install）:", err.message);
+    process.exitCode = 1;
+    return;
+  }
   if (!apply) {
     console.log("[facets] DRY-RUN（不写库；加 --apply 才落盘）");
   }
@@ -263,4 +292,6 @@ function main() {
   }
 }
 
-main();
+const isMain =
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) main();

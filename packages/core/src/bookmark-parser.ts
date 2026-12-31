@@ -567,7 +567,10 @@ export function canonicalBookmarkKey(href: string): string {
   try {
     const u = new URL(norm.startsWith('http') ? norm : `https://${norm}`);
     const host = u.hostname.toLowerCase().replace(/^www\./, '');
-    return `${u.protocol}//${host}${u.pathname}${u.search}${u.hash}`;
+    // 非默认端口必须入键：同 host 不同端口是不同服务，丢端口会误判重复丢弃书签
+    // （URL 已把默认端口归一为空，显式 :443/:80 与无端口同键，语义正确）
+    const port = u.port ? `:${u.port}` : '';
+    return `${u.protocol}//${host}${port}${u.pathname}${u.search}${u.hash}`;
   } catch { return norm.toLowerCase().replace(/^https?:\/\/(www\.)?/, 'https://'); }
 }
 export function deduplicateBookmarkItems<
@@ -585,7 +588,7 @@ export function deduplicateBookmarkItems<
     if (norm) existingUrlSet.add(norm)
     try {
       const u = new URL(norm.startsWith('http') ? norm : `https://${norm}`)
-      existingTitleDomainSet.add(`${u.hostname}::${item.title.trim().toLowerCase()}`)
+      existingTitleDomainSet.add(`${u.hostname}${u.port ? `:${u.port}` : ''}::${item.title.trim().toLowerCase()}`)
     } catch {}
   }
 
@@ -602,7 +605,7 @@ export function deduplicateBookmarkItems<
     if (!isDuplicate) {
       try {
         const u = new URL(norm.startsWith('http') ? norm : `https://${norm}`)
-        const titleKey = `${u.hostname}::${item.title.trim().toLowerCase()}`
+        const titleKey = `${u.hostname}${u.port ? `:${u.port}` : ''}::${item.title.trim().toLowerCase()}`
         if (existingTitleDomainSet.has(titleKey)) {
           isDuplicate = true
         } else {

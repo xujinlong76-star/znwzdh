@@ -6,6 +6,7 @@ import {
   parseMarkdownBookmarks,
   parseUniversalBookmarks,
   deduplicateBookmarkItems,
+  canonicalBookmarkKey,
   stripHtmlTags,
 } from '../src/bookmark-parser'
 
@@ -274,6 +275,46 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     expect(result.duplicates).toHaveLength(3)
     expect(result.stats.addedCount).toBe(2)
     expect(result.stats.duplicateCount).toBe(3)
+  })
+
+  it('去重键纳入非默认端口：同 host 不同端口不误判重复', () => {
+    // 不同端口是不同服务，键必须不同
+    expect(canonicalBookmarkKey('https://example.com:8080/a')).not.toBe(
+      canonicalBookmarkKey('https://example.com:9090/a'),
+    )
+    expect(canonicalBookmarkKey('https://example.com:8080/a')).not.toBe(
+      canonicalBookmarkKey('https://example.com/a'),
+    )
+    // 显式默认端口与无端口同键（URL 归一）
+    expect(canonicalBookmarkKey('https://example.com:443/a')).toBe(
+      canonicalBookmarkKey('https://example.com/a'),
+    )
+    expect(canonicalBookmarkKey('http://example.com:80/a')).toBe(
+      canonicalBookmarkKey('http://example.com/a'),
+    )
+    // www 剥离与跟踪参数剥离不丢端口
+    expect(canonicalBookmarkKey('https://www.example.com:8080/a?utm_source=x')).toBe(
+      canonicalBookmarkKey('https://example.com:8080/a'),
+    )
+
+    const existing = [{ title: 'A', href: 'https://example.com:8080/a' }]
+    const incoming = [
+      { title: 'B', href: 'https://example.com:9090/a' }, // 不同端口，全新
+      { title: 'C', href: 'https://example.com/a' }, // 默认端口，全新
+      { title: 'A2', href: 'https://example.com:8080/a' }, // 同端口，重复
+    ]
+    const result = deduplicateBookmarkItems(existing, incoming)
+    expect(result.unique.map((i) => i.title)).toEqual(['B', 'C'])
+    expect(result.duplicates).toHaveLength(1)
+
+    // 弱匹配（同标题+同域名）跨端口不判重，同端口仍判重
+    const weakExisting = [{ title: 'Same', href: 'https://example.com:8080/x' }]
+    expect(
+      deduplicateBookmarkItems(weakExisting, [{ title: 'Same', href: 'https://example.com:9090/y' }]).unique,
+    ).toHaveLength(1)
+    expect(
+      deduplicateBookmarkItems(weakExisting, [{ title: 'Same', href: 'https://example.com:8080/y' }]).duplicates,
+    ).toHaveLength(1)
   })
 })
 

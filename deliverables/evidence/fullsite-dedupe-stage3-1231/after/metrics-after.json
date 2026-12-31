@@ -1,0 +1,61 @@
+{
+  "mode": "after",
+  "sourceFlags": {
+    "vaultHeaderHasFav": false,
+    "vaultExportSplit": false,
+    "vaultCustomGated": true,
+    "mineTopGated": true,
+    "instHasHeroBrowse": false
+  },
+  "capturedAt": "2026-12-31T00:16:07.603Z",
+  "checks": {
+    "me-vault-empty-1440x900": {
+      "overflowX": 0,
+      "favorites_links": 1,
+      "custom_links": 1,
+      "publish_links": 0,
+      "marketplace_links": 0,
+      "screenshot": "me-vault-empty-1440x900-after.png"
+    },
+    "me-vault-empty-390x844": {
+      "overflowX": 0,
+      "favorites_links": 1,
+      "custom_links": 1,
+      "publish_links": 0,
+      "marketplace_links": 0,
+      "screenshot": "me-vault-empty-390x844-after.png"
+    },
+    "marketplace-mine-empty-1440x900": {
+      "overflowX": 0,
+      "favorites_links": 0,
+      "custom_links": 0,
+      "publish_links": 1,
+      "marketplace_links": 1,
+      "screenshot": "marketplace-mine-empty-1440x900-after.png"
+    },
+    "marketplace-mine-empty-390x844": {
+      "overflowX": 0,
+      "favorites_links": 0,
+      "custom_links": 0,
+      "publish_links": 1,
+      "marketplace_links": 1,
+      "screenshot": "marketplace-mine-empty-390x844-after.png"
+    },
+    "marketplace-installed-empty-1440x900": {
+      "overflowX": 0,
+      "favorites_links": 0,
+      "custom_links": 0,
+      "publish_links": 0,
+      "marketplace_links": 2,
+      "screenshot": "marketplace-installed-empty-1440x900-after.png"
+    },
+    "marketplace-installed-empty-390x844": {
+      "overflowX": 0,
+      "favorites_links": 0,
+      "custom_links": 0,
+      "publish_links": 0,
+      "marketplace_links": 2,
+      "screenshot": "marketplace-installed-empty-390x844-after.png"
+    }
+  }
+}

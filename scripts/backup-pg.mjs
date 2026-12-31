@@ -17,7 +17,7 @@
  * 退出码：0 成功；1 失败（含产物为空 / 不可读）。
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,6 +56,15 @@ mkdirSync(outDir, { recursive: true });
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_").slice(0, 19);
 const dest = path.join(outDir, `navhub-pg-${stamp}.dump`);
+// 原子落盘：先写 .partial，校验全过才 rename 成正式名。失败时半成品若以正式名
+// 留在目录里，会被新鲜度检查误判 fresh、被轮换计入保留窗口挤掉好备份。
+const partial = dest + ".partial";
+function fail(message) {
+  if (existsSync(partial)) unlinkSync(partial);
+  console.error(message);
+  process.exit(1);
+}
+if (existsSync(dest)) { console.error(`目标已存在（同秒重复运行？）: ${dest}`); process.exit(1); }
 
 console.log(`目标:   ${dest}`);
 console.log(`方式:   ${args.docker ? `docker exec ${args.docker}` : "本地 pg_dump"}`);
@@ -68,42 +77,24 @@ if (args.docker) {
     encoding: "buffer",
     maxBuffer: 1 << 30,
   });
-  if (res.error) {
-    console.error("执行 docker exec 失败:", res.error.message);
-    process.exit(1);
-  }
-  if (res.status !== 0) {
-    console.error("pg_dump 失败:", String(res.stderr || "").trim());
-    process.exit(1);
-  }
-  writeFileSync(dest, res.stdout);
+  if (res.error) fail(`执行 docker exec 失败: ${res.error.message}`);
+  if (res.status !== 0) fail(`pg_dump 失败: ${String(res.stderr || "").trim()}`);
+  writeFileSync(partial, res.stdout);
 } else {
-  res = spawnSync("pg_dump", [url, "-Fc", "-f", dest], { encoding: "utf8" });
-  if (res.error) {
-    console.error("执行 pg_dump 失败:", res.error.message);
-    console.error("（宿主机没装 PostgreSQL 客户端时，改用 --docker <postgres 容器名>）");
-    process.exit(1);
-  }
-  if (res.status !== 0) {
-    console.error("pg_dump 失败:", String(res.stderr || "").trim());
-    process.exit(1);
-  }
+  res = spawnSync("pg_dump", [url, "-Fc", "-f", partial], { encoding: "utf8" });
+  if (res.error) fail(`执行 pg_dump 失败: ${res.error.message}（宿主机没装 PostgreSQL 客户端时，改用 --docker <postgres 容器名>）`);
+  if (res.status !== 0) fail(`pg_dump 失败: ${String(res.stderr || "").trim()}`);
 }
 
 // 产物校验：空文件 / 读不出来等于没备份
-if (!existsSync(dest) || statSync(dest).size === 0) {
-  console.error("备份产物为空，备份失败");
-  process.exit(1);
-}
+if (!existsSync(partial) || statSync(partial).size === 0) fail("备份产物为空，备份失败");
 if (!args.docker) {
   // 能列出目录说明是合法的自定义格式归档
-  const list = spawnSync("pg_restore", ["-l", dest], { encoding: "utf8" });
-  if (list.status !== 0) {
-    console.error("备份产物不是合法的自定义格式归档:", String(list.stderr || "").trim());
-    process.exit(1);
-  }
+  const list = spawnSync("pg_restore", ["-l", partial], { encoding: "utf8" });
+  if (list.status !== 0) fail(`备份产物不是合法的自定义格式归档: ${String(list.stderr || "").trim()}`);
 }
 
+renameSync(partial, dest);
 const size = statSync(dest).size;
 console.log(`完成:   ${(size / 1024 / 1024).toFixed(2)} MB，耗时 ${Date.now() - t0} ms`);
 console.log("恢复:   createdb <新库> && pg_restore -d <新库> --no-owner " + dest);

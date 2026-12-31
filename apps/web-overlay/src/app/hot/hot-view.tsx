@@ -454,17 +454,9 @@ export default function HotView({
                    这是产品冷启动而非故障，应该给出可行动的引导而不是干巴巴的占位。
                    其余榜（安装/飙升）空则说明确实没有符合条件的插件。 */
                 group.key === 'rating' ? (
-                  <div className="space-y-2 py-2">
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      口碑榜待你开启 · 使用插件后写下第一条评价即可点亮榜单
-                    </p>
-                    <Link
-                      href="/marketplace"
-                      className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      去逛插件市场 →
-                    </Link>
-                  </div>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed py-2">
+                    口碑榜待你开启 · 使用插件后写下第一条评价即可点亮榜单
+                  </p>
                 ) : (
                   <p className="text-[11px] text-muted-foreground py-2">
                     {group.key === 'fresh'

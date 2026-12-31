@@ -230,14 +230,39 @@ async function loadCategoryPageFromDoc(
   }
 }
 
+class CategoryCacheBypassError extends Error {
+  readonly fallback: CategoryPageData
+  constructor(fallback: CategoryPageData) {
+    super('category-page-degraded')
+    this.fallback = fallback
+  }
+}
+
 /**
  * 加载分类页数据：分类树、当前分类站点分页与子树计数。
- * 并行取数，中枢失败时降级。
+ * 并行取数，中枢失败时降级（失败态不进 'use cache'，外层当次降级渲染）。
  * @param ref 分类引用（slug 或 id）
  * @param page 页码
  * @returns 分类页数据（含是否达标收录门槛）
  */
 export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
+  try {
+    return await loadCategoryPageCached(ref, page)
+  } catch (err) {
+    if (err instanceof CategoryCacheBypassError) return err.fallback
+    return {
+      categories: null,
+      category: null,
+      res: null,
+      sites: [],
+      counts: null,
+      degraded: true,
+      qualifies: false,
+    }
+  }
+}
+
+async function loadCategoryPageCached(ref: string, page: number): Promise<CategoryPageData> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
@@ -296,7 +321,13 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
     const fromDoc = await loadCategoryPageFromDoc(resolvedRef, page, categories, rawCounts)
     if (fromDoc) return fromDoc
   }
-  return { categories, category, res, sites, counts, degraded, qualifies }
+  const result: CategoryPageData = { categories, category, res, sites, counts, degraded, qualifies }
+  // 失败/降级结果绝不进 'use cache'：抛错携带当次降级结果，由外层 catch 降级渲染，
+  // 中枢一恢复下一次请求立刻拿到真数据，不被 60s/600s 空壳锁死。
+  if (degraded || categories === null) {
+    throw new CategoryCacheBypassError(result)
+  }
+  return result
 }
 
 // 取分类页显示名，取不到用“分类”

@@ -3,16 +3,40 @@ import { getFileContentWithStatus } from '@/lib/github'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { normalizeSettings, SITE_CONTENT_PATH, type SiteSettings } from '@/lib/site-settings'
 
-/**
- * 读站点设置（带状态的读取只取 settings 部分）。
- * @returns 站点设置
- */
-export async function readSiteSettings(): Promise<SiteSettings> {
-  // 本身即 'use cache'：根布局与元数据链直接 await 本函数时，预渲染只
-  // 认直接 await 的缓存函数（隔一层普通 async 包装会被判 runtime data）。
+type SiteSettingsWithStatus = {
+  settings: SiteSettings
+  degraded: boolean
+}
+
+class SiteSettingsCacheBypassError extends Error {
+  readonly fallback: SiteSettingsWithStatus
+  constructor(fallback: SiteSettingsWithStatus) {
+    super('site-settings-degraded')
+    this.fallback = fallback
+  }
+}
+
+async function readSiteSettingsWithStatusCached(): Promise<SiteSettingsWithStatus> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
+  const { data, degraded } = await getFileContentWithStatus(SITE_CONTENT_PATH)
+  const result: SiteSettingsWithStatus = { settings: normalizeSettings(data), degraded }
+  // 降级结果绝不进 'use cache'：避免中枢短暂抖动把全站品牌配置锁死 10 分钟空壳；
+  // 抛错携带当次归一化默认值，由外层 catch 当次降级返回。
+  if (degraded) {
+    throw new SiteSettingsCacheBypassError(result)
+  }
+  return result
+}
+
+/**
+ * 读站点设置（带状态的读取只取 settings 部分）。
+ * 复用 readSiteSettingsWithStatus：外层不额外套 'use cache' 避免锁死降级默认值，
+ * 且不引入 no-store / headers() / Date.now() 等动态 API，保持 Cache Components 预渲染兼容。
+ * @returns 站点设置
+ */
+export async function readSiteSettings(): Promise<SiteSettings> {
   return (await readSiteSettingsWithStatus()).settings
 }
 
@@ -23,13 +47,11 @@ export async function readSiteSettings(): Promise<SiteSettings> {
 // static to dynamic"）。「保存后刷新即见新值」由 /api/site 写成功后的
 // 对同一标签做立即过期（revalidateTag 的 expire: 0 口径）负责——对 'use cache' 条目
 // 同样立即过期，不靠绕过缓存。
-export async function readSiteSettingsWithStatus(): Promise<{
-  settings: SiteSettings
-  degraded: boolean
-}> {
-  'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
-  cacheTag(HUB_CACHE_TAG)
-  const { data, degraded } = await getFileContentWithStatus(SITE_CONTENT_PATH)
-  return { settings: normalizeSettings(data), degraded }
+export async function readSiteSettingsWithStatus(): Promise<SiteSettingsWithStatus> {
+  try {
+    return await readSiteSettingsWithStatusCached()
+  } catch (err) {
+    if (err instanceof SiteSettingsCacheBypassError) return err.fallback
+    return { settings: normalizeSettings(null), degraded: true }
+  }
 }

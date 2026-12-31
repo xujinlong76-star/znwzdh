@@ -61,6 +61,21 @@ export async function generateStaticParams() {
 /** 标签元信息（resolve 通道）：name 是规范名，description 为回填的标签描述 */
 type TagMeta = { ok: boolean; tag: { name: string; slug: string; description: string | null } | null }
 
+type TagPageData = {
+  res: { hits: Array<{ site: HubSite }>; hasMore?: boolean } | null
+  sites: HubSite[]
+  tagRes: TagMeta | null
+  related: RelatedTag[] | null
+}
+
+class TagCacheBypassError extends Error {
+  readonly fallback: TagPageData
+  constructor(fallback: TagPageData) {
+    super('tag-page-search-failed')
+    this.fallback = fallback
+  }
+}
+
 /**
  * 服务端取数（generateMetadata 与页面共用；同请求内 fetch memoization 去重）。
  *
@@ -69,7 +84,16 @@ type TagMeta = { ok: boolean; tag: { name: string; slug: string; description: st
  *   B-8 noindex 分层与 404 判定的权威口径；
  * - resolve：标签规范名与描述（82 条由 scripts/tag-descriptions.mjs 回填）。
  */
-async function loadTagPage(slug: string) {
+async function loadTagPage(slug: string): Promise<TagPageData> {
+  try {
+    return await loadTagPageCached(slug)
+  } catch (err) {
+    if (err instanceof TagCacheBypassError) return err.fallback
+    return { res: null, sites: [], tagRes: null, related: null }
+  }
+}
+
+async function loadTagPageCached(slug: string): Promise<TagPageData> {
   // Cache Components：页面/metadata 顶层直接 await hubGet 属未缓存数据，预渲染
   // 直接报错（2026-12-07 CI 构建实测 /tags/[slug] prerender 失败）；取数收进
   // 'use cache' 一档（60s + 中枢标签），与 /tags 列表页 loadTags 同形。
@@ -99,7 +123,13 @@ async function loadTagPage(slug: string) {
   const related = (rawRelated && (rawRelated as { ok?: boolean; related?: RelatedTag[] }).ok)
     ? (rawRelated as { ok?: boolean; related?: RelatedTag[] }).related ?? []
     : null
-  return { res, sites, tagRes, related }
+  const result: TagPageData = { res, sites, tagRes, related }
+  // 主搜索通道失败绝不进 'use cache'：抛错携带已拿到的 tagRes/related 供当次降级渲染，
+  // 下次请求中枢恢复即可立即命中真数据。
+  if (res === null) {
+    throw new TagCacheBypassError(result)
+  }
+  return result
 }
 
 /**

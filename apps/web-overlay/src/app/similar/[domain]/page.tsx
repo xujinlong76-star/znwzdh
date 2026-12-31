@@ -30,12 +30,24 @@ export async function generateStaticParams() {
   return [{ domain: '__cc-prerender__' }]
 }
 
-/** generateMetadata 与页面共用；原 revalidate=3600 的页面级 ISR 语义由 cacheLife 承担 */
+/** generateMetadata 与页面共用；原 revalidate=3600 的页面级 ISR 语义由 cacheLife 承担；失败态 null 旁路缓存 */
 async function loadSimilarReport(domain: string, limit: number) {
+  try {
+    return await loadSimilarReportCached(domain, limit)
+  } catch {
+    return null
+  }
+}
+
+async function loadSimilarReportCached(domain: string, limit: number) {
   'use cache'
   cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   cacheTag(HUB_CACHE_TAG)
-  return lookupSimilarSitesServer(domain, { limit })
+  const report = await lookupSimilarSitesServer(domain, { limit })
+  // 上游 500/超时返回 null 时抛错旁路 24h 缓存，避免把瞬时故障锁死成 24h 假 404；
+  // 真实命中或确认非失败态（含零命中报告对象）照常缓存。
+  if (report === null) throw new Error('similar-report-unavailable')
+  return report
 }
 
 // 解码域名路由参数：解码失败用原值，截断到 120 字符。

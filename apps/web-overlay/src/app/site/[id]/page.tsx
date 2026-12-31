@@ -90,18 +90,35 @@ export async function generateStaticParams() {
 
 const RELATED_LIMIT = 6
 
+class CacheBypassError<T> extends Error {
+  readonly fallback: T
+  constructor(message: string, fallback: T) {
+    super(message)
+    this.fallback = fallback
+  }
+}
+
 /**
  * 取单个站点详情（60s 缓存），附带安全解码后的 id。
+ * 失败态（failed / 非法 id）不进 'use cache'，由外层 catch 当次降级。
  *
  * @param id 路由 id
  * @returns 安全 id 与中枢探测结果（ok/miss/failed）
  */
 async function loadSite(id: string) {
+  try {
+    return await loadSiteCached(id)
+  } catch {
+    return { safeId: safeDecodeParam(id), probe: { status: 'failed' as const } }
+  }
+}
+
+async function loadSiteCached(id: string) {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
-  if (!safeId) return { safeId, probe: { status: 'failed' as const } }
+  if (!safeId) throw new Error('site-invalid-id')
   // revalidate 必须 >0：与 loadPluginDetailCached 同款——'use cache' 内探针 fetch
   // 不进 Data Cache 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存
   // （线上抽查 no-store）。60s 与外层 cacheLife 一致。
@@ -111,6 +128,8 @@ async function loadSite(id: string) {
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
   // 和「缺 NAVHUB_SITE_URL 时读 headers()」是同一个失败形态，比坏快照更糟
   // （降级壳至少是 200，且带 noindex，见 generateMetadata 的 failed 分支）。
+  // 探针失败时抛错旁路 'use cache'，避免失败态被锁死 60s/600s；ok 与确认 miss 照常缓存。
+  if (probe.status === 'failed') throw new Error('site-probe-failed')
   return { safeId, probe }
 }
 
@@ -154,38 +173,67 @@ async function loadRelatedFromCategory(categoryId: string, excludeId: string): P
 /**
  * 全站兜底清单。用 /api/sites（不是 search）：没有查询词时 search 的相关度
  * 排序没有意义，而 /api/sites 的 sort/weight 顺序稳定，同一份快照可缓存。
+ * 返回 null 表示上游取数失败（供 loadSiteContextCached 识别并旁路缓存）。
  */
-async function loadFallbackSites(excludeId: string): Promise<HubSite[]> {
+async function loadFallbackSites(excludeId: string): Promise<HubSite[] | null> {
   const sites = await hubGet<HubSite[]>(`/api/sites?status=active&limit=${RELATED_LIMIT + 4}`, 300)
-  if (!Array.isArray(sites)) return []
+  if (!Array.isArray(sites)) return null
   return sites
     .filter((s) => s !== null && s.id !== excludeId && s.status === 'active')
     .slice(0, RELATED_LIMIT)
 }
 
+type SiteContextData = {
+  related: HubSite[]
+  category: { id: string; slug: string; title: string } | null
+  canLinkCategory: boolean
+  categoryCount: number
+  relatedScope: RelatedScope
+  relatedLabel: string | null
+  relatedCategory: { slug: string; title: string; count: number } | null
+}
+
+function emptySiteContext(): SiteContextData {
+  return {
+    related: [],
+    category: null,
+    canLinkCategory: false,
+    categoryCount: 0,
+    relatedScope: 'more',
+    relatedLabel: null,
+    relatedCategory: null,
+  }
+}
+
 /**
  * 加载站点详情上下文：相关站点、分类、分类计数与相关范围。
+ * 上游取数失败时旁路 'use cache'，外层当次返回已拿到的降级对象。
  *
  * @param site 当前站点
  * @returns 相关站点列表、分类信息与相关范围标签
  */
-async function loadSiteContext(site: HubSite) {
+async function loadSiteContext(site: HubSite): Promise<SiteContextData> {
+  try {
+    return await loadSiteContextCached(site)
+  } catch (err) {
+    if (err instanceof CacheBypassError) return err.fallback as SiteContextData
+    return emptySiteContext()
+  }
+}
+
+async function loadSiteContextCached(site: HubSite): Promise<SiteContextData> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const categoryId = (site.categoryId ?? '').trim()
-  const empty = {
-    related: [] as HubSite[],
-    category: null,
-    canLinkCategory: false,
-    categoryCount: 0,
-    relatedScope: 'more' as RelatedScope,
-    relatedLabel: null as string | null,
-    relatedCategory: null as { slug: string; title: string; count: number } | null,
-  }
+  const empty = emptySiteContext()
   if (!categoryId) {
     // 未分类站点没有分类可展开，直接走全站兜底，否则这里会是内链死胡同
-    return { ...empty, related: await loadFallbackSites(site.id) }
+    const fallbackSites = await loadFallbackSites(site.id)
+    if (fallbackSites === null) {
+      throw new CacheBypassError('site-context-fallback-failed', empty)
+    }
+    return { ...empty, related: fallbackSites }
   }
 
   const [similarSites, res, categories, rawCounts] = await Promise.all([
@@ -240,14 +288,21 @@ async function loadSiteContext(site: HubSite) {
     }
   }
 
+  let fallbackFailed = false
   if (finalRelated.length === 0) {
-    finalRelated = await loadFallbackSites(site.id)
+    const fallbackSites = await loadFallbackSites(site.id)
+    if (fallbackSites === null) {
+      fallbackFailed = true
+      finalRelated = []
+    } else {
+      finalRelated = fallbackSites
+    }
     relatedScope = 'more'
     relatedLabel = null
     relatedCategory = null
   }
 
-  return {
+  const result: SiteContextData = {
     related: finalRelated,
     category:
       category && categories
@@ -259,6 +314,11 @@ async function loadSiteContext(site: HubSite) {
     relatedLabel,
     relatedCategory,
   }
+  // 任一核心上游失败时抛错旁路 'use cache'（携带已拿到的降级对象），避免空内链/缺失分类被锁 60s/600s
+  if (categories === null || res === null || rawCounts === null || fallbackFailed) {
+    throw new CacheBypassError('site-context-degraded', result)
+  }
+  return result
 }
 
 /**
@@ -274,6 +334,12 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
   return category ? categoryDisplayName(category, categories) : null
 }
 
+type SiteMetadataData = {
+  site: HubSite | null
+  categories: HubCategory[] | null
+  decision: Awaited<ReturnType<typeof loadSiteDecision>>
+}
+
 /**
  * 元数据取数（'use cache' 一档）：generateMetadata 在 Cache Components 的
  * __cc-prerender__ 校验里不能直接碰未缓存取数——哪怕底层是 Data Cache
@@ -281,8 +347,18 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
  * 与 loadCurrentYear/readSiteSettings 同口径：把整段取数包进 'use cache'，
  * 元数据链只 await 缓存函数。300s 与正文 similar 读同档，分类表 3600s
  * 在缓存键内由各自的 Data Cache 条目承担。
+ * 失败（!site）时内层抛错旁路缓存，外层 catch 当次返回降级对象，避免 noindex 空壳锁死 1 小时。
  */
-async function loadSiteMetadataData(safeId: string) {
+async function loadSiteMetadataData(safeId: string): Promise<SiteMetadataData> {
+  try {
+    return await loadSiteMetadataDataCached(safeId)
+  } catch (err) {
+    if (err instanceof CacheBypassError) return err.fallback as SiteMetadataData
+    return { site: null, categories: null, decision: null }
+  }
+}
+
+async function loadSiteMetadataDataCached(safeId: string): Promise<SiteMetadataData> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
@@ -293,6 +369,9 @@ async function loadSiteMetadataData(safeId: string) {
     // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
     loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
   ])
+  if (!site) {
+    throw new CacheBypassError('site-metadata-missing', { site, categories, decision })
+  }
   return { site, categories, decision }
 }
 

@@ -776,7 +776,7 @@ export function SiteDetailView({
                   )}
                 >
                   {copyFeedback.state === 'copied' ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    <Check className="w-3.5 h-3.5 text-success-foreground" />
                   ) : copyFeedback.state === 'failed' ? (
                     <X className="w-3.5 h-3.5 text-destructive-text" />
                   ) : (
@@ -877,7 +877,7 @@ export function SiteDetailView({
                 aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
               >
                 {mdCopyFeedback.state === 'copied' ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  <Check className="w-3.5 h-3.5 text-success-foreground" />
                 ) : (
                   <FileText className="w-3.5 h-3.5 text-muted-foreground" />
                 )}

@@ -36,9 +36,12 @@ describe("详情一致性", () => {
     expect(detail).toContain("收录不足 1 天");
     expect(detail).not.toContain("已维护 ${archivedForDays} 天");
   });
-  it("无截图占位带暂无截图 aria，不冒充界面截图 alt", () => {
+  it("无截图占位只在主截图槽展示暂无截图 aria，决策卡不再重复占位、有真图才渲染界面截图 alt", () => {
+    const slot = read("../src/components/site-screenshot.tsx");
+    expect(slot).toContain("aria-label={shot ? `${title} 界面截图` : `${title} 暂无截图`}");
     const kit = read("../src/components/site-decision-kit.tsx");
-    expect(kit).toContain("aria-label={`${site.title} 暂无截图`}");
+    expect(kit).not.toContain("暂无截图");
+    expect(kit).toContain("alt={`${site.title} 界面截图`}");
   });
   it("收藏后站内收藏数随本地收藏态刷新", () => {
     const kit = read("../src/components/site-decision-kit.tsx");

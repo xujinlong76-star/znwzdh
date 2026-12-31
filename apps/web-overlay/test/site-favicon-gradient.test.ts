@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { extractFaviconMonogram, faviconDisplayTitle, fnv1aHash, getDeterministicGradient } from '../src/components/site-favicon'
+import { extractFaviconMonogram, faviconDisplayTitle, fnv1aHash, getDeterministicGradient, resolveSiteIcon } from '../src/components/site-favicon'
 
 /**
  * 图标渐变角度回归（2026-10-23）。
@@ -87,5 +87,36 @@ describe('faviconDisplayTitle / monogram：title 误传 URL 不再出「H」占�
   })
   it('title 为空时退回 url hostname', () => {
     expect(faviconDisplayTitle('', 'https://klingai.com/')).toBe('klingai')
+  })
+})
+
+describe('resolveSiteIcon：拒绝无效占位串与非法协议并正确回落', () => {
+  const invalidIcons = [
+    'null',
+    'undefined',
+    'none',
+    'NaN',
+    '  NULL  ',
+    '  Undefined ',
+    'javascript:alert(1)',
+    'vbscript:msgbox(1)',
+    'not-a-url',
+    '//evil.example.com/icon.png',
+    '/',
+  ]
+
+  it.each(invalidIcons)('拒绝非法 customIcon %j 并回落至本地品牌图或渐变首字母', (badIcon) => {
+    expect(resolveSiteIcon('https://chatgpt.com/', 'ChatGPT', badIcon)).toBe('/brand-icons/chatgpt.svg')
+    expect(resolveSiteIcon('https://unknown-placeholder.example/', '未知站', badIcon)).toBe('')
+  })
+
+  it('合法站内相对路径、http(s) URL 与 data:image/ 正常透传', () => {
+    expect(resolveSiteIcon('https://example.com/', '示例', '/brand-icons/custom.png')).toBe('/brand-icons/custom.png')
+    expect(resolveSiteIcon('https://example.com/', '示例', 'https://cdn.example.com/logo.png')).toBe(
+      'https://cdn.example.com/logo.png',
+    )
+    expect(resolveSiteIcon('https://example.com/', '示例', 'data:image/png;base64,iVBORw0KGgo=')).toBe(
+      'data:image/png;base64,iVBORw0KGgo=',
+    )
   })
 })

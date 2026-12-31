@@ -3,18 +3,18 @@
 /**
  * 详情页首屏决策五件套（U-4/U-8）：价格 / 健康 / 名次 / 截图 / 适合谁
  * + 决策要点与 FAQ。全部信号来自中枢真实数据（/api/sites/:id/decision
- * 与站点自身字段），无数据格子明说「暂无…」，不拿占位冒充事实：
- * 截图无资产时是「图标 + 暂无截图」，不是假图。
+ * 与站点自身字段），无数据格子明说「暂无…」，不拿占位冒充事实；
+ * 无截图资产时收起右侧截图槽、避免与上方主截图槽重复占位，
+ * 左侧「适合谁/平替」顺势铺满全宽。
  *
  * decision 为 null（中枢取数失败）时整块只渲染能从站点字段真实推出的
  * 部分（适合谁），其余格子明说「暂时取不到」，不把故障说成无数据。
  */
-import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
+import { CircleDollarSign, Heart, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
-import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import { useIsFavorite } from '@/hooks/useFavorites'
 import { useState } from 'react'
@@ -266,7 +266,7 @@ export function SiteDecisionKit({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
+      <div className={cn('grid grid-cols-1 gap-2.5', shot && 'sm:grid-cols-[1fr_220px]')}>
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Users className="w-3.5 h-3.5" aria-hidden />
@@ -292,27 +292,17 @@ export function SiteDecisionKit({
           )}
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col">
-          {shot ? (
-            // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
+        {shot && (
+          <div className="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图 */}
             <img
               src={shot}
               alt={`${site.title} 界面截图`}
               className="w-full h-full object-cover"
               loading="lazy"
             />
-          ) : (
-            <div role="img" aria-label={`${site.title} 暂无截图`} className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
-              <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
-                <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px]">
-                <ImageOff className="w-3.5 h-3.5" aria-hidden />
-                暂无截图
-              </span>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {factRows.length > 0 && (

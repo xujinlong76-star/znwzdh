@@ -9,6 +9,10 @@
  *  - 名次分位：分类站数 <10 时不报分位（小样本分位是假精确）。
  */
 import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import { SiteDecisionKit } from '../src/components/site-decision-kit'
+import type { HubSite } from '../src/lib/navhub-api/types'
 import {
   buildAlternativeDirectAnswer,
   parseAltAttribution,
@@ -451,5 +455,48 @@ describe('buildDecisionFaq 扩问 PR-A：模板问句保留、答案只拼真实
     }
     const com = buildDecisionFaq(withFacts, { title: '示例站' })
     expect(com.some((f) => f.q.includes('商用') && f.a.includes('可商用'))).toBe(true)
+  })
+})
+
+describe('SiteDecisionKit 截图槽：有真图双栏渲染，无真图去重复占位铺满单栏', () => {
+  const baseSite: HubSite = {
+    id: 'demo-site',
+    title: '示例工具',
+    url: 'https://demo.example.com/',
+    description: '演示用工具站',
+    categoryId: 'cat-demo',
+    status: 'active',
+    tags: ['AI 写作'],
+    screenshotKey: null,
+  }
+
+  it('有 screenshotKey 时保留双栏并渲染真实截图', () => {
+    const html = renderToString(
+      createElement(SiteDecisionKit, {
+        site: { ...baseSite, screenshotKey: '/api/hub/assets/screenshots/demo.jpg' },
+        decision: { ...fullDecision, screenshotKey: '/api/hub/assets/screenshots/demo.jpg' },
+        categoryTitle: 'AI 写作',
+        alternatives: [],
+      }),
+    )
+    expect(html).toContain('sm:grid-cols-[1fr_220px]')
+    expect(html).toContain('src="/api/hub/assets/screenshots/demo.jpg"')
+    expect(html).toContain('alt="示例工具 界面截图"')
+    expect(html).not.toContain('暂无截图')
+  })
+
+  it('无 screenshotKey 时去掉右侧重复「暂无截图」占位，适合谁卡片铺满单栏', () => {
+    const html = renderToString(
+      createElement(SiteDecisionKit, {
+        site: baseSite,
+        decision: fullDecision,
+        categoryTitle: 'AI 写作',
+        alternatives: [],
+      }),
+    )
+    expect(html).toContain('适合谁')
+    expect(html).not.toContain('暂无截图')
+    expect(html).not.toContain('sm:grid-cols-[1fr_220px]')
+    expect(html).not.toContain('<img ')
   })
 })

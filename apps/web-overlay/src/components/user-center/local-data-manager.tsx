@@ -365,7 +365,8 @@ export function LocalDataManager() {
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+      // 延迟回收：个别浏览器（旧 Safari）下载是异步读取 blob 的，立即 revoke 会截断备份文件
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
 
       toast({
         title: '已导出本机全量数据快照',

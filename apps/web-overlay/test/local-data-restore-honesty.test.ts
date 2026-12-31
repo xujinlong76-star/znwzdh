@@ -66,3 +66,15 @@ describe('本机备份还原不谎报成功', () => {
     expect(body).toContain('未落地：${failedParts.join')
   })
 })
+
+describe('备份导出下载延迟回收 blob URL', () => {
+  it('triggerFileDownload 与全量快照导出都不立即 revoke（旧 Safari 异步读 blob 会截断）', () => {
+    const helper = overlayFile('src/lib/favorites-export-import.ts')
+    const mgr = overlayFile('src/components/user-center/local-data-manager.tsx')
+    for (const src of [helper, mgr]) {
+      expect(src).toContain('setTimeout(() => URL.revokeObjectURL(url), 1000)')
+      // 裸 revoke（行首空白后直接调用、非 setTimeout 包裹）不得回来
+      expect(src).not.toMatch(/^\s*URL\.revokeObjectURL\(url\)/m)
+    }
+  })
+})

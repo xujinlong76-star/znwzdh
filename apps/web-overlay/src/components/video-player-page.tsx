@@ -308,6 +308,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     const [notesList, setNotesList] = useState<VideoStudyNote[]>([])
     const [showNoteDialog, setShowNoteDialog] = useState<boolean>(false)
     const [newNoteText, setNewNoteText] = useState<string>('')
+    const [noteSaveError, setNoteSaveError] = useState<string>('')
 
     // 弹幕与避坑路标
     const [danmakuList, setDanmakuList] = useState<VideoDanmakuItem[]>([])
@@ -967,7 +968,12 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
             codeSnippet: sandboxCode.includes('DevOps code sandbox running') ? undefined : sandboxCode,
             createdAt: new Date().toISOString(),
         }
-        saveStudyNote(note)
+        if (!saveStudyNote(note)) {
+            // 保存未落盘：保留输入与弹窗如实提示，不清稿假装成功
+            setNoteSaveError('保存失败：本地存储不可用或已满，笔记未保存，请重试或先复制内容')
+            return
+        }
+        setNoteSaveError('')
         setNotesList(listStudyNotes(selectedVideo.id))
         setNewNoteText('')
         setShowNoteDialog(false)
@@ -1690,10 +1696,13 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                         </div>
                         <textarea aria-label="笔记内容"
                             value={newNoteText}
-                            onChange={e => setNewNoteText(e.target.value)}
+                            onChange={e => { setNewNoteText(e.target.value); setNoteSaveError('') }}
                             placeholder="记录当前视频重点、思考、避坑注意事项..."
                             className="w-full h-24 p-2.5 rounded-lg bg-muted border border-border/50 resize-none text-xs focus:outline-none leading-relaxed"
                         />
+                        {noteSaveError && (
+                            <p role="alert" className="text-destructive">{noteSaveError}</p>
+                        )}
                         <div className="flex justify-end gap-2">
                             <Button size="sm" variant="ghost" onClick={() => setShowNoteDialog(false)}>
                                 取消

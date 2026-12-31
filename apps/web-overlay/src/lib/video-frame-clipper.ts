@@ -1,4 +1,4 @@
-import { getBrowserStorage, readRaw, writeRaw } from '@/lib/browser-storage'
+import { getBrowserStorage, readRaw, readRawOrThrow, writeRaw } from '@/lib/browser-storage'
 
 export interface VideoStudyNote {
   id: string
@@ -80,14 +80,20 @@ export function extractCodeFromOCR(ocrRaw: string): { codeSnippet?: string; plai
 
 /**
  * Saves a study note into persistent storage.
+ * @returns 是否真的落盘：无存储、读失败、存量损坏、配额满均返回
+ * false，调用方不得按保存成功收尾（清输入/关弹窗）。
+ * 读走 readRawOrThrow：readRaw 把 getItem 抛错也回 null，与「无存量」
+ * 不可区分，旧写法会把读失败当空表写入、覆盖掉全部存量笔记。
  */
-export function saveStudyNote(note: VideoStudyNote): void {
+export function saveStudyNote(note: VideoStudyNote): boolean {
   const storage = getBrowserStorage()
-  if (!storage) return
+  if (!storage) return false
 
   try {
-    const raw = readRaw(NOTES_STORAGE_KEY, storage)
-    const list: VideoStudyNote[] = raw ? JSON.parse(raw) : []
+    const raw = readRawOrThrow(NOTES_STORAGE_KEY, storage)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    if (!Array.isArray(parsed)) return false
+    const list = parsed as VideoStudyNote[]
     const idx = list.findIndex(n => n.id === note.id)
     if (idx >= 0) {
       list[idx] = note
@@ -96,9 +102,10 @@ export function saveStudyNote(note: VideoStudyNote): void {
     }
     // Limit to 100 notes
     if (list.length > 100) list.length = 100
-    writeRaw(NOTES_STORAGE_KEY, JSON.stringify(list), storage)
+    // writeRaw 配额满/不可用返回 false 不抛异常，返回值必须透传
+    return writeRaw(NOTES_STORAGE_KEY, JSON.stringify(list), storage)
   } catch {
-    // Ignore storage quota
+    return false
   }
 }
 
@@ -124,19 +131,22 @@ export function listStudyNotes(videoId?: string): VideoStudyNote[] {
 
 /**
  * Deletes a note by ID.
+ * @returns 是否真的落盘（无存量视为已删除，返回 true）；无存储、
+ * 读失败、存量损坏、配额满返回 false，不报删除假成功。
  */
-export function deleteStudyNote(noteId: string): void {
+export function deleteStudyNote(noteId: string): boolean {
   const storage = getBrowserStorage()
-  if (!storage) return
+  if (!storage) return false
 
   try {
-    const raw = readRaw(NOTES_STORAGE_KEY, storage)
-    if (!raw) return
-    const list: VideoStudyNote[] = JSON.parse(raw)
-    const filtered = list.filter(n => n.id !== noteId)
-    writeRaw(NOTES_STORAGE_KEY, JSON.stringify(filtered), storage)
+    const raw = readRawOrThrow(NOTES_STORAGE_KEY, storage)
+    if (!raw) return true
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return false
+    const filtered = (parsed as VideoStudyNote[]).filter(n => n.id !== noteId)
+    return writeRaw(NOTES_STORAGE_KEY, JSON.stringify(filtered), storage)
   } catch {
-    // Ignore
+    return false
   }
 }
 

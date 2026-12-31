@@ -3,7 +3,8 @@
  * 离线/启动前数据清洗与类目重构执行脚本。
  *
  * 用法：
- *   node scripts/clean-taxonomy-and-duplicates.mjs
+ *   node scripts/clean-taxonomy-and-duplicates.mjs            # 默认 dry-run，只报告目标库不写
+ *   node scripts/clean-taxonomy-and-duplicates.mjs --apply    # 真正执行清洗（合并删站，无备份）
  */
 
 import { existsSync } from "node:fs";
@@ -11,6 +12,16 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { getCanonicalUrlKey } from "./clean-taxonomy-url-key.mjs";
+import { parseCleanTaxonomyArgs } from "./clean-taxonomy-args.mjs";
+
+// 参数门先于开库：未知/重复/冲突参数直接退出，绝不静默忽略后照常删站。
+let apply;
+try {
+  ({ apply } = parseCleanTaxonomyArgs(process.argv.slice(2)));
+} catch (err) {
+  console.error(`[clean] ${err.message}`);
+  process.exit(1);
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(__dirname, "..");
@@ -19,6 +30,12 @@ const dbPath = process.env.NAVHUB_SQLITE_PATH || resolve(rootDir, "data/navhub.d
 if (!existsSync(dbPath)) {
   console.error(`[clean] 数据库文件未找到: ${dbPath}`);
   process.exit(1);
+}
+
+if (!apply) {
+  console.log(`[clean] dry-run：目标库 ${dbPath}，未打开数据库、未做任何写入。`);
+  console.log("[clean] 确认无误后加 --apply 执行清洗（合并删站，无备份）。");
+  process.exit(0);
 }
 
 const storeRequire = createRequire(resolve(rootDir, "packages/store/package.json"));

@@ -21,7 +21,7 @@
  * 因此「入链」口径是 SSR 口径，不含客户端水合后新增的链接。
  */
 
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 // ---------- 参数 ----------
@@ -284,7 +284,21 @@ async function addDbUniverse(add) {
     console.warn('[warn] node:sqlite 不可用（需 Node >= 22），跳过 --from-db，孤岛统计将只覆盖已被发现的 URL')
     return
   }
-  const db = new DatabaseSync(resolve(FROM_DB))
+  // 只读审计不得以读写方式打开 DB：DatabaseSync 默认读写，路径不存在时会
+  // 先建一个 0 字节空文件再在查询时抛「no such table」，把 DB 缺席/路径漂移
+  // 伪装成表结构问题，空文件还会残留误导后续工具；DB 存在时持写句柄也有
+  // WAL checkpoint 等副作用。缺席 fail-closed（静默跳过会缩小 universe
+  // 分母、孤岛指标虚低），存在则只读打开。
+  const dbPath = resolve(FROM_DB)
+  if (!existsSync(dbPath)) {
+    console.error(
+      `[fatal] --from-db 指定的数据库不存在：${dbPath}。` +
+        '只想用 sitemap/BFS 分母请显式加 --from-db=none；拒绝建空库继续，避免分母被静默缩小。',
+    )
+    process.exit(1)
+  }
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  try {
   add('/')
   for (const t of ['/tags', '/collections', '/marketplace', '/hot', '/graph', '/custom', '/import', '/videos', '/submit']) add(t)
 
@@ -304,6 +318,9 @@ async function addDbUniverse(add) {
     )
     .all(TAG_MIN)) {
     add(`/tags/${encodeURIComponent(r.slug)}`)
+  }
+  } finally {
+    db.close()
   }
 }
 

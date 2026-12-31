@@ -49,10 +49,6 @@ const DramaMiniDialog = dynamic(
   () => import('@/components/home-windows/drama-mini-dialog').then((m) => m.DramaMiniDialog),
   { ssr: false, loading: () => null },
 )
-const AiFinderDialog = dynamic(
-  () => import('@/components/home-windows/ai-finder-dialog').then((m) => m.AiFinderDialog),
-  { ssr: false, loading: () => null },
-)
 
 interface HomeCapsuleRowProps {
   cinemaInitial?: CinemaInitialData
@@ -93,13 +89,12 @@ export function HomeCapsuleRow({
   showGuideBadge = true,
   onOpenGuideTab,
   activeWorkspace,
-  initialSceneParam = null,
+  initialSceneParam: _initialSceneParam = null,
   onWorkspaceChange,
   onOpenQuickDock,
 }: HomeCapsuleRowProps) {
   const { ready: watchlistReady, entries: watchlistEntries } = useWatchlist()
   const [dramaOpen, setDramaOpen] = useState(false)
-  const [aiOpen, setAiOpen] = useState(false)
   const [guidePending, setGuidePending] = useState(false)
 
   // 时段推荐（水合安全：小时仅客户端计算）
@@ -128,12 +123,6 @@ export function HomeCapsuleRow({
       setGuidePending(true)
     }
   }, [])
-
-  useEffect(() => {
-    if (initialSceneParam) {
-      setAiOpen(true)
-    }
-  }, [initialSceneParam])
 
   const latestWatch = watchlistReady && watchlistEntries.length > 0 ? watchlistEntries[0] : null
   // DS1204-C2d：相对时间 meta 自 HomeMicroStrip 恢复——只写该剧真实改进度的
@@ -329,9 +318,6 @@ export function HomeCapsuleRow({
 
       {dramaOpen ? (
         <DramaMiniDialog open={dramaOpen} onOpenChange={setDramaOpen} initial={cinemaInitial} />
-      ) : null}
-      {aiOpen ? (
-        <AiFinderDialog open={aiOpen} onOpenChange={setAiOpen} sceneTrigger={initialSceneParam} />
       ) : null}
     </>
   )

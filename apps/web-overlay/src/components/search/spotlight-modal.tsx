@@ -9,6 +9,9 @@
  */
 
 import { useSpotlightController, type SpotlightModalProps } from '@/hooks/use-spotlight-controller'
+import { SearchPaletteAiTab } from './search-palette-ai-tab'
+import { SearchPaletteSimilarTab } from './search-palette-similar-tab'
+import { SearchPaletteTaskTab } from './search-palette-task-tab'
 import {
   SpotlightAiPanel,
   SpotlightCommandList,
@@ -19,14 +22,12 @@ import {
 } from './spotlight-presentation'
 
 /**
- * 超级搜索弹窗（超级控制台）：全局搜索与系统指令入口；Ctrl/⌘+K 聚焦顶栏搜索框，Ctrl/⌘+Shift+K 或 / 呼出。
- * @param initialOpen 初始是否打开
- * @param siteLinkTarget 站点链接打开方式
- * @returns 超级搜索弹窗
+ * 统一超级搜索弹窗（阶段 2 合一）：复用 SearchPaletteTaskTab / AiTab / SimilarTab
+ * 承载 all / task / ai / similar / command 五模式；Ctrl/⌘+K 聚焦顶栏，Ctrl/⌘+Shift+K 或 / 呼出。
  */
 export function SpotlightModal(props: SpotlightModalProps = {}) {
   const c = useSpotlightController(props)
-  const { open, containerProps, scrimProps, handleKeyDown, listRef } = c
+  const { open, setOpen, query, setQuery, unifiedMode, setUnifiedMode, containerProps, scrimProps, handleKeyDown, listRef } = c
   return (
     <>
       {open && (
@@ -42,9 +43,36 @@ export function SpotlightModal(props: SpotlightModalProps = {}) {
             {/* 核心内容区 */}
             {/* 底部留白 pb-2：最后一行不被弹窗底边截断（2026-11-20 搜索修复） */}
             <div ref={listRef} className="overflow-y-auto p-2 pb-3 space-y-2 flex-1">
-              <SpotlightCommandList c={c} />
-              <SpotlightAiPanel c={c} />
-              <SpotlightSearchContent c={c} />
+              {unifiedMode === 'task' ? (
+                <SearchPaletteTaskTab
+                  query={query}
+                  onQueryChange={setQuery}
+                  onClosePanel={() => setOpen(false)}
+                />
+              ) : unifiedMode === 'ai' ? (
+                <SearchPaletteAiTab
+                  query={query}
+                  onQueryChange={setQuery}
+                  onAskCopilot={(q) => c.openCopilot(q)}
+                  onClosePanel={() => setOpen(false)}
+                />
+              ) : unifiedMode === 'similar' ? (
+                <SearchPaletteSimilarTab
+                  query={query}
+                  onQueryChange={setQuery}
+                  onSwitchToAi={(q) => {
+                    setQuery(q)
+                    setUnifiedMode('ai')
+                  }}
+                  onClosePanel={() => setOpen(false)}
+                />
+              ) : (
+                <>
+                  <SpotlightCommandList c={c} />
+                  <SpotlightAiPanel c={c} />
+                  <SpotlightSearchContent c={c} />
+                </>
+              )}
             </div>
             <SpotlightFooter c={c} />
           </div>

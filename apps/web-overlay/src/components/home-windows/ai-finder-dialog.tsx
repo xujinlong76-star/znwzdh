@@ -33,11 +33,11 @@ import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
 import { SiteFavicon } from '@/components/site-favicon'
 import { lookupSimilarSites, type HubSimilarSitesReport } from '@/lib/navhub-api/similar'
 import { cn } from '@/lib/utils'
-import { readRaw, writeRaw } from '@/lib/browser-storage'
-
-
-const RECENT_SIMILAR_HISTORY_KEY = 'navhub.similar.history.v1'
-const MAX_HISTORY_ITEMS = 8
+import {
+  MAX_SIMILAR_HISTORY_ITEMS as MAX_HISTORY_ITEMS,
+  readSimilarHistory as readRecentHistory,
+  writeSimilarHistory as writeRecentHistory,
+} from '@/lib/search/similar-history'
 
 interface AutocompleteSite {
   id: string
@@ -69,31 +69,6 @@ function safeHostname(url: string): string {
     return new URL(url).hostname.replace(/^www\./, '')
   } catch {
     return url
-  }
-}
-
-// 读本机最近找相似查询历史（最多保留上限条，读失败返回空）
-function readRecentHistory(): string[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = readRaw(RECENT_SIMILAR_HISTORY_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed)
-      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, MAX_HISTORY_ITEMS)
-      : []
-  } catch {
-    return []
-  }
-}
-
-// 写本机最近找相似查询历史（截断到上限条，隐私模式静默忽略）
-function writeRecentHistory(items: string[]) {
-  if (typeof window === 'undefined') return
-  try {
-    writeRaw(RECENT_SIMILAR_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
-  } catch {
-    // 隐私模式静默忽略
   }
 }
 

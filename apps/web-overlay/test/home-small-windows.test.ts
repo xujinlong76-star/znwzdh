@@ -114,6 +114,7 @@ describe('首页极简结构与小窗懒加载边界', () => {
     expect(src).toContain('WidgetBoxDialog')
     expect(src).toContain('PinnedCornerWidgets')
     expect(src).toContain('AppearanceGuideDialog')
-    expect(src).toContain('AiFinderDialog')
+    expect(src).not.toContain('<AiFinderDialog')
+    expect(src).toContain('openUnifiedSearch')
   })
 })

@@ -179,6 +179,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/components/footer.tsx", snippet: "beian.miit.gov.cn", reason: "备案号官方链接" },
     { file: "src/components/navigation-toolbar.tsx", snippet: "NavSphere", reason: "上游仓库字面量链接" },
     { file: "src/components/search/search-palette-ai-tab.tsx", snippet: "so.qq.com", reason: "搜索引擎字面量链接" },
+    { file: "src/components/search/search-palette-task-tab.tsx", snippet: "engine.url", reason: "搜索引擎直达链接非收录站点" },
   ];
 
   const REPORT_TOKENS = /reportClick|recordOfflineVisit|reportVisit|reportOutboundVisit|handleLinkClick|handleSiteClick/;

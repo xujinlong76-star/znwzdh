@@ -198,6 +198,9 @@ export function buildSearchSuggestions(input: BuildSearchSuggestionsInput): Sugg
     if (!matchSuggestionText(q, label)) continue
     seenLabels.add(label.toLowerCase())
     historyItems.push({ key: `history:${label.toLowerCase()}`, kind: 'history', label })
+    // 历史组已满：后续命中不会展示，不得再登记 seenLabels，
+    // 否则未展示项会毒化跨组去重、误杀相关搜索里的同词
+    if (historyItems.length >= SUGGESTION_GROUP_CAP) break
   }
   pushGroup({ kind: 'history', title: '历史搜索', items: historyItems })
 

@@ -101,7 +101,7 @@ import { PwaHomeGuide } from '@/components/pwa-home-guide'
 import { SCENES_FAILURE_COOLDOWN_MS } from '@/lib/search/spotlight-quick-jumps'
 import { rankSearchHits } from '@/lib/search-rerank'
 import { getModifierKey } from '@/lib/platform'
-import { spotlightHotkeyHint, topSearchHotkeyHint, topSearchHotkeyMatches } from '@/lib/user-preferences'
+import { topSearchHotkeyHint, topSearchHotkeyMatches } from '@/lib/user-preferences'
 import { KeyboardShortcutsDialog } from '@/components/keyboard-shortcuts-dialog'
 import { BentoSearchBlock } from '@/components/diy/bento-block-widgets'
 import type { LayoutBlock } from '@/lib/modular/workspace-layout-v2'
@@ -343,28 +343,15 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     expect(navigate).toHaveBeenCalledWith('/offline#home-guide')
   })
 
-  it('G2：HomeTaskCapsuleHub 命令面板按钮派发 open-spotlight 且按键提示与真实生效键一致', () => {
-    const onOpenSpotlight = vi.fn()
-    const onFocusSearch = vi.fn()
-    window.addEventListener('open-spotlight', onOpenSpotlight)
-    window.addEventListener('navhub:focus-search', onFocusSearch)
-
+  it('G2：阶段 1 方案 B 移除 HomeTaskCapsuleHub 重复命令面板按钮，open-spotlight 由搜索面板统一派发', () => {
     const view = mount(createElement(HomeTaskCapsuleHub, { totalCategories: 19 }))
-    const btn = view.container.querySelector<HTMLButtonElement>('[data-testid="hero-spotlight-trigger"]')
-    expect(btn).not.toBeNull()
-    const kbdText = btn!.querySelector('kbd')?.textContent?.trim()
-    expect(kbdText).toBe(spotlightHotkeyHint('both', getModifierKey()))
-    expect(kbdText).not.toBe('⌘K')
-
-    act(() => {
-      btn!.click()
-    })
-    expect(onOpenSpotlight).toHaveBeenCalledTimes(1)
-    expect(onFocusSearch).toHaveBeenCalledTimes(0)
-
-    window.removeEventListener('open-spotlight', onOpenSpotlight)
-    window.removeEventListener('navhub:focus-search', onFocusSearch)
+    expect(view.container.querySelector('[data-testid="hero-spotlight-trigger"]')).toBeNull()
+    expect(view.container.querySelector('form')).toBeNull()
     view.unmount()
+
+    const presSrc = readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/components/search/search-palette-presentation.tsx'), 'utf8')
+    expect(presSrc).toContain("window.dispatchEvent(new CustomEvent('open-spotlight'))")
+    expect(presSrc).toContain('spotlightHotkeyHint(')
   })
 
   it('G3：/api/search 命中经 rankSearchHits 保留 actions，Spotlight 仅展开安全直达子站，无父站时不编造', async () => {
@@ -508,9 +495,8 @@ describe('A6 返修行为级守卫（G1 / G6 / G7）', () => {
     expect(navContent).not.toContain("e.key === '/' && !e.shiftKey")
 
     const palettePres = readFileSync(resolve(componentsRoot, 'search/search-palette-presentation.tsx'), 'utf8')
-    expect(palettePres).toContain("preferences.spotlightShortcut !== 'slash'")
-    expect(palettePres).toContain("preferences.spotlightShortcut !== 'mod+k'")
-    expect(palettePres).toContain('topSearchHotkeyHint(modKey)')
+    expect(palettePres).toContain('spotlightHotkeyHint(preferences.spotlightShortcut, modKey)')
+    expect(palettePres).toContain("window.dispatchEvent(new CustomEvent('open-spotlight'))")
     expect(palettePres).not.toContain('title="按 ⌘K / Ctrl+K 聚焦搜索框"')
   })
 })

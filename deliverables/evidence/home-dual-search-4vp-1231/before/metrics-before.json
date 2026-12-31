@@ -1,0 +1,200 @@
+{
+  "mode": "before",
+  "root": "G:\\wt-home-dual-search-1231",
+  "hasTaskIntelBarFile": true,
+  "capturedAt": "2026-12-30T16:49:42.315Z",
+  "viewports": {
+    "1920x1080": {
+      "innerWidth": 1920,
+      "scrollWidth": 1920,
+      "overflowX": 0,
+      "visibleSearchInputCount": 3,
+      "visibleSearchFormCount": 2,
+      "visibleSearchInputs": [
+        {
+          "name": "q",
+          "placeholder": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": false,
+          "inHeader": true,
+          "inTaskIntelBar": false,
+          "inTaskCapsuleHub": false,
+          "x": 61,
+          "y": 17,
+          "w": 214,
+          "h": 23
+        },
+        {
+          "name": null,
+          "placeholder": "例如：免费不用注册的中文抠图 / 给爸妈办社保",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": true,
+          "inTaskCapsuleHub": false,
+          "x": 201,
+          "y": 145,
+          "w": 1412,
+          "h": 44
+        },
+        {
+          "name": "q",
+          "placeholder": "搜工具、查快递、看剧、找免费AI、办政务、抠图、写论文…",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": false,
+          "inTaskCapsuleHub": true,
+          "x": 197,
+          "y": 327,
+          "w": 1416,
+          "h": 44
+        }
+      ],
+      "hasTaskIntelBarDom": true,
+      "hasHomeTaskSearchFormDom": true,
+      "hasHeroSpotlightTriggerDom": true,
+      "hasOpenSearchIconBtn": true,
+      "consoleErrors": [],
+      "screenshot": "home-before-1920x1080.png"
+    },
+    "1440x900": {
+      "innerWidth": 1440,
+      "scrollWidth": 1440,
+      "overflowX": 0,
+      "visibleSearchInputCount": 3,
+      "visibleSearchFormCount": 2,
+      "visibleSearchInputs": [
+        {
+          "name": "q",
+          "placeholder": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": false,
+          "inHeader": true,
+          "inTaskIntelBar": false,
+          "inTaskCapsuleHub": false,
+          "x": 61,
+          "y": 17,
+          "w": 214,
+          "h": 23
+        },
+        {
+          "name": null,
+          "placeholder": "例如：免费不用注册的中文抠图 / 给爸妈办社保",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": true,
+          "inTaskCapsuleHub": false,
+          "x": 41,
+          "y": 145,
+          "w": 1252,
+          "h": 44
+        },
+        {
+          "name": "q",
+          "placeholder": "搜工具、查快递、看剧、找免费AI、办政务、抠图、写论文…",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": false,
+          "inTaskCapsuleHub": true,
+          "x": 37,
+          "y": 327,
+          "w": 1256,
+          "h": 44
+        }
+      ],
+      "hasTaskIntelBarDom": true,
+      "hasHomeTaskSearchFormDom": true,
+      "hasHeroSpotlightTriggerDom": true,
+      "hasOpenSearchIconBtn": true,
+      "consoleErrors": [],
+      "screenshot": "home-before-1440x900.png"
+    },
+    "768x1024": {
+      "innerWidth": 768,
+      "scrollWidth": 768,
+      "overflowX": 0,
+      "visibleSearchInputCount": 3,
+      "visibleSearchFormCount": 2,
+      "visibleSearchInputs": [
+        {
+          "name": "q",
+          "placeholder": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": false,
+          "inHeader": true,
+          "inTaskIntelBar": false,
+          "inTaskCapsuleHub": false,
+          "x": 61,
+          "y": 17,
+          "w": 214,
+          "h": 23
+        },
+        {
+          "name": null,
+          "placeholder": "例如：免费不用注册的中文抠图 / 给爸妈办社保",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": true,
+          "inTaskCapsuleHub": false,
+          "x": 41,
+          "y": 145,
+          "w": 580,
+          "h": 44
+        },
+        {
+          "name": "q",
+          "placeholder": "搜工具、查快递、看剧、找免费AI、办政务、抠图、写论文…",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": false,
+          "inTaskCapsuleHub": true,
+          "x": 37,
+          "y": 371,
+          "w": 584,
+          "h": 44
+        }
+      ],
+      "hasTaskIntelBarDom": true,
+      "hasHomeTaskSearchFormDom": true,
+      "hasHeroSpotlightTriggerDom": true,
+      "hasOpenSearchIconBtn": true,
+      "consoleErrors": [],
+      "screenshot": "home-before-768x1024.png"
+    },
+    "390x844": {
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "overflowX": 0,
+      "visibleSearchInputCount": 2,
+      "visibleSearchFormCount": 1,
+      "visibleSearchInputs": [
+        {
+          "name": null,
+          "placeholder": "例如：免费不用注册的中文抠图 / 给爸妈办社保",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": true,
+          "inTaskCapsuleHub": false,
+          "x": 25,
+          "y": 166,
+          "w": 254,
+          "h": 44
+        },
+        {
+          "name": "q",
+          "placeholder": "搜工具、查快递、看剧、找免费AI、办政务、抠图、写论文…",
+          "hasDataSearchInput": false,
+          "inHeader": false,
+          "inTaskIntelBar": false,
+          "inTaskCapsuleHub": true,
+          "x": 25,
+          "y": 412,
+          "w": 268,
+          "h": 44
+        }
+      ],
+      "hasTaskIntelBarDom": true,
+      "hasHomeTaskSearchFormDom": true,
+      "hasHeroSpotlightTriggerDom": true,
+      "hasOpenSearchIconBtn": true,
+      "consoleErrors": [],
+      "screenshot": "home-before-390x844.png"
+    }
+  }
+}

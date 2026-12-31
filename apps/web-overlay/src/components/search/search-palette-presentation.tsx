@@ -18,6 +18,7 @@ import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { highlightParts } from '@/lib/highlight'
 import { SearchPaletteAiTab } from '@/components/search/search-palette-ai-tab'
 import { SearchPaletteSimilarTab } from '@/components/search/search-palette-similar-tab'
+import { SearchPaletteTaskTab } from '@/components/search/search-palette-task-tab'
 import { relaxedPricingNotice, searchHref } from '@/lib/search-page'
 import { SiteFavicon } from '@/components/site-favicon'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
@@ -94,22 +95,65 @@ function Highlighted({ text, query }: { text: string; query: string }) {
  * 没人会去试一个不知道存在的语法。挂在面板 header 之下、输入框之外：不遮挡输入，
  * 也不参与卡片的悬浮显隐。纯提示，不加交互（可点的示例放在零结果引导里）。
  */
-export function PaletteSyntaxHint() {
+export function PaletteSyntaxHint({
+  onInsertPrefix,
+  syntaxMenu,
+}: {
+  onInsertPrefix?: (prefix: '#' | '@' | '-', menu: 'tag' | 'category' | null) => void
+  syntaxMenu?: 'tag' | 'category' | null
+} = {}) {
   return (
-    <p
+    <div
       data-search-syntax-hint=""
       className="flex flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-border/60 bg-muted/20 px-3 py-1 text-xs text-muted-foreground"
     >
       <span className="shrink-0">语法：</span>
-      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">#标签</kbd>
-      <span>限定范围</span>
+      {onInsertPrefix ? (
+        <>
+          <button
+            type="button"
+            onClick={() => onInsertPrefix('#', 'tag')}
+            aria-expanded={syntaxMenu === 'tag'}
+            className="rounded border border-border/70 bg-background px-1 font-mono hover:bg-accent transition-colors cursor-pointer"
+          >
+            #标签
+          </button>
+          <span>限定范围</span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => onInsertPrefix('@', 'category')}
+            aria-expanded={syntaxMenu === 'category'}
+            className="rounded border border-border/70 bg-background px-1 font-mono hover:bg-accent transition-colors cursor-pointer"
+          >
+            @分类
+          </button>
+          <span>限定类目</span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => onInsertPrefix('-', null)}
+            className="rounded border border-border/70 bg-background px-1 font-mono hover:bg-accent transition-colors cursor-pointer"
+          >
+            -词
+          </button>
+          <span>排除关键词</span>
+        </>
+      ) : (
+        <>
+          <kbd className="rounded border border-border/70 bg-background px-1 font-mono">#标签</kbd>
+          <span>限定范围</span>
+          <span aria-hidden="true">·</span>
+          <kbd className="rounded border border-border/70 bg-background px-1 font-mono">@分类</kbd>
+          <span>限定类目</span>
+          <span aria-hidden="true">·</span>
+          <kbd className="rounded border border-border/70 bg-background px-1 font-mono">-词</kbd>
+          <span>排除关键词</span>
+        </>
+      )}
       <span aria-hidden="true">·</span>
-      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">@分类</kbd>
-      <span>限定类目</span>
-      <span aria-hidden="true">·</span>
-      <kbd className="rounded border border-border/70 bg-background px-1 font-mono">-词</kbd>
-      <span>排除关键词</span>
-    </p>
+      <span>&quot;精确短语&quot; · pricing:/platform:</span>
+    </div>
   )
 }
 
@@ -136,6 +180,19 @@ export function SearchPaletteModeHeader({ c }: { c: SearchPaletteController }) {
         >
           <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>全站检索</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeDiscoveryTab === 'task'}
+          onClick={() => selectDiscoveryTab('task')}
+          className={`inline-flex h-7 items-center gap-1 rounded-md px-2 sm:px-2.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+            activeDiscoveryTab === 'task'
+              ? 'bg-primary text-primary-foreground shadow-2xs'
+              : 'text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span>任务</span>
         </button>
         <button
           type="button"
@@ -373,6 +430,7 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         )}
         <Input aria-label={effectivePlaceholder}
+          name="q"
           data-search-input
           ref={inputRef}
           /* 2026-11-21 移动端输入人因（与 ui/search-input 同口径）：
@@ -455,38 +513,12 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
           {slowLoading && loading && !aiMode && !similarMode ? (
             <span className="whitespace-nowrap text-[11px] text-muted-foreground">检索较慢，正在等待站点结果…</span>
           ) : null}
-          {/* 输入框右侧去重（search-command-panel-1130）：AI / 找相似的切换
-              已有顶栏 Tab，输入框右侧不再重复放两个图标按钮；改放 ⌘K / /
-              快捷键徽章（⌘K 聚焦本框，/ 呼出超级搜索，与全局网守一致）。 */}
-          {!query && !aiMode && !similarMode && preferences.spotlightShortcut !== 'slash' && (
-            <kbd
-              aria-hidden="true"
-              title={`按 ${topSearchHotkeyHint(modKey)} 聚焦搜索框`}
-              className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden"
-            >
-              {topSearchHotkeyHint(modKey)}
-            </kbd>
-          )}
-          {!query && !aiMode && !similarMode && preferences.spotlightShortcut !== 'mod+k' && (
-            <kbd
-              aria-hidden="true"
-              title="按 / 快速搜索"
-              className="hidden h-5 min-w-5 select-none items-center justify-center rounded border border-border/60 bg-muted/60 px-1.5 font-mono text-[11px] font-medium text-muted-foreground shadow-2xs xl:inline-flex pointer-coarse:hidden"
-            >
-              /
-            </kbd>
-          )}
           {query && (
             <Button variant="ghost" size="sm" onClick={() => { setQuery(''); inputRef.current?.focus() }} className="h-6 w-6 p-0 rounded-full hover:bg-muted" aria-label="清空搜索词" title="清空搜索词">
               <X className="h-3 w-3" />
             </Button>
           )}
-          {/* <1536px 隐藏：1280px 档徽章 91px 会把输入框压到只剩 18px（复核
-              2026-11-20 实测），占位符全截断、核心搜索近乎不可用；改到 min-[1536px]
-              才显示。隐藏后呼出键仍可按 ⌘K / / 使用，title 保留提示。
-              2026-11-20：徽标改为可点击按钮——超级搜索改由 Ctrl/⌘+Shift+K 或
-              此按钮触发（派发 open-spotlight，网守与弹窗都会接），Ctrl/⌘+K
-              改为聚焦顶栏搜索框。 */}
+          {/* 阶段 2 收口：输入栏右侧仅保留 1 个快捷键/展开触发按钮（移除并排的 Ctrl+K 与 / 重复徽标） */}
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-spotlight'))}
@@ -494,8 +526,7 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
             title={spotlightHotkeyHint(preferences.spotlightShortcut, modKey) + ' 呼出超级搜索（点击打开）'}
             aria-label="打开超级搜索"
           >
-            {/* 徽标必须与真正生效的呼出键一致：选了「仅 /」还显示 ⌘K 就是在骗用户 */}
-            <kbd>
+            <kbd title="按 / 快速搜索">
               <span>{spotlightHotkeyHint(preferences.spotlightShortcut, modKey)}</span>
             </kbd>
           </button>
@@ -556,17 +587,23 @@ export function SearchPaletteCommandPanel({ c, header }: { c: SearchPaletteContr
 }
 
 export function SearchPaletteDiscoveryPanel({ c, header }: { c: SearchPaletteController; header: ReactNode }) {
-  const { isFocused, setIsFocused, query, setQuery, aiMode, similarMode, aiAutoRun, similarSubmitReq, similarKeyNavRef, panelMode, switchToAiWithQuery, enterCommandMode, panel, onOpenDiscoveryDialog } = c
+  const { isFocused, setIsFocused, query, setQuery, taskMode, aiMode, similarMode, aiAutoRun, similarSubmitReq, similarKeyNavRef, panelMode, switchToAiWithQuery, enterCommandMode, onOpenDiscoveryDialog } = c
   return (
     <>
-      {isFocused && panelMode !== 'command' && (aiMode || similarMode) && (
+      {isFocused && panelMode !== 'command' && (taskMode || aiMode || similarMode) && (
         <div
-          id={aiMode ? 'navhub-search-ai-panel' : 'navhub-search-similar-panel'}
+          id={taskMode ? 'navhub-search-task-panel' : aiMode ? 'navhub-search-ai-panel' : 'navhub-search-similar-panel'}
           className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(700px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[min(360px,calc(100dvh-120px))] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
         >
           {header}
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {aiMode ? (
+            {taskMode ? (
+              <SearchPaletteTaskTab
+                query={query}
+                onQueryChange={setQuery}
+                onClosePanel={() => setIsFocused(false)}
+              />
+            ) : aiMode ? (
               <SearchPaletteAiTab
                 query={query}
                 onQueryChange={setQuery}
@@ -612,13 +649,13 @@ export function SearchPaletteDiscoveryPanel({ c, header }: { c: SearchPaletteCon
 }
 
 export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteController; header: ReactNode }) {
-  const { isFocused, setIsFocused, identity, query, setQuery, recent, recentDegraded, confirmClearRecent, aiMode, similarMode, panelMode, syntaxMenu, handleDeleteRecent, handleClearRecent, openFavorite, insertSyntaxPrefix, enterCommandMode, quicklinkBySiteId, orderedRecentVisits, emptyPanelFavorites, navItems, panel } = c
+  const { isFocused, setIsFocused, identity, query, setQuery, recent, recentDegraded, confirmClearRecent, taskMode, aiMode, similarMode, panelMode, syntaxMenu, handleDeleteRecent, handleClearRecent, openFavorite, insertSyntaxPrefix, enterCommandMode, quicklinkBySiteId, orderedRecentVisits, emptyPanelFavorites, navItems, panel } = c
   return (
     <>
-      {isFocused && panelMode !== 'command' && !aiMode && !similarMode && !query.trim() && (
+      {isFocused && panelMode !== 'command' && !taskMode && !aiMode && !similarMode && !query.trim() && (
         <div id="navhub-search-suggest-panel" className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[min(360px,calc(100dvh-120px))] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
           {header}
-          <PaletteSyntaxHint />
+          <PaletteSyntaxHint onInsertPrefix={insertSyntaxPrefix} syntaxMenu={syntaxMenu} />
           <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-border/60">
           {/* 快启条（search-command-panel-1130）：精简为一行纯提示；一键到达靠
               顶栏 Tab（search → ai → similar）与 `>` 命令，文案不与 Tab 重复。 */}
@@ -804,37 +841,6 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
             </div>
           )}
 
-          {/* 语法提示（search-command-panel-1130）：算子表以 packages/core 的
-              parseFacetedQuery 为准；点击胶囊插入前缀并弹出热门下拉。 */}
-          <div className="px-3 py-2 flex flex-wrap items-center gap-1.5 border-b border-border/60">
-            <span className="text-[11px] text-muted-foreground">语法</span>
-            <button
-              type="button"
-              onClick={() => insertSyntaxPrefix('#', 'tag')}
-              aria-expanded={syntaxMenu === 'tag'}
-              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
-            >
-              #标签
-            </button>
-            <button
-              type="button"
-              onClick={() => insertSyntaxPrefix('@', 'category')}
-              aria-expanded={syntaxMenu === 'category'}
-              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
-            >
-              @分类
-            </button>
-            <button
-              type="button"
-              onClick={() => insertSyntaxPrefix('-', null)}
-              className="px-2 py-0.5 rounded-full bg-muted/60 hover:bg-accent text-xs font-mono text-muted-foreground transition-colors"
-            >
-              -排除词
-            </button>
-            <span className="text-[11px] text-muted-foreground">
-              &quot;精确短语&quot; · pricing: / platform: / form: / language:
-            </span>
-          </div>
           <div className="p-3 bg-card">
             <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mb-2">
               <Sparkles className="h-3 w-3 text-pinned" />
@@ -891,7 +897,6 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
                   { label: '2^10*8', q: '2^10 * 8' },
                   { label: '#3b82f6', q: '#3b82f6' },
                   { label: 'now', q: 'now' },
-                  { label: 'React vs Vue', q: 'React vs Vue' },
                 ].map((chip) => (
                   <button
                     key={chip.q}
@@ -914,10 +919,10 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
 }
 
 export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: SearchPaletteController; header: ReactNode; pluginSection: ReactNode }) {
-  const { identity, setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, openSiteDetail, showResults, displayHits, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
+  const { identity, setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, taskMode, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, openSiteDetail, showResults, displayHits, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
   return (
     <>
-      {showResults && panelMode !== 'command' && !aiMode && !similarMode && (
+      {showResults && panelMode !== 'command' && !taskMode && !aiMode && !similarMode && (
         <div id="navhub-search-results-panel" ref={resultsPanelRef} className="fixed inset-x-3 top-[calc(3.75rem+max(env(safe-area-inset-top,0px),0px))] sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:w-[min(660px,calc(100vw-2rem))] md:w-[min(680px,calc(100vw-19rem))] mt-0 sm:mt-2.5 bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 z-50 max-h-[min(440px,calc(100dvh-120px))] min-h-[min(360px,calc(100dvh-120px))] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
           {header}
           {/* 零结果引导区自带可点语法行（下方「换个写法试试」），此时再叠

@@ -157,6 +157,27 @@ describe("buildSearchSuggestions：分组与顺序", () => {
     );
   });
 
+  it("历史超限未展示项不毒化跨组去重：相关搜索同词仍可出现", () => {
+    // 历史命中 3 条、每组只展示 2 条；第 3 条 "react c" 未展示，
+    // 不应登记进跨组去重集，否则相关搜索里的 "react c" 会被误杀、
+    // 全面板消失（22:47 fixall 轮发现）
+    const groups = buildSearchSuggestions(
+      input({
+        history: ["react a", "react b", "react c"],
+        collections: [],
+        relatedSearches: ["react c", "react x"],
+      }),
+    );
+    expect(groups.find((g) => g.kind === "history")?.items.map((i) => i.label)).toEqual([
+      "react a",
+      "react b",
+    ]);
+    expect(groups.find((g) => g.kind === "related")?.items.map((i) => i.label)).toEqual([
+      "react c",
+      "react x",
+    ]);
+  });
+
   it("打错的查询也能从历史里找回：githb → github", () => {
     const groups = buildSearchSuggestions(
       input({

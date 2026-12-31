@@ -203,7 +203,6 @@ function SignInContent() {
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
-      <h1 className="sr-only">登录58q8</h1>
       {/* 左侧品牌展示 */}
       <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex select-none">
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />

@@ -1,0 +1,118 @@
+{
+  "codeSha": "0fb7249982d75fd5600298f69868375a5b56c900",
+  "capturedAt": "2026-12-28T19:18:45.812Z",
+  "ssr": {
+    "status": 200,
+    "bytes": 954629,
+    "hasFormActionSearch": true,
+    "hasTaskIntelBar": false,
+    "hasHomeTaskSearchForm": false,
+    "hasOpenSearchIconBtn": false
+  },
+  "results": {
+    "desktop1920": {
+      "overflowX": -10,
+      "scrollWidth": 1910,
+      "innerWidth": 1920,
+      "visibleSearchInputCount": 1,
+      "visibleSearchInputs": [
+        {
+          "name": "q",
+          "placeholder": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": true,
+          "x": 317,
+          "y": 18,
+          "w": 834,
+          "h": 20
+        }
+      ],
+      "hasTaskIntelBar": false,
+      "hasHomeTaskSearchForm": false,
+      "hasHeroSpotlightTrigger": false,
+      "hasCapsuleHub": true,
+      "capsuleHubTopY": 91,
+      "capsuleHubHeight": 411,
+      "hasOpenSearchIconBtn": false,
+      "syntaxHintCount": 0,
+      "reactVsVueCount": 0
+    },
+    "desktop1920Dropdown": {
+      "overflowX": -10,
+      "scrollWidth": 1910,
+      "innerWidth": 1920,
+      "visibleSearchInputCount": 1,
+      "visibleSearchInputs": [
+        {
+          "name": null,
+          "placeholder": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": true,
+          "x": 421,
+          "y": 9,
+          "w": 410,
+          "h": 38
+        }
+      ],
+      "hasTaskIntelBar": false,
+      "hasHomeTaskSearchForm": false,
+      "hasHeroSpotlightTrigger": false,
+      "hasCapsuleHub": true,
+      "capsuleHubTopY": 91,
+      "capsuleHubHeight": 411,
+      "hasOpenSearchIconBtn": false,
+      "syntaxHintCount": 1,
+      "reactVsVueCount": 1
+    },
+    "mobile390": {
+      "overflowX": 0,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "visibleSearchInputCount": 1,
+      "visibleSearchInputs": [
+        {
+          "name": "q",
+          "placeholder": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": true,
+          "x": 114,
+          "y": 15,
+          "w": 255,
+          "h": 23
+        }
+      ],
+      "hasTaskIntelBar": false,
+      "hasHomeTaskSearchForm": false,
+      "hasHeroSpotlightTrigger": false,
+      "hasCapsuleHub": true,
+      "capsuleHubTopY": 105,
+      "capsuleHubHeight": 1143,
+      "hasOpenSearchIconBtn": false,
+      "syntaxHintCount": 0,
+      "reactVsVueCount": 0
+    },
+    "desktop1366": {
+      "overflowX": -10,
+      "scrollWidth": 1356,
+      "innerWidth": 1366,
+      "visibleSearchInputCount": 1,
+      "visibleSearchInputs": [
+        {
+          "name": "q",
+          "placeholder": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": true,
+          "x": 317,
+          "y": 18,
+          "w": 806,
+          "h": 20
+        }
+      ],
+      "hasTaskIntelBar": false,
+      "hasHomeTaskSearchForm": false,
+      "hasHeroSpotlightTrigger": false,
+      "hasCapsuleHub": true,
+      "capsuleHubTopY": 91,
+      "capsuleHubHeight": 455,
+      "hasOpenSearchIconBtn": false,
+      "syntaxHintCount": 0,
+      "reactVsVueCount": 0
+    }
+  }
+}

@@ -45,6 +45,28 @@ describe('descendantSiteCounts', () => {
     expect(descendantSiteCounts(tree, null)).toBeNull()
   })
 
+  it('脏计数（Infinity/负数/NaN/小数）按 0 计，不污染根聚合与索引门槛', () => {
+    const totals = descendantSiteCounts(
+      tree,
+      new Map<string, number>([
+        ['l1', Number.POSITIVE_INFINITY],
+        ['l2', -20],
+        ['l3', Number.NaN],
+      ]),
+    )
+    expect(totals?.get('r1')).toBe(0)
+    expect(totals?.get('r2')).toBe(0)
+    const mixed = descendantSiteCounts(tree, new Map<string, number>([['l1', 9], ['l2', -20], ['l3', 1.5]]))
+    expect(mixed?.get('r1')).toBe(9)
+    expect(mixed?.get('r2')).toBe(0)
+  })
+
+  it('重复节点行不双算同一叶子', () => {
+    const dup: CountableNode[] = [...tree, { id: 'l1', parentId: 'r1' }, { id: 'l1', parentId: 'r1' }]
+    const totals = descendantSiteCounts(dup, new Map([['l1', 9], ['l2', 3]]))
+    expect(totals?.get('r1')).toBe(12)
+  })
+
   it('parent_id 成环（存量脏行）时不无限递归', () => {
     const cyclic: CountableNode[] = [{ id: 'x', parentId: 'y' }, { id: 'y', parentId: 'x' }]
     const totals = descendantSiteCounts(cyclic, new Map([['x', 2], ['y', 5]]))
@@ -84,6 +106,10 @@ describe('sumCategoryCounts', () => {
     expect(sumCategoryCounts([{ categoryId: 'a', sites: 3 }] as never)).toBe(0)
     expect(sumCategoryCounts({ counts: [] } as never)).toBe(0)
     expect(sumCategoryCounts('6040' as never)).toBe(0)
+  })
+
+  it('Map 里的负数/小数脏值不污染总和', () => {
+    expect(sumCategoryCounts(new Map<string, number>([['a', 5], ['b', -20], ['c', 1.5]]))).toBe(5)
   })
 
   it('Map 里的非有限值不污染总和', () => {

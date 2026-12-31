@@ -43,9 +43,22 @@
  *        # navigation-default/seed-data 的 icon + 失败理由回填基线。
  *        # 跑完必须再跑 node scripts/check-icon-coverage.mjs --update
  *        # 收紧棘轮并移出已补站，然后 check:icon-coverage 验绿。
+ *   node scripts/fetch-pending-icons.mjs --apply --targets=batch.json --results=out.json
+ *        # 显式目标清单（2026-12-29 B 类前置）：不消费 pendingQueue，
+ *        # 专抓队列外的远端裸 favicon 站（icon=https://<host>/favicon.ico|png，
+ *        # 前端拦截回落字母、check-icon-coverage 不登记队列）。清单为 JSON 数组：
+ *        # [{ "title": "站名", "url": "https://…",
+ *        #    "entries": [{ "source": "navigation", "id": "nav-…" },
+ *        #                { "source": "navigation-default", "id": "nav-…" }] }]
+ *        # 同 URL 多条自动合并只抓一次；seed-data 有同 URL 且 icon 缺失/远端裸时
+ *        # 自动同改（清单也可显式列 seed-data 条目，id 填 url）。
+ *        # 回写只许覆盖「缺失或远端裸 favicon」：条目现有 icon 是普通远程/本地
+ *        # 路径时预检直接 exit 2（不抓不写，防误覆盖正确图标），清单先剔除再跑。
+ *        # --targets 与 --only/--source/--shard 互斥（清单本身即筛选）。
  *   选项：--root=<dir>（自测注入）--source=navigation --only=<id或域名子串>
- *        --limit=N --concurrency=N（默认 4）--timeout-ms=N（默认 10000）
- *        --date=YYYY-MM-DD（回填理由日期，默认当天）--no-backfill --json
+ *        --targets=<json> --limit=N --concurrency=N（默认 4）
+ *        --timeout-ms=N（默认 10000）--date=YYYY-MM-DD（回填理由日期，默认当天）
+ *        --no-backfill --json
  * 退出码：0 跑完（逐站成败在结果里，失败不等于管线崩）；2 参数/数据源错误。
  */
 import { createHash } from "node:crypto";
@@ -59,17 +72,30 @@ const P = "[fetch-pending-icons] ";
 const argv = process.argv.slice(2);
 const KNOWN_FLAGS = new Set([
   "--apply", "--dry-run", "--json", "--allow-private", "--no-backfill", "--help",
-  "--root", "--source", "--only", "--limit", "--shard", "--concurrency",
+  "--root", "--source", "--only", "--targets", "--limit", "--shard", "--concurrency",
   "--timeout-ms", "--results", "--date",
 ]);
-const VALUE_FLAGS = new Set(["--root", "--source", "--only", "--limit", "--shard", "--concurrency", "--timeout-ms", "--results", "--date"]);
+const VALUE_FLAGS = new Set(["--root", "--source", "--only", "--targets", "--limit", "--shard", "--concurrency", "--timeout-ms", "--results", "--date"]);
 for (let i = 0; i < argv.length; i++) {
   const name = argv[i].split("=")[0];
   if (!KNOWN_FLAGS.has(name)) {
     console.error(`${P}未知参数：${argv[i]}（--help 看用法）`);
     process.exit(2);
   }
-  if (VALUE_FLAGS.has(name) && !argv[i].includes("=")) i++; // 跳过空格形式的值
+  if (VALUE_FLAGS.has(name) && !argv[i].includes("=")) {
+    // 裸传值旗标 fail-closed：--targets 末尾裸传曾静默退化为队列模式，
+    // apply 误打会实抓队列而非清单；后跟另一旗标同理（值被吞成文件名）。
+    const next = argv[i + 1];
+    if (next === undefined || KNOWN_FLAGS.has(next.split("=")[0])) {
+      console.error(`${P}${name} 缺少值（用法 ${name}=<值> 或 ${name} <值>）`);
+      process.exit(2);
+    }
+    i++; // 跳过空格形式的值
+  }
+  if (name === "--targets" && argv[i] === "--targets=") {
+    console.error(`${P}--targets 缺少值（用法 --targets=<清单.json>）`);
+    process.exit(2);
+  }
 }
 if (argv.includes("--help")) {
   console.log("用法见文件头注释。默认 --dry-run 只出计划；--apply 实抓落盘回写（电脑侧跑）。");
@@ -145,25 +171,131 @@ if (!Array.isArray(baseline.duplicateIcons?.groups)) {
 }
 const sourceFilter = flag("--source");
 const onlyFilter = flag("--only");
-const byUrl = new Map();
-for (const q of baseline.pendingQueue) {
-  if (sourceFilter && q.source !== sourceFilter) continue;
-  if (onlyFilter && !`${q.id} ${q.title} ${q.url}`.includes(onlyFilter)) continue;
-  const key = String(q.url ?? "").trim();
-  if (!key) continue;
-  if (!byUrl.has(key)) byUrl.set(key, { id: q.id, title: q.title, url: key, entries: [] });
-  byUrl.get(key).entries.push({ source: q.source, id: q.id });
-}
-let plan = [...byUrl.values()];
+const targetsArg = flag("--targets");
 const shardArg = flag("--shard");
-if (shardArg) {
-  const m = /^(\d+)\/(\d+)$/.exec(shardArg);
-  if (!m || Number(m[1]) < 1 || Number(m[1]) > Number(m[2])) {
-    console.error(`${P}--shard 形如 1/3，收到：${shardArg}`);
+// 远端裸 favicon：icon 直接指向站点根 /favicon.ico|png（无查询串/子路径）。
+// 前端 isRemoteRawFavicon 拦截回落字母，这类站不在 pendingQueue，靠 --targets 抓；
+// 回写也只许覆盖这一形（见 insertIcon），普通远程/本地 icon 永不覆盖。
+const REMOTE_RAW_FAVICON = /^https?:\/\/[^/]+\/favicon\.(ico|png)$/i;
+const isOverwritableIcon = (icon) =>
+  !(typeof icon === "string" && icon.trim()) || REMOTE_RAW_FAVICON.test(icon.trim());
+
+let plan;
+let planSource = "pendingQueue";
+if (targetsArg !== undefined) {
+  planSource = "targets";
+  if (onlyFilter !== undefined || sourceFilter !== undefined || shardArg !== undefined) {
+    console.error(`${P}--targets 显式清单与 --only/--source/--shard 互斥（清单本身即筛选，分批请拆清单文件）`);
     process.exit(2);
   }
-  const [idx, total] = [Number(m[1]), Number(m[2])];
-  plan = plan.filter((_, i) => i % total === idx - 1);
+  const targets = readJson(resolve(targetsArg), "--targets 清单");
+  if (!Array.isArray(targets) || targets.length === 0) {
+    console.error(`${P}--targets 清单须为非空 JSON 数组：[{title,url,entries:[{source,id}]}]`);
+    process.exit(2);
+  }
+  const SOURCES = new Set(["navigation", "navigation-default", "seed-data"]);
+  const byUrl = new Map();
+  const entryOwner = new Map(); // source:id -> url（同一条目挂两个 URL 是清单错误）
+  for (const [i, t] of targets.entries()) {
+    const bad = (msg) => {
+      console.error(`${P}--targets 清单第 ${i + 1} 条非法：${msg}`);
+      process.exit(2);
+    };
+    if (!t || typeof t !== "object") bad("不是对象");
+    const title = typeof t.title === "string" ? t.title.trim() : "";
+    const url = typeof t.url === "string" ? t.url.trim() : "";
+    if (!title) bad("title 缺失");
+    let parsed;
+    try { parsed = new URL(url); } catch { bad(`url 不可解析：${t.url}`); }
+    if (!/^https?:$/.test(parsed.protocol)) bad(`url 只许 http(s)：${url}`);
+    if (!Array.isArray(t.entries) || t.entries.length === 0) bad("entries 须为非空数组");
+    if (!byUrl.has(url)) byUrl.set(url, { id: null, title, url, entries: [] });
+    const site = byUrl.get(url);
+    for (const e of t.entries) {
+      if (!e || !SOURCES.has(e.source)) bad(`entries[].source 只许 navigation/navigation-default/seed-data，收到：${e?.source}`);
+      const id = e.source === "seed-data" ? url : typeof e.id === "string" ? e.id.trim() : "";
+      if (!id) bad(`entries[]（${e.source}）id 缺失`);
+      const key = `${e.source}:${id}`;
+      if (entryOwner.has(key) && entryOwner.get(key) !== url) bad(`条目 ${key} 同时挂在两个 URL 上`);
+      entryOwner.set(key, url);
+      if (!site.entries.some((x) => x.source === e.source && x.id === id)) site.entries.push({ source: e.source, id });
+    }
+    site.id = site.entries[0].id;
+  }
+  plan = [...byUrl.values()];
+  // 预检（抓取前 fail-closed）：条目须真实存在，且现有 icon 只许缺失/远端裸——
+  // 普通远程/本地 icon 不覆盖，清单里混入说明批次已过期或 id 写错，先剔除再跑，
+  // 不许抓完才发现回写不进去、留孤儿文件。seed 同 URL 可覆盖时自动同改三源。
+  const navById = (path) => {
+    const map = new Map();
+    if (!existsSync(path)) return map;
+    const walk = (items) => {
+      for (const it of items ?? []) {
+        if (it?.id) map.set(it.id, it);
+        walk(it?.items);
+        walk(it?.subCategories);
+      }
+    };
+    walk(readJson(path, path).navigationItems);
+    return map;
+  };
+  const navIndex = { navigation: navById(NAV_PATH), "navigation-default": navById(NAV_DEFAULT_PATH) };
+  const seedSites = existsSync(SEED_PATH) ? (readJson(SEED_PATH, SEED_PATH).sites ?? []) : [];
+  const problems = [];
+  const normUrl = (u) => String(u ?? "").trim().replace(/\/+$/, "");
+  for (const site of plan) {
+    for (const e of site.entries) {
+      if (e.source === "seed-data") {
+        const matches = seedSites.filter((s) => s.url === site.url);
+        if (matches.length === 0) problems.push(`${site.title} seed-data 无同 URL 站点（${site.url}）`);
+        else if (matches.some((s) => !isOverwritableIcon(s.icon)))
+          problems.push(`${site.title} seed-data 现有 icon 不是远端裸 favicon，不覆盖：${matches.find((s) => !isOverwritableIcon(s.icon)).icon}`);
+        continue;
+      }
+      const item = navIndex[e.source].get(e.id);
+      if (!item) problems.push(`${site.title} ${e.source} 条目不存在：${e.id}`);
+      else if (normUrl(item.href) !== normUrl(site.url))
+        // id 写错到另一远端裸/缺失站时，只验存在+icon 形态会把别站图标回写进来；
+        // 条目 href 须与清单 url 一致（仅尾斜杠差异放行），不一致先修正清单。
+        problems.push(`${site.title} ${e.source}:${e.id} href 与清单 url 不一致（href=${item.href ?? "缺失"}，url=${site.url}），疑 id 写错`);
+      else if (!isOverwritableIcon(item.icon))
+        problems.push(`${site.title} ${e.source}:${e.id} 现有 icon 不是远端裸 favicon，不覆盖：${item.icon}`);
+    }
+    if (!site.entries.some((e) => e.source === "seed-data")) {
+      const matches = seedSites.filter((s) => s.url === site.url);
+      if (matches.length > 0 && matches.every((s) => isOverwritableIcon(s.icon))) {
+        site.entries.push({ source: "seed-data", id: site.url });
+      } else if (matches.length > 0) {
+        // seed 同 URL 但 icon 非远端裸：不自动同改，且须留痕（dry-run/报告标注），
+        // 否则三源不一致只能靠人工看 plan entries。
+        site.seedSkipped = matches.find((s) => !isOverwritableIcon(s.icon)).icon;
+      }
+    }
+  }
+  if (problems.length > 0) {
+    console.error(`${P}--targets 预检不过（未抓取、未写文件），先修正清单：\n  ${problems.join("\n  ")}`);
+    process.exit(2);
+  }
+} else {
+  const byUrl = new Map();
+  for (const q of baseline.pendingQueue) {
+    if (sourceFilter && q.source !== sourceFilter) continue;
+    if (onlyFilter && !`${q.id} ${q.title} ${q.url}`.includes(onlyFilter)) continue;
+    const key = String(q.url ?? "").trim();
+    if (!key) continue;
+    if (!byUrl.has(key)) byUrl.set(key, { id: q.id, title: q.title, url: key, entries: [] });
+    byUrl.get(key).entries.push({ source: q.source, id: q.id });
+  }
+  plan = [...byUrl.values()];
+  if (shardArg) {
+    const m = /^(\d+)\/(\d+)$/.exec(shardArg);
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > Number(m[2])) {
+      console.error(`${P}--shard 形如 1/3，收到：${shardArg}`);
+      process.exit(2);
+    }
+    const [idx, total] = [Number(m[1]), Number(m[2])];
+    plan = plan.filter((_, i) => i % total === idx - 1);
+  }
 }
 const limit = Number(flag("--limit") ?? 0);
 if (limit > 0) plan = plan.slice(0, limit);
@@ -701,6 +833,7 @@ async function fetchSite(site) {
   const top = failures[0] ?? { failure: "no-icon-declared", detail: "首页无 icon 声明、/favicon.* 直探与 manifest 均无可用图标" };
   return {
     id: site.id, title: site.title, url: site.url, entries: site.entries,
+    ...(site.seedSkipped ? { seedSkipped: site.seedSkipped } : {}),
     status: "failed", failure: top.failure, detail: top.detail, notes,
   };
 }
@@ -710,6 +843,7 @@ function sha256hex(buf) {
 function finish(site, got, notes) {
   return {
     id: site.id, title: site.title, url: site.url, entries: site.entries,
+    ...(site.seedSkipped ? { seedSkipped: site.seedSkipped } : {}),
     status: "ok", via: got.via, sourceUrl: got.sourceUrl,
     format: got.info.format, width: got.info.width, height: got.info.height,
     bytes: got.buf.length, sha256: got.sha, notes, _buf: got.buf, _ext: got.info.ext,
@@ -731,7 +865,13 @@ function targetFilename(site, ext, sha) {
   return name;
 }
 function insertIcon(obj, iconPath) {
-  if (typeof obj.icon === "string" && obj.icon.trim()) return false; // 已有图标不覆盖
+  if (typeof obj.icon === "string" && obj.icon.trim()) {
+    // 已有图标只许覆盖远端裸 favicon（--targets 批次的目标形态）；
+    // 普通远程/本地 icon 永不覆盖（预检已拦，此处是第二道闸）。
+    if (!REMOTE_RAW_FAVICON.test(obj.icon.trim())) return false;
+    obj.icon = iconPath;
+    return true;
+  }
   const out = {};
   let inserted = false;
   for (const [k, v] of Object.entries(obj)) {
@@ -785,14 +925,23 @@ for (const site of plan) {
 if (!APPLY) {
   const report = {
     mode: "dry-run",
+    planSource,
     queueEntries: baseline.pendingQueue.length,
-    plan: plan.map((s) => ({ id: s.id, title: s.title, url: s.url, entries: s.entries })),
+    plan: plan.map((s) => ({
+      id: s.id, title: s.title, url: s.url, entries: s.entries,
+      ...(s.seedSkipped ? { seedSkipped: s.seedSkipped } : {}),
+    })),
   };
   if (JSON_OUT) console.log(JSON.stringify(report, null, 2));
   else {
-    console.log(`${P}dry-run（默认）：pendingQueue ${report.queueEntries} 条，去重/分片后本批 ${plan.length} 站。不发请求、不写文件。`);
-    for (const s of plan) console.log(`  ${s.title} ${s.url}（${s.entries.map((e) => e.source).join("+")}）`);
-    console.log(`${P}实抓在电脑侧跑：node scripts/fetch-pending-icons.mjs --apply${shardArg ? ` --shard=${shardArg}` : ""} --results=icon-fetch-results.json`);
+    console.log(
+      planSource === "targets"
+        ? `${P}dry-run（默认）：--targets 清单本批 ${plan.length} 站（预检已过）。不发请求、不写文件。`
+        : `${P}dry-run（默认）：pendingQueue ${report.queueEntries} 条，去重/分片后本批 ${plan.length} 站。不发请求、不写文件。`,
+    );
+    for (const s of plan)
+      console.log(`  ${s.title} ${s.url}（${s.entries.map((e) => e.source).join("+")}）${s.seedSkipped ? `；seed-data 同 URL 现有 icon 非远端裸，未自动同改：${s.seedSkipped}` : ""}`);
+    console.log(`${P}实抓在电脑侧跑：node scripts/fetch-pending-icons.mjs --apply${targetsArg ? ` --targets=${targetsArg}` : shardArg ? ` --shard=${shardArg}` : ""} --results=icon-fetch-results.json`);
   }
   process.exit(0);
 }
@@ -858,6 +1007,7 @@ const byFailure = {};
 for (const r of results) if (r.status === "failed") byFailure[r.failure] = (byFailure[r.failure] ?? 0) + 1;
 const report = {
   mode: "apply",
+  planSource,
   date: DATE,
   summary: {
     total: results.length,

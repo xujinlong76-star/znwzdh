@@ -117,7 +117,15 @@ type QueueEntry = { source: string; id: string; title: string; url: string; reas
 
 function fixtureRoot(
   name: string,
-  sites: { id: string; title: string; url: string; alsoDefault?: boolean }[],
+  sites: {
+    id: string;
+    title: string;
+    url: string;
+    alsoDefault?: boolean;
+    icon?: string | null;
+    defaultIcon?: string | null;
+    seedIcon?: string | null;
+  }[],
   duplicateGroups: { sha256: string; files: string[] }[] = [],
 ): string {
   const root = join(dir, name);
@@ -126,15 +134,47 @@ function fixtureRoot(
   const scriptsDir = join(root, "scripts");
   const brandDir = join(root, "apps/web-overlay/public/brand-icons");
   for (const d of [navDir, apiDir, scriptsDir, brandDir]) mkdirSync(d, { recursive: true });
-  const navJson = (list: typeof sites) =>
+  const navJson = (list: typeof sites, iconOf: (s: (typeof sites)[number]) => string | null | undefined) =>
     JSON.stringify(
-      { navigationItems: [{ id: "cat", title: "类", items: list.map((s) => ({ id: s.id, title: s.title, href: s.url, enabled: true })) }] },
+      {
+        navigationItems: [
+          {
+            id: "cat",
+            title: "类",
+            items: list.map((s) => ({
+              id: s.id,
+              title: s.title,
+              href: s.url,
+              ...(iconOf(s) !== undefined ? { icon: iconOf(s) } : {}),
+              enabled: true,
+            })),
+          },
+        ],
+      },
       null,
       2,
     ) + "\n";
-  writeFileSync(join(navDir, "navigation.json"), navJson(sites), "utf8");
-  writeFileSync(join(navDir, "navigation-default.json"), navJson(sites.filter((s) => s.alsoDefault)), "utf8");
-  writeFileSync(join(apiDir, "seed-data.json"), JSON.stringify({ categories: [], sites: [], collections: [] }, null, 2) + "\n", "utf8");
+  writeFileSync(join(navDir, "navigation.json"), navJson(sites, (s) => s.icon), "utf8");
+  writeFileSync(
+    join(navDir, "navigation-default.json"),
+    navJson(sites.filter((s) => s.alsoDefault), (s) => s.defaultIcon ?? s.icon),
+    "utf8",
+  );
+  writeFileSync(
+    join(apiDir, "seed-data.json"),
+    JSON.stringify(
+      {
+        categories: [],
+        sites: sites
+          .filter((s) => s.seedIcon !== undefined)
+          .map((s) => ({ url: s.url, title: s.title, icon: s.seedIcon })),
+        collections: [],
+      },
+      null,
+      2,
+    ) + "\n",
+    "utf8",
+  );
   const pendingQueue: QueueEntry[] = [];
   for (const s of sites) {
     pendingQueue.push({ source: "navigation", id: s.id, title: s.title, url: s.url, reason: "待取" });
@@ -428,5 +468,160 @@ describe("fetch-pending-icons", () => {
     const missing = await runScript(["--root", root, "--json"]);
     expect(missing.status, missing.out).toBe(2);
     expect(missing.out).toContain("duplicateIcons");
+  });
+
+  // ---- 2026-12-29 B 类 61 站前置：--targets 显式清单 + 远端裸覆盖（先在旧码证红）----
+  it("--targets：不在 pendingQueue 的远端裸 favicon 站可抓，覆盖回写两源+seed，清单同 URL 合并", async () => {
+    const icon = makePng(128, 128, "targets-raw");
+    const url = await startSite("targets-raw", {
+      "/": { body: `<html><head><link rel="icon" sizes="128x128" href="/logo.png"></head></html>` },
+      "/logo.png": { type: "image/png", body: icon },
+    });
+    const rawIcon = `${url}favicon.ico`; // http://127.0.0.1:<port>/favicon.ico 远端裸形
+    const root = fixtureRoot("targets-raw", [
+      { id: "nav-raw", title: "远端裸站", url, alsoDefault: true, icon: rawIcon, seedIcon: rawIcon },
+    ]);
+    // 证明不靠队列：清空 pendingQueue，清单入口仍能成批
+    const baselinePath = join(root, "scripts/icon-coverage-baseline.json");
+    const baseline = readJson(baselinePath);
+    baseline.pendingQueue = [];
+    writeFileSync(baselinePath, JSON.stringify(baseline, null, 2) + "\n", "utf8");
+    // 同 URL 拆两条清单（两源各一条）须合并为一站只抓一次；seed 未列须自动同改
+    const targetsPath = join(root, "targets.json");
+    writeFileSync(
+      targetsPath,
+      JSON.stringify([
+        { title: "远端裸站", url, entries: [{ source: "navigation", id: "nav-raw" }] },
+        { title: "远端裸站", url, entries: [{ source: "navigation-default", id: "nav-raw" }] },
+      ]),
+      "utf8",
+    );
+    const dry = await runScript(["--root", root, `--targets=${targetsPath}`, "--json"]);
+    expect(dry.status, dry.out).toBe(0);
+    const dryReport = JSON.parse(dry.out.slice(dry.out.indexOf("{")));
+    expect(dryReport.planSource).toBe("targets");
+    expect(dryReport.plan).toHaveLength(1);
+    expect(dryReport.plan[0].entries).toHaveLength(3); // navigation + navigation-default + 自动 seed-data
+    const { status, out } = await runScript([
+      "--root", root, `--targets=${targetsPath}`, "--apply", "--allow-private", "--concurrency=1", "--json",
+    ]);
+    expect(status, out).toBe(0);
+    const report = JSON.parse(out.slice(out.indexOf("{")));
+    expect(report.summary).toMatchObject({ total: 1, ok: 1, failed: 0 });
+    expect(report.summary.patched).toMatchObject({ navigation: 1, navigationDefault: 1, seedData: 1 });
+    const saved = navIcon(root, "navigation.json", "nav-raw");
+    expect(saved).toMatch(/^\/brand-icons\/.+\.png$/);
+    expect(navIcon(root, "navigation-default.json", "nav-raw")).toBe(saved);
+    const seed = readJson(join(root, "apps/api/src/seed-data.json"));
+    expect(seed.sites[0].icon).toBe(saved);
+  });
+
+  it("--targets：普通远程/本地/带查询串 favicon 的已有 icon 不覆盖，预检 exit 2 且不抓不写", async () => {
+    const url = await startSite("targets-keep", {
+      "/": { body: `<html><head><link rel="icon" href="/logo.png"></head></html>` },
+      "/logo.png": { type: "image/png", body: makePng(128, 128, "targets-keep") },
+    });
+    const cases: { name: string; icon: string }[] = [
+      { name: "remote", icon: "https://cdn.example.com/assets/logo.png" },
+      { name: "local", icon: "/brand-icons/existing.png" },
+      { name: "query", icon: `${url}favicon.ico?v=2` },
+      { name: "subpath", icon: `${url}static/favicon.ico` },
+    ];
+    for (const c of cases) {
+      const root = fixtureRoot(`targets-keep-${c.name}`, [
+        { id: `nav-${c.name}`, title: "已有图标站", url, icon: c.icon },
+      ]);
+      const targetsPath = join(root, "targets.json");
+      writeFileSync(
+        targetsPath,
+        JSON.stringify([{ title: "已有图标站", url, entries: [{ source: "navigation", id: `nav-${c.name}` }] }]),
+        "utf8",
+      );
+      const before = hitCounts.get("targets-keep") ?? 0;
+      const { status, out } = await runScript([
+        "--root", root, `--targets=${targetsPath}`, "--apply", "--allow-private", "--json",
+      ]);
+      expect(status, `${c.name}: ${out}`).toBe(2);
+      expect(out).toContain("不覆盖");
+      expect(hitCounts.get("targets-keep") ?? 0).toBe(before); // 预检在抓取前
+      expect(navIcon(root, "navigation.json", `nav-${c.name}`)).toBe(c.icon);
+      expect(readdirSync(join(root, "apps/web-overlay/public/brand-icons"))).toEqual([]);
+    }
+  });
+
+  it("--targets 清单校验：空清单/坏 JSON/未知 source/条目不存在/与 --only 冲突全 exit 2", async () => {
+    const url = await startSite("targets-bad", { "/": { body: "<html></html>" } });
+    const root = fixtureRoot("targets-bad", [{ id: "nav-bad", title: "校验站", url, icon: null }]);
+    const write = (name: string, text: string) => {
+      const p = join(root, name);
+      writeFileSync(p, text, "utf8");
+      return p;
+    };
+    const empty = await runScript(["--root", root, `--targets=${write("empty.json", "[]")}`, "--json"]);
+    expect(empty.status, empty.out).toBe(2);
+    const broken = await runScript(["--root", root, `--targets=${write("broken.json", "{oops")}`, "--json"]);
+    expect(broken.status, broken.out).toBe(2);
+    const badSource = await runScript([
+      "--root", root,
+      `--targets=${write("src.json", JSON.stringify([{ title: "校验站", url, entries: [{ source: "elsewhere", id: "nav-bad" }] }]))}`,
+      "--json",
+    ]);
+    expect(badSource.status, badSource.out).toBe(2);
+    expect(badSource.out).toContain("source");
+    const ghost = await runScript([
+      "--root", root,
+      `--targets=${write("ghost.json", JSON.stringify([{ title: "校验站", url, entries: [{ source: "navigation", id: "nav-ghost" }] }]))}`,
+      "--json",
+    ]);
+    expect(ghost.status, ghost.out).toBe(2);
+    expect(ghost.out).toContain("nav-ghost");
+    const good = write(
+      "good.json",
+      JSON.stringify([{ title: "校验站", url, entries: [{ source: "navigation", id: "nav-bad" }] }]),
+    );
+    const conflict = await runScript(["--root", root, `--targets=${good}`, "--only=校验站", "--json"]);
+    expect(conflict.status, conflict.out).toBe(2);
+    expect(conflict.out).toContain("--targets");
+    const missingFile = await runScript(["--root", root, `--targets=${join(root, "nope.json")}`, "--json"]);
+    expect(missingFile.status, missingFile.out).toBe(2);
+  });
+
+  // ---- 2026-12-29 复核 ISSUE1-3 返修守卫（先在 bf7cfcac 证红：href 不一致放行/裸传退化/seed 静默跳过）----
+  it("--targets 返修：href 与清单 url 不一致预检 exit 2、--targets 裸传报错、seed 非远端裸跳过留痕", async () => {
+    const url = await startSite("targets-fix", { "/": { body: "<html></html>" } });
+    const other = await startSite("targets-fix-other", { "/": { body: "<html></html>" } });
+    const rawIcon = `${url}favicon.ico`;
+    const root = fixtureRoot("targets-fix", [
+      { id: "nav-fix", title: "返修站", url, icon: rawIcon, seedIcon: "/brand-icons/existing.png" },
+    ]);
+    const write = (name: string, u: string) => {
+      const p = join(root, name);
+      writeFileSync(p, JSON.stringify([{ title: "返修站", url: u, entries: [{ source: "navigation", id: "nav-fix" }] }]), "utf8");
+      return p;
+    };
+    // ISSUE1：id 指向 A 站、清单 url 是 B 站 -> 预检拦（防 B 图回写 A 条目）；仅尾斜杠差异放行
+    const mismatch = await runScript(["--root", root, `--targets=${write("mismatch.json", other)}`, "--json"]);
+    expect(mismatch.status, mismatch.out).toBe(2);
+    expect(mismatch.out).toContain("href");
+    const slashOnly = await runScript(["--root", root, `--targets=${write("slash.json", url.replace(/\/$/, ""))}`, "--json"]);
+    expect(slashOnly.status, slashOnly.out).toBe(0);
+    // ISSUE2：裸传不退化队列模式
+    for (const args of [
+      ["--root", root, "--json", "--targets"],
+      ["--root", root, "--targets", "--json"],
+      ["--root", root, "--targets=", "--json"],
+    ]) {
+      const bare = await runScript(args);
+      expect(bare.status, bare.out).toBe(2);
+      expect(bare.out).toContain("--targets");
+    }
+    // ISSUE3：seed 同 URL 非远端裸 -> 不自动同改且 dry-run 留痕
+    const dry = await runScript(["--root", root, `--targets=${write("good.json", url)}`, "--json"]);
+    expect(dry.status, dry.out).toBe(0);
+    const report = JSON.parse(dry.out.slice(dry.out.indexOf("{")));
+    expect(report.plan[0].seedSkipped).toBe("/brand-icons/existing.png");
+    expect(report.plan[0].entries.some((e: { source: string }) => e.source === "seed-data")).toBe(false);
+    const text = await runScript(["--root", root, `--targets=${write("good2.json", url)}`]);
+    expect(text.out).toContain("未自动同改");
   });
 });

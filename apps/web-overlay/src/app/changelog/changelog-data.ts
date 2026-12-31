@@ -30,6 +30,17 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: '站点图标接线首批 16 站：本地已有图标回指，字母兜底再降（Pixabay/华为/公安部/Genspark/Kaggle 等）', status: '进行中', evidence: '分支 fix/icons-wire-a20-1229 · 基底 main fb588b6e · 候选 20 站逐图验剔除 4 站（占位/错品牌/白标）· icon-coverage 基线 maxMissing 149→141、maxRemote 478→468 · 未合并未部署' },
+      { title: '站点图标接线第二批 20 站：本地已有图标回指（Pi/CodePen/Arena/沉浸式翻译/Opera Neon 等）', status: '进行中', evidence: '分支 fix/icons-wire-b20-1229 叠首批 a0d0dfaf · 20 站逐图目视+hash 验品牌全过无剔除 · icon-coverage 基线 maxMissing 141→121、maxMissingDefault 145→125、pendingQueue 286→246 · 未合并未部署，字母兜底 130→110 为部署后预期、待公网回读' },
+      { title: '站点图标接线第三批 20 站：本地已有图标回指（Capafy/CrePal/响指HaiSnap/新华妙笔/Upscale.media 等）', status: '进行中', evidence: '分支 fix/icons-wire-c20-1229 叠第二批 d6916991 · 候选含同图嫌疑 4 站（Booth.ai/Magic Design/Pimento/Prodia 共用 3724B 通用图目视验为占位、剔除降 B）与 Nile（真人照片非品牌标、剔除），补位 20 站逐图目视+hash 验品牌全过 · icon-coverage 基线 maxMissing 121→101、maxMissingDefault 125→105、pendingQueue 246→206 · 未合并未部署，字母兜底 110→90 为部署后预期、待公网回读' },
+      { title: '站点图标接线第四批 20 站：本地已有图标回指（Magnific AI/IOPaint/niji・journey/6pen Art/AI Short 等）', status: '进行中', evidence: '分支 fix/icons-wire-d20-1229 叠第三批 7670dd84 · A 类真剩余实测 30 站（订正第三批「余 35」未扣剔除 5）· Playform 文件为异品牌字标剔除降 B，补位后 20 站逐图目视+hash 验品牌全过（Magnific 与 freepik/wepik 同公司家族同图）· icon-coverage 基线 maxMissing 101→81、maxMissingDefault 105→85、pendingQueue 206→166 · 未合并未部署，字母兜底 90→70 为部署后预期、待公网回读' },
+      { title: '站点图标接线第五批 9 站：本地已有图标回指，A 类清零（ClickPrompt/造剧/XCell/排版小星 等）', status: '进行中', evidence: '分支 fix/icons-wire-e9-1229 叠第四批 76d3b184 · A 类余 9 站逐图目视+hash 验品牌全过无剔除（ClickPrompt/AI Prompt Library 为宽幅横幅图含品牌字样、后续可换方形真图）· icon-coverage 基线 maxMissing 81→72、maxMissingDefault 85→76、pendingQueue 166→148 · 未合并未部署，字母兜底 70→61 为部署后预期、待公网回读；余 61 站为 B 类无本地文件待抓取' },
+      { title: '图标抓取脚本加显式清单入口：队列外远端裸 favicon 大站可成批补抓（内部）', status: '进行中', scope: '内部', evidence: '分支 fix/icons-fetch-targets-1229 叠第五批 69a6b6ba · fetch-pending-icons 加 --targets 清单（同 URL 合并、seed 同 URL 自动同改）且回写只许覆盖缺失/远端裸 favicon，普通远程/本地 icon 预检 exit 2 不抓不写 · fixture 守卫先红 8 FAIL 后绿 harness 15/15，B 类批 1 共 16 站真实清单 dry-run 预检过、零请求；复核返修补预检 href 与清单 url 一致闸（防 id 写错回写别站图）、--targets 裸传报错不退化队列、seed 非远端裸跳过留痕，守卫对 bf7cfcac 先红（href 不一致旧码 exit 0）后绿、定向 vitest 13/13 · 未合并未部署，实抓待电脑侧分批跑' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

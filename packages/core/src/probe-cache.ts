@@ -83,9 +83,16 @@ export function cacheTtlMs(kind: ProbeOutcomeKind): number {
   return PROBE_CACHE_TTL_MS[kind] ?? PROBE_CACHE_TTL_MS.unverified;
 }
 
-// 缓存条目是否仍在 TTL 内；过期须带条件头重测
+/** 容忍的时钟偏差：checkedAt 超前超过它视为脏数据（时钟回拨/跨机拷贝/手改） */
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+// 缓存条目是否仍在 TTL 内；过期须带条件头重测。
+// checkedAt 非有限或明显在未来时一律不新鲜：负年龄恒 < TTL 会让结论
+// （ok 7 天 / dead 12 小时本应过期）被冻结到未来时间 + TTL，永不重测。
 export function isFresh(entry: ProbeCacheEntry, now: number): boolean {
-  return now - entry.checkedAt < cacheTtlMs(entry.kind);
+  if (!Number.isFinite(entry.checkedAt) || !Number.isFinite(now)) return false;
+  const age = now - entry.checkedAt;
+  return age >= -MAX_CLOCK_SKEW_MS && age < cacheTtlMs(entry.kind);
 }
 
 /** 命中未过期缓存时该带的请求头：没有校验器就返回空对象（只能走完整 GET） */
@@ -125,11 +132,35 @@ interface CacheFile {
   entries: Record<string, ProbeCacheEntry>;
 }
 
-// 校验从磁盘读回的 JSON 是否为合法的缓存文件（version=1 且 entries 为对象）
+// 校验从磁盘读回的 JSON 是否为合法的缓存文件（version=1 且 entries 为非数组对象）
 function isCacheFile(value: unknown): value is CacheFile {
   if (!value || typeof value !== "object") return false;
   const v = value as Partial<CacheFile>;
-  return v.version === 1 && !!v.entries && typeof v.entries === "object";
+  return v.version === 1 && !!v.entries && typeof v.entries === "object" && !Array.isArray(v.entries);
+}
+
+/**
+ * 逐条校验落盘条目，丢弃不合规的（不整包采用）。
+ * 语义损坏（未知 kind、checkedAt 非有限/在未来、字段类型错、键与 url 不一致）
+ * 若整包采用，会经 lookup 跳过真实探活、或经 304 续期把脏结论洗白续期；
+ * 缓存可再生，丢弃脏条目只多测一次。重建时用 setOwnRecordValue 防 __proto__ 键丢失。
+ */
+function sanitizeEntries(raw: Record<string, ProbeCacheEntry>, now: number): Record<string, ProbeCacheEntry> {
+  const clean: Record<string, ProbeCacheEntry> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const e = value as Partial<ProbeCacheEntry>;
+    if (e.url !== key) continue;
+    if (typeof e.kind !== "string" || !(e.kind in PROBE_CACHE_TTL_MS)) continue;
+    if (typeof e.reason !== "string") continue;
+    if (typeof e.checkedAt !== "number" || !Number.isFinite(e.checkedAt)) continue;
+    if (e.checkedAt < 0 || e.checkedAt > now + MAX_CLOCK_SKEW_MS) continue;
+    if (e.status !== undefined && (typeof e.status !== "number" || !Number.isFinite(e.status))) continue;
+    if (e.etag !== undefined && typeof e.etag !== "string") continue;
+    if (e.lastModified !== undefined && typeof e.lastModified !== "string") continue;
+    setOwnRecordValue(clean, key, e as ProbeCacheEntry);
+  }
+  return clean;
 }
 
 /**
@@ -150,7 +181,7 @@ export async function openProbeCache(
   try {
     const text = await fileStore().read(file);
     const parsed: unknown = JSON.parse(text);
-    if (isCacheFile(parsed)) entries = parsed.entries;
+    if (isCacheFile(parsed)) entries = sanitizeEntries(parsed.entries, opts.now());
   } catch {
     entries = {};
   }

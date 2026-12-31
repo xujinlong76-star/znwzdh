@@ -170,6 +170,56 @@ describe("落盘与容错", () => {
     expect(cache.size).toBe(0);
   });
 
+  it("未来 checkedAt 的落盘条目被丢弃，不永久判新鲜（时钟回拨/跨机拷贝）", async () => {
+    const file = await tempFile();
+    const now = 1_700_000_000_000;
+    await writeFile(
+      file,
+      JSON.stringify({
+        version: 1,
+        entries: {
+          "https://a.com": { url: "https://a.com", kind: "ok", reason: "旧结论", checkedAt: now + 10 * 365 * 24 * 60 * 60 * 1000 },
+          "https://b.com": { url: "https://b.com", kind: "dead", reason: "旧结论", checkedAt: now - 1_000 },
+        },
+      }),
+      "utf8",
+    );
+    const cache = await openProbeCache(file, { now: () => now });
+    expect(cache.lookup("https://a.com")).toBeNull();
+    expect(cache.lookup("https://b.com")?.entry.kind).toBe("dead");
+    // isFresh 纵深防御：直接构造的未来条目也不新鲜，小幅超前（≤5 分钟）仍新鲜
+    const base = { url: "https://a.com", kind: "ok" as const, reason: "x" };
+    expect(isFresh({ ...base, checkedAt: now + 60 * 60 * 1000 }, now)).toBe(false);
+    expect(isFresh({ ...base, checkedAt: Number.NaN }, now)).toBe(false);
+    expect(isFresh({ ...base, checkedAt: now + 60 * 1000 }, now)).toBe(true);
+  });
+
+  it("语义损坏条目逐条丢弃：未知 kind/类型错/键与 url 不一致/entries 为数组", async () => {
+    const file = await tempFile();
+    const now = 1_700_000_000_000;
+    await writeFile(
+      file,
+      JSON.stringify({
+        version: 1,
+        entries: {
+          "https://ok.com": { url: "https://ok.com", kind: "ok", reason: "好", checkedAt: now },
+          "https://kind.com": { url: "https://kind.com", kind: "bogus", reason: "x", checkedAt: now },
+          "https://type.com": { url: "https://type.com", kind: "ok", reason: "x", checkedAt: "now" },
+          "https://mismatch.com": { url: "https://other.com", kind: "ok", reason: "x", checkedAt: now },
+          "https://etag.com": { url: "https://etag.com", kind: "ok", reason: "x", checkedAt: now, etag: 42 },
+        },
+      }),
+      "utf8",
+    );
+    const cache = await openProbeCache(file, { now: () => now });
+    expect(cache.size).toBe(1);
+    expect(cache.lookup("https://ok.com")).not.toBeNull();
+
+    await writeFile(file, JSON.stringify({ version: 1, entries: [] }), "utf8");
+    const reopened = await openProbeCache(file, { now: () => now });
+    expect(reopened.size).toBe(0);
+  });
+
   it("clear 会清空内存与磁盘", async () => {
     const file = await tempFile();
     const cache = await openProbeCache(file, { now: () => 7 });

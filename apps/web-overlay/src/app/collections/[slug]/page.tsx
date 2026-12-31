@@ -51,8 +51,16 @@ export async function generateStaticParams() {
 
 type CollectionDetail = { collection: HubCollection; sites: HubCollectionDetailSite[] }
 
-/** generateMetadata 与页面共用；同请求内 fetch memoization 去重 */
+/** generateMetadata 与页面共用；失败不进 'use cache'，外层当次降级 */
 async function loadCollection(slug: string) {
+  try {
+    return await loadCollectionCached(slug)
+  } catch {
+    return { status: 'failed' as const }
+  }
+}
+
+async function loadCollectionCached(slug: string) {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
@@ -66,7 +74,10 @@ async function loadCollection(slug: string) {
   // 本次仍是实时读；用 0 会把整页钉成运行时数据（与 site/[id] 的 loadSite
   // 同款），'use cache' 失效。
   await new Promise((resolve) => setTimeout(resolve, 300))
-  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  const retryProbe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  // 重试仍失败时抛错旁路 'use cache'，杜绝失败空壳被锁死 60s/600s；ok 与确认 miss 照常缓存。
+  if (retryProbe.status === 'failed') throw new Error('collection-probe-failed')
+  return retryProbe
 }
 
 /**

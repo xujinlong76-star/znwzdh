@@ -64,3 +64,7 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+## 2026-12-25 02:17 CST fixall 周期
+- main `898b606c44315106f16eafa3007243bb60aba5d5`；open PR 132、issue 18；CodeQL 3（#359/#358/#252 均有在途单）、dependabot 0；runner 1/4 online。线上首页 200/529,049B、health degraded 自报 7ba899c0、sitemap.xml 500（#1493/#1499 在途）、feed.xml 503、robots 静态影子待服务器侧删。流量无数据源标无。
+- SEO meta/noindex×JSON-LD/description 收口面复核已饱和；棘轮全量对照违规 18 项。本轮切片：navigation-card.tsx 1707/基线1704（+3），FailingOnlyToggle+空态文案真提取 navigation-card-support.tsx、re-export 保导入面，基线收紧 1704→1673，新增守卫 navigation-card-support.test.ts。报告 docs/strategy/fixall-20261225-0217.md，PR 回链 #844。本地测试未运行（克隆执行被安全检查拦截）。

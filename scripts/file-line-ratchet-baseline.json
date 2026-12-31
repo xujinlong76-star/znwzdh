@@ -110,8 +110,8 @@
       "batch": "2026-12-14 重钉 1673→1756（+83）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期"
     },
     "apps/web-overlay/src/components/navigation-card.tsx": {
-      "lines": 1704,
-      "batch": "2026-12-14 重钉 1664→1704（+40）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期"
+      "lines": 1673,
+      "batch": "2026-12-25 收紧 1704→1673：FailingOnlyToggle+空态文案真提取 navigation-card-support.tsx（fixall 02:17，实测回增 +3 清零）；原批次：2026-12-14 重钉 1664→1704（+40）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期"
     },
     "apps/web-overlay/src/lib/modular/home-diy-storage.ts": {
       "lines": 1607,

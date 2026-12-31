@@ -584,8 +584,12 @@ describe('跨区块去重与母站自链去重守卫（2026-12-29）', () => {
   })
 
   it('详情页跨区块去重接线与单视频空态横幅收敛', () => {
-    expect(detail).toContain('dedupeSitesAgainstUrls(relatedCandidates, subLinkUrlKeys)')
-    expect(detail).toContain('mergeUrlKeys(subLinkUrlKeys, visibleRelatedCandidates, alternatives, ecosystemRelations)')
+    // 分区优先级与实际展示集合；旧写法各自只排子站，无法排除平替与生态之间的重复。
+    expect(detail).toMatch(/alternativeKeys\s*=\s*mergeUrlKeys\(subLinkUrlKeys,\s*alternatives,\s*alternativesFallback\)/)
+    expect(detail).toMatch(/ecosystemKeys\s*=\s*mergeUrlKeys\(alternativeKeys,\s*ecosystemRelations\)/)
+    expect(detail).toMatch(/dedupeSitesAgainstUrls\(\s*mergeCompareCandidates\(id,\s*initialRelated,\s*similarByTags\),\s*ecosystemKeys/)
+    expect(detail).toMatch(/relatedCandidates\s*=\s*uniqueRelated\.slice\(0,\s*6\)/)
+    expect(detail).toMatch(/dedupeSitesAgainstUrls\(similar,\s*mergeUrlKeys\(ecosystemKeys,\s*relatedCandidates\)\)/)
     expect(detail).toContain('已去重 {dedupedRelatedCount} 项')
     // 移除重复的空态视频引导横幅，保留顶部唯一「相关精选技术视频」入口
     expect(detail).not.toContain('在视频中心检索相关资源')

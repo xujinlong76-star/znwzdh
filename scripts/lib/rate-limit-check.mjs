@@ -3,7 +3,7 @@
  * 判定逻辑要对着「假中枢 + 假前端」跑，而不是一台真预览站）。
  */
 
-import { sitemapEntries } from '../check-isr-routes.mjs';
+import { fetchSitemapEntries } from './read-isr-sitemap.mjs';
 
 /**
  * 允许被当作「本地基准地址」的环回主机白名单（2026-11-21）。
@@ -188,18 +188,17 @@ export async function probePage(opts) {
     badStatusList: [],
     miss: 0,
   };
-  const sitemap = await fetchOnce(`${opts.webBase}/sitemap.xml`, { timeoutMs: opts.timeoutMs });
-  if (sitemap.status !== 200) {
-    out.error = `sitemap.xml HTTP ${sitemap.status}`;
+  let entries;
+  try {
+    entries = await fetchSitemapEntries(opts.webBase, {
+      timeoutMs: opts.timeoutMs,
+      userAgent: 'NavHub-RateLimit-Check/1.0',
+    });
+  } catch (err) {
+    out.error = `sitemap.xml: ${err.message}`;
     return out;
   }
-  const paths = [
-    ...new Set(
-      sitemapEntries(sitemap.body)
-        .map((e) => e.path)
-        .filter((p) => p.startsWith('/site/')),
-    ),
-  ];
+  const paths = [...new Set(entries.map((e) => e.path).filter((p) => p.startsWith('/site/')))];
   out.sitemapPaths = paths.length;
   // 取尾部而非头部：CI 的 --live 门禁固定抽族内前几个（不带 --rotate 时），
   // 尾部那些页更可能还没被任何一轮缓存命中过，才是真正的「现渲染」。

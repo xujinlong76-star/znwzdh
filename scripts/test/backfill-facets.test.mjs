@@ -56,3 +56,20 @@ describe("backfill-facets 与 core 口径一致", () => {
     }
   });
 });
+
+describe("backfill-facets 参数 fail-closed", () => {
+  const src = read("../backfill-facets.mjs");
+
+  it("--db 缺值/未知参数 exit 2，不静默回落默认库", () => {
+    expect(src).toContain("function parseArgs(argv)");
+    expect(src).toContain("--db 缺少路径值");
+    expect(src).toContain("未知参数");
+    expect(src).not.toContain('args.includes("--apply")');
+    expect(src).not.toContain('args.indexOf("--db")');
+  });
+
+  it("--help 在加载 better-sqlite3 之前处理，开库 fileMustExist", () => {
+    expect(src.indexOf('"--help"')).toBeLessThan(src.indexOf('storeRequire("better-sqlite3")'));
+    expect(src).toContain("fileMustExist: true");
+  });
+});

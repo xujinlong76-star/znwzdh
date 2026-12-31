@@ -39,6 +39,45 @@ import process from "node:process";
 const ROOT = process.cwd();
 const storeRequire = createRequire(path.join(ROOT, "packages/store/package.json"));
 
+const USAGE =
+  "用法: node scripts/backfill-facets.mjs [--db <path>] [--apply]  （默认 dry-run 只统计，--apply 才写库）";
+
+// 严格解析参数：未知参数/--db 缺值一律 exit 2，绝不静默回落默认库——
+// 带 --apply 时回落等于全量重写错库的 site_facets；--help 在加载依赖前处理。
+function parseArgs(argv) {
+  const opts = { apply: false, db: null };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === "--apply") opts.apply = true;
+    else if (a === "--db") {
+      const v = argv[i + 1];
+      if (!v || v.startsWith("--")) {
+        console.error(`[facets] --db 缺少路径值\n${USAGE}`);
+        process.exit(2);
+      }
+      opts.db = v;
+      i += 1;
+    } else if (a.startsWith("--db=")) {
+      const v = a.slice("--db=".length);
+      if (!v) {
+        console.error(`[facets] --db= 缺少路径值\n${USAGE}`);
+        process.exit(2);
+      }
+      opts.db = v;
+    } else if (a === "--help" || a === "-h") {
+      console.log(USAGE);
+      process.exit(0);
+    } else {
+      console.error(`[facets] 未知参数: ${a}\n${USAGE}`);
+      process.exit(2);
+    }
+  }
+  return opts;
+}
+
+const { apply, db: dbArg } = parseArgs(process.argv.slice(2));
+const dbPath = path.resolve(ROOT, dbArg ?? "data/navhub.db");
+
 let Database;
 try {
   Database = storeRequire("better-sqlite3");
@@ -46,14 +85,6 @@ try {
   console.error("无法加载 better-sqlite3（请先在仓库根执行 pnpm install）:", err.message);
   process.exit(1);
 }
-
-const args = process.argv.slice(2);
-const apply = args.includes("--apply");
-const dbArgIdx = args.indexOf("--db");
-const dbPath = path.resolve(
-  ROOT,
-  dbArgIdx >= 0 && args[dbArgIdx + 1] ? args[dbArgIdx + 1] : "data/navhub.db",
-);
 
 /**
  * 受控词表白名单——**唯一事实源是 packages/core/src/facets.ts**。
@@ -188,7 +219,14 @@ function main() {
     console.log("[facets] DRY-RUN（不写库；加 --apply 才落盘）");
   }
   console.log("[facets] 数据库:", dbPath);
-  const db = new Database(dbPath, { readonly: !apply });
+  // fileMustExist：库不存在时报错退出，绝不新建空库文件再抛栈（更不能对空库假装回填完成）
+  let db;
+  try {
+    db = new Database(dbPath, { readonly: !apply, fileMustExist: true });
+  } catch (err) {
+    console.error(`[facets] 打不开数据库 ${dbPath}: ${err.message}`);
+    process.exit(1);
+  }
   try {
     const existing = db.prepare("SELECT COUNT(*) AS n FROM site_facets").get().n;
     console.log("[facets] 现有 site_facets 行数:", existing);

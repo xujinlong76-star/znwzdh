@@ -106,50 +106,59 @@ export function isCategoryIndexStub(
   return true
 }
 
-/**
- * 初始分类「预览裁剪」（2026-12-23 首页 HTML 2.0MB 瘦身）。
- *
- * 背景：flight 分片只裁到「前 2 个分类」，但这 2 个分类的全量站点
- * （实测 1,912 站）仍整包进 flight，且 PPR shell+resume 双份序列化，
- * 合计 1.58MB，占首页 HTML 2.0MB 的 79%；首屏每组只渲染
- * cardsPerGroup（默认 4）/预览上限 16 张，其余记录纯属预载。
- *
- * 裁剪：直属组与每个子分类只留前 keepPerGroup 条（默认 16 =
- * 各展示模式预览上限，首屏渲染一张不少），
- * 真实总数写回 totalCount（分类与子分类同口径，countCategorySites
- * 与展开按钮读它，数字不缩水）。被裁掉的记录在用户展开/筛选/聚焦
- * 时经既有 GET /api/home/navigation?category= 取全量替换
- * （navigation-content 的 loadCategory 对 partial 分类不短路）。
- * keepPerGroup<=0 表示不裁剪（旧行为，env 回滚口）。
- */
+// 首屏裁剪与子类 tab 必须选中同一组。仅依赖树的原始顺序与内容，保证水合一致。
+const MANY_SUBCATEGORIES_THRESHOLD = 8
+
+export function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
+  const subs = category.subCategories
+  if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
+  return subs.find(sub => sub.enabled !== false && (sub.items?.length ?? 0) > 0)?.id ?? null
+}
+
+// 首页不渲染视频播放器；速览仍需独有的悬浮文案、健康状态及详情页 slug。
+function previewSite(item: NavigationSubItem): NavigationSubItem {
+  const site = { ...item }
+  delete site.videoConfig
+  if (site.hoverDescription === site.description) delete site.hoverDescription
+  return site
+}
+
+/** 数值为显式回滚配置（每组统一预载）；默认只下发可见组，隐藏子类留壳。 */
 export function trimInitialCategory(
   category: NavigationItem,
-  keepPerGroup: number,
+  keepPerGroup: number | { cardsPerGroup: number; selectedGroup: number },
 ): NavigationItem {
-  if (!Number.isFinite(keepPerGroup) || keepPerGroup <= 0) return category
-  const keep = Math.floor(keepPerGroup)
+  const preview = typeof keepPerGroup === 'number' ? null : keepPerGroup
+  const keep = Math.floor(typeof keepPerGroup === 'number' ? keepPerGroup : keepPerGroup.cardsPerGroup)
+  if (!Number.isFinite(keep) || keep <= 0) return category
+  const selected = preview && defaultSubCatIdFor(category)
   let trimmed = false
-  const trimItems = (items: NavigationSubItem[] | undefined) => {
-    if (Array.isArray(items) && items.length > keep) {
-      trimmed = true
-      return items.slice(0, keep)
-    }
-    return items
+  const trimItems = (items: NavigationSubItem[] | undefined, limit: number) => {
+    if (!items?.length) return items
+    if (items.length > limit) trimmed = true
+    // 与索引占位同形：undefined 表示尚未加载，空数组表示确实没有站点。
+    if (limit === 0) return undefined
+    const visible = items.slice(0, limit)
+    return preview ? visible.map(previewSite) : visible
   }
-  const items = trimItems(category.items)
-  const subCategories = (category.subCategories ?? []).map((sub) => ({
-    ...sub,
-    totalCount: countCountableItems(sub.items),
-    items: trimItems(sub.items),
-  }))
+  // 直属前几项也用于首页速拨，不能随子类 tab 一起清空。
+  const items = trimItems(category.items, keep)
+  const subCategories = (category.subCategories ?? []).map((sub) => {
+    const limit = preview && selected ? (sub.id === selected ? preview.selectedGroup : 0) : keep
+    const result = { ...sub, totalCount: countCountableItems(sub.items), items: trimItems(sub.items, limit) }
+    if (preview) delete result.harvestPolicy
+    return result
+  })
   if (!trimmed) return category
-  return {
+  const result = {
     ...category,
     previewTrimmed: true as const,
     totalCount: countCategorySites(category),
     items,
     subCategories,
   }
+  if (preview) delete result.harvestPolicy
+  return result
 }
 
 /**

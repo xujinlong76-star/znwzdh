@@ -18,23 +18,41 @@ import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
  * video-card/video-content 均不读（2026-12-27 已核）；ItemList JSON-LD
  * 靠 indexable/healthStatus 过滤，page.tsx 必须在投影前构建 visibleVideos。
  * SUB_TOP 无 enabled：禁用子分类已由 data-loader filterNavigationData
- * 在服务端剔除，客户端 visibleNavigationData 按 items 非空过滤，投影不改长度。
+ * 在服务端剔除，客户端 visibleNavigationData 也识别 totalCount 非零的折叠壳。
  * publishedAt 原样透传（string / undefined 混存），不 Date.parse、不给默认值。
  *
  * 调用顺序纪律：先签名（signCategory / withSignedVideoIcons）生成
  * mediaProxyIconUrl，再投影——反序会先剥掉 icon，令签名早退，静默破图。
  */
-const CARD_ITEM_TOP = ['id', 'title', 'href', 'description', 'icon', 'tags', 'enabled', 'mediaProxyIconUrl'] as const
-const CARD_VC_KEYS = ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt', 'qualityScore', 'freshnessScore', 'pinned'] as const
+const CARD_ITEM_TOP = ['id', 'title', 'href', 'icon', 'enabled', 'mediaProxyIconUrl'] as const
+const CARD_VC_KEYS = ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'difficulty', 'publishedAt', 'qualityScore', 'freshnessScore', 'pinned'] as const
 const CARD_CAT_TOP = ['id', 'title', 'description', 'icon', 'enabled', 'totalCount'] as const
 const CARD_SUB_TOP = ['id', 'title', 'description', 'totalCount'] as const
 
-// 只保留卡片渲染需要的视频条目字段
-export function projectCardItem(it: NavigationSubItem): NavigationSubItem {
+export const INITIAL_VISIBLE_CATEGORIES = 2
+type CardView = 'initial' | 'catalog'
+
+// view=card 同时供应搜索索引：只有首屏可以截短简介。按码点切，避免拆开 emoji。
+export function projectCardItem(it: NavigationSubItem, view: CardView = 'initial'): NavigationSubItem {
   const out: Record<string, unknown> = {}
   for (const k of CARD_ITEM_TOP) if (it[k] !== undefined) out[k] = it[k]
+  if (it.description !== undefined) {
+    out.description = view === 'initial' && typeof it.description === 'string' && it.description.length > 180
+      ? Array.from(it.description).slice(0, 180).join('')
+      : it.description
+  }
+  // 卡片优先用视频标签，推荐系统还读站点标签。相同列表始终只留顶层一份；
+  // 仅完整目录在两套标签含义不同时保留各自的字段。
+  const videoTags = it.videoConfig?.tags
+  const tags = videoTags?.length ? videoTags : it.tags
+  if (tags?.length) out.tags = tags
   if (it.videoConfig) {
     const vc: Record<string, unknown> = {}
+    if (view === 'catalog' && videoTags?.length && it.tags?.length &&
+        (it.tags.length !== videoTags.length || it.tags.some((tag, i) => tag !== videoTags[i]))) {
+      out.tags = it.tags
+      vc.tags = videoTags
+    }
     for (const k of CARD_VC_KEYS) {
       if (k === 'stats') {
         const views = it.videoConfig.stats?.views
@@ -49,15 +67,20 @@ export function projectCardItem(it: NavigationSubItem): NavigationSubItem {
 }
 
 // 只保留卡片渲染需要的分类字段
-export function projectCardCategory(cat: NavigationItem): NavigationItem {
+export function projectCardCategory(cat: NavigationItem, view: CardView = 'catalog'): NavigationItem {
   const out: Record<string, unknown> = {}
   for (const k of CARD_CAT_TOP) if (cat[k] !== undefined) out[k] = cat[k]
-  out.items = (cat.items || []).map(projectCardItem)
+  const project = (it: NavigationSubItem) => projectCardItem(it, view)
+  out.items = (cat.items || []).map(project)
   out.subCategories = (cat.subCategories || []).map((sub) => {
     const s: Record<string, unknown> = {}
     for (const k of CARD_SUB_TOP) if (sub[k] !== undefined) s[k] = sub[k]
-    s.items = (sub.items || []).map(projectCardItem)
+    s.items = (sub.items || []).map(project)
     return s
   })
   return out as unknown as NavigationItem
+}
+
+export function projectInitialCardCategory(cat: NavigationItem): NavigationItem {
+  return projectCardCategory(cat, 'initial')
 }

@@ -225,17 +225,16 @@ function homeInitialSsrCategories(): number {
  * 初始分类每组（直属/子分类）进 flight 的站点上限（预览裁剪，
  * trimInitialCategory）。2026-12-23 实测：前 2 分类全量 1,912 站
  * 双份序列化占首页 HTML 2.0MB 的 79%，首屏每组只渲染 4–16 张。
- * 默认 16（=各展示模式预览上限，icon-wall 16/其余 ≤10；实测前 2
- * 分类 1,912 站裁到 783 站，flight 约省 59%）；展开/筛选/聚焦时按需取全量替换。
- * 环境变量 NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP 可调；0=不裁剪。
+ * 默认平铺组对齐 cardsPerGroup，只有默认选中、按展开态渲染的子类保留原 16 张。
+ * 显式指定 NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP 仍对所有组统一预载；0=不裁剪。
  */
 const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;
 
-function homeInitialItemsPerGroup(): number {
+function homeInitialItemsPerGroup() {
   const raw = process.env.NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP?.trim();
-  if (!raw) return HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT;
+  if (raw && Number.isFinite(Number(raw))) return Math.max(0, Math.floor(Number(raw)));
+  const cardsPerGroup = homeCardsPerGroup();
+  return { cardsPerGroup, selectedGroup: Math.max(cardsPerGroup, HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT) };
 }
 
 /**
@@ -504,7 +503,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   };
 
   // flight 分片（2026-11-26 perf/flight-shard-1126）：初始 flight 只带前
-  // initialCategoryLimit 个分类的全量数据 + 全部 13 个分类的轻量索引
+  // initialCategoryLimit 个分类的可见预览 + 全部分类的轻量索引
   //（id/标题/站点数/子分类结构，不含站点记录）；其余分类按需取数。
   // initialCategoryLimit<=0 表示全量 SSR（不分片），与旧行为一致。
   // 影院首屏数据（cinemaInitial）已在上面用全量树算好，不受分片影响。

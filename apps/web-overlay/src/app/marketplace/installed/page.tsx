@@ -63,7 +63,6 @@ import {
   Play,
   RefreshCw,
   Search,
-  Store,
   Trash2,
 } from 'lucide-react'
 
@@ -483,11 +482,11 @@ export default function InstalledPluginsPage() {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {/* P2-4：全部更新——逐个走已有升级链路，失败单个不掀翻整批，
-                  结束后横幅给回执（成功/失败数 + 失败名），失败可只重试失败的。
-                  无可更新项时不渲染，避免用户点一个什么都不做的按钮。 */}
-              {updateCount > 0 && (
+            {updateCount > 0 && (
+              <div className="flex items-center gap-2 shrink-0">
+                {/* P2-4：全部更新——逐个走已有升级链路，失败单个不掀翻整批，
+                    结束后横幅给回执（成功/失败数 + 失败名），失败可只重试失败的。
+                    无可更新项时不渲染，避免用户点一个什么都不做的按钮。 */}
                 <Button
                   size="sm"
                   disabled={updatingAll || loading}
@@ -499,14 +498,8 @@ export default function InstalledPluginsPage() {
                     ? `正在更新 ${batchProgress.done}/${batchProgress.total}`
                     : `全部更新 (${updateCount})`}
                 </Button>
-              )}
-              <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-                <Link href="/marketplace">
-                  <Store className="w-3.5 h-3.5" />
-                  浏览插件市场
-                </Link>
-              </Button>
-            </div>
+              </div>
+            )}
           </div>
         </div>
 

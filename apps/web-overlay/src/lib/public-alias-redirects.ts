@@ -46,6 +46,9 @@ const EXACT_ALIASES: Record<string, string> = {
   '/scene': '/scenes',
   '/feed': '/feed.xml',
   '/rss': '/feed.xml',
+  // 英文平替直觉别名：规范路由为 /similar，复数/单数拼法一跳 308 收口
+  '/alternatives': '/similar',
+  '/alternative': '/similar',
 }
 
 /** 前缀别名：子路径整体映射（与 next.config.js 的 :path* / :slug 同口径） */
@@ -56,6 +59,8 @@ const PREFIX_ALIASES: Array<{ source: string; destination: string }> = [
   { source: '/tag/', destination: '/tags/' },
   { source: '/collection/', destination: '/collections/' },
   { source: '/scene/', destination: '/scenes/' },
+  { source: '/alternatives/', destination: '/similar/' },
+  { source: '/alternative/', destination: '/similar/' },
 ]
 
 /**

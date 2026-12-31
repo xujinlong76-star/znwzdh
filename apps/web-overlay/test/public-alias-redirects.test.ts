@@ -45,6 +45,10 @@ describe('公开别名重定向', () => {
     ['/scene/:slug', '/scenes/:slug'],
     ['/feed', '/feed.xml'],
     ['/rss', '/feed.xml'],
+    ['/alternatives', '/similar'],
+    ['/alternatives/:path*', '/similar/:path*'],
+    ['/alternative', '/similar'],
+    ['/alternative/:path*', '/similar/:path*'],
   ])('%s 永久重定向到 %s', (source, destination) => {
     const pattern = new RegExp(
       `source:\\s*"${escapeRegExp(source)}"[\\s\\S]{0,200}?destination:\\s*"${escapeRegExp(destination)}"[\\s\\S]{0,120}?permanent:\\s*true`,
@@ -87,6 +91,15 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/scene/edit-video', '/scenes/edit-video'],
     ['/feed', '/feed.xml'],
     ['/rss', '/feed.xml'],
+    // 英文平替直觉别名：复数/单数与尾斜杠、子路径统一收口到 /similar
+    ['/alternatives', '/similar'],
+    ['/alternatives/', '/similar'],
+    ['/alternatives/baidu.com', '/similar/baidu.com'],
+    ['/alternatives/cp.baidu.com/', '/similar/cp.baidu.com'],
+    ['/alternative', '/similar'],
+    ['/alternative/', '/similar'],
+    ['/alternative/baidu.com', '/similar/baidu.com'],
+    ['/alternative/cp.baidu.com/', '/similar/cp.baidu.com'],
     // 分类 id 形（reg-{slug}）与旧 slug 形归一到规范 slug，不留双 200
     ['/category/reg-ai-tools', '/category/ai-tools'],
     ['/category/reg-ai-tools/p/2', '/category/ai-tools/p/2'],
@@ -118,6 +131,10 @@ describe('公开别名运行时判定（proxy 层）', () => {
     '/feed.xml',
     '/tagx',
     '/scenery',
+    '/similar',
+    '/similar/baidu.com',
+    '/alternativesx',
+    '/alternatively',
   ])('%s 不是别名，不跳转', (pathname) => {
     expect(resolvePublicAliasRedirect(pathname)).toBeNull()
   })
@@ -136,6 +153,11 @@ describe('公开别名真实 proxy 响应', () => {
     ['/signin?callbackUrl=/me', 'https://example.test/auth/signin?callbackUrl=/me'],
     ['/sign-in?callbackUrl=/me', 'https://example.test/auth/signin?callbackUrl=/me'],
     ['/category/reg-ai-tools/p/2?sort=popular', 'https://example.test/category/ai-tools/p/2?sort=popular'],
+    ['/alternatives', 'https://example.test/similar'],
+    ['/alternatives/', 'https://example.test/similar'],
+    ['/alternatives/baidu.com?from=search', 'https://example.test/similar/baidu.com?from=search'],
+    ['/alternatives/cp.baidu.com/', 'https://example.test/similar/cp.baidu.com'],
+    ['/alternative/baidu.com', 'https://example.test/similar/baidu.com'],
   ])('%s 返回 308 且保留查询参数', async (path, expectedLocation) => {
     const request = new NextRequest(new URL(path, 'https://example.test'))
     const response = await proxy(request)

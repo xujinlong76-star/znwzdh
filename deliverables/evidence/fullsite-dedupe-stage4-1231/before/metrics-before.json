@@ -1,0 +1,21 @@
+{
+  "mode": "before",
+  "sourceFlags": {
+    "ratingHasMarketplaceLink": true,
+    "hasBottomMarketplaceLink": true,
+    "deadPanelExists": true
+  },
+  "capturedAt": "2026-12-31T04:29:03.174Z",
+  "checks": {
+    "hot-plugins-rating-empty-1440x900": {
+      "overflowX": 0,
+      "marketplace_links": 2,
+      "screenshot": "hot-plugins-rating-empty-1440x900-before.png"
+    },
+    "hot-plugins-rating-empty-390x844": {
+      "overflowX": 0,
+      "marketplace_links": 2,
+      "screenshot": "hot-plugins-rating-empty-390x844-before.png"
+    }
+  }
+}

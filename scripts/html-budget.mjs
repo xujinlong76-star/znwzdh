@@ -81,6 +81,19 @@ if (!Number.isFinite(minSites) || minSites < 0) {
   console.error("✖ --min-sites 必须是非负数");
   process.exit(1);
 }
+// flight 预算与超时同样必须 fail-closed：--flight-max-kb=Infinity（或 env
+// HOME_FLIGHT_BUDGET_KB=Infinity）时 bytes <= Infinity 恒真，flight 预算被
+// 静默绕过假绿（2026-12-31 实测：2.9MB flight 默认 exit 1、Infinity exit 0）；
+// NaN/负数虽判红但报错指向载荷而非参数，一并在此点名。timeoutMs 为
+// NaN/Infinity/负数时 AbortSignal.timeout 直接抛错，同样提前点名。
+if (!Number.isFinite(flightMaxKb) || flightMaxKb <= 0) {
+  console.error("✖ --flight-max-kb 必须是正数");
+  process.exit(1);
+}
+if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+  console.error("✖ HTML_BUDGET_TIMEOUT_MS 必须是正数");
+  process.exit(1);
+}
 
 // --dist 可能是裸 flag（--dist）或带值（--dist=<dir>）。
 const distFlag = valueOf("dist") ?? (args.includes("--dist") ? "" : null);

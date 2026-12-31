@@ -7,12 +7,9 @@
  * 修复后无论进程 TZ 是什么，一律按北京时间出结果。
  * 跑法（仿 P0）：TZ=UTC / TZ=America/New_York / TZ=Asia/Shanghai 三跑，断言不变。
  *
- * 注意：#42/#46 的 date_to_ts 方向（`2026-11-22 00:30` 这类墙钟输入）没有跨 TZ
- * 行为断言——输入墙钟按进程本地时区解析成绝对时刻，渲染固定上海后在 UTC 与
- * 上海进程上恰好都还原输入墙钟，但在 New York 进程上会差 13 小时，这是输入
- * 解析语义本身决定的，不是渲染时区问题；该方向只做源码锁死断言。
- * 跨 TZ 行为断言只覆盖绝对时刻 → 字符串的方向（时间戳、JWT exp/nbf、
- * formatVerifiedDate、批注导出）。
+ * #42/#46 的 date_to_ts 方向（墙钟输入）自 2026-12-31 起按 Asia/Shanghai
+ * 墙钟解析（Intl 求偏移），与渲染口径一致、进程时区无关，下方有跨 TZ
+ * 行为断言；此前按进程本地时区解析，UTC 进程差 8 小时、New York 差 13 小时。
  */
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
@@ -71,7 +68,7 @@ const P1_OVERLAY: Array<[string, number]> = [
   ['src/components/modular/modules/quick-tools-widget.tsx', 1],
   ['src/components/quick-tools-drawer.tsx', 1],
   ['src/components/tools/geek-micro-tools.tsx', 2],
-  ['src/lib/speculative.ts', 5],
+  ['src/lib/speculative.ts', 6], // +1 为 date_to_ts 上海墙钟解析的 Intl 偏移求解（2026-12-31）
   ['src/components/save-annotation-panel.tsx', 1],
   ['src/lib/save-annotations.ts', 1],
   ['src/components/reader/site-archive-reader-modal.tsx', 2],
@@ -95,12 +92,12 @@ describe('U-424 P1：源码锁死 timeZone（与 U-285 / U-419 / P0 口径一致
     expect(src.split("timeZone: 'Asia/Shanghai'").length - 1).toBe(count)
   })
 
-  it('core time.ts 含 3 处、network.ts 含 3 处 timeZone: Asia/Shanghai', () => {
+  it('core time.ts 含 4 处、network.ts 含 3 处 timeZone: Asia/Shanghai', () => {
     expect(
       repoSource('packages/core/src/speculative-intent/time.ts').split(
         "timeZone: 'Asia/Shanghai'",
       ).length - 1,
-    ).toBe(3)
+    ).toBe(4)
     expect(
       repoSource('packages/core/src/speculative-intent/network.ts').split(
         "timeZone: 'Asia/Shanghai'",
@@ -115,10 +112,10 @@ describe('U-424 P1：源码锁死 timeZone（与 U-285 / U-419 / P0 口径一致
     ).toBe(2)
   })
 
-  it('54 处总数对得上清单（overlay 46 + core 6 + api 2；video-offline-manager 日期渲染已移除，#619 删除批再减 1 处）', () => {
+  it('56 处总数对得上清单（overlay 47 + core 7 + api 2；2026-12-31 date_to_ts 上海墙钟解析 core/overlay 各 +1）', () => {
     const overlayTotal = P1_OVERLAY.reduce((sum, [, count]) => sum + count, 0)
-    expect(overlayTotal).toBe(46)
-    expect(overlayTotal + 6 + 2).toBe(54)
+    expect(overlayTotal).toBe(47)
+    expect(overlayTotal + 7 + 2).toBe(56)
   })
 
   it('P1 文件里不再有无时区的 zh-CN 日期型 toLocale 调用', () => {
@@ -222,5 +219,20 @@ describe('U-424 P1 #44/#45/#48/#49/#50：JWT 过期/nbf 按北京时间出时间
     expect(res?.subtitle).toMatch(/nbf: (2026\/11\/22 00:30:00|11\/22\/2026, 12:30:00 AM)/)
     expect(res?.subtitle).not.toMatch(/(2026\/11\/21|11\/21\/2026)/)
     expect(res?.subtitle).not.toContain('16:30')
+  })
+})
+
+describe('date_to_ts：墙钟输入按 Asia/Shanghai 解析（进程时区无关）', () => {
+  it('overlay：2026-12-31 08:00:00 上海 = 1798675200，渲染还原输入墙钟', () => {
+    const res = parseSpeculativeIntent('2026-12-31 08:00:00')
+    expect(res?.type).toBe('date_to_ts')
+    expect(res?.details?.['秒级戳 (10位)']).toBe('1798675200')
+    expect(res?.details?.['标准时间']).toContain('08:00:00')
+  })
+
+  it('overlay：dt: 前缀带空格可解析（镜像正则 \\s* 漂移修复）', () => {
+    const res = parseSpeculativeIntent('dt: 2026/12/31 08:00:00')
+    expect(res?.type).toBe('date_to_ts')
+    expect(res?.details?.['秒级戳 (10位)']).toBe('1798675200')
   })
 })

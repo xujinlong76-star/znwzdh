@@ -1,6 +1,29 @@
 
 /**
+ * Asia/Shanghai 在某 UTC 时刻的偏移毫秒数（墙钟 - UTC）。
+ * 用 Intl 求偏移而非写死 +8：1986–1991 年中国实行过夏令时（+9），
+ * 写死会让那几年的夏季日期差 1 小时。
+ */
+function shanghaiOffsetMs(utcMs: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Shanghai',
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(utcMs));
+  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+  const wallAsUtc = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
+  return wallAsUtc - Math.floor(utcMs / 1000) * 1000;
+}
+
+/**
  * 自然日期时间转时间戳 (yyyy-MM-dd / yyyy/MM/dd / yyyy-MM-dd HH:mm:ss 等)
+ * 输入按 Asia/Shanghai 墙钟解释，与下方「标准时间」渲染口径一致；
+ * 此前用进程本地时区解析，UTC 进程（服务器/CI）下差 8 小时且渲染自相矛盾。
  */
 export function tryParseDateToTimestamp(input: string): SpeculativeIntentResult | null {
   const trimmed = input.trim();
@@ -21,12 +44,14 @@ export function tryParseDateToTimestamp(input: string): SpeculativeIntentResult 
     return null;
   }
 
-  const d = new Date(year, month - 1, day, hour, minute, second);
-  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+  const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  const probe = new Date(wallAsUtc);
+  if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
     return null;
   }
 
-  const ms = d.getTime();
+  const ms = wallAsUtc - shanghaiOffsetMs(wallAsUtc);
+  const d = new Date(ms);
   const sec = Math.floor(ms / 1000);
   const iso = d.toISOString();
   const localStr = d.toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' });

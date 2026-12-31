@@ -18,7 +18,7 @@
  */
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -75,6 +75,20 @@ mkdirSync(outDir, { recursive: true });
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "_").slice(0, 19);
 const dest = path.join(outDir, `navhub-${stamp}.db`);
+// 原子落盘：先写 .partial，integrity_check 过了才 rename 成正式名。失败半成品
+// 若以正式名留下，会被新鲜度检查误判 fresh、被轮换挤掉好备份。
+const partial = dest + ".partial";
+function cleanupPartial() {
+  for (const suffix of ["", "-wal", "-shm"]) {
+    if (existsSync(partial + suffix)) unlinkSync(partial + suffix);
+  }
+}
+function fail(message) {
+  cleanupPartial();
+  console.error(message);
+  process.exit(1);
+}
+if (existsSync(dest)) { console.error(`目标已存在（同秒重复运行？）: ${dest}`); process.exit(1); }
 
 console.log(`源库:   ${dbPath}`);
 console.log(`目标:   ${dest}`);
@@ -83,31 +97,37 @@ const t0 = Date.now();
 /** readonly 打开：备份脚本绝不该有写源库的能力（最小权限） */
 const src = new Database(dbPath, { readonly: true, fileMustExist: true });
 
+let srcClosed = false;
 try {
   // backup() 返回 Promise：内部走 sqlite3_backup_step 循环，WAL 中的已提交事务一并包含
-  await src.backup(dest);
+  await src.backup(partial);
 } catch (err) {
-  console.error("备份失败:", err.message);
-  process.exit(1);
-} finally {
+  srcClosed = true;
   src.close();
+  fail(`备份失败: ${err.message}`);
+} finally {
+  if (!srcClosed) src.close();
 }
 
 // 完整性校验：备份文件打不开或损坏时，备份等于没有
-const verify = new Database(dest, { readonly: true, fileMustExist: true });
+const verify = new Database(partial, { readonly: true, fileMustExist: true });
 try {
   const row = verify.pragma("integrity_check", { simple: true });
   if (row !== "ok") {
-    console.error(`完整性校验未通过: ${row}`);
-    process.exit(1);
+    verify.close();
+    fail(`完整性校验未通过: ${row}`);
   }
 } catch (err) {
-  console.error("备份文件无法校验:", err.message);
-  process.exit(1);
+  try { verify.close(); } catch { /* 已关闭 */ }
+  fail(`备份文件无法校验: ${err.message}`);
 } finally {
-  verify.close();
+  try { verify.close(); } catch { /* 已关闭 */ }
 }
 
+for (const suffix of ["-wal", "-shm"]) {
+  if (existsSync(partial + suffix)) unlinkSync(partial + suffix);
+}
+renameSync(partial, dest);
 const size = statSync(dest).size;
 console.log(`完成:   ${(size / 1024 / 1024).toFixed(2)} MB，耗时 ${Date.now() - t0} ms，integrity_check=ok`);
 

@@ -21,7 +21,7 @@
  * 因此「入链」口径是 SSR 口径，不含客户端水合后新增的链接。
  */
 
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 // ---------- 参数 ----------
@@ -32,15 +32,34 @@ const argv = Object.fromEntries(
   }),
 )
 const BASE = String(argv.base ?? 'http://localhost:3000').replace(/\/$/, '')
-const MAX_URLS = Number(argv['max-urls'] ?? 400)
-const MAX_DEPTH = Number(argv['max-depth'] ?? 6)
-const CONCURRENCY = Number(argv.concurrency ?? 8)
+/**
+ * 数值参数严格解析（fail-closed）：裸 flag 解析为 true、空值亦然，
+ * Number(true)=1 会静默顶替；负数下限恒 PASS（假绿）、NaN 使比较恒 false
+ * （报错误导为族丢失）、--max-urls=abc 使截断判定恒 false（无界抓取）、
+ * --concurrency=0/abc 使分批步进为 0/NaN（死循环）。非法值一律在
+ * 任何抓取前 fatal 退出并点名参数，不把参数错误伪装成站点问题。
+ */
+function intArg(name, fallback, min) {
+  const raw = argv[name]
+  if (raw === undefined) return fallback
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw) || Number(raw) < min) {
+    console.error(
+      `[fatal] --${name}=${String(raw)} 不是 >= ${min} 的整数：` +
+        '数值参数写错时拒绝继续，避免假绿/无界抓取/死循环',
+    )
+    process.exit(1)
+  }
+  return Number(raw)
+}
+const MAX_URLS = intArg('max-urls', 400, 1)
+const MAX_DEPTH = intArg('max-depth', 6, 0)
+const CONCURRENCY = intArg('concurrency', 8, 1)
 const OUT = resolve(String(argv.out ?? 'data/link-graph.json'))
 const CHECK = Boolean(argv.check)
 /** --assert-pagination：校验 /sites 分页的 robots 语义（seo-optimizer 的三条断言 + 首屏出链数） */
 const ASSERT_PAGINATION = Boolean(argv['assert-pagination'])
 const PROBE = !argv['no-probe']
-const TIMEOUT_MS = Number(argv.timeout ?? 30000)
+const TIMEOUT_MS = intArg('timeout', 30000, 1)
 /**
  * --from-db：从 navhub.db 反推「应有页面清单」。
  *
@@ -67,7 +86,7 @@ const FROM_SITEMAP = Boolean(argv['from-sitemap'])
 // noindex（TAG_LINK_MIN=2，见 components/tag-cloud.tsx）。universe 若仍按
 // minCount=1 统计，它们会被算成孤岛，--check 必红。需要旧口径时显式传
 // --tag-min=1。
-const TAG_MIN = Number(argv['tag-min'] ?? 2)
+const TAG_MIN = intArg('tag-min', 2, 0)
 
 /** robots.ts 里显式 disallow 的路径，不参与链接图（爬虫也拿不到） */
 // 2026-12-11 双设置面合并：/preferences 已重定向到 /me/settings，私密设置页改按新路径排除。
@@ -119,7 +138,7 @@ const SITEMAP_FAMILIES = [
 const SITEMAP_MINS = Object.fromEntries(
   SITEMAP_FAMILIES.filter(([, flag]) => argv[flag] !== undefined).map(([type, flag]) => [
     type,
-    Number(argv[flag]),
+    intArg(flag, 0, 0),
   ]),
 )
 if (Object.keys(SITEMAP_MINS).length > 0 && !FROM_SITEMAP) {
@@ -265,7 +284,21 @@ async function addDbUniverse(add) {
     console.warn('[warn] node:sqlite 不可用（需 Node >= 22），跳过 --from-db，孤岛统计将只覆盖已被发现的 URL')
     return
   }
-  const db = new DatabaseSync(resolve(FROM_DB))
+  // 只读审计不得以读写方式打开 DB：DatabaseSync 默认读写，路径不存在时会
+  // 先建一个 0 字节空文件再在查询时抛「no such table」，把 DB 缺席/路径漂移
+  // 伪装成表结构问题，空文件还会残留误导后续工具；DB 存在时持写句柄也有
+  // WAL checkpoint 等副作用。缺席 fail-closed（静默跳过会缩小 universe
+  // 分母、孤岛指标虚低），存在则只读打开。
+  const dbPath = resolve(FROM_DB)
+  if (!existsSync(dbPath)) {
+    console.error(
+      `[fatal] --from-db 指定的数据库不存在：${dbPath}。` +
+        '只想用 sitemap/BFS 分母请显式加 --from-db=none；拒绝建空库继续，避免分母被静默缩小。',
+    )
+    process.exit(1)
+  }
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  try {
   add('/')
   for (const t of ['/tags', '/collections', '/marketplace', '/hot', '/graph', '/custom', '/import', '/videos', '/submit']) add(t)
 
@@ -285,6 +318,9 @@ async function addDbUniverse(add) {
     )
     .all(TAG_MIN)) {
     add(`/tags/${encodeURIComponent(r.slug)}`)
+  }
+  } finally {
+    db.close()
   }
 }
 

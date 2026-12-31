@@ -30,6 +30,16 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      {
+        title: '详情页子站生态增强：补齐谷歌 Gemini 与微软/阿里/360/腾讯/字节/ChatGPT 子站及去重真标、跨区块去重与 44px 触控弹窗',
+        status: '进行中',
+        evidence: 'PR #1829 · 分支 feat/detail-subsites-enhance-1229（整合 fix/sublink-icons-1225、feat/sublinks-bigco-1225、feat/detail-sublinks-batch2-1229、a11y-v2、W1118/W1274 与 W900 文案，新增跨区块 URL 去重与重复视频引导收敛；2026-12-30 复核 13 条待核 URL 后删除 2 条天猫泛域名死链 myseller/xinpin.tmall.com，现 202 条：196×200［含 Chrome 实测 outlook/todo 2 条］、6 待核风控/429/403［gemini/scholar/images/books/tieba/sora］、0 站内重复、147 去重真标；修复迁移 manifest 漂移与 changelog 计数测试 34→35；2026-12-31 Round 5 修复 FAQ 50→89 截断并复用 directSubLinks、Popover/Sheet 改 createPortal 挂 body + 锁滚、补移动端横滑 mask 渐隐与 text-wrap: pretty 防单字孤行，7 张 SSR 实拍 QA PASS）；待审核合并，未部署',
+      },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

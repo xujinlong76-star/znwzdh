@@ -13,6 +13,7 @@
  */
 
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronDown, ExternalLink, LayoutGrid, X } from 'lucide-react'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { safeHref } from '@/lib/safe-url'
@@ -39,6 +40,14 @@ function hostOf(url: string): string {
   } catch {
     return ''
   }
+}
+
+function updateScrollFade(el: HTMLElement | null): void {
+  if (!el) return
+  const hasOverflow = el.scrollWidth > el.clientWidth + 2
+  el.dataset.fadeLeft = hasOverflow && el.scrollLeft > 2 ? 'true' : 'false'
+  el.dataset.fadeRight =
+    hasOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 2 ? 'true' : 'false'
 }
 
 const VISUALLY_COLLAPSED = 'sl-c'
@@ -77,18 +86,24 @@ function computePopoverPosition(
 }
 
 export function SiteSubLinks({
+  siteId,
   siteTitle,
   siteUrl,
   actions,
+  excludeUrls,
   externalRel,
   template,
   categoryTitle,
   tags,
   defaultExpanded,
 }: {
+  /** 收录站 id：子站出站点击上报与最近访问记录的归属（缺失则不上报，不编造） */
+  siteId?: string | null
   siteTitle: string
   siteUrl?: string | null
   actions?: SiteSubLink[]
+  /** 与分类卡等区块重复的外部 URL（可选，传入时去重展示） */
+  excludeUrls?: readonly string[]
   externalRel: string
   /** 数据显式指定的站点类型模板（人工标）；缺省按分类/标签/形态自动匹配 */
   template?: SiteSubLinkTemplate | string | null
@@ -97,7 +112,7 @@ export function SiteSubLinks({
   /** 覆盖模板默认展开态（选型对照用） */
   defaultExpanded?: boolean
 }) {
-  const links = sortSubLinks(directSubLinks(actions))
+  const links = sortSubLinks(directSubLinks(actions, { selfUrl: siteUrl, excludeUrls }))
   const resolvedTemplate = resolveSubLinkTemplate({ template, categoryTitle, tags, siteUrl, links })
   const groups = groupSubLinks(links, resolvedTemplate)
   const tier = subLinksDensityTier(links.length)
@@ -118,10 +133,14 @@ export function SiteSubLinks({
   const [popup, setPopup] = useState<ActivePopup | null>(null)
 
   const sectionRef = useRef<HTMLElement | null>(null)
+  const navRef = useRef<HTMLElement | null>(null)
+  const wallRef = useRef<HTMLDivElement | null>(null)
   const openTimerRef = useRef<number | null>(null)
   const closeTimerRef = useRef<number | null>(null)
   const pendingScrollSlugRef = useRef<string | null>(null)
   const lastPointerTypeRef = useRef<string>('mouse')
+  const sheetRef = useRef<HTMLDivElement | null>(null)
+  const sheetTriggerRef = useRef<HTMLElement | null>(null)
 
   const clearTimers = () => {
     if (openTimerRef.current !== null) {
@@ -137,6 +156,20 @@ export function SiteSubLinks({
   useEffect(() => {
     return () => clearTimers()
   }, [])
+
+  // 移动端（<=639px）CSS .sl-mc 默认折叠第 2 组防首屏过长；水合后同步 openGroups
+  // 与 aria-expanded/箭头符号，避免出现「▾ 却 0 张卡片」且首击收起（需点两次才能展开）。
+  const secondGroupName = foldableGroups ? groups[1]?.group : undefined
+  useEffect(() => {
+    if (!secondGroupName || typeof window === 'undefined') return
+    if (!window.matchMedia?.('(max-width: 639px)').matches) return
+    setOpenGroups((prev) => {
+      if (!prev.has(secondGroupName)) return prev
+      const next = new Set(prev)
+      next.delete(secondGroupName)
+      return next
+    })
+  }, [secondGroupName])
 
   useEffect(() => {
     if (!popup) return
@@ -159,6 +192,67 @@ export function SiteSubLinks({
       window.removeEventListener('scroll', onScroll, true)
     }
   }, [popup])
+
+  // aria-modal sheet 焦点管理 + 背景滚动锁定：打开移入对话框、锁定 body 滚动、
+  // Tab 陷阱在 sheet 内循环（含焦点落 body 情形）、关闭后恢复滚动并归还触发卡片焦点。
+  useEffect(() => {
+    if (popup?.mode !== 'sheet') return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    sheetRef.current?.focus()
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const root = sheetRef.current
+      if (!root) return
+      const focusables = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      )
+      if (focusables.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const first = focusables[0]!
+      const last = focusables[focusables.length - 1]!
+      const active = document.activeElement
+      if (!root.contains(active)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (e.shiftKey && (active === first || active === root)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = prevOverflow
+      sheetTriggerRef.current?.focus()
+    }
+  }, [popup])
+
+  // 移动端横滑提示：实时维护左右渐隐 data 属性（展开成网格或滑到底时自动取消，不裁焦点环）。
+  useEffect(() => {
+    const sync = () => {
+      updateScrollFade(navRef.current)
+      updateScrollFade(wallRef.current)
+    }
+    sync()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null
+    if (ro) {
+      if (navRef.current) ro.observe(navRef.current)
+      if (wallRef.current) ro.observe(wallRef.current)
+    }
+    window.addEventListener('resize', sync)
+    return () => {
+      ro?.disconnect()
+      window.removeEventListener('resize', sync)
+    }
+  }, [expanded, links.length, showCategoryNav])
 
   useEffect(() => {
     if (!pendingScrollSlugRef.current || !expanded) return
@@ -255,6 +349,7 @@ export function SiteSubLinks({
       (typeof window !== 'undefined' && window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
     if (!isCoarseTouch) return
     e.preventDefault()
+    sheetTriggerRef.current = e.currentTarget
     clearTimers()
     setPopup({ link, group, mode: 'sheet', top: 0, left: 0, placement: 'bottom' })
   }
@@ -293,7 +388,13 @@ export function SiteSubLinks({
       </div>
 
       {showCategoryNav && (
-        <nav aria-label="子站分类导航" data-sub-links-nav className="sl-nav">
+        <nav
+          ref={navRef}
+          aria-label="子站分类导航"
+          data-sub-links-nav
+          onScroll={(e) => updateScrollFade(e.currentTarget)}
+          className="sl-nav"
+        >
           {pills.map((pill) => (
             <button
               key={pill.slug}
@@ -322,7 +423,9 @@ export function SiteSubLinks({
       )}
 
       <div
+        ref={wallRef}
         data-sub-links-wall
+        onScroll={(e) => updateScrollFade(e.currentTarget)}
         className={cn(
           'relative',
           expanded ? 'sl-wall' : 'sl-top',
@@ -385,6 +488,7 @@ export function SiteSubLinks({
               return (
                 <SiteOutboundLink
                   key={link.id}
+                  siteId={siteId}
                   href={safeHref(link.urlTemplate)}
                   title={link.label}
                   rel={externalRel}
@@ -431,76 +535,26 @@ export function SiteSubLinks({
         </button>
       )}
 
-      {popup && popup.mode === 'popover' && (
-        <div
-          id={POPOVER_ID}
-          role="tooltip"
-          data-sub-links-popover
-          data-mode="popover"
-          data-placement={popup.placement}
-          style={{
-            top: `${popup.top}px`,
-            left: `${popup.left}px`,
-            transform: popup.placement === 'top' ? 'translateY(-100%)' : undefined,
-          }}
-          className="sl-popover"
-          onPointerEnter={clearTimers}
-          onPointerLeave={scheduleClosePopover}
-        >
-          <div className="flex items-start gap-2.5">
-            <img
-              src={iconSrcFor(popup.link)}
-              alt=""
-              className="sl-popover-icon"
-              onError={() => handleIconError(popup.link)}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <strong className="text-sm font-bold leading-snug text-popover-foreground">
-                  {popup.link.label}
-                </strong>
-                <span className="border border-border/70 bg-muted/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  {popup.group}
-                </span>
-              </div>
-              <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                {hostOf(popup.link.urlTemplate)}
-              </div>
-            </div>
-          </div>
-          {popup.link.description && (
-            <p className="mt-2.5 border-t border-border/60 pt-2 text-xs leading-relaxed text-popover-foreground">
-              {popup.link.description}
-            </p>
-          )}
-          {popup.link.usage && (
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              {popup.link.usage}
-            </p>
-          )}
-          <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-            <span>点击卡片直达官网</span>
-            <span>Esc 关闭</span>
-          </div>
-        </div>
-      )}
-
-      {popup && popup.mode === 'sheet' && (
-        <div
-          className="sl-backdrop"
-          onClick={() => setPopup(null)}
-        >
+      {popup &&
+        typeof document !== 'undefined' &&
+        popup.mode === 'popover' &&
+        createPortal(
           <div
             id={POPOVER_ID}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${popup.link.label} 说明`}
+            role="tooltip"
             data-sub-links-popover
-            data-mode="sheet"
-            className="sl-sheet"
-            onClick={(e) => e.stopPropagation()}
+            data-mode="popover"
+            data-placement={popup.placement}
+            style={{
+              top: `${popup.top}px`,
+              left: `${popup.left}px`,
+              transform: popup.placement === 'top' ? 'translateY(-100%)' : undefined,
+            }}
+            className="sl-popover"
+            onPointerEnter={clearTimers}
+            onPointerLeave={scheduleClosePopover}
           >
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-2.5">
               <img
                 src={iconSrcFor(popup.link)}
                 alt=""
@@ -509,58 +563,119 @@ export function SiteSubLinks({
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <strong className="text-base font-bold leading-snug text-popover-foreground">
+                  <strong className="text-sm font-bold leading-snug text-popover-foreground">
                     {popup.link.label}
                   </strong>
-                  <span className="border border-border/70 bg-muted/70 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <span className="border border-border/70 bg-muted/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                     {popup.group}
                   </span>
                 </div>
-                <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
                   {hostOf(popup.link.urlTemplate)}
                 </div>
               </div>
-              <button
-                type="button"
-                aria-label="关闭说明"
-                onClick={() => setPopup(null)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center border border-border/70 text-muted-foreground hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
             {popup.link.description && (
-              <p className="mt-3 border-t border-border/60 pt-2.5 text-sm leading-relaxed text-popover-foreground">
+              <p className="mt-2.5 border-t border-border/60 pt-2 text-xs leading-relaxed text-popover-foreground">
                 {popup.link.description}
               </p>
             )}
             {popup.link.usage && (
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                 {popup.link.usage}
               </p>
             )}
-            <div className="mt-4 flex items-center gap-2">
-              <a
-                href={safeHref(popup.link.urlTemplate)}
-                target="_blank"
-                rel={externalRel}
-                onClick={() => setPopup(null)}
-                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <span>前往官网</span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
-              <button
-                type="button"
-                onClick={() => setPopup(null)}
-                className="flex min-h-11 items-center justify-center border border-border/70 px-4 py-2 text-sm font-medium text-foreground hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                关闭
-              </button>
+            <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+              <span>点击卡片直达官网</span>
+              <span>Esc 关闭</span>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
+
+      {popup &&
+        typeof document !== 'undefined' &&
+        popup.mode === 'sheet' &&
+        createPortal(
+          <div
+            className="sl-backdrop"
+            onClick={() => setPopup(null)}
+          >
+            <div
+              ref={sheetRef}
+              id={POPOVER_ID}
+              role="dialog"
+              aria-modal="true"
+              tabIndex={-1}
+              aria-label={`${popup.link.label} 说明`}
+              data-sub-links-popover
+              data-mode="sheet"
+              className="sl-sheet focus:outline-none"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <img
+                  src={iconSrcFor(popup.link)}
+                  alt=""
+                  className="sl-popover-icon"
+                  onError={() => handleIconError(popup.link)}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <strong className="text-base font-bold leading-snug text-popover-foreground">
+                      {popup.link.label}
+                    </strong>
+                    <span className="border border-border/70 bg-muted/70 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      {popup.group}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                    {hostOf(popup.link.urlTemplate)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="关闭说明"
+                  onClick={() => setPopup(null)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center border border-border/70 text-muted-foreground hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {popup.link.description && (
+                <p className="mt-3 border-t border-border/60 pt-2.5 text-sm leading-relaxed text-popover-foreground">
+                  {popup.link.description}
+                </p>
+              )}
+              {popup.link.usage && (
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {popup.link.usage}
+                </p>
+              )}
+              <div className="mt-4 flex items-center gap-2">
+                <SiteOutboundLink
+                  siteId={siteId}
+                  href={safeHref(popup.link.urlTemplate)}
+                  title={popup.link.label}
+                  rel={externalRel}
+                  onClick={() => setPopup(null)}
+                  className="flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <span>前往官网</span>
+                  <ExternalLink className="h-4 w-4" />
+                </SiteOutboundLink>
+                <button
+                  type="button"
+                  onClick={() => setPopup(null)}
+                  className="flex min-h-11 items-center justify-center border border-border/70 px-4 py-2 text-sm font-medium text-foreground hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </section>
   )
 }

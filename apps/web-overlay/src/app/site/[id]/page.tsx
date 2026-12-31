@@ -488,7 +488,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   // 无 key 会把上一站正文/收藏/健康串到下一站。
   // 子站快捷入口 ItemList：与可见区块同源同序（同一份 actions 过滤+排序），
   // 无子站不输出；降级壳（site=null）不输出，同 webPageLd 口径。
-  const subLinks = site ? sortSubLinks(directSubLinks(site.actions)) : []
+  const subLinks = site ? sortSubLinks(directSubLinks(site.actions, { selfUrl: site.url })) : []
   const subLinksLd =
     site && subLinks.length > 0
       ? subLinksItemListLd(

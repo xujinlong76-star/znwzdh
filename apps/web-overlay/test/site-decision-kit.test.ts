@@ -8,7 +8,12 @@
  *    字段缺失时答案是「暂无…信息」，而不是猜测；
  *  - 名次分位：分类站数 <10 时不报分位（小样本分位是假精确）。
  */
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
 import {
   buildAlternativeDirectAnswer,
   parseAltAttribution,
@@ -451,5 +456,20 @@ describe('buildDecisionFaq 扩问 PR-A：模板问句保留、答案只拼真实
     }
     const com = buildDecisionFaq(withFacts, { title: '示例站' })
     expect(com.some((f) => f.q.includes('商用') && f.a.includes('可商用'))).toBe(true)
+  })
+
+  it('子站超 50 条（如 Google 89 条）报真实总数且示例名封顶 8；kit 同源走 directSubLinks', () => {
+    const titles89 = Array.from({ length: 89 }, (_, i) => `子站${i + 1}`)
+    const faq = buildDecisionFaq(fullDecision, {
+      title: 'Google',
+      subLinkTitles: titles89,
+    })
+    const sub = faq.find((f) => f.q.includes('子站') || f.q.includes('常用入口'))!
+    expect(sub.a).toContain('89 个子站/常用入口')
+    expect(sub.a).not.toContain('50 个子站/常用入口')
+    expect(sub.a).toContain('子站8')
+    expect(sub.a).not.toContain('子站9')
+    const kitSrc = readFileSync(resolve(HERE, '../src/components/site-decision-kit.tsx'), 'utf8')
+    expect(kitSrc).toContain('directSubLinks(site.actions, { selfUrl: site.url })')
   })
 })

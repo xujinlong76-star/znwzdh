@@ -1163,13 +1163,13 @@ img {
 }
 .sl-gh {
   scroll-margin-top: 84px;
-  @apply col-span-full flex items-center border-l-[3px] border-primary pl-2 text-xs font-bold tracking-wide text-muted-foreground;
+  @apply col-span-full flex items-center border-l-[3px] border-primary pl-3 text-sm font-bold tracking-wide text-muted-foreground;
 }
 .sl-gb {
-  @apply flex min-h-8 items-center gap-1.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer;
+  @apply flex min-h-11 items-center gap-1.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer;
 }
 .sl-pill {
-  @apply inline-flex min-h-9 sm:min-h-8 shrink-0 whitespace-nowrap items-center border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
+  @apply inline-flex min-h-11 shrink-0 whitespace-nowrap items-center border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
   font-variant-numeric: tabular-nums;
 }
 .sl-pill:hover {
@@ -1214,7 +1214,8 @@ img {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 [data-sub-links-wall] > a:hover b {
   @apply text-primary;
@@ -1225,12 +1226,13 @@ img {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  text-wrap: pretty;
 }
 [data-sub-links-wall] > a::after {
   content: attr(data-host);
   grid-column: 2;
   align-self: end;
-  @apply mt-1 block truncate font-mono text-[11px] font-normal text-muted-foreground/80;
+  @apply mt-1.5 block truncate font-mono text-[11px] font-normal text-muted-foreground;
 }
 .sl-popover {
   position: fixed;
@@ -1273,6 +1275,21 @@ img {
   @apply invisible absolute h-0 w-0 overflow-hidden opacity-0 pointer-events-none;
 }
 @media (max-width: 639px) {
+  .sl-nav[data-fade-right="true"],
+  .sl-top[data-fade-right="true"] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+  }
+  .sl-nav[data-fade-left="true"],
+  .sl-top[data-fade-left="true"] {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent 100%);
+  }
+  .sl-nav[data-fade-left="true"][data-fade-right="true"],
+  .sl-top[data-fade-left="true"][data-fade-right="true"] {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 calc(100% - 28px), transparent 100%);
+  }
   .sl-mc {
     visibility: hidden;
     position: absolute;

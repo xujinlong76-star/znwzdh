@@ -5,6 +5,14 @@
 import type { SiteAction, SiteRelation, SiteLiveMetrics } from "./types.ts";
 import { GOOGLE_SUB_LINKS } from "./ecosystem-google.ts";
 import { BAIDU_SUB_LINKS, TAOBAO_SUB_LINKS, TMALL_SUB_LINKS } from "./ecosystem-batch1.ts";
+import {
+  ALIBABA_SUB_LINKS,
+  BYTEDANCE_SUB_LINKS,
+  MICROSOFT_SUB_LINKS,
+  QIHOO360_SUB_LINKS,
+  TENCENT_SUB_LINKS,
+} from "./ecosystem-bigco.ts";
+import { CHATGPT_SUB_LINKS } from "./ecosystem-batch2.ts";
 
 export interface EnhancedSiteData {
   actions?: SiteAction[];
@@ -34,6 +42,7 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
     ],
   },
   "chatgpt.com": {
+    actions: CHATGPT_SUB_LINKS,
     relations: [
       { targetTitle: "Claude", targetUrl: "https://claude.ai", relationType: "alternative", isFreeOrOpenSource: false, note: "长文本与代码见长的对话助手" },
       { targetTitle: "DeepSeek", targetUrl: "https://chat.deepseek.com", relationType: "alternative", isFreeOrOpenSource: true, note: "开源权重、网页端免费" },
@@ -204,6 +213,22 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
   },
   "tmall.com": {
     actions: TMALL_SUB_LINKS,
+  },
+  // --- 大公司生态子站扩充（严格TLS验活 83 条，见 ecosystem-bigco.ts）---
+  "microsoft.com": {
+    actions: MICROSOFT_SUB_LINKS,
+  },
+  "alibaba.com": {
+    actions: ALIBABA_SUB_LINKS,
+  },
+  "360.cn": {
+    actions: QIHOO360_SUB_LINKS,
+  },
+  "tencent.com": {
+    actions: TENCENT_SUB_LINKS,
+  },
+  "bytedance.com": {
+    actions: BYTEDANCE_SUB_LINKS,
   },
 };
 

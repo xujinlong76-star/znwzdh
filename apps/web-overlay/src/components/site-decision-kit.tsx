@@ -16,6 +16,7 @@ import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
+import { directSubLinks } from '@/lib/site-sub-links'
 import { useIsFavorite } from '@/hooks/useFavorites'
 import { useState } from 'react'
 import {
@@ -143,7 +144,7 @@ export function SiteDecisionKit({
         title: site.title,
         alternativeTitles: alternatives.map((a) => a.title),
         url: site.url,
-        subLinkTitles: (site.actions ?? []).map((a) => a.label),
+        subLinkTitles: directSubLinks(site.actions, { selfUrl: site.url }).map((a) => a.label),
         categoryTitle,
         categorySlug,
         facets: site.facets,

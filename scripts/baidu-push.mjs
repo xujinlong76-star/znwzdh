@@ -19,7 +19,8 @@
  * - 推送成功 ≠ 收录：success 只表示百度收到，收录读数看搜索资源平台后台。
  * - site 参数取 NAVHUB_SITE_URL 的 host，必须与 canonical host、百度后台
  *   登记站点一致，否则整批 not_same_site。
- * - 退出码：0 = dry-run 完成或全部批次成功；1 = 配置/取数/推送失败。
+ * - 退出码：0 = dry-run 完成或全部批次成功；1 = 配置/取数/推送失败；
+ *   2 = 参数错误（未知/空格形式/空值/重复，取数与推送前拦截，绝不回落全量）。
  */
 
 import { readFile } from "node:fs/promises";
@@ -33,18 +34,22 @@ import {
   redactToken,
   summarizeBatches,
 } from "./lib/baidu-push.mjs";
+import { parseBaiduPushArgs } from "./lib/baidu-push-args.mjs";
 
-const args = process.argv.slice(2);
-const flags = new Set(args.filter((a) => a.startsWith("--") && !a.includes("=")));
-const valueOf = (name) => {
-  const hit = args.find((a) => a.startsWith(`--${name}=`));
-  return hit ? hit.slice(name.length + 3) : null;
-};
+// 参数 fail-closed：空格形式/空值/未知/重复在取数与推送前 exit 2，
+// 绝不静默回落全量 sitemap 烧配额（见 lib/baidu-push-args.mjs）。
+let parsedArgs;
+try {
+  parsedArgs = parseBaiduPushArgs(process.argv.slice(2));
+} catch (e) {
+  console.error(`✖ 参数错误：${e.message}`);
+  process.exit(2);
+}
 
-const origin = (valueOf("base") ?? process.env.NAVHUB_SITE_URL ?? "").trim().replace(/\/+$/, "");
+const origin = (parsedArgs.base ?? process.env.NAVHUB_SITE_URL ?? "").trim().replace(/\/+$/, "");
 const token = (process.env.NAVHUB_BAIDU_PUSH_TOKEN ?? "").trim();
-const push = flags.has("--push");
-const urlsFile = valueOf("urls-file");
+const push = parsedArgs.push;
+const urlsFile = parsedArgs.urlsFile;
 const endpoint = process.env.BAIDU_PUSH_ENDPOINT ?? undefined; // 测试注入用，生产勿设
 const timeoutMs = (() => {
   const raw = Number(process.env.BAIDU_PUSH_TIMEOUT_MS ?? 20_000);

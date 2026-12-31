@@ -37,7 +37,11 @@ export function suggestCategoryForSite<TCat extends { id: string; title: string 
 
   for (const cat of categories) {
     let score = 0
-    const catTitle = cat.title.toLowerCase()
+    // 空/空白分类名必须跳过：includes('') 恒真、空白名因拼接串含空格也恒真，
+    // 否则脏分类会以满分 0.85 成为「最推荐分类」。非字符串标题同理跳过防崩。
+    if (typeof cat.title !== 'string') continue
+    const catTitle = cat.title.trim().toLowerCase()
+    if (!catTitle) continue
 
     // 1. 分类名称直接包含检测 (最高权重)
     if (targetText.includes(catTitle)) {

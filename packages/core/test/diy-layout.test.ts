@@ -303,6 +303,27 @@ describe('首页次世代 DIY 排版与核心算法引擎全景测试 (DIY Core 
       categories
     )
     expect(sug3).toBeNull()
+
+    // 场景 4：空/空白分类名不得恒命中满分（includes('') 恒真回归守卫）
+    const sug4 = suggestCategoryForSite(
+      { title: 'Next.js 官方文档', description: 'React 前端现代化开发框架' },
+      [
+        { id: 'cat-blank', title: '' },
+        { id: 'cat-space', title: '   ' },
+        ...categories,
+      ]
+    )
+    expect(sug4?.categoryId).toBe('cat-dev')
+
+    // 场景 5：只有空/空白分类时返回 null，不推荐脏分类
+    const sug5 = suggestCategoryForSite(
+      { title: '任意站点' },
+      [
+        { id: 'cat-blank', title: '' },
+        { id: 'cat-space', title: '  ' },
+      ]
+    )
+    expect(sug5).toBeNull()
   })
 
   it('内置 DIY 预设情境模版与配置清洗防御', () => {

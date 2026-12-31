@@ -37,11 +37,11 @@ describe("PWA: 离线阅读接线", () => {
     const sw = overlaySource("public/sw.js")
     expect(sw).toContain("'/offline'")
     expect(sw).toContain("precacheOfflineAssets")
-    expect(sw).toContain("navhub-v7")
-    expect(sw).not.toContain("navhub-v6")
+    expect(sw).toContain("navhub-v8")
+    expect(sw).not.toContain("navhub-v7")
   })
 
-  it("SW v7 的 SHELL 覆盖 8 条 HTML 路由（与 OFFLINE_SHELL_ROUTES 一致，不含已删除的 /algorithms）", () => {
+  it("SW v8 的 SHELL 覆盖 8 条 HTML 路由（与 OFFLINE_SHELL_ROUTES 一致，不含已删除的 /algorithms）", () => {
     const sw = overlaySource("public/sw.js")
     const shellBlock = sw.match(/const SHELL = \[([\s\S]*?)\]/)
     expect(shellBlock).not.toBeNull()
@@ -96,7 +96,23 @@ describe("PWA: 离线阅读接线", () => {
     expect(sw).toContain("res.status >= 500")
     expect(overlaySource("src/components/pwa-register.tsx")).toContain("updateViaCache: 'none'")
     expect(overlaySource("src/components/pwa-register.tsx")).toContain("reg.update()")
-    expect(overlaySource("src/lib/offline-shell.ts")).toContain("navhub-v7")
+    expect(overlaySource("src/lib/offline-shell.ts")).toContain("navhub-v8")
+  })
+
+
+  it("导航运行时缓存只进离线壳白名单，登录态/带令牌页不入 Cache Storage", () => {
+    const sw = overlaySource("public/sw.js")
+    // 白名单判定 + 敏感参数 + no-store/private 纵深防御都在 put 之前
+    expect(sw).toContain("isCacheableNavigation")
+    expect(sw).toContain("SHELL_ROUTES")
+    expect(sw).toContain("'token'")
+    expect(sw).toContain("no-store")
+    expect(sw).toContain("private")
+    const putAt = sw.indexOf("c.put(req, copy)")
+    expect(putAt).toBeGreaterThan(sw.indexOf("isCacheableNavigation(url, res)"))
+    // 离线/5xx 回放同页缓存同样只限白名单；?from 只带路径不带 query（防令牌进跳转 URL）
+    expect(sw).toContain("isShellRoute(url.pathname) ? await caches.match(req)")
+    expect(sw).not.toContain("url.pathname + url.search")
   })
 
   it("overlay 与 apps/web 镜像的 sw.js 一致", () => {

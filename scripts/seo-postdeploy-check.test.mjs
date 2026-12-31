@@ -12,6 +12,7 @@ import {
   parseRobots,
   summarize,
 } from "./lib/seo-postdeploy-check.mjs";
+import { parseSeoPostdeployArgs } from "./lib/seo-postdeploy-args.mjs";
 
 const ORIGIN = "https://www.58q8.com";
 
@@ -136,5 +137,61 @@ describe("seo-postdeploy-check 纯判定", () => {
     expect(normalizeOrigin("https://www.58q8.com/path")).toBe(ORIGIN);
     expect(normalizeOrigin("ftp://x.example")).toBeNull();
     expect(normalizeOrigin("not a url")).toBeNull();
+  });
+});
+
+describe("seo-postdeploy-check 参数 fail-closed", () => {
+  it("默认与等号/空格形式都正确解析，不静默回落生产站", () => {
+    expect(parseSeoPostdeployArgs([], undefined)).toMatchObject({
+      base: ORIGIN,
+      apex: "https://58q8.com",
+      expectBuildSha: null,
+      jsonOut: false,
+      skipVideos: false,
+      timeoutMs: 20_000,
+      minSitemapUrls: 100,
+    });
+    const spaced = parseSeoPostdeployArgs(
+      ["--base", "https://staging.example.com", "--expect-build-sha", "abc1234", "--json"],
+      undefined,
+    );
+    expect(spaced.base).toBe("https://staging.example.com");
+    expect(spaced.expectBuildSha).toBe("abc1234");
+    expect(spaced.jsonOut).toBe(true);
+    expect(parseSeoPostdeployArgs([], "https://env.example.com").base).toBe("https://env.example.com");
+  });
+
+  it("未知/重复/缺值/布尔带值/位置参数一律抛错", () => {
+    for (const argv of [
+      ["--skip-video"],
+      ["--json", "--json"],
+      ["--base"],
+      ["--base", "--json"],
+      ["--json=true"],
+      ["https://www.58q8.com"],
+      ["--base="],
+    ]) {
+      expect(() => parseSeoPostdeployArgs(argv, undefined), argv.join(" ")).toThrow();
+    }
+  });
+
+  it("非法 apex/数值/SHA 不再静默跳过或回落默认", () => {
+    for (const argv of [
+      ["--apex=not-a-url"],
+      ["--apex=https://www.58q8.com"],
+      ["--timeout-ms=abc"],
+      ["--timeout-ms=0"],
+      ["--timeout-ms=1.5"],
+      ["--min-sitemap-urls=abc"],
+      ["--min-sitemap-urls=-1"],
+      ["--expect-build-sha=xyz"],
+      ["--base=ftp://x.example"],
+    ]) {
+      expect(() => parseSeoPostdeployArgs(argv, undefined), argv.join(" ")).toThrow();
+    }
+    expect(() => parseSeoPostdeployArgs([], "not a url")).toThrow(/NAVHUB_SITE_URL/);
+    // 合法数值仍按旧口径钳制 timeout 上下限
+    expect(parseSeoPostdeployArgs(["--timeout-ms=500"], undefined).timeoutMs).toBe(1_000);
+    expect(parseSeoPostdeployArgs(["--timeout-ms=999999"], undefined).timeoutMs).toBe(120_000);
   });
 });

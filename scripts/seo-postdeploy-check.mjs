@@ -35,30 +35,18 @@ import {
   summarize,
   VERIFICATION_METAS,
 } from "./lib/seo-postdeploy-check.mjs";
+import { parseSeoPostdeployArgs } from "./lib/seo-postdeploy-args.mjs";
 
-const args = process.argv.slice(2);
-const flags = new Set(args.filter((a) => a.startsWith("--") && !a.includes("=")));
-const valueOf = (name) => {
-  const hit = args.find((a) => a.startsWith(`--${name}=`));
-  return hit ? hit.slice(name.length + 3) : null;
-};
-
-const base = normalizeOrigin(valueOf("base") ?? process.env.NAVHUB_SITE_URL ?? "https://www.58q8.com");
-const apex = normalizeOrigin(valueOf("apex") ?? "https://58q8.com");
-const expectBuildSha = valueOf("expect-build-sha");
-const jsonOut = flags.has("--json");
-const skipVideos = flags.has("--skip-videos");
-const timeoutMs = Math.min(120_000, Math.max(1_000, Number(valueOf("timeout-ms") ?? 20_000) || 20_000));
-const minSitemapUrls = Math.max(1, Number(valueOf("min-sitemap-urls") ?? 100) || 100);
-
-if (!base) {
-  console.error("✖ --base 必须是合法 http(s) origin");
+// 参数 fail-closed：未知/重复/缺值/非法一律 exit 2，绝不静默回落
+// 默认生产站或跳过检查（空格与等号形式都正确解析，见 lib 解析器）。
+let parsed;
+try {
+  parsed = parseSeoPostdeployArgs(process.argv.slice(2), process.env.NAVHUB_SITE_URL);
+} catch (error) {
+  console.error(`✖ ${error.message}`);
   process.exit(2);
 }
-if (expectBuildSha && !/^[0-9a-f]{7,40}$/i.test(expectBuildSha)) {
-  console.error("✖ --expect-build-sha 必须是 7–40 位十六进制 SHA");
-  process.exit(2);
-}
+const { base, apex, expectBuildSha, jsonOut, skipVideos, timeoutMs, minSitemapUrls } = parsed;
 
 const checks = [];
 const add = (name, level, detail) => checks.push({ name, level, detail });

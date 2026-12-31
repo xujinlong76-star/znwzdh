@@ -502,43 +502,81 @@ export async function applyGovernance(dbPath, analysis) {
   }
 }
 
-// 解析命令行参数：--apply/--dry-run/--check/--db/--json-report/--top，默认 dry-run
-function parseArgs(argv) {
+// 解析命令行参数：--apply/--dry-run/--check/--db/--json-report/--top，默认 dry-run。
+// fail-closed：未知参数、缺值（含等号空值、值位被下一 flag 占据）、布尔 flag 带值、
+// 模式冲突、非法 --top 一律抛错——绝不静默回落默认库（否则 `--apply --db` 缺值或
+// `--apply --db=/tmp/test.db` 等号形式被忽略时，会对默认 data/navhub.db 真落库删/合并标签）。
+export function parseArgs(argv) {
   const args = {
     apply: false,
     dryRun: true,
     check: false,
+    help: false,
     db: DEFAULT_DB_PATH,
     jsonReport: null,
     top: 30,
   }
+  const modes = new Set()
+  const valueFlags = new Set(['--db', '--json-report', '--top'])
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i]
-    if (a === '--apply') {
-      args.apply = true
-      args.dryRun = false
-    } else if (a === '--dry-run') {
-      args.dryRun = true
-      args.apply = false
-    } else if (a === '--check') {
-      args.check = true
-    } else if (a === '--db' && argv[i + 1]) {
-      args.db = resolve(process.cwd(), argv[++i])
-    } else if (a === '--json-report' && argv[i + 1]) {
-      args.jsonReport = resolve(process.cwd(), argv[++i])
-    } else if (a === '--top' && argv[i + 1]) {
-      args.top = Math.max(1, Math.trunc(Number(argv[++i])) || 30)
+    const raw = argv[i]
+    const eq = raw.indexOf('=')
+    const a = eq === -1 ? raw : raw.slice(0, eq)
+    const inlineValue = eq === -1 ? null : raw.slice(eq + 1)
+    if (a === '--apply' || a === '--dry-run' || a === '--check') {
+      if (inlineValue !== null) throw new Error(`参数 ${a} 不接受值: ${raw}`)
+      modes.add(a)
     } else if (a === '--help' || a === '-h') {
-      console.log('用法: node scripts/normalize-tags.mjs [--dry-run|--apply|--check] [--db path] [--json-report path] [--top N]')
-      process.exit(0)
+      if (inlineValue !== null) throw new Error(`参数 ${a} 不接受值: ${raw}`)
+      args.help = true
+    } else if (valueFlags.has(a)) {
+      let value = inlineValue
+      if (value === null) {
+        const next = argv[i + 1]
+        if (next === undefined || next.startsWith('--')) {
+          throw new Error(`参数 ${a} 缺少值`)
+        }
+        value = next
+        i++
+      }
+      if (value === '') throw new Error(`参数 ${a} 缺少值`)
+      if (a === '--db') {
+        args.db = resolve(process.cwd(), value)
+      } else if (a === '--json-report') {
+        args.jsonReport = resolve(process.cwd(), value)
+      } else {
+        if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+          throw new Error(`参数 --top 须为正整数: ${value}`)
+        }
+        args.top = Number(value)
+      }
+    } else {
+      throw new Error(`未知参数: ${raw}`)
     }
   }
+  if (modes.size > 1) {
+    throw new Error(`模式参数互斥，只能选一个: ${[...modes].join(' ')}`)
+  }
+  args.apply = modes.has('--apply')
+  args.check = modes.has('--check')
+  args.dryRun = !args.apply && !args.check
   return args
 }
 
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
-  const args = parseArgs(process.argv.slice(2))
+  let args
+  try {
+    args = parseArgs(process.argv.slice(2))
+  } catch (err) {
+    console.error(`[normalize-tags] ${err.message}`)
+    console.error('用法: node scripts/normalize-tags.mjs [--dry-run|--apply|--check] [--db path] [--json-report path] [--top N]')
+    process.exit(2)
+  }
+  if (args.help) {
+    console.log('用法: node scripts/normalize-tags.mjs [--dry-run|--apply|--check] [--db path] [--json-report path] [--top N]')
+    process.exit(0)
+  }
   if (!existsSync(args.db)) {
     console.error(`[normalize-tags] 数据库不存在: ${args.db}`)
     process.exit(1)

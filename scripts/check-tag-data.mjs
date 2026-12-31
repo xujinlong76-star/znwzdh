@@ -20,6 +20,11 @@
  *   node scripts/check-tag-data.mjs            # 摘要
  *   node scripts/check-tag-data.mjs --strict   # 有任何违规即退出码 1（CI 用）
  *   node scripts/check-tag-data.mjs --json     # 机器可读
+ *   node scripts/check-tag-data.mjs --file <path>  # 指定导航文档（缺值报错，不回落默认）
+ *
+ * 参数 fail-closed：未知/重复参数、--file 缺值或旗标值一律退出码 2，
+ * 不得静默忽略——拼错 --strict 若被忽略，CI 门禁会假绿。
+ * 扫描站点为 0（空集/错形状文档）同样判红退出码 1，不当作「无违规」。
  */
 
 import { readFileSync } from 'node:fs'
@@ -53,12 +58,14 @@ function collectSites(doc) {
       if (item && typeof item === 'object') out.push({ item, path })
     }
   }
+  if (!doc || typeof doc !== 'object') return out
   const roots = doc.navigationItems || doc
   if (!Array.isArray(roots)) return out
   for (const root of roots) {
     if (!root || typeof root !== 'object') continue
     visitItems(root.items, [root.title].filter(Boolean))
-    for (const sub of root.subCategories || []) {
+    const subs = Array.isArray(root.subCategories) ? root.subCategories : []
+    for (const sub of subs) {
       visitItems(sub?.items, [root.title, sub?.title].filter(Boolean))
     }
   }
@@ -72,13 +79,18 @@ function collectSites(doc) {
  * @returns 总站数与三类问题列表
  */
 export function auditTags(doc, { maxCjk = 6 } = {}) {
+  if (!Number.isInteger(maxCjk) || maxCjk < 1) {
+    throw new RangeError(`maxCjk 必须是正整数，收到：${String(maxCjk)}`)
+  }
   const sites = collectSites(doc)
   const zeroTag = []
   const overlong = []
   const contained = []
 
   for (const { item, path } of sites) {
-    const tags = Array.isArray(item.tags) ? item.tags.filter((t) => typeof t === 'string') : []
+    const tags = Array.isArray(item.tags)
+      ? item.tags.filter((t) => typeof t === 'string' && t.trim().length > 0)
+      : []
     const title = String(item.title ?? '(未命名)')
 
     if (tags.length === 0) {
@@ -109,15 +121,59 @@ export function auditTags(doc, { maxCjk = 6 } = {}) {
 }
 
 /**
+ * 解析命令行参数（fail-closed）。
+ * 未知/重复参数、位置参数、--file 缺值/空值/旗标值都抛错，
+ * 绝不静默忽略或回落默认文件——那会让拼错的 --strict 假绿、
+ * 或检查了错误的文件还报通过。
+ * @param argv process.argv.slice(2)
+ * @returns {{ strict: boolean, json: boolean, help: boolean, file: string }}
+ */
+export function parseCheckTagDataArgs(argv) {
+  const seen = new Set()
+  let strict = false
+  let json = false
+  let help = false
+  let file = DEFAULT_NAV_PATH
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg !== '--strict' && arg !== '--json' && arg !== '--help' && arg !== '--file') {
+      throw new Error(`未知参数：${arg}（可用：--strict / --json / --file <path> / --help）`)
+    }
+    if (seen.has(arg)) throw new Error(`参数重复：${arg}`)
+    seen.add(arg)
+    if (arg === '--strict') strict = true
+    else if (arg === '--json') json = true
+    else if (arg === '--help') help = true
+    else {
+      const value = argv[i + 1]
+      if (!value || !value.trim() || value.startsWith('--')) {
+        throw new Error('--file 需要一个路径值（缺值不回落默认文件）')
+      }
+      file = resolve(value)
+      i++
+    }
+  }
+  return { strict, json, help, file }
+}
+
+/**
  * 入口：读导航文档并审计标签，打印报告；--strict 有违规退出 1，--json 输出机器可读。
- * 只读检查，不改导航文档。
+ * 参数错误退出 2；扫描站点为 0 判红退出 1。只读检查，不改导航文档。
  */
 function main(argv) {
-  const strict = argv.includes('--strict')
-  const json = argv.includes('--json')
-  const fileArgIndex = argv.indexOf('--file')
-  const file =
-    fileArgIndex >= 0 && argv[fileArgIndex + 1] ? resolve(argv[fileArgIndex + 1]) : DEFAULT_NAV_PATH
+  let parsed
+  try {
+    parsed = parseCheckTagDataArgs(argv)
+  } catch (err) {
+    console.error(`[check-tag-data] 参数错误：${err.message}`)
+    process.exitCode = 2
+    return
+  }
+  const { strict, json, help, file } = parsed
+  if (help) {
+    console.log('用法：node scripts/check-tag-data.mjs [--strict] [--json] [--file <path>]')
+    return
+  }
 
   const doc = JSON.parse(readFileSync(file, 'utf8'))
   const report = auditTags(doc)
@@ -147,6 +203,11 @@ function main(argv) {
     console.log('='.repeat(57))
   }
 
+  if (report.total === 0) {
+    console.error('[check-tag-data] 扫描站点为 0：文档为空或形状不对，不当作无违规通过')
+    process.exitCode = 1
+    return
+  }
   const violations = report.zeroTag.length + report.overlong.length + report.contained.length
   if (strict && violations > 0) {
     console.error(`[check-tag-data] --strict：发现 ${violations} 处标签数据违规`)

@@ -22,6 +22,24 @@ export function parseVttTimestamp(ts: string): number {
 }
 
 /**
+ * 时间戳字段范围校验：秒恒须 00–59；三段式（HH:MM:SS）的分须 00–59；
+ * 两段式（MM:SS）的分可 >59（长视频合法），不误杀。正则只约束位数，
+ * 60–99 的脏字段此前被静默接受成错位字幕，与 parseCaptions 的
+ * 「格式错误逐条记入 errors」契约矛盾。
+ */
+function isValidTimestampFields(ts: string): boolean {
+  const parts = ts.trim().replace(',', '.').split(':')
+  if (parts.length !== 2 && parts.length !== 3) return false
+  const secs = parseFloat(parts[parts.length - 1])
+  if (!Number.isFinite(secs) || secs < 0 || secs >= 60) return false
+  if (parts.length === 3) {
+    const mins = parseFloat(parts[1])
+    if (!Number.isFinite(mins) || mins < 0 || mins >= 60) return false
+  }
+  return true
+}
+
+/**
  * Parses WebVTT string into structured bilingual / timestamped transcript cues.
  */
 export function parseWebVTT(content: string): VideoTranscriptItem[] {
@@ -55,7 +73,7 @@ export function parseWebVTT(content: string): VideoTranscriptItem[] {
         i++
       }
 
-      if (textLines.length > 0) {
+      if (textLines.length > 0 && isValidTimestampFields(match[1]) && isValidTimestampFields(match[2]) && endSec > startSec) {
         // If 2 lines, first line could be original, second line translation (or vice versa)
         const text = textLines[0]
         const translation = textLines.length > 1 ? textLines.slice(1).join(' ') : undefined
@@ -105,7 +123,7 @@ export function parseSRT(content: string): VideoTranscriptItem[] {
         const startSec = parseVttTimestamp(match[1])
         const endSec = parseVttTimestamp(match[2])
         const textLines = lines.slice(timeLineIdx + 1).map(l => stripHtmlTags(l)).filter(Boolean)
-        if (textLines.length > 0) {
+        if (textLines.length > 0 && isValidTimestampFields(match[1]) && isValidTimestampFields(match[2]) && endSec > startSec) {
           cues.push({
             id: `srt-${cues.length + 1}-${Math.floor(startSec * 1000)}`,
             startSec,
@@ -227,7 +245,9 @@ function parseCaptionsVtt(lines: string[]): CaptionParseResult {
         if (clean) textLines.push(clean)
         i++
       }
-      if (textLines.length === 0) {
+      if (!isValidTimestampFields(match[1]) || !isValidTimestampFields(match[2])) {
+        errors.push({ line: lineNo, message: '时间戳分/秒字段须在 00–59，请检查时间戳' })
+      } else if (textLines.length === 0) {
         errors.push({ line: lineNo, message: '这条字幕没有文本内容' })
       } else if (endSec <= startSec) {
         errors.push({ line: lineNo, message: '结束时间不晚于开始时间，请检查时间戳顺序' })
@@ -303,7 +323,9 @@ function parseCaptionsSrt(lines: string[]): CaptionParseResult {
       .slice(timeIdx + 1)
       .map(l => stripCueTags(l))
       .filter(Boolean)
-    if (textLines.length === 0) {
+    if (!isValidTimestampFields(match[1]) || !isValidTimestampFields(match[2])) {
+      errors.push({ line: blockStartLine + timeIdx, message: '时间戳分/秒字段须在 00–59，请检查时间戳' })
+    } else if (textLines.length === 0) {
       errors.push({ line: blockStartLine + timeIdx, message: '这条字幕没有文本内容' })
     } else if (endSec <= startSec) {
       errors.push({ line: blockStartLine + timeIdx, message: '结束时间不晚于开始时间，请检查时间戳顺序' })

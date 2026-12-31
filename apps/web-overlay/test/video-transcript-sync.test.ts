@@ -61,3 +61,27 @@ describe('parseCaptions / parseSRT / parseWebVTT：带标签的字幕行', () =>
     expect(r.cues[0]!.text).toContain('alert(1)')
   })
 })
+
+describe('时间戳分/秒字段范围（60–99 脏字段不得静默接受）', () => {
+  it('VTT 秒=99 进 errors、不入列', () => {
+    const r = parseCaptions('WEBVTT\n\n00:00:99.000 --> 00:02:00.000\nhello\n')
+    expect(r.cues).toHaveLength(0)
+    expect(r.errors).toHaveLength(1)
+    expect(r.errors[0]!.message).toContain('00–59')
+  })
+  it('SRT 三段式分=99 进 errors', () => {
+    const r = parseCaptions('1\n00:99:00,000 --> 01:00:00,000\nhello\n')
+    expect(r.cues).toHaveLength(0)
+    expect(r.errors).toHaveLength(1)
+  })
+  it('两段式分=99 合法（长视频），正常解析为 5940s', () => {
+    const r = parseCaptions('WEBVTT\n\n99:00.000 --> 99:04.000\nhello\n')
+    expect(r.errors).toHaveLength(0)
+    expect(r.cues[0]!.startSec).toBe(5940)
+  })
+  it('旧 parseWebVTT/parseSRT 丢弃脏时间戳与 end<=start', () => {
+    expect(parseWebVTT('WEBVTT\n\n00:99.000 --> 02:00.000\nhello\n')).toHaveLength(0)
+    expect(parseWebVTT('WEBVTT\n\n00:04.000 --> 00:01.000\nhello\n')).toHaveLength(0)
+    expect(parseSRT('1\n00:00:99,000 --> 00:02:00,000\nhello\n')).toHaveLength(0)
+  })
+})

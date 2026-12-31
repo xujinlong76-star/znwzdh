@@ -157,6 +157,26 @@ describe("selectCnDirect 筛选口径", () => {
     expect(selection.staleDirect).toHaveLength(1);
   });
 
+  it("当前快照精确到期边界：2027-01-15T23:59:59.999Z 仍可收录，2027-01-16T00:00:00Z 全体跌破门槛转 noindex", () => {
+    const lastFresh = selectCnDirect(
+      CN_DIRECT_SNAPSHOT,
+      new Date("2027-01-15T23:59:59.999Z"),
+    );
+    expect(lastFresh.direct).toHaveLength(10);
+    expect(lastFresh.staleDirect).toHaveLength(0);
+    expect(lastFresh.indexable).toBe(true);
+    expect(cnDirectEntries("https://www.58q8.com", lastFresh)).toHaveLength(1);
+
+    const firstStale = selectCnDirect(
+      CN_DIRECT_SNAPSHOT,
+      new Date("2027-01-16T00:00:00.000Z"),
+    );
+    expect(firstStale.direct).toHaveLength(0);
+    expect(firstStale.staleDirect).toHaveLength(10);
+    expect(firstStale.indexable).toBe(false);
+    expect(cnDirectEntries("https://www.58q8.com", firstStale)).toEqual([]);
+  });
+
   it("过期 direct 降级待复核；全过期则不收录", () => {
     const later = new Date("2027-02-01T00:00:00Z"); // 核验后 46 天 > TTL 30
     const selection = selectCnDirect(CN_DIRECT_SNAPSHOT, later);

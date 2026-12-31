@@ -416,6 +416,12 @@ const nextConfig = {
       { source: "/scene/:slug", destination: "/scenes/:slug", permanent: true },
       { source: "/feed", destination: "/feed.xml", permanent: true },
       { source: "/rss", destination: "/feed.xml", permanent: true },
+      // 英文平替直觉别名：规范路由为 /similar 与 /similar/[domain]，
+      // 与 proxy 运行时判定 lib/public-alias-redirects.ts 同口径。
+      { source: "/alternatives", destination: "/similar", permanent: true },
+      { source: "/alternatives/:path*", destination: "/similar/:path*", permanent: true },
+      { source: "/alternative", destination: "/similar", permanent: true },
+      { source: "/alternative/:path*", destination: "/similar/:path*", permanent: true },
     ];
   },
   async rewrites() {

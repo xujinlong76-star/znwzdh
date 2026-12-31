@@ -25,16 +25,11 @@ import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import { parseArgsOrExit } from './lib/dedupe-sites-args.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootDir = resolve(__dirname, '..')
 const dbPath = process.env.NAVHUB_SQLITE_PATH || resolve(rootDir, 'data/navhub.db')
-
-const args = new Set(process.argv.slice(2))
-const isApply = args.has('--apply')
-const isJsonStdout = args.has('--json')
-const outIdx = process.argv.indexOf('--out')
-const outPath = outIdx !== -1 ? process.argv[outIdx + 1] : null
 
 /* ------------------------------------------------------------------ *
  * 1. URL 规范化（规则 1 & 规则 3）
@@ -486,6 +481,7 @@ export function scoreSiteAsMaster(site) {
  * ------------------------------------------------------------------ */
 
 function run() {
+  const { apply: isApply, json: isJsonStdout, out: outPath } = parseArgsOrExit(process.argv.slice(2))
   if (!existsSync(dbPath)) {
     console.error(`[dedupe-sites] 数据库文件未找到: ${dbPath}`)
     process.exit(1)

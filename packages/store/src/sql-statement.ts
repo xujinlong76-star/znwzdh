@@ -9,7 +9,13 @@
  * 这里按 SQL 首关键字路由，杜绝「方法名与闸门语义不符」。
  */
 const WRITE_SQL_RE = /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|VACUUM|REINDEX|ANALYZE|TRUNCATE|BEGIN|COMMIT|ROLLBACK|SAVEPOINT|PRAGMA)\b/i;
-const READ_SQL_RE = /^\s*(SELECT|WITH|EXPLAIN|VALUES)\b/i;
+// WITH 不进只读集：CTE 后可跟 UPDATE/DELETE/INSERT（如 jobs.ts claimNextJob 的
+// WITH...UPDATE...RETURNING），首关键字判不出主语句类型，按保守原则一律走写队列；
+// 现行唯一 WITH 语句本就是写，零性能回退。
+const READ_SQL_RE = /^\s*(SELECT|VALUES)\b/i;
+// EXPLAIN 本身只读，但 EXPLAIN ANALYZE 会真执行被解释语句（PG），按写处理。
+const EXPLAIN_WRITE_SQL_RE = /^\s*EXPLAIN\s+(?:ANALYZE\b|\([^)]*\bANALYZE\b)/i;
+const EXPLAIN_SQL_RE = /^\s*EXPLAIN\b/i;
 
 /**
  * 是否为写语句。
@@ -19,6 +25,8 @@ const READ_SQL_RE = /^\s*(SELECT|WITH|EXPLAIN|VALUES)\b/i;
  */
 export function isWriteStatement(sqlText: string): boolean {
   if (WRITE_SQL_RE.test(sqlText)) return true;
+  if (EXPLAIN_WRITE_SQL_RE.test(sqlText)) return true;
+  if (EXPLAIN_SQL_RE.test(sqlText)) return false;
   return !READ_SQL_RE.test(sqlText);
 }
 

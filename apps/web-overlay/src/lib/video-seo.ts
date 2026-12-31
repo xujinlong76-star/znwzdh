@@ -595,7 +595,17 @@ export function generateVideoSitemapXml(
 }
 
 /**
+ * 视频 feed 条数上限：2026-12-25 公网直测 /videos/feed.xml 全量输出
+ * 2265 条/1.27MB 且未按发布时间排序，聚合器每轮轮询整份下载。
+ * RSS 语义是「最新条目」而非全量目录（全量发现走 videos sitemap 分片），
+ * 与顶层 /feed.xml limit=50 同纪律，取最新 100 条。
+ */
+export const VIDEO_FEED_LIMIT = 100
+
+/**
  * Generates RSS 2.0 technical tutorial feed with Yahoo Media RSS (`xmlns:media`) enclosures.
+ * 只输出可索引条目中 publishedAt 最新的 VIDEO_FEED_LIMIT 条（降序；
+ * 缺失/非法日期垫底并保持原相对序，不拿当前时间造假排序）。
  */
 export function generateVideoRssFeed(
   items: NavigationSubItem[],
@@ -611,16 +621,24 @@ export function generateVideoRssFeed(
   rss += `    <description>收录精选技术视频、Kubernetes 架构演进与全栈开发教程</description>\n`
   rss += `    <language>zh-cn</language>\n`
 
-  for (const item of items) {
-    if (!item.videoConfig) continue
-    if (
-      item.enabled === false ||
-      item.videoConfig.healthStatus === 'broken' ||
-      item.videoConfig.indexable === false
-    )
-      continue
+  const feedItems = items
+    .filter((item) => isVideoSitemapIndexable(item))
+    .map((item, index) => {
+      const raw = item.videoConfig?.publishedAt
+      const time = raw ? new Date(raw).getTime() : Number.NaN
+      return { item, index, time: Number.isFinite(time) ? time : null }
+    })
+    .sort((a, b) => {
+      if (a.time === null && b.time === null) return a.index - b.index
+      if (a.time === null) return 1
+      if (b.time === null) return -1
+      return b.time - a.time || a.index - b.index
+    })
+    .slice(0, VIDEO_FEED_LIMIT)
 
+  for (const { item } of feedItems) {
     const config = item.videoConfig
+    if (!config) continue
     const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
     const pubDate =
       parsedPubDate && Number.isFinite(parsedPubDate.getTime())

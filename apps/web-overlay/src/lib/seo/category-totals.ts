@@ -24,6 +24,17 @@ export interface CountableNode {
  * @param counts 各类目直接站点数；为空返回 null
  * @returns 类目 id 到后代总数的映射；遇环时环上节点按 0 计避免死循环
  */
+/**
+ * 脏计数净化（2026-12-31 fixall）：计数只认正安全整数。loader 的
+ * `Number(row.sites) || 0` 放行 Infinity/负数/小数，聚合后会让薄分类
+ * 假达标进 sitemap（Infinity）或让达标根被负数抵消/NaN 判薄
+ * （noindex/出 sitemap）。脏值按 0 计、不编数，与 sumCategoryCounts
+ * 及 #1837 meta 计数守卫同口径。
+ */
+function cleanCount(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0
+}
+
 export function descendantSiteCounts(
   nodes: readonly CountableNode[],
   counts: Map<string, number> | null,
@@ -33,8 +44,10 @@ export function descendantSiteCounts(
   for (const node of nodes) {
     if (!node.parentId) continue
     const siblings = children.get(node.parentId)
-    if (siblings) siblings.push(node.id)
-    else children.set(node.parentId, [node.id])
+    // 同一父级下重复节点行只登记一次，防同一叶子被双算抬高根计数
+    if (siblings) {
+      if (!siblings.includes(node.id)) siblings.push(node.id)
+    } else children.set(node.parentId, [node.id])
   }
   const totals = new Map<string, number>()
   const path = new Set<string>()
@@ -43,7 +56,7 @@ export function descendantSiteCounts(
     if (cached !== undefined) return cached
     if (path.has(id)) return 0
     path.add(id)
-    let total = counts.get(id) ?? 0
+    let total = cleanCount(counts.get(id))
     for (const child of children.get(id) ?? []) total += sum(child)
     path.delete(id)
     totals.set(id, total)
@@ -67,13 +80,13 @@ export function descendantSiteCounts(
  * 首页运行时 TypeError 整页 500。求和一律走这里：只认 Map 契约形状，
  * null/undefined/任何非契约形状一律返回 0——调用方据此退回原文案
  * （homeMetaDescription 的 <=0 降级），绝不崩页、绝不编数。
- * Map 里的非有限值（脏数据）跳过，不污染总和。
+ * Map 里的脏值（非有限/负数/小数）按 0 计，不污染总和。
  */
 export function sumCategoryCounts(counts: Map<string, number> | null | undefined): number {
   if (!(counts instanceof Map)) return 0
   let total = 0
   for (const value of counts.values()) {
-    if (typeof value === 'number' && Number.isFinite(value)) total += value
+    total += cleanCount(value)
   }
   return total
 }

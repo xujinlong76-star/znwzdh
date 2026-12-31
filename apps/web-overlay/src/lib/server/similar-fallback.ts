@@ -172,10 +172,16 @@ function isSameBrand(target: HubSite, candidate: HubSite): boolean {
 // D-09：与 packages/core 的 sitePopularityScore 双份并存（web 不依赖 @navhub/core），
 // 系数一致性由 test/d09-format-heat-consistency.test.ts 钉住；改系数须两处同改。
 export function popularityScore(site: EnrichedHubSite): number {
-  const visits = Math.max(0, Number(site.visitCount ?? 0))
-  const trend = Math.max(0, Number(site.trendScore ?? 0))
-  const weight = Math.max(0, Number(site.weight ?? 0))
-  const stars = Math.max(0, Number(site.liveMetrics?.githubStars ?? 0))
+  // 脏值守卫：Math.max(0, NaN) === NaN 会污染排名比较器，Infinity 会永久霸榜；
+  // 非有限指标一律按 0 计（与 core 双份同改，d09 测试钉住）。
+  const finite = (v: unknown): number => {
+    const n = Number(v ?? 0)
+    return Number.isFinite(n) ? Math.max(0, n) : 0
+  }
+  const visits = finite(site.visitCount)
+  const trend = finite(site.trendScore)
+  const weight = finite(site.weight)
+  const stars = finite(site.liveMetrics?.githubStars)
   const featured = site.featured ? 30 : 0
   const sortBonus = (site.sort ?? 0) > 0 && (site.sort ?? 0) <= 50 ? (51 - (site.sort ?? 0)) * 0.4 : 0
   return Math.log1p(visits) * 18 + trend * 12 + Math.log1p(weight) * 8 + Math.log1p(stars) * 3.5 + featured + sortBonus

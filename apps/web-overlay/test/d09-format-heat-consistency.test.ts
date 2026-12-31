@@ -41,4 +41,21 @@ describe('D-09 热度分双份一致性', () => {
       expect(popularityScore(s as never)).toBe(sitePopularityScore(s as never))
     }
   })
+
+  it('脏指标（NaN/Infinity/非数字）按 0 计，分数恒有限且双份一致', () => {
+    const dirty = [
+      { visitCount: Number.NaN, trendScore: 0, weight: 0, liveMetrics: { githubStars: 0 }, featured: false, sort: 9999 },
+      { visitCount: 0, trendScore: Number.POSITIVE_INFINITY, weight: 0, liveMetrics: { githubStars: 0 }, featured: false, sort: 9999 },
+      { visitCount: 0, trendScore: 0, weight: 'abc', liveMetrics: { githubStars: 'xyz' }, featured: false, sort: 9999 },
+      { visitCount: Number.NEGATIVE_INFINITY, trendScore: Number.NaN, weight: Number.NaN, liveMetrics: { githubStars: Number.POSITIVE_INFINITY }, featured: true, sort: 3 },
+    ]
+    for (const s of dirty) {
+      const a = popularityScore(s as never)
+      const b = sitePopularityScore(s as never)
+      expect(Number.isFinite(a)).toBe(true)
+      expect(a).toBe(b)
+    }
+    // 全脏 + 精选 + sort=3 只剩 featured 30 + sortBonus (51-3)*0.4
+    expect(popularityScore(dirty[3] as never)).toBeCloseTo(30 + 48 * 0.4)
+  })
 })

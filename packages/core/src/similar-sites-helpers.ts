@@ -527,10 +527,16 @@ export function isSameBrandSite(target: Site, candidate: Site): boolean {
 
 /** 热度排序分（仅使用真实馆藏指标：点击数 + 趋势分 + 权重 + 精选 + GitHub Star） */
 export function sitePopularityScore(site: Site): number {
-  const visits = Math.max(0, Number(site.visitCount ?? 0));
-  const trend = Math.max(0, Number(site.trendScore ?? 0));
-  const weight = Math.max(0, Number(site.weight ?? 0));
-  const stars = Math.max(0, Number(site.liveMetrics?.githubStars ?? 0));
+  // 脏值守卫：Math.max(0, NaN) === NaN 会污染排名比较器，Infinity 会永久霸榜；
+  // 非有限指标一律按 0 计（与 ranking.ts 的 finite 不变量一致，web 双份同改）。
+  const finite = (v: unknown): number => {
+    const n = Number(v ?? 0);
+    return Number.isFinite(n) ? Math.max(0, n) : 0;
+  };
+  const visits = finite(site.visitCount);
+  const trend = finite(site.trendScore);
+  const weight = finite(site.weight);
+  const stars = finite(site.liveMetrics?.githubStars);
   const featuredBonus = site.featured ? 30 : 0;
   const sortBonus = site.sort > 0 && site.sort <= 50 ? (51 - site.sort) * 0.4 : 0;
   return (

@@ -163,10 +163,10 @@ describe('N5：pick 栏共享，平替区就地可见出口', () => {
 describe('N7：对比入口按钮只在相关区实际存在时出现', () => {
   it('hasRelatedSection 与相关区渲染条件同源', () => {
     const code = stripComments(detail)
-    expect(code).toContain(
-      'const hasRelatedSection = relatedCandidates.length > 0 || Boolean(category && canLinkCategory)',
-    )
-    expect(code).toContain('(relatedCandidates.length > 0 || (category && canLinkCategory)) && (')
+    // 分类入口可单独展示，但不能据此承诺有可勾选卡片或提供无目标的跳转。
+    expect(code).toMatch(/const\s+hasRelatedSection\s*=\s*relatedCandidates\.length\s*>\s*0\s*;?\s*$/m)
+    expect(code).toMatch(/\{hasRelatedSection\s*&&\s*\(\s*<section\s+aria-labelledby="related-sites-heading"/)
+    expect(code).toMatch(/<\/section>\s*\)\}\s*\{relatedCategory\s*&&\s*\(\s*<Link\s+href=\{`\/category\/\$\{encodeURIComponent\(relatedCategory\.slug\)/)
   })
 
   it('按钮由 hasRelatedSection 门控，不再只看 categoryCount > 1', () => {

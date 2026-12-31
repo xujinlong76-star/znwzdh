@@ -427,7 +427,7 @@ export function buildDecisionFaq(
       }
     } catch { /* 非法 URL 该问不生成 */ }
   }
-  // 入参已按直达 URL 去重；不同入口可以同名。总数不截断，只给示例去重、限长（修复 Google 89 条被截断误报 50）。
+  // 入参已按直达 URL 去重；不同入口可以同名。总数不截断，只给示例去重、限长。
   const subLinks = (input.subLinkTitles ?? []).map(cleanFaqText).filter((v): v is string => v !== null)
   if (subLinks.length > 0) {
     const shown = [...new Set(subLinks)].slice(0, 8)

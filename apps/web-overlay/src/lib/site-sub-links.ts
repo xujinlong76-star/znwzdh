@@ -378,7 +378,7 @@ export function collectSubLinkUrlKeys(
 /**
  * 过滤同屏重复入口（分类卡/相关站/生态搭配/KNN 推荐共用）：
  * 按 item.url 或 item.targetUrl 的归一键与 excludeKeys 比对，同步去重清单内部重复项，
- * 并返回准确移除数量 removed（供 UI 如实标注「已去重 N 项」）。
+ * 无有效直达 URL 的候选不展示，也不冒充重复项计入 removed。
  */
 export function dedupeSitesAgainstUrls<T extends { url?: string | null; targetUrl?: string | null }>(
   items: readonly T[],
@@ -389,11 +389,12 @@ export function dedupeSitesAgainstUrls<T extends { url?: string | null; targetUr
   let removed = 0
   for (const item of items) {
     const key = subLinkUrlKey(item.url ?? item.targetUrl)
-    if (key && (excludeKeys.has(key) || seen.has(key))) {
+    if (!key) continue
+    if (excludeKeys.has(key) || seen.has(key)) {
       removed += 1
       continue
     }
-    if (key) seen.add(key)
+    seen.add(key)
     kept.push(item)
   }
   return { items: kept, removed }

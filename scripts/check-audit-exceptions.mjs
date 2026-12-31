@@ -27,6 +27,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CFG = resolve(ROOT, "scripts/audit-exceptions.json");
 const argv = process.argv.slice(2);
 const P = "[audit-exceptions] ";
+// 参数 fail-closed：未知参数/--help 不得照常校验或生成 --ignore（拼写错误静默生效等于假绿）
+const unknown = argv.filter((a) => a !== "--emit-ignore" && a !== "--json" && !a.startsWith("--today="));
+if (unknown.length) {
+  console.error(P + "未知参数：" + unknown.join(" ") + "（用法：[--emit-ignore|--json] [--today=YYYY-MM-DD]）");
+  process.exit(2);
+}
 // --today=YYYY-MM-DD 供测试注入日期（做「过期必然判红」的消融，不必改清单文件）
 const todayArg = argv.find((a) => a.startsWith("--today="));
 const today = todayArg ? new Date(todayArg.slice(8) + "T00:00:00") : new Date();
@@ -60,11 +66,12 @@ for (const e of cfg.exceptions) {
 }
 if (new Set(ids).size !== ids.length) problems.push("存在重复 GHSA id");
 
-if (argv.includes("--emit-ignore")) {
+if (argv.includes("--json")) console.log(JSON.stringify({ count: ids.length, ids, problems, notices }, null, 2));
+// --emit-ignore 必须先过 problems 判红：过期/非法/重复例外不得生成 --ignore 放行（stdout 只出参数，错误走 stderr）
+if (!problems.length && argv.includes("--emit-ignore")) {
   console.log(ids.map((g) => "--ignore " + g).join(" "));
   process.exit(0);
 }
-if (argv.includes("--json")) console.log(JSON.stringify({ count: ids.length, ids, problems, notices }, null, 2));
 for (const n of notices) console.log(P + "提醒：" + n);
 if (problems.length) {
   for (const p of problems) console.error(P + "❌ " + p);

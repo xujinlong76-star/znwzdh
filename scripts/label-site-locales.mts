@@ -24,21 +24,20 @@ import {
   validateSiteLocaleRecord,
   type SiteLocaleRecord,
 } from "../packages/core/src/site-locale.ts";
+// @ts-expect-error 纯 .mjs 库无类型声明，与 scripts/lib 其他守卫同口径
+import { parseLabelSiteLocalesArgs } from "./lib/label-site-locales-args.mjs";
 
-function arg(name: string, fallback: string): string {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+let parsed;
+try {
+  parsed = parseLabelSiteLocalesArgs(
+    process.argv.slice(2),
+    new Date().toISOString().slice(0, 10),
+  );
+} catch (err) {
+  console.error(`参数错误：${err instanceof Error ? err.message : String(err)}`);
+  process.exit(2);
 }
-
-const inputPath = arg(
-  "input",
-  "apps/web-overlay/src/navsphere/content/navigation.json",
-);
-const existingPath = arg("existing", "");
-const outDir = arg("out-dir", "");
-const batchId = arg("batch", "pilot-1294");
-const limit = Number(arg("limit", "1294"));
-const checkedAt = arg("checked-at", new Date().toISOString().slice(0, 10));
+const { inputPath, existingPath, outDir, batchId, limit, checkedAt } = parsed;
 
 interface NavItem {
   id: string;
@@ -71,6 +70,11 @@ const pilot = items
   .filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)))
   .slice(0, limit);
 
+if (pilot.length === 0) {
+  console.error("输入中没有可标注站点（id+href），拒绝空跑报成功");
+  process.exit(1);
+}
+
 const labeled = pilot.map((i) =>
   labelSiteLocale(
     { siteId: i.id, href: i.href, languages: i.languages },
@@ -85,9 +89,14 @@ if (invalid.length > 0) {
   process.exit(1);
 }
 
-const existing: SiteLocaleRecord[] = existingPath
-  ? (JSON.parse(readFileSync(existingPath, "utf8")) as SiteLocaleRecord[])
+const existingRaw: unknown = existingPath
+  ? JSON.parse(readFileSync(existingPath, "utf8"))
   : [];
+if (!Array.isArray(existingRaw)) {
+  console.error("--existing 文件必须是 JSON 数组");
+  process.exit(2);
+}
+const existing = existingRaw as SiteLocaleRecord[];
 const { records, conflicts } = mergeLocaleLabels(existing, labeled);
 const sample = selectReviewSample(records, 0.2);
 

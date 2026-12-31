@@ -31,6 +31,7 @@ describe('公开别名重定向', () => {
   it.each([
     ['/plugins', '/marketplace'],
     ['/login', '/auth/signin'],
+    ['/auth/login', '/auth/signin'],
     // 真实段名就叫 signin，去掉 /auth 前缀是最自然拼法（2026-12-27 公网实测 404）
     ['/signin', '/auth/signin'],
     ['/sign-in', '/auth/signin'],
@@ -66,6 +67,7 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/plugins', '/marketplace'],
     ['/plugins/some-slug', '/marketplace/some-slug'],
     ['/login', '/auth/signin'],
+    ['/auth/login', '/auth/signin'],
     ['/signin', '/auth/signin'],
     ['/sign-in', '/auth/signin'],
     ['/diy', '/custom'],
@@ -133,6 +135,7 @@ describe('投稿页文案真实性', () => {
 describe('公开别名真实 proxy 响应', () => {
   it.each([
     ['/plugins?category=ai', 'https://example.test/marketplace?category=ai'],
+    ['/auth/login?callbackUrl=/me', 'https://example.test/auth/signin?callbackUrl=/me'],
     ['/signin?callbackUrl=/me', 'https://example.test/auth/signin?callbackUrl=/me'],
     ['/sign-in?callbackUrl=/me', 'https://example.test/auth/signin?callbackUrl=/me'],
     ['/category/reg-ai-tools/p/2?sort=popular', 'https://example.test/category/ai-tools/p/2?sort=popular'],

@@ -24,6 +24,7 @@ import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { formatArchiveDay, visibleSiteUpdatedMs } from '@/lib/seo/site-dates'
+import { dedupeSiteDetailSections } from '@/lib/site-detail-dedupe'
 import {
   ExternalLink,
   Copy,
@@ -481,10 +482,9 @@ export function SiteDetailView({
   const compareEffectiveCount = selfInCompareSelection
     ? compareSelection.length
     : compareSelection.length + 1
-  /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站 */
-  // 客户端标签相似只补位到服务端同口径上限（6），不整表追加：
-  // 否则同分类排满后还会跟上一串宽标签命中的异类站（2026-12-12 手机端复测）
-  const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags).slice(0, 6)
+  /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站与平替已展示站（全重叠时保底防空内链） */
+  // 客户端标签相似只补位到上限（6），不整表追加（2026-12-12 手机端复测）
+  const { relatedCandidates, dedupedSimilar } = dedupeSiteDetailSections({ siteId: id, altTargetIds: alternatives.map((r) => r.targetSiteId), altFallbackIds: alternativesFallback.map((s) => s.id), rawRelated: mergeCompareCandidates(id, initialRelated, similarByTags), similar })
 
   // 勾选 / 取消对比候选：超上限时提示原因
   /** 候选 id → 选择态条目（相关区/平替区/死链兜底平替区三路同源） */
@@ -1634,18 +1634,18 @@ export function SiteDetailView({
           </Link>
         </section>
 
-        {/* 向量图谱相似推荐 (KNN) */}
-        {similar.length > 0 && (
+        {/* 向量图谱相似推荐 (KNN，已排除平替与同分类板块展示过的站点) */}
+        {dedupedSimilar.length > 0 && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
                 <Sparkles className="w-4 h-4 text-primary" />
                 <span>向量图谱相似站点推荐 (KNN)</span>
               </h2>
-              <span className="text-xs text-muted-foreground font-mono">{similar.length} 个推荐项</span>
+              <span className="text-xs text-muted-foreground font-mono">{dedupedSimilar.length} 个推荐项</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-              {similar.map((s) => (
+              {dedupedSimilar.map((s) => (
                 <div
                   key={s.id}
                   className="group relative rounded-xl border border-border/70 glass-surface subtle-mesh p-3.5 transition-all hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 flex flex-col justify-between"

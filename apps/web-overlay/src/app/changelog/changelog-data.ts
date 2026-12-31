@@ -30,6 +30,16 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      {
+        title: '全站重复功能与入口去重（登录别名、窄屏双「我的」、收藏导入、用户中心、插件市场、分类标签、详情推荐、简报折叠；避让 PR #1828）',
+        status: '进行中',
+        evidence: '分支 feat/dedupe-features-1229（未合并未部署，依赖 PR #1828 先合并） · dedupe-features-guard.test.ts 13/13 · public-alias-redirects.test.ts 69/69 · deliverables/evidence/dedupe-features-1229/',
+      },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

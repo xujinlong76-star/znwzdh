@@ -1066,8 +1066,8 @@ export default function PluginDetailView({
         />
         </div>
 
-        {/* 相似插件（语义近邻；语义未就绪时不渲染） */}
-        <PluginSimilar slug={plugin.slug} />
+        {/* 相似插件（语义近邻；语义未就绪时不渲染；组合包排除已包含成员避免自重复） */}
+        <PluginSimilar slug={plugin.slug} excludeSlugs={plugin.kind === 'bundle' ? plugin.bundleItems?.map((item) => item.slug) : undefined} />
 
         <DetailModals
           plugin={plugin!}

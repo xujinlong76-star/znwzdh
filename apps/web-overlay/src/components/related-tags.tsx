@@ -19,10 +19,13 @@ import type { RelatedTag } from '@/lib/navhub-api/catalog';
 export function RelatedTags({
   tagSlug,
   related,
+  showViewAll = true,
 }: {
   /** 当前标签的规范 slug，用于「查看更多」回链 /search?tag= */
   tagSlug: string
   related: RelatedTag[] | null
+  /** 截断态已由 TagResultsBoard 提供唯一分页出口时传 false，避免重复锚点 */
+  showViewAll?: boolean
 }) {
   if (!related || related.length === 0) return null
   return (
@@ -50,13 +53,15 @@ export function RelatedTags({
           </li>
         ))}
       </ul>
-      <Link
-        href={'/search?tag=' + encodeURIComponent(tagSlug)}
-        className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2"
-      >
-        查看「{tagSlug}」下的全部站点
-        <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
-      </Link>
+      {showViewAll ? (
+        <Link
+          href={'/search?tag=' + encodeURIComponent(tagSlug)}
+          className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2"
+        >
+          查看「{tagSlug}」下的全部站点
+          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+        </Link>
+      ) : null}
     </section>
   )
 }

@@ -560,7 +560,10 @@ export async function CategoryBoard({
           {/* 分类页此前没有任何搜索入口，却在「翻不到更后面」的提示里让用户
               「用页内搜索」——指着一个不存在的控件。这里挂全站搜索面板：
               分类翻页有深度上限，搜索是唯一能真正找到长尾站点的路径。 */}
-          <SearchPalette placeholder="没找到想要的？搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-medium text-muted-foreground">全站检索（不限于当前分类）</p>
+            <SearchPalette placeholder="没找到想要的？搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
+          </div>
 
           {origin && indexable ? (
             // 根页的结构化数据列**子分类页**（它是目录，不是终点）；
@@ -814,7 +817,7 @@ export async function CategoryBoard({
             </nav>
           ) : null}
 
-          {related.length > 0 ? (
+          {!isRootPage && related.length > 0 ? (
             <section className="pt-2 space-y-2">
               <h2 className="text-sm font-semibold text-foreground">
                 {isRootPage ? '子分类' : '同类分类'}

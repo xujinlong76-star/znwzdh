@@ -127,7 +127,13 @@ describe("相似插件：失败 ≠ 空", () => {
 
   it("区分服务端 degraded 与真空态", () => {
     expect(src).toContain("res.degraded")
-    expect(src).toContain("if (state.items.length === 0) return null")
+    const degradedIdx = src.indexOf("if (state.phase === 'degraded')")
+    expect(degradedIdx, '必须保留 degraded 分支锚点').toBeGreaterThan(-1)
+    const sectionIdx = src.indexOf('<SectionState', degradedIdx)
+    expect(sectionIdx, 'degraded 分支必须渲染 SectionState').toBeGreaterThan(degradedIdx)
+    expect(src.slice(degradedIdx, sectionIdx), 'degraded 分支不得静默 return null').not.toContain('return null')
+    const afterDegraded = src.slice(sectionIdx)
+    expect(afterDegraded).toMatch(/if\s*\((?:state\.phase\s*===\s*'ready'\s*&&\s*)?(?:state\.items|visibleItems)\.length\s*===\s*0\)\s*return null/)
   })
 
   it("降级态渲染 role=alert 的区块错误与重试按钮", () => {

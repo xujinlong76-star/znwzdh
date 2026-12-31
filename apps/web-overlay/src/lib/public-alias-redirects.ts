@@ -25,6 +25,8 @@ import { resolveCategoryAliasRef } from './seo/category-match'
 const EXACT_ALIASES: Record<string, string> = {
   '/plugins': '/marketplace',
   '/login': '/auth/signin',
+  // 与 /auth/register 同型直觉拼法（2026-12-29 审计补齐：此前直达 /auth/login 回 200/404，未 308 到 /auth/signin）
+  '/auth/login': '/auth/signin',
   // 真实段名就叫 signin，去掉 /auth 前缀是最自然拼法（2026-12-27 公网实测 /signin、/sign-in 均 404）
   '/signin': '/auth/signin',
   '/sign-in': '/auth/signin',

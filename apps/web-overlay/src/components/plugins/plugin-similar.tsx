@@ -28,11 +28,19 @@ type SimilarState = SimilarResult | { phase: 'loading' }
  * @param slug 插件 slug
  * @returns 相似插件列表；服务降级时显示可重试提示
  */
-export function PluginSimilar({ slug }: { slug: string }) {
+export function PluginSimilar({
+  slug,
+  excludeSlugs,
+}: {
+  slug: string
+  /** 已在当前页展示的关联插件 slug（如组合包成员），避免重复推荐 */
+  excludeSlugs?: readonly string[]
+}) {
   const [attempt, setAttempt] = useState(0)
   // key 让「已取回的结果」自带请求标识：重试时 key 变化即回到 loading，无需在 effect 里同步 setState
   const key = `${slug}#${attempt}`
   const [result, setResult] = useState<{ key: string; value: SimilarResult } | null>(null)
+  const excludeKey = (excludeSlugs ?? []).join('\0')
 
   useEffect(() => {
     let alive = true
@@ -85,7 +93,13 @@ export function PluginSimilar({ slug }: { slug: string }) {
     )
   }
 
-  if (state.items.length === 0) return null
+  const excluded = new Set(excludeKey ? excludeKey.split('\0') : [])
+  const visibleItems =
+    state.phase === 'ready'
+      ? state.items.filter((p) => p.slug !== slug && !excluded.has(p.slug))
+      : []
+
+  if (state.phase === 'ready' && visibleItems.length === 0) return null
 
   return (
     <section aria-labelledby="similar-plugins-heading" className="mt-10">
@@ -97,7 +111,7 @@ export function PluginSimilar({ slug }: { slug: string }) {
         <span className="text-xs text-muted-foreground">按语义相似度推荐</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {state.items.map((p) => (
+        {visibleItems.map((p) => (
           <Link
             key={p.slug}
             href={`/marketplace/${encodeURIComponent(p.slug)}`}

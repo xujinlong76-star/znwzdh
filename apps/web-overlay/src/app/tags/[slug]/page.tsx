@@ -221,7 +221,11 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
           initialTruncated={Boolean(res?.hasMore)}
           tagDescription={tagRes?.tag?.description ?? null}
         />
-        <RelatedTags tagSlug={canonicalSlug} related={related} />
+        <RelatedTags
+          tagSlug={canonicalSlug}
+          related={related}
+          showViewAll={!(res !== null && Boolean(res?.hasMore))}
+        />
       </div>
       <Footer />
     </Container>

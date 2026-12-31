@@ -1252,7 +1252,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
       // 的同一条件（isComposing || keyCode === 229）。
       if (e.nativeEvent.isComposing || e.keyCode === 229) return
       // Tab 切模式（search-command-panel-1130）：输入框聚焦且面板打开时，
-      // search → ai → similar 循环；Shift+Tab 反向；`>` 命令态下 Tab 是
+      // 按页签展示顺序循环；Shift+Tab 反向；`>` 命令态下 Tab 是
       // 补全首条命令（不切模式），Shift+Tab 清空补全回 `>`。
       // 组词中不触发（顶部守卫已放行给输入法）；面板没打开时不拦截，
       // Tab 正常移动焦点。
@@ -1272,7 +1272,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
           return
         }
         setPreviewOpen(false)
-        const order: SearchDiscoveryTab[] = ['search', 'ai', 'similar']
+        const order: SearchDiscoveryTab[] = ['search', 'task', 'ai', 'similar']
         const idx = order.indexOf(activeDiscoveryTab)
         const next = order[(idx + (e.shiftKey ? order.length - 1 : 1)) % order.length]!
         selectDiscoveryTab(next)

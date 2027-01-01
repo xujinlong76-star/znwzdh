@@ -47,6 +47,48 @@
 - #811 红 5 项、#794 红 2 项门禁步同为 file-index 漂移（旧分支），正解是 rebase 到新 main 后重生成，与维护/战略轮次协调，不在旧基点上打补丁。ready dirty 簇更新：#826 #798 #796 #792 #791 #790 #789 #788 #786 #775 #771 #767 #764（13 个）。
 - 深挖轮换：已挖 scripts/ai/core/api/store（第1轮）、apps/web-overlay（第2轮）；下一轮 docker/workflows（high，只读报告+开 PR 等用户）。
 
+### 第 3 轮 2026-12-17 18:17 CST（全球研发体系首周期，主题 K 安全/工程质量）
+- 实测：main `99f86ad4`；开放 PR 33（后 +#838）；issue 3（#752/#720/#202）；dependabot 0；CodeQL 开放 9；3 台 Linux runner 全 offline（Windows online），CI 队列冻结；线上首页/health/hub 200（4.9s/1.3s/2.3s），build 仍 `b3c421dc` 旧部署，www 200 无 301（用户项不变）。第一阶段认知工程 docs 分支 `c6de7fdf` 已推送（协调线），验收 73 分 C 不通过待补齐（用户 18:22 新规：所有 PR 禁自动合并等验收）。
+- 深挖（Agent 6 docker/workflows + Agent 1 镜像漂移，并行只读）：①高 diy-layout-e2e PR 触发注入真实 AUTH_SECRET；②中高 standard compose api 全网卡；③中 .dockerignore 嵌套 .env 不排除；④中低 3 workflow checkout 未 persist-credentials=false；⑤overlay↔web 5 文件真实漂移属实，CI 先 vendor 后比对查不出已提交 blob（修复分两批入任务池，apps/web 镜像同步与 workflows 前置校验均等人工）。
+- 本轮交付：#830 索引冲突解掉（merge commit `d202b52d`，双亲、head 守卫；生成顺序 metrics→docs-index→file-index，--check 绿）；新 PR #838 `b53dedbc` 修①②③④（high，不合并等人工；AUTH_SECRET 若与生产同值须用户轮换）。#831/#832 同法解冲突进行中。
+- 轮换：已挖 scripts/ai/core/api/store/web-overlay/docker/workflows；下一轮主题 A/B（架构逐文件补齐或竞品深研，配合第一阶段补齐重研）。
+- 更正/收尾：第3轮 #831 解冲突 merge `d1ec9441` 已推送；#832 同法本地解冲突完成但推送 SSL EOF 失败、worktree 已清理，未重试——18:33 GOV-RESEARCH-002 生效（只读审计、未经批准不实施修复、禁止合并），后续周期按新规只研究/提方案，开发须用户另行批准。#838/#830/#831 均保持未合并等验收。
+
+### 第 4 轮 2026-12-17 19:17 CST（只读锁解除后首轮，主题 D SEO + 深挖 extension/e2e/根级配置）
+- 实测：开轮 main `31f402a4`（#764 19:16 合入），轮内并发线合入 #835，main 前进至 `053428b79620b072b5887bb7cb6f0dc4e3c67136`；打开 PR 39（ready 32/draft 7，含本轮新开 #843）；issue 3（#752/#720/#202）；dependabot 0；CodeQL 开放 9；3 台 Linux runner offline、Windows online，main CI queued。线上首页/health/hub 200（2.5s/0.8s/1.3s），build 仍 `b3c421dc` 旧部署，www 200 无 301（用户项不变）。本地克隆执行被安全检查拦截，本轮未运行仓库代码/测试套件，修复走 GitHub API 编辑+CI 验证，如实标注。
+- PR 队列核查（Agent6，#828–#842 逐个实测）：可直接合入 0；冲突 10（#828/#830/#831/#832/#834/#836/#837/#838/#839/#840，#764+#835 连合后果）；真红 2（#829 覆盖层规范性检查、#842 门禁接线+CI整体，另 12 skipped 含真门禁不计通过）；堆叠 2（#833/#841，链 #828→#833→#841）。#832 解冲突推送确未落地（dirty、仅 1 check）。合入顺序建议：先 #828 解冲突→#833→#841 retarget 串行，再 #831/#830/#834/#839 逐个解冲突重跑，#832 重做推送等全量 CI，#836/#840/#837/#838 次之，#829/#842 先修真红。并发协调线正在处理 #828（本地 work-828 脏/冲突），本轮不抢合、不重复解冲突。
+- 深挖 extension/e2e/根级配置（Agent1）：无 high 路径问题。权限面干净（storage+activeTab、host 仅 58q8.com）。本轮自修 4 项开 PR #843 `01caa614`：R1 .gitignore env 变体不忽略（密钥泄漏面）→`.env.*`+`!.env.example`；E1 newtab href 无协议白名单→仅 http/https；E2 搜索竞态→seq 比对；T3 display-mode 写锁释放不在 finally→对齐 settings/degrade。索引行数实测更新，node --check 通过，CI 排队中。
+- 入队：E3 验真靠关键词前5误报未收录（中，需主站按 host 精确查询端点，跨区）；E4 api() 无超时/搜索带令牌；E5 anonId 非原子；E6 收藏连点；E7 扩展零测试（tsconfig exclude 复数 extensions 笔误）；T1 copilot 全局 AI 配置 4 project 并行踩踏+reset 不断言（中高 flake）；T2 文件锁无所有权令牌+读锁下写导航；T4 fixme 超 QUARANTINE 14 天且台账 0 登记；T5 signInAsAdmin 假绿；T6 admin-token 不吊销/撞名/trace 明文；T7 retries 覆盖+waitForTimeout 164 处；R2 playwright 密钥 `??=` 空白串不一致；R3 PLAYWRIGHT_TEST_BASE_URL 无 localhost 护栏+diy 写死 :3000；R4 NAVHUB_E2E_DB_PATH 无护栏 rmSync；R5 .npmrc 镜像/注释矛盾（决策项）；R6 esbuild 无上界/@types/node 26 错位；R7 playwright.vm.config 注释与入库矛盾；R8 devcontainer 已知缺口。
+- SEO（Agent3 主题 D）：canonical 无分裂（apex/www 双 200 但 canonical/og/sitemap/robots 全统一 www）；已修待部署 3 项（robots 去 /search Disallow、首页 description 人话化、sitemap 缓存头）；详情 /site/<uuid> 无 slug 建议单独立项不本轮改；tags 473 无 lastmod 不修（宁缺勿假）；用户项 nginx apex→www 301+重部署后复测。流量无数据源不编造。
+- 轮换：已挖 scripts/ai/core/api/store/web-overlay/docker/workflows/extension/e2e/根级配置；下一轮主题 A 代码认知或 B 竞品，深挖区 packages/mcp+apps 其余。未运行专项：Agent2 竞品、Agent4 AI技术、Agent5 产品方案本轮未运行。
+
+### 第 5 轮 2026-12-17 19:47 CST（SEO 第一优先首轮，补记于 21:47 周期）
+- 实测：main `efbe93c27fafa18742fdfc9793c41099c393589e`；open PR 31 / issue 4（新增 #844 SEO 中枢）；dependabot 0；CodeQL 9；Linux runner 3 offline，main check-runs 4 queued。线上首页 200/812732B/5.03s，www 200 无 301，health/hub/sitemap/robots 200，build 仍 `b3c421dc`。
+- 切片：站长验证五变量 compose web 未透传确证硬阻塞，INDEXNOW_KEY 别名亦未透传；#844 认领 comment 7804930597、回链 7804961407。本地克隆检出被系统执行检查暂停，未开 PR、未绕道直推，如实标注。
+
+### 第 6 轮 2026-12-17 20:17 CST（补记于 21:47 周期）
+- 实测：main `efbe93c2` 未变；open PR 31→32；dependabot 0；CodeQL 9；Linux runner 3 offline。线上首页 200/812732B/TTFB 2.18s，www 无 301，health build `b3c421dc`，流量无数据源。
+- 交付 PR #847 head `2a551d3b4c635f52e9703a53b99bb08820bfd173`：站长验证五变量+INDEXNOW_KEY compose 透传，parity 8/8、env-surface 64 变量 0 未登记、双 compose YAML 通过；CI 6 queued+1 skipped 不算通过，未合并等用户验收。#844 认领 7805681241、回链 7805734451。
+
+### 第 7 轮 2026-12-17 20:47 CST（补记于 21:47 周期）
+- 实测：main `efbe93c2` 未变；open PR 34（#845–#849 在途，A/B/C 线已认领不重复）；dependabot 0；CodeQL 9；Linux runner 3 offline；线上 `b3c421dc`、www 无 301、首页 812732B/TTFB 1.66s。
+- 交付 PR #857 head `560e08a26744ddd630282c659f23f6f624f4c287`：canonical 规范域名仲裁拍板 www 为准，推翻 #846 裸域口径；#844 认领 comment 7807209430。国内直连承接页核查移交 B 线（后落地 #854）。
+
+### 第 8 轮 2026-12-17 21:17 CST（据 #844 评论回链补记，21:47 周期）
+- 交付 PR #860 `fix/seo-llms-search-20261217`：llms.txt 部署回归保留+内容重写（推翻 #846「有意下线」），/search 确认 noindex,follow + robots 放行。未合并等用户验收，CI 未过（旧基线 TS 问题，据 #844 评论 7807928726）。
+
+### 第 9 轮 2026-12-17 21:47 CST
+- 实测：main 前进至 `9a295695d7c3c4995fa4d0caa3ac7281bd87c4ba`（#843 合入）；open PR 48 / issue 4；dependabot 0；CodeQL 9；4 台 runner 全 offline（Windows 亦 offline），main CI pending、CodeQL in_progress，不算通过。线上仍 `b3c421dcf2dcf4b647338e6a4f7e55dfa0ac492f`：裸域/www 双 200 无 301（812961B/812732B，TTFB 1.87s/2.25s），health/hub/llms.txt/robots 200，robots 仍 Disallow /search、sitemap 为 www 口径。流量无数据源。
+- 矛盾登记：#861（全球扩容）与 #864（国内扩容）同把 tool-facts 27→30 顶到上限，不能双合，待仲裁；cycle-state.json 合并口径过期与现行禁自动合并规则冲突，勿按其执行。
+- 本轮切片（#844 认领 comment 7808054213）：about/privacy/terms/drama/weather 五页补 canonical（相对路径，origin 交 metadataBase）+ pageShareMetadata og:url，canonical-coverage 守卫扩至 18 条。PR 号与 head 见 #844 回链。
+- 未运行专项：Agent2 竞品、Agent4 AI技术、Agent5 产品方案本轮未运行（SEO 第一优先，状态/#844/台账三线已运行）。
+
+### 第 10 轮 2026-12-17 22:17 CST（SEO 第一优先，sitemap 质量）
+- 实测：main `9a295695d7c3c4995fa4d0caa3ac7281bd87c4ba` 未变；open PR 51→52（本轮 #868）；issue 4；dependabot 0；CodeQL 9；4 台 runner 全 offline，CI queued 不算通过。线上旧部署 `b3c421dcf2dcf4b647338e6a4f7e55dfa0ac492f`：apex/www 双 200 无 301、首页约 812.8KB、health/hub 200。流量无数据源标无。
+- 切片（#844 认领 7808892851、回链 7809056930）：视频 sitemap 诚实性（#863 候选①）——enrich 不再抹掉显式 `indexable=false`，sitemap/RSS/audit 与详情页 noindex 同口径；删 `qualityScore/20` 冒充 `video:rating`、硬编码 `family_friendly`/`isFamilyFriendly`；详情页 JSON-LD 无 origin 不输出、不回退假域名。PR #868 head `db1dafc3c1829300a112b4c99e107e7b7e1d3304`，6 文件，未合并等用户验收。
+- 验证：vendor 镜像 vitest 守卫 5/5 + video-multi-platform-seo 15/15 exit 0；indexation-policy/video-mega-suite 过；fullscan-l-residuals 1 条 main 预存失败（plugin-presentation.ts:257，未触碰）；check-syntax 0 错误；生成物三件套 --check 全 0；推送 tree 与本地一致。vendor 刷新的已跟踪 apps/web 文件已还原未卷入。
+- 未运行专项：Agent2 竞品、Agent4 AI技术、Agent5 产品方案本轮未运行（SEO 切片单线，状态/#844/台账已运行）。下一周期候选：六类详情页降级壳可索引（#863 候选②）或免费额度/商用词簇（先仲裁 #861/#864）。
+
 ### 2026-12-23 00:17 CST（fixall）
 - 实测：main 轮内前移（开轮 187151d7 → e93ebc59，merge-all 清仓中）；open PR 71（draft 10）；open issue 4（#844/#752/#720/#202）；CodeQL open 11（#831/#829 覆盖 7，#345/#349/#351/#352 已于 6aebe4611 修入 main、告警待 CodeQL 在新 main 跑完关闭——轮内 CodeQL/CI 因连续合并 pending 替换未完成，如实标未完成）；dependabot 告警 0。
 - 线上：www 首页 200/814296B/TTFB 1.60s（载荷仍超 600KB 预算，用户项部署后复测）；/api/health 200；apex 301→www 正常；robots/sitemap 200（旧部署 b3c421dc 口径）。
@@ -64,3 +106,5 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+> 2026-12-25 同步注：本地第3–10轮（2026-12-17）补入，与 main 12-23 三条并集，消除双份分叉。本台账已停更逐轮记录，逐轮报告见 `docs/strategy/fixall-*.md` 与 Issue #844 回链。

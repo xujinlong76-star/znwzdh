@@ -1330,6 +1330,20 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:app/api/submissions/route.ts :: Object.assign(headers, await identitySignatureHeaders(secret, signedIdentity))',
       'ov:lib/server/hub-session-check.ts :: Object.assign(headers, await identitySignatureHeaders(secret, identity))',
       'ov:lib/server/me-overview.ts :: Object.assign(headers, await identitySignatureHeaders(secret, who))',
+      // 2026-12-29 guard-adrift 补登记（清单漂移，非放宽扫描）：
+      // changelog counts 键为闭合联合 ChangelogGroup（feat/fix/perf/
+      // security/other）：g 来自 GROUP_ORDER 常量、c.g 经加载校验
+      // （未知分组抛错），__proto__ 不可达，与 counts[alert.kind] 同类。
+      'ov:lib/changelog.ts :: counts[g] =',
+      'ov:lib/changelog.ts :: counts[g] +=',
+      'ov:lib/changelog.ts :: counts[c.g] +=',
+      // feed-log：目标为新建 Error，源为固定键 { reason, ...extra }
+      // （extra 类型仅 status/detail），与 storage.ts statusCode 先例同类。
+      'ov:lib/seo/feed-log.ts :: Object.assign(new Error(message), { reason, ...extra })',
+      // site-sub-links：JSX 数组字面量 return [ <h3/>, ...links.map() ]
+      // 被词法扫描误判为 return[...] 下标赋值（内含 sequence++ 后缀），
+      // 实为 React 元素数组、无变量键写；指纹随该组件 JSX 变更需重登记。
+      "ov:components/site-sub-links.tsx :: return[<h3 key={`h-${group.group}`} id={groupSlug} aria-hidden={!expanded || undefined} style={{ order: expanded ? headerOrder : 9999 } as CSSProperties} className={cn( 'sl-gh', groupIndex > 0 && 'mt-1.5', (!expanded || (query.trim() && !group.links.some((l) => `${l.label} ${l.description ?? ''} ${l.usage ?? ''} ${l.group ?? ''} ${hostOf(l.urlTemplate)}` .toLowerCase() .includes(query.trim().toLowerCase()), ))) && VISUALLY_COLLAPSED, )} > {foldableGroups ? ( <button type=\"button\" aria-expanded={groupOpen} tabIndex={expanded ? undefined : -1} onClick={() => toggleGroup(group.group)} className=\"sl-gb\" > {`${group.group} ${group.links.length} 个 ${groupOpen ? '▾' : '▸'}`} </button> ) : ( `${group.group} ${group.links.length} 个` )} </h3>, ...group.links.map((link) => { const cardOrder = sequence++ const inTop = topIds.has(link.id) const q = query.trim().toLowerCase() const matches = !q || `${link.label} ${link.description ?? ''} ${link.usage ?? ''} ${lGroupFallback(link.group, group.group)} ${hostOf(link.urlTemplate)}` .toLowerCase() .includes(q) const visible = expanded ? (q ? matches : groupOpen) : inTop const mobileCollapsed = expanded && groupIndex === 1 && foldableGroups && !touchedGroups.has(group.group) const isActive = popup?.link.id === link.id const cardClass = cn( !visible && VISUALLY_COLLAPSED, mobileCollapsed && 'sl-mc', ) return ( <SiteOutboundLink key={link.id} href={safeHref(link.urlTemplate)} title={link.label} rel={externalRel} dataHost={hostOf(link.urlTemplate)} ariaDescribedBy={isActive && popup?.mode === 'popover' ? POPOVER_ID : undefined} style={(expanded || inTop ? { order: expanded ? cardOrder : rankOf.get(link.id) } : undefined) as CSSProperties} className={cardClass || undefined} onPointerEnter={(e) => handleCardPointerEnter(e, link, group.group)} onPointerLeave={handleCardPointerLeave} onPointerDown={handleCardPointerDown} onClick={(e) => handleCardClick(e, link, group.group)} onFocus={(e) => { if (lastPointerTypeRef.current === 'touch') return scheduleOpenPopover(e.currentTarget, link, group.group, true) }} onBlur={() => { if (popup?.mode === 'popover') scheduleClosePopover() }} > <img src={iconSrcFor(link)} alt=\"\" loading=\"lazy\" onError={() => handleIconError(link)} /> <b>{link.label}</b> <small>{link.description}</small> </SiteOutboundLink> ) }),] ++",
     ])
     // 数值算术键：操作数仅计数器/数字字面量，且 + 两侧不得同为变量
     // （a+b 字符串拼接可达 __proto__；a+1/a-1 等数值强制转换不可达）

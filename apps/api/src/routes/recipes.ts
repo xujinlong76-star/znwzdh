@@ -761,18 +761,21 @@ ${candidateContext}
       const body = z.object({
         recipeTitle: z.string().min(1).max(200),
         targetGoal: z.string().min(1).max(1000),
+        // layers 内部字段原样拼进 LLM prompt 且配额按固定 2048 token 预留：
+        // 不封顶时匿名可塞近 4MB（bodyLimit）文本放大系统 key 输入费用。
+        // 上限远高于前端正常配方（description 约定 ≤25 字），不误伤。
         layers: z.array(z.object({
-          layerName: z.string(),
-          category: z.string().optional(),
+          layerName: z.string().max(100),
+          category: z.string().max(100).optional(),
           recommended: z.object({
-            title: z.string(),
-            url: z.string().optional(),
-            description: z.string().optional(),
+            title: z.string().max(200),
+            url: z.string().max(2048).optional(),
+            description: z.string().max(1000).optional(),
           }),
           alternatives: z.array(z.object({
-            title: z.string(),
-            url: z.string().optional(),
-          })).optional(),
+            title: z.string().max(200),
+            url: z.string().max(2048).optional(),
+          })).max(10).optional(),
         })).min(1).max(8),
       }).safeParse(req.body ?? {});
 

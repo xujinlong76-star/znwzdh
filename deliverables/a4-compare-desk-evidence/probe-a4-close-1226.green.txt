@@ -1,0 +1,13 @@
+$ node deliverables/a4-compare-desk-evidence/probe-a4-close-1226.mjs  # 修复后（新 head 工作树）
+PASS loader 无 existsSync 检查后读取（CodeQL file-system-race）
+PASS loader 无 statSync 检查后读取（CodeQL file-system-race）
+PASS loader 单 fd 打开 openSync
+PASS loader fstatSync(fd) 取 mtime
+PASS loader readFileSync(fd) 读同一 fd
+PASS loader closeSync(fd) 释放 fd
+PASS compare-desk 不读嵌套 rel.site
+PASS loader 不调用 /api/sites?status=active
+PASS loader 建议走公开 /api/search
+PASS 视图无 aggregateRating
+probe-a4-close-1226: 10/10 passed
+EXIT=0

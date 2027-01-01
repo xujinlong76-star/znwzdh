@@ -1,0 +1,1134 @@
+{
+  "distDir": ".next-a4-close-wp",
+  "totalClientJsChunks": 682,
+  "manifestsPresent": {
+    "buildManifest": true,
+    "appBuildManifest": false,
+    "prerenderManifest": true,
+    "routesManifest": true
+  },
+  "routes": {
+    "compare/desk": {
+      "routeKey": "compare/desk",
+      "hasAppBuildEntry": false,
+      "hasClientRefManifest": true,
+      "initial": {
+        "count": 57,
+        "bytes": 1782116,
+        "gzBytes": 580964,
+        "files": [
+          {
+            "file": "static/chunks/10573-cc2de87a82872898.js",
+            "bytes": 8957,
+            "gzBytes": 3405,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/10647-da9806a884803faf.js",
+            "bytes": 41203,
+            "gzBytes": 12170,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/13615-9013d4b4d3cdb389.js",
+            "bytes": 3684,
+            "gzBytes": 1798,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/18445-96da01b8b8a0e976.js",
+            "bytes": 15375,
+            "gzBytes": 5369,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/18607-da71f8599b1200ae.js",
+            "bytes": 6792,
+            "gzBytes": 2644,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/19298-d8e6b47a81b79bd2.js",
+            "bytes": 386093,
+            "gzBytes": 113433,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/22519-eeaab791eae5683e.js",
+            "bytes": 5423,
+            "gzBytes": 2465,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/25101-399bc943baf5cb35.js",
+            "bytes": 8667,
+            "gzBytes": 2837,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/25789-206d7cdffb8a9cac.js",
+            "bytes": 7981,
+            "gzBytes": 2301,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/27862-4e2d36c40062c98e.js",
+            "bytes": 16855,
+            "gzBytes": 6176,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/28436-70debfd75c2cb144.js",
+            "bytes": 11025,
+            "gzBytes": 2848,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/29242-b7d7a5e521ce0c75.js",
+            "bytes": 20776,
+            "gzBytes": 7748,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/29316-7afd9b553fa888d0.js",
+            "bytes": 38653,
+            "gzBytes": 11537,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+            "bytes": 204659,
+            "gzBytes": 64308,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/31240-8cc00f91ac0ad9c1.js",
+            "bytes": 5471,
+            "gzBytes": 2499,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/3479-60da8a4336022275.js",
+            "bytes": 10561,
+            "gzBytes": 4151,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/35180-bfb3854ee2813e7d.js",
+            "bytes": 34957,
+            "gzBytes": 9553,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/36112-66c228a773bcfdc7.js",
+            "bytes": 7482,
+            "gzBytes": 2750,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/39655-4b75a6a249b142e8.js",
+            "bytes": 10349,
+            "gzBytes": 2839,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/39845-cbc0728a2e6c1944.js",
+            "bytes": 9048,
+            "gzBytes": 3013,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/40137-4dde3c81beb866ad.js",
+            "bytes": 39290,
+            "gzBytes": 13633,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/43512-cc24323517333bfe.js",
+            "bytes": 9059,
+            "gzBytes": 3407,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/47082-fbb8f3f3315bb6ca.js",
+            "bytes": 5683,
+            "gzBytes": 2783,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/47762-82048ac9688220fd.js",
+            "bytes": 9836,
+            "gzBytes": 4502,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/48732-93834947d23d0d51.js",
+            "bytes": 10962,
+            "gzBytes": 4586,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/49466-dd934b092a3afa93.js",
+            "bytes": 246326,
+            "gzBytes": 68619,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/50190-204760f605ff8ad3.js",
+            "bytes": 81459,
+            "gzBytes": 26193,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/61195-5faca0b79774d649.js",
+            "bytes": 29857,
+            "gzBytes": 9086,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/66698-fec99ff362d69317.js",
+            "bytes": 22424,
+            "gzBytes": 9844,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/67917-e016021e2d93a092.js",
+            "bytes": 12824,
+            "gzBytes": 4843,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/69566-5288818ee973111e.js",
+            "bytes": 17634,
+            "gzBytes": 6645,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/70273-aa2d154ec183ad3d.js",
+            "bytes": 7759,
+            "gzBytes": 3316,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/71853-e2858615e37687d6.js",
+            "bytes": 9249,
+            "gzBytes": 3756,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/74373-13918dd2631f472c.js",
+            "bytes": 11616,
+            "gzBytes": 3208,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/76496-2121a2ac6a178d66.js",
+            "bytes": 8516,
+            "gzBytes": 2978,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/8450-29d7672742897af2.js",
+            "bytes": 23131,
+            "gzBytes": 8346,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/8572-997264acbd69dccb.js",
+            "bytes": 6057,
+            "gzBytes": 2150,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/91656-db455222361910a0.js",
+            "bytes": 15338,
+            "gzBytes": 5929,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/93512-418064589489cabb.js",
+            "bytes": 53040,
+            "gzBytes": 18712,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/94671-3cb9a69b0147fdc5.js",
+            "bytes": 12660,
+            "gzBytes": 5496,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/95324-d245caeda80da169.js",
+            "bytes": 18090,
+            "gzBytes": 6677,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/95783-a5342ad23a396a81.js",
+            "bytes": 8302,
+            "gzBytes": 3463,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/97256-ad811d3b2291ba30.js",
+            "bytes": 15551,
+            "gzBytes": 5052,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/98983-0388041f85239ddd.js",
+            "bytes": 23277,
+            "gzBytes": 7045,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/99611-b831306ac90d723b.js",
+            "bytes": 27120,
+            "gzBytes": 10721,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/compare/desk/error-1abb52a3c6e5fe02.js",
+            "bytes": 398,
+            "gzBytes": 316,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/compare/desk/page-7a626e2a8f6be02f.js",
+            "bytes": 3793,
+            "gzBytes": 1637,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/compare/error-9aebfb37878c09f3.js",
+            "bytes": 394,
+            "gzBytes": 312,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/compare/page-b3ced9a0d9310d78.js",
+            "bytes": 11886,
+            "gzBytes": 4186,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/error-567d8805db7d9ddc.js",
+            "bytes": 13729,
+            "gzBytes": 5544,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/global-error-9d91b44bf0e594cc.js",
+            "bytes": 7276,
+            "gzBytes": 3339,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/layout-3fc30ce07277d7f3.js",
+            "bytes": 15391,
+            "gzBytes": 5243,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/not-found-401f612b3b738266.js",
+            "bytes": 23091,
+            "gzBytes": 8837,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/page-e7ffef219024c481.js",
+            "bytes": 312,
+            "gzBytes": 225,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/main-app-0ee2ff136c9c6a61.js",
+            "bytes": 532,
+            "gzBytes": 235,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/polyfills-42372ed130431b0a.js",
+            "bytes": 112594,
+            "gzBytes": 39627,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/webpack-58ded122233f3bc9.js",
+            "bytes": 13649,
+            "gzBytes": 6629,
+            "missing": false
+          }
+        ]
+      }
+    },
+    "compare": {
+      "routeKey": "compare",
+      "hasAppBuildEntry": false,
+      "hasClientRefManifest": true,
+      "initial": {
+        "count": 54,
+        "bytes": 1771133,
+        "gzBytes": 576367,
+        "files": [
+          {
+            "file": "static/chunks/10573-cc2de87a82872898.js",
+            "bytes": 8957,
+            "gzBytes": 3405,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/10647-da9806a884803faf.js",
+            "bytes": 41203,
+            "gzBytes": 12170,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/13615-9013d4b4d3cdb389.js",
+            "bytes": 3684,
+            "gzBytes": 1798,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/18445-96da01b8b8a0e976.js",
+            "bytes": 15375,
+            "gzBytes": 5369,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/19298-d8e6b47a81b79bd2.js",
+            "bytes": 386093,
+            "gzBytes": 113433,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/22519-eeaab791eae5683e.js",
+            "bytes": 5423,
+            "gzBytes": 2465,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/25101-399bc943baf5cb35.js",
+            "bytes": 8667,
+            "gzBytes": 2837,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/25789-206d7cdffb8a9cac.js",
+            "bytes": 7981,
+            "gzBytes": 2301,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/27862-4e2d36c40062c98e.js",
+            "bytes": 16855,
+            "gzBytes": 6176,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/28436-70debfd75c2cb144.js",
+            "bytes": 11025,
+            "gzBytes": 2848,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/29242-b7d7a5e521ce0c75.js",
+            "bytes": 20776,
+            "gzBytes": 7748,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/29316-7afd9b553fa888d0.js",
+            "bytes": 38653,
+            "gzBytes": 11537,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+            "bytes": 204659,
+            "gzBytes": 64308,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/31240-8cc00f91ac0ad9c1.js",
+            "bytes": 5471,
+            "gzBytes": 2499,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/3479-60da8a4336022275.js",
+            "bytes": 10561,
+            "gzBytes": 4151,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/35180-bfb3854ee2813e7d.js",
+            "bytes": 34957,
+            "gzBytes": 9553,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/36112-66c228a773bcfdc7.js",
+            "bytes": 7482,
+            "gzBytes": 2750,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/39655-4b75a6a249b142e8.js",
+            "bytes": 10349,
+            "gzBytes": 2839,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/39845-cbc0728a2e6c1944.js",
+            "bytes": 9048,
+            "gzBytes": 3013,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/40137-4dde3c81beb866ad.js",
+            "bytes": 39290,
+            "gzBytes": 13633,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/43512-cc24323517333bfe.js",
+            "bytes": 9059,
+            "gzBytes": 3407,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/47082-fbb8f3f3315bb6ca.js",
+            "bytes": 5683,
+            "gzBytes": 2783,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/47762-82048ac9688220fd.js",
+            "bytes": 9836,
+            "gzBytes": 4502,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/48732-93834947d23d0d51.js",
+            "bytes": 10962,
+            "gzBytes": 4586,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/49466-dd934b092a3afa93.js",
+            "bytes": 246326,
+            "gzBytes": 68619,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/50190-204760f605ff8ad3.js",
+            "bytes": 81459,
+            "gzBytes": 26193,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/61195-5faca0b79774d649.js",
+            "bytes": 29857,
+            "gzBytes": 9086,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/66698-fec99ff362d69317.js",
+            "bytes": 22424,
+            "gzBytes": 9844,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/67917-e016021e2d93a092.js",
+            "bytes": 12824,
+            "gzBytes": 4843,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/69566-5288818ee973111e.js",
+            "bytes": 17634,
+            "gzBytes": 6645,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/70273-aa2d154ec183ad3d.js",
+            "bytes": 7759,
+            "gzBytes": 3316,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/71853-e2858615e37687d6.js",
+            "bytes": 9249,
+            "gzBytes": 3756,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/74373-13918dd2631f472c.js",
+            "bytes": 11616,
+            "gzBytes": 3208,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/76496-2121a2ac6a178d66.js",
+            "bytes": 8516,
+            "gzBytes": 2978,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/8450-29d7672742897af2.js",
+            "bytes": 23131,
+            "gzBytes": 8346,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/8572-997264acbd69dccb.js",
+            "bytes": 6057,
+            "gzBytes": 2150,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/91656-db455222361910a0.js",
+            "bytes": 15338,
+            "gzBytes": 5929,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/93512-418064589489cabb.js",
+            "bytes": 53040,
+            "gzBytes": 18712,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/94671-3cb9a69b0147fdc5.js",
+            "bytes": 12660,
+            "gzBytes": 5496,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/95324-d245caeda80da169.js",
+            "bytes": 18090,
+            "gzBytes": 6677,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/95783-a5342ad23a396a81.js",
+            "bytes": 8302,
+            "gzBytes": 3463,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/97256-ad811d3b2291ba30.js",
+            "bytes": 15551,
+            "gzBytes": 5052,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/98983-0388041f85239ddd.js",
+            "bytes": 23277,
+            "gzBytes": 7045,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/99611-b831306ac90d723b.js",
+            "bytes": 27120,
+            "gzBytes": 10721,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/compare/error-9aebfb37878c09f3.js",
+            "bytes": 394,
+            "gzBytes": 312,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/compare/page-b3ced9a0d9310d78.js",
+            "bytes": 11886,
+            "gzBytes": 4186,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/error-567d8805db7d9ddc.js",
+            "bytes": 13729,
+            "gzBytes": 5544,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/global-error-9d91b44bf0e594cc.js",
+            "bytes": 7276,
+            "gzBytes": 3339,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/layout-3fc30ce07277d7f3.js",
+            "bytes": 15391,
+            "gzBytes": 5243,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/not-found-401f612b3b738266.js",
+            "bytes": 23091,
+            "gzBytes": 8837,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/page-e7ffef219024c481.js",
+            "bytes": 312,
+            "gzBytes": 225,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/main-app-0ee2ff136c9c6a61.js",
+            "bytes": 532,
+            "gzBytes": 235,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/polyfills-42372ed130431b0a.js",
+            "bytes": 112594,
+            "gzBytes": 39627,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/webpack-58ded122233f3bc9.js",
+            "bytes": 13649,
+            "gzBytes": 6629,
+            "missing": false
+          }
+        ]
+      }
+    },
+    "site/[id]": {
+      "routeKey": "site/[id]",
+      "hasAppBuildEntry": false,
+      "hasClientRefManifest": true,
+      "initial": {
+        "count": 59,
+        "bytes": 1855719,
+        "gzBytes": 602476,
+        "files": [
+          {
+            "file": "static/chunks/10573-cc2de87a82872898.js",
+            "bytes": 8957,
+            "gzBytes": 3405,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/10647-da9806a884803faf.js",
+            "bytes": 41203,
+            "gzBytes": 12170,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/13615-9013d4b4d3cdb389.js",
+            "bytes": 3684,
+            "gzBytes": 1798,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/18445-96da01b8b8a0e976.js",
+            "bytes": 15375,
+            "gzBytes": 5369,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/19298-d8e6b47a81b79bd2.js",
+            "bytes": 386093,
+            "gzBytes": 113433,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/22519-eeaab791eae5683e.js",
+            "bytes": 5423,
+            "gzBytes": 2465,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/25101-399bc943baf5cb35.js",
+            "bytes": 8667,
+            "gzBytes": 2837,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/25789-206d7cdffb8a9cac.js",
+            "bytes": 7981,
+            "gzBytes": 2301,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/27862-4e2d36c40062c98e.js",
+            "bytes": 16855,
+            "gzBytes": 6176,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/28436-70debfd75c2cb144.js",
+            "bytes": 11025,
+            "gzBytes": 2848,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/29242-b7d7a5e521ce0c75.js",
+            "bytes": 20776,
+            "gzBytes": 7748,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/29316-7afd9b553fa888d0.js",
+            "bytes": 38653,
+            "gzBytes": 11537,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/2f07f000-6e69129ff8ab74f0.js",
+            "bytes": 204659,
+            "gzBytes": 64308,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/31240-8cc00f91ac0ad9c1.js",
+            "bytes": 5471,
+            "gzBytes": 2499,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/3479-60da8a4336022275.js",
+            "bytes": 10561,
+            "gzBytes": 4151,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/35180-bfb3854ee2813e7d.js",
+            "bytes": 34957,
+            "gzBytes": 9553,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/36112-66c228a773bcfdc7.js",
+            "bytes": 7482,
+            "gzBytes": 2750,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/38004-ecdd498331efaccf.js",
+            "bytes": 8561,
+            "gzBytes": 3565,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/39655-4b75a6a249b142e8.js",
+            "bytes": 10349,
+            "gzBytes": 2839,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/39845-cbc0728a2e6c1944.js",
+            "bytes": 9048,
+            "gzBytes": 3013,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/40137-4dde3c81beb866ad.js",
+            "bytes": 39290,
+            "gzBytes": 13633,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/42665-0f8d211a36b39601.js",
+            "bytes": 19242,
+            "gzBytes": 6163,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/43512-cc24323517333bfe.js",
+            "bytes": 9059,
+            "gzBytes": 3407,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/47082-fbb8f3f3315bb6ca.js",
+            "bytes": 5683,
+            "gzBytes": 2783,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/47762-82048ac9688220fd.js",
+            "bytes": 9836,
+            "gzBytes": 4502,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/48732-93834947d23d0d51.js",
+            "bytes": 10962,
+            "gzBytes": 4586,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/49466-dd934b092a3afa93.js",
+            "bytes": 246326,
+            "gzBytes": 68619,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/50190-204760f605ff8ad3.js",
+            "bytes": 81459,
+            "gzBytes": 26193,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/52433-6f07104f0538d3fe.js",
+            "bytes": 3993,
+            "gzBytes": 2210,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/56087-b17df6233a2dad8b.js",
+            "bytes": 8707,
+            "gzBytes": 3723,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/5959-7c8efc6b76f1453e.js",
+            "bytes": 9363,
+            "gzBytes": 3670,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/61195-5faca0b79774d649.js",
+            "bytes": 29857,
+            "gzBytes": 9086,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/66698-fec99ff362d69317.js",
+            "bytes": 22424,
+            "gzBytes": 9844,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/69566-5288818ee973111e.js",
+            "bytes": 17634,
+            "gzBytes": 6645,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/70273-aa2d154ec183ad3d.js",
+            "bytes": 7759,
+            "gzBytes": 3316,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/71853-e2858615e37687d6.js",
+            "bytes": 9249,
+            "gzBytes": 3756,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/74373-13918dd2631f472c.js",
+            "bytes": 11616,
+            "gzBytes": 3208,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/76496-2121a2ac6a178d66.js",
+            "bytes": 8516,
+            "gzBytes": 2978,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/78212-47767113d69e5b0f.js",
+            "bytes": 59824,
+            "gzBytes": 16119,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/8450-29d7672742897af2.js",
+            "bytes": 23131,
+            "gzBytes": 8346,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/8572-997264acbd69dccb.js",
+            "bytes": 6057,
+            "gzBytes": 2150,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/91656-db455222361910a0.js",
+            "bytes": 15338,
+            "gzBytes": 5929,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/93512-418064589489cabb.js",
+            "bytes": 53040,
+            "gzBytes": 18712,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/94671-3cb9a69b0147fdc5.js",
+            "bytes": 12660,
+            "gzBytes": 5496,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/95324-d245caeda80da169.js",
+            "bytes": 18090,
+            "gzBytes": 6677,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/95783-a5342ad23a396a81.js",
+            "bytes": 8302,
+            "gzBytes": 3463,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/97256-ad811d3b2291ba30.js",
+            "bytes": 15551,
+            "gzBytes": 5052,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/98983-0388041f85239ddd.js",
+            "bytes": 23277,
+            "gzBytes": 7045,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/99611-b831306ac90d723b.js",
+            "bytes": 27120,
+            "gzBytes": 10721,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/error-567d8805db7d9ddc.js",
+            "bytes": 13729,
+            "gzBytes": 5544,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/global-error-9d91b44bf0e594cc.js",
+            "bytes": 7276,
+            "gzBytes": 3339,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/layout-3fc30ce07277d7f3.js",
+            "bytes": 15391,
+            "gzBytes": 5243,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/not-found-401f612b3b738266.js",
+            "bytes": 23091,
+            "gzBytes": 8837,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/page-e7ffef219024c481.js",
+            "bytes": 312,
+            "gzBytes": 225,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/app/site/%5Bid%5D/error-f56e7bbb1ee24a30.js",
+            "bytes": 0,
+            "gzBytes": 0,
+            "missing": true
+          },
+          {
+            "file": "static/chunks/app/site/%5Bid%5D/page-2a8e3c29f1cc092f.js",
+            "bytes": 0,
+            "gzBytes": 0,
+            "missing": true
+          },
+          {
+            "file": "static/chunks/main-app-0ee2ff136c9c6a61.js",
+            "bytes": 532,
+            "gzBytes": 235,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/polyfills-42372ed130431b0a.js",
+            "bytes": 112594,
+            "gzBytes": 39627,
+            "missing": false
+          },
+          {
+            "file": "static/chunks/webpack-58ded122233f3bc9.js",
+            "bytes": 13649,
+            "gzBytes": 6629,
+            "missing": false
+          }
+        ]
+      }
+    }
+  },
+  "deltaDeskVsCompare": {
+    "bytes": 10983,
+    "gzBytes": 4597,
+    "chunkCount": 3
+  },
+  "scan": {
+    "controlsMarker": [
+      {
+        "chunk": "static/chunks/37642.497c2d380b1f67e0.js",
+        "bytes": 22043,
+        "gzBytes": 8194,
+        "inDeskInit": false,
+        "inCompareInit": false,
+        "inSiteInit": false
+      }
+    ],
+    "noEvidenceLiteral": [],
+    "compareDeskCuratedSublink": [],
+    "compareDeskToolFacts": [],
+    "compareDeskSeedFallback": [],
+    "navJsonSeedMarker": [
+      {
+        "chunk": "static/chunks/13669.86986df4d99f5708.js",
+        "bytes": 39233,
+        "gzBytes": 12999,
+        "inDeskInit": false,
+        "inCompareInit": false,
+        "inSiteInit": false
+      },
+      {
+        "chunk": "static/chunks/app/admin/data/page-a7c0f71ed3c62bfd.js",
+        "bytes": 28264,
+        "gzBytes": 9160,
+        "inDeskInit": false,
+        "inCompareInit": false,
+        "inSiteInit": false
+      },
+      {
+        "chunk": "static/chunks/app/custom/page-c19ee04b3accc40d.js",
+        "bytes": 59005,
+        "gzBytes": 19702,
+        "inDeskInit": false,
+        "inCompareInit": false,
+        "inSiteInit": false
+      }
+    ],
+    "brokenNoticeMarker": [],
+    "waybackMarker": [
+      {
+        "chunk": "static/chunks/19298-d8e6b47a81b79bd2.js",
+        "bytes": 386093,
+        "gzBytes": 113433,
+        "inDeskInit": true,
+        "inCompareInit": true,
+        "inSiteInit": true
+      },
+      {
+        "chunk": "static/chunks/app/site/[id]/page-2a8e3c29f1cc092f.js",
+        "bytes": 121052,
+        "gzBytes": 36308,
+        "inDeskInit": false,
+        "inCompareInit": false,
+        "inSiteInit": false
+      }
+    ]
+  }
+}

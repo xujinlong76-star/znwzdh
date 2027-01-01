@@ -1,0 +1,77 @@
+{
+  "codeSha": "d0664575e7a41ef1aaf4ab5cccf0dc8da202d4bf",
+  "mode": "component-ssr-zero-loopback",
+  "note": "基于 PR #1834 HEAD 真实 NavigationToolbar + HomeTaskCapsuleHub + Tailwind v4 globals.css 编译渲染（file:// 零回环 TCP）；因本机当前可用内存偏紧未重复全站 next build",
+  "capturedAt": "2026-12-29T18:27:31.682Z",
+  "ssrHasMaxW76px": true,
+  "ssrHasMaxW96px": false,
+  "ssrHasFormActionSearch": true,
+  "results": {
+    "desktop1920": {
+      "innerWidth": 1920,
+      "scrollWidth": 1910,
+      "overflowX": -10,
+      "visibleSearchInputCount": 1,
+      "inputs": [
+        {
+          "type": "search",
+          "name": "q",
+          "hasDataSearchInput": true,
+          "inHeader": true,
+          "inTaskCapsule": false,
+          "x": 61,
+          "y": 18,
+          "w": 834,
+          "h": 20
+        }
+      ],
+      "hasFormActionSearch": true,
+      "hasOpenSearchIconBtn": false,
+      "taskCapsuleForms": 0,
+      "taskCapsuleInputs": 0,
+      "taskCapsuleTabs": 11,
+      "brandInfo": {
+        "text": "58q8导航",
+        "visible": false,
+        "className": "max-w-[76px] shrink-0 truncate text-sm font-bold tracking-tight text-foreground sm:hidden",
+        "width": 0,
+        "scrollWidth": 0,
+        "clientWidth": 0,
+        "truncated": false
+      }
+    },
+    "mobile390": {
+      "innerWidth": 390,
+      "scrollWidth": 380,
+      "overflowX": -10,
+      "visibleSearchInputCount": 1,
+      "inputs": [
+        {
+          "type": "search",
+          "name": "q",
+          "hasDataSearchInput": true,
+          "inHeader": true,
+          "inTaskCapsule": false,
+          "x": 114,
+          "y": 13,
+          "w": 245,
+          "h": 23
+        }
+      ],
+      "hasFormActionSearch": true,
+      "hasOpenSearchIconBtn": false,
+      "taskCapsuleForms": 0,
+      "taskCapsuleInputs": 0,
+      "taskCapsuleTabs": 11,
+      "brandInfo": {
+        "text": "58q8导航",
+        "visible": true,
+        "className": "max-w-[76px] shrink-0 truncate text-sm font-bold tracking-tight text-foreground sm:hidden",
+        "width": 59,
+        "scrollWidth": 59,
+        "clientWidth": 59,
+        "truncated": false
+      }
+    }
+  }
+}

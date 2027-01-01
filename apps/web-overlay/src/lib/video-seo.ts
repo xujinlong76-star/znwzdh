@@ -443,8 +443,12 @@ export function generateVideoItemListSchema(
  */
 export const VIDEO_SITEMAP_SHARD_SIZE = 1000
 
-/** 与详情页 robots 口径一致：noindex 的视频不进 sitemap，也不占分片名额。 */
-function isVideoSitemapIndexable(item: NavigationSubItem): boolean {
+/**
+ * 视频详情可收录判定唯一口径：详情页 robots、详情页 JSON-LD 与
+ * videos sitemap 共用——noindex 的视频不进 sitemap、不占分片名额，
+ * 也不输出 VideoObject/BreadcrumbList 结构化数据。
+ */
+export function isVideoSitemapIndexable(item: NavigationSubItem): boolean {
   return (
     !!item.videoConfig &&
     item.enabled !== false &&

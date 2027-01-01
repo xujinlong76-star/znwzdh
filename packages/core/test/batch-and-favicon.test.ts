@@ -171,6 +171,38 @@ describe('多选批量编排纯算法 (Multi-Selection Batch Operations)', () =>
     expect(target.items.map((i) => i.id)).toEqual(['s4', 's1', 's2'])
   })
 
+  it('批量移动防重：同一站点在两个源分类时只注入一份', () => {
+    const cats: BatchCategoryHolder[] = [
+      { id: 'a', title: 'A', items: [{ id: 's1', title: 'Site 1', href: 'https://s1.com' }] },
+      { id: 'b', title: 'B', items: [{ id: 's1', title: 'Site 1', href: 'https://s1.com' }] },
+      { id: 't', title: 'T', items: [] },
+    ]
+    const res = batchMoveSitesBetweenCustomCategories(cats, ['s1'], 't')
+    const target = res.categories.find((c) => c.id === 't')!
+    expect(target.items.map((i) => i.id)).toEqual(['s1'])
+    expect(res.movedCount).toBe(1)
+  })
+
+  it('批量移动：目标分类不存在时不移除源条目、movedCount 为 0', () => {
+    const cats: BatchCategoryHolder[] = [
+      { id: 'a', title: 'A', items: [{ id: 's1', title: 'Site 1', href: 'https://s1.com' }] },
+    ]
+    const res = batchMoveSitesBetweenCustomCategories(cats, ['s1'], 'missing')
+    expect(res.movedCount).toBe(0)
+    expect(res.categories[0]!.items.map((i) => i.id)).toEqual(['s1'])
+  })
+
+  it('批量移动：目标已含同 href 时不重复注入、movedCount 按实际注入计', () => {
+    const cats: BatchCategoryHolder[] = [
+      { id: 'a', title: 'A', items: [{ id: 's1', title: 'Site 1', href: 'https://s1.com' }] },
+      { id: 't', title: 'T', items: [{ id: 'other', title: 'Other', href: 'https://s1.com' }] },
+    ]
+    const res = batchMoveSitesBetweenCustomCategories(cats, ['s1'], 't')
+    const target = res.categories.find((c) => c.id === 't')!
+    expect(target.items.map((i) => i.id)).toEqual(['other'])
+    expect(res.movedCount).toBe(0)
+  })
+
   it('批量删除自建分类卡片 (batchDeleteSitesFromCustomCategories)', () => {
     const mockCategories: BatchCategoryHolder[] = [
       {

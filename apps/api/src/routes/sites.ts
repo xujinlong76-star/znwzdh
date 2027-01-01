@@ -34,11 +34,8 @@ import type { AppContext } from "../context.ts";
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
-  /**
-   * status 查询白名单：与 core 的 SiteStatus 取值保持一致。
-   * 此前 `status: q.status as never` 把任意字符串直接透进仓储过滤条件——既无意义
-   * 也绕过了类型约束，这里收敛为「命中白名单才生效，否则视为不过滤」。
-   */
+  /** status 查询白名单：与 core 的 SiteStatus 取值保持一致。此前 `status: q.status as never` 把任意字符串直接透进
+   * 仓储过滤条件——既无意义也绕过了类型约束，这里收敛为「命中白名单才生效，否则视为不过滤」。 */
   const SITE_STATUS_FILTERS = ["active", "pending", "broken", "archived"] as const;
   const parseStatusFilter = (v: unknown): (typeof SITE_STATUS_FILTERS)[number] | undefined =>
     typeof v === "string" && (SITE_STATUS_FILTERS as readonly string[]).includes(v)
@@ -47,13 +44,11 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
 
   /* ------------------------------ 站点 ------------------------------ */
 
-  // 注意：保持返回数组（不包 {items,hasMore}）：前端多处按数组消费，改结构会破坏兼容。
-  // 默认 limit 100、上限 1000 防全表扫；offset 分页支持。
-  // Keyset 分页（M12）：`?cursor=<上一页末行游标>` 走 WHERE (sort,weight,trend_score,id)
-  // 谓词，不再 OFFSET；下一页游标放 `X-Next-Cursor` 响应头（body 保持裸数组，
-  // 前端按数组消费的契约不动），无下一页时不发该头。offset 与 cursor 二选一，
-  // 传了 cursor 就忽略 offset。无效游标由全局错误处理器映射成 400 INVALID_CURSOR。
-  // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
+  // 注意：保持返回数组（不包 {items,hasMore}）：前端多处按数组消费，改结构会破坏兼容。默认 limit 100、上限 1000
+  // 防全表扫；offset 分页支持。Keyset 分页（M12）：`?cursor=<上一页末行游标>` 走 WHERE (sort,weight,trend_score,id)
+  // 谓词，不再 OFFSET；下一页游标放 `X-Next-Cursor` 响应头（body 保持裸数组，前端按数组消费的契约不动），无下
+  // 一页时不发该头。offset 与 cursor 二选一，传了 cursor 就忽略 offset。无效游标由全局错误处理器映射成 400
+  // INVALID_CURSOR。@deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
   app.get("/api/sites", { config: { scope: "read", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
     // page/pageSize 不静默忽略（2026-12-23 深测 N1）：本端点分页只认
@@ -101,6 +96,17 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     if (!maySeeUnpublished && requestedStatus && requestedStatus !== "active" && requestedStatus !== "broken") {
       return [];
     }
+    // view=sitemap 且无复杂过滤（categoryId/source/facets/cursor）时分流瘦身查询：一条 SQL 只取
+    // 7 字段，不再全列水合+标签/分面聚合（sitemap 再生 30s+ 超时根因）。真实调用即此形态
+    // （sitemap.ts: status=active&limit=1000&offset&view=sitemap）。有复杂过滤保持下方旧路径逐字
+    // 不变。权限口径不变：requestedStatus 已过上方 pending/archived 不可见闸，excludeStatuses 同传；
+    // limit+1 hasMore 与 x-next-cursor 由瘦身查询的 nextCursorValues 等价复现。
+    const sitemapSlim = q.view === "sitemap" && !cursor && !(typeof q.categoryId === "string" && q.categoryId) && !(typeof q.source === "string" && q.source) && !(facetFilter.facets && Object.keys(facetFilter.facets).length > 0);
+    if (sitemapSlim) {
+      const { refs, nextCursorValues } = await ctx.repo.listSiteSitemapRefs({ status: requestedStatus, excludeStatuses: maySeeUnpublished ? undefined : ["pending", "archived"], limit, offset });
+      if (nextCursorValues) reply.header("x-next-cursor", encodeKeysetCursor(nextCursorValues));
+      return refs;
+    }
     // 游标页多取一行判定 hasMore；offset 页同样多取一行——第 1 页（无游标）
     // 也要能给出 X-Next-Cursor，客户端才能直接切到游标翻页。
     const sites = await ctx.repo.listSites({
@@ -117,21 +123,11 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const page = hasMore ? sites.slice(0, limit) : sites;
     const last = hasMore ? page[page.length - 1] : undefined;
     if (last) reply.header("x-next-cursor", encodeKeysetCursor(siteKeysetValues(last)));
-    // view=sitemap：sitemap 生成只需 id/updatedAt/createdAt/categoryId/
-    // subCategoryId/enabled 六字段（createdAt 是种子行 updatedAt=0 时的
-    // 真实 lastmod 回退，live 实测 1129 条详情页因此缺 lastmod）。
-    // 全字段行实测约 1.1KB/条，6,000+ 站分 7 页拉取是
-    // sitemap 再生慢与中枢序列化的大头；瘦身视图约 1/8。默认视图不变。
+    // view=sitemap 复杂过滤回退路径：sitemap 生成只需 id/slug/updatedAt/createdAt/categoryId/subCategoryId/enabled
+    // 七字段（createdAt 是种子行 updatedAt=0 时的真实 lastmod 回退，live 实测 1129 条详情页因此缺 lastmod）。全字段
+    // 行实测约 1.1KB/条，6,000+ 站分 7 页拉取是 sitemap 再生慢与中枢序列化的大头；瘦身视图约 1/8。默认视图不变。
     if (q.view === "sitemap") {
-      return page.map((site) => ({
-        id: site.id,
-        slug: site.slug ?? null,
-        updatedAt: site.updatedAt,
-        createdAt: site.createdAt,
-        categoryId: site.categoryId,
-        subCategoryId: site.subCategoryId,
-        enabled: site.enabled,
-      }));
+      return page.map((site) => ({ id: site.id, slug: site.slug ?? null, updatedAt: site.updatedAt, createdAt: site.createdAt, categoryId: site.categoryId, subCategoryId: site.subCategoryId, enabled: site.enabled }));
     }
     return page;
   });

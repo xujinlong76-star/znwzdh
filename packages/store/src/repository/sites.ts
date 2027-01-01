@@ -45,24 +45,15 @@ export { SiteUrlConflictError };
 /** created_at 写入归一已随关系簇抽分迁至 dialect.ts；转出保持既有导入口径。 */
 export { normalizeCreatedAt };
 /**
- * 站点关系簇（setSiteRelations / getDetailedSiteRelations / getSiteRelations /
- * getSiteKnowledgeGraph / findRelationsByQuery）已抽到 site-relations.ts，
- * 原因：本文件受 file-freeze-guard 冻结上限约束。此处转出，
+ * 站点关系簇（setSiteRelations / getDetailedSiteRelations / getSiteRelations / getSiteKnowledgeGraph /
+ * findRelationsByQuery）已抽到 site-relations.ts，原因：本文件受 file-freeze-guard 冻结上限约束。此处转出，
  * repository.ts 的 sitesRepo 命名空间口径不变。
  */
-export {
-  setSiteRelations,
-  getDetailedSiteRelations,
-  getSiteRelations,
-  getSiteKnowledgeGraph,
-  findRelationsByQuery,
-} from "./site-relations.ts";
+export { setSiteRelations, getDetailedSiteRelations, getSiteRelations, getSiteKnowledgeGraph, findRelationsByQuery } from "./site-relations.ts";
 
 /**
- * 按过滤条件列站点：支持类目 / 状态 / 来源 / 分面过滤；默认 limit 100、上限 1000。
- * 传 cursor 走 keyset 分页（offset 此时忽略），无效游标抛 InvalidKeysetCursorError。
- * @param repo 仓储
- * @param filter 过滤与分页条件
+ * 按过滤条件列站点：支持类目 / 状态 / 来源 / 分面过滤；默认 limit 100、上限 1000。传 cursor 走 keyset 分页
+ * （offset 此时忽略），无效游标抛 InvalidKeysetCursorError。@param repo 仓储 @param filter 过滤与分页条件
  * @returns 未删除的站点列表
  */
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
@@ -188,24 +179,16 @@ export async function listSites(repo: Repository, filter: { categoryId?: string 
 }
 
 /** 重复检测的最小输入行（与 graph 路由的 DuplicateInputSite 同形） */
-export interface SiteDuplicateInput {
-  id: string;
-  url: string;
-  title: string;
-  categoryId: string;
-}
+export interface SiteDuplicateInput { id: string; url: string; title: string; categoryId: string; }
 
 /**
- * 重复站点扫描的瘦身取数：只取 id/url/title/category_id 四列，一条语句。
- *
- * 为什么单独开：/api/sites/duplicates 是 scope=public 的匿名可达端点，原先走
- * listSites 全量水合——每行还要付标签+分面两条聚合查询与 rowToSite 的
- * metadata 解析，而重复比对只用四列。1000 站时这是纯浪费的同步 DB 往返，
- * 在磁盘/CPU 争抢下会把单次请求拖过超时（graph-archive-api 偶发 30s 超时
- * 即此形态）。排序键与 listSites 逐字一致（popularity>sort>trend>id），
- * 因为 analyzeDuplicates 的配对输出顺序按输入下标定序，换序即换契约。
- * status 固定 active、deleted_at IS NULL、limit 钳制 1..1000，与原调用
- * listSites({limit:1000, status:"active"}) 的扫描口径等价。
+ * 重复站点扫描的瘦身取数：只取 id/url/title/category_id 四列，一条语句。为什么单独开：
+ * /api/sites/duplicates 是 scope=public 的匿名可达端点，原先走 listSites 全量水合——每行还要付
+ * 标签+分面两条聚合查询与 rowToSite 的 metadata 解析，而重复比对只用四列。1000 站时这是纯浪费
+ * 的同步 DB 往返，在磁盘/CPU 争抢下会把单次请求拖过超时（graph-archive-api 偶发 30s 超时即此
+ * 形态）。排序键与 listSites 逐字一致（popularity>sort>trend>id），因为 analyzeDuplicates 的配对
+ * 输出顺序按输入下标定序，换序即换契约。status 固定 active、deleted_at IS NULL、limit 钳制
+ * 1..1000，与原调用 listSites({limit:1000, status:"active"}) 的扫描口径等价。
  */
 export async function listSiteDuplicateInputs(repo: Repository, limit = 1000): Promise<SiteDuplicateInput[]> {
   const clamped = Math.min(Math.max(Math.floor(limit) || 1, 1), 1000);
@@ -215,33 +198,51 @@ export async function listSiteDuplicateInputs(repo: Repository, limit = 1000): P
       " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC LIMIT ?",
     [clamped],
   );
-  return rows.map((r) => ({
-    id: String(r.id),
-    url: String(r.url),
-    title: String(r.title ?? ""),
-    categoryId: String(r.category_id ?? ""),
-  }));
+  return rows.map((r) => ({ id: String(r.id), url: String(r.url), title: String(r.title ?? ""), categoryId: String(r.category_id ?? "") }));
+}
+
+/** sitemap 瘦身引用行：与路由 view=sitemap 的 map 逐字段一致（恰 7 字段）。 */
+export interface SiteSitemapRef { id: string; slug: string | null; updatedAt: number; createdAt: number; categoryId: string | null; subCategoryId: string | null; enabled: boolean; }
+
+/**
+ * sitemap 分页瘦身取数：一条 SQL 只取 7 字段 + 排序/游标三键（popularity_score/sort/trend_score 仅供 ORDER BY 与
+ * nextCursorValues，不进 refs）。为什么单独开：sitemap 再生分页原先走 listSites 全列 SELECT s.* + hydrateSites
+ * 标签/分面两条 GROUP BY 聚合，瘦身只发生在路由层最后 map——6000+ 站每页 1000 条全量水合是 sitemap 再生 30s+
+ * 超时/500 的大头。口径与路由现行一致：deleted_at IS NULL；status 按参数过滤（不传不隐含 active，sitemap 调用方
+ * 显式传 active），excludeStatuses 逐条 <> 排除（pending/archived 不可见逻辑在路由层定）；排序与 listSites 逐字
+ * 一致（popularity>sort>trend>id）。limit 为页大小（钳制 1..1000），内部多取一行判 hasMore，多取量钳制到 1000
+ * 与 listSites 对 limit+1 的硬钳制一致（limit=1000 时无 nextCursor，与现行相同）；offset 钳制 0..10000 与路由
+ * 一致。字段转换与 rowToSite 同口径：slug/categoryId/subCategoryId NULL 保持 null，enabled 走 Boolean()（sqlite
+ * 0/1、pg boolean 同收敛），createdAt/updatedAt 走 Number(... ?? 0)。
+ */
+export async function listSiteSitemapRefs(repo: Repository, filter: { status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined } = {}): Promise<{ refs: SiteSitemapRef[]; nextCursorValues: [number, number, number, string] | null }> {
+  const limit = Math.min(Math.max(Math.floor(filter.limit ?? 100) || 1, 1), 1000);
+  const offset = Math.min(Math.max(Math.floor(filter.offset ?? 0) || 0, 0), 10000);
+  const where: string[] = ["s.deleted_at IS NULL"]; const params: unknown[] = [];
+  if (filter.status) { where.push("s.status = ?"); params.push(filter.status); }
+  for (const status of filter.excludeStatuses ?? []) { where.push("s.status <> ?"); params.push(status); }
+  const rows = await repo.raw(
+    "SELECT s.id AS id, s.slug AS slug, s.updated_at AS updated_at, s.created_at AS created_at, s.category_id AS category_id, s.sub_category_id AS sub_category_id, s.enabled AS enabled, s.popularity_score AS popularity_score, s.sort AS sort, s.trend_score AS trend_score FROM sites s WHERE " + where.join(" AND ") +
+      " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC LIMIT ? OFFSET ?",
+    [...params, Math.min(limit + 1, 1000), offset],
+  );
+  const hasMore = rows.length > limit; const page = hasMore ? rows.slice(0, limit) : rows;
+  const last = hasMore ? page[page.length - 1] : undefined;
+  return {
+    refs: page.map((r) => ({ id: String(r.id), slug: r.slug == null ? null : String(r.slug), updatedAt: Number(r.updated_at ?? 0), createdAt: Number(r.created_at ?? 0), categoryId: r.category_id == null ? null : String(r.category_id), subCategoryId: r.sub_category_id == null ? null : String(r.sub_category_id), enabled: Boolean(r.enabled) })),
+    nextCursorValues: last ? [Number(last.popularity_score ?? 0), Number(last.sort ?? 0), Number(last.trend_score ?? 0), String(last.id)] : null,
+  };
 }
 
 /**
- * 全量站点：不分页、不受 1000 上限裁剪（**仅供快照层使用**）。
- *
- * 为什么必须单独给快照开一个函数：navigation.json 是「全量投影」——
- * 读侧少一条，写侧全量对齐时就会把它当成「用户删了」；反过来，读不到的
- * 存量站点在写回时匹配不到行，会走 createSiteWithId 对活行 INSERT，
- * 直接撞同 id 主键冲突（整个保存 500）。
- * 普通列表接口继续用 listSites（默认 100、上限 1000）防止慢查询。
- *
- * `facets: false` 是给快照的：快照投影里没有分面字段，而这一条聚合查询的代价
- * 与站点数成正比（见 hydrateSites 的说明）。
+ * 全量站点：不分页、不受 1000 上限裁剪（**仅供快照层使用**）。为什么必须单独给快照开一个函数：
+ * navigation.json 是「全量投影」——读侧少一条，写侧全量对齐时就会把它当成「用户删了」；反过来，读不到的
+ * 存量站点在写回时匹配不到行，会走 createSiteWithId 对活行 INSERT，直接撞同 id 主键冲突（整个保存 500）。
+ * 普通列表接口继续用 listSites（默认 100、上限 1000）防止慢查询。`facets: false` 是给快照的：快照投影里
+ * 没有分面字段，而这一条聚合查询的代价与站点数成正比（见 hydrateSites 的说明）。
  */
 export async function listAllSites(repo: Repository, limit?: number | undefined, options: { facets?: boolean | undefined} = {}): Promise<Site[]> {
-  const rows = await repo.raw(
-    SELECT_SITES_BASE_SQL +
-      " WHERE s.deleted_at IS NULL ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" +
-      (limit ? " LIMIT ?" : ""),
-    limit ? [limit] : [],
-  );
+  const rows = await repo.raw(SELECT_SITES_BASE_SQL + " WHERE s.deleted_at IS NULL ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC" + (limit ? " LIMIT ?" : ""), limit ? [limit] : []);
   return hydrateSites(repo, rows, options);
 }
 
@@ -249,9 +250,7 @@ export async function listAllSites(repo: Repository, limit?: number | undefined,
 const PATROL_QUEUE_CAP = 1000;
 
 // 巡检队列取数上限钳制到 1..1000，与 listSites 的硬钳制一致
-function clampPatrolLimit(limit: number): number {
-  return Math.min(Math.max(Math.floor(limit) || 1, 1), PATROL_QUEUE_CAP);
-}
+function clampPatrolLimit(limit: number): number { return Math.min(Math.max(Math.floor(limit) || 1, 1), PATROL_QUEUE_CAP); }
 
 /**
  * 首轮补探队列：从未探测过的活跃站点（`last_checked_at IS NULL`）。

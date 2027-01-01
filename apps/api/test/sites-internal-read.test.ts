@@ -94,4 +94,40 @@ describe("内部流量读 scope（A-01）", () => {
     });
     expect(res.statusCode).toBe(401);
   });
+
+  it("view=sitemap 瘦身分流：恰 7 字段，满页带 x-next-cursor，默认视图仍含 tags/facets", async () => {
+    await ctx.repo.createSite({ url: "https://sitemap-view-second.example.com", title: "瘦身视图第二站", categoryId: "cat-ai-code", tags: ["ai"] });
+    const slim = await app.inject({
+      method: "GET",
+      url: "/api/sites?status=active&limit=1&offset=0&view=sitemap",
+      headers: { "x-navhub-internal-token": INTERNAL },
+    });
+    expect(slim.statusCode).toBe(200);
+    const slimRows = slim.json() as Array<Record<string, unknown>>;
+    expect(slimRows).toHaveLength(1);
+    expect(Object.keys(slimRows[0]!).sort()).toEqual(["categoryId", "createdAt", "enabled", "id", "slug", "subCategoryId", "updatedAt"]);
+    expect(typeof slim.headers["x-next-cursor"]).toBe("string");
+
+    // 复杂过滤（categoryId）走旧路径，形状仍为同一 7 字段 map
+    const filtered = await app.inject({
+      method: "GET",
+      url: "/api/sites?status=active&limit=10&view=sitemap&categoryId=cat-ai-code",
+      headers: { "x-navhub-internal-token": INTERNAL },
+    });
+    expect(filtered.statusCode).toBe(200);
+    for (const row of filtered.json() as Array<Record<string, unknown>>) {
+      expect(Object.keys(row).sort()).toEqual(["categoryId", "createdAt", "enabled", "id", "slug", "subCategoryId", "updatedAt"]);
+    }
+
+    const full = await app.inject({
+      method: "GET",
+      url: "/api/sites?status=active&limit=10",
+      headers: { "x-navhub-internal-token": INTERNAL },
+    });
+    expect(full.statusCode).toBe(200);
+    const fullRows = full.json() as Array<{ tags: unknown; facets: unknown }>;
+    expect(fullRows.length).toBeGreaterThan(0);
+    expect(Array.isArray(fullRows[0]!.tags)).toBe(true);
+    expect(typeof fullRows[0]!.facets).toBe("object");
+  });
 });

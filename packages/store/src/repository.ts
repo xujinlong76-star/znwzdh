@@ -250,11 +250,10 @@ export class Repository extends JobsDelegations {
     return sitesRepo.listSiteDuplicateInputs(this, limit);
   }
 
-  /**
-   * 全量站点（快照层专用，不分页；普通列表请用 listSites）。
-   *
-   * `facets: false` 省掉一条按站点数计代价的分面聚合查询 —— 快照投影里没有分面字段。
-   */
+  /** sitemap 分页瘦身取数（7 字段一条语句 + nextCursorValues），见 sites.ts */
+  async listSiteSitemapRefs(filter: { status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined } = {}): Promise<{ refs: sitesRepo.SiteSitemapRef[]; nextCursorValues: [number, number, number, string] | null }> { return sitesRepo.listSiteSitemapRefs(this, filter); }
+
+  /** 全量站点（快照层专用，不分页；普通列表请用 listSites）。`facets: false` 省掉一条按站点数计代价的分面聚合查询 —— 快照投影里没有分面字段。 */
   async listAllSites(limit?: number | undefined, options: { facets?: boolean | undefined} = {}): Promise<Site[]> {
     return sitesRepo.listAllSites(this, limit, options);
   }

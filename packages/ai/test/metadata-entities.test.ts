@@ -39,6 +39,21 @@ describe("元数据：第三方 HTML 的数字实体", () => {
     expect(meta.title).toBe("中国 & 😀 😀");
     expect(meta.description).toBe("A B'C");
   });
+
+  it("只解一层：&amp;lt; 是字面文本 &lt;，不得双重解码成 <", () => {
+    const html =
+      "<html><head><title>x &amp;lt;script&amp;gt; y &amp;#60;z&amp;#62;</title></head></html>";
+    expect(extractMetadata(html, "https://example.com/").title).toBe(
+      "x &lt;script&gt; y &#60;z&#62;",
+    );
+  });
+
+  it("&#0; 不解出 NUL（PG text 拒收），降级为替换符", () => {
+    const html = "<html><head><title>a&#0;b&#x0;c</title></head></html>";
+    const title = extractMetadata(html, "https://example.com/").title;
+    expect(title).toBe("a\uFFFDb\uFFFDc");
+    expect(title).not.toContain("\u0000");
+  });
 });
 
 /**

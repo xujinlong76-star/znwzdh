@@ -42,6 +42,21 @@ describe("extractVisibleText（状态机剥标签，CodeQL #146）", () => {
     expect(extractVisibleText("a &nosuch; b")).toBe("a &nosuch; b");
   });
 
+  it("代理区与 C0 控制符数字实体不解码，不进 LLM 语料/JSON", () => {
+    const out = extractVisibleText("a&#55296;b&#xDFFF;c&#1;d&#31;e");
+    expect(out).not.toMatch(/[\uD800-\uDFFF\u0000-\u001F]/);
+    // 与未知实体同口径原样保留，不丢文本
+    expect(out).toContain("&#55296;");
+    // 合法空白实体仍解码并被折叠
+    expect(extractVisibleText("a&#9;b")).toBe("a b");
+  });
+
+  it("截断不拆代理对：600 边界落在 emoji 中间不留孤高代理", () => {
+    const out = extractVisibleText(`<p>${"x".repeat(599)}😀tail</p>`);
+    expect(out).toHaveLength(599);
+    expect(out).not.toMatch(/[\uD800-\uDBFF]$/);
+  });
+
   it("纯文本小于号保留：a < b 不被吞掉", () => {
     expect(extractVisibleText("a < b and c > d")).toBe("a < b and c > d");
   });

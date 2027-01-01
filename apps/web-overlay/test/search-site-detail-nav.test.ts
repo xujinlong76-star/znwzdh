@@ -34,12 +34,13 @@ vi.mock('next/dynamic', () => ({
   default: () => function Stub() { return null },
 }))
 
-import { siteDetailPath } from '@/hooks/use-search-palette-controller'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 describe('siteDetailPath', () => {
-  it('站点 id 进 /site/<id>，特殊字符编码', () => {
-    expect(siteDetailPath('abc-123')).toBe('/site/abc-123')
-    expect(siteDetailPath('a/b c')).toBe('/site/a%2Fb%20c')
+  it('slug 优先进 /site/<slug>，无 slug 退 id，特殊字符编码', () => {
+    expect(siteDetailPath({ id: 'abc-123', slug: 'ai-dungeon' })).toBe('/site/ai-dungeon')
+    expect(siteDetailPath({ id: 'abc-123' })).toBe('/site/abc-123')
+    expect(siteDetailPath({ id: 'a/b c' })).toBe('/site/a%2Fb%20c')
   })
 })
 
@@ -66,7 +67,7 @@ describe('搜索面板站点行接线', () => {
   })
 
   it('openSiteDetail 路由到 siteDetailPath 并收起面板', () => {
-    expect(controller).toContain('router.push(siteDetailPath(site.id))')
+    expect(controller).toContain('router.push(siteDetailPath(site))')
     expect(controller).toContain('openSiteDetail,')
   })
 })

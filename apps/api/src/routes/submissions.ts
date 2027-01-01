@@ -44,6 +44,17 @@ function quotaInfo(error: LlmQuotaError) {
  */
 const VISIBLE_TEXT_MAX_SCAN = 1_000_000;
 
+/**
+ * 按 UTF-16 码元截断但不拆代理对：边界落在 emoji 中间时剥掉尾随孤高代理，
+ * 避免孤代理进 LLM prompt / prefill JSON（严格解析方可能整请求拒绝）。
+ */
+function truncateNoSplitSurrogate(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
+
 const HTML_NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
   lt: "<",
@@ -151,7 +162,15 @@ export function extractVisibleText(html: string, maxLength = 600): string {
             body[1] === "x" || body[1] === "X"
               ? Number.parseInt(body.slice(2), 16)
               : Number.parseInt(body.slice(1), 10);
-          if (Number.isFinite(num) && num > 0 && num <= 0x10ffff) {
+          // 代理区与 C0 控制符（\t\n\r 除外，后续空白折叠会处理）不解码：
+          // 外部页面 &#55296; / &#1; 不得把孤代理/控制符塞进 LLM 语料与 JSON。
+          if (
+            Number.isFinite(num) &&
+            num > 0 &&
+            num <= 0x10ffff &&
+            !(num >= 0xd800 && num <= 0xdfff) &&
+            !(num < 0x20 && num !== 0x09 && num !== 0x0a && num !== 0x0d)
+          ) {
             out.push(String.fromCodePoint(num));
             i = semi + 1;
             continue;
@@ -169,7 +188,7 @@ export function extractVisibleText(html: string, maxLength = 600): string {
     out.push(ch);
     i++;
   }
-  return out.join("").replace(/\s+/g, " ").trim().slice(0, maxLength);
+  return truncateNoSplitSurrogate(out.join("").replace(/\s+/g, " ").trim(), maxLength);
 }
 
 // 注册投稿路由：站点投稿提交、预填与审核（公开提交，admin 审核）
@@ -224,8 +243,8 @@ export const submissionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         if (fetched.body) {
           const meta = extractMetadata(fetched.body, fetched.finalUrl);
           // 抓取内容外部可控：截断防超长 title/desc 撑爆 prompt token（正文下方已限 600 字）
-          scrapedTitle = (meta.title || "").slice(0, 300);
-          scrapedDesc = (meta.description || "").slice(0, 800);
+          scrapedTitle = truncateNoSplitSurrogate(meta.title || "", 300);
+          scrapedDesc = truncateNoSplitSurrogate(meta.description || "", 800);
           scrapedIcon = meta.icon || "";
           scrapedImage = meta.image || "";
           scrapedLang = meta.lang || "";

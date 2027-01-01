@@ -65,6 +65,8 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
     workspaces: ["ai", "dev", "efficiency"],
     actions: [
       { id: "chat", label: "新会话", urlTemplate: "https://chat.deepseek.com", placeholder: "开启新会话" },
+      { id: "deepseek-platform", label: "API 开放平台", urlTemplate: "https://www.deepseek.com/platform/", group: "功能", description: "查看可用模型与计费方式", usage: "对比模型能力和调用费用，选择适合应用的模型。" },
+      { id: "deepseek-api-docs", label: "中文 API 文档", urlTemplate: "https://api-docs.deepseek.com/zh-cn/", group: "帮助与社区", description: "查阅接口参数与调用示例", usage: "按首次调用指南发送请求，再对照接口说明查看参数和返回格式。" },
     ],
     relations: [
       { targetTitle: "Ollama", targetUrl: "https://ollama.com", relationType: "alternative", isFreeOrOpenSource: true, note: "本地离线私有化运行大模型" },

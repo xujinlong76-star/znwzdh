@@ -10,6 +10,10 @@
 
 ### 变更
 
+- **W1483 · DeepSeek 详情页补齐两个官方入口（2027-01-01，分支 `fix/w1483-subsite-coverage`，已推分支待合并，未部署）**：
+  - `packages/core/src/ecosystem.ts` 保留“新会话”，新增 [API 开放平台](https://www.deepseek.com/platform/)和[中文 API 文档](https://api-docs.deepseek.com/zh-cn/)。沿用 #1829 的自链过滤规则，首页及带尾斜杠的首页可见入口从 0 个增加到 2 个，仿冒域和子页仍为 0 个。
+  - `packages/core/test/deepseek-subsites.test.ts` 先红后绿（2 败 3 过 → 5/5），与 `core.test.ts` 联跑 41/41；`pnpm typecheck` 通过 6 个包。上述数量由 `directSubLinks` 实测，SSR 验证被宿主拦截，未验证渲染结果。
+
 - **PR #1829 详情页子站生态增强 · Round 5 优化收口（2026-12-31，分支 `feat/detail-subsites-enhance-1229`，未合并未部署，待独立审核）**：
   - **FAQ 截断修复与单一数据源**：`apps/web-overlay/src/lib/site-decision.ts`（及镜像）移除 `cleanFaqList(..., 50)` 截断、保留去重全量计数并仅将示例名称 `[...new Set(subLinks)].slice(0, 8)`；`site-decision-kit.tsx`（及镜像）改为复用 `directSubLinks(site.actions, { selfUrl: site.url }).map((a) => a.label)`，与 `SiteSubLinks` / `ItemList` JSON-LD 同源。
   - **Portal 浮层逃逸、锁滚、渐隐与防孤行**：`site-sub-links.tsx`（及镜像）改用 `createPortal(..., document.body)` 渲染 Hover `popover` 与移动 `sheet`/`backdrop`（`z-index: 60` 压住 `GlobalTopBar` `z-index: 30`），打开 `sheet` 锁 `document.body.style.overflow = 'hidden'` 并在关闭恢复；新增 `ResizeObserver` + `onScroll` 更新 `dataset.fadeLeft`/`dataset.fadeRight` 配 `globals.css` 移动端 `<=639px` `mask-image` 右/左缘渐隐；子站卡 `b`/`small` 改 `overflow-wrap: break-word; text-wrap: pretty;`，消除 6 处单字孤行；`packages/core/src/ecosystem-batch1.ts` 第 10–11 行陈旧注释同步修正（百度学术 200、贴吧 403）。

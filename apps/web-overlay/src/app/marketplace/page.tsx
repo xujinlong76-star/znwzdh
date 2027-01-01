@@ -163,9 +163,10 @@ export async function generateMetadata({
         ? `插件市场 · ${state.kind}`
         : '插件市场',
   )
+  const fallbackDescription = '插件市场：声明式网址包、工作台预设与个性化配色主题的扩展中心，可浏览、预览并安装到自己的导航工作台，让常用站点与布局一键就位'
   const description = state.q
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
-    : '声明式网址包、工作台预设与个性化配色主题扩展中心'
+    : fallbackDescription
   return {
     title,
     description,

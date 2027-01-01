@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
   const siteName = normalizeBrandName(site?.basic?.title)
   const title = '插件市场'
-  const description = '声明式网址包、工作台预设与个性化配色主题扩展中心'
+  const description = '插件市场：声明式网址包、工作台预设与个性化配色主题的扩展中心，可浏览、预览并安装到自己的导航工作台，让常用站点与布局一键就位'
   return {
     title: { default: title, template: '%s - ' + siteName },
     description,

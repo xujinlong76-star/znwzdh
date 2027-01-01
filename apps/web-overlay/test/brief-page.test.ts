@@ -192,10 +192,11 @@ describe('待读岛守卫', () => {
 
 describe('简报页 metadata 收录口径与正文同源（战略轮次42，#844）', () => {
   const page = read('src/app/brief/page.tsx')
-  const meta = page.slice(page.indexOf('export async function generateMetadata'), page.indexOf('function HotRow'))
+  const meta = page.slice(page.indexOf('async function loadBriefSeoState'), page.indexOf('function HotRow'))
 
   it('新鲜简报须有条目才可索引，过期判定复用 isBriefFresh 不另立窗口', () => {
-    expect(meta).toContain('isBriefFresh(brief.date)')
+    expect(meta).toContain('const freshBriefIndexable = brief !== null && briefHasItems && isBriefFresh(brief.date)')
+    expect(meta).toContain('indexable: freshBriefIndexable || hotlistItems > 0')
     expect(meta).toContain('brief.hotPicks.length + brief.newSites.length > 0')
   })
 

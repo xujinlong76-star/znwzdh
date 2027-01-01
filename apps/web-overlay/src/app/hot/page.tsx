@@ -9,7 +9,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
-import { itemListLd } from '@/lib/seo/json-ld'
+import { breadcrumbLd, itemListLd } from '@/lib/seo/json-ld'
 import { hubGetWithRetry } from '@/lib/server/hub'
 import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import type { HubSite } from '@/lib/navhub-api/types'
@@ -219,6 +219,7 @@ export default function HotPage({
             { label: '首页', path: '/' },
             { label: '热榜', path: '/hot' },
           ]}
+          jsonLd={false}
         />
         <Suspense fallback={<HotBodySkeleton />}>
           <HotBody searchParams={searchParams} />
@@ -267,8 +268,22 @@ async function HotBody({
   const origin = configuredSiteOrigin()
   const isDefaultView =
     initialTab === 'trending' && !initialFilterQuery && initialDomain === 'all'
+  // BreadcrumbList 与 generateMetadata 共用 getHotCounts 可索引判定：
+  // 榜单取不到或两榜皆空的 noindex 降级壳不再漏结构化数据，可见面包屑
+  // 仍在静态壳渲染（jsonLd={false}）。getHotCounts 为 'use cache'，
+  // 与 metadata 同请求复用缓存，不新增中枢取数面。
+  const counts = await getHotCounts()
+  const indexable = counts !== null && counts.siteEntries + counts.pluginEntries > 0
   return (
     <>
+      {origin && indexable ? (
+        <JsonLd
+          data={breadcrumbLd(origin, [
+            { label: '首页', path: '/' },
+            { label: '热榜', path: '/hot' },
+          ])}
+        />
+      ) : null}
       {origin && isDefaultView && trending.length > 0 ? (
         <JsonLd
           data={itemListLd(

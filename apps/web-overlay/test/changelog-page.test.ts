@@ -350,25 +350,134 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       const days = [mkDay('2026-12-23', 308), mkDay('2026-12-22', 563), mkDay('2026-12-21', 99)]
       const p1 = mod.paginateChangelogDays(days, 1)
       expect(p1.totalCommits).toBe(970)
-      expect(p1.totalPages).toBe(4)
-      expect(p1.days.reduce((n, d) => n + d.count, 0)).toBe(250)
+      // 页大小 60（2026-12-26 方案 A：250→60，RSC flight 随行数线性膨胀）
+      expect(p1.totalPages).toBe(17)
+      expect(p1.days.reduce((n, d) => n + d.count, 0)).toBe(60)
       expect(p1.days[0].totalCount).toBe(308)
       expect(p1.shownFrom).toBe(1)
-      expect(p1.shownTo).toBe(250)
+      expect(p1.shownTo).toBe(60)
       const p2 = mod.paginateChangelogDays(days, 2)
       expect(p2.days[0].date).toBe('2026-12-23')
-      expect(p2.days[0].count).toBe(58)
+      expect(p2.days[0].count).toBe(60)
       expect(p2.days[0].summary).toBeNull()
-      const all = [1, 2, 3, 4].flatMap((pg) =>
+      const all = Array.from({ length: 17 }, (_, i) => i + 1).flatMap((pg) =>
         mod.paginateChangelogDays(days, pg).days.flatMap((d) => d.commits.map((c) => c.s)),
       )
       expect(all.length).toBe(970)
       expect(new Set(all).size).toBe(970)
-      expect(mod.paginateChangelogDays(days, 999).page).toBe(4)
+      expect(mod.paginateChangelogDays(days, 999).page).toBe(17)
       expect(mod.normalizeChangelogPage('bogus')).toBe(1)
       expect(mod.normalizeChangelogPage('3')).toBe(3)
       expect(mod.changelogFilterHref({ page: 2 })).toBe('/changelog?page=2')
       expect(mod.changelogFilterHref({ page: 1 })).toBe('/changelog')
+    })
+  })
+
+  describe('体积守卫（2026-12-26 方案 A：614KB 瘦身）', () => {
+    it('页大小 ≤60 且真实数据默认首屏行数 ≤60', async () => {
+      const mod = await import('@/lib/changelog')
+      expect(mod.CHANGELOG_PAGE_SIZE).toBeLessThanOrEqual(60)
+      const file = mod.loadChangelog()
+      const view = mod.selectChangelogView(file, undefined)
+      const p1 = mod.paginateChangelogDays(view.days, 1)
+      expect(p1.days.reduce((n, d) => n + d.count, 0)).toBeLessThanOrEqual(60)
+    })
+
+    it('更新日记默认只 SSR 最近 1 天，更早走 ?diary=YYYY-MM（不渲染非折叠）', async () => {
+      const mod = await import('@/lib/changelog')
+      const { CHANGELOG_DAYS } = await import('../src/app/changelog/changelog-data')
+      const def = mod.selectDiaryDays(CHANGELOG_DAYS, undefined)
+      expect(def.days.length).toBe(1)
+      expect(def.days[0].date).toBe(CHANGELOG_DAYS[0].date)
+      expect(def.diaryMonth).toBeNull()
+      // 更早月份链接覆盖所有未渲染日记所在月（新→旧）
+      const hiddenMonths = [...new Set(CHANGELOG_DAYS.slice(1).map((d) => d.date.slice(0, 7)))]
+      expect(def.earlierMonths).toEqual(hiddenMonths)
+      const month = CHANGELOG_DAYS[CHANGELOG_DAYS.length - 1].date.slice(0, 7)
+      const picked = mod.selectDiaryDays(CHANGELOG_DAYS, month)
+      expect(picked.diaryMonth).toBe(month)
+      expect(picked.days.length).toBeGreaterThan(0)
+      expect(picked.days.every((d) => d.date.slice(0, 7) === month)).toBe(true)
+      // 非法 / 无数据月份回退默认最近 1 天，不 404
+      expect(mod.selectDiaryDays(CHANGELOG_DAYS, 'bogus').days.length).toBe(1)
+      expect(mod.selectDiaryDays(CHANGELOG_DAYS, '1999-01').days.length).toBe(1)
+      // 页面必须走 selectDiaryDays 切片，禁止全量 map（折叠不减字节，必须不渲染）
+      const page = read(PAGE)
+      expect(page).toContain('selectDiaryDays(CHANGELOG_DAYS')
+      expect(page).not.toContain('{CHANGELOG_DAYS.map(')
+      expect(page).toContain('更早日记')
+    })
+
+    it('loadChangelog / summarizeReleases 模块级 memoize（每请求不重校验 6910 条）', async () => {
+      const mod = await import('@/lib/changelog')
+      const a = mod.loadChangelog()
+      expect(mod.loadChangelog()).toBe(a)
+      expect(mod.summarizeReleases(a)).toBe(mod.summarizeReleases(a))
+    })
+
+    it('diary 参数经 changelogFilterHref 往返保留（分页/筛选不丢日记月份）', async () => {
+      const mod = await import('@/lib/changelog')
+      // 更早日记链接与分页链接都靠此参数保持 ?diary= 上下文，丢了会跳回最近 1 天
+      expect(mod.changelogFilterHref({ diary: '2026-11' })).toBe('/changelog?diary=2026-11')
+      expect(mod.changelogFilterHref({ month: '2026-12', page: 2, diary: '2026-11' })).toBe(
+        '/changelog?month=2026-12&page=2&diary=2026-11',
+      )
+      // 未选日记月份（null/undefined）不产生空参数，返回最近日记链接保持干净
+      expect(mod.changelogFilterHref({ diary: null })).toBe('/changelog')
+      expect(mod.changelogFilterHref({ page: 2, diary: null })).toBe('/changelog?page=2')
+    })
+
+    it('selectDiaryDays 边界：空数据/空白月份/选最新月时 earlierMonths 去重且不含已渲染月', async () => {
+      const mod = await import('@/lib/changelog')
+      const days = [
+        { date: '2026-12-26' },
+        { date: '2026-12-25' },
+        { date: '2026-11-30' },
+        { date: '2026-11-01' },
+        { date: '2026-10-15' },
+      ]
+      // 空数据不抛错、totalDays 如实为 0
+      expect(mod.selectDiaryDays([], undefined)).toEqual({
+        days: [],
+        diaryMonth: null,
+        earlierMonths: [],
+        totalDays: 0,
+      })
+      // 带空白的合法月份按 trim 后命中（URL 参数常带空格）
+      const trimmed = mod.selectDiaryDays(days, ' 2026-11 ')
+      expect(trimmed.diaryMonth).toBe('2026-11')
+      expect(trimmed.days.map((d) => d.date)).toEqual(['2026-11-30', '2026-11-01'])
+      expect(trimmed.earlierMonths).toEqual(['2026-12', '2026-10'])
+      expect(trimmed.totalDays).toBe(5)
+      // 选最新月：渲染该月全部天，earlierMonths 只剩更早两月且每月只出现一次
+      const latest = mod.selectDiaryDays(days, '2026-12')
+      expect(latest.days.map((d) => d.date)).toEqual(['2026-12-26', '2026-12-25'])
+      expect(latest.earlierMonths).toEqual(['2026-11', '2026-10'])
+      // 默认视图：只渲染最近 1 天，同月其余天仍经 earlierMonths 可达
+      const def = mod.selectDiaryDays(days, undefined)
+      expect(def.days.map((d) => d.date)).toEqual(['2026-12-26'])
+      expect(def.earlierMonths).toEqual(['2026-12', '2026-11', '2026-10'])
+    })
+
+    it('buildDiaryNavLinks：更早月份链接保留筛选上下文，已选月份追加返回链接，空切片无导航', async () => {
+      const mod = await import('@/lib/changelog')
+      const base = { month: '2026-12', page: 2 }
+      // 默认视图：每未渲染月一条 ?diary= 链接，筛选/分页保留、锚回日记标题，无返回链接
+      expect(mod.buildDiaryNavLinks({ diaryMonth: null, earlierMonths: ['2026-11', '2026-10'] }, base)).toEqual([
+        { key: '2026-11', label: '2026-11 日记', href: '/changelog?month=2026-12&page=2&diary=2026-11#changelog-diary-heading' },
+        { key: '2026-10', label: '2026-10 日记', href: '/changelog?month=2026-12&page=2&diary=2026-10#changelog-diary-heading' },
+      ])
+      // 已选月份：末尾追加不带 diary 的返回链接（其余上下文不变）
+      const picked = mod.buildDiaryNavLinks({ diaryMonth: '2026-11', earlierMonths: ['2026-12'] }, base)
+      expect(picked[picked.length - 1]).toEqual({
+        key: 'recent',
+        label: '返回最近日记',
+        href: '/changelog?month=2026-12&page=2#changelog-diary-heading',
+      })
+      // 无更早月份且未选月份：空数组，页面据此不渲染导航
+      expect(mod.buildDiaryNavLinks({ diaryMonth: null, earlierMonths: [] }, {})).toEqual([])
+      // 页面必须走 buildDiaryNavLinks 构造导航，不在 JSX 里拼 diary 链接
+      expect(read(PAGE)).toContain('buildDiaryNavLinks(diary')
     })
   })
 

@@ -109,12 +109,11 @@
           "title": "OpenAPI 契约覆盖",
           "status": "landed",
           "evidence": [
-            "packages/core/src/rest-responses.ts:RESPONSE_SCHEMA_BINDINGS",
-            "packages/core/src/rest-responses.ts:AccountRegisterResponse",
-            "packages/core/src/rest-responses.ts:AccountLoginResponse",
-            "packages/core/src/rest-responses.ts:OkMessageResponse"
+            "packages/core/src/rest-responses/bindings.ts:RESPONSE_SCHEMA_BINDINGS",
+            "packages/core/src/rest-responses/plugin-lifecycle.ts:AccountRegisterResponse",
+            "packages/core/src/rest-responses/plugin-lifecycle.ts:OkMessageResponse"
           ],
-          "note": "账号生命周期 6 条写路由（register/login/verify-email/resend/forgot/reset）已全量绑定 Zod 契约并移除豁免，全仓 39 项规划已 100% 全部 landed"
+          "note": "账号生命周期写路由已全量绑定 Zod 契约并移除豁免，全仓 39 项规划已 100% 全部 landed。2026-12-24 证据漂移修复：rest-responses.ts 已拆分为 rest-responses/ 目录（bindings.ts 持 RESPONSE_SCHEMA_BINDINGS、plugin-lifecycle.ts 持账号响应 schema）；遗留 POST /api/account/login 已下线（登录走 better-auth，见 apps/api/src/auth-better.ts），AccountLoginResponse 随之移除，bindings 现绑 register/verify-email/resend-verification/forgot-password/reset-password 5 条"
         }
       ]
     },
@@ -190,9 +189,9 @@
           "title": "Node 24 erasableSyntaxOnly + vision.ts 参数属性修复",
           "status": "landed",
           "evidence": [
-            "tsconfig.base.json:erasableSyntaxOnly",
-            "apps/api/src/vision.ts:readonly reason"
-          ]
+            "tsconfig.base.json:erasableSyntaxOnly"
+          ],
+          "note": "2026-12-24 证据漂移修复：apps/api/src/vision.ts 已不存在（全仓无 vision.ts），参数属性修复的落点文件随功能移除；erasableSyntaxOnly 仍在 tsconfig.base.json 生效，后续参数属性写法会被类型检查直接拦下，以此为据"
         },
         {
           "id": "T-1",
@@ -220,7 +219,7 @@
           "status": "landed",
           "evidence": [
             "packages/mcp/test/mcp-http.test.ts:apps/mcp/src/http-server.ts",
-            "apps/mcp/src/http-server.ts:packages/mcp/src/handlers.ts"
+            "apps/mcp/src/http-server.ts:@navhub/mcp/handlers"
           ]
         },
         {

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createFeedLastGoodStore } from "../src/lib/seo/feed-last-good";
+import {
+  createFeedLastGoodStore,
+  FEED_LAST_GOOD_MAX_ORIGINS,
+} from "../src/lib/seo/feed-last-good";
 
 /**
  * feed.xml last-good 兜底守卫（2026-12-25，#844）。
@@ -37,6 +40,36 @@ describe("feed last-good store", () => {
     store.set("https://www.58q8.com", "<rss>a</rss>", 1);
     expect(store.get("https://example.com")).toBeNull();
   });
+
+  it("条数封顶 LRU 淘汰，请求头 origin 灌注不撑爆内存", () => {
+    // 顶层 feed 在 NAVHUB_SITE_URL 未配时 origin 来自请求头，伪造 Host
+    // 可灌任意多 origin；上限必须生效且合法 origin 刷新后保活
+    expect(FEED_LAST_GOOD_MAX_ORIGINS).toBeGreaterThanOrEqual(2);
+    expect(FEED_LAST_GOOD_MAX_ORIGINS).toBeLessThanOrEqual(16);
+    const store = createFeedLastGoodStore(3);
+    store.set("https://www.58q8.com", "<rss>legit</rss>", 1);
+    store.set("https://a.example", "<rss>a</rss>", 2);
+    store.set("https://b.example", "<rss>b</rss>", 3);
+    // 合法 origin 成功生成刷新，排到 LRU 队尾
+    store.set("https://www.58q8.com", "<rss>legit2</rss>", 4);
+    store.set("https://c.example", "<rss>c</rss>", 5);
+    // 超限淘汰最久未刷新的 a，合法快照保留且为新版
+    expect(store.get("https://a.example")).toBeNull();
+    expect(store.get("https://www.58q8.com")?.xml).toBe("<rss>legit2</rss>");
+    expect(store.get("https://b.example")).not.toBeNull();
+    expect(store.get("https://c.example")).not.toBeNull();
+    // 空 XML 不占名额、不触发淘汰
+    store.set("https://d.example", "   ", 6);
+    expect(store.get("https://b.example")).not.toBeNull();
+  });
+
+  it("非法上限回落默认值，不退化为无上限或零容量", () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const store = createFeedLastGoodStore(bad);
+      store.set("https://www.58q8.com", "<rss>ok</rss>", 1);
+      expect(store.get("https://www.58q8.com")?.xml).toBe("<rss>ok</rss>");
+    }
+  });
 });
 
 describe("feed 路由接线守卫", () => {
@@ -59,7 +92,8 @@ describe("feed 路由接线守卫", () => {
     expect(catchAt).toBeGreaterThanOrEqual(0);
     expect(staleAt).toBeGreaterThan(catchAt);
     expect(unavailableAt).toBeGreaterThan(staleAt);
-    // 旧版短缓存，中枢恢复后快速换新版
-    expect(src).toContain("s-maxage=300");
+    // 旧版短缓存分档走 feedCacheControl（#1888：请求头 origin 不进
+    // 共享长缓存，配置 origin 旧版仍 s-maxage=300，中枢恢复后快速换新版）
+    expect(src).toContain("feedCacheControl(originFromHeader, true)");
   });
 });

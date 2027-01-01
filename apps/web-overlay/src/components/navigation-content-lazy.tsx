@@ -164,12 +164,6 @@ export const PluginSpotlightContent = dynamic(
   { ssr: false, loading: () => null },
 )
 
-// A1 任务智能 2.0：懒加载，不进首页初始 SSR/JS 关键路径
-export const TaskIntelBar = dynamic(
-  () => import('@/components/task-intel-bar').then((m) => m.TaskIntelBar),
-  { ssr: false, loading: () => null },
-)
-
 // A5 今日简报活信息岛：懒加载动态岛，首屏 SSR HTML 增量为 0
 export const BriefIsland = dynamic(
   () => import('@/components/brief-island').then((m) => m.BriefIsland),

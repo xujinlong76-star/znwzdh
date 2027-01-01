@@ -16,6 +16,8 @@
  * 用法：
  *   node scripts/build-category-align-data.mjs [--version 2026-12-02.1] [--date 2026-12-02] [--check]
  *   --check 只校验并与现文件比对（不一致退出 1），不写盘。
+ *   参数 fail-closed：未知/缺值/空值/重复/非法日期一律在读文件前退出 1
+ *   （拼错 --chek 若静默忽略会落入写盘；--version 缺值会写出丢键的 JSON）。
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -79,12 +81,61 @@ export function buildCategoryAlignData(navDoc, { version, generatedAt }) {
  * 入口：读 navigation.json 生成分类对齐数据；--check 只校验不写盘，默认写 category-align-data.json。
  * 校验失败退出 1，不写盘。
  */
-function main(argv) {
+/**
+ * 严格解析参数（fail-closed）：只接受 --check、--version <v>|--version=<v>、
+ * --date <YYYY-MM-DD>|--date=<YYYY-MM-DD>。未知参数、缺值、空值、重复参数、
+ * 值以 -- 开头、日期非真实日历日一律抛错——调用方在读任何文件前判定，
+ * 避免拼错 --chek 落入写盘、缺值把 undefined 写进生成物（JSON 静默丢键）。
+ */
+export function parseBuildCategoryAlignArgs(argv) {
   const args = { version: "2026-12-02.1", date: "2026-12-02", check: false };
+  const seen = new Set();
+  const takeValue = (name, inline, i) => {
+    if (seen.has(name)) throw new Error(`参数重复: --${name}`);
+    seen.add(name);
+    const value = inline !== undefined ? inline : argv[i + 1];
+    if (value === undefined || value === "" || value.startsWith("--")) {
+      throw new Error(`参数 --${name} 缺值`);
+    }
+    return value;
+  };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--version") args.version = argv[++i];
-    else if (argv[i] === "--date") args.date = argv[++i];
-    else if (argv[i] === "--check") args.check = true;
+    const token = argv[i];
+    const eq = token.indexOf("=");
+    const name = eq === -1 ? token : token.slice(0, eq);
+    const inline = eq === -1 ? undefined : token.slice(eq + 1);
+    if (name === "--check") {
+      if (inline !== undefined) throw new Error("--check 不接受值");
+      if (seen.has("check")) throw new Error("参数重复: --check");
+      seen.add("check");
+      args.check = true;
+    } else if (name === "--version" || name === "--date") {
+      const key = name.slice(2);
+      const value = takeValue(key, inline, i);
+      if (inline === undefined) i++;
+      if (key === "version" && /\s/.test(value)) throw new Error(`--version 非法: ${value}`);
+      if (key === "date") {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+        const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+        if (!d || d.getUTCFullYear() !== +m[1] || d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) {
+          throw new Error(`--date 非法（须为真实 YYYY-MM-DD）: ${value}`);
+        }
+      }
+      args[key] = value;
+    } else {
+      throw new Error(`未知参数: ${token}`);
+    }
+  }
+  return args;
+}
+
+function main(argv) {
+  let args;
+  try {
+    args = parseBuildCategoryAlignArgs(argv);
+  } catch (err) {
+    console.error(`[build-category-align-data] ${err.message}（用法: [--version <v>] [--date <YYYY-MM-DD>] [--check]）`);
+    process.exit(1);
   }
   const navDoc = JSON.parse(readFileSync(NAV_PATH, "utf8"));
   const { errors, data } = buildCategoryAlignData(navDoc, { version: args.version, generatedAt: args.date });

@@ -16,6 +16,8 @@
 
 ### 修复
 
+- **W1486 sitemap 来源新鲜度守卫（2027-01-01，分支 `fix/w1486-sitemap-source-freshness-0101`，未合并未部署）**：新增仓内主库/备份只读投影 fixture（77 个 plugins + 14 个 sites-news-and-media 来源行，生成 77 个插件页 + 1 个作者页 + 14 个站点页，共 92 个 sitemap URL），逐条断言 loc/lastmod 成对一致，并覆盖“非片级最大值单条前移 1ms”回归；未改 sitemap 生成逻辑。证据：`pnpm exec vitest run --no-cache apps/web/test/sitemap-source-freshness.test.ts` 5/5、`check-web-overlay.mjs` exit 0（9896 文件一致）、`check-frontend-typecheck.mjs --json` 0 个 TS 错误；隔离变异副本两类均 exit 1，业务 sitemap 源文件哈希保持不变。
+
 - **生成物漂移治理与方案 B2 规则对齐（PR 待合入，未部署）**：解决 `main@fb588b6e` 存量三件套漂移（`docs-index` `581→582`、`docs-metrics` `bffRoutes 71→73`、`FILE_INDEX` `12755→12811`）及本地 `pre-commit` 与 CI `check-generated-not-in-pr.mjs` 互斥死锁（堵死 PR `#1828`/`#1829` 等）。
   - **一致规则（方案 B2 主干后置生成）**：`docs/CODEBASE_FILE_INDEX.md`、`docs/docs-index.json`、`docs/metrics.json` 一律不进 PR，合并后由 `regen-generated-docs.yml` 统一重出回推 `main`。
   - **本地钩子与清单对齐**：`scripts/install-git-hooks.mjs` 移除旧 `gen-docs-index/metrics --check` 阻断，复用 `scripts/check-generated-not-in-pr.mjs` 拦暂存区三件套；`scripts/gates.json` 撤下 `docs-index-check`/`docs-metrics-check`，改登 `generated-not-in-staged`；三份生成器（`gen-docs-metrics.mjs` 另去 `node: process.version` 环境 churn、`gen-docs-index.mjs`、`gen-file-index.mjs`）提示语统一改为 B2 口径。

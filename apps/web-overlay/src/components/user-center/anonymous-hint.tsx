@@ -48,7 +48,7 @@ export function AnonymousHint({
       </div>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button asChild size="sm" className="w-full text-xs sm:w-auto">
-          <Link href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}>登录 / 创建账号</Link>
+          <Link href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`} rel="nofollow">登录 / 创建账号</Link>
         </Button>
         {secondaryHref && secondaryLabel && (
           <Button asChild variant="outline" size="sm" className="w-full text-xs sm:w-auto">

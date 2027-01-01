@@ -322,7 +322,7 @@ export function SkinPicker({ className }: { className?: string }) {
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="cursor-pointer min-h-11 text-xs text-muted-foreground">
-          <Link href="/marketplace?kind=theme">去插件市场查看全部皮肤 →</Link>
+          <Link href="/marketplace?kind=theme" rel="nofollow">去插件市场查看全部皮肤 →</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

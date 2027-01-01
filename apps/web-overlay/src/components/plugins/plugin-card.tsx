@@ -643,6 +643,7 @@ export function PluginCard<T extends MarketplaceCard>({
           {starred && (
             <Link
               href="/marketplace?starred=1"
+              rel="nofollow"
               data-testid="star-recovery-hint"
               className="text-[11px] text-primary hover:underline whitespace-nowrap"
               title="只看你已星标的插件"

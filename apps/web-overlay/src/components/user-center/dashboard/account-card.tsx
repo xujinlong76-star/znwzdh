@@ -279,7 +279,7 @@ export function AccountCard({
 
         <div className="relative mt-4 flex flex-wrap items-center gap-2 pt-1">
           <Button asChild size="sm" className="w-full text-xs sm:w-auto">
-            <Link href="/auth/signin?callbackUrl=/me">登录 / 创建账号</Link>
+            <Link href="/auth/signin?callbackUrl=/me" rel="nofollow">登录 / 创建账号</Link>
           </Button>
           <Button asChild variant="outline" size="sm" className="flex-1 text-xs sm:flex-none">
             <Link href="/favorites">查看本机收藏</Link>

@@ -24,7 +24,7 @@
  *   node scripts/check-frontend-typecheck.mjs --list    # 打印全部错误
  *   node scripts/check-frontend-typecheck.mjs --json
  *
- * 退出码：0 达标；1 超阈值；2 执行失败（tsc 起不来等）。
+ * 退出码：0 达标；1 超阈值；2 执行失败（参数错误、tsc 起不来等）。
  */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -37,10 +37,34 @@ const TSC = join(ROOT, "node_modules", "typescript7", "bin", "tsc");
 const argv = process.argv.slice(2);
 const P = "[frontend-typecheck] ";
 
-const maxArg = argv.find((a) => a.startsWith("--max="));
-const maxErrors = maxArg ? Number(maxArg.slice(6)) : 0;
-if (!Number.isFinite(maxErrors) || maxErrors < 0) {
-  console.error(P + "--max 需要一个 >=0 的数字");
+// 参数 fail-closed：未知/重复/非整数阈值一律 exit 2，不静默忽略后以默认阈值报绿。
+// 旧解析 argv.find 只取首个 --max 且 Number() 放行 1.5/1e9/0x10，拼错 flag 也照跑。
+let maxErrors = 0;
+const seenFlags = new Set();
+for (const arg of argv) {
+  if (arg === "--json" || arg === "--list") {
+    if (seenFlags.has(arg)) {
+      console.error(P + "参数重复：" + arg);
+      process.exit(2);
+    }
+    seenFlags.add(arg);
+    continue;
+  }
+  if (arg.startsWith("--max=")) {
+    if (seenFlags.has("--max")) {
+      console.error(P + "参数重复：--max");
+      process.exit(2);
+    }
+    seenFlags.add("--max");
+    const value = arg.slice(6);
+    if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(Number(value))) {
+      console.error(P + "--max 需要一个 >=0 的整数，收到：" + (value || "(空)"));
+      process.exit(2);
+    }
+    maxErrors = Number(value);
+    continue;
+  }
+  console.error(P + "未知参数：" + arg + "（仅支持 --json / --list / --max=N）");
   process.exit(2);
 }
 

@@ -266,7 +266,7 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
     expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-contain'")
     expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-cover'")
     expect(cardSrc).toContain("thumbnail.kind !== 'favicon' && 'p-0'")
-    expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,2.5rem)]')
+    expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,2.75rem)]')
   })
 
   it('缩略图是装饰性的，不进读屏、不抢点击（外链覆盖层仍是唯一入口）', () => {

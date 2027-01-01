@@ -25,6 +25,7 @@ import {
 import type { ArchitectureRecipe } from '@/lib/architecture-recipe'
 import { copyText } from '@/lib/clipboard'
 import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+import { countCompletedSopSteps, parseCompletedSopSteps } from '@/lib/recipe-sop-progress'
 
 
 interface ArchitectureRecipeCardProps {
@@ -68,13 +69,16 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
   const [copyGlueState, setCopyGlueState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [copyPlaybookState, setCopyPlaybookState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [completedSteps, setCompletedSteps] = useState<number[]>([])
+  // 完成数按与当前清单交集计，存档越界/漂移步号不虚高、不假全完成
+  const sopDoneCount = scaffoldData?.sopChecklist
+    ? countCompletedSopSteps(completedSteps, scaffoldData.sopChecklist.map((s) => s.step))
+    : 0
 
   useEffect(() => {
     try {
       const stored = readRaw(`navhub_recipe_sop_${recipe.id}`)
-      if (stored) {
-        setCompletedSteps(JSON.parse(stored))
-      }
+      // 存档形状校验：非数组/脏元素降级，不让脏存档崩卡片或假完成
+      setCompletedSteps(parseCompletedSopSteps(stored))
     } catch {
       // ignore
     }
@@ -409,9 +413,9 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
                   >
                     <ListChecks className="w-3 h-3" />
                     <span>保姆级执行 SOP</span>
-                    {completedSteps.length > 0 && (
+                    {sopDoneCount > 0 && (
                       <span className="ml-1 px-1.5 py-0.2 rounded-full bg-primary/20 text-primary text-[10px]">
-                        {completedSteps.length}/{scaffoldData.sopChecklist.length}
+                        {sopDoneCount}/{scaffoldData.sopChecklist.length}
                       </span>
                     )}
                   </button>
@@ -533,7 +537,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
                   )}
                 </div>
 
-                {completedSteps.length === scaffoldData.sopChecklist.length &&
+                {sopDoneCount === scaffoldData.sopChecklist.length &&
                   scaffoldData.sopChecklist.length > 0 && (
                     <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs flex items-center justify-between gap-2 shadow-2xs">
                       <div className="flex items-center gap-1.5 font-semibold">

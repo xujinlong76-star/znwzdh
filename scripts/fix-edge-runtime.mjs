@@ -33,7 +33,16 @@ const NOTE =
   "// 2026-11-07：Next 16 已废弃 Edge Runtime，且 @/lib/auth 顶层引入 node:crypto 在 Edge 图不可用。\n" +
   "// 统一改用官方推荐的 nodejs runtime（行为不变）。由 scripts/fix-edge-runtime.mjs 维护。\n";
 
-const checkOnly = process.argv.includes("--check");
+// 参数 fail-closed：只认无参（迁移写盘）或单个 --check（只读校验）。
+// 旧实现用 includes("--check")，拼错 --chek 会被静默忽略并直接批量改写源码。
+const cliArgs = process.argv.slice(2);
+if (cliArgs.length > 1 || (cliArgs.length === 1 && cliArgs[0] !== "--check")) {
+  console.error(
+    `[edge-runtime] 参数错误：未知参数 ${cliArgs.join(" ")}（只支持无参迁移或单个 --check 只读校验）`,
+  );
+  process.exit(1);
+}
+const checkOnly = cliArgs[0] === "--check";
 
 // 递归收集目录下的源码文件（绝对路径），跳过 node_modules 与隐藏目录
 function walk(dir, out = []) {

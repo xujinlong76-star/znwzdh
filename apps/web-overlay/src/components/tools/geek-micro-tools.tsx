@@ -19,6 +19,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { copyText, copyFailureToast } from '@/lib/clipboard'
+import { parseGeekTimeInput } from '@/lib/date-format'
 
 interface GeekMicroToolsProps {
   query: string
@@ -245,22 +246,23 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
 
   // 3. 时间戳转换
   const renderTime = () => {
-    const raw = parsed.args.trim()
     const now = Date.now()
-    let parsedDate: Date = new Date(now)
-
-    if (raw && raw !== 'now') {
-      const num = Number(raw)
-      if (!isNaN(num)) {
-        // 10 位为秒，13 位为毫秒
-        parsedDate = new Date(raw.length <= 10 ? num * 1000 : num)
-      } else {
-        const parsedMs = Date.parse(raw)
-        if (!isNaN(parsedMs)) {
-          parsedDate = new Date(parsedMs)
-        }
-      }
+    const result = parseGeekTimeInput(parsed.args, now)
+    if (!result.ok) {
+      return (
+        <div className="space-y-3 p-3 text-xs">
+          <div className="flex items-center gap-2 text-xs font-semibold text-primary">
+            <Clock className="w-4 h-4 text-primary" />
+            <span>Unix 时间戳与日期换算</span>
+          </div>
+          <div className="p-3 rounded-lg bg-destructive/15 text-destructive-text text-xs flex items-center gap-2 font-mono">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{result.error}。请输入秒/毫秒时间戳或日期字符串，例如 1776518400</span>
+          </div>
+        </div>
+      )
     }
+    const parsedDate = result.date
 
     const sec = Math.floor(parsedDate.getTime() / 1000)
     const ms = parsedDate.getTime()

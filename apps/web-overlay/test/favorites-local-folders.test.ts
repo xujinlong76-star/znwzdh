@@ -90,4 +90,12 @@ describe('本地收藏夹（P2）', () => {
     expect(page).not.toContain('登录后可创建收藏夹、写备注')
     expect(page).toContain('本地收藏夹仅存本机')
   })
+
+  it('上云部分失败不整表清空本地夹子', () => {
+    const page = favoritesPageWithManager()
+    // 只移除已映射夹子，未映射保留本机重试；setLocalFolders([]) 会丢未迁移分组
+    expect(page).toContain('remainingLocalFoldersAfterUpload(localFolders, mapping)')
+    expect(page).not.toContain('setLocalFolders([])')
+    expect(page).toContain('已保留在本机，下次登录会重试')
+  })
 })

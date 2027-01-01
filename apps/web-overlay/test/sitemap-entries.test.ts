@@ -35,6 +35,8 @@ describe('staticEntries', () => {
     expect(entries[0]!.priority).toBeUndefined()
     expect(entries.some((e) => e.url === `${base}/sites`)).toBe(true)
     expect(entries.some((e) => e.url === `${base}/category`)).toBe(true)
+    // /weather 可索引却曾漏出 sitemap（fixall 2026-12-23 路由全量核对守卫）
+    expect(entries.some((e) => e.url === `${base}/weather`)).toBe(true)
   })
 })
 

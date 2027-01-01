@@ -11,6 +11,7 @@ import {
   auditVideoSeoReadiness,
   buildVideoEmbedUrlForSeo,
   enrichVideoItemSeo,
+  extractVideoSeoKeywords,
   generateVideoBreadcrumbSchema,
   generateVideoObjectSchema,
   generateVideoRssFeed,
@@ -423,6 +424,31 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
         fetchImpl: fetchImpl as unknown as typeof fetch,
       })
       expect(bodies[0].keyLocation).toBe('https://nav.example.com/custom-key.txt')
+    })
+  })
+
+  describe('5. SEO 关键词短词边界（AI/Go 不被英文词内子串误触发）', () => {
+    const keywordsOf = (title: string) =>
+      extractVideoSeoKeywords({ id: 'vid_kw', title, href: 'https://example.com/v', enabled: true })
+
+    it('Godot/Google/Django/MYGO 不误报 Go，LangChain 不误报 AI', () => {
+      expect(keywordsOf('Godot 独立游戏开发实战')).not.toContain('Go')
+      expect(keywordsOf('Google 搜索优化与 Django 部署')).not.toContain('Go')
+      expect(keywordsOf('MYGO 卡组构筑讲解')).not.toContain('Go')
+      expect(keywordsOf('LangChain 教程入门')).not.toContain('AI')
+    })
+
+    it('真实命中保留：Go/Golang/AI/AIGC/OpenAI 与 CJK 相邻', () => {
+      expect(keywordsOf('Go语言并发编程实战')).toContain('Go')
+      expect(keywordsOf('Golang 微服务架构')).toContain('Go')
+      expect(keywordsOf('AI 工具选型指南')).toContain('AI')
+      expect(keywordsOf('AIGC 内容生产工作流')).toContain('AI')
+      expect(keywordsOf('OpenAI 新模型解析')).toContain('AI')
+    })
+
+    it('长词子串命中不变：Vue3→Vue、ChatGPT→GPT', () => {
+      expect(keywordsOf('Vue3 组合式 API 实战')).toContain('Vue')
+      expect(keywordsOf('ChatGPT 提示词工程')).toContain('GPT')
     })
   })
 })

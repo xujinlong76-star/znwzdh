@@ -40,6 +40,11 @@ const TECH_KEYWORD_DICTIONARY = [
   '分布式', '数据库', 'PostgreSQL', 'Redis', 'Linux', 'WebAssembly', 'WebGPU',
 ]
 
+const SHORT_WORD_PATTERNS: Record<string, RegExp> = {
+  AI: /(?<![a-z])(?:ai|aigc|openai)(?![a-z])/,
+  Go: /(?<![a-z])(?:go|golang)(?![a-z])/,
+}
+
 /**
  * 将秒数转换为符合 Schema.org / Google Video Object 标准的 ISO 8601 Duration。
  * 小于 3600 秒时保持 `PT{M}M{S}S` 格式（如 1540s -> `PT25M40S`）。
@@ -93,10 +98,16 @@ export function extractVideoSeoKeywords(
     keywords.add(categoryTitle.trim())
   }
 
-  // 2. 匹配技术词典
+  // 2. 匹配技术词典。2 字母词 AI/Go 裸子串会被任意含 ai/go 的英文词误触发
+  // （LangChain 的 chain、Godot/Google/Django），改词边界匹配并保留常用别名；
+  // 其余词保留子串（Vue3→Vue、ChatGPT→GPT 等为真实命中）。CJK 相邻仍命中。
   const haystack = `${item.title || ''} ${item.description || ''}`.toLowerCase()
   for (const dictWord of TECH_KEYWORD_DICTIONARY) {
-    if (haystack.includes(dictWord.toLowerCase())) {
+    const shortWordPattern = SHORT_WORD_PATTERNS[dictWord]
+    const matched = shortWordPattern
+      ? shortWordPattern.test(haystack)
+      : haystack.includes(dictWord.toLowerCase())
+    if (matched) {
       keywords.add(dictWord)
     }
   }

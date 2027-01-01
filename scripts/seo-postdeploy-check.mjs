@@ -151,6 +151,16 @@ async function main() {
     else if (missing.length > 0) add("robots-sitemap", "warn", `robots 缺 sitemap 声明：${missing.join(", ")}`);
     else add("robots-sitemap", "pass", `robots 声明双 sitemap 且同源（共 ${robots.sitemaps.length} 条）`);
     add("robots", "pass", "robots.txt 200 且未全站封禁");
+    // 公网回读分引擎规则真落地：服务器静态 robots.txt 遮蔽代码规则时
+    // 旧文件同样 200 + 双 sitemap，只有 GPTBot 组/Crawl-delay 能揭穿。
+    const enginesOk = robots.hasGptBot && robots.gptBotCrawlDelay !== null;
+    add(
+      "robots-engines-public",
+      enginesOk ? "pass" : "fail",
+      enginesOk
+        ? `公网 robots 含 GPTBot 组且 Crawl-delay: ${robots.gptBotCrawlDelay}`
+        : "公网 robots 缺 GPTBot 组或其 Crawl-delay（疑似静态 robots.txt 遮蔽代码规则，查服务器站点根）",
+    );
   }
 
   // 5) sitemap：条数下限、同 host、无重复/不可收录路径、规模上限
@@ -178,6 +188,9 @@ async function main() {
   // 6) /search 必须 noindex（meta 或 X-Robots-Tag 任一）
   const search = await get(`${base}/search?q=postdeploy-check`);
   const searchNoindex = hasNoindex(extractHeadSignals(search.body).robotsMeta) || hasNoindex(search.headers.get("x-robots-tag"));
+  // OpenSearch 落点回读：/search 被服务器限流（429）时地址栏搜索全灭，
+  // 与 noindex 分开报，免得 429 只显成笼统的 search-noindex fail。
+  add("search-200", search.status === 200 ? "pass" : "fail", `/search?q=postdeploy-check 返回 ${search.status}，期望 200`);
   add(
     "search-noindex",
     search.status === 200 && searchNoindex ? "pass" : "fail",

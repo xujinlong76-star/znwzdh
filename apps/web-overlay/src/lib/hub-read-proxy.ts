@@ -149,7 +149,11 @@ export async function proxyHubRead(
   const normalizedBase = base.endsWith('/api') ? base.slice(0, -4) : base
   const url = new URL(request.url)
   const timeoutMs = upstreamTimeoutMs(undefined, segments, 'GET')
-  const cacheKey = segments.join('/') + url.search
+  // 缓存键必须无歧义编码段边界：旧键 segments.join('/') + url.search 会让
+  // ['sites','x'] + '?y=1' 与 ['sites','x?y=1']（无查询串）撞键，后者本应被
+  // 段校验拒绝（403）却能命中前者缓存载荷；'x/similar' 与 'x'+'similar' 同理。
+  // JSON 编码保留段边界与段内字符，查询串以换行分隔，二者不可能串扰。
+  const cacheKey = JSON.stringify(segments) + '\n' + url.search
   const cached = readCache.get(cacheKey)
   const ageMs = cached ? Date.now() - cached.storedAt : Number.POSITIVE_INFINITY
   const ifNoneMatch = request.headers.get('if-none-match')

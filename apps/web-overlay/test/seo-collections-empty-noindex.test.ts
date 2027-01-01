@@ -32,4 +32,13 @@ describe('/collections/[slug] 空合集 noindex', () => {
   it('canonical 仍自指合集详情路径', () => {
     expect(metadata).toContain('alternates: { canonical }')
   })
+
+  it('空合集正文 BreadcrumbList/ItemList JSON-LD 同步关闭（与 metadata 同公式）', () => {
+    const body = page.slice(page.indexOf('export default async function CollectionDetailPage'))
+    expect(body).toContain('const indexable = ok && sites.length > 0')
+    expect(body).toContain('jsonLd={indexable}')
+    expect(body).toContain('{origin && indexable ? (')
+    expect(body).not.toContain('jsonLd={ok}')
+    expect(body).not.toContain('{origin && ok ? (')
+  })
 })

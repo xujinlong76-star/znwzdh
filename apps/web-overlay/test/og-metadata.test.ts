@@ -52,6 +52,8 @@ const MIGRATED = [
   "about/page.tsx",
   "admin/layout.tsx",
   "brief/page.tsx",
+  // 2026-12-28 维护轮：/brief/[date] 补分享卡接入工厂，登记防漂移。
+  "brief/[date]/page.tsx",
   "marketplace/(catalog)/categories/all/[page]/page.tsx",
   "marketplace/[slug]/preview/page.tsx",
   "marketplace/categories/page.tsx",
@@ -103,6 +105,8 @@ const MIGRATED = [
   "search/page.tsx",
   // 2026-12-23 fixall：/changelog 新页已接入 pageShareMetadata，登记防漂移。
   "changelog/page.tsx",
+  // 2026-12-28 维护轮：en/page.tsx 早已接入工厂却未登记，自动发现断言在 main 必红，补登记。
+  "en/page.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

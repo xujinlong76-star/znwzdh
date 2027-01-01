@@ -11,6 +11,7 @@ import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { formatHotValue, localizeHotLabel } from '@/lib/format-hot-value'
 import { formatClock, loadBriefByDate } from '@/lib/server/brief'
 import { siteDetailPath } from '@/lib/seo/site-url'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * 某一天的简报详情（/brief/YYYY-MM-DD）。
@@ -40,10 +41,15 @@ export async function generateMetadata({
   const { date } = await params
   // 垃圾日期不生成 title/canonical，直接 404（与页面同口径）
   if (!isRealDateKey(date)) notFound()
+  const title = `${date} 每日简报`
+  const description = `${date} 的每日简报详情：当天的全网热榜精选与站内新收录全量条目。`
   return {
-    title: `${date} 每日简报`,
-    description: `${date} 的每日简报详情：当天的全网热榜精选与站内新收录全量条目。`,
+    title,
+    description,
     alternates: { canonical: `/brief/${date}` },
+    // 分享卡走工厂（#844）：此前无 openGraph/twitter，根布局 OG 无
+    // url/title，往期简报分享出去 og:url 缺席、og:title 落空。
+    ...(await pageShareMetadata({ url: `/brief/${date}`, title, description })),
     // 往期快照不进索引，避免与 /brief 今日版重复收录
     robots: { index: false, follow: true },
   }
@@ -134,6 +140,7 @@ export default async function BriefDetailPage({
                             </a>
                             <Link
                               href={`/search?q=${encodeURIComponent(pick.title)}`}
+                              rel="nofollow"
                               aria-label={`站内搜「${pick.title}」`}
                               className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-link"
                             >

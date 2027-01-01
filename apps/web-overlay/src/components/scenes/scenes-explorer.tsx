@@ -14,7 +14,12 @@ import {
   stepShortLabel,
 } from './scene-groups'
 import { sceneGroupStyle } from './scene-visual'
-import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
+import {
+  isSceneFavoritesStorageEventKey,
+  readFavoriteIds,
+  toggleFavoriteId,
+  writeFavoriteIds,
+} from './scene-favorites'
 import { SceneStudio } from './scene-actions'
 import { onStorageChange } from '@/lib/browser-storage'
 
@@ -42,7 +47,7 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
   useEffect(() => {
     setFavoriteIds(readFavoriteIds())
     const onStorage = (e: StorageEvent) => {
-      if (e.key) return
+      if (!isSceneFavoritesStorageEventKey(e.key)) return
       setFavoriteIds(readFavoriteIds())
     }
     const offStorageChange = onStorageChange(onStorage)

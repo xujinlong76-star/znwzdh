@@ -6,6 +6,9 @@
  *  2. 坏 JSON / 非数组 / 非字符串项一律收敛为空或少项，不抛异常（隐私模式不能白屏）；
  *  3. 顺序保留：新收藏追加在尾部，列表顺序稳定，避免卡片一跳一跳。
  */
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -139,5 +142,17 @@ describe("scene favorites 跨端合并", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("scene favorites storage 接线守卫", () => {
+  it("scenes-explorer 用 isSceneFavoritesStorageEventKey 判定，不再 if (e.key) 全挡", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = readFileSync(
+      resolve(here, "../src/components/scenes/scenes-explorer.tsx"),
+      "utf8",
+    );
+    expect(src).toContain("isSceneFavoritesStorageEventKey(e.key)");
+    expect(src).not.toContain("if (e.key) return");
   });
 });

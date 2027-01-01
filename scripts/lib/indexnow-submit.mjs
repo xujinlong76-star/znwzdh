@@ -56,6 +56,56 @@ export function parseSitemapLocs(xml) {
 }
 
 /**
+ * 是否 sitemap index（根元素 <sitemapindex>，loc 指向子 sitemap 文件
+ * 而非落地页）。videos sitemap 自 2026-12-23（#1363）改分片 index 后，
+ * 推送脚本若仍按 urlset 解析，只会提取到子片 URL 本身、落地页全漏推，
+ * 且条数日志把子片数算进去形成假绿——展开前必须先判形态。
+ * @param {string} xml sitemap 原文
+ * @returns {boolean}
+ */
+export function isSitemapIndex(xml) {
+  return /<sitemapindex[\s>]/i.test(String(xml ?? ''))
+}
+
+/** sitemap index 展开的递归深度上限（index 套 index 的合法层级远小于此）。 */
+export const SITEMAP_INDEX_MAX_DEPTH = 3
+/** 单个 index 允许的子片数上限（本站 videos 约 7 片；超限视为异常显式抛错）。 */
+export const SITEMAP_INDEX_MAX_CHILDREN = 100
+
+/**
+ * 把一份 sitemap XML 展开成落地页 URL 列表：urlset 直接提取 loc；
+ * sitemapindex 逐片经 fetchXml 取子片再递归展开合并。
+ * 子片 URL 的同源校验由调用方的 fetchXml 负责（异源应抛错，不静默跟随）；
+ * 子片取数失败向上抛——宁可整轮失败显式告警，不推半份清单冒充全量。
+ * visited 防 index 自引用/环（重复子片只展开一次）。
+ * @param {string} xml sitemap 原文
+ * @param {(url: string) => Promise<string>} fetchXml 按 URL 取子片 XML
+ * @param {{ depth?: number, visited?: Set<string> }} [options] 内部递归状态
+ * @returns {Promise<string[]>} 落地页 URL（未去重、未过滤 host）
+ */
+export async function expandSitemapLocs(xml, fetchXml, options = {}) {
+  if (!isSitemapIndex(xml)) return parseSitemapLocs(xml)
+  const depth = options.depth ?? 0
+  if (depth >= SITEMAP_INDEX_MAX_DEPTH) {
+    throw new Error(`sitemap index 嵌套超过 ${SITEMAP_INDEX_MAX_DEPTH} 层，疑似环或异常结构，中止展开`)
+  }
+  const children = parseSitemapLocs(xml)
+  if (children.length > SITEMAP_INDEX_MAX_CHILDREN) {
+    throw new Error(
+      `sitemap index 子片 ${children.length} 个，超过上限 ${SITEMAP_INDEX_MAX_CHILDREN}，中止展开（先核对分片口径）`,
+    )
+  }
+  const visited = options.visited ?? new Set()
+  const out = []
+  for (const child of children) {
+    if (visited.has(child)) continue
+    visited.add(child)
+    out.push(...(await expandSitemapLocs(await fetchXml(child), fetchXml, { depth: depth + 1, visited })))
+  }
+  return out
+}
+
+/**
  * 同 host 过滤 + 去重：只保留与 origin 同 host 的 http(s) URL。
  * 异 host / 非法 URL 不静默吞——计数返回，调用方必须打印，
  * 否则「sitemap 有 7,652 条、实际提交 0 条」会被绿灯掩盖。
@@ -105,4 +155,21 @@ export function chunkUrls(urls, size = INDEXNOW_BATCH) {
     out.push(urls.slice(i, i + batchSize))
   }
   return out
+}
+
+/**
+ * 严格解析提交脚本参数（fail-closed）：只认无参（真推）与单个 --dry-run。
+ * 此前脚本用 argv.includes('--dry-run')，拼错（--dryrun）、--help 或任何
+ * 未知参数都会被忽略——环境里带 key 时本想演练却直接真推全站 URL。
+ * 与 baidu-push（#1941）、gen-indexnow-key（#1907）同口径。
+ * @param {string[]} argv process.argv.slice(2)
+ * @returns {{ dryRun: boolean }}
+ */
+export function parseIndexNowSubmitArgs(argv) {
+  const args = Array.isArray(argv) ? argv : []
+  if (args.length === 0) return { dryRun: false }
+  if (args.length === 1 && args[0] === '--dry-run') return { dryRun: true }
+  throw new Error(
+    `未知参数：${args.join(' ')}（只支持无参真推或单个 --dry-run；拼错不会被忽略后照常真推）`,
+  )
 }

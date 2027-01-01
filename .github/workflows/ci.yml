@@ -72,7 +72,10 @@ env:
   NPM_CONFIG_REGISTRY: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && 'https://registry.npmmirror.com/' || 'https://registry.npmjs.org/' }}
   # pnpm 11 的下载参数在 pnpm-workspace.yaml（旧 NPM_CONFIG_FETCH_* 不生效）。
   # Self-hosted main-push runner needs Node native fetch to honor proxy env.
-  NODE_OPTIONS: --use-env-proxy
+  # --max-old-space-size=4096：E2E webServer 与前端门禁的 next build 在默认
+  # 2GB 堆 OOM（2026-12-24 #1451 CI：heap limit 2054MB，E2E 8 片+双端全红，
+  # webServer 起不来）；与 deploy.yml 同档。只抬堆上限，不改任何门禁口径。
+  NODE_OPTIONS: --use-env-proxy --max-old-space-size=4096
 
 # pnpm 缓存治理（2026-12-18）：旧 SQLite shard1 在安装失败时无法写缓存，其他作业
 # 再次冷启动。先由 hosted runner 走官方源预取 store；仅 main/master push 单写者 save。

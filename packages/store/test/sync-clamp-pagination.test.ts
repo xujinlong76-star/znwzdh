@@ -213,4 +213,56 @@ describe("P1-3 3c/3d：同步时间戳钳制 + 增量分页", () => {
     expect(slice.nextCursor).toBeNull();
     expect(slice.version).toBe(base + 2);
   });
+
+  it("since 归一化：未来/超大游标重置全量自愈，version 不被毒化", async () => {
+    const user = "github:u-since-poison";
+    const base = Date.now() - 50_000;
+    await repo.applyFavoriteOps(user, [
+      { op: "add", siteId: "since-1", at: base + 1 },
+      { op: "add", siteId: "since-2", at: base + 2 },
+    ]);
+    // 未来游标：修复前 items 为空且 version 被顶到未来，客户端回写后永久漏拉
+    const future = await repo.listFavoritesSince(user, Date.now() + 365 * DAY);
+    expect(future.items).toHaveLength(2);
+    expect(future.version).toBe(base + 2);
+    // 超大值（PG bigint 比较溢出面）：同样重置全量，不抛错
+    const huge = await repo.listFavoritesSince(user, 1e30);
+    expect(huge.items).toHaveLength(2);
+    expect(huge.version).toBe(base + 2);
+    // 追剧同口径
+    const wUser = "github:u-since-poison-watch";
+    await repo.applyWatchOps(wUser, [
+      { op: "add", key: "p::剧", title: "剧", platformSiteId: "p", at: base + 1 },
+    ]);
+    const wFuture = await repo.listWatchSince(wUser, Date.now() + 365 * DAY);
+    expect(wFuture.items).toHaveLength(1);
+    expect(wFuture.version).toBe(base + 1);
+    // 分页模式毒游标：归一贯穿 version 计算，hasMore 页 version 只报本页进度不回毒
+    const paged = await repo.listFavoritesSince(user, Date.now() + 365 * DAY, { limit: 1 });
+    expect(paged.items).toHaveLength(1);
+    expect(paged.hasMore).toBe(true);
+    expect(paged.version).toBe(base + 1);
+  });
+
+  it("since 归一化：小数截断、负数/NaN/Infinity 按 0 全量", async () => {
+    const user = "github:u-since-dirty";
+    const base = Date.now() - 50_000;
+    await repo.applyFavoriteOps(user, [
+      { op: "add", siteId: "dirty-1", at: base + 1 },
+      { op: "add", siteId: "dirty-2", at: base + 2 },
+    ]);
+    // 小数 since 截断为 base+1：只拉 updated_at 更大的一行
+    const frac = await repo.listFavoritesSince(user, base + 1.9);
+    expect(frac.items).toHaveLength(1);
+    expect(frac.items[0]!.siteId).toBe("dirty-2");
+    for (const bad of [-5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const slice = await repo.listFavoritesSince(user, bad);
+      expect(slice.items).toHaveLength(2);
+      expect(slice.version).toBe(base + 2);
+    }
+    // 合法水位（含 5min 时钟偏移窗内）不被误重置
+    const legit = await repo.listFavoritesSince(user, base + 2);
+    expect(legit.items).toHaveLength(0);
+    expect(legit.version).toBe(base + 2);
+  });
 });

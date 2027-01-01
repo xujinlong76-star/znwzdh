@@ -138,13 +138,14 @@ describe("站点列表页必须有搜索入口", () => {
    * 原设计在 200px 内上下堆了两个搜索框（全站搜索 + 榜内筛选），
    * 交互冲突且首屏臃肿。新设计只保留「筛选当前榜单」一个输入框，
    * 全站检索由顶部全局导航与 / 快捷键覆盖，并在筛选条右侧给
-   * 「搜不到？按 / 全站检索」文字链作为出口。
+   * 「搜不到？全站检索」文字链作为出口。
    */
   it("/hot 首屏只有一个榜内筛选框，全站检索出口为 / 快捷键文字链", () => {
     const src = overlaySource("src/app/hot/hot-view.tsx");
     expect(src).not.toContain("<SearchPalette");
     expect(src).toContain("筛选当前榜单");
-    expect(src).toContain("搜不到？按 / 全站检索");
+    expect(src).toContain("搜不到？全站检索");
+    expect(src).toContain("new CustomEvent('open-spotlight')");
   });
 
   it.each(SITE_LIST_PAGES)("%s 的提示文案要说清「搜的是全部站点」", (rel) => {

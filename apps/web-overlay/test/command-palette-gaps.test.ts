@@ -58,7 +58,7 @@ describe('命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可�
 it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字链提供出口', () => {
   const src = read('src/app/hot/hot-view.tsx')
   expect(src).not.toContain('<SearchPalette')
-  expect(src).toContain('搜不到？按 / 全站检索')
+  expect(src).toContain('搜不到？全站检索')
 });
   it('SearchPalette 默认 placeholder 带后缀', () => {
     const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))

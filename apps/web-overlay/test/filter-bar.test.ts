@@ -68,7 +68,7 @@ describe("FilterBar 结构收编", () => {
   });
 
   it("hot 的全站检索出口文案仍在 hot-view 源码（search-entrypoint / command-palette 钉子）", () => {
-    expect(overlayFile("src/app/hot/hot-view.tsx")).toContain("搜不到？按 / 全站检索");
+    expect(overlayFile("src/app/hot/hot-view.tsx")).toContain("搜不到？全站检索");
   });
 });
 

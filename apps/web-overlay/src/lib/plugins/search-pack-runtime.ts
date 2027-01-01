@@ -91,13 +91,51 @@ export const DEFAULT_SEARCH_ENGINES: InstalledSearchEngine[] = [
  * 读出用户自定义的搜索引擎列表（localStorage）。
  * @returns 自定义引擎数组；服务端渲染、无数据或解析失败时返回空数组
  */
+/**
+ * 清洗一条不可信的引擎记录（localStorage 脏数据 / 插件清单共用口径）：
+ * prefix 与含 {q} 的 searchUrl 必须是非空字符串，否则整条丢弃——
+ * 脏元素若放行，getAllSearchEngines 的 e.prefix.toLowerCase() 会在
+ * 搜索框每次挂载时抛错，脏数据落盘后不清存储就永久复现。
+ * id/name 缺省回退 prefix，可选字段仅保留字符串，builtin 不从
+ * 不可信来源继承（自定义引擎永远不是内置引擎）。
+ */
+function sanitizeSearchEngine(raw: unknown): InstalledSearchEngine | null {
+  if (!raw || typeof raw !== 'object') return null
+  const engine = raw as Record<string, unknown>
+  const prefix = typeof engine.prefix === 'string' ? engine.prefix.trim() : ''
+  const searchUrl = typeof engine.searchUrl === 'string' ? engine.searchUrl.trim() : ''
+  if (!prefix || !searchUrl.includes('{q}')) return null
+  return {
+    id: typeof engine.id === 'string' && engine.id.trim() ? engine.id : prefix,
+    name: typeof engine.name === 'string' && engine.name.trim() ? engine.name.trim() : prefix,
+    prefix,
+    searchUrl,
+    ...(typeof engine.description === 'string' ? { description: engine.description } : {}),
+    ...(typeof engine.icon === 'string' ? { icon: engine.icon } : {}),
+    ...(typeof engine.pluginSlug === 'string' && engine.pluginSlug
+      ? { pluginSlug: engine.pluginSlug }
+      : {}),
+  }
+}
+
 export function getCustomSearchEngines(): InstalledSearchEngine[] {
   if (typeof window === 'undefined') return []
   try {
     const raw = readRaw(SEARCH_PACKS_STORAGE_KEY)
     if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const seenPrefixes = new Set<string>()
+    const engines: InstalledSearchEngine[] = []
+    for (const item of parsed) {
+      const engine = sanitizeSearchEngine(item)
+      if (!engine) continue
+      const key = engine.prefix.toLowerCase()
+      if (seenPrefixes.has(key)) continue
+      seenPrefixes.add(key)
+      engines.push(engine)
+    }
+    return engines
   } catch {
     return []
   }
@@ -106,16 +144,15 @@ export function getCustomSearchEngines(): InstalledSearchEngine[] {
 /**
  * 保存用户自定义搜索引擎列表到 localStorage，并广播引擎变更事件。
  * @param engines 要保存的自定义引擎数组
- * @returns 无返回值；服务端渲染或存储受限时静默跳过
+ * @returns 是否真正落盘；写失败不广播变更事件，避免假成功
  */
-export function saveCustomSearchEngines(engines: InstalledSearchEngine[]): void {
-  if (typeof window === 'undefined') return
-  try {
-    writeRaw(SEARCH_PACKS_STORAGE_KEY, JSON.stringify(engines))
-    window.dispatchEvent(new CustomEvent('navhub_search_engines_changed', { detail: engines }))
-  } catch {
-    // 忽略存储受限环境
-  }
+export function saveCustomSearchEngines(engines: InstalledSearchEngine[]): boolean {
+  if (typeof window === 'undefined') return false
+  // writeRaw 不抛错、失败返回 false（配额满/存储不可用）；此前忽略
+  // 返回值照样广播变更事件，UI 以为已保存、刷新后回退（假成功）。
+  if (!writeRaw(SEARCH_PACKS_STORAGE_KEY, JSON.stringify(engines))) return false
+  window.dispatchEvent(new CustomEvent('navhub_search_engines_changed', { detail: engines }))
+  return true
 }
 
 /** P3-8：是不是系统自带引擎。只认 builtin 字段，不认 pluginSlug（默认引擎以前挂着假的 pluginSlug）。 */

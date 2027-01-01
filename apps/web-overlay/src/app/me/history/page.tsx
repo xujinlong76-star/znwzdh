@@ -316,8 +316,12 @@ export default function SearchHistoryPage() {
     if (identityRef.current !== requestIdentity) return
     if (degraded || page === null) {
       // 降级 ≠ 空：首次加载失败落 error（带重试），加载更多失败保持原列表
+      // 并 toast 反馈（与搜索 tab A6 同口径，不静默冒充「没有更多」）。
       if (offset === 0) setVisitState('error')
-      else setVisitHasMore(true)
+      else {
+        setVisitHasMore(true)
+        toast({ title: '加载失败', description: '云端暂不可用，请稍后重试', variant: 'destructive' })
+      }
       return
     }
     setVisits((prev) => (offset === 0 ? page.items : [...prev, ...page.items]))
@@ -325,7 +329,7 @@ export default function SearchHistoryPage() {
     setVisitHasMore(page.hasMore)
     setVisitNextOffset(page.nextOffset)
     setVisitState('ready')
-  }, [visitBusy, identity])
+  }, [visitBusy, identity, toast])
 
   // A5：身份变化后访问历史必须失效——3c2470e3（U-239）只修了取数时传
   // 当前身份，没修「旧身份已加载的列表残留」：visitState 仍是 ready，

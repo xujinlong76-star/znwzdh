@@ -71,7 +71,14 @@ export default function NotificationsPage() {
       if (res.status === 401) {
         // 匿名无通知（见顶部注释）：通知挂在登录身份上，未登录就是空列表，不是云端故障。
         // 此前 401 落进 !res.ok 的 error 分支，匿名用户每次进页都看到「通知暂时取不到」。
-        setItems(offset === 0 ? [] : [])
+        if (offset > 0) {
+          // 续拉途中会话过期：保留已加载列表并如实提示，不整表清空冒充空态。
+          toast({ title: '登录状态已变化', description: '已加载的通知仍可查看，重新登录后可继续加载', variant: 'destructive' })
+          setHasMore(false)
+          setState('ready')
+          return
+        }
+        setItems([])
         setUnread(0)
         setHasMore(false)
         setNextOffset(offset)
@@ -79,7 +86,10 @@ export default function NotificationsPage() {
         return
       }
       if (!res.ok) {
+        // 续拉失败不静默（与历史页 A6 同口径）：toast 反馈、保留列表与
+        // hasMore/nextOffset，按钮仍在可重试，不把故障冒充「没有更多」。
         if (offset === 0) setState('error')
+        else toast({ title: '加载失败', description: '云端暂不可用，请稍后重试', variant: 'destructive' })
         return
       }
       const data = (await res.json()) as {
@@ -95,8 +105,9 @@ export default function NotificationsPage() {
       setState('ready')
     } catch {
       if (offset === 0) setState('error')
+      else toast({ title: '加载失败', description: '云端暂不可用，请稍后重试', variant: 'destructive' })
     }
-  }, [])
+  }, [toast])
 
   useEffect(() => {
     // 身份未就绪先不动：此刻既不知道是否登录，也不该冒然打受保护接口。

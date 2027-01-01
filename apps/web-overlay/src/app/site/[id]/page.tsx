@@ -216,7 +216,7 @@ async function loadSiteContext(site: HubSite) {
   const fromCat = (res?.hits ?? [])
     .map((h) => h.site)
     .filter((s): s is HubSite => s !== null && s.id !== site.id && s.status === 'active')
-  finalRelated = mergeRelatedCandidates(site.id, fromCat, similarSites, RELATED_LIMIT)
+  finalRelated = mergeRelatedCandidates(site.id, fromCat, similarSites, RELATED_LIMIT, site.url)
   if (fromCat.length > 0) {
     relatedScope = 'category'
     relatedLabel = defaultCategoryLabel

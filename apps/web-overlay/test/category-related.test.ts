@@ -174,4 +174,15 @@ describe('mergeRelatedCandidates：同分类优先，标签相似只补位', () 
     const out = mergeRelatedCandidates('me', [site('c1')], [site('me'), site('c1'), site('t1'), site('t2')], 3)
     expect(out.map((s) => s.id)).toEqual(['c1', 't1', 't2'])
   })
+  it('重复域名只留一，且当前站同域名重复行不互推', () => {
+    const withUrl = (id: string, url: string) => ({ id, url })
+    const out = mergeRelatedCandidates(
+      'me',
+      [withUrl('dup', 'https://deepl.test/zh'), withUrl('a', 'https://cand.test/a')],
+      [withUrl('b', 'https://www.cand.test/b'), withUrl('c', 'https://other.test/')],
+      6,
+      'https://deepl.test/translator',
+    )
+    expect(out.map((s) => s.id)).toEqual(['a', 'c'])
+  })
 })

@@ -18,6 +18,7 @@ import {
   renderContractTypes,
   typeOf,
 } from "./lib/rest-contract-types.mjs";
+import { parseArgs } from "./generate-rest-contract-types.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUTPUT = resolve(HERE, "../apps/web-overlay/src/lib/rest-contracts.generated.ts");
@@ -108,5 +109,17 @@ describe("渲染器：不支持的结构必须炸，不能静默降级", () => {
     const schema = { type: "object", properties: { a: { $ref: "#/$defs/X" } } };
     expect(findRef(schema, "#")).toBe("#/properties/a");
     expect(() => renderContractTypes([{ name: "Broken", routes: ["GET /x"], schema }])).toThrow(/\$ref/);
+  });
+});
+
+describe("CLI 参数 fail-closed：拼错 --check 不得落入写盘", () => {
+  it("无参=写入、单个 --check=只校验", () => {
+    expect(parseArgs([])).toEqual({ check: false });
+    expect(parseArgs(["--check"])).toEqual({ check: true });
+  });
+  it("未知/拼错/重复/带值参数一律抛错", () => {
+    for (const argv of [["--chek"], ["--check", "--check"], ["--check=true"], ["--json"], ["x"]]) {
+      expect(() => parseArgs(argv), argv.join(" ")).toThrow(/未知参数/);
+    }
   });
 });

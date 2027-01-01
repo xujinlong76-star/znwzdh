@@ -76,8 +76,9 @@ env:
   # （注意：GitHub Actions 顶层 env 不允许引用 vars 上下文，因此此处固定官方源；若启用自托管可在 runner .env 配镜像。）
   NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
   # pnpm 11 的下载参数在 pnpm-workspace.yaml（旧 NPM_CONFIG_FETCH_* 不生效）。
-  # Self-hosted main-push runner needs Node native fetch to honor proxy env.
-  NODE_OPTIONS: --use-env-proxy
+  # --use-env-proxy 保留代理感知；--max-old-space-size=4096 防止 16GB hosted runner 上
+  # test-e2e / next build / typecheck 命中 V8 默认 ~2GB 堆上限 OOM（run 53141011918 8 片 E2E 实证）。
+  NODE_OPTIONS: --use-env-proxy --max-old-space-size=4096
 
 # pnpm 缓存治理（2026-12-18）：旧 SQLite shard1 在安装失败时无法写缓存，其他作业
 # 再次冷启动。先由 hosted runner 走官方源预取 store；仅 main/master push 单写者 save。
@@ -118,7 +119,7 @@ jobs:
           # --no-renames：跨类型重命名（如代码改名为 .md）两侧路径都参与
           # 分类，避免只看到新名被误判纯文档；diff 出错立即失败且不输出
           # docs_only，绝不把「读不到变更面」当成纯文档或全量放行。
-          if ! files=$(git diff --no-ext-diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" --); then
+          if ! files=$(git -c core.quotepath=false diff --no-ext-diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" --); then
             echo "::error::git diff 读取 PR 变更文件失败，拒绝判定 docs_only"
             exit 1
           fi
@@ -682,7 +683,7 @@ jobs:
           smcount=$(curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -c '<loc>' || true)
           if [ "$ready" != "1" ]; then
             echo "::error::sitemap 120s 内没有 /site/* 条目（中枢失联或 seed 空），当前条目数 ${smcount}"
-            tail -20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
+            tail -n 20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           set +e
@@ -707,7 +708,7 @@ jobs:
             # 再补一条「哪一层红」：收录面族计数原样带出（抽到的页全绿但某族归零，
             # 只看红行数分辨不出来），顺带报契约红灯的条数。
             printf '::error::收录面：%s | 契约红灯 %s 条\n' \
-              "$(grep -o '共 [0-9]* 条：[^；]*' $RUNNER_TEMP/isr-live.log | head -1 | sed 's/::/--/g')" \
+              "$(grep -o '共 [0-9]* 条：[^；]*' $RUNNER_TEMP/isr-live.log | head -n 1 | sed 's/::/--/g')" \
               "$(grep -c '技术面契约不达标' $RUNNER_TEMP/isr-live.log || true)"
             exit "$rc"
           fi
@@ -778,7 +779,7 @@ jobs:
         run: |
           # 只在硬失败时用来回答「谁还占着端口」，不参与判据
           port_owner() {
-            ss -ltnp 2>/dev/null | grep -E ":$1[^0-9]" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -1
+            ss -ltnp 2>/dev/null | grep -E ":$1[^0-9]" | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -n 1
           }
           # 壳的判据与 scripts/lib/rate-limit-check.mjs 的 probePage 同一把尺
           is_shell() { printf '%s' "$1" | grep -qi 'noindex' || ! printf '%s' "$1" | grep -qiE '<h1[ >]'; }
@@ -824,7 +825,7 @@ jobs:
           done
           if [ "$hub" != "1" ]; then
             printf '::error::小额度中枢 60s 内没通过 /api/health（$NAVHUB_ISR_API_PORT 现在归 pid=%s）—— 检查没跑成，不是豁免失效\n' "$(port_owner $NAVHUB_ISR_API_PORT)"
-            tail -20 $RUNNER_TEMP/hub-limited.log || true
+            tail -n 20 $RUNNER_TEMP/hub-limited.log || true
             exit 1
           fi
           # 预热（额度未抽干）： sitemap 现渲染 + 头部那一页现渲染，最多三次
@@ -834,8 +835,8 @@ jobs:
             sm=$(curl -sf --max-time 30 http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
             # 每条赋值管道都带 || true：runner 默认可能是 -e（甚至 -eo pipefail），
             # grep 没匹配到会让整条赋值返回非 0，把「渲染链没跑通」误炸成步骤退出码 1
-            head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -1 | sed 's|<loc>||' || true)
-            tail_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | tail -1 | sed 's|<loc>||' || true)
+            head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -n 1 | sed 's|<loc>||' || true)
+            tail_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | tail -n 1 | sed 's|<loc>||' || true)
             if [ -n "${head_url:-}" ] && [ -n "${tail_url:-}" ] && ! is_shell "$(curl -s --max-time 30 "$head_url" || true)"; then
               warm=1
               break
@@ -847,7 +848,7 @@ jobs:
               "${#sm}" "$(printf '%s\n' "$sm" | grep -cE '<loc>[^<]*/site/[^<]*' || true)"
             printf '::error::$NAVHUB_ISR_WEB_PORT=%s $NAVHUB_ISR_API_PORT=%s | 中枢日志尾部：%s\n' \
               "$(port_owner $NAVHUB_ISR_WEB_PORT)" "$(port_owner $NAVHUB_ISR_API_PORT)" "$(tail -c 400 $RUNNER_TEMP/hub-limited.log | tr '\n%' '|')"
-            tail -20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true
+            tail -n 20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           # 抽干公开额度（40/min 打 45 次）：此后任何没吃到豁免的 SSR 取数都会变成壳
@@ -875,7 +876,7 @@ jobs:
             printf '::error::限流豁免检查 rc=%s（1=某阶段不成立，2=缺 NAVHUB_INTERNAL_TOKEN），额度=40/min，凭据长度=%s\n' \
               "$rc" "${#NAVHUB_INTERNAL_TOKEN}"
             printf '::error::阶段计数：%s\n' \
-              "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -4 | tr '\n%' '|')"
+              "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -n 4 | tr '\n%' '|')"
             printf '::error::输出尾部：%s\n' "$(tail -c 700 $RUNNER_TEMP/rate-limit.log | tr '\n%' '|')"
             exit "$rc"
           fi
@@ -884,13 +885,13 @@ jobs:
           # 之间就只能靠人信一次 —— 而这条检查的全部意义恰恰是「不靠信」。
           printf '::notice::限流豁免四阶段成立（额度=40/min，凭据长度=%s）：%s\n' \
             "${#NAVHUB_INTERNAL_TOKEN}" \
-            "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -4 | tr '\n%' '|')"
+            "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -n 4 | tr '\n%' '|')"
       - name: 失败时留下预览站日志
         if: ${{ failure() }}
         run: |
           for f in $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log $RUNNER_TEMP/hub-limited.log; do
             echo "===== $f"
-            tail -80 "$f" 2>/dev/null || echo "（没有这一份日志）"
+            tail -n 80 "$f" 2>/dev/null || echo "（没有这一份日志）"
           done
       - name: 清理本次 ISR 预览服务
         if: ${{ always() }}

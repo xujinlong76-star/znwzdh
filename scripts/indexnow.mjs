@@ -14,6 +14,7 @@
  * 脚本默认先做这项校验，失败会打印放置说明并退出——宁可不推，也不能推一批
  * 因 key 校验失败而全部 403 的 URL。
  *
+ * sitemap 为 index 形态时逐片展开子片再推送（子片须同源、失败整轮不推）。
  * 退出码：0 = 成功（或 dry-run）；1 = 配置/校验/提交失败。
  */
 
@@ -38,6 +39,31 @@ const valueOf = (name) => {
 function fail(message) {
   console.error(`✖ ${message}`);
   process.exit(1);
+}
+
+// 参数白名单 fail-closed：本脚本默认真推送，唯一刹车是精确匹配的 --dry-run。
+// 未知参数若静默忽略，--dryrun 拼错、--help、--base 空格形式都会绕过刹车
+// 直接把全站 URL 推给 IndexNow——宁可报错退出，也不能误推（与姊妹脚本
+// indexnow-submit.mjs 的 parseIndexNowSubmitArgs 同口径）。
+const KNOWN_FLAGS = new Set(["--dry-run", "--skip-key-check"]);
+const KNOWN_VALUES = new Set(["base", "sitemap"]);
+if (args.includes("--help") || args.includes("-h")) {
+  console.log(
+    "用法：node scripts/indexnow.mjs [--base=https://your.site] [--sitemap=<url>] [--dry-run] [--skip-key-check]",
+  );
+  process.exit(0);
+}
+const seenValues = new Set();
+for (const arg of args) {
+  if (KNOWN_FLAGS.has(arg)) continue;
+  const valueMatch = /^--([a-z-]+)=(.*)$/.exec(arg);
+  if (valueMatch && KNOWN_VALUES.has(valueMatch[1])) {
+    if (!valueMatch[2]) fail(`参数 --${valueMatch[1]}= 缺少取值`);
+    if (seenValues.has(valueMatch[1])) fail(`参数 --${valueMatch[1]}= 重复给出，只保留一个`);
+    seenValues.add(valueMatch[1]);
+    continue;
+  }
+  fail(`未知参数：${arg}（合法参数：--dry-run、--skip-key-check、--base=<url>、--sitemap=<url>；取值须用 = 形式）`);
 }
 
 const base = (valueOf("base") ?? process.env.NAVHUB_SITE_URL ?? "").trim().replace(/\/+$/, "");
@@ -137,23 +163,76 @@ if (!dryRun && !skipKeyCheck) {
   }
 }
 
-let urls;
-try {
+// 提取 XML 里全部 <loc> 文本（实体解码 + 去空白）
+function parseLocs(xml) {
+  return [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map((m) => decodeXml(m[1]).trim());
+}
+
+// sitemap index 形态判定：根元素为 <sitemapindex> 时 <loc> 是子片地址而非页面。
+// 本站 /sitemap.xml 已是 18 子片 index（#844）；不展开就只会把子片 URL 推给
+// IndexNow 并报成功，页面 URL 全部漏推（与 #1407 修的 indexnow-submit 同类，
+// 本脚本是 pnpm seo:indexnow 入口、此前未覆盖）。
+function isSitemapIndex(xml) {
+  return /<sitemapindex[\s>]/i.test(xml);
+}
+
+const MAX_SITEMAP_SHARDS = 256; // 子片数量上限，防异常 index 把推送拖成无界抓取
+const MAX_SITEMAP_DEPTH = 3; // index 嵌套深度上限（正常站点只有一层）
+
+// 递归收集页面 URL：urlset 直接取同源 loc；index 逐片展开。
+// 子片必须是同源 http(s) 地址——sitemap 内容不可信，异源子片既可能把抓取
+// 引到第三方（SSRF 面），其页面也进不了 IndexNow 的同 host urlList；
+// 异源/非法子片、子片抓取失败、嵌套过深、环路一律抛错 fail-closed：
+// 宁可整轮不推并报错，也不部分推送后报成功（假覆盖）。
+async function collectSitemapUrls(url, depth, visited, stats) {
+  if (visited.has(url)) throw new Error(`sitemap 子片环路：${redact(url)}`);
+  visited.add(url);
   // sitemap 可达 MB 级：给 32MB 上限（仍防无限响应），超限显式失败而非截断解析
-  const sitemap = await fetchText(sitemapUrl, { redirect: 'follow' }, 32 * 1024 * 1024);
-  urls = [...sitemap.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)]
-    .map((m) => decodeXml(m[1]).trim())
-    .filter((raw) => {
+  const xml = await fetchText(url, { redirect: 'follow' }, 32 * 1024 * 1024);
+  const locs = parseLocs(xml);
+  if (!isSitemapIndex(xml)) {
+    return locs.filter((raw) => {
       try {
-        const url = new URL(raw);
+        const parsed = new URL(raw);
         // IndexNow 只接受提交 host 下的 URL；跨域条目直接丢弃
-        return url.origin === baseUrl.origin && (url.protocol === "https:" || url.protocol === "http:");
+        return parsed.origin === baseUrl.origin && (parsed.protocol === "https:" || parsed.protocol === "http:");
       } catch {
         return false;
       }
     });
+  }
+  if (depth >= MAX_SITEMAP_DEPTH) {
+    throw new Error(`sitemap index 嵌套超过 ${MAX_SITEMAP_DEPTH} 层：${redact(url)}`);
+  }
+  if (locs.length > MAX_SITEMAP_SHARDS) {
+    throw new Error(`sitemap index 子片数 ${locs.length} 超过上限 ${MAX_SITEMAP_SHARDS}：${redact(url)}`);
+  }
+  const pages = [];
+  for (const shard of locs) {
+    let parsed;
+    try {
+      parsed = new URL(shard);
+    } catch {
+      throw new Error(`sitemap index 含非法子片地址：${redact(shard)}`);
+    }
+    if (parsed.origin !== baseUrl.origin || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
+      throw new Error(`sitemap index 含异源子片（拒绝抓取）：${redact(shard)}`);
+    }
+    stats.shards += 1;
+    pages.push(...(await collectSitemapUrls(parsed.href, depth + 1, visited, stats)));
+  }
+  return pages;
+}
+
+let urls;
+const sitemapStats = { shards: 0 };
+try {
+  urls = await collectSitemapUrls(sitemapUrl, 0, new Set(), sitemapStats);
 } catch (error) {
   fail(`读取 sitemap 失败：${error.message}`);
+}
+if (sitemapStats.shards > 0) {
+  console.log(`· sitemap 为 index 形态，已展开 ${sitemapStats.shards} 个子片`);
 }
 
 // 同一 URL 在 sitemap 里重复出现时只提交一次

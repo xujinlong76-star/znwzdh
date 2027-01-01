@@ -6,6 +6,7 @@ import {
   expandSitemapLocs,
   filterSameHostUrls,
   isSitemapIndex,
+  parseIndexNowSubmitArgs,
   parseSitemapLocs,
 } from './lib/indexnow-submit.mjs'
 
@@ -138,5 +139,18 @@ describe('expandSitemapLocs（sitemap index 子片展开，#1363 分片后）', 
     const self = index(['https://www.58q8.com/self.xml'])
     // visited 先拦重复子片：自引用只展开一层后清单为空，不无限递归
     await expect(expandSitemapLocs(self, async () => self)).resolves.toEqual([])
+  })
+})
+
+describe('parseIndexNowSubmitArgs（参数 fail-closed）', () => {
+  it('无参真推、单个 --dry-run 演练', () => {
+    expect(parseIndexNowSubmitArgs([])).toEqual({ dryRun: false })
+    expect(parseIndexNowSubmitArgs(['--dry-run'])).toEqual({ dryRun: true })
+  })
+
+  it('拼错/未知/重复参数抛错，不忽略后照常真推', () => {
+    for (const argv of [['--dryrun'], ['--help'], ['-n'], ['--dry-run', '--dry-run'], ['x']]) {
+      expect(() => parseIndexNowSubmitArgs(argv)).toThrow('未知参数')
+    }
   })
 })

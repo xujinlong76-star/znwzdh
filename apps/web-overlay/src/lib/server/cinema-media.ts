@@ -8,8 +8,9 @@ import { cacheLife } from 'next/cache'
  * 不进 RSC payload（整份 JSON 约 216KB，全传会把首页 flight 撑大）。
  *
  * 读不到 / 解析失败 / 形状不对一律返回 null，调用方退化为客户端 fetch
- *（影院组件原有逻辑），不弹错。文件是静态素材、内容不随请求变，进程内
- * 缓存一次读取结果；改图要重新部署，本就是静态资源同一节奏。
+ *（影院组件原有逻辑），不弹错。文件是静态素材、内容不随请求变，成功
+ * 结果进程内缓存一次；null 不缓存（见 getFirstDramaPoster），改图要重新
+ * 部署，本就是静态资源同一节奏。
  */
 
 import { readFile } from 'node:fs/promises'
@@ -47,9 +48,19 @@ let cached: Promise<DramaPoster | null> | null = null
 /** 首张海报（posters[0]），读不到返回 null（调用方退化为客户端 fetch）。 */
 export async function getFirstDramaPoster(): Promise<DramaPoster | null> {
   'use cache'
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   if (!cached) cached = readFirstPoster()
-  return cached
+  const poster = await cached
+  if (poster === null) {
+    // 降级 null 短命（与首页 homeCacheLife 同口径 5/5/30）：原无条件
+    // 300/3600/86400 把一次读不到钉住 expire=86400，且进程级 cached
+    // Promise 永不失效——文件后来补上（挂载/拷贝修复）也要等进程重启
+    // 首页 SSR 才有海报。清进程缓存让下一次调用重读，成功守原长档。
+    cached = null
+    cacheLife({ stale: 5, revalidate: 5, expire: 30 })
+  } else {
+    cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
+  }
+  return poster
 }
 
 // 按候选路径顺序读第一张剧集海报文案 JSON；读到文件但形状不对即返回 null，不再试下一路径

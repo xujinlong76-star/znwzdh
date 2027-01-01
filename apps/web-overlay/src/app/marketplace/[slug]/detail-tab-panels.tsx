@@ -130,7 +130,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                           key={`${src}-${idx}`}
                           href={safeHref(src)}
                           target="_blank"
-                          rel="noreferrer noopener"
+                          rel="ugc nofollow noopener noreferrer"
                           className="block aspect-video rounded-xl border border-border/70 bg-card/60 overflow-hidden hover:border-primary/40 transition-colors"
                         >
                           <img
@@ -182,7 +182,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                         <a
                           href={safeHref(site.url)}
                           target="_blank"
-                          rel="noreferrer noopener"
+                          rel="ugc nofollow noopener noreferrer"
                           className="text-[11px] text-sky-700 dark:text-sky-400 hover:underline truncate block"
                         >
                           {site.url}

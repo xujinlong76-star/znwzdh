@@ -245,7 +245,7 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
                 {items.map((item) => (
                   <article key={item.siteId} className="rounded-xl border border-border/70 bg-card p-5 space-y-3">
                     <h2 className="text-base font-semibold text-foreground">
-                      <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.url)} className="inline-flex items-center gap-1.5 break-words" rel="noreferrer noopener">
+                      <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.url)} className="inline-flex items-center gap-1.5 break-words" rel="ugc nofollow noopener noreferrer">
                         <span className="break-words">{item.title}</span>
                         <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                       </SiteOutboundLink>

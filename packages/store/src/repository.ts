@@ -43,6 +43,7 @@ import type {
 
 import * as sitesRepo from "./repository/sites.ts";
 import * as sitesBatchRepo from "./repository/sites-batch.ts";
+import { fillSiteFacetsBatch, type SiteFacetFill } from "./repository/site-tags-facets.ts";
 import * as categoriesRepo from "./repository/categories.ts";
 import * as registrySeedRepo from "./repository/category-registry.ts";
 import * as embeddingsRepo from "./repository/embeddings.ts";
@@ -441,6 +442,10 @@ export class Repository extends JobsDelegations {
 
   async fillSiteFacetsIfAbsent(siteId: string, facetKey: string, facetValues: string[]): Promise<number> {
     return sitesRepo.fillSiteFacetsIfAbsent(this, siteId, facetKey, facetValues);
+  }
+
+  async fillSiteFacetsBatch(fills: SiteFacetFill[]): Promise<number[]> {
+    return fillSiteFacetsBatch(this, fills);
   }
 
 /** 单键替换分面值（存量污染治愈专用，其余键不动）。 */

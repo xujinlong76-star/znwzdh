@@ -7,8 +7,9 @@
  * 是自动推导回填语义（只填空缺、绝不覆盖人工值）。
  */
 import { randomUUID } from "node:crypto";
-import { isFacetMissingSentinel } from "@navhub/core";
+import { isFacetMissingSentinel, isLegacySceneFallback } from "@navhub/core";
 import type { Repository } from "../repository.ts";
+import { chunkList, inPredicate } from "../sql-in.ts";
 import { slugify } from "./dialect.ts";
 
 /**
@@ -64,6 +65,8 @@ export async function setSiteFacets(
   rawFacets: Record<string, string[] | string | null | undefined>,
 ): Promise<void> {
   return repo.withTransaction(async () => {
+    // PG 的空分面键无行可锁；人工替换和批量回填都先锁所属站点。
+    if (repo.db.dialect === "pg") await repo.raw("SELECT id FROM sites WHERE id = ? FOR UPDATE", [siteId]);
     await repo.run("DELETE FROM site_facets WHERE site_id = ?", [siteId]);
     for (const [rawKey, rawVals] of Object.entries(rawFacets)) {
       const key = rawKey.trim().toLowerCase();
@@ -113,6 +116,10 @@ export async function fillSiteFacetIfAbsent(
   );
 }
 
+function normalizedValues(values: string[]): string[] {
+  return [...new Set(values.map((v) => v.trim().toLowerCase()).filter((v) => v && !isFacetMissingSentinel(v)))];
+}
+
 /** 多值版 fill-if-absent：分面键整体缺失时一次写入全部推导值，已有任一值则整键跳过（人工标注不被推导稀释）。 */
 export async function fillSiteFacetsIfAbsent(
   repo: Repository,
@@ -121,7 +128,7 @@ export async function fillSiteFacetsIfAbsent(
   facetValues: string[],
 ): Promise<number> {
   const key = facetKey.trim().toLowerCase();
-  const values = [...new Set(facetValues.map((v) => v.trim().toLowerCase()).filter((v) => v && !isFacetMissingSentinel(v)))];
+  const values = normalizedValues(facetValues);
   if (!key || values.length === 0) return 0;
   return repo.withTransaction(async () => {
     const existing = await repo.raw(
@@ -133,6 +140,79 @@ export async function fillSiteFacetsIfAbsent(
       await repo.run("INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES (?, ?, ?)", [siteId, key, val]);
     }
     return values.length;
+  });
+}
+
+export interface SiteFacetFill {
+  siteId: string;
+  facetKey: string;
+  values: string[];
+  /** 只允许治愈 scene 的旧二元组；空数组表示清掉旧签名。 */
+  healLegacyScene?: boolean;
+}
+
+/** 返回与输入逐项对应的新增行数；治愈项按站计（含清空），跳过项为 0。 */
+export async function fillSiteFacetsBatch(repo: Repository, fills: SiteFacetFill[]): Promise<number[]> {
+  if (!fills.length) return [];
+  const ids = [...new Set(fills.map((f) => f.siteId))].sort();
+  const pair = (id: string, key: string) => JSON.stringify([id, key]);
+  return repo.withTransaction(async () => {
+    // SQLite 的 BEGIN IMMEDIATE 已串行化写；PG 按固定顺序锁站，避免与人工替换交错。
+    const existing = new Map<string, string[]>();
+    for (const part of chunkList(ids)) {
+      if (repo.db.dialect === "pg") {
+        const lock = inPredicate("id", part);
+        await repo.raw(`SELECT id FROM sites WHERE ${lock.sql} ORDER BY id FOR UPDATE`, lock.params);
+      }
+      const pred = inPredicate("site_id", part);
+      const rows = await repo.raw(`SELECT site_id, facet_key, facet_value FROM site_facets WHERE ${pred.sql}`, pred.params);
+      for (const row of rows) {
+        // 与 rowToSite 的读侧归一一致，旧库的 PRICING 也算已有 pricing。
+        const key = pair(String(row.site_id), String(row.facet_key).trim().toLowerCase());
+        const values = existing.get(key) ?? [];
+        values.push(String(row.facet_value));
+        existing.set(key, values);
+      }
+    }
+
+    const counts = fills.map(() => 0);
+    const owners = new Map<string, number>();
+    const healIds: string[] = [];
+    const inserts: string[][] = [];
+    for (const [i, fill] of fills.entries()) {
+      const key = fill.facetKey.trim().toLowerCase();
+      const ref = pair(fill.siteId, key);
+      if (!key || owners.has(ref)) continue;
+      const stored = existing.get(ref);
+      const values = normalizedValues(fill.values);
+      if (key === "scene" && fill.healLegacyScene) {
+        // 签名探测后管理员可能已改过值，必须在写锁内再确认。
+        if (stored && !isLegacySceneFallback(stored)) continue;
+        if (stored) healIds.push(fill.siteId);
+        counts[i] = 1;
+      } else if (stored || !values.length) continue;
+      owners.set(ref, i);
+      for (const value of values) inserts.push([fill.siteId, key, value]);
+    }
+
+    for (const part of chunkList(healIds)) {
+      const pred = inPredicate("site_id", part);
+      await repo.run(`DELETE FROM site_facets WHERE LOWER(TRIM(facet_key)) = 'scene' AND ${pred.sql}`, pred.params);
+    }
+    // 一行三个绑定参数，给 SQLite 旧构建的 999 上限留余量。跨片多值键在同一事务提交。
+    const rowsPerInsert = 300;
+    for (let start = 0; start < inserts.length; start += rowsPerInsert) {
+      const rows = inserts.slice(start, start + rowsPerInsert);
+      const inserted = await repo.raw(
+        `INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES ${rows.map(() => "(?,?,?)").join(",")}
+         ON CONFLICT DO NOTHING RETURNING site_id, facet_key`, rows.flat(),
+      );
+      for (const row of inserted) {
+        const i = owners.get(pair(String(row.site_id), String(row.facet_key)))!;
+        if (row.facet_key !== "scene" || !fills[i]!.healLegacyScene) counts[i] = counts[i]! + 1;
+      }
+    }
+    return counts;
   });
 }
 
@@ -149,7 +229,7 @@ export async function replaceSiteFacetValues(
 ): Promise<void> {
   const key = facetKey.trim().toLowerCase();
   if (!key) return;
-  const values = [...new Set(facetValues.map((v) => v.trim().toLowerCase()).filter((v) => v && !isFacetMissingSentinel(v)))];
+  const values = normalizedValues(facetValues);
   return repo.withTransaction(async () => {
     await repo.run("DELETE FROM site_facets WHERE site_id = ? AND facet_key = ?", [siteId, key]);
     for (const val of values) {

@@ -8,6 +8,7 @@
  * 这样做的代价是向量列在 schema 里"看不见"，收益是同一份表定义能同时跑两种数据库，
  * 方言差异被收敛到 `driver.ts` 与 `vec.ts` 两个文件里。
  */
+import { desc } from "drizzle-orm";
 import { sqliteTable, text, integer, real, blob, index, uniqueIndex, primaryKey } from "drizzle-orm/sqlite-core";
 
 // 默认时间戳：毫秒 epoch，供各表 created_at / updated_at 默认值用
@@ -116,6 +117,7 @@ export const sites = sqliteTable("sites", {
   // sites_slug_idx 是部分唯一索引（WHERE slug IS NOT NULL，含软删行），
   // 由 migrateSiteSlugs 在回填后创建，不在此声明（drizzle 声明无 DDL 背书会误导）。
   index("sites_category_idx").on(t.categoryId),
+  index("sites_cat_pop_idx").on(t.deletedAt, t.enabled, t.categoryId, desc(t.popularityScore)),
   // P0-3（2026-11-27）：category_id OR sub_category_id 的 OR 谓词里，sub_category_id
   // 此前无索引 → 仪表板分类分布与插件占用检查全表扫（117ms/次，随库线性恶化）。
   index("sites_sub_category_idx").on(t.subCategoryId),
@@ -1155,4 +1157,3 @@ export const schema = {
   // better-auth 核心四表（导出别名 ba*；键名保持官方单数模型名，避免与复数 users/sessions 冲突）
   baUser, baSession, baAccount, baVerification,
 };
-

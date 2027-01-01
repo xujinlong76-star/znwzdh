@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { migrateColumns, migrateSiteSlugs, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
+import { migrateColumns, migrateSiteSlugs, migrateWorkspaceBlobs, cleanupOrphanPluginCategories, SITES_CAT_POP_INDEX_DDL } from "./migrate.ts";
 import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
 import { JOBS_TABLE_DDL_PG, JOBS_TABLE_DDL_SQLITE } from "./jobs-schema.ts";
 import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin-taps-schema.ts";
@@ -130,6 +130,7 @@ CREATE TABLE IF NOT EXISTS sites (
 -- 注意：sites 的 url 唯一索引（部分索引 WHERE deleted_at IS NULL）不在此处创建——
 -- 旧库还没有 deleted_at 列，DDL 会失败。由 migrateSiteIndexes 在列迁移后创建。
 CREATE INDEX IF NOT EXISTS sites_category_idx ON sites(category_id);
+${SITES_CAT_POP_INDEX_DDL};
 CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id);
 CREATE INDEX IF NOT EXISTS sites_status_idx ON sites(status);
 CREATE INDEX IF NOT EXISTS sites_pinyin_full_idx ON sites(pinyin_full);
@@ -1094,6 +1095,7 @@ CREATE TABLE IF NOT EXISTS sites (
 -- 注意：sites 的 url 唯一索引（部分索引 WHERE deleted_at IS NULL）不在此处创建——
 -- 旧库还没有 deleted_at 列，DDL 会失败。由 migrateSiteIndexes 在列迁移后创建。
 CREATE INDEX IF NOT EXISTS sites_category_idx ON sites(category_id);
+${SITES_CAT_POP_INDEX_DDL};
 CREATE INDEX IF NOT EXISTS sites_sub_category_idx ON sites(sub_category_id);
 CREATE INDEX IF NOT EXISTS sites_status_idx ON sites(status);
 CREATE INDEX IF NOT EXISTS sites_pinyin_full_idx ON sites(pinyin_full);

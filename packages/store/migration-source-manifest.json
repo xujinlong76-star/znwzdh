@@ -43,12 +43,13 @@
     "20261214_pg_epoch_ms_bigint",
     "20261224_site_slugs",
     "20261224_facet_summary_indexes",
-    "20261224_hover_seo_fields"
+    "20261224_hover_seo_fields",
+    "20270101_sites_cat_pop_idx"
   ],
   "sourceFiles": {
-    "packages/store/src/driver.ts": "5eb56fafa4eb79e1562550d9f5dc29b445b08533ccbf2abf166266ffa382761e",
+    "packages/store/src/driver.ts": "5914d9e45868dd96beac75451cf9406f59f95df21877826418a913e7db215a42",
     "packages/store/src/jobs-schema.ts": "f70ed6aeb2247f4bcb0395bf77b84085d219aa472ff9dc4c13d8429b511e8d71",
-    "packages/store/src/migrate.ts": "1a36756eaad7a60a82b85eab487984be7ccce491533912c9ed3896ab94d842ae",
+    "packages/store/src/migrate.ts": "a64dbe866ab49c6394d759e1700bc7ce9e3f8dcfad311d218ab71f0e220dd784",
     "packages/store/src/migrations/category-audit-20261202-data.ts": "0523b9397427b75f01779fc7882493c2f7258d53240c46a051636065fc760ff7",
     "packages/store/src/migrations/category-audit-20261202.ts": "0223b9e4c3228ac0d0b7fef653b761893ec00546f0233d619fb2a7b4a46a7ea0",
     "packages/store/src/migrations/category-tree-restructure-data.ts": "a1bab31932d918dd93148c2a857cc914182d32554a569b228d362ee3f5849d38",
@@ -66,7 +67,7 @@
     "packages/store/src/migrations/scene-favorites.ts": "957f2ff8d0c99ba56326b4120efeba7c8238e3720cb5c1103ae15be77f5d2c4f",
     "packages/store/src/migrations/scene-generated.ts": "5a51b75fcca32b0b0cf919067978a726e430134715a42b23abd1b1c1ee316202",
     "packages/store/src/migrations/scene-submissions.ts": "1d66a58cb1e46b00c7a1efaa9811d5bfb3166e846d8214b85a786c750ac9f79a",
-    "packages/store/src/migrations/schema-migrations.ts": "5e5432400829c9350ecca0d506da1d351978c0ccd5f6d39f401ab4d8efd25ff9",
+    "packages/store/src/migrations/schema-migrations.ts": "f81c31c80ff653398417061eb8c37979f011d9fb78c9af9f01299d9cd3f9a54a",
     "packages/store/src/migrations/site-healing-proposals.ts": "28529a84aff0bd701a560141ec51b5957dd15e7a0336d267209b1e9dfcc75e5e",
     "packages/store/src/migrations/site-slugs.ts": "56a0bbdb77a7b04cdbed9c40e3f8c80fe53d585521748668d0fd32882c17f318",
     "packages/store/src/plugin-taps-schema.ts": "8369be3606f389e233b4860586535ffb114bda0479b106af587e850ecf042258",

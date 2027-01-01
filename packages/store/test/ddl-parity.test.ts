@@ -19,9 +19,10 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DDL } from "../src/driver.ts";
 
-const STORE_SRC = new URL("../src/", import.meta.url).pathname;
+const STORE_SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
 /** 与生成器同款提取：CREATE TABLE IF NOT EXISTS 字面量（含引号表名）。 */
 function tableNames(sql: string): Set<string> {

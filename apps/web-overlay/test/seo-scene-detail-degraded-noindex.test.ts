@@ -42,4 +42,17 @@ describe('/scenes/[id] ok 态降级/空场景 noindex', () => {
   it('正文确有 degraded 降级提示（metadata 口径的前提）', () => {
     expect(page).toContain('const degraded = ok ? probe.data.degraded : null')
   })
+
+  it('结构化数据与 metadata 同口径：noindex 态关闭面包屑与 ItemList LD', () => {
+    // 此前 Breadcrumbs 只看 ok、ItemList 只看 scene 存在，generated/
+    // degraded/空场景 noindex 页仍输出 BreadcrumbList + ItemList。
+    expect(page).toContain('const indexable =')
+    expect(page).toContain('!scene.generated &&')
+    expect(page).toContain('!degraded &&')
+    expect(page).toContain('scene.steps.length > 0 &&')
+    expect(page).toContain('scene.siteCount > 0')
+    expect(page).toContain('jsonLd={indexable}')
+    expect(page).not.toContain('jsonLd={ok}')
+    expect(page).toContain('{origin && scene && indexable ? (')
+  })
 })

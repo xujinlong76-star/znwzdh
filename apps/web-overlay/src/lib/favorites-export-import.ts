@@ -405,24 +405,72 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
     // 真实命中总数先数出来：超限文案必须用真数，拿不到就写“可能还有更多”
     const totalMatched = [...trimmed.matchAll(/<a\s+[^>]*href="[^"]+"[^>]*>/gi)].length
 
-    // 分行处理，跟踪当前层级的文件夹 <H3>
-    let currentFolder: string | undefined = undefined
+    // 文件夹栈：<H3> 声明待入文件夹，随后的 <DL> 把它压栈，
+    // </DL> 弹栈回退父级。旧实现 currentFolder 只赋值从不回退，
+    // 子文件夹关闭后父级/根级条目被误归入最后一个子文件夹。
+    // 无 <DL> 的扁平格式（<H3> 后直接跟链接）用待入文件夹兜底。
+    const folderStack: Array<string | undefined> = []
+    let pendingFolder: string | undefined = undefined
+    let hasPendingFolder = false
+    const currentFolder = (): string | undefined => {
+      if (hasPendingFolder) return pendingFolder
+      for (let i = folderStack.length - 1; i >= 0; i--) {
+        if (folderStack[i]) return folderStack[i]
+      }
+      return undefined
+    }
     const lines = trimmed.split(/\r?\n/)
 
     for (const line of lines) {
-      // 检查文件夹名 <H3 ...>FolderName</H3>
-      const folderMatch = line.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i)
-      if (folderMatch) {
-        const fName = decodeHtmlEntities(stripHtmlTags(folderMatch[1])).trim()
-        if (fName && fName !== 'Bookmarks' && fName !== '书签栏') {
-          currentFolder = fName
-          folders.add(fName)
-        }
+      // 同一行可能压缩多个标签（单行导出），按出现顺序处理事件，
+      // 否则 </DL> 与链接同行时回退会迟到一行。
+      type LineEvent =
+        | { index: number; kind: 'folder'; name: string }
+        | { index: number; kind: 'dl-open' | 'dl-close' }
+        | { index: number; kind: 'link'; match: RegExpMatchArray }
+      const events: LineEvent[] = []
+      for (const m of line.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/gi)) {
+        events.push({
+          index: m.index ?? 0,
+          kind: 'folder',
+          name: decodeHtmlEntities(stripHtmlTags(m[1])).trim(),
+        })
       }
+      for (const m of line.matchAll(/<dl\b[^>]*>/gi)) {
+        events.push({ index: m.index ?? 0, kind: 'dl-open' })
+      }
+      for (const m of line.matchAll(/<\/dl\s*>/gi)) {
+        events.push({ index: m.index ?? 0, kind: 'dl-close' })
+      }
+      for (const m of line.matchAll(/<a\s+([^>]*?)href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/gi)) {
+        events.push({ index: m.index ?? 0, kind: 'link', match: m })
+      }
+      events.sort((a, b) => a.index - b.index)
 
-      // 提取链接 <A HREF="..." ...>Title</A>
-      const aMatches = line.matchAll(/<a\s+([^>]*?)href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/gi)
-      for (const m of aMatches) {
+      for (const event of events) {
+        if (event.kind === 'folder') {
+          // 根节点名不算文件夹，但仍占一层待入位，压栈后条目归根级
+          pendingFolder =
+            event.name && event.name !== 'Bookmarks' && event.name !== '书签栏'
+              ? event.name
+              : undefined
+          hasPendingFolder = true
+          if (pendingFolder) folders.add(pendingFolder)
+          continue
+        }
+        if (event.kind === 'dl-open') {
+          folderStack.push(hasPendingFolder ? pendingFolder : undefined)
+          pendingFolder = undefined
+          hasPendingFolder = false
+          continue
+        }
+        if (event.kind === 'dl-close') {
+          folderStack.pop()
+          pendingFolder = undefined
+          hasPendingFolder = false
+          continue
+        }
+        const m = event.match
         const rawHref = decodeHtmlEntities(m[2])
         const href = sanitizeBookmarkUrl(rawHref)
         const fp = fingerprintUrl(href)
@@ -446,7 +494,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
             siteId: movedSiteId ?? generateBookmarkId(href),
             title: title.slice(0, 200),
             href,
-            folderName: currentFolder,
+            folderName: currentFolder(),
             tags,
             createdAt: Date.now(),
           })
@@ -458,7 +506,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
           siteId: movedSiteId ?? generateBookmarkId(href),
           title: title.slice(0, 200),
           href,
-          folderName: currentFolder,
+          folderName: currentFolder(),
           tags,
           createdAt: Date.now(),
         })

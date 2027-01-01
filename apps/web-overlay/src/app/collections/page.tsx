@@ -70,7 +70,10 @@ export default async function CollectionsPage() {
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
+        {/* 降级/无合集态 metadata 为 noindex：可见面包屑保留，BreadcrumbList
+            同步关闭（与 generateMetadata 同一判定，不给空壳背书） */}
         <Breadcrumbs
+          jsonLd={Boolean(cols && cols.length > 0)}
           items={[
             { label: '首页', path: '/' },
             { label: '合集', path: '/collections' },

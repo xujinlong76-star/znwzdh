@@ -22,6 +22,12 @@ describe('formatAbsoluteTime', () => {
     expect(formatAbsoluteTime(NaN)).toBe('—')
     expect(formatAbsoluteTime(Infinity)).toBe('—')
   })
+
+  it('脏时间戳返回 —：0/负数不渲染 1970 年、越界不渲染 Invalid Date', () => {
+    expect(formatAbsoluteTime(0)).toBe('—')
+    expect(formatAbsoluteTime(-1)).toBe('—')
+    expect(formatAbsoluteTime(1e20)).toBe('—')
+  })
 })
 
 describe('formatRelativeTime', () => {

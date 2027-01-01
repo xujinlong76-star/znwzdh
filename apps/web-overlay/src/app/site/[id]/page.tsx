@@ -7,6 +7,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 // 打回 PPR resume 流式壳，静态壳先刷 200）。
 export const instant = false
 import { cacheLife, cacheTag } from 'next/cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { hubGet, hubGetWithRetry } from '@/lib/server/hub'
@@ -98,14 +99,20 @@ const RELATED_LIMIT = 6
  */
 async function loadSite(id: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
-  if (!safeId) return { safeId, probe: { status: 'failed' as const } }
+  if (!safeId) {
+    cacheLife(homeCacheLife(true))
+    return { safeId, probe: { status: 'failed' as const } }
+  }
   // revalidate 必须 >0：与 loadPluginDetailCached 同款——'use cache' 内探针 fetch
   // 不进 Data Cache 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存
   // （线上抽查 no-store）。60s 与外层 cacheLife 一致。
   const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
+  // 失败结果短命（与首页 homeCacheLife 同口径，2026-12-28 fixall）：failed
+  // 探针的 noindex 降级壳此前无条件 30/60/600，中枢抖动一次被钉分钟级；
+  // ok/miss 守 30/60/600 契约，failed 改 5/5/30，恢复后快速再生。
+  cacheLife(homeCacheLife(probe.status === 'failed'))
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
@@ -284,7 +291,6 @@ function categoryNameOf(categories: HubCategory[] | null | undefined, categoryId
  */
 async function loadSiteMetadataData(safeId: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
   const [site, categories, decision] = await Promise.all([
     // 全测实证：元数据取数单次失败即泛化标题「站点详情」而正文正常；重试一次再降级。
@@ -293,6 +299,10 @@ async function loadSiteMetadataData(safeId: string) {
     // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
     loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
   ])
+  // site=null 的通用标题+noindex 降级壳短命（2026-12-28 fixall）：此前
+  // 无条件 30/300/3600，正文已恢复、metadata 仍被钉最长 300s 再验证；
+  // 成功守 30/300/3600 契约，失败改 5/5/30。
+  cacheLife(site ? { stale: 30, revalidate: 300, expire: 3600 } : homeCacheLife(true))
   return { site, categories, decision }
 }
 

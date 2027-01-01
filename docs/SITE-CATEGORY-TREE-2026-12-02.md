@@ -79,8 +79,11 @@ home-media-and-self-hosted / crm-and-enterprise-management（叶子 slug 不带 
 注册表与实况库的历史父级差异，本线只对齐 5 空根相关部分，其余保持原样登记：
 
 - 资讯媒体（news-and-media）注册叶在实况库挂内容创作根下；注册表保留资讯媒体根（实况该根仍有通用搜索叶 14 站），观察中。
-- `inference-and-deployment` 实况在 AI 工具根、注册表在后端与云；`web-novels-reading` 实况在影音娱乐、注册表在内容创作；
-  短剧两叶实况在影音娱乐、注册表在短剧根。
+  （2026-12-29 补：分叉已由播种 `parentForks` 自动报告——每次启动/seed 非空时日志一行汇总 slug 清单，
+  只报告不自动搬；收口决策后以 parentForks 回读为空为机器验收判据，不再靠人工 curl 排查。）
+- `inference-and-deployment` 实况在 AI 工具根、注册表在后端与云；短剧两叶实况在影音娱乐、注册表在短剧根。
+  （2026-12-29 订正：`web-novels-reading` 注册表现已在影音娱乐（entertainment，2026-11-29 P1 清洗切片 3 移入），
+  与实况一致，不再是分叉，原登记过期。）
 - 实况独有叶（ai-music-generation、whiteboards-and-diagrams、general-search、local-services）与
   注册独有叶（job-hunting、video-platforms）不在本线范围。
 

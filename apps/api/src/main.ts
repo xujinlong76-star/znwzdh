@@ -133,6 +133,14 @@ async function runSeedCategoryRegistry(): Promise<void> {
             `[navhub] 启动分类树收敛：搬叶 ${r.moved} 片、删陈根 ${r.removedRoots.length} 个`,
           );
         }
+        // 父级分叉只报告不自动搬（人工父级归人管）；非空必须可见，
+        // 否则 sitemap 分片/面包屑与注册表不一致只能靠人工 curl 发现。
+        if (r.parentForks.length > 0) {
+          console.warn(
+            `[navhub] 分类父级分叉 ${r.parentForks.length} 片（库内父级≠注册表父级，未自动搬）：` +
+              r.parentForks.map((f) => `${f.slug}(库:${f.dbParent}≠注册表:${f.registryParent})`).join("、"),
+          );
+        }
       },
       (err) => {
         console.warn(

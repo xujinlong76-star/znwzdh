@@ -589,7 +589,7 @@ export class Repository extends JobsDelegations {
   }
 
   /** 权威树全量播种（幂等，装包/富化前都能安全调用） */
-  async seedCategoryRegistry(): Promise<{ total: number; created: number; patched: number; failed: string[]; moved: number; removedRoots: string[] }> {
+  async seedCategoryRegistry(): Promise<{ total: number; created: number; patched: number; failed: string[]; moved: number; removedRoots: string[]; parentForks: registrySeedRepo.CategoryParentFork[] }> {
     return registrySeedRepo.seedCategoryRegistry(this);
   }
 

@@ -24,12 +24,21 @@ import {
   webPathOf,
   composeMirror,
 } from "./lib/core-mirror.mjs";
+import { parseSyncCoreMirrorsArgs } from "./lib/sync-core-mirrors-args.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const MANIFEST = join(ROOT, "scripts", "core-mirrors.json");
-const args = new Set(process.argv.slice(2));
-const CHECK = args.has("--check");
-const LIST = args.has("--list");
+// 参数 fail-closed：未知/重复/冲突参数当场退出 2，绝不落入写盘模式猜意图
+// （--chek 拼错一位曾静默写盘并退出 0）。
+let mode;
+try {
+  ({ mode } = parseSyncCoreMirrorsArgs(process.argv.slice(2)));
+} catch (err) {
+  console.error(`[core-mirror] ${err.message}`);
+  process.exit(2);
+}
+const CHECK = mode === "check";
+const LIST = mode === "list";
 
 const manifest = parseManifest(readFileSync(MANIFEST, "utf8"));
 const io = {
@@ -82,9 +91,13 @@ if (CHECK) {
 // ---- 默认：写盘 ----
 const plans = planSync(manifest.verbatim, io);
 let written = 0;
+let skipped = 0;
 for (const plan of plans) {
   if (plan.status === "missing-source" || plan.status === "empty-source") {
+    // 跳过不是成功：清单过期/事实源为空必须让调用方看见非零退出，
+    // 不能写完其余条目就报「完成」退出 0。
     console.error(`[core-mirror] 跳过 ${plan.name}：${plan.reasons.join("；")}`);
+    skipped++;
     continue;
   }
   if (plan.status === "ok") {
@@ -106,3 +119,7 @@ console.log(
     `\n           校验：node scripts/sync-core-mirrors.mjs --check` +
     `\n           覆盖层镜像一致性：node scripts/check-web-overlay.mjs`
 );
+if (skipped > 0) {
+  console.error(`[core-mirror] ${skipped} 个条目因事实源缺失/为空被跳过，同步不完整`);
+  process.exit(1);
+}

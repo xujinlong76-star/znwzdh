@@ -60,9 +60,15 @@ interface MatchedVideoContext {
 
 /** 在单个分类内按原线性扫描语义找条目（直属条目先于子分类条目） */
 function matchInCategory(cat: NavigationData["navigationItems"][number], safeId: string): MatchedVideoContext | null {
+  // 停用分类整族不可见（与 data-loader filterNavigationData、video-count、
+  // 视频 sitemap #1799 同口径）：目录读不滤 enabled，此前停用分类下视频
+  // 详情仍可索引并输出 JSON-LD。整族不匹配 → 页面 404、metadata noindex。
+  if (cat.enabled === false) return null
   const catItems: NavigationSubItem[] = [
     ...(cat.items || []),
-    ...(cat.subCategories || []).flatMap((s) => s.items || []),
+    ...(cat.subCategories || [])
+      .filter((s) => s.enabled !== false)
+      .flatMap((s) => s.items || []),
   ]
 
   for (const candidate of cat.items || []) {
@@ -81,6 +87,8 @@ function matchInCategory(cat: NavigationData["navigationItems"][number], safeId:
   }
 
   for (const sub of cat.subCategories || []) {
+    // 停用子分类整族剔除（同上口径），其条目不匹配、也不进相关推荐池。
+    if (sub.enabled === false) continue
     for (const candidate of sub.items || []) {
       if (matchesVideoIdentifier(candidate, safeId)) {
         const enriched = enrichVideoItemSeo(candidate, `${cat.title} ${sub.title}`)

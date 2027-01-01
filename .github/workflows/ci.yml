@@ -1063,6 +1063,10 @@ jobs:
       - name: 执行 Playwright E2E 测试
         id: e2e
         run: |
+          # 对齐 diy-layout-e2e.yml（#1494）：在 workflow 4GB NODE_OPTIONS 下预建 .next-e2e，
+          # 避免落入 playwright.config.ts:161 2048MB webServer 子进程构建 OOM；
+          # 产物落 apps/web/.next-e2e/BUILD_ID 后，e2e-prod-server.mjs 直接复用跳过二次构建。
+          (cd apps/web && NODE_ENV=production NEXT_DIST_DIR=.next-e2e NAVHUB_E2E_PROD=1 pnpm exec next build)
           set +e
           # 同单元测试：`pnpm test:e2e -- …` 的 `--` 会被透传给 playwright，
           # 后面的 --shard/--reporter 全被当成文件过滤器（实测两个「分片」各跑了全量）

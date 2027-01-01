@@ -200,4 +200,18 @@ describe('CI hosted 硬化守卫（全仓 16 份 workflow 治理 + OOM/uutils/�
     expect(respNightly).not.toContain('actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02')
     expect(respNightly).toContain('actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9')
   })
+
+  it('ci.yml test-e2e 在 workflow 4GB 堆下预建 .next-e2e，避免落入 playwright.config 2048MB 构建 OOM', () => {
+    const ciSrc = readWf('ci.yml')
+    const e2eIdx = ciSrc.indexOf('\n  test-e2e:\n')
+    const dockerIdx = ciSrc.indexOf('\n  docker-smoke:\n')
+    expect(e2eIdx).toBeGreaterThan(-1)
+    expect(dockerIdx).toBeGreaterThan(e2eIdx)
+    const e2eBlock = ciSrc.slice(e2eIdx, dockerIdx)
+    const prebuildPos = e2eBlock.indexOf('NEXT_DIST_DIR=.next-e2e')
+    const runE2ePos = e2eBlock.indexOf('pnpm test:e2e --grep-invert @quarantine')
+    expect(prebuildPos, 'test-e2e 缺少 NEXT_DIST_DIR=.next-e2e 预构建').toBeGreaterThan(-1)
+    expect(runE2ePos).toBeGreaterThan(prebuildPos)
+    expect(e2eBlock.slice(prebuildPos, runE2ePos)).toContain('next build')
+  })
 })

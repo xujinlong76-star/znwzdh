@@ -1,21 +1,14 @@
 {
   "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing（主源 navigation+seed-data）与 maxMissingDefault（navigation-default）分源只降不升、不许互借额度；maxRemote（主源远程引用计数）只降不升；pendingQueue 逐站登记三源无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
-  "maxMissing": 149,
-  "maxMissingDefault": 153,
-  "maxRemote": 478,
+  "maxMissing": 141,
+  "maxMissingDefault": 145,
+  "maxRemote": 468,
   "pendingQueue": [
     {
       "source": "navigation",
       "id": "nav-ae659901bcda",
       "title": "WorkBuddy",
       "url": "https://www.workbuddy.cn/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-b17881447937",
-      "title": "Genspark",
-      "url": "https://www.genspark.ai/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -90,13 +83,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-48cd498116f2",
-      "title": "QuillBot",
-      "url": "https://quillbot.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-537fa070679f",
       "title": "WPS 灵犀",
       "url": "https://lingxi.kdocs.cn/",
@@ -107,13 +93,6 @@
       "id": "nav-2ae5dace30b1",
       "title": "千问办公",
       "url": "https://qwenwork.cn/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-7b041b99d202",
-      "title": "Writer",
-      "url": "https://writer.com/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -279,20 +258,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-8adf3b0a0356",
-      "title": "Replit",
-      "url": "https://replit.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-b2060682316a",
-      "title": "Replit Agent",
-      "url": "https://replit.com/products/agent",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-e26a281385df",
       "title": "Fronty",
       "url": "https://fronty.com/",
@@ -415,13 +380,6 @@
       "id": "nav-0aea5fa596e1",
       "title": "transpic",
       "url": "https://transpic.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-a253fb8bd65a",
-      "title": "Picsart AI",
-      "url": "https://picsart.com/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -594,23 +552,9 @@
     },
     {
       "source": "navigation",
-      "id": "nav-87e3dbb9b1fb",
-      "title": "Kaggle",
-      "url": "https://www.kaggle.com/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
       "id": "nav-74d0c4c2a170",
       "title": "Scikit-learn",
       "url": "https://scikit-learn.org/",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-80458f8a8299",
-      "title": "NumPy",
-      "url": "https://numpy.org/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -1056,13 +1000,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-b17881447937",
-      "title": "Genspark",
-      "url": "https://www.genspark.ai/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-8e916e0423d2",
       "title": "Accio Work",
       "url": "https://www.accio.com/",
@@ -1140,13 +1077,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-48cd498116f2",
-      "title": "QuillBot",
-      "url": "https://quillbot.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-537fa070679f",
       "title": "WPS 灵犀",
       "url": "https://lingxi.kdocs.cn/",
@@ -1157,13 +1087,6 @@
       "id": "nav-2ae5dace30b1",
       "title": "千问办公",
       "url": "https://qwenwork.cn/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-7b041b99d202",
-      "title": "Writer",
-      "url": "https://writer.com/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -1329,20 +1252,6 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-8adf3b0a0356",
-      "title": "Replit",
-      "url": "https://replit.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-b2060682316a",
-      "title": "Replit Agent",
-      "url": "https://replit.com/products/agent",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-e26a281385df",
       "title": "Fronty",
       "url": "https://fronty.com/",
@@ -1465,13 +1374,6 @@
       "id": "nav-0aea5fa596e1",
       "title": "transpic",
       "url": "https://transpic.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-a253fb8bd65a",
-      "title": "Picsart AI",
-      "url": "https://picsart.com/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {
@@ -1651,23 +1553,9 @@
     },
     {
       "source": "navigation-default",
-      "id": "nav-87e3dbb9b1fb",
-      "title": "Kaggle",
-      "url": "https://www.kaggle.com/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
       "id": "nav-74d0c4c2a170",
       "title": "Scikit-learn",
       "url": "https://scikit-learn.org/",
-      "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation-default",
-      "id": "nav-80458f8a8299",
-      "title": "NumPy",
-      "url": "https://numpy.org/",
       "reason": "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
     },
     {

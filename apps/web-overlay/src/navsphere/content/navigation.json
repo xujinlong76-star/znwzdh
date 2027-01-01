@@ -478,6 +478,7 @@
               "hubId": "nav-b17881447937",
               "title": "Genspark",
               "href": "https://www.genspark.ai/",
+              "icon": "/brand-icons/genspark-ai.png",
               "description": "AI 智能体与搜索平台，深度研究与内容生成",
               "enabled": true,
               "tags": [
@@ -2328,6 +2329,7 @@
               "hubId": "nav-48cd498116f2",
               "title": "QuillBot",
               "href": "https://quillbot.com/",
+              "icon": "/brand-icons/quillbot-com.png",
               "description": "英文改写与润色工具，语法检查与 paraphrase",
               "enabled": true,
               "tags": [
@@ -2559,6 +2561,7 @@
               "hubId": "nav-7b041b99d202",
               "title": "Writer",
               "href": "https://writer.com/",
+              "icon": "/brand-icons/writer-com.png",
               "description": "企业级AI内容创作，AI 写作与办公工具，文案生成与内容处理",
               "enabled": true,
               "tags": [
@@ -5738,6 +5741,7 @@
               "hubId": "nav-8adf3b0a0356",
               "title": "Replit",
               "href": "https://replit.com/",
+              "icon": "/brand-icons/replit-com.png",
               "description": "云端 IDE 与 AI 编程平台，在线写代码并一键部署",
               "enabled": true,
               "tags": [
@@ -5940,6 +5944,7 @@
               "hubId": "nav-b2060682316a",
               "title": "Replit Agent",
               "href": "https://replit.com/products/agent",
+              "icon": "/brand-icons/replit-com.png",
               "description": "Replit 的 AI 编程智能体，可从想法直接生成并部署应用",
               "enabled": true,
               "tags": [
@@ -7618,6 +7623,7 @@
               "hubId": "nav-a253fb8bd65a",
               "title": "Picsart AI",
               "href": "https://picsart.com/",
+              "icon": "/brand-icons/picsart-com.svg",
               "description": "提供AI文生图能力，可生成插画、海报与创意图片",
               "enabled": true,
               "tags": [
@@ -8750,6 +8756,7 @@
               "hubId": "nav-87e3dbb9b1fb",
               "title": "Kaggle",
               "href": "https://www.kaggle.com/",
+              "icon": "/brand-icons/kaggle-com.png",
               "description": "数据科学竞赛平台，数据集、笔记本与模型竞赛",
               "enabled": true,
               "tags": [
@@ -8853,6 +8860,7 @@
               "hubId": "nav-80458f8a8299",
               "title": "NumPy",
               "href": "https://numpy.org/",
+              "icon": "/brand-icons/numpy-org.png",
               "description": "Python 科学计算基础库，提供多维数组与数值运算能力",
               "enabled": true,
               "tags": [
@@ -15923,7 +15931,7 @@
               "title": "Pixabay",
               "href": "https://pixabay.com",
               "description": "CC0 许可的图片与视频库",
-              "icon": "https://pixabay.com/favicon.ico",
+              "icon": "/brand-icons/pixabay-com.png",
               "enabled": true,
               "tags": [
                 "免费",
@@ -18453,7 +18461,7 @@
               "href": "https://www.gutenberg.org",
               "description": "公共领域电子书文库",
               "hoverDescription": "数字图书馆项目，提供大量公版经典电子书，多为英文公版文学，格式含EPUB、Kindle与纯文本，下载无DRM限制。适合英语文学爱好者与学习者读原典。完全免费无需注册，下载即读；书目以英语为主、少量其他语种；不同国家版权年限不同，书籍可用性需按当地法律核对。",
-              "icon": "https://www.gutenberg.org/favicon.ico",
+              "icon": "/brand-icons/gutenberg-org.png",
               "enabled": true,
               "tags": [
                 "免费",
@@ -18532,7 +18540,7 @@
               "title": "中公教育",
               "href": "https://www.offcn.com",
               "description": "公务员与事业单位考试培训机构，行测申论课程与题库",
-              "icon": "https://www.offcn.com/favicon.ico",
+              "icon": "/brand-icons/offcn-com.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -20003,7 +20011,7 @@
               "title": "书旗小说",
               "href": "https://www.shuqi.com",
               "description": "阿里旗下免费小说平台，海量小说免费阅读",
-              "icon": "https://www.shuqi.com/favicon.ico",
+              "icon": "/brand-icons/shuqi-com.png",
               "enabled": true,
               "tags": [
                 "免费",
@@ -20017,7 +20025,7 @@
               "title": "17K小说网",
               "href": "https://www.17k.com",
               "description": "中文在线旗下原创小说平台，新人作者扶持多",
-              "icon": "https://www.17k.com/favicon.ico",
+              "icon": "/brand-icons/17k-com.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -21406,7 +21414,7 @@
               "href": "https://www.huawei.com/",
               "description": "华为集团官网，终端、云计算与通信设备产品与品牌介绍",
               "hoverDescription": "华为企业与消费者业务统一门户：手机、PC、平板、穿戴设备商城，HarmonyOS与开发者文档，企业业务方案及售后支持入口。适合产品选购、开发者查资料与售后服务。商城下单需注册华为账号，开发者服务部分功能需实名认证；具体政策与服务范围以官网分栏说明为准。",
-              "icon": "https://www.huawei.com/favicon.ico",
+              "icon": "/brand-icons/huawei-com.svg",
               "enabled": true,
               "tags": [
                 "免费",
@@ -21771,7 +21779,7 @@
               "title": "公安部",
               "href": "https://www.mps.gov.cn",
               "description": "公安部官方门户，发布公安资讯",
-              "icon": "https://www.mps.gov.cn/favicon.ico",
+              "icon": "/brand-icons/mps-gov-cn.png",
               "enabled": true,
               "tags": [
                 "免费",
@@ -21828,7 +21836,7 @@
               "title": "国家网信办举报中心",
               "href": "https://www.12377.cn",
               "description": "网络违法和不良信息举报平台",
-              "icon": "https://12377.cn/favicon.ico",
+              "icon": "/brand-icons/12377-cn.png",
               "enabled": true,
               "tags": [
                 "免费",

@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: '站点图标接线首批 16 站：本地已有图标回指，字母兜底再降（Pixabay/华为/公安部/Genspark/Kaggle 等）', status: '进行中', evidence: '分支 fix/icons-wire-a20-1229 · 基底 main fb588b6e · 候选 20 站逐图验剔除 4 站（占位/错品牌/白标）· icon-coverage 基线 maxMissing 149→141、maxRemote 478→468 · 未合并未部署' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

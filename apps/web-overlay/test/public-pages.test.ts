@@ -106,3 +106,16 @@ describe('公开页绝不渲染私人备注（回归锁）', () => {
     expect(block).not.toContain('note')
   })
 })
+
+describe('公开页 ItemList 详情内链 slug 透传（#844）', () => {
+  it('条目类型带 siteSlug，页面 ItemList map 透传 slug 免 UUID 一跳', () => {
+    const lib = overlaySource('src/lib/public-pages.ts')
+    const start = lib.indexOf('export interface PublicPageItem')
+    const block = lib.slice(start, lib.indexOf('}', start))
+    expect(block).toContain('siteSlug')
+    const page = overlaySource('src/app/pub/[slug]/page.tsx')
+    expect(page).toContain(
+      'items.map((item) => ({ id: item.siteId, slug: item.siteSlug, title: item.title }))',
+    )
+  })
+})

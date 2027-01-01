@@ -83,3 +83,28 @@ describe('删除/清空双后端同清（防兜底复活）', () => {
     expect(fn.slice(fn.indexOf('finally'))).toContain('lsClear()')
   })
 })
+
+describe('旧库迁移失败不删库（防读失败丢清单）', () => {
+  const source = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../src/lib/offline-video-cache.ts'),
+    'utf8',
+  )
+  const fn = source.slice(source.indexOf('export async function migrateLegacyOfflinePackages'))
+  const body = fn.slice(0, fn.indexOf('\n}\n'))
+
+  it('读旧库失败与空库区分，失败早退不删库', () => {
+    expect(body.match(/resolve\(null\)/g)?.length).toBeGreaterThanOrEqual(3)
+    expect(body.indexOf('if (packages === null) return 0')).toBeGreaterThan(-1)
+    expect(body.indexOf('if (packages === null) return 0')).toBeLessThan(
+      body.indexOf('deleteDatabase'),
+    )
+  })
+
+  it('脏包与未落盘时保留旧库，校验都在删库之前', () => {
+    expect(body).toContain("typeof pkg?.videoId === 'string'")
+    expect(body.indexOf('valid.length !== packages.length')).toBeLessThan(
+      body.indexOf('deleteDatabase'),
+    )
+    expect(body.indexOf('afterIds.has(item.id)')).toBeLessThan(body.indexOf('deleteDatabase'))
+  })
+})

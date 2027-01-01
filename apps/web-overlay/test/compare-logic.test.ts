@@ -141,6 +141,7 @@ describe('格子归一化与差异判定', () => {
       migration: cell(null),
       // 战略轮次26 核验五格：未命中为空，行差异同样只比值
       freeQuota: cell(null),
+      freeQuotaReset: cell(null),
       cnAvailability: cell(null),
       commercialUse: cell(null),
       chineseSupport: cell(null),
@@ -496,6 +497,7 @@ describe('U-7 公开维度与空值文案', () => {
       'pricing',
       'price',
       'freeQuota',
+      'freeQuotaReset', // 2027-01-02 额度重置/绑卡列（断言按新维度改写）
       'cnAvailability',
       'commercialUse',
       'chineseSupport',

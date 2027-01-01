@@ -142,6 +142,8 @@ export interface SiteToolFactField {
   verifiedAt: string | null;
   sourceUrl: string | null;
   note: string | null;
+  /** 仅 freeQuota：结构化重置/绑卡/口径（2027-01-02 一期），无 detail 为 null */
+  freeQuotaDetail: { resetCycle: string; requiresCard: boolean | null; basis: string } | null;
   /** verified 但超 TTL：展示须降级为「已过期，待复核」 */
   stale: boolean;
 }
@@ -172,6 +174,10 @@ export function toolFactsOf(site: Pick<Site, "url">, now: Date = new Date()): Si
         verifiedAt: fact.verifiedAt ?? null,
         sourceUrl: fact.sourceUrl ?? null,
         note: fact.note ?? null,
+        freeQuotaDetail:
+          field === "freeQuota" && record.freeQuota.detail
+            ? { ...record.freeQuota.detail }
+            : null,
         stale: isToolFactStale(field, fact, now),
       };
     }),

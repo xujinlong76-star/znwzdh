@@ -256,9 +256,9 @@ describe('U-7：对照页去门槛（匿名直达公开对比，无登录墙）'
 })
 
 describe('U-7：公开模式维度与空值（无数据明说暂无，不编造）', () => {
-  it('维度全表 16 格：公开四格在位（rank/favorites/tags/summary），顺序按选型决策排', () => {
+  it('维度全表 17 格（2027-01-02 加额度重置/绑卡）：公开四格在位（rank/favorites/tags/summary），顺序按选型决策排', () => {
     const code = stripComments(compareLib)
-    const order = ["key: 'pricing'", "key: 'price'", "key: 'freeQuota'", "key: 'cnAvailability'", "key: 'commercialUse'", "key: 'chineseSupport'", "key: 'watermarkExport'", "key: 'rank'", "key: 'favorites'", "key: 'platform'", "key: 'form'", "key: 'tags'", "key: 'summary'", "key: 'maintenance'", "key: 'note'", "key: 'migration'"]
+    const order = ["key: 'pricing'", "key: 'price'", "key: 'freeQuota'", "key: 'freeQuotaReset'", "key: 'cnAvailability'", "key: 'commercialUse'", "key: 'chineseSupport'", "key: 'watermarkExport'", "key: 'rank'", "key: 'favorites'", "key: 'platform'", "key: 'form'", "key: 'tags'", "key: 'summary'", "key: 'maintenance'", "key: 'note'", "key: 'migration'"]
     let at = -1
     for (const key of order) {
       const next = code.indexOf(key)
@@ -276,7 +276,8 @@ describe('U-7：公开模式维度与空值（无数据明说暂无，不编造�
 
   it('公开模式空值明说“暂无”，不与“未验证”口径混淆', () => {
     const code = stripComments(view)
-    expect(code).toContain("const emptyLabel = mode === 'public' ? '暂无' : '未验证'")
+    // 2027-01-02：freeQuotaReset 无数据显「—」，其余维度空值口径不变（断言按新行为改写）。
+    expect(code).toContain("dimensionKey === 'freeQuotaReset' ? '—' : mode === 'public' ? '暂无' : '未验证'")
     expect(code).toContain('“暂无”表示该维度没有公开数据，不代表站点已停更或不可用。名次按热度分（近 7 天点击与收藏）在分类内计算。')
   })
 

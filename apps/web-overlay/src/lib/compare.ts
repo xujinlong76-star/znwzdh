@@ -25,6 +25,7 @@ export const COMPARE_DIMENSIONS = [
   { key: 'pricing', label: '计费方式' },
   { key: 'price', label: '价格（数值）' },
   { key: 'freeQuota', label: '免费额度（核验）' },
+  { key: 'freeQuotaReset', label: '额度重置/绑卡（核验）' },
   { key: 'cnAvailability', label: '国内可用（核验）' },
   { key: 'commercialUse', label: '商用授权（核验）' },
   { key: 'chineseSupport', label: '中文支持（核验）' },
@@ -102,6 +103,7 @@ export interface ComparisonItem {
   note: ComparisonCell
   migration: ComparisonCell
   freeQuota: ComparisonCell
+  freeQuotaReset: ComparisonCell
   cnAvailability: ComparisonCell
   commercialUse: ComparisonCell
   chineseSupport: ComparisonCell
@@ -293,6 +295,7 @@ export function normalizeComparisonItem(raw: unknown): ComparisonItem | null {
     note: cell('note'),
     migration: cell('migration'),
     freeQuota: cell('freeQuota'),
+    freeQuotaReset: cell('freeQuotaReset'),
     cnAvailability: cell('cnAvailability'),
     commercialUse: cell('commercialUse'),
     chineseSupport: cell('chineseSupport'),

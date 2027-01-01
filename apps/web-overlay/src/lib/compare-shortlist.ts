@@ -230,6 +230,7 @@ export function buildCompareShortlistMarkdown(
     ['计费方式', (item) => cellText(item.pricing)],
     ['价格（数值）', (item) => cellText(item.price)],
     ['免费额度（核验）', (item) => cellText(item.freeQuota)],
+    ['额度重置/绑卡（核验）', (item) => cellText(item.freeQuotaReset)],
     ['中文支持（核验）', (item) => cellText(item.chineseSupport)],
     ['国内可用（核验）', (item) => cellText(item.cnAvailability)],
     ['标签', (item) => cellText(item.tags)],

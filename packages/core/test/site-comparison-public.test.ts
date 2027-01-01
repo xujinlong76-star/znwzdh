@@ -144,3 +144,26 @@ describe("战略轮次26：对比页核验事实五格", () => {
     expect(miss!.commercialUse.verified).toBe(false);
   });
 });
+
+describe("2027-01-02 免费额度结构化：额度重置/绑卡格", () => {
+  it("有 detail 出重置+绑卡+核验日期；无 detail/未命中为空（前端显「—」）", () => {
+    const at = Date.parse("2027-01-02T12:00:00Z");
+    const [krea, legacy, miss] = buildSiteComparison(
+      [
+        { site: site({ id: "krea", url: "https://www.krea.ai", title: "Krea" }), favorite: null },
+        { site: site({ id: "veed", url: "https://www.veed.io", title: "VEED" }), favorite: null },
+        { site: site({ id: "x", url: "https://unknown.example.com" }), favorite: null },
+      ],
+      at,
+    );
+    expect(krea!.freeQuotaReset.value).toBe("每日重置 · 免绑卡");
+    expect(krea!.freeQuotaReset.verified).toBe(true);
+    expect(krea!.freeQuotaReset.verifiedAt).toBe(Date.parse("2027-01-02T00:00:00Z"));
+    expect(krea!.freeQuotaReset.sourceUrl).toBe("https://www.krea.ai/pricing");
+    // VEED 存量 freeQuota 无 detail：不从文案猜重置周期
+    expect(legacy!.freeQuota.verified).toBe(true);
+    expect(legacy!.freeQuotaReset.value).toBeNull();
+    expect(legacy!.freeQuotaReset.verified).toBe(false);
+    expect(miss!.freeQuotaReset.value).toBeNull();
+  });
+});

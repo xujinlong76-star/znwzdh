@@ -17,6 +17,8 @@ export interface SiteToolFactField {
   verifiedAt: string | null
   sourceUrl: string | null
   note: string | null
+  /** 仅 freeQuota：结构化重置/绑卡/口径，无 detail 为 null/缺失 */
+  freeQuotaDetail?: { resetCycle: string; requiresCard: boolean | null; basis: string } | null
   stale: boolean
 }
 
@@ -138,6 +140,26 @@ function toolFactValueText(field: string, value: unknown): string {
   return '待核验'
 }
 
+const FREE_QUOTA_RESET_LABELS: Record<string, string> = {
+  daily: '每日重置',
+  weekly: '每周重置',
+  monthly: '每月重置',
+  once: '一次性（不刷新）',
+  unknown: '重置周期官网未明示',
+}
+
+/** 免费额度结构化后缀：无 detail 回空串（存量文案照旧），不猜重置/绑卡。 */
+function freeQuotaDetailText(fact: SiteToolFactField): string {
+  if (fact.field !== 'freeQuota' || !fact.freeQuotaDetail) return ''
+  const d = fact.freeQuotaDetail
+  const reset = FREE_QUOTA_RESET_LABELS[d.resetCycle]
+  if (!reset) return ''
+  const card =
+    d.requiresCard === false ? '免绑卡' : d.requiresCard === true ? '需绑卡' : '绑卡要求官网未明示'
+  const basis = d.basis === 'third-party' ? ' · 第三方口径' : d.basis === 'official' ? ' · 官方口径' : ''
+  return `（${reset} · ${card}${basis}）`
+}
+
 /**
  * 核验事实展示行：只翻服务端信封，不补值。verified 给值+核验日期+来源，
  * pending/unavailable 明示「待核验」，stale 标过期降级。无记录回空数组。
@@ -149,7 +171,9 @@ export function toolFactRows(toolFacts: SiteToolFacts | null | undefined): ToolF
     return {
       field: fact.field,
       label: TOOL_FACT_LABELS[fact.field] ?? fact.field,
-      valueText: verified ? toolFactValueText(fact.field, fact.value) : '待核验',
+      valueText: verified
+        ? toolFactValueText(fact.field, fact.value) + freeQuotaDetailText(fact)
+        : '待核验',
       verified,
       stale: Boolean(fact.stale),
       verifiedAt: fact.verifiedAt ?? null,

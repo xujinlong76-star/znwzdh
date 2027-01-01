@@ -35,6 +35,7 @@ export const SNAPSHOT_DIMENSIONS = [
   "pricing",
   "price",
   "freeQuota",
+  "freeQuotaReset",
   "cnAvailability",
   "commercialUse",
   "chineseSupport",

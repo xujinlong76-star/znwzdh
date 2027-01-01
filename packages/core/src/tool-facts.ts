@@ -31,6 +31,68 @@ export interface ToolFact<T> {
   note?: string;
 }
 
+/** 免费额度重置周期（2027-01-02 一期）：官网未明示用 unknown，不推断。 */
+export type FreeQuotaResetCycle = "daily" | "weekly" | "monthly" | "once" | "unknown";
+export const FREE_QUOTA_RESET_CYCLES: readonly FreeQuotaResetCycle[] = [
+  "daily",
+  "weekly",
+  "monthly",
+  "once",
+  "unknown",
+];
+/** 额度口径分级：official=官网定价/帮助/条款原文；third-party=第三方转述（须 note 注明）。 */
+export type FreeQuotaBasis = "official" | "third-party";
+export const FREE_QUOTA_BASES: readonly FreeQuotaBasis[] = ["official", "third-party"];
+
+/**
+ * 免费额度结构化详情（补缺口，不另建字段）：额度量文案仍是 freeQuota.value
+ * （即 quotaText）、官方来源/核验日期仍是信封 sourceUrl/verifiedAt，
+ * detail 只补重置周期/是否绑卡/口径分级三项存量缺失的结构。
+ * requiresCard=null 表示官网未明示（未知），绝不默认填否。
+ */
+export interface FreeQuotaDetail {
+  resetCycle: FreeQuotaResetCycle;
+  requiresCard: boolean | null;
+  basis: FreeQuotaBasis;
+}
+
+export interface FreeQuotaFact extends ToolFact<string> {
+  detail?: FreeQuotaDetail;
+}
+
+/** 结构化免费额度视图：quotaText/resetCycle/requiresCard/sourceUrl/verifiedAt/basis 齐全才有值。 */
+export interface StructuredFreeQuota {
+  quotaText: string;
+  resetCycle: FreeQuotaResetCycle;
+  requiresCard: boolean | null;
+  sourceUrl: string;
+  verifiedAt: string;
+  basis: FreeQuotaBasis;
+}
+
+/** 无 detail/未核验/缺来源日期一律回 null，不从文案猜结构。 */
+export function freeQuotaOf(record: ToolFactRecord): StructuredFreeQuota | null {
+  const fact = record.freeQuota;
+  if (fact.status !== "verified" || !fact.value || !fact.detail) return null;
+  if (!fact.sourceUrl?.startsWith("https://") || !isValidToolFactDate(fact.verifiedAt)) return null;
+  return {
+    quotaText: fact.value,
+    resetCycle: fact.detail.resetCycle,
+    requiresCard: fact.detail.requiresCard,
+    sourceUrl: fact.sourceUrl,
+    verifiedAt: fact.verifiedAt,
+    basis: fact.detail.basis,
+  };
+}
+
+export const FREE_QUOTA_RESET_LABELS: Record<FreeQuotaResetCycle, string> = {
+  daily: "每日重置",
+  weekly: "每周重置",
+  monthly: "每月重置",
+  once: "一次性（不刷新）",
+  unknown: "重置周期官网未明示",
+};
+
 export type CommercialUse =
   | "allowed"
   | "paid_only"
@@ -59,7 +121,7 @@ export interface ToolFactRecord {
   key: string;
   name: string;
   pricingModel: ToolFact<string>;
-  freeQuota: ToolFact<string>;
+  freeQuota: FreeQuotaFact;
   startingPrice: ToolFact<StartingPrice>;
   cnAvailability: ToolFact<CnAvailability>;
   commercialUse: ToolFact<CommercialUse>;
@@ -121,6 +183,24 @@ export function validateToolFactRecord(
     } else if (fact.value !== null && fact.value !== undefined) {
       errors.push(`${field}: ${fact.status} 时 value 必须为 null（未知不填值）`);
     }
+  }
+  const quotaDetail = record.freeQuota?.detail;
+  if (quotaDetail !== undefined) {
+    if (record.freeQuota.status !== "verified")
+      errors.push("freeQuota.detail: 未核验（pending/unavailable）不得带结构化 detail");
+    if (!FREE_QUOTA_RESET_CYCLES.includes(quotaDetail.resetCycle))
+      errors.push("freeQuota.detail.resetCycle 必须为 daily/weekly/monthly/once/unknown");
+    if (!FREE_QUOTA_BASES.includes(quotaDetail.basis))
+      errors.push("freeQuota.detail.basis 必须为 official/third-party");
+    if (quotaDetail.requiresCard !== true && quotaDetail.requiresCard !== false && quotaDetail.requiresCard !== null)
+      errors.push("freeQuota.detail.requiresCard 必须为 true/false/null（未知填 null）");
+    if (
+      quotaDetail.basis === "official" &&
+      !(record.freeQuota.sourceType ?? "").startsWith("official_")
+    )
+      errors.push("freeQuota.detail.basis=official 必须有 official_* sourceType");
+    if (quotaDetail.basis === "third-party" && !record.freeQuota.note?.trim())
+      errors.push("freeQuota.detail.basis=third-party 必须有 note 注明第三方口径");
   }
   const price = record.startingPrice?.value;
   if (price) {
@@ -199,7 +279,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "opus.pro",
     name: "OpusClip",
     pricingModel: { value: "订阅+credits：Free/Starter/Pro/Business", status: "verified", sourceUrl: "https://www.opus.pro/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Free $0，60 credits/月", status: "verified", sourceUrl: "https://www.opus.pro/tools/ai-subtitle-maker", sourceType: "official_product", verifiedAt: "2026-12-16", note: "定价页对比表未呈现 credits 数，以工具页明示为准" },
+    freeQuota: { value: "Free $0，60 credits/月，月周期初重置、未用不结转", status: "verified", sourceUrl: "https://help.opus.pro/docs/article/plans-and-credits", sourceType: "official_help", verifiedAt: "2027-01-02", detail: { resetCycle: "monthly", requiresCard: null, basis: "official" } },
     startingPrice: { value: { amountMinor: 1500, currency: "USD", period: "month", basis: "Starter 官网展示价，下单前以结算页为准" }, status: "verified", sourceUrl: "https://www.opus.pro/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.opus.pro/terms-of-service", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "免费限个人非商用；付费用户获商用许可，据官方条款、以原文为准" },
@@ -221,7 +301,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "synthesia.io",
     name: "Synthesia",
     pricingModel: { value: "订阅+credits：Basic(Free)/Starter/Pro/Team/Enterprise", status: "verified", sourceUrl: "https://www.synthesia.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Basic $0：500 credits/月、10分钟 Studio 视频或配音，Syren 视频≤3分钟带水印", status: "verified", sourceUrl: "https://www.synthesia.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Basic $0：500 credits/月、10分钟 Studio 视频或配音/月，免信用卡，Syren 视频≤3分钟带水印", status: "verified", sourceUrl: "https://www.synthesia.io/pricing", sourceType: "official_pricing", verifiedAt: "2027-01-02", detail: { resetCycle: "monthly", requiresCard: false, basis: "official" } },
     startingPrice: { value: { amountMinor: 1900, currency: "USD", period: "month", basis: "Starter 常规价 $19/mo（首月促销$9、年付折$14 均为限时口径，不作起步价）" }, status: "verified", sourceUrl: "https://www.synthesia.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://www.synthesia.io/features/ai-voice-generator/chinese", sourceType: "official_product", verifiedAt: "2026-12-16", note: "可商用须合条款；stock avatar 视频不得用于付费推广/广告，custom avatar 不受此限。据官方条款、以原文为准" },
@@ -235,7 +315,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "pictory.ai",
     name: "Pictory",
     pricingModel: { value: "订阅+AI credits/分钟额度：Free trial/Starter/Professional/Teams/Enterprise", status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "14天免费试用：300 credits（至多10分钟）、3个视频、单视频≤5分钟、720p、含 Pictory branding", status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "14天免费试用：300 credits（至多10分钟）、3个视频、单视频≤5分钟、免信用卡，下载带水印", status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2027-01-02", detail: { resetCycle: "once", requiresCard: false, basis: "official" } },
     startingPrice: { value: { amountMinor: 2500, currency: "USD", period: "month", basis: "Starter 年付折月 $25/mo（月付 $29/mo），至多30分钟/月" }, status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://pictory.ai/text-to-video", sourceType: "official_product", verifiedAt: "2026-12-16", note: "视频含素材库 stock/图片/音乐 cleared for commercial use，自有上传素材权利自负；试用档商用范围官网未单独明示。据官网、以原文为准" },
@@ -246,7 +326,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "invideo.io",
     name: "InVideo",
     pricingModel: { value: "订阅按席位+credits：Starter/Plus/Max/Enterprise，credits 不结转", status: "verified", sourceUrl: "https://invideo.io/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Free $0，credits 官网帮助页仅标 Limited、未给具体数", status: "verified", sourceUrl: "https://invideo.io/help/billing/subscriptions-and-refunds/", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0，credits 官网帮助页仅标 Limited、未给具体数；免费额度达上限后等下周重置", status: "verified", sourceUrl: "https://invideo.io/help/billing/plan-limits/", sourceType: "official_help", verifiedAt: "2027-01-02", detail: { resetCycle: "weekly", requiresCard: null, basis: "official" } },
     startingPrice: { value: { amountMinor: 2000, currency: "USD", period: "month", basis: "Starter 常规价 $20/席/月（帮助页口径）；定价页年付促销折 $10/席/月不作常规起步价" }, status: "verified", sourceUrl: "https://invideo.io/help/billing/subscriptions-and-refunds/", sourceType: "official_help", verifiedAt: "2026-12-16" },
     cnAvailability: pending("条款称免费功能可能仅在部分地区/限时提供，可用地区清单未声明"),
     commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://invideo.io/terms-of-service/", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "条款授予对 Outputs 的永久、全球、免版税使用/复制/分发/商业化许可，受 Licensed Content 条款限制；无付费档输出可能带水印或使用限制。据官方条款、以原文为准" },
@@ -268,7 +348,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "descript.com",
     name: "Descript",
     pricingModel: { value: "免费档+按人订阅：Hobbyist/Creator/Business/Enterprise", status: "verified", sourceUrl: "https://www.descript.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Free $0：1 media hour/月、100 AI credits（一次性）、导出720p、无需信用卡", status: "verified", sourceUrl: "https://www.descript.com/tools/hevc-to-text", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：1 media hour/月、100 AI credits（一次性）、导出720p带水印、无需信用卡", status: "verified", sourceUrl: "https://www.descript.com/lp/audio-transcription", sourceType: "official_product", verifiedAt: "2027-01-02", note: "重置周期指 media hour 月额度；100 AI credits 为一次性，见文案", detail: { resetCycle: "monthly", requiresCard: false, basis: "official" } },
     startingPrice: { value: { amountMinor: 1600, currency: "USD", period: "month", basis: "Hobbyist $16/人/月为年付展示价（官网标注较月付省至多35%）；月付价官网所读页未明示" }, status: "verified", sourceUrl: "https://www.descript.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: pending("所查定价/产品页未明示输出商用授权条款"),
@@ -279,7 +359,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "pika.art",
     name: "Pika",
     pricingModel: { value: "免费档+订阅+credit packs 充值", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Free $0：每月 credits 为 0、仅靠 credit packs；导出无水印", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：每月 credits 为 0、仅靠 credit packs 生成；导出无水印", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2027-01-02", detail: { resetCycle: "unknown", requiresCard: null, basis: "official" } },
     startingPrice: { value: { amountMinor: 1000, currency: "USD", period: "month", basis: "Starter 月付 $10/月（年付折 $8/月、$96/年），600 credits/月" }, status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "对比表与 FAQ 明示 Starter 起含 commercial license；Free 商用官网两处口径冲突（页首卡片与对比表不一致），待复核。据官网、以原文为准" },
@@ -353,7 +433,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "runwayml.com",
     name: "Runway",
     pricingModel: { value: "freemium+订阅积分：Free/Standard/Pro/Max/Team", status: "verified", sourceUrl: "https://app.runwayml.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Free 一次性 125 credits，不刷新、不过期、不可买积分，限部分模型、5GB 存储", status: "verified", sourceUrl: "https://help.runwayml.com/hc/en-us/articles/50404627334547-Free-plan-details", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free 一次性 125 credits，不刷新、不过期、不可买积分，限部分模型、5GB 存储", status: "verified", sourceUrl: "https://help.runwayml.com/hc/en-us/articles/50404627334547-Free-plan-details", sourceType: "official_help", verifiedAt: "2027-01-02", detail: { resetCycle: "once", requiresCard: null, basis: "official" } },
     startingPrice: { value: { amountMinor: 1500, currency: "USD", period: "month", basis: "Standard 月付 $15/月（年付折 $12/月），625 credits/月" }, status: "verified", sourceUrl: "https://app.runwayml.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://help.runwayml.com/hc/en-us/articles/18927776141715-Usage-rights", sourceType: "official_help", verifiedAt: "2026-12-16", note: "官网称产出可商用变现（含 YouTube/产品广告），未按档位限制。据官网、以原文为准" },
@@ -397,7 +477,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "heygen.com",
     name: "HeyGen",
     pricingModel: { value: "freemium+订阅积分", status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Free $0：3 条视频/月、每条≤1分钟、带水印、免信用卡", status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：3 条视频/月、每条≤1分钟、带水印、免信用卡", status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2027-01-02", detail: { resetCycle: "monthly", requiresCard: false, basis: "official" } },
     startingPrice: { value: { amountMinor: 2900, currency: "USD", period: "month", basis: "Creator 月付 $29/月（年付折 $24/月），600 credits/月" }, status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://help.heygen.com/en/articles/8300187-heygen-terms-and-conditions", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "付费档/API 产出可商用，Free 产出仅个人非商用且升级不追溯授权。据官网、以原文为准" },
@@ -408,7 +488,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "krea.ai",
     name: "Krea",
     pricingModel: { value: "freemium+订阅 compute units", status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "Free $0：100 compute units/天、免信用卡；不含全部视频模型与商用许可", status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：100 compute units/天、免信用卡；不含全部视频模型与商用许可", status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2027-01-02", detail: { resetCycle: "daily", requiresCard: false, basis: "official" } },
     startingPrice: { value: { amountMinor: 900, currency: "USD", period: "month", basis: "Basic 月付 $9/月（年付折 $5.25/月），5,000 units/月；美元标价、折扣前" }, status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "Basic 起含商用许可（营销/广告/产品/客户工作）；Free 不含。据官网、以原文为准" },
@@ -419,7 +499,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     key: "magnific.com",
     name: "Magnific (formerly Freepik)",
     pricingModel: { value: "freemium+订阅积分", status: "verified", sourceUrl: "https://www.magnific.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    freeQuota: { value: "免费档自有模型 AI 生图≤20张/天、素材下载10/天、无积分余额；视频免费额度官网未给，不写成视频免费", status: "verified", sourceUrl: "https://www.magnific.com/ai/docs/plans-and-pricing", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "免费档自有模型 AI 生图≤20张/天、素材下载10/天、无积分余额；视频免费额度官网未给，不写成视频免费", status: "verified", sourceUrl: "https://www.magnific.com/ai/docs/plans-and-pricing", sourceType: "official_help", verifiedAt: "2027-01-02", detail: { resetCycle: "daily", requiresCard: null, basis: "official" } },
     startingPrice: { value: { amountMinor: 2000, currency: "USD", period: "month", basis: "Premium 月付 $20/月（年付折 $14.50/月），20,000 credits/月；价格不含 VAT/本地税" }, status: "verified", sourceUrl: "https://www.magnific.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.magnific.com/ai/docs/plans-and-pricing", sourceType: "official_help", verifiedAt: "2026-12-16", note: "Free 仅个人使用且须署名，Premium 起含商用许可。据官网、以原文为准" },

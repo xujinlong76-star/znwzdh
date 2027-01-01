@@ -24,7 +24,9 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
-    for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
+    // 2027-01-02 首批 freeQuota 复核后 verifiedAt 晚于 NOW，校验时点随数据推进（断言按新行为改写）。
+    for (const r of CURATED_TOOL_FACTS)
+      expect(validateToolFactRecord(r, new Date("2027-01-02T12:00:00Z"))).toEqual([]);
     expect(CURATED_TOOL_FACTS.length).toBe(30);
   });
 
@@ -196,7 +198,8 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     for (const f of sum.fields)
       expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(30);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
-    expect(sum.newestVerifiedAt).toBe("2026-12-21");
+    // 2027-01-02 首批 freeQuota 复核推进最新核验日期（断言按新数据改写）。
+    expect(sum.newestVerifiedAt).toBe("2027-01-02");
     expect(sum.staleRecordKeys).toEqual([]);
   });
 
@@ -245,5 +248,82 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     const hunyuan = findCuratedToolFacts("hunyuan.tencent.com")!;
     expect(hunyuan.startingPrice.status).toBe("pending"); // API 按量不冒充月价
     expect(hunyuan.pricingModel.value).toContain("TokenHub");
+  });
+});
+
+describe("freeQuota 结构化详情守卫（2027-01-02 一期）", () => {
+  it("首批结构化记录：8-12 条、官方口径、核验日期 2027-01-02、来源 https", async () => {
+    const { freeQuotaOf } = await import("../src/tool-facts.ts");
+    const structured = CURATED_TOOL_FACTS.map((r) => ({ key: r.key, quota: freeQuotaOf(r) })).filter(
+      (x) => x.quota !== null,
+    );
+    expect(structured.length).toBeGreaterThanOrEqual(8);
+    expect(structured.length).toBeLessThanOrEqual(12);
+    for (const { quota } of structured) {
+      expect(quota!.basis).toBe("official");
+      expect(quota!.verifiedAt).toBe("2027-01-02");
+      expect(quota!.sourceUrl.startsWith("https://")).toBe(true);
+      expect(quota!.quotaText.length).toBeGreaterThan(0);
+      expect(["daily", "weekly", "monthly", "once", "unknown"]).toContain(quota!.resetCycle);
+      expect([true, false, null]).toContain(quota!.requiresCard);
+    }
+  });
+
+  it("坏 detail 被拒：枚举外重置周期/口径、非布尔绑卡、pending 带 detail、官方口径无官方来源类型", () => {
+    const base = clone(CURATED_TOOL_FACTS.find((r) => r.freeQuota.status === "verified")!);
+    const badCycle = clone(base) as unknown as Record<string, unknown>;
+    (badCycle.freeQuota as Record<string, unknown>).detail = {
+      resetCycle: "yearly",
+      requiresCard: null,
+      basis: "official",
+    };
+    expect(
+      validateToolFactRecord(badCycle as never, new Date("2027-01-02T12:00:00Z")).some((e) =>
+        e.includes("resetCycle"),
+      ),
+    ).toBe(true);
+
+    const badBasis = clone(base) as unknown as Record<string, unknown>;
+    (badBasis.freeQuota as Record<string, unknown>).detail = {
+      resetCycle: "monthly",
+      requiresCard: "no",
+      basis: "guess",
+    };
+    const basisErrors = validateToolFactRecord(badBasis as never, new Date("2027-01-02T12:00:00Z"));
+    expect(basisErrors.some((e) => e.includes("basis"))).toBe(true);
+    expect(basisErrors.some((e) => e.includes("requiresCard"))).toBe(true);
+
+    const pendingDetail = clone(base);
+    pendingDetail.freeQuota = {
+      value: null,
+      status: "pending",
+      note: "未核验",
+      detail: { resetCycle: "monthly", requiresCard: null, basis: "official" },
+    } as never;
+    expect(
+      validateToolFactRecord(pendingDetail, new Date("2027-01-02T12:00:00Z")).some((e) =>
+        e.includes("detail"),
+      ),
+    ).toBe(true);
+
+    const fakeOfficial = clone(base);
+    fakeOfficial.freeQuota = {
+      ...fakeOfficial.freeQuota,
+      sourceType: "vendor_claim",
+      detail: { resetCycle: "monthly", requiresCard: null, basis: "official" },
+    } as never;
+    expect(
+      validateToolFactRecord(fakeOfficial, new Date("2027-01-02T12:00:00Z")).some((e) =>
+        e.includes("official"),
+      ),
+    ).toBe(true);
+  });
+
+  it("无 detail 的存量记录 freeQuotaOf 回 null（不编造结构）", async () => {
+    const { freeQuotaOf } = await import("../src/tool-facts.ts");
+    const legacy = CURATED_TOOL_FACTS.find(
+      (r) => r.freeQuota.status === "verified" && !(r.freeQuota as { detail?: unknown }).detail,
+    );
+    if (legacy) expect(freeQuotaOf(legacy)).toBeNull();
   });
 });

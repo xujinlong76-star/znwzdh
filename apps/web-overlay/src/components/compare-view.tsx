@@ -164,7 +164,8 @@ function CellValue({
   mode: CompareMode
 }) {
   // U-7：公开模式空值明说「暂无」（该维度没有公开数据），收藏模式沿用「未验证」。
-  const emptyLabel = mode === 'public' ? '暂无' : '未验证'
+  const emptyLabel =
+    dimensionKey === 'freeQuotaReset' ? '—' : mode === 'public' ? '暂无' : '未验证'
   const displayValue = formatCellValue(cell, emptyLabel)
   const hasValue = displayValue !== emptyLabel
   const verified = cell.verified && hasValue
@@ -178,7 +179,12 @@ function CellValue({
   const expired = isPrice && !cell.verified && hasValue
   // 副行未验证标记：有值但未核实（如计费“未标注”、过期价格）两模式都标；
   // 空值时收藏模式标“未验证”，公开模式值本身已是“暂无”不再重复。
-  const unverifiedSuffix = verified ? '' : hasValue || mode === 'favorites' ? ' · 未验证' : ''
+  const unverifiedSuffix =
+    verified || (dimensionKey === 'freeQuotaReset' && !hasValue)
+      ? ''
+      : hasValue || mode === 'favorites'
+        ? ' · 未验证'
+        : ''
   return (
     <div className={cn('min-w-0', expired && 'opacity-60')}>
       <div className="text-sm text-foreground break-words">

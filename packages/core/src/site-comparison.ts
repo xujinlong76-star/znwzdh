@@ -36,7 +36,12 @@
 import { getFacetOptionLabel } from "./facets.ts";
 import { isBotBlockedHealthRecord } from "./probe-policy.ts";
 import { siteDedupeKey, type Site } from "./types.ts";
-import { findCuratedToolFacts, isToolFactStale, type ToolFact } from "./tool-facts.ts";
+import {
+  findCuratedToolFacts,
+  FREE_QUOTA_RESET_LABELS,
+  isToolFactStale,
+  type ToolFact,
+} from "./tool-facts.ts";
 
 /** 对照表里的一个格子：值 + 来源 + 是否已验证 + 来源数据的核实时间（毫秒戳）。 */
 export interface ComparisonCell {
@@ -85,6 +90,8 @@ export interface SiteComparisonItem {
   summary: ComparisonCell;
   /** 战略轮次26：tool-facts 核验五格（免费额度/国内可用/商用/中文/水印导出），未命中或 pending 为空。 */
   freeQuota: ComparisonCell;
+  /** 2027-01-02：免费额度重置周期/绑卡（结构化 detail），无 detail 为空。 */
+  freeQuotaReset: ComparisonCell;
   cnAvailability: ComparisonCell;
   commercialUse: ComparisonCell;
   chineseSupport: ComparisonCell;
@@ -408,6 +415,37 @@ function toolFactCell(
 }
 
 /**
+ * 2027-01-02 免费额度结构化一期：重置周期+绑卡格。只读 freeQuota.detail
+ * （已核验结构），无 detail/未核验一律空值未验证，前端显「—」，不从文案猜。
+ */
+function freeQuotaResetCell(site: Site, now: number): ComparisonCell {
+  const key = siteDedupeKey(site.url ?? "");
+  const host = key.split(/[/?]/)[0] ?? "";
+  const record = key
+    ? (findCuratedToolFacts(key) ?? (host && host !== key ? findCuratedToolFacts(host) : null))
+    : null;
+  const fact = record?.freeQuota;
+  if (!fact || fact.status !== "verified" || !fact.detail) {
+    return unverifiedCell(TOOL_FACTS_SOURCE);
+  }
+  const card =
+    fact.detail.requiresCard === false
+      ? "免绑卡"
+      : fact.detail.requiresCard === true
+        ? "需绑卡"
+        : "绑卡要求官网未明示";
+  const basis = fact.detail.basis === "third-party" ? "（第三方口径）" : "";
+  return {
+    value: `${FREE_QUOTA_RESET_LABELS[fact.detail.resetCycle]} · ${card}${basis}`,
+    source: TOOL_FACTS_SOURCE,
+    verified: true,
+    verifiedAt: fact.verifiedAt ? Date.parse(`${fact.verifiedAt}T00:00:00Z`) : null,
+    stale: isToolFactStale("freeQuota", fact, new Date(now)) ? true : undefined,
+    sourceUrl: fact.sourceUrl ?? null,
+  };
+}
+
+/**
  * 按入参顺序组装对照行（调用方负责按请求 siteIds 顺序传入，并先做本人收藏校验）。
  * now 仅供测试注入过期边界，生产调用方不传（默认 Date.now()）。
  * 价格数值不参与任何排序、打分、推荐——本函数只拼格子。
@@ -429,6 +467,7 @@ export function buildSiteComparison(items: SiteComparisonInput[], now: number = 
     tags: tagsCell(site),
     summary: summaryCell(site),
     freeQuota: toolFactCell(site, "freeQuota", now),
+    freeQuotaReset: freeQuotaResetCell(site, now),
     cnAvailability: toolFactCell(site, "cnAvailability", now),
     commercialUse: toolFactCell(site, "commercialUse", now),
     chineseSupport: toolFactCell(site, "chineseSupport", now),

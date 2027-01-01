@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: '详情页子站第二批首站：ChatGPT 挂接 10 个验活子站（GPT商店/Sora/API平台等，Top12 策划序），并修复空数组遮蔽策展子站的陷阱', status: '进行中', evidence: 'feat/detail-sublinks-batch2-1229 · 基底 main fb588b6e · 未合并未部署，公网回读待部署后' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

@@ -760,7 +760,8 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
     if (item.icon && (item.icon.startsWith('https://') || item.icon.startsWith('//'))) {
       withHttpsThumbnail++
     }
-    if (Array.isArray(cfg.chapters) && cfg.chapters.length > 0 && !cfg.synthetic) {
+    // 与渲染/Clip 同口径：只有清洗后仍有有效章节才计数，[null]/脏元素不虚高、不抑制补章节建议
+    if (!cfg.synthetic && cleanVideoChaptersForRender(cfg.chapters).length > 0) {
       withKeyMomentsChapters++
     }
     if ((cfg.seoKeywords && cfg.seoKeywords.length > 0) || (item.tags && item.tags.length > 0)) {

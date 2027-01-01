@@ -53,7 +53,7 @@ export function AdaptiveContainer({
             side="bottom"
             data-testid="display-panel"
             onCloseAutoFocus={onCloseAutoFocus}
-            className="h-[46vh] overflow-y-auto rounded-t-2xl border-t border-border/80 bg-popover px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl"
+            className="h-[46vh] supports-[height:46dvh]:h-[46dvh] overflow-y-auto overscroll-contain rounded-t-2xl border-t border-border/80 bg-popover pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] shadow-2xl"
           >
             <div data-testid="site-display-mode-sheet">
               <div aria-hidden="true" className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-border" />

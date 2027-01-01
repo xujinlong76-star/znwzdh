@@ -1623,6 +1623,36 @@ export function resolveSiteIcon(
   return resolved
 }
 
+const INVALID_CUSTOM_ICON_SENTINELS = new Set(['null', 'undefined', 'none', 'nan'])
+
+function isValidCustomIconUrl(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed) return false
+  if (INVALID_CUSTOM_ICON_SENTINELS.has(trimmed.toLowerCase())) return false
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return false
+  if (trimmed.slice(0, 11).toLowerCase() === 'data:image/') {
+    const commaIdx = trimmed.indexOf(',')
+    if (commaIdx <= 11) return false
+    const meta = trimmed.slice(11, commaIdx)
+    const semiIdx = meta.indexOf(';')
+    const subtype = semiIdx === -1 ? meta : meta.slice(0, semiIdx)
+    return /^[a-z0-9.+-]+$/i.test(subtype)
+  }
+  if (/\s/.test(trimmed)) return false
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//') && trimmed.length > 1
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed)
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname)
+    } catch {
+      return false
+    }
+  }
+  return false
+}
+
 // 解析站点图标（无缓存）：自定义图标优先，站方自有 CDN 直链不走第三方图标服务
 function resolveSiteIconUncached(
   url?: string,
@@ -1649,16 +1679,16 @@ function resolveSiteIconUncached(
   } catch {
     skipCustomIcon = false
   }
-  // 自定义 icon 优先，但第三方图标服务与远端盲猜 favicon 探测地址除外
+  // 自定义 icon 优先，但占位无效串、非法协议、第三方图标服务与远端盲猜 favicon 探测地址除外
+  const trimmedCustomIcon = typeof customIcon === 'string' ? customIcon.trim() : ''
   if (
-    customIcon &&
-    typeof customIcon === 'string' &&
-    customIcon.trim().length > 0 &&
-    !isThirdPartyIcon(customIcon.trim()) &&
-    !isRemoteRawFavicon(customIcon.trim()) &&
+    trimmedCustomIcon.length > 0 &&
+    isValidCustomIconUrl(trimmedCustomIcon) &&
+    !isThirdPartyIcon(trimmedCustomIcon) &&
+    !isRemoteRawFavicon(trimmedCustomIcon) &&
     !skipCustomIcon
   ) {
-    return customIcon.trim()
+    return trimmedCustomIcon
   }
 
   if (!url || typeof url !== 'string') {

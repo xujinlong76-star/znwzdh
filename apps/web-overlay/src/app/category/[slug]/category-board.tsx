@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { cacheLife, cacheTag } from 'next/cache'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
@@ -239,7 +240,9 @@ async function loadCategoryPageFromDoc(
  */
 export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  // 降级（站点搜索失败→空列表+noindex 壳）或分类表失败（泛化名可索引）
+  // 不得长缓存：中枢恢复后爬虫仍抓到降级壳达分钟级，与 page.tsx
+  // 「恢复后自动回到可索引」口径矛盾。按成败选档，成功守 30/60/600。
   cacheTag(HUB_CACHE_TAG)
 
   const resolvedRef = resolveCategoryAliasRef(ref)
@@ -294,9 +297,14 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
   // 那是上游抖动，不是分类缺失。整包版仍按门槛判定（<5 站照样 404）。
   if (categoryMissOrThin(categories !== null, { category, sites, degraded, qualifies })) {
     const fromDoc = await loadCategoryPageFromDoc(resolvedRef, page, categories, rawCounts)
-    if (fromDoc) return fromDoc
+    if (fromDoc) {
+      cacheLife(homeCacheLife(fromDoc.degraded || fromDoc.categories === null))
+      return fromDoc
+    }
   }
-  return { categories, category, res, sites, counts, degraded, qualifies }
+  const result = { categories, category, res, sites, counts, degraded, qualifies }
+  cacheLife(homeCacheLife(result.degraded || result.categories === null))
+  return result
 }
 
 // 取分类页显示名，取不到用“分类”

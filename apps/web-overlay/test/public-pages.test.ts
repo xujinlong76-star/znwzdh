@@ -56,6 +56,11 @@ describe('slugifyPublicPageTitle', () => {
   it('超长截断到 32 字符', () => {
     expect(slugifyPublicPageTitle('a'.repeat(50)).length).toBe(32)
   })
+
+  it('截断落在分隔符后不留尾随连字符（防拼后缀成双连字符 slug）', () => {
+    expect(slugifyPublicPageTitle('a'.repeat(31) + ' b')).toBe('a'.repeat(31))
+    expect(slugifyPublicPageTitle('a'.repeat(31) + ' b')).not.toMatch(/-$/)
+  })
 })
 
 describe('publicPageUrl', () => {

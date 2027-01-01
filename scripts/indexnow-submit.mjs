@@ -18,11 +18,22 @@
  *   丢弃并显式计数，不让整批被拒、也不静默吞。
  * - 推送成功 ≠ 收录，读数以站长平台为准。
  */
-import { chunkUrls, expandSitemapLocs, filterSameHostUrls } from './lib/indexnow-submit.mjs'
+import {
+  chunkUrls,
+  expandSitemapLocs,
+  filterSameHostUrls,
+  parseIndexNowSubmitArgs,
+} from './lib/indexnow-submit.mjs'
 
 const origin = (process.env.NAVHUB_SITE_URL || '').trim().replace(/\/+$/, '')
 const key = (process.env.NAVHUB_INDEXNOW_KEY || '').trim()
-const dryRun = process.argv.includes('--dry-run')
+let dryRun
+try {
+  ;({ dryRun } = parseIndexNowSubmitArgs(process.argv.slice(2)))
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err))
+  process.exit(1)
+}
 
 if (!origin || !/^https?:\/\/[^/]+$/.test(origin)) {
   console.error('缺少或非法的 NAVHUB_SITE_URL（应为纯 origin，如 https://example.com）')

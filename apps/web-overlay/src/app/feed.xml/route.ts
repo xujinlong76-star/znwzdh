@@ -6,7 +6,13 @@ import { configuredSiteOrigin, siteOrigin } from '@/lib/seo/origin'
 import { normalizeBrandName } from '@/lib/seo/metadata'
 import { buildSiteFeedXml } from '@/lib/seo/feed'
 import { feedLastGood } from '@/lib/seo/feed-last-good'
-import { feedBuildError, feedErrorReason, logFeedDegraded, logFeedOriginFromHeader } from '@/lib/seo/feed-log'
+import {
+  feedBuildError,
+  feedCacheControl,
+  feedErrorReason,
+  logFeedDegraded,
+  logFeedOriginFromHeader,
+} from '@/lib/seo/feed-log'
 import type { HubSite } from '@/lib/navhub-api/types';
 
 /**
@@ -68,10 +74,15 @@ export async function GET() {
   // 已配，F1 方案 §五.2）；未确认前保留请求头兜底，只留 warn 让运维发现
   // env 未配。configuredSiteOrigin 抛错说明 env 配了但非法——此时 siteOrigin
   // 已在上方抛错转 503，走不到这里，catch 只是防御。
+  let originFromHeader = false
   try {
-    if (!configuredSiteOrigin()) logFeedOriginFromHeader('/feed.xml')
+    if (!configuredSiteOrigin()) {
+      originFromHeader = true
+      logFeedOriginFromHeader('/feed.xml')
+    }
   } catch {
-    // 防御分支：不因 warn 判定失败影响 feed 本身
+    // 防御分支：判定失败按请求头兜底处理，宁可不进共享缓存也不放大投毒
+    originFromHeader = true
   }
 
   let xml: string
@@ -96,7 +107,7 @@ export async function GET() {
       return new Response(stale.xml, {
         headers: {
           'content-type': 'application/rss+xml; charset=utf-8',
-          'cache-control': 'public, s-maxage=300, stale-while-revalidate=86400',
+          'cache-control': feedCacheControl(originFromHeader, true),
           'x-feed-cache': 'stale-if-error',
           'x-feed-cached-at': new Date(stale.storedAt).toISOString(),
         },
@@ -110,7 +121,7 @@ export async function GET() {
   return new Response(xml, {
     headers: {
       'content-type': 'application/rss+xml; charset=utf-8',
-      'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+      'cache-control': feedCacheControl(originFromHeader),
     },
   })
 }

@@ -425,6 +425,49 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(cleanSchema.embedUrl).toBe('https://example.com/watch/1')
       expect(cleanSchema.author.url).toBe('https://example.com/author')
     })
+    it('脏 chapters 不炸页不进 JSON-LD：null 元素/字符串时间/NaN/脏 endTime 跳过，负数钳制，正常章保留', () => {
+      const makeSchema = (chapters: unknown, durationSec: unknown = 1540) =>
+        generateVideoObjectSchema(
+          {
+            ...sampleItem,
+            videoConfig: {
+              ...sampleItem.videoConfig!,
+              durationSec: durationSec as number,
+              chapters: chapters as never,
+            },
+          },
+          'https://nav.example.com'
+        ) as Record<string, any>
+
+      // null/undefined 元素与下一章为 null：不抛错，无 Clip 或仅保留可定界的正常章
+      expect(() => makeSchema([null])).not.toThrow()
+      expect(makeSchema([null]).hasPart).toBeUndefined()
+      expect(makeSchema([undefined]).hasPart).toBeUndefined()
+      expect(
+        makeSchema([{ startTime: 0, title: '正常章' }, null]).hasPart
+      ).toBeUndefined()
+      // 非数组 chapters 不产无名 Clip
+      expect(makeSchema('abc').hasPart).toBeUndefined()
+      // 字符串/NaN 起始秒、脏 endTime、空标题：跳过，不产字符串偏移或 name:null
+      expect(makeSchema([{ startTime: '420', title: '字符串时间', endTime: 600 }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: NaN, title: 'NaN 时间', endTime: 600 }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: '脏终点', endTime: 'abc' }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: '无穷终点', endTime: Infinity }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: null, endTime: 100 }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: '  ', endTime: 100 }]).hasPart).toBeUndefined()
+      // 末章终点取脏 durationSec 时不产 Clip
+      expect(makeSchema([{ startTime: 0, title: '末章' }], Infinity).hasPart).toBeUndefined()
+      // 负数起始钳到 0、正常章照常产出，偏移均为有限非负整数
+      const mixed = makeSchema([
+        { startTime: -50, title: '负数章', endTime: 100 },
+        null,
+        { startTime: 420.9, title: '正常章', endTime: 980 },
+      ])
+      expect(mixed.hasPart).toHaveLength(2)
+      expect(mixed.hasPart[0]).toMatchObject({ name: '负数章', startOffset: 0, endOffset: 100 })
+      expect(mixed.hasPart[1]).toMatchObject({ name: '正常章', startOffset: 420, endOffset: 980 })
+      expect(JSON.stringify(mixed)).not.toContain('NaN')
+    })
   })
 
   describe('IndexNow 分批提交（submitUrlsToIndexNow）', () => {

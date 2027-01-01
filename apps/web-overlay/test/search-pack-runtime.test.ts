@@ -6,11 +6,14 @@
  *  2. quicklink 覆盖语义：toSearchEngines(quicklink, getAllSearchEngines())
  *     的合并列表里，用户 gh 优先于内置 gh（同前缀只剩一条，且是用户的）。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SEARCH_ENGINES,
+  SEARCH_PACKS_STORAGE_KEY,
   getAllSearchEngines,
+  getCustomSearchEngines,
   matchSearchShortcut,
+  saveCustomSearchEngines,
 } from '../src/lib/plugins/search-pack-runtime'
 import { toSearchEngines, type QuicklinkEntry } from '../src/lib/quicklinks'
 
@@ -81,5 +84,81 @@ describe('toSearchEngines 合并语义（用户 quicklink 覆盖内置）', () =
 
   it('无 quicklink 时合并列表与 getAllSearchEngines 一致', () => {
     expect(toSearchEngines([], getAllSearchEngines())).toEqual(getAllSearchEngines())
+  })
+})
+
+describe('getCustomSearchEngines 脏数据清洗（localStorage 毒数据不崩搜索框）', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function stubStorage(raw: string | null, opts: { failWrite?: boolean } = {}) {
+    const map = new Map<string, string>()
+    if (raw !== null) map.set(SEARCH_PACKS_STORAGE_KEY, raw)
+    const dispatched: string[] = []
+    const store = {
+      get length() {
+        return map.size
+      },
+      key: (i: number) => [...map.keys()][i] ?? null,
+      getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        if (opts.failWrite) throw new Error('QuotaExceededError')
+        map.set(k, v)
+      },
+      removeItem: (k: string) => {
+        map.delete(k)
+      },
+    }
+    vi.stubGlobal('localStorage', store)
+    vi.stubGlobal('window', {
+      localStorage: store,
+      dispatchEvent: (e: { type: string }) => dispatched.push(e.type),
+      addEventListener: () => {},
+    })
+    return { map, dispatched }
+  }
+
+  it('[null] / [{}] / prefix 非 string / 缺 searchUrl 全部丢弃，不抛错', () => {
+    stubStorage(JSON.stringify([null, {}, { prefix: 123, searchUrl: 'https://x/?q={q}' }, { prefix: '!x' }, 'str']))
+    expect(getCustomSearchEngines()).toEqual([])
+    expect(() => getAllSearchEngines()).not.toThrow()
+  })
+
+  it('混合有效与脏元素：有效保留、脏丢弃、重复前缀只留第一条、builtin 不继承', () => {
+    stubStorage(
+      JSON.stringify([
+        { id: 'a', name: 'A', prefix: '!aa', searchUrl: 'https://a.example/?q={q}', pluginSlug: 'p1', builtin: true, icon: 42 },
+        null,
+        { prefix: '!AA', searchUrl: 'https://dup.example/?q={q}' },
+        { prefix: '!bb', searchUrl: 'https://b.example/?q={q}' },
+      ]),
+    )
+    const engines = getCustomSearchEngines()
+    expect(engines.map((e) => e.prefix)).toEqual(['!aa', '!bb'])
+    expect(engines[0]).toMatchObject({ id: 'a', pluginSlug: 'p1' })
+    expect(engines[0].builtin).toBeUndefined()
+    expect(engines[0].icon).toBeUndefined()
+    expect(engines[1]).toMatchObject({ id: '!bb', name: '!bb' })
+    expect(matchSearchShortcut('!aa hi').directUrl).toBe('https://a.example/?q=hi')
+  })
+
+  it('save 写失败返回 false 且不广播变更事件（不假成功）', () => {
+    const { dispatched } = stubStorage(null, { failWrite: true })
+    const ok = saveCustomSearchEngines([
+      { id: 'a', name: 'A', prefix: '!aa', searchUrl: 'https://a.example/?q={q}' },
+    ])
+    expect(ok).toBe(false)
+    expect(dispatched).toEqual([])
+  })
+
+  it('save 写成功返回 true 并广播', () => {
+    const { map, dispatched } = stubStorage(null)
+    const ok = saveCustomSearchEngines([
+      { id: 'a', name: 'A', prefix: '!aa', searchUrl: 'https://a.example/?q={q}' },
+    ])
+    expect(ok).toBe(true)
+    expect(dispatched).toEqual(['navhub_search_engines_changed'])
+    expect(map.get(SEARCH_PACKS_STORAGE_KEY)).toContain('!aa')
   })
 })

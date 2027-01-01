@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // 用户搜的是「平替/替代工具/开源替代」。页面内容不变，只改 meta 口径；
   // 面包屑末级仍用站内名，与 H1 保持一致。
   const title = '工具平替图谱 - 找开源与免费替代工具'
-  const description = '交互式查看前端、AI、开发与设计工具之间的替代关系，帮你为常用付费工具找到开源、免费或更高性价比的平替方案。'
+  const description = '交互式查看前端、AI、开发与设计工具之间的替代关系，按分类、标签与平替连线探索，帮你为常用付费工具找到开源、免费或更高性价比的平替方案；不排名、不打分，取舍以各工具官网为准。'
   return {
     title,
     description,

@@ -93,7 +93,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
   const hasGroups = Boolean(categories && counts && buildGroups(categories, counts).length > 0)
   const title = '分类总览'
-  const description = `按分类浏览全部站点：一级分类分组、子分类可展开。仅列出收录站点不少于 ${MIN_SITES_FOR_CATEGORY_INDEX} 个的分类，避免薄内容空页。`
+  const description = `按分类浏览本站收录的全部站点：一级分类分组、子分类可展开，进入分类页查看站点简介、标签与平替入口。仅列出收录站点不少于 ${MIN_SITES_FOR_CATEGORY_INDEX} 个的分类，避免薄内容空页。`
   return {
     title,
     description,

@@ -349,6 +349,28 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(audit.seoScore).toBeGreaterThanOrEqual(90)
     })
 
+    it('audit 章节计数与渲染同口径：脏章节不虚高，正常章计数，synthetic 不计数', () => {
+      const make = (chapters: unknown, synthetic?: boolean): NavigationSubItem =>
+        ({
+          id: 'vid_audit_chapters',
+          title: '审计章节',
+          href: 'https://www.bilibili.com/video/BV1audit',
+          enabled: true,
+          videoConfig: { type: 'bilibili', bvid: 'BV1audit', chapters, synthetic },
+        }) as never
+      for (const dirty of [[null], ['x'], [{}], [{ title: '' }], 'not-array']) {
+        expect(auditVideoSeoReadiness([make(dirty)]).withKeyMomentsChapters).toBe(0)
+      }
+      expect(
+        auditVideoSeoReadiness([make([null, { startTime: 0, title: '开场' }])])
+          .withKeyMomentsChapters
+      ).toBe(1)
+      expect(
+        auditVideoSeoReadiness([make([{ startTime: 0, title: '开场' }], true)])
+          .withKeyMomentsChapters
+      ).toBe(0)
+    })
+
     it('generateVideoRssFeed 正确输出符合 RSS 2.0 与 MRSS 媒体扩展格式的聚合源', () => {
       const feedXml = generateVideoRssFeed([sampleItem], 'https://nav.example.com')
       expect(feedXml).toContain('<?xml version="1.0" encoding="UTF-8"?>')

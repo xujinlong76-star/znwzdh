@@ -13,6 +13,7 @@ import {
   hotMetaDescription,
   siteMetaDescription,
   tagMetaDescription,
+  verifiedFactMetaSuffix,
 } from '../src/lib/seo/site-description'
 
 const site = (overrides: Partial<{ title: string; description: string | null; tags: string[] }> = {}) => ({
@@ -538,5 +539,35 @@ describe('siteMetaDescription 扩写（2026-12-24 ㉓规格：门槛120/真实�
       const partial = label.slice(0, 3)
       if (!d.includes(label)) expect(d).not.toContain(partial)
     }
+  })
+})
+
+describe('verifiedFactMetaSuffix 脏值守卫', () => {
+  const field = (over: Record<string, unknown>) => ({
+    field: 'startingPrice', status: 'verified', value: null,
+    verifiedAt: '2026-12-16', stale: false, ...over,
+  }) as never
+  it('负数/小数分/Infinity/超长币种不进摘要', () => {
+    for (const value of [
+      { amountMinor: -500, currency: 'USD', period: 'month' },
+      { amountMinor: 100.5, currency: 'USD', period: 'month' },
+      { amountMinor: Infinity, currency: 'USD', period: 'month' },
+      { amountMinor: 1500, currency: 'USD 免费领取点这里', period: 'month' },
+    ]) {
+      expect(verifiedFactMetaSuffix([field({ value })])).toBe('')
+    }
+  })
+  it('正常价格原样输出，0 元合法', () => {
+    expect(verifiedFactMetaSuffix([field({ value: { amountMinor: 1500, currency: 'USD', period: 'month' } })]))
+      .toBe('核验事实（2026-12-16 核验）：USD 15/月 起。')
+    expect(verifiedFactMetaSuffix([field({ value: { amountMinor: 0, currency: 'CNY' } })]))
+      .toContain('CNY 0 起')
+  })
+  it('9999-99-99/未来日期不作核验日期，未展示字段日期不串入', () => {
+    const cn = field({ field: 'cnAvailability', value: 'direct', verifiedAt: '9999-99-99' })
+    expect(verifiedFactMetaSuffix([cn])).toBe('核验事实（已核验）：国内可直连。')
+    const shownField = field({ field: 'cnAvailability', value: 'direct', verifiedAt: '2026-12-10' })
+    const hidden = field({ field: 'chineseSupport', value: '支持中文', verifiedAt: '2026-12-20' })
+    expect(verifiedFactMetaSuffix([shownField, hidden])).toContain('2026-12-10 核验')
   })
 })

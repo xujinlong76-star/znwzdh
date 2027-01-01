@@ -453,3 +453,68 @@ describe('buildDecisionFaq 扩问 PR-A：模板问句保留、答案只拼真实
     expect(com.some((f) => f.q.includes('商用') && f.a.includes('可商用'))).toBe(true)
   })
 })
+
+describe('toolFactRows 脏价格守卫', () => {
+  it('负数/小数分/Infinity/超长币种回待核验，正常价格原样', async () => {
+    const { toolFactRows } = await import('../src/lib/site-decision')
+    const row = (value: unknown) => toolFactRows({
+      level: 'basic',
+      fields: [{ field: 'startingPrice', status: 'verified', value, verifiedAt: '2026-12-16', sourceUrl: null, note: null, stale: false }],
+    })[0].valueText
+    expect(row({ amountMinor: -500, currency: 'USD', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: 100.5, currency: 'USD', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: Infinity, currency: 'USD', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: 1500, currency: 'USD 超长币种串', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: 1500, currency: 'USD', period: 'month' })).toBe('USD 15/月 起')
+    expect(row({ amountMinor: 0, currency: 'CNY' })).toBe('CNY 0 起')
+  })
+})
+
+describe('决策 FAQ 脏数字守卫', () => {
+  it('okRate/checks 脏值趋势整段省略，合法值不变', () => {
+    const base = fullDecision.health
+    expect(trendDisplay(base)).toContain('近 30 次巡检 97% 可达')
+    for (const okRate of [NaN, Infinity, 1.5, -0.5]) {
+      expect(trendDisplay({ ...base, okRate })).toBeNull()
+    }
+    for (const checks of [NaN, 2.5, -3, 0]) {
+      expect(trendDisplay({ ...base, checks })).toBeNull()
+    }
+  })
+
+  it('httpStatus/latencyMs 脏值省略片段，不进 FAQ 答案', () => {
+    const d: SiteDecision = {
+      ...fullDecision,
+      health: { ...fullDecision.health, httpStatus: 99999, latencyMs: NaN },
+    }
+    const answer = buildDecisionFaq(d, { title: '示例站' })[1]!.a
+    expect(answer).toContain('可正常打开')
+    expect(answer).not.toContain('HTTP')
+    expect(answer).not.toContain('NaN')
+    const neg: SiteDecision = {
+      ...fullDecision,
+      health: { ...fullDecision.health, httpStatus: 200.5, latencyMs: -5 },
+    }
+    const negAnswer = buildDecisionFaq(neg, { title: '示例站' })[1]!.a
+    expect(negAnswer).not.toContain('HTTP')
+    expect(negAnswer).not.toContain('-5ms')
+  })
+
+  it('favoritesCount/visitCount 脏值省略，NaN 不误报无人收藏', () => {
+    const d: SiteDecision = { ...fullDecision, favoritesCount: NaN, visitCount: Infinity }
+    const answer = buildDecisionFaq(d, { title: '示例站' })[2]!.a
+    expect(answer).not.toContain('还没有用户收藏')
+    expect(answer).not.toContain('NaN')
+    expect(answer).not.toContain('Infinity')
+    const frac: SiteDecision = {
+      ...fullDecision,
+      categoryRank: null,
+      favoritesCount: 2.5,
+      visitCount: 3.5,
+    }
+    expect(buildDecisionFaq(frac, { title: '示例站' })[2]!.a).toBe('暂无收藏与访问数据。')
+    // 合法零值仍明说无人收藏
+    const zero: SiteDecision = { ...fullDecision, favoritesCount: 0, visitCount: 0 }
+    expect(buildDecisionFaq(zero, { title: '示例站' })[2]!.a).toContain('还没有用户收藏这个站')
+  })
+})

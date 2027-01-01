@@ -123,8 +123,12 @@ export interface ToolFactRow {
 function toolFactValueText(field: string, value: unknown): string {
   if (field === 'startingPrice' && value && typeof value === 'object') {
     const price = value as { amountMinor?: unknown; currency?: unknown; period?: unknown; basis?: unknown }
-    const amount = typeof price.amountMinor === 'number' ? price.amountMinor / 100 : null
-    const currency = typeof price.currency === 'string' ? price.currency : ''
+    const amount =
+      Number.isSafeInteger(price.amountMinor) && (price.amountMinor as number) >= 0
+        ? (price.amountMinor as number) / 100
+        : null
+    const rawCurrency = typeof price.currency === 'string' ? price.currency.trim() : ''
+    const currency = /^[A-Za-z]{1,8}$/.test(rawCurrency) ? rawCurrency : ''
     const period = price.period === 'month' ? '/月' : price.period === 'year' ? '/年' : ''
     const basis = typeof price.basis === 'string' && price.basis ? `（${price.basis}）` : ''
     if (amount !== null && currency) return `${currency} ${amount}${period} 起${basis}`
@@ -235,11 +239,27 @@ export function rankDisplay(
   return { text: `${base} · ${pct}`, percentileText: pct }
 }
 
+/** 脏数字守卫：计数只认非负整数，非法回 null 由调用方省略该片段，不编造 */
+function validCount(value: number): number | null {
+  return Number.isInteger(value) && value >= 0 ? value : null
+}
+
 /** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理。
  * 趋势词必须看最新一次结果：最新成功却报「持续不可达」、最新失败却报
  * 「稳定可达」，都会与同屏的当前状态自相矛盾。最新结果为准，历史只作背景。 */
 export function trendDisplay(health: SiteDecision['health']): string | null {
-  if (health.trend === null || health.okRate === null) return null
+  // okRate 须为 0..1 有限数、checks 须为正整数；脏值整段省略，
+  // 不让 NaN%/150%/-50% 与「近 NaN 次巡检」进可见文案与 FAQPage JSON-LD
+  if (
+    health.trend === null ||
+    health.okRate === null ||
+    !Number.isFinite(health.okRate) ||
+    health.okRate < 0 ||
+    health.okRate > 1 ||
+    validCount(health.checks) === null ||
+    health.checks === 0
+  )
+    return null
   const rate = Math.round(health.okRate * 100)
   // 并集口径（A-11 × 健康口径统一）：趋势词必须与最近一次巡检结果一致——
   // ok=true 时报「持续不可达」、ok=false 时报「稳定可达」都会与同屏当前状态
@@ -382,29 +402,43 @@ export function buildDecisionFaq(
     : `本站暂无价格信息：付费模式尚未核实标注。${factSuffix}请以官网定价页为准。`
 
   const h = decision.health
+  // httpStatus 只认 100..599 整数码、latencyMs 只认非负有限数，脏值省略不编造
+  const httpStatus =
+    h.httpStatus !== null && Number.isInteger(h.httpStatus) && h.httpStatus >= 100 && h.httpStatus <= 599
+      ? h.httpStatus
+      : null
+  const latencyMs =
+    h.latencyMs !== null && Number.isFinite(h.latencyMs) && h.latencyMs >= 0 ? h.latencyMs : null
   let healthAnswer: string
   if (h.ok === null) {
     healthAnswer = '本站尚未巡检，暂时没有可达性记录。'
   } else if (h.ok) {
     const trend = trendDisplay(h)
     healthAnswer =
-      `最近一次巡检可正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}` +
-      `${h.latencyMs !== null ? `，响应约 ${Math.round(h.latencyMs)}ms` : ''}。` +
+      `最近一次巡检可正常打开${httpStatus ? `（HTTP ${httpStatus}）` : ''}` +
+      `${latencyMs !== null ? `，响应约 ${Math.round(latencyMs)}ms` : ''}。` +
       (trend ? `${trend}。` : '')
   } else {
     const trend = trendDisplay(h)
     healthAnswer =
-      `最近一次巡检未能正常打开${h.httpStatus ? `（HTTP ${h.httpStatus}）` : ''}。` +
+      `最近一次巡检未能正常打开${httpStatus ? `（HTTP ${httpStatus}）` : ''}。` +
       (trend ? `${trend}。` : '建议稍后再试，或看看下方同类替代站点。')
   }
 
   const rank = rankDisplay(decision.categoryRank)
   const heatParts: string[] = []
   if (rank) heatParts.push(rank.text)
-  heatParts.push(
-    decision.favoritesCount > 0 ? `已被 ${decision.favoritesCount} 位用户收藏` : '还没有用户收藏这个站',
-  )
-  if (decision.visitCount > 0) heatParts.push(`站内累计访问 ${decision.visitCount} 次`)
+  // 收藏/访问计数脏值（NaN/小数/负数/Infinity）省略该片段：
+  // NaN 不得误报「还没有用户收藏」，小数不得报「2.5 位用户」
+  const favoritesCount = validCount(decision.favoritesCount)
+  if (favoritesCount !== null) {
+    heatParts.push(
+      favoritesCount > 0 ? `已被 ${favoritesCount} 位用户收藏` : '还没有用户收藏这个站',
+    )
+  }
+  const visitCount = validCount(decision.visitCount)
+  if (visitCount !== null && visitCount > 0) heatParts.push(`站内累计访问 ${visitCount} 次`)
+  if (heatParts.length === 0) heatParts.push('暂无收藏与访问数据')
   const heatAnswer = `${heatParts.join('；')}。`
 
   const faq: DecisionFaqItem[] = [

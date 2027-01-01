@@ -421,6 +421,31 @@ const META_COMMERCIAL_LABELS: Record<string, string> = {
   separate_license: '需单独授权',
 }
 
+/** 脏价格守卫：金额须为非负安全整数分，币种须为短代码（防负数/小数分/Infinity/超长串进摘要） */
+function validMetaPrice(value: unknown): { amountMinor: number; currency: string; period: unknown } | null {
+  if (!value || typeof value !== 'object') return null
+  const p = value as { amountMinor?: unknown; currency?: unknown; period?: unknown }
+  if (!Number.isSafeInteger(p.amountMinor) || (p.amountMinor as number) < 0) return null
+  if (typeof p.currency !== 'string') return null
+  const currency = p.currency.trim()
+  if (!/^[A-Za-z]{1,8}$/.test(currency)) return null
+  return { amountMinor: p.amountMinor as number, currency, period: p.period }
+}
+
+/** 核验日期守卫：真实日历日且不晚于今日（容忍 1 天时区差），9999-99-99/未来日期不进摘要 */
+function validMetaVerifiedDate(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const d = raw.slice(0, 10)
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d)
+  if (!m) return null
+  const [y, mo, da] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const t = Date.UTC(y, mo - 1, da)
+  const back = new Date(t)
+  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== da) return null
+  if (t > Date.now() + 24 * 60 * 60 * 1000) return null
+  return d
+}
+
 /**
  * 详情摘要核验事实后缀（战略轮次27）：只用 verified 且未 stale 的字段，
  * 优先级 国内可用 > 商用 > 免费额度 > 起价，最多三项，带最近核验日期。
@@ -436,30 +461,35 @@ export function verifiedFactMetaSuffix(fields: MetaFactField[] | null | undefine
     }
   }
   const parts: string[] = []
+  const shown: MetaFactField[] = []
   const cn = fresh.get('cnAvailability')
   if (cn && typeof cn.value === 'string' && META_CN_LABELS[cn.value]) {
     parts.push(META_CN_LABELS[cn.value])
+    shown.push(cn)
   }
   const com = fresh.get('commercialUse')
   if (com && typeof com.value === 'string' && META_COMMERCIAL_LABELS[com.value]) {
     parts.push(META_COMMERCIAL_LABELS[com.value])
+    shown.push(com)
   }
   const free = fresh.get('freeQuota')
   if (free && typeof free.value === 'string' && free.value.trim()) {
     parts.push(`免费额度：${free.value.trim().slice(0, 28)}`)
+    shown.push(free)
   }
   const price = fresh.get('startingPrice')
-  if (parts.length < 3 && price && price.value && typeof price.value === 'object') {
-    const p = price.value as { amountMinor?: unknown; currency?: unknown; period?: unknown }
-    if (typeof p.amountMinor === 'number' && typeof p.currency === 'string' && p.currency) {
+  if (parts.length < 3 && price) {
+    const p = validMetaPrice(price.value)
+    if (p) {
       const period = p.period === 'month' ? '/月' : p.period === 'year' ? '/年' : ''
       parts.push(`${p.currency} ${p.amountMinor / 100}${period} 起`)
+      shown.push(price)
     }
   }
   if (parts.length === 0) return ''
-  const dates = [...fresh.values()]
-    .map((f) => (typeof f.verifiedAt === 'string' ? f.verifiedAt.slice(0, 10) : ''))
-    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+  const dates = shown
+    .map((f) => validMetaVerifiedDate(f.verifiedAt))
+    .filter((d): d is string => d !== null)
     .sort()
   const datePart = dates.length > 0 ? `（${dates[dates.length - 1]} 核验）` : '（已核验）'
   return `核验事实${datePart}：${parts.slice(0, 3).join('；')}。`

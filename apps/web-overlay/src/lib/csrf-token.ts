@@ -27,6 +27,14 @@ export const CSRF_TOKEN_TTL_MS = 10 * 60 * 1000
 /** 进程内 token 上限：超限时淘汰最早过期的一条，避免长期运行下无界增长。 */
 export const MAX_CSRF_TOKENS = 1000
 
+/**
+ * 单身份未用 token 上限：超限时淘汰该身份自己最早过期的一条。
+ * 没有这一层时，任一登录账号连发签发请求即可灌满全局池、淘汰他人
+ * （尤其管理员）待用的 token，使其敏感写操作无故 403；正常人机流程
+ * 同一时刻只需个位数 token，10 条绰绰有余。
+ */
+export const MAX_CSRF_TOKENS_PER_IDENTITY = 10
+
 interface StoredToken {
   identity: string
   expiresAt: number
@@ -63,6 +71,21 @@ export function issueCsrfToken(identity: string): string | null {
   if (!id) return null
   const now = Date.now()
   sweepExpiredCsrfTokens(now)
+  // 每身份上限：先淘汰自己最早过期的一条，绝不因单账号灌池挤掉他人 token。
+  let ownCount = 0
+  let ownOldest: string | null = null
+  let ownMin = Infinity
+  for (const [token, stored] of tokenStore) {
+    if (stored.identity !== id) continue
+    ownCount++
+    if (stored.expiresAt < ownMin) {
+      ownMin = stored.expiresAt
+      ownOldest = token
+    }
+  }
+  if (ownCount >= MAX_CSRF_TOKENS_PER_IDENTITY && ownOldest) {
+    tokenStore.delete(ownOldest)
+  }
   if (tokenStore.size >= MAX_CSRF_TOKENS) {
     // 淘汰最早过期的一条（Map 按插入顺序排列，过期时间不保证同序，故全量找最小值）。
     let oldest: string | null = null

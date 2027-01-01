@@ -10,6 +10,8 @@ import {
   __clearCsrfTokens,
   consumeCsrfToken,
   issueCsrfToken,
+  MAX_CSRF_TOKENS,
+  MAX_CSRF_TOKENS_PER_IDENTITY,
   requiresCsrfToken,
 } from '../src/lib/csrf-token'
 import {
@@ -181,6 +183,22 @@ describe('一次性 CSRF token', () => {
     expect(consumeCsrfToken(null, 'github:alice')).toBe(false)
     expect(consumeCsrfToken(issueCsrfToken('github:alice'), null)).toBe(false)
     expect(issueCsrfToken('')).toBeNull()
+  })
+
+  it('单身份灌池不淘汰他人 token，超限只淘汰自己最早一条', () => {
+    const victim = issueCsrfToken('github:admin')
+    const attackerTokens: (string | null)[] = []
+    // 灌量超过全局池上限：无每身份上限时受害者最早过期、必被淘汰
+    for (let i = 0; i < MAX_CSRF_TOKENS + MAX_CSRF_TOKENS_PER_IDENTITY; i++) {
+      attackerTokens.push(issueCsrfToken('github:attacker'))
+    }
+    // 受害者 token 未被灌池挤掉
+    expect(consumeCsrfToken(victim, 'github:admin')).toBe(true)
+    // 攻击者最早签发的已被自己上限淘汰，最新一条仍可用
+    expect(consumeCsrfToken(attackerTokens[0], 'github:attacker')).toBe(false)
+    expect(
+      consumeCsrfToken(attackerTokens[attackerTokens.length - 1], 'github:attacker'),
+    ).toBe(true)
   })
 
   it('过期 token 消费失败', () => {

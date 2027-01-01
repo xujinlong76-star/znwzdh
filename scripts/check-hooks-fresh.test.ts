@@ -111,6 +111,38 @@ describe("钩子新鲜度：模板 ↔ 生成物", () => {
     expect(res.out).toContain("安装清单");
   });
 
+  it("参数 fail-closed：未知/缺值/空值/重复 ⇒ rc 1，不查错对象报绿", () => {
+    const { hooksDir, source } = freshFixture("args");
+    const runArgs = (args: string[]) => {
+      try {
+        const out = execFileSync(process.execPath, [SCRIPT, ...args], {
+          cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+        });
+        return { status: 0, out };
+      } catch (error) {
+        const e = error as { status?: number; stdout?: string; stderr?: string };
+        return { status: e.status ?? -1, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+      }
+    };
+    // 拼错 flag：旧解析静默忽略、改查默认目录报绿
+    let res = runArgs(["--hooksdir", hooksDir, "--source", source]);
+    expect(res.status, res.out).toBe(1);
+    expect(res.out).toContain("未知参数");
+    // 缺值（末尾 / 等号空值 / 下一个是 flag）：旧解析 resolve("") 落到 cwd
+    for (const args of [["--hooks-dir"], ["--hooks-dir="], ["--source", "--hooks-dir", hooksDir]]) {
+      res = runArgs(args);
+      expect(res.status, res.out).toBe(1);
+      expect(res.out).toContain("缺少值");
+    }
+    // 重复 flag 不许后写覆盖先写
+    res = runArgs(["--hooks-dir", hooksDir, "--hooks-dir", hooksDir, "--source", source]);
+    expect(res.status, res.out).toBe(1);
+    expect(res.out).toContain("参数重复");
+    // 等号形式仍可用（正向对照）
+    res = runArgs([`--hooks-dir=${hooksDir}`, `--source=${source}`]);
+    expect(res.status, res.out).toBe(0);
+  });
+
   it("没有 .git/hooks（不是仓库目录）⇒ 放行，不制造假红", () => {
     const res = run(join(dir, "does-not-exist", ".git", "hooks"), join(dir, "does-not-exist", "x.mjs"));
     expect(res.status, res.out).toBe(0);

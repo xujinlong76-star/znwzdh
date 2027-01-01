@@ -28,13 +28,32 @@ const opts = {
   hooksDir: defaultHooksDir,
   source: join(process.cwd(), "scripts", "install-git-hooks.mjs"),
 };
+// fail-closed 参数解析：未知/缺值/空值/重复一律红。旧解析静默忽略未知参数，
+// 拼错 --hooksdir 时会改查默认钩子目录并报绿，冒充查过指定目录；--hooks-dir
+// 缺值时 resolve("") 落到 cwd，同样是查错对象还可能报绿。
 const argv = process.argv.slice(2);
+const seen = new Set();
 for (let i = 0; i < argv.length; i += 1) {
   const arg = argv[i];
-  if (arg === "--hooks-dir") { opts.hooksDir = resolve(argv[i + 1] ?? ""); i += 1; continue; }
-  if (arg === "--source") { opts.source = resolve(argv[i + 1] ?? ""); i += 1; continue; }
-  if (arg.startsWith("--hooks-dir=")) { opts.hooksDir = resolve(arg.slice("--hooks-dir=".length)); continue; }
-  if (arg.startsWith("--source=")) { opts.source = resolve(arg.slice("--source=".length)); }
+  const eq = arg.indexOf("=");
+  const flag = eq === -1 ? arg : arg.slice(0, eq);
+  if (flag !== "--hooks-dir" && flag !== "--source") {
+    console.error(`${P}❌ 未知参数：${arg}（用法：[--hooks-dir <dir>] [--source <file>]）`);
+    process.exit(1);
+  }
+  if (seen.has(flag)) {
+    console.error(`${P}❌ 参数重复：${flag}`);
+    process.exit(1);
+  }
+  seen.add(flag);
+  let value = eq === -1 ? argv[i + 1] : arg.slice(eq + 1);
+  if (eq === -1) i += 1;
+  if (!value || value.startsWith("--")) {
+    console.error(`${P}❌ ${flag} 缺少值（用法：${flag} <path> 或 ${flag}=<path>）`);
+    process.exit(1);
+  }
+  if (flag === "--hooks-dir") opts.hooksDir = resolve(value);
+  else opts.source = resolve(value);
 }
 
 if (!existsSync(opts.hooksDir)) {

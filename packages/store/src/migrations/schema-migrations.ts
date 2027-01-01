@@ -39,6 +39,7 @@ import {
   migrateSiteReportsAndReviews,
   migrateSitesPatrolIndex,
   migrateSitesSubCategoryIndex,
+  migrateSitesCatPopIndex,
   migrateFacetSummaryIndexes,
   withMigrationTransaction,
   recordMigrationFailure,
@@ -823,6 +824,14 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     name: "S1 lang→language 分面归一（逐行来源记录）",
     up: async (db: Db) => {
       if ((await migrateLangToLanguage(db)).deferred) return { deferred: true };
+    },
+  },
+  {
+    version: "20270101_sites_cat_pop_idx",
+    checksum: "v1_sites_cat_pop_idx",
+    name: "分类内可见站点知名度排序复合索引",
+    up: async (db: Db) => {
+      await migrateSitesCatPopIndex(db);
     },
   },
 ];

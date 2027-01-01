@@ -988,6 +988,14 @@ export async function migrateSitesSubCategoryIndex(db: MigrationDb): Promise<voi
   await execSql(db, SITES_SUB_CATEGORY_INDEX_DDL);
 }
 
+// 可见分类内按知名度倒序。未限定 enabled 的后台列表仍需独立的 sites_category_idx。
+export const SITES_CAT_POP_INDEX_DDL =
+  "CREATE INDEX IF NOT EXISTS sites_cat_pop_idx ON sites(deleted_at, enabled, category_id, popularity_score DESC)";
+
+export async function migrateSitesCatPopIndex(db: MigrationDb): Promise<void> {
+  await execSql(db, SITES_CAT_POP_INDEX_DDL);
+}
+
 /**
  * 分面汇总慢查询两条覆盖索引（2026-12-24 治慢 A 步，生产实测约 1410ms）。
  *
@@ -1056,6 +1064,7 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     // 旧 sites_browse_idx 的键序对不上新排序，故另建 v2 索引（IF NOT EXISTS 不会重建同名旧索引，
     // 换名是既有惯例）。popularity_* 属新列，只能走迁移（同 last_checked_at 的理由）。
     "CREATE INDEX IF NOT EXISTS sites_browse_idx_v2 ON sites(deleted_at, enabled, popularity_pin DESC, popularity_score DESC, featured DESC, trend_score DESC, sort ASC)",
+    SITES_CAT_POP_INDEX_DDL,
     // 同上，但覆盖「按状态过滤」的分支（browse 带 statuses 参数、以及只按
     // enabled/deleted_at/status 计数/列举的仓储方法）。status 是等值过滤，
     // 放在两个等值键之后即可；不带排序键，因为它在这条路径上不参与排序。

@@ -1624,7 +1624,6 @@ export async function listFacetsSummary(
     // 与 search.ts 的 tagSiteIdsSql 同口径：只在查询侧归一（lower + slugify），
     // 不动库里已存的 slug/name。否则 tag=AI 在这里匹配不到 slug 为 "ai" 的标签，
     // 分面计数全成 0，与检索结果的标签过滤对不上。
-    tagJoin = "JOIN site_tags st ON st.site_id = s.id JOIN tags t ON t.id = st.tag_id LEFT JOIN tag_aliases ta ON ta.tag_id = t.id";
     const norm = filter.tag.trim();
     const lower = norm.toLowerCase();
     const slug = slugify(norm);
@@ -1634,7 +1633,15 @@ export async function listFacetsSummary(
       conds.push("lower(t.slug) = ?");
       params.push(slug);
     }
-    wheres.push(`(${conds.join(" OR ")})`);
+    const matches = `(${conds.join(" OR ")})`;
+    if (filter.categoryId) {
+      tagJoin = "JOIN site_tags st ON st.site_id = s.id JOIN tags t ON t.id = st.tag_id LEFT JOIN tag_aliases ta ON ta.tag_id = t.id";
+      wheres.push(matches);
+    } else {
+      // 仅按标签时先缩小站点集合，避免 COUNT(DISTINCT) 为了按 id 有序而遍历全部可见站。
+      wheres.push(`s.id IN (SELECT st.site_id FROM tags t LEFT JOIN tag_aliases ta ON ta.tag_id = t.id
+        JOIN site_tags st ON st.tag_id = t.id WHERE ${matches})`);
+    }
   }
 
   const whereSql = wheres.join(" AND ");

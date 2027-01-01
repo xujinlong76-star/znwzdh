@@ -7,13 +7,14 @@
  *    （后台导入/编辑保存）后对全库 heal，新增站点自动获得标注。
  *
  * 纪律（与 packages/core/src/pricing.ts 同源）：
- * - 只填空缺（fillSiteFacetIfAbsent），已有值——尤其管理员手标——永不覆盖；
+ * - 只填空缺，已有值——尤其管理员手标——永不覆盖；
  * - pricing 每站必落一个值：人工核实覆盖表 > 强信号规则 > unknown 显式
  *   「未标注」，绝不猜；platform 只补无条件真值 web（本站收录标准即
  *   「可在线访问的网址」，见覆盖表文件头与 backfill 脚本同一口径）；
  * - 本服务失败不该拖垮调用方主流程：调用点各自 try/catch 只记日志。
  */
 import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverrides, type PricingValue } from "@navhub/core";
+import { chunkList, inPredicate } from "@navhub/store";
 import pricingOverridesJson from "../../../packages/core/src/pricing-overrides.json" with { type: "json" };
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
@@ -65,6 +66,49 @@ export interface FacetBackfillReport {
   bySource: { override: number; rule: number; unknown: number };
 }
 
+type DerivedFill = { siteId: string; values: string[]; healLegacyScene?: boolean } & (
+  | { facetKey: "pricing"; pricing: ReturnType<typeof derivePricing> }
+  | { facetKey: "platform" | "language" | "form" | "scene" }
+);
+
+// 读侧会隐藏旧签名。只查本片，且拉全 scene 值，不能把包含第三个人工值的站误判为二元组。
+async function storedScenes(repo: AppContext["repo"], sites: FacetBackfillSite[]) {
+  const pred = inPredicate("site_id", sites.map((s) => s.id));
+  const bySite = new Map<string, string[]>();
+  try {
+    const rows = await repo.raw(
+      `SELECT site_id, facet_value FROM site_facets WHERE facet_key = 'scene' AND ${pred.sql}`, pred.params,
+    );
+    for (const row of rows) {
+      const id = String(row.site_id);
+      const values = bySite.get(id) ?? [];
+      values.push(String(row.facet_value));
+      bySite.set(id, values);
+    }
+    return bySite;
+  } catch {
+    return null; // 无法确认签名时禁止替换，仍可补缺。
+  }
+}
+
+async function applyFills(repo: AppContext["repo"], fills: DerivedFill[]): Promise<number[]> {
+  if (typeof repo.fillSiteFacetsBatch === "function") return repo.fillSiteFacetsBatch(fills);
+  // 精简仓储仍使用原单键接口；单值接口成功返回 void，多值接口返回新增行数。
+  const counts: number[] = [];
+  for (const { siteId, facetKey, values, healLegacyScene } of fills) {
+    if (healLegacyScene) {
+      await repo.replaceSiteFacetValues(siteId, facetKey, values);
+      counts.push(1);
+    } else if (facetKey === "pricing" || facetKey === "platform") {
+      await repo.fillSiteFacetIfAbsent(siteId, facetKey, values[0]!);
+      counts.push(1);
+    } else {
+      counts.push(await repo.fillSiteFacetsIfAbsent(siteId, facetKey, values));
+    }
+  }
+  return counts;
+}
+
 /**
  * 回填站点派生分面：pricing 缺失时按核实表 / 规则推导补写，platform 缺失补 web；已有标注跳过。
  * @param ctx 应用上下文
@@ -89,6 +133,7 @@ export async function backfillDerivedFacets(
   };
   // scene 推导需要「类目 → 一级 slug」：整树读一次建父链索引（类目数百级，成本可忽略）
   const rootSlugByCategoryId = new Map<string, string>();
+  let categoriesAvailable = true;
   try {
     const categories = await ctx.repo.listCategories();
     const byId = new Map(categories.map((c) => [c.id, c] as const));
@@ -103,66 +148,52 @@ export async function backfillDerivedFacets(
     }
   } catch {
     // 类目树读不到时 scene 推导整体跳过（留空），不阻断 pricing/platform 回填
+    categoriesAvailable = false;
   }
-  // scene 旧兜底签名存量：一条查询批量识别（读侧已藏签名，不能靠 facets 判断落库行）
-  const legacySceneSiteIds = new Set<string>();
-  try {
-    const rows = await ctx.repo.raw(
-      "SELECT site_id, facet_value FROM site_facets WHERE facet_key = 'scene' AND facet_value IN ('dev', 'efficiency')",
-    );
-    const bySite = new Map<string, string[]>();
-    for (const r of rows) {
-      const id = String(r.site_id);
-      bySite.set(id, [...(bySite.get(id) ?? []), String(r.facet_value)]);
+  for (const part of chunkList(sites)) {
+    const scenes = categoriesAvailable ? await storedScenes(ctx.repo, part) : null;
+    const fills: DerivedFill[] = [];
+    for (const site of part) {
+      const { id: siteId, facets = {} } = site;
+      const signal = { url: site.url, title: site.title ?? undefined, tags: site.tags };
+      if (facets.pricing?.length) {
+        report.alreadyLabeled += 1;
+      } else {
+        const pricing = derivePricing({ ...signal, description: site.description ?? undefined }, PRICING_OVERRIDES);
+        fills.push({ siteId, facetKey: "pricing", values: [pricing.value], pricing });
+      }
+      if (!facets.platform?.length) fills.push({ siteId, facetKey: "platform", values: ["web"] });
+      if (!facets.language?.length) {
+        const values = deriveLanguageFacets(signal);
+        if (values.length) fills.push({ siteId, facetKey: "language", values });
+      }
+      if (!facets.form?.length) {
+        const values = deriveFormFacets(signal);
+        if (values.length) fills.push({ siteId, facetKey: "form", values });
+      }
+      const stored = scenes?.get(siteId);
+      const healLegacyScene = scenes !== null && isLegacySceneFallback(stored ?? facets.scene);
+      if (categoriesAvailable && (healLegacyScene || (!stored && !facets.scene?.length))) {
+        const values = deriveSceneFacet(site.categoryId ? rootSlugByCategoryId.get(site.categoryId) : undefined);
+        if (healLegacyScene || values.length) fills.push({ siteId, facetKey: "scene", values, healLegacyScene });
+      }
     }
-    // 签名须恰为二元组：还须确认该站 scene 无其它值（上面只查了两值）
-    for (const [id, vals] of bySite) {
-      if (!isLegacySceneFallback(vals)) continue;
-      const stored = await ctx.repo.getSiteFacets(id);
-      if (isLegacySceneFallback(stored.scene)) legacySceneSiteIds.add(id);
-    }
-  } catch {
-    // 查询失败时治愈整体跳过，不阻断其余回填
-  }
-  for (const site of sites) {
-    const facets = site.facets ?? {};
-    if ((facets.pricing?.length ?? 0) > 0) {
-      report.alreadyLabeled += 1;
-    } else {
-      const derived = derivePricing(
-        {
-          url: site.url,
-          title: site.title ?? undefined,
-          description: site.description ?? undefined,
-          tags: site.tags,
-        },
-        PRICING_OVERRIDES,
-      );
-      await ctx.repo.fillSiteFacetIfAbsent(site.id, "pricing", derived.value);
-      report.filledPricing += 1;
-      setOwnRecordValue(report.byValue, derived.value, ((Object.hasOwn(report.byValue, derived.value) ? report.byValue[derived.value] : undefined) ?? 0) + 1);
-      setOwnRecordValue(report.bySource, derived.source, ((Object.hasOwn(report.bySource, derived.source) ? report.bySource[derived.source] : undefined) ?? 0) + 1);
-    }
-    if ((facets.platform?.length ?? 0) === 0) {
-      await ctx.repo.fillSiteFacetIfAbsent(site.id, "platform", "web");
-      report.filledPlatform += 1;
-    }
-    // A15：language / form / scene 强信号推导（只填空缺，推导不出留空走未标注桶）
-    const signal = { url: site.url, title: site.title ?? undefined, tags: site.tags };
-    if ((facets.language?.length ?? 0) === 0) {
-      report.filledLanguage += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "language", deriveLanguageFacets(signal));
-    }
-    if ((facets.form?.length ?? 0) === 0) {
-      report.filledForm += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "form", deriveFormFacets(signal));
-    }
-    const rootSlug = site.categoryId ? rootSlugByCategoryId.get(site.categoryId) : undefined;
-    if (legacySceneSiteIds.has(site.id) || isLegacySceneFallback(facets.scene)) {
-      // 存量治愈：旧兜底 [dev,efficiency] 不是人工标注（策划表无此二元组），
-      // 按一级类目重导；无对应场景清掉留空，不硬凑。非签名值永不覆盖。
-      await ctx.repo.replaceSiteFacetValues(site.id, "scene", deriveSceneFacet(rootSlug));
-      report.healedScene += 1;
-    } else if ((facets.scene?.length ?? 0) === 0) {
-      report.filledScene += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "scene", deriveSceneFacet(rootSlug));
+    if (!fills.length) continue;
+    // 事务提交后才累计，防止 PG 事务重试重复记数。已有键可能比快照更新。
+    const counts = await applyFills(ctx.repo, fills);
+    for (const [i, fill] of fills.entries()) {
+      const n = counts[i]!;
+      if (fill.facetKey === "pricing") {
+        if (!n) { report.alreadyLabeled += 1; continue; }
+        const { value, source } = fill.pricing;
+        report.filledPricing += n;
+        setOwnRecordValue(report.byValue, value, ((Object.hasOwn(report.byValue, value) ? report.byValue[value] : undefined) ?? 0) + n);
+        setOwnRecordValue(report.bySource, source, ((Object.hasOwn(report.bySource, source) ? report.bySource[source] : undefined) ?? 0) + n);
+      } else if (fill.facetKey === "platform") report.filledPlatform += n;
+      else if (fill.facetKey === "language") report.filledLanguage += n;
+      else if (fill.facetKey === "form") report.filledForm += n;
+      else if (fill.healLegacyScene) report.healedScene += n;
+      else report.filledScene += n;
     }
   }
   return report;

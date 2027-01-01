@@ -2,9 +2,7 @@ import type { Repository } from "../repository.ts";
 import {
   type Site,
 } from "@navhub/core";
-import {
-  rowToSite,
-} from "./dialect.ts";
+import { hydrateSites, SELECT_SITES_BASE_SQL } from "./sites.ts";
 
 // 近 N 天搜索热词 Top：按次数倒序
 export async function topQueries(repo: Repository, days = 30, limit = 20): Promise<Array<{ query: string; count: number }>> {
@@ -226,7 +224,7 @@ export async function lastRecomputeRankAt(repo: Repository): Promise<number | nu
 /** 热榜站点：只收 active + 启用 + 未删除；按 trend_score 第一、visit_count 与 popularity 决胜。 */
 export async function hotSites(repo: Repository, limit = 20): Promise<Site[]> {
   const rows = await repo.raw(
-    repo.selectSitesSql() +
+    SELECT_SITES_BASE_SQL +
       // 榜单口径（A10）：热榜/新品榜是公开推荐位，只收 active——巡检确认失效
       // （broken）与待审（pending）都不上榜，与 rank/copilot 只推 active 一致；
       // 后台仪表盘复用同一查询，看到的就该是用户看到的同一张榜。
@@ -240,18 +238,18 @@ export async function hotSites(repo: Repository, limit = 20): Promise<Site[]> {
       " ORDER BY s.trend_score DESC, s.visit_count DESC, s.popularity_score DESC, s.sort ASC, s.id ASC LIMIT ?",
     [limit],
   );
-  return rows.map(rowToSite);
+  return hydrateSites(repo, rows);
 }
 
 // 最新站点：只收 active + 启用 + 未删除，按创建时间倒序
 export async function newestSites(repo: Repository, limit = 20): Promise<Site[]> {
   const rows = await repo.raw(
-    repo.selectSitesSql() +
+    SELECT_SITES_BASE_SQL +
       " WHERE s.enabled = " + repo.enabledLiteral + " AND s.status = 'active' AND s.deleted_at IS NULL" +
       " ORDER BY s.created_at DESC, s.id ASC LIMIT ?",
     [limit],
   );
-  return rows.map(rowToSite);
+  return hydrateSites(repo, rows);
 }
 
 // 取某站点的持久化向量（BLOB 转 Float32Array）；没有或过短返回 null

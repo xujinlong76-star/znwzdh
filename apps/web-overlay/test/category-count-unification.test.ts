@@ -5,16 +5,23 @@
  * 分类区块头按导航树数出来的条目，后者是站内目录带从中枢 `/api/categories/counts`
  * 取的 active 口径。两个数各自都对，但并排就是「数字不可信」。
  *
- * 这里的三条契约：
- *   1. 算式只有一份（countCategorySites），且它数的就是渲染出来的卡片数；
- *   2. 首屏三个出口（快捷直达轨 / 分类区块头 / 目录带）都用这一份；
- *   3. 目录带的中枢计数只保留「链过去会不会 404」的门槛职责，显示数字回退可用。
+ * 这里的契约（2026-12-29 改写，取代 A-10 双口径）：
+ *   1. 展示计数只有一份：中枢 active 计数 Map（根为后代聚合、子分类为原始值），
+ *      侧栏/快捷条/传统浏览区块头/目录带全部经 resolveCategoryDisplayCount 读它；
+ *   2. 导航树计数只在中枢取数失败（Map 为空）或分类不在中枢（DIY 自建）时回退，
+ *      中枢数为 0 也是真实计数、不回退树数；
+ *   3. countCategorySites 保留为树回退/功能性估算算式。
+ *
+ * 改写原因：树条目没有 status 字段（data-loader 白名单丢弃），2026-12-18
+ * 「树计数改 active 算式」的修复对导航树实际未生效，公网同屏仍是侧栏/
+ * 快捷条 1294 vs 目录带 1274。旧 A-10 断言（胶囊中枢、侧栏走树）正是
+ * 双口径的锁定，须按新行为改写（R7，不删守卫）。
  */
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } from "../src/lib/modular/category-counts";
+import { buildCategoryDisplayCounts, countCategorySites, estimateTruncatedSectionHeight, resolveCategoryDisplayCount } from "../src/lib/modular/category-counts";
 import { filterNavigationData, processNavigationData } from "../src/lib/data-loader";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -40,7 +47,7 @@ const mixed = {
   ],
 };
 
-describe("countCategorySites：唯一的分类站点数算式", () => {
+describe("countCategorySites：导航树回退算式（非展示口径）", () => {
   const cases: Array<[string, unknown, number]> = [
     ["直接项 + 子分类项", mixed, 6],
     ["只有直接项", { id: "x", items: [item("a")] }, 1],
@@ -115,43 +122,73 @@ describe("estimateTruncatedSectionHeight：截断态占位高（P1-7）", () => 
   });
 });
 
-describe("首屏三个出口共用同一份算式", () => {
+describe("首屏四处出口共用中枢单一源（2026-12-29，取代 A-10 双口径）", () => {
   const quickJump = "src/components/navigation-content.tsx";
   const section = "src/components/navigation-category-section.tsx";
+  const sidebar = "src/components/sidebar.tsx";
 
-  it("吸顶快捷直达轨的数字来自 countCategorySites", () => {
-    expect(overlayFile(quickJump)).toContain("count: countCategorySites(cat)");
-    // 旧的内联算式（子分类 reduce）不得再出现在这屏的任何一处
-    expect(overlayFile(quickJump)).not.toMatch(/subCategories\?\.reduce/);
-  });
+  // fixture：树数 ≠ 中枢数（公网实测形态 AI 1294 vs 1274、后端树偏小类）
+  const hubCounts = { "reg-ai-tools": 1274, "reg-backend-and-cloud": 300, "reg-empty": 0 };
+  const treeCounts = new Map([["reg-ai-tools", 1294], ["reg-backend-and-cloud", 298], ["reg-empty", 5], ["custom-1", 7]]);
 
-  it("分类区块头的 totalCount 来自 countCategorySites", () => {
-    expect(overlayFile(section)).toContain("const totalCount = countCategorySites(category)");
-    expect(overlayFile(section)).not.toMatch(/const subCount = subCats\.reduce/);
-  });
-
-  it("站内目录带胶囊走中枢 active 口径（A-10），中枢计数缺失时回退树口径", () => {
-    const src = overlayFile(quickJump);
-    // A-10 修订：胶囊与分类页并排可比，必须同源中枢 active；树口径只作回退。
-    // 旧契约（胶囊显示树数）致同名分类首页 182 vs 分类页 177 系统性漂移。
-    const toolbar = overlayFile("src/components/directory-pill-toolbar.tsx");
-    expect(src).toContain("[cat.id, countCategorySites(cat)]");
-    expect(src).toContain("counts={pillCounts}");
-    expect(src).toContain("buildPillCounts(directoryLinks, treeSiteCounts)");
-    expect(toolbar).toContain("counts?.get(link.id) ?? link.count");
-    // 算式行为：中枢数优先，0/缺失回退树数，树也没有则 0
-    const pills = buildPillCounts(
-      [{ id: "a", count: 177 }, { id: "b", count: 0 }, { id: "c", count: 0 }],
-      new Map([["a", 182], ["b", 5]]),
+  it("四处同为中枢数：侧栏/快捷条/区块头/目录带同一取数函数", () => {
+    const display = buildCategoryDisplayCounts(
+      [{ id: "reg-ai-tools" }, { id: "reg-backend-and-cloud" }],
+      hubCounts,
+      treeCounts,
     );
-    expect(pills.get("a")).toBe(177);
-    expect(pills.get("b")).toBe(5);
-    expect(pills.get("c")).toBe(0);
+    expect(display.get("reg-ai-tools")).toBe(1274);
+    expect(display.get("reg-backend-and-cloud")).toBe(300);
+    // 单点取数（侧栏根/子、区块头）与批量取数（快捷条/目录带）同值
+    expect(resolveCategoryDisplayCount("reg-ai-tools", hubCounts, 1294)).toBe(1274);
+    expect(resolveCategoryDisplayCount("reg-backend-and-cloud", hubCounts, 298)).toBe(300);
   });
 
-  it("中枢计数的职责写进注释：它管的是链过去会不会 404，不是「有几张卡片」", () => {
+  it("中枢数为 0 是真实计数，不回退树数（旧 buildPillCounts 的 0 回退已废）", () => {
+    expect(resolveCategoryDisplayCount("reg-empty", hubCounts, 5)).toBe(0);
+  });
+
+  it("树数仅回退：中枢失败（Map 为空）或分类不在中枢（DIY 自建）", () => {
+    expect(resolveCategoryDisplayCount("reg-ai-tools", {}, 1294)).toBe(1294);
+    expect(resolveCategoryDisplayCount("reg-ai-tools", undefined, 1294)).toBe(1294);
+    expect(resolveCategoryDisplayCount("custom-1", hubCounts, 7)).toBe(7);
+  });
+
+  it("快捷条与目录带读 displaySiteCounts/pillCounts（中枢 Map），不直读树数", () => {
+    const src = overlayFile(quickJump);
+    expect(src).toContain("buildCategoryDisplayCounts(sortedCategories, categoryCounts, treeSiteCounts)");
+    expect(src).toContain("buildCategoryDisplayCounts(directoryLinks, categoryCounts, treeSiteCounts)");
+    expect(src).toContain("count: displaySiteCounts.get(cat.id)");
+    expect(src).not.toContain("count: countCategorySites(cat)");
+    expect(src).toContain("counts={pillCounts}");
+  });
+
+  it("区块头与子分类 tab/组头读中枢 Map，不直读树数", () => {
+    const src = overlayFile(section);
+    expect(src).toContain("const totalCount = resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category))");
+    expect(src).not.toContain("const totalCount = countCategorySites(category)");
+    expect(src).toContain("resolveCategoryDisplayCount(sub.id, categoryCounts");
+    expect(src).toContain("resolveCategoryDisplayCount(subCategory.id, categoryCounts");
+  });
+
+  it("侧栏根/子分类读中枢 Map，不直读树数", () => {
+    const src = overlayFile(sidebar);
+    expect(src).toContain("resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category))");
+    expect(src).toContain("resolveCategoryDisplayCount(subCategory.id, categoryCounts");
+    expect(src).not.toContain("const totalSiteCount = countCategorySites(category)");
+  });
+
+  it("服务端组装 countsById：根后代聚合、子分类原始值，并下发 categoryCounts", () => {
     const src = overlayFile("src/app/page.tsx");
+    expect(src).toContain("countsById[c.id] = c.parentId ? (rawCounts.get(c.id) ?? 0) : (counts.get(c.id) ?? 0)");
+    expect(src).toContain("categoryCounts={categoryCounts}");
+    // 索引占位计数同被中枢覆盖，首帧不露树数
+    expect(src).toContain("totalCount: categoryCounts[entry.id] ?? entry.totalCount");
+  });
+
+  it("中枢计数的职责写进注释：唯一展示口径，且管分类页会不会 404", () => {
+    const src = overlayFile("src/app/page.tsx");
+    expect(src).toContain("唯一展示口径");
     expect(src).toContain("会不会 404");
-    expect(src).toContain("不是「有几张卡片」");
   });
 });

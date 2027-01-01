@@ -43,7 +43,7 @@ export function DirectoryPillToolbar({
   counts,
 }: {
   links: DirectoryLink[]
-  /** 分类 id → 本页真实渲染出的站点数（与区块头计数同口径） */
+  /** 分类 id → 中枢 active 展示计数（与侧栏/快捷条/区块头同一单一源） */
   counts?: Map<string, number>
 }) {
   const [activeIndex, setActiveIndex] = useState(0)

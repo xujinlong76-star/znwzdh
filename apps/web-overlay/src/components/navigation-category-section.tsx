@@ -55,7 +55,7 @@ import { useSharedDiyDragKit } from '@/components/diy/diy-drag-context'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
-import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCategorySites, resolveCategoryDisplayCount, type HubCategoryCounts } from '@/lib/modular/category-counts'
 import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
@@ -88,6 +88,8 @@ export { RANKING_MODE_OPTIONS, sortCategoryItemsByMode } from './navigation-cate
 
 export interface NavigationCategorySectionProps {
   category: CategoryNode | (NavigationItem & { isCustom?: boolean })
+  /** 中枢 active 展示计数（单一源）；为空/缺省时区块头回退树计数 */
+  categoryCounts?: HubCategoryCounts
   index: number
   totalCategories: number
   allCategoryIds: string[]
@@ -179,6 +181,7 @@ function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enab
 
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,
+  categoryCounts,
   index,
   totalCategories,
   allCategoryIds,
@@ -467,7 +470,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   useEffect(() => {
     setRankingNowMs(Date.now())
   }, [])
-  const totalCount = countCategorySites(category)
+  // 计数单一源：区块头读中枢 active Map，树数仅中枢失败/自建分类时回退。
+  const totalCount = resolveCategoryDisplayCount(category.id, categoryCounts, countCategorySites(category))
   /**
    * 标题是否链到分类页（升级第 3 条）：
    * - 自建分类只活在本机，中枢没有它的分类页，链过去必 404；
@@ -692,11 +696,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     selectedSubCatId === '__direct__' ||
     (isEditingLayout && sortedDirectItems.length > 0)
 
-  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）。
+  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（与 totalCount 同为中枢口径）。
   const directTotalCount = category.previewTrimmed
     ? Math.max(
         sortedDirectItems.length,
-        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
+        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + resolveCategoryDisplayCount(sub.id, categoryCounts, typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
       )
     : sortedDirectItems.length
   const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
@@ -1807,7 +1811,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 )}
                                 {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
+                                  const subItemCount = resolveCategoryDisplayCount(sub.id, categoryCounts, sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0))
                                   return (
                                     <button
                                       key={sub.id}
@@ -1926,7 +1930,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                           {subCategory.title}
                                         </h3>
                                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0)}
+                                          {resolveCategoryDisplayCount(subCategory.id, categoryCounts, subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0))}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">

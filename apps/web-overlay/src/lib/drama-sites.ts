@@ -162,8 +162,9 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
 /**
  * 数某分类下分类页可见的站点数（首页横幅文案用，与分类页口径对齐）。
  *
- * 计数单一源（2026-12-18）：与全站展示计数同为 active 口径，
- * broken/pending/disabled 不计；递归数所有带 href 的
+ * 树条目计数（回退用）：树无 status 字段，broken/pending 实际数得进来，
+ * 首页横幅优先读中枢 active 计数（page.tsx），本函数只在中枢失败时回退；
+ * disabled 不计；递归数所有带 href 的
  * 节点（items/subCategories 任意嵌套）。找不到分类返回 null，调用方不显示
  * 数字——绝不拿写死数字或 0 顶替，数字漂移就该没有数字而不是错数字。
  */

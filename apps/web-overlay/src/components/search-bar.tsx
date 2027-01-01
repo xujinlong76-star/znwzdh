@@ -202,7 +202,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
       navigationData.navigationItems
         .map((cat) => ({
           title: cat.title,
-          // 计数单一源：active 口径，与侧栏/目录带同数。
+          // 树条目数仅作零结果救援的排序量级（非首页展示口径，中枢 Map 见 category-counts）。
           count: countCategorySites(cat),
         }))
         .filter((c) => c.count > 0)

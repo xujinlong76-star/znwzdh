@@ -162,7 +162,7 @@ describe("站点详情页内链闭环（F2）", () => {
     // initialRelated 非空时 relatedCandidates 必然非空，渲染条件等价，只是多了同标签候选。
     expect(src).toContain("relatedCandidates.length > 0");
     expect(src).toContain("mergeCompareCandidates(id, initialRelated, similarByTags)");
-    expect(src).toContain("href={`/site/${encodeURIComponent(s.id)}`}");
+    expect(src).toContain("href={siteDetailPath(s)}");
     expect(src).toContain("category && canLinkCategory");
     expect(src).toContain("href={`/category/${encodeURIComponent(category.slug)}`}");
   });

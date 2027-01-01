@@ -26,8 +26,8 @@ const WEB_ROOT = resolve(REPO_ROOT, 'apps', 'web')
 const OVERLAY_ROOT = resolve(REPO_ROOT, 'apps', 'web-overlay')
 const REL = 'src/components/site-detail-view.tsx'
 
-/** KNN 卡片主链：站内详情内链（与同分类区同款） */
-const KNN_DETAIL_LINK = 'href={`/site/${encodeURIComponent(s.id)}`}'
+/** KNN 卡片主链：站内详情内链 slug 规范形态（与同分类区同款，siteDetailPath） */
+const KNN_DETAIL_LINK = 'href={siteDetailPath(s)}'
 /** KNN 卡片外链：独立小图标按钮 */
 const KNN_EXTERNAL_LINK = 'ariaLabel={`访问 ${s.title} 官网`}'
 /** 旧写法：整卡一个外站锚点 */

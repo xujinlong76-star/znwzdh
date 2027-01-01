@@ -1,0 +1,73 @@
+name: 百度普通收录推送
+
+# 百度不收 IndexNow；普通收录 sitemap 配额按站点质量评估（2026-12-23
+# 实测 www.58q8.com sitemap 配额 0），API 推送配额与 sitemap 配额分开
+# 计算、新站约 10 条/日量级。本 workflow 每日小批量轮转推送高价值页
+# （枢纽/承接页优先，详情页轮转），不全量烧配额；百度不支持索引型
+# sitemap，只读主 sitemap（--main-only），videos index 不交百度。
+# 无 token secret 时安全跳过不报错（warning 可见，绿灯不掩盖 0 提交）。
+
+on:
+  schedule:
+    - cron: '41 2 * * *' # 每日 02:41 UTC（北京 10:41），分钟错峰
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: '只演练不推送'
+        type: boolean
+        default: false
+      limit:
+        description: '本次推送条数上限'
+        type: string
+        default: '10'
+
+permissions:
+  contents: none
+
+concurrency:
+  group: baidu-push
+  cancel-in-progress: false
+
+jobs:
+  push:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - name: 检查配置（无 token 优雅跳过）
+        id: config
+        env:
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
+          TOKEN: ${{ secrets.NAVHUB_BAIDU_PUSH_TOKEN }}
+        run: |
+          if [ -z "${SITE:-}" ] || [ -z "${TOKEN:-}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=百度推送未提交::缺少 vars.NAVHUB_SITE_URL 或 secrets.NAVHUB_BAIDU_PUSH_TOKEN，本次 0 提交。token 在百度搜索资源平台「普通收录」页获取，填入仓库 Settings → Secrets。"
+            {
+              echo "## 百度推送：本次未提交（0 条）"
+              echo ""
+              echo "缺少配置，优雅跳过、退出码不变，但**推送未发生**。"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 推送（小批量轮转）
+        if: steps.config.outputs.skip == 'false'
+        env:
+          NAVHUB_SITE_URL: ${{ vars.NAVHUB_SITE_URL }}
+          NAVHUB_BAIDU_PUSH_TOKEN: ${{ secrets.NAVHUB_BAIDU_PUSH_TOKEN }}
+          LIMIT: ${{ inputs.limit || '10' }}
+          DRY_RUN: ${{ inputs.dryRun }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/baidu-push.mjs --main-only --limit="$LIMIT" --daily-rotate
+          else
+            node scripts/baidu-push.mjs --push --main-only --limit="$LIMIT" --daily-rotate
+          fi

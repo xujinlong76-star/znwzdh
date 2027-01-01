@@ -88,6 +88,8 @@ export interface ComparisonCell {
 /** 一站的对照行：扁平十一格（REST 实际形态，见 CompareResponse 生成类型）。 */
 export interface ComparisonItem {
   siteId: string
+  /** 详情页 slug（服务端透传）；旧响应/旧快照缺失时为 null，链接退 siteId。 */
+  slug?: string | null
   title: string
   url: string
   pricing: ComparisonCell
@@ -279,6 +281,7 @@ export function normalizeComparisonItem(raw: unknown): ComparisonItem | null {
   }
   return {
     siteId,
+    slug: typeof record.slug === 'string' && record.slug.trim() ? record.slug.trim() : null,
     title: typeof record.title === 'string' ? record.title : siteId,
     url: typeof record.url === 'string' ? record.url : '',
     pricing: cell('pricing'),

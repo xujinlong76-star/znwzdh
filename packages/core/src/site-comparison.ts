@@ -66,6 +66,8 @@ export interface ComparisonCell {
 /** 一站的对照行：十一个维度各一格（Phase 1 六格 + P2-2 价格数值格 + U-7 公开四格）。 */
 export interface SiteComparisonItem {
   siteId: string;
+  /** 详情页 slug（/site/{slug} 规范形态）；回填前可空，消费方缺失退 siteId。 */
+  slug?: string | null;
   title: string;
   url: string;
   pricing: ComparisonCell;
@@ -415,6 +417,7 @@ function toolFactCell(
 export function buildSiteComparison(items: SiteComparisonInput[], now: number = Date.now()): SiteComparisonItem[] {
   return items.map(({ site, favorite, price, categoryRank, favoriteCount }) => ({
     siteId: site.id,
+    slug: site.slug ?? null,
     title: site.title,
     url: site.url,
     pricing: pricingCell(site),

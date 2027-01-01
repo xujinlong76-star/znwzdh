@@ -13,6 +13,7 @@ import {
   batchDeleteSitesFromCustomCategories,
   batchExportSitesToMarkdown,
   batchExportSitesToOneTab,
+  parseMarkdownBookmarks,
   type BatchCategoryHolder,
 } from '../src/index'
 
@@ -203,5 +204,28 @@ describe('多选批量编排纯算法 (Multi-Selection Batch Operations)', () =>
     const onetab = batchExportSitesToOneTab(sites)
     expect(onetab).toContain('https://nextjs.org | Next.js')
     expect(onetab).toContain('https://vercel.com | Vercel')
+  })
+
+  it('Markdown 导出往返：标题含方括号、URL 含括号时可被自家导入器完整找回', () => {
+    const sites = [
+      {
+        id: 's1',
+        title: '[AI] 工具\n精选',
+        href: 'https://en.wikipedia.org/wiki/Foo_(bar)',
+        description: '说明',
+      },
+    ]
+
+    const md = batchExportSitesToMarkdown(sites, { categoryTitle: '合集\n一' })
+    expect(md).toContain('# 合集 一')
+    expect(md).toContain(
+      '- [［AI］ 工具 精选](https://en.wikipedia.org/wiki/Foo_%28bar%29) - 说明',
+    )
+
+    const folders = parseMarkdownBookmarks(md)
+    expect(folders).toHaveLength(1)
+    expect(folders[0]!.items).toHaveLength(1)
+    expect(folders[0]!.items[0]!.title).toBe('［AI］ 工具 精选')
+    expect(folders[0]!.items[0]!.href).toContain('Foo_%28bar%29')
   })
 })

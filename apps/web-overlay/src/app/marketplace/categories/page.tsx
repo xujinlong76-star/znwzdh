@@ -105,7 +105,7 @@ export default async function MarketplaceCategoriesPage() {
             <span className="text-border" aria-hidden>
               ·
             </span>
-            <Link href="/marketplace?sort=popular" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
+            <Link href="/marketplace?sort=popular" rel="nofollow" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
               安装量榜
             </Link>
           </nav>
@@ -139,6 +139,7 @@ export default async function MarketplaceCategoriesPage() {
                     ) : (
                       <Link
                         href={href}
+                        rel="nofollow"
                         className="text-base font-semibold text-foreground hover:text-primary transition-colors"
                       >
                         {group.title}
@@ -156,10 +157,10 @@ export default async function MarketplaceCategoriesPage() {
                       <span className="text-muted-foreground">该类型暂无已发布插件</span>
                     ) : (
                       <>
-                        <Link href={href} className="text-primary hover:underline">
+                        <Link href={href} rel="nofollow" className="text-primary hover:underline">
                           浏览全部 →
                         </Link>
-                        <Link href={group.rankingHref} className="text-primary hover:underline">
+                        <Link href={group.rankingHref} rel="nofollow" className="text-primary hover:underline">
                           看热门榜 →
                         </Link>
                       </>
@@ -187,6 +188,7 @@ export default async function MarketplaceCategoriesPage() {
                 <li key={topic.id}>
                   <Link
                     href={link}
+                    rel="nofollow"
                     title={topic.description}
                     className="inline-flex px-3 py-1.5 rounded-full border border-border/70 text-xs text-foreground hover:text-primary hover:border-primary/40 transition-colors"
                   >

@@ -240,4 +240,33 @@ describe("/api/home/navigation 轻量形态", () => {
     expect(seenPaths).toContain(NAVIGATION_INDEX_PATH);
     expect(seenPaths).not.toContain(NAVIGATION_DOC_PATH);
   });
+
+  it("?category= 分片未命中回落整包实时数据：仍 s-maxage=60（正常路径不变）", async () => {
+    seedDoc();
+    const res = await homeGet(new Request("http://x/api/home/navigation?category=cat-b"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("s-maxage=60, stale-while-revalidate");
+    const body = await json(res);
+    expect(body.category.id).toBe("cat-b");
+  });
+
+  it("?category= 回落整包已降级到构建期基线：no-store，不进共享缓存", async () => {
+    // store 为空 = 中枢无数据，整包读回退基线（degraded）；reg-ai-tools 为基线真实分类
+    const res = await homeGet(new Request("http://x/api/home/navigation?category=reg-ai-tools"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await json(res);
+    expect(body.category.id).toBe("reg-ai-tools");
+  });
+
+  it("?category= 不存在：404 no-store，降级期查不到不缓存", async () => {
+    const degradedRes = await homeGet(new Request("http://x/api/home/navigation?category=no-such-cat"));
+    expect(degradedRes.status).toBe(404);
+    expect(degradedRes.headers.get("cache-control")).toBe("no-store");
+    seedDoc();
+    invalidateContentCache();
+    const liveRes = await homeGet(new Request("http://x/api/home/navigation?category=no-such-cat"));
+    expect(liveRes.status).toBe(404);
+    expect(liveRes.headers.get("cache-control")).toBe("no-store");
+  });
 });

@@ -348,6 +348,25 @@ describe('resolveMovedSiteId（host-only 回退）', () => {
     expect(resolveMovedSiteId('')).toBeUndefined()
     expect(resolveMovedSiteId('not a url')).toBeUndefined()
   })
+
+  it('原型链 host 不误命中：constructor/__proto__ 返回 undefined 而非函数/Object', () => {
+    expect(resolveMovedSiteId('https://constructor/')).toBeUndefined()
+    expect(resolveMovedSiteId('https://constructor/tool')).toBeUndefined()
+    expect(resolveMovedSiteId('https://__proto__/')).toBeUndefined()
+    expect(resolveMovedSiteId('https://__proto__/tool')).toBeUndefined()
+  })
+
+  it('导入原型链 host 书签：siteId 为生成字符串，不被写成非字符串', () => {
+    const json = JSON.stringify({
+      version: 1,
+      items: [{ siteId: 'bm-ctor-10', title: 'Constructor', href: 'https://constructor/' }],
+    })
+    const parsed = parseUniversalBookmarks(json)
+    expect(parsed.ok).toBe(true)
+    expect(parsed.items).toHaveLength(1)
+    expect(typeof parsed.items[0]!.siteId).toBe('string')
+    expect(parsed.items[0]!.siteId).not.toBe('')
+  })
 })
 
 describe('resolveFavorite 子路径归一（F5）', () => {

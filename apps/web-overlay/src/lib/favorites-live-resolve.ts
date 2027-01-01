@@ -99,12 +99,13 @@ export function resolveMovedAliasKey(
 ): { targetId: string; aliasKey: string } | undefined {
   const fingerprint = fingerprintUrl(href ?? '').replace(/\/+$/, '')
   if (!fingerprint) return undefined
-  const exact = aliases[fingerprint]
+  // 原型链守卫：单标签 host 可为 constructor/__proto__，裸查会命中 Object.prototype 返回非字符串
+  const exact = Object.hasOwn(aliases, fingerprint) ? aliases[fingerprint] : undefined
   if (exact) return { targetId: exact, aliasKey: fingerprint }
   // host-only 回退：指纹形如 host[port]path[?query]，取 `/`/`?` 前一段
   // 再剥非默认端口，剩下的才是完整 host；按完整 host 相等匹配。
   const host = fingerprint.split(/[/?]/, 1)[0]?.replace(/:\d+$/, '') ?? ''
-  const byHost = host ? aliases[host] : undefined
+  const byHost = host && Object.hasOwn(aliases, host) ? aliases[host] : undefined
   return byHost ? { targetId: byHost, aliasKey: host } : undefined
 }
 

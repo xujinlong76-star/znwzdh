@@ -54,6 +54,7 @@ import {
 } from '@/lib/quicklinks'
 import { describeAnonymousFavoritesNote, describeSyncBanner, shouldOfferRetry, type SyncBannerInput } from '@/lib/favorites-sync-copy'
 import { FavoritesSyncBadge } from '@/components/favorites/favorites-sync-badge'
+import { FavoritesHealthSection } from '@/components/favorites/favorites-health-section'
 import { FavoriteSyncDot, favoriteSyncRing } from '@/components/favorites/favorite-sync-dot'
 import { deriveBadgeState, type SyncEngineSnapshot } from '@/lib/favorites-sync'
 import { ConflictDrawer } from '@/components/favorites/conflict-drawer'
@@ -1888,6 +1889,12 @@ export default function FavoritesPage() {
               去重温
             </Link>
           </div>
+        )}
+
+        {/* 收藏体检：失效/巡检异常/重复/未核查汇总，只提示不自动删；
+            久未访问由上方横幅与专页承接，不在此重复。 */}
+        {activeView === 'sites' && favorites.ready && favorites.items.length > 0 && (
+          <FavoritesHealthSection items={favorites.items} />
         )}
 
         {/* 待读分流：结算写已移出区失败时，过期项还留在原处——原因必须说出来 */}

@@ -81,6 +81,25 @@ describe("clampMetaTitle", () => {
   });
 });
 
+describe("裸传用户标题的路由空降级兜底", () => {
+  // clampMetaTitle 空/纯空白返回空串、兜底归调用方。其余动态路由都拼
+  // 固定后缀（「· 插件市场」等）不会为空；只有合集/pub 裸传用户自填
+  // 标题，空标题时 og:title 被 pageShareMetadata 工厂省略。锁住两页
+  // 必须先算带兜底的 title 变量，页面/share/imageAlt 共用，不许裸用。
+  const RAW_TITLE_ROUTES: Array<[string, string]> = [
+    ["collections/[slug]/page.tsx", "合集详情"],
+    ["pub/[slug]/page.tsx", "公开导航页"],
+  ];
+  it("两页 title 变量带通用题兜底且不再裸传 clamp 结果", () => {
+    for (const [rel, fallback] of RAW_TITLE_ROUTES) {
+      const src = readFileSync(join(ROOT, "src", "app", ...rel.split("/")), "utf8");
+      expect(src, rel).toContain(`|| '${fallback}'`);
+      expect(src, rel).not.toMatch(/title: clampMetaTitle\((col|page)\.title\)/);
+      expect(src, rel).not.toMatch(/imageAlt: `\$\{(col|page)\.title\}/);
+    }
+  });
+});
+
 describe("动态 title 路由接线", () => {
   it("清单内路由都存在且调用 clampMetaTitle", () => {
     expect(DYNAMIC_TITLE_ROUTES.length).toBeGreaterThanOrEqual(12);

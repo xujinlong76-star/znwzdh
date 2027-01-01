@@ -105,6 +105,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // 直达也不进索引；补站后下一 revalidate 周期标记自动消失。
   const isEmptyCollection = (probe.data.sites ?? []).length === 0
   // 短描述保留原句并补真实收录数/代表站点，超长截 160（#1215）
+  // clampMetaTitle 空/纯空白返回空串，兜底归调用方：与 failed 分支通用题
+  // 同口径，否则空标题合集 <title> 只剩品牌后缀、og:title 被工厂省略。
+  const title = clampMetaTitle(col.title) || '合集详情'
   const description = collectionMetaDescription({
     title: col.title,
     rawDescription: col.description,
@@ -112,16 +115,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     topSiteTitles: (probe.data.sites ?? []).slice(0, 3).map((s) => s.title),
   })
   return {
-    title: clampMetaTitle(col.title),
+    title,
     description,
     ...(isEmptyCollection ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,
-      title: clampMetaTitle(col.title),
+      title,
       description,
       imageUrl: ogImageUrl(canonical),
-      imageAlt: `${col.title} · 58q8专题`,
+      imageAlt: `${title} · 58q8专题`,
     })),
   }
 }

@@ -374,6 +374,30 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(make(1540)).toContain('全片时长约 26 分钟')
       expect(make(28800)).toContain('全片时长约 480 分钟')
     })
+
+    it('脏 stats 不进 JSON-LD 与 sitemap：Infinity/超大值省略，小数取整，正常值照常', () => {
+      const dirtyItem: NavigationSubItem = {
+        ...sampleItem,
+        videoConfig: { ...sampleItem.videoConfig!, stats: { views: Infinity, likes: 1e21 } },
+      }
+      const dirtySchema = generateVideoObjectSchema(dirtyItem, 'https://nav.example.com') as Record<string, any>
+      expect(JSON.stringify(dirtySchema)).not.toContain('Infinity')
+      expect(dirtySchema.interactionStatistic ?? []).toHaveLength(0)
+      const dirtyXml = generateVideoSitemapXml([dirtyItem], 'https://nav.example.com')
+      expect(dirtyXml).not.toContain('view_count')
+      expect(dirtyXml).not.toContain('Infinity')
+      expect(dirtyXml).not.toContain('e+21')
+
+      const fractionalItem: NavigationSubItem = {
+        ...sampleItem,
+        videoConfig: { ...sampleItem.videoConfig!, stats: { views: 12.9, likes: 3.2 } },
+      }
+      const fractionalSchema = generateVideoObjectSchema(fractionalItem, 'https://nav.example.com') as Record<string, any>
+      expect(fractionalSchema.interactionStatistic.map((x: any) => x.userInteractionCount)).toEqual([12, 3])
+      expect(generateVideoSitemapXml([fractionalItem], 'https://nav.example.com')).toContain(
+        '<video:view_count>12</video:view_count>'
+      )
+    })
   })
 
   describe('IndexNow 分批提交（submitUrlsToIndexNow）', () => {

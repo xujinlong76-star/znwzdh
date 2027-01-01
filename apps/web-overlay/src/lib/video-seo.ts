@@ -9,6 +9,13 @@ function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
   return chapterStartSec(ch)
 }
 
+// 互动计数只认有限安全整数：上游 1e999/Infinity/超大值/小数不进 JSON-LD 与 sitemap，非法省略不编造
+function cleanInteractionCount(v: unknown): number | null {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > Number.MAX_SAFE_INTEGER) return null
+  const floored = Math.floor(v)
+  return floored > 0 ? floored : null
+}
+
 interface VideoSeoAuditReport {
   totalVideos: number
   indexableVideos: number
@@ -301,18 +308,20 @@ export function generateVideoObjectSchema(
 
   // 构建互动统计数据 (InteractionCounter)
   const interactionStatistic: Array<Record<string, unknown>> = []
-  if (config?.stats?.views && config.stats.views > 0) {
+  const cleanViews = cleanInteractionCount(config?.stats?.views)
+  if (cleanViews !== null) {
     interactionStatistic.push({
       '@type': 'InteractionCounter',
       'interactionType': { '@type': 'WatchAction' },
-      'userInteractionCount': config.stats.views,
+      'userInteractionCount': cleanViews,
     })
   }
-  if (config?.stats?.likes && config.stats.likes > 0) {
+  const cleanLikes = cleanInteractionCount(config?.stats?.likes)
+  if (cleanLikes !== null) {
     interactionStatistic.push({
       '@type': 'InteractionCounter',
       'interactionType': { '@type': 'LikeAction' },
-      'userInteractionCount': config.stats.likes,
+      'userInteractionCount': cleanLikes,
     })
   }
 
@@ -582,8 +591,9 @@ export function generateVideoSitemapXml(
     // family_friendly 无来源字段支撑，不硬编码 yes
     xml += `      <video:live>no</video:live>\n`
     xml += `      <video:platform relationship="allow">web mobile tv</video:platform>\n`
-    if (config.stats?.views && config.stats.views > 0) {
-      xml += `      <video:view_count>${Math.floor(config.stats.views)}</video:view_count>\n`
+    const cleanViewCount = cleanInteractionCount(config.stats?.views)
+    if (cleanViewCount !== null) {
+      xml += `      <video:view_count>${cleanViewCount}</video:view_count>\n`
     }
     // video:rating 是用户评分语义；qualityScore 是内部启发式分（仓内注释自认
     // 不可信），除以 20 冒充 1-5 星评分会误导搜索引擎，不输出。

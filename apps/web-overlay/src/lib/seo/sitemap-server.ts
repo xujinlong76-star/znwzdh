@@ -87,6 +87,7 @@ async function hubGetWithinDeadline<T>(path: string, deadlineAt: number): Promis
 async function loadPublishedPlugins(deadlineAt: number): Promise<SitemapPluginRef[]> {
   const rows: SitemapPluginRef[] = []
   let fetched = 0
+  let knownTotal: number | null = null
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const offset = page * PAGE_SIZE
@@ -94,10 +95,21 @@ async function loadPublishedPlugins(deadlineAt: number): Promise<SitemapPluginRe
       `/api/plugins?limit=${PAGE_SIZE}&offset=${offset}&sort=updated`,
       deadlineAt,
     )
-    if (!body) break
+    // 与 loadActiveSites 同纪律：已取到部分后中途失败/畸形不是「列表
+    // 结束」，返回前缀会把残缺清单进缓存并覆盖 last-good。抛错走
+    // last-good/503；第一页就失败维持附属族空容错，不扩大爆炸半径。
+    if (!body || !Array.isArray(body.items)) {
+      if (fetched > 0) {
+        throw new Error('sitemap: 插件分页中途取数失败，不提交残缺快照')
+      }
+      break
+    }
 
-    const items = Array.isArray(body.items) ? body.items : []
+    const items = body.items
     fetched += items.length
+    if (typeof body.total === 'number' && Number.isFinite(body.total) && body.total >= 0) {
+      knownTotal = body.total
+    }
 
     for (const item of items) {
       if (!item || typeof item !== 'object') continue
@@ -110,8 +122,15 @@ async function loadPublishedPlugins(deadlineAt: number): Promise<SitemapPluginRe
       })
     }
 
-    const total = typeof body.total === 'number' ? body.total : fetched
-    if (items.length < PAGE_SIZE || fetched >= total) break
+    // total 缺失/非数字按未知处理：翻到真实短页为止（仍受 MAX_PAGES
+    // 上限），不得用 fetched 冒充 total 在首个满页提前结束。
+    if (items.length < PAGE_SIZE) {
+      if (knownTotal !== null && fetched < knownTotal) {
+        throw new Error('sitemap: 插件分页短页与 total 矛盾，不提交残缺快照')
+      }
+      break
+    }
+    if (knownTotal !== null && fetched >= knownTotal) break
   }
 
   return rows

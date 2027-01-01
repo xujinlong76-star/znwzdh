@@ -262,6 +262,12 @@ describe('推广第一批（2026-12-24：百度/淘宝/天猫验活种子 + 人�
     expect(getEnhancedSiteData('https://tieba.baidu.com/').actions).toBeUndefined()
   })
 
+  it('域名模板查表只认自有键：constructor/__proto__ host 不命中原型链', () => {
+    for (const url of ['https://constructor/', 'https://__proto__/']) {
+      expect(resolveSubLinkTemplate({ siteUrl: url, links: [] }), url).toBe('tool')
+    }
+  })
+
   it('subLinksItemListLd：与可见链接同源同序、上限100、不写评分', async () => {
     const { subLinksItemListLd } = await import('../src/lib/seo/json-ld')
     const links = Array.from({ length: 120 }, (_, i) => ({

@@ -308,7 +308,7 @@ function siteTemplateByDomain(siteUrl?: string | null): SiteSubLinkTemplate | nu
   if (!siteUrl) return null
   try {
     const host = new URL(siteUrl).hostname.toLowerCase().replace(/^www\./, '')
-    return SUB_LINK_SITE_TEMPLATES[host] ?? null
+    return Object.hasOwn(SUB_LINK_SITE_TEMPLATES, host) ? SUB_LINK_SITE_TEMPLATES[host]! : null
   } catch {
     return null
   }

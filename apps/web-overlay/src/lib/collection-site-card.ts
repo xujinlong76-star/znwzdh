@@ -9,8 +9,9 @@ import type { HubCollectionDetailSite } from './navhub-api/collections'
  * 进 RSC flight，与 SSR 卡片 HTML 内容重复下发；线上实测
  * /collections/ai-coding 161,431B、/collections/editors-picks
  * 212,445B、/collections/agentic-ai 182,449B（2026-12-24 06:35
- * CST）。CollectionDetailView 实际只读 id/title/url/iconKey/
- * description/collectionNote（筛选、卡片、收藏、复制链接、书签
+ * CST）。CollectionDetailView 实际只读 id/slug/title/url/iconKey/
+ * description/collectionNote（slug 供 siteDetailPath 构造规范内链，
+ * 丢弃会使合集页内链退回 /site/{uuid} 多一跳重定向）（筛选、卡片、收藏、复制链接、书签
  * 导出、路线图打卡全量核对），其余字段首屏不可见、不该付费。
  *
  * 客户端重试（fetchCollectionDetail 回填）同样过本投影，岛内
@@ -18,13 +19,14 @@ import type { HubCollectionDetailSite } from './navhub-api/collections'
  */
 export type CollectionSiteCard = Pick<
   HubCollectionDetailSite,
-  'id' | 'url' | 'title' | 'description' | 'iconKey' | 'collectionNote'
+  'id' | 'slug' | 'url' | 'title' | 'description' | 'iconKey' | 'collectionNote'
 >
 
 /** 单站投影：只保留合集卡片与筛选真正消费的字段 */
 export function projectCollectionSiteCard(site: HubCollectionDetailSite): CollectionSiteCard {
   return {
     id: site.id,
+    slug: site.slug ?? null,
     url: site.url,
     title: site.title,
     description: site.description,

@@ -574,7 +574,7 @@ ${items}
                     <li key={site.id} className="flex items-start gap-2 text-sm">
                       <SiteFavicon title={site.title} url={site.url} icon={site.iconKey} className="size-5 shrink-0 rounded" />
                       <span className="min-w-0">
-                        <Link href={"/site/" + encodeURIComponent(site.id)} onClick={() => markSiteVisited(site.id)} className="font-medium text-primary hover:underline">{site.title}</Link>{visitedSiteIds.includes(site.id) ? <span className="ml-1 text-xs text-emerald-700 dark:text-emerald-400">✓ 已逛</span> : null}
+                        <Link href={siteDetailPath(site)} onClick={() => markSiteVisited(site.id)} className="font-medium text-primary hover:underline">{site.title}</Link>{visitedSiteIds.includes(site.id) ? <span className="ml-1 text-xs text-emerald-700 dark:text-emerald-400">✓ 已逛</span> : null}
                         {site.collectionNote ? <span className="text-muted-foreground">：{site.collectionNote}</span> : null}
                       </span>
                     </li>

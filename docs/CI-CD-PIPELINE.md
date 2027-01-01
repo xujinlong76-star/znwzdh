@@ -208,3 +208,14 @@
   变异测试、端到端 shell 仿真与豁免清单校验）及
   `node scripts/deploy-ci-gate.mjs --check-workflow .github/workflows/deploy.yml` /
   `--validate-exemptions`。
+
+## 七、Runner 策略：默认 GitHub-hosted `ubuntu-latest` 与可信 push 自托管例外（2027-01-01）
+
+- **背景（实测堵点）**：2026-12-27 至 2027-01-01，3 台本机 WSL2 Linux 自托管 runner（`znwzdh-ci-linux`）因 `ext4.vhdx` 缺失持续离线，导致 `main@4c5dff76` 的 CI run `52712882921` 中 21 个核心作业全部排队超时 `cancelled`（`ci-passed` 级联失败），进而被第六节部署分级闸门拦截，阻塞 12 单串行队列落地；同时 `ubuntu-26.04` 钉版镜像在托管池中也存在排队延迟。
+- **现行策略**：
+  1. **全仓默认 `ubuntu-latest`**：全部 16 个 workflow 的 Linux 作业均默认运行在 GitHub-hosted `ubuntu-latest`（`ci.yml` 顶层 `NPM_CONFIG_REGISTRY` 统一直连 `https://registry.npmjs.org/`），合并至 `main` 后主干 CI 可立即产出完整实跑结论，不再因本机自托管 runner 离线卡死。
+  2. **保留可信 `push` 自托管例外（显式变量门控）**：`ci.yml` 的 12 个核心 Linux 门禁作业保留表达式
+     `github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && vars.USE_SELF_HOSTED_MAIN_CI == 'true' && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-latest'`。
+     - **安全理由**：`pull_request` / `pull_request_target` / fork PR 永不调度到长期自托管 runner，防止不可信代码访问本机宿主机或凭据；
+     - **运维与回退理由**：默认未配置 `USE_SELF_HOSTED_MAIN_CI` 即 100% 走 GitHub-hosted；未来在独立窗口按既有预案重建并验活 WSL2 `znwzdh-ci-linux` 后，仅需设置仓库变量 `USE_SELF_HOSTED_MAIN_CI=true` 即可免改 workflow 切回自托管，异常时删/关变量即刻秒退 `ubuntu-latest`；全程不执行 `wsl --unregister`、不删盘、不取消在途 CI。
+- **守卫覆盖**：`scripts/lib/workflow-actions.test.ts` 与 `scripts/ci-pnpm-cache.test.ts` 锁死全仓零 `ubuntu-26.04` 残留、零无门控 `self-hosted` 死锁、零 `pull_request` 自托管越界。

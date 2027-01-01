@@ -53,6 +53,28 @@ export function clampOpTimestamp(value: unknown, now: number): { value: number; 
  * 指示，客户端不得据此推进持久游标）；末页（hasMore=false）为全量
  * 水位 MAX(updated_at)，客户端只在末页回写 since。续拉只认 nextCursor。
  */
+/**
+ * 归一化客户端增量游标 since（两域 list*Since 入口共用）。
+ *
+ * 路由层 since 只过 z.number()：小数、超大值原样进 SQL 与 bigint 列
+ * updated_at 比较，PG 侧可抛 22P02/22003 整请求 500，客户端重试永远
+ * 撞同一个游标、同步永久卡死。未来 since 更毒：version 取
+ * Math.max(MAX(updated_at), since) 会把水位顶到未来，客户端回写后
+ * 永久漏拉真实更新，且无自愈路径。
+ *
+ * 口径（归一化不拒绝，同 3c 钳制理由）：
+ * - 非有限数 / ≤0：0（全量拉取）。
+ * - 有限数：截断取整（updated_at 为整数毫秒，小数无语义）。
+ * - 超过 now+5min（与 op 钳制同一未来窗，合法水位不可能超过它）：
+ *   判定游标已毒化，重置 0 全量重拉自愈；不能钳到 now+5min——
+ *   version 仍停在未来，毒化续存。合法时钟偏移内的水位不受影响。
+ */
+export function normalizeSyncSince(value: unknown, now: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return 0;
+  const t = Math.trunc(value);
+  return t > now + OP_TIME_FUTURE_SKEW_MS ? 0 : t;
+}
+
 export interface SyncPageRequest {
   limit?: number;
   cursor?: string;

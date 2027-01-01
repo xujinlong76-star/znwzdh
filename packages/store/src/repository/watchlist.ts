@@ -2,7 +2,7 @@ import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
 import type { WatchCadence, WatchEntryRecord } from "./records.ts";
 import { parseWatchCadence, rowToWatchEntry, serializeWatchCadence } from "./dialect.ts";
-import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sync-protocol.ts";
+import { clampOpTimestamp, fetchSyncPageRows, normalizeSyncSince, type SyncPageRequest } from "../sync-protocol.ts";
 
 /**
  * 追剧清单同步：与收藏同步（M1）同一套协议 —— 批量 ops + 版本游标 + 墓碑软删。
@@ -63,6 +63,8 @@ export async function listWatchSince(
   since: number,
   page?: SyncPageRequest,
 ): Promise<WatchSyncSlice> {
+  // 脏/未来游标归一化自愈（同收藏口径，见 sync-protocol normalizeSyncSince）。
+  since = normalizeSyncSince(since, Date.now());
   const { rows, meta, pageEndUpdatedAt } = await fetchSyncPageRows(
     (sql, params) => repo.raw(sql, params),
     "watch_entries",

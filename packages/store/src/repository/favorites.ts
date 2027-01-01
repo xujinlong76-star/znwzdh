@@ -11,7 +11,7 @@ import {
   rowToFolder,
 } from "./dialect.ts";
 import { chunkList, inPredicate } from "../sql-in.ts";
-import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sync-protocol.ts";
+import { clampOpTimestamp, fetchSyncPageRows, normalizeSyncSince, type SyncPageRequest } from "../sync-protocol.ts";
 
 /**
  * 收藏同步（M1）：批量 ops + 版本游标 + 墓碑软删。
@@ -329,6 +329,9 @@ export async function listFavoritesSince(
   since: number,
   page?: SyncPageRequest,
 ): Promise<FavoriteSyncSlice> {
+  // 脏/未来游标归一化自愈（见 sync-protocol normalizeSyncSince），
+  // 归一后的 since 同时用于查询与 version，避免水位被未来值毒化。
+  since = normalizeSyncSince(since, Date.now());
   const { rows, meta, pageEndUpdatedAt } = await fetchSyncPageRows(
     (sql, params) => repo.raw(sql, params),
     "favorites",

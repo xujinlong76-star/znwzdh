@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -54,6 +54,24 @@ describe("robots 分引擎：显式分组不误伤收录", () => {
   it("私密页不进 Disallow（保 noindex 可读）", () => {
     for (const p of ["/me", "/favorites", "/signin", "/marketplace/mine"]) {
       expect(src).not.toContain(`'${p}'`);
+    }
+  });
+});
+
+describe("robots 静态文件禁入：防遮蔽 robots.ts 三组规则", () => {
+  // 2026-12-28 全站审计 P1：宝塔站点根旧静态 robots.txt（单组、200B）
+  // 遮蔽 Next robots.ts，分引擎 + AI 训练限速合并多日公网未生效。
+  // 仓库侧防复发：任何 public/robots.txt 都会在部署后以静态文件形态
+  // 抢占 /robots.txt（Next public 优先于 metadata 路由），故禁入仓；
+  // 规则唯一事实源是 src/app/robots.ts。宝塔侧旧文件处置不在本守卫
+  // 范围（服务器侧单独闭环），本守卫只保证仓库不再新增遮蔽源。
+  it("overlay / web 镜像 / 仓库根均无 public/robots.txt", () => {
+    for (const rel of [
+      "apps/web-overlay/public/robots.txt",
+      "apps/web/public/robots.txt",
+      "public/robots.txt",
+    ]) {
+      expect(existsSync(join(process.cwd(), rel)), rel).toBe(false);
     }
   });
 });

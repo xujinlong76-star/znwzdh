@@ -164,6 +164,37 @@ verify_local() {
     fi
     echo "[deploy-atomic] Local health fingerprint OK: $label ($url)"
   }
+  # robots/search 防复发回读（2026-12-29 服务器 P1 两项）：宝塔旧静态
+  # robots.txt 遮蔽 robots.ts 三组规则、nginx limit_req 曾把 /search
+  # 整桶 429，处置主体在宝塔、仓库改代码修不了公网现状。此处只做
+  # 部署时可见信号：经 nginx 本机回环（--resolve 走公网同款 vhost，
+  # 含静态文件与 limit_req；直连 :3000 会绕过遮蔽永远假绿）回读
+  # robots 三组标记与 /search 单发。不满足只 WARN 不 fail——宝塔未
+  # 处置前不挡部署；处置闭环并回读 OK 后另行升 fail。-k 因回环
+  # SNI 证书校验非本检查目的，避免证书问题误报遮蔽。
+  warn_robots_search() {
+    local warn_timeout="${DEPLOY_WARN_TIMEOUT_SEC:-30}"
+    local rbody rcode scode
+    rbody=$(mktemp)
+    rcode=$(curl -skS -o "$rbody" -w "%{http_code}" --max-time "$warn_timeout" --resolve "www.58q8.com:443:127.0.0.1" "https://www.58q8.com/robots.txt" 2>/dev/null || echo "000")
+    if [[ "$rcode" == "200" ]] \
+      && grep -qiE '^User-Agent:[[:space:]]*\*' "$rbody" \
+      && grep -qiE 'Googlebot|Baiduspider' "$rbody" \
+      && grep -qiE 'GPTBot' "$rbody" \
+      && grep -qiE '^Crawl-delay:' "$rbody"; then
+      echo "[deploy-atomic] robots.txt 三组规则回读 OK（经 nginx 本机回环）"
+    else
+      echo "[deploy-atomic] WARN: robots.txt 三组规则未回读到（code=$rcode，经 nginx 本机回环）；宝塔静态 robots.txt 遮蔽未处置前为预期 WARN，不挡部署，处置后应转 OK 并升 fail" >&2
+    fi
+    rm -f "$rbody"
+    scode=$(curl -skS -o /dev/null -w "%{http_code}" --max-time "$warn_timeout" --resolve "www.58q8.com:443:127.0.0.1" "https://www.58q8.com/search?q=smoke" 2>/dev/null || echo "000")
+    if [[ "$scode" == "200" ]]; then
+      echo "[deploy-atomic] /search 回读 OK（经 nginx 本机回环）"
+    else
+      echo "[deploy-atomic] WARN: /search 回读非 200（code=$scode，经 nginx 本机回环；429 疑 nginx limit_req 整桶限流）；宝塔限流未处置前只 WARN 不挡部署" >&2
+    fi
+    return 0
+  }
   local_check_web() {
     local body code size path legacy raw target tpath tcode
     local_check_health "http://127.0.0.1:3000/api/health" "web" || return 1
@@ -209,6 +240,7 @@ verify_local() {
       echo "[deploy-atomic] ERROR: local legacy target $tpath returned HTTP $tcode" >&2
       return 1
     fi
+    warn_robots_search || true
     echo "[deploy-atomic] Local web verification OK"
   }
   local_check_api() {

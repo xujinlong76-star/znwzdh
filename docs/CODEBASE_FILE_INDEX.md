@@ -1939,7 +1939,7 @@
 | `apps/web-overlay/src/app/api/resource/check-references/route.ts` | 51 |
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
 | `apps/web-overlay/src/app/api/revalidate/route.ts` | 79 |
-| `apps/web-overlay/src/app/api/rss/route.ts` | 202 |
+| `apps/web-overlay/src/app/api/rss/route.ts` | 213 |
 | `apps/web-overlay/src/app/api/search/route.ts` | 94 |
 | `apps/web-overlay/src/app/api/similar/route.ts` | 71 |
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
@@ -3788,6 +3788,7 @@
 | `apps/web-overlay/test/route-state-coverage.test.ts` | 390 |
 | `apps/web-overlay/test/route-titles.test.ts` | 348 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |
+| `apps/web-overlay/test/rss-route-cache.test.ts` | 74 |
 | `apps/web-overlay/test/safe-callback.test.ts` | 39 |
 | `apps/web-overlay/test/safe-url.test.ts` | 82 |
 | `apps/web-overlay/test/sanitize.test.ts` | 66 |

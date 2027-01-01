@@ -40,9 +40,12 @@ export async function loadPluginDetail(slug: string, revalidate = 60): Promise<H
 
 async function loadPluginDetailCached(slug: string, revalidate: number): Promise<HubProbe<PluginDetail>> {
   'use cache'
-  cacheLife({ stale: Math.min(30, revalidate), revalidate, expire: revalidate * 10 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGetProbe<PluginDetail>('/api/plugins/' + encodeURIComponent(slug), 60)
+  const probe = await hubGetProbe<PluginDetail>('/api/plugins/' + encodeURIComponent(slug), 60)
+  // failed/miss 短命（与首页 homeCacheLife 同口径）：中枢抖动的降级壳与
+  // 确认不存在不进长缓存，恢复/新建后 5s 级自愈；ok 守原 revalidate 契约。
+  cacheLife(probe.status === 'ok' ? { stale: Math.min(30, revalidate), revalidate, expire: revalidate * 10 } : { stale: 5, revalidate: 5, expire: 30 })
+  return probe
     // revalidate 必须 >0：本函数在 'use cache' 内，探针 fetch 不进 Data Cache
     // 会被 Cache Components 判为运行时数据，预渲染被拦（同 site/[id] 口径）。
 }

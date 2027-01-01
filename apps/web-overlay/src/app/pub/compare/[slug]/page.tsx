@@ -76,9 +76,12 @@ function shareCanonical(slug: string): string {
 // 取对照表分享详情（中枢 /api/compare/shares/<slug>，60s 缓存）。
 async function loadCompareShare(slug: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 0)
+  const probe = await hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 0)
+  // failed/miss 短命（与首页 homeCacheLife 同口径）：降级壳与确认不存在
+  // 不进 30/60/600 长缓存，中枢恢复/分享新建后 5s 级自愈；ok 守原契约。
+  cacheLife(probe.status === 'ok' ? { stale: 30, revalidate: 60, expire: 600 } : { stale: 5, revalidate: 5, expire: 30 })
+  return probe
 }
 
 // 冻结日期格式化为中文日期（Asia/Shanghai），非法值返回「未知日期」。

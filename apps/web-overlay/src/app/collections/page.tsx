@@ -55,7 +55,7 @@ async function loadCollections(): Promise<HubCollection[] | null> {
   cacheTag(HUB_CACHE_TAG)
   const cols = await hubGet<HubCollection[]>('/api/collections', 0)
   // 失败结果短命（与首页 homeCacheLife 同口径），不把 noindex 降级壳长缓存。
-  cacheLife(homeCacheLife(cols === null))
+  cacheLife(homeCacheLife(!cols || cols.length === 0))
   return cols
 }
 

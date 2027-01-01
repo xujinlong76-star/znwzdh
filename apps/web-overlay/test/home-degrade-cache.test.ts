@@ -59,12 +59,27 @@ describe("枢纽页取数失败结果短命（2026-12-24 fixall）", () => {
   });
   it("/collections 合集列表失败短命", () => {
     expect(overlayFile("src/app/collections/page.tsx")).toContain(
-      "cacheLife(homeCacheLife(cols === null))",
+      "cacheLife(homeCacheLife(!cols || cols.length === 0))",
     );
   });
   it("/category 分类总览失败短命", () => {
     expect(overlayFile("src/app/category/page.tsx")).toContain(
       "cacheLife(homeCacheLife(!data[0] || !data[1]))",
     );
+  });
+});
+
+describe("probe 族降级短命（2026-12-28 fixall）", () => {
+  // pub/compare 与 plugin-detail 此前取数前无条件定长档，failed/miss 与
+  // ok 同进 30/60/600：降级壳被钉分钟级、新建 slug 被 404 钉 10 分钟。
+  // 改取数后按 probe.status 选档，ok 守原契约。collections 空数组与
+  // metadata 降级谓词对齐（!cols || length===0）。
+  it("pub/compare 分享 failed/miss 短命", () => {
+    const src = overlayFile("src/app/pub/compare/[slug]/page.tsx");
+    expect(src).toContain("probe.status === 'ok' ? { stale: 30, revalidate: 60, expire: 600 } : { stale: 5, revalidate: 5, expire: 30 }");
+  });
+  it("plugin-detail failed/miss 短命", () => {
+    const src = overlayFile("src/lib/server/plugin-detail.ts");
+    expect(src).toContain("probe.status === 'ok' ? { stale: Math.min(30, revalidate), revalidate, expire: revalidate * 10 } : { stale: 5, revalidate: 5, expire: 30 }");
   });
 });

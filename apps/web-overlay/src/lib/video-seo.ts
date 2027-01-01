@@ -1,12 +1,20 @@
 import type { NavigationSubItem, VideoChapter, VideoPlatformType } from '@/types/navigation'
-import { chapterStartSec } from '@/types/navigation'
 
-// 解析章节秒数：time 字段合法用它，否则用章节起始秒
+// 章节秒数只认有限数字：负数钳到 0、小数取整；字符串/NaN/Infinity 返回 null（调用方跳过该 Clip，不编造）
+function sanitizeChapterSec(v: unknown): number | null {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return null
+  return Math.max(0, Math.floor(v))
+}
 
-
-function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
-  if (typeof ch.time === 'number' && Number.isFinite(ch.time)) return Math.max(0, Math.floor(ch.time))
-  return chapterStartSec(ch)
+// 解析章节起始秒：time/timeSec/startTime 任一存在就必须合法，脏值返回 null；
+// 三者都缺失保留旧口径 0。ch 本身为 null/非对象（脏目录数据）返回 null，不抛错炸详情页。
+function resolveChapterSec(ch: unknown): number | null {
+  if (!ch || typeof ch !== 'object') return null
+  const rec = ch as Record<string, unknown>
+  for (const key of ['time', 'timeSec', 'startTime']) {
+    if (rec[key] !== undefined && rec[key] !== null) return sanitizeChapterSec(rec[key])
+  }
+  return 0
 }
 
 // 互动计数只认有限安全整数：上游 1e999/Infinity/超大值/小数不进 JSON-LD 与 sitemap，非法省略不编造
@@ -284,18 +292,26 @@ export function generateVideoObjectSchema(
 
   // 构建 Google Search Key Moments (Clip 结构化章节)，支持在搜索结果直接渲染视频进度节点
   const clips: Array<Record<string, unknown>> = []
-  const chapters: VideoChapter[] = config?.chapters || []
+  // chapters 非数组（脏目录数据）按无章节处理，不迭代字符串产无名 Clip
+  const chapters: VideoChapter[] = Array.isArray(config?.chapters) ? config.chapters : []
   if (chapters.length > 0 && !config?.synthetic) {
     for (let i = 0; i < chapters.length; i++) {
       const ch = chapters[i]
+      // null/非对象元素、脏起始秒、空标题一律跳过该章，不抛错、不产 name:null 的 Clip
+      if (!ch || typeof ch !== 'object') continue
+      if (typeof ch.title !== 'string' || !ch.title.trim()) continue
       const startOffset = resolveChapterSec(ch)
+      if (startOffset === null) continue
       const nextChapter = chapters[i + 1]
-      // 终点只认真实数据（章节 endTime / 下一章起点 / 视频总时长）；
-      // 都没有就不产出这条 Clip，不编 startOffset+180 的假终点。
+      // 终点只认真实数据（章节 endTime / 下一章起点 / 视频总时长）且必须合法；
+      // 脏终点或都没有就不产出这条 Clip，不编 startOffset+180 的假终点。
       const endOffset =
-        ch.endTime ??
-        (nextChapter ? resolveChapterSec(nextChapter) : config?.durationSec)
-      if (!endOffset || endOffset <= startOffset) continue
+        ch.endTime !== undefined && ch.endTime !== null
+          ? sanitizeChapterSec(ch.endTime)
+          : nextChapter !== undefined
+            ? resolveChapterSec(nextChapter)
+            : sanitizeChapterSec(config?.durationSec)
+      if (endOffset === null || endOffset <= startOffset) continue
 
       clips.push({
         '@type': 'Clip',

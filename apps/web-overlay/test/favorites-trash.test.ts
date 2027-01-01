@@ -116,6 +116,29 @@ describe('parseTrash：坏数据按空，不抛', () => {
     expect(parsed.folders).toHaveLength(1)
   })
 
+
+  it('脏 deletedAt 不放行：Infinity（1e999）/负数/0 丢弃，未来值钳到当前时刻', () => {
+    const future = Date.now() + 3650 * DAY
+    // 1e999 须用原始字符串构造：JSON.stringify(Infinity) 会变 null，测不到溢出路径
+    const raw =
+      '{"items":[' +
+      '{"siteId":"inf","title":"t","href":"https://x","createdAt":1,"deletedAt":1e999,"batchId":"b"},' +
+      '{"siteId":"neg","title":"t","href":"https://x","createdAt":1,"deletedAt":-1,"batchId":"b"},' +
+      '{"siteId":"zero","title":"t","href":"https://x","createdAt":1,"deletedAt":0,"batchId":"b"},' +
+      JSON.stringify(trashed('future', { deletedAt: future })) +
+      '],"folders":[' +
+      '{"id":"finf","name":"夹","deletedAt":1e999,"batchId":"b","memberSiteIds":[]},' +
+      JSON.stringify({ id: 'ffuture', name: '夹', deletedAt: future, batchId: 'b', memberSiteIds: [] }) +
+      ']}'
+    const parsed = parseTrash(raw)
+    expect(parsed.items.map((i) => i.siteId)).toEqual(['future'])
+    expect(parsed.folders.map((f) => f.id)).toEqual(['ffuture'])
+    // 未来值钳到当前时刻：剩余文案不虚高，31 天后能剪干净
+    expect(parsed.items[0]!.deletedAt).toBeLessThanOrEqual(Date.now())
+    expect(formatTrashRemaining(parsed.items[0]!.deletedAt)).not.toContain('Infinity')
+    expect(pruneExpiredTrash(parsed, Date.now() + 31 * DAY)).toEqual({ items: [], folders: [] })
+  })
+
   it('同站重复只留一份', () => {
     const parsed = parseTrash(
       JSON.stringify({ items: [trashed('a'), trashed('a', { title: '后一条' })], folders: [] }),

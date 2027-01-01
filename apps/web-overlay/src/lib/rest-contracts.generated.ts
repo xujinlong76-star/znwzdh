@@ -1615,6 +1615,7 @@ export interface ComparisonShareUpdateResponse {
  * DELETE /api/compare/shares/{slug}
  * DELETE /api/admin/sites/{id}/screenshot
  * DELETE /api/favorites/folders/{id}
+ * DELETE /api/public-pages/{slug}
  * PATCH /api/tags/{id}
  * DELETE /api/tags/{id}/aliases/{alias}
  * DELETE /api/admin/client-errors
@@ -2950,6 +2951,39 @@ export interface FavoriteFolderUpdateResponse {
     [key: string]: unknown;
   };
   [key: string]: unknown;
+}
+
+/**
+ * POST /api/public-pages
+ */
+export interface PublicPageCreateResponse {
+  page: {
+    id: string;
+    slug: string;
+    title: string;
+    description: string | null;
+    folderId: string | null;
+    status: "published" | "unpublished";
+    createdAt: number;
+    updatedAt: number;
+  };
+  url: string;
+}
+
+/**
+ * PATCH /api/public-pages/{slug}
+ */
+export interface PublicPageUpdateResponse {
+  page: {
+    id: string;
+    slug: string;
+    title: string;
+    description: string | null;
+    folderId: string | null;
+    status: "published" | "unpublished";
+    createdAt: number;
+    updatedAt: number;
+  };
 }
 
 /**
@@ -4377,6 +4411,7 @@ export interface RestContractRoutes {
   "DELETE /api/plugins/{slug}/star": PluginStarResponse;
   "DELETE /api/profile": ProfileResetResponse;
   "DELETE /api/profile/signals/{kind}": ProfileSignalClearResponse;
+  "DELETE /api/public-pages/{slug}": OkResponse;
   "DELETE /api/search-history": OkResponse;
   "DELETE /api/search-history/{id}": OkResponse;
   "DELETE /api/sites/{id}": undefined;
@@ -4470,6 +4505,7 @@ export interface RestContractRoutes {
   "PATCH /api/me/profile": MeProfileUpdateResponse;
   "PATCH /api/me/settings": MeSettingsResponse;
   "PATCH /api/plugins/{slug}/featured": PluginFeaturedResponse;
+  "PATCH /api/public-pages/{slug}": PublicPageUpdateResponse;
   "PATCH /api/sites/{id}": SitePayload;
   "PATCH /api/submissions/{number}": SubmissionReviewResponse;
   "PATCH /api/tags/{id}": OkResponse;
@@ -4535,6 +4571,7 @@ export interface RestContractRoutes {
   "POST /api/plugins/{slug}/rollback": PluginRollbackResponse;
   "POST /api/plugins/{slug}/star": PluginStarResponse;
   "POST /api/plugins/{slug}/uninstall": PluginUninstallResponse;
+  "POST /api/public-pages": PublicPageCreateResponse;
   "POST /api/scenes/generate": SceneGenerateResponse;
   "POST /api/scenes/submissions": SceneSubmissionCreateResponse;
   "POST /api/search": SearchResponse;

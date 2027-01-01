@@ -308,7 +308,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     return [...lines.slice(0, start), ...fn(lines.slice(start, end)), ...lines.slice(end)].join("\n");
   }
 
-  it("仓库现状：10 个接入作业各有读数步骤 ⇒ 绿，✅ 行把记账范围说出来", () => {
+  it("仓库现状：12 个接入作业各有读数步骤 ⇒ 绿，✅ 行把记账范围说出来", () => {
     const res = runGate(REAL_CI, GATE_TEST);
     expect(res.status, res.out).toBe(0);
     // 29 道：数字是「有读数步骤盯着的门禁」，加一道就要同步这里，否则范围被夸大/缩小都没人看见。
@@ -327,8 +327,9 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // file-index / docs-index）⇒ 41。
     // 2026-12-11 扩展删除：gate-extensions 步骤保留并改为 check-extensions
     // 断言已删扩展不回潮，登记表同步补登（±0）⇒ 41。
-    expect(res.out).toContain("撤防账已接线（10 个作业 / 52 道门禁");
-    expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
+    // M3-4：响应式 PR 与 MCP HTTP 各补 1 道；仅响应式作业依赖 test-web 的类型判定。
+    expect(res.out).toContain("撤防账已接线（12 个作业 / 54 道门禁有读数步骤；其中 6 个作业带可信度声明）");
+    expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(12);
   });
 
   it("删掉 test-web 的读数步骤 ⇒ 红：登记表只是愿望", () => {

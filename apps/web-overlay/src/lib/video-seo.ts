@@ -155,7 +155,16 @@ export function buildCleanSeoMeta(
       ? `${rawTitle}${authorSuffix}${catSuffix}`.slice(0, 68)
       : rawTitle.slice(0, 65)
 
-  const durationMin = config?.durationSec ? Math.max(1, Math.round(config.durationSec / 60)) : null
+  // 脏时长（Infinity/负数/超大值）省略不编造，与 formatIso8601Duration、视频 sitemap 同口径；
+  // 超过 sitemap 封顶 28800s 的值不封顶冒充，直接不写时长句。
+  const rawDurationSec = config?.durationSec
+  const durationMin =
+    typeof rawDurationSec === 'number' &&
+    Number.isFinite(rawDurationSec) &&
+    rawDurationSec > 0 &&
+    rawDurationSec <= 28800
+      ? Math.max(1, Math.round(rawDurationSec / 60))
+      : null
   const platformLabel = (Object.hasOwn(PLATFORM_DISPLAY_NAMES, platform) ? PLATFORM_DISPLAY_NAMES[platform] : undefined) || '精选视频'
   const rawDesc = (item.description || '').replace(/\s+/g, ' ').trim()
 

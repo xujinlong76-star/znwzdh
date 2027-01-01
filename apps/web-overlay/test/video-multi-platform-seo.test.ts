@@ -357,6 +357,23 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(feedXml).toContain('<media:thumbnail')
       expect(feedXml).toContain('<link>https://nav.example.com/videos/v/vid_seo_01</link>')
     })
+    it('脏 durationSec 不进 SEO 描述：Infinity/负数/超大值省略时长句，正常值照常', () => {
+      const make = (durationSec: number) =>
+        enrichVideoItemSeo({
+          id: 'vid_dirty_duration',
+          title: '脏时长守卫',
+          href: 'https://www.bilibili.com/video/BV1dirty',
+          description: '短',
+          enabled: true,
+          videoConfig: { type: 'bilibili', bvid: 'BV1dirty', durationSec },
+        }).videoConfig?.seoDescription ?? ''
+      for (const dirty of [Infinity, -600, 0, NaN, 1e15, 28801]) {
+        expect(make(dirty)).not.toContain('分钟')
+        expect(make(dirty)).not.toContain('Infinity')
+      }
+      expect(make(1540)).toContain('全片时长约 26 分钟')
+      expect(make(28800)).toContain('全片时长约 480 分钟')
+    })
   })
 
   describe('IndexNow 分批提交（submitUrlsToIndexNow）', () => {

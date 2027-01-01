@@ -29,9 +29,13 @@ export function sanitizeUri(value: unknown, max = 200): string {
   return withoutQuery.length > max ? withoutQuery.slice(0, max) + '…' : withoutQuery
 }
 
-// 未知值转字符串：字符串直返，其余返回空串
-function asString(value: unknown): string {
-  return typeof value === 'string' ? value : ''
+// 未知值转日志文本：剥 C0/DEL 控制字符并截断（与 sanitizeUri 同口径）。
+// violatedDirective/disposition 是未鉴权上报里攻击者可控的自由文本，
+// 不净化可把近 64KB 内容塞进单行日志（日志放大），控制字符还会污染日志解析。
+function asLogText(value: unknown, max: number): string {
+  if (typeof value !== 'string' || value === '') return ''
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, '')
+  return cleaned.length > max ? cleaned.slice(0, max) + '…' : cleaned
 }
 
 // 未知值转行号：有限数字直返，其余返回 null
@@ -52,11 +56,11 @@ function summarizeReportObject(root: Record<string, unknown>): CspViolationSumma
 
   return {
     blockedUri: sanitizeUri(body['blocked-uri'] ?? body.blockedURL),
-    violatedDirective: asString(body['violated-directive'] ?? body.effectiveDirective),
+    violatedDirective: asLogText(body['violated-directive'] ?? body.effectiveDirective, 200),
     documentUri: sanitizeUri(body['document-uri'] ?? body.documentURL),
     sourceFile: sanitizeUri(body['source-file'] ?? body.sourceFile),
     lineNumber: asLineNumber(body['line-number'] ?? body.lineNumber),
-    disposition: asString(body.disposition),
+    disposition: asLogText(body.disposition, 50),
   }
 }
 

@@ -36,8 +36,13 @@ const XML_ESCAPES: Record<string, string> = {
   "'": '&apos;',
 }
 
-/** XML 1.0 合法字符之外的 C0 控制符（换行/制表符保留） */
-const INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g
+/**
+ * XML 1.0 合法字符之外的字符：C0 控制符（换行/制表符保留）、孤代理、
+ * \uFFFE/\uFFFF（非字符）。合法代理对（emoji 等星平面字符）保留——
+ * 与视频 sitemap/RSS（#1675）同一口径，一条脏标题不毒化整份 feed。
+ */
+const INVALID_XML_CHARS =
+  /([\uD800-\uDBFF][\uDC00-\uDFFF])|[\u0000-\u0008\u000B\u000C\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/g
 
 /**
  * 转义 XML 特殊字符：先去掉非法 XML 字符，再转义 & < > " '。
@@ -45,7 +50,7 @@ const INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g
  * @returns 可安全写入 XML 的文本
  */
 export function escapeXml(value: string): string {
-  return value.replace(INVALID_XML_CHARS, '').replace(/[&<>"']/g, (ch) => XML_ESCAPES[ch]!)
+  return value.replace(INVALID_XML_CHARS, (_m, pair) => pair ?? '').replace(/[&<>"']/g, (ch) => XML_ESCAPES[ch]!)
 }
 
 // 毫秒时间戳转 RFC 822 日期串（RSS pubDate 用）；无效值返回 null

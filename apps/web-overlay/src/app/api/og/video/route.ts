@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { escapeXml } from '@/lib/seo/feed'
 
 // Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
@@ -13,16 +14,7 @@ export async function GET(request: NextRequest) {
   const time = searchParams.get('time') || ''
   const tag = searchParams.get('tag') || ''
 
-  // 转义 XML 特殊字符，防 SVG 注入
-  const escapeXml = (str: string) => {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;')
-  }
-
+  // 转义复用 feed 的硬化实现：先剥 C0 控制字符（query 可注入 %00–%1F 使 SVG 成非法 XML），再转义特殊字符。
   const safeTitle = escapeXml(title.slice(0, 50))
   const safeAuthor = escapeXml(author.slice(0, 30))
   // time/tag 同样限长：虽已 escapeXml 不构成 XSS，但 query 无上限可拼出超大 SVG，

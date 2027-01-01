@@ -38,6 +38,23 @@ describe('CSP 上报解析与脱敏', () => {
     expect(summary?.blockedUri).toBe('https://cdn.example/x.js')
   })
 
+  it('violatedDirective/disposition 剥控制字符并截断，防日志放大', () => {
+    const summary = parseCspReport(
+      JSON.stringify({
+        'csp-report': {
+          'violated-directive': 'script-src\u0000\u001b[31m' + 'x'.repeat(500),
+          disposition: 'enforce\n' + 'y'.repeat(200),
+        },
+      }),
+    )
+    expect(summary?.violatedDirective.startsWith('script-src[31m')).toBe(true)
+    expect(summary?.violatedDirective).not.toMatch(/[\u0000-\u001f\u007f]/)
+    expect(summary?.violatedDirective.length).toBeLessThanOrEqual(201)
+    expect(summary?.disposition.startsWith('enforce')).toBe(true)
+    expect(summary?.disposition).not.toMatch(/[\u0000-\u001f\u007f]/)
+    expect(summary?.disposition.length).toBeLessThanOrEqual(51)
+  })
+
   it('非法 JSON 返回 null', () => {
     expect(parseCspReport('not json')).toBeNull()
     expect(parseCspReport('{"type":"other"}')).toBeNull()

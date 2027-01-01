@@ -1,5 +1,6 @@
 import type { NavigationSubItem, VideoChapter, VideoPlatformType } from '@/types/navigation'
 import { chapterStartSec } from '@/types/navigation'
+import { escapeXml } from './seo/feed'
 
 // 解析章节秒数：time 字段合法用它，否则用章节起始秒
 
@@ -734,19 +735,6 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
   }
 }
 
-// 转义 XML 特殊字符 < > & ' "（视频 sitemap 用）
-function escapeXml(unsafe: string): string {
-  return unsafe.replace(/[<>&'"]/g, (c) => {
-    switch (c) {
-      case '<': return '&lt;'
-      case '>': return '&gt;'
-      case '&': return '&amp;'
-      case '\'': return '&apos;'
-      case '"': return '&quot;'
-      default: return c
-    }
-  })
-}
 
 interface IndexNowSubmitOptions {
   key?: string

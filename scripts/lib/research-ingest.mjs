@@ -1,0 +1,107 @@
+/**
+ * Gemini/千问等外部智能体研究包入库闸门（纯函数，无 IO）。
+ *
+ * 背景：2026-12-25 一天产出 30+ 结构化数据包，审核全为 ISSUES 可用、
+ * 逐条未抽审、原文表在 Drive/电脑未取回。William 令研发成果必须实际用上，
+ * 但零假数据红线不变：无原文不编行、自报验活不算抽审。本库把入库判据
+ * 代码化，登记表 scripts/research-ingest-registry.json 逐包写明差什么，
+ * 每包取回原文后过闸门全绿才许生成入库数据文件。
+ */
+
+export const INGEST_STATUSES = [
+  'pending-retrieval', // 原文表未取回本地
+  'pending-audit', // 已取回，抽审/去重未证
+  'pending-domestic-recheck', // 境外验活低，须境内复核
+  'pending-confirmation', // 待 William 确认（如 logo）
+  'in-progress', // 产出方仍在跑，未完成
+  'ingested', // 已入库（须有入库文件证据）
+]
+
+const FORBIDDEN_TERMS = ['aggregateRating', '假评分', '[invalid URL]']
+
+/** URL/host 归一：去协议、www、端口、路径、大小写；非法输入返回 ''。 */
+export function normalizeHost(input) {
+  if (!input || typeof input !== 'string') return ''
+  const s = input.trim().toLowerCase()
+  if (!s || s.includes(' ') || s.includes('[')) return ''
+  const noProto = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+  const host = noProto.split(/[/?#]/)[0].split(':')[0].replace(/^www\./, '')
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : ''
+}
+
+const rowHost = (row) => normalizeHost(row?.url ?? row?.host ?? row?.site_url ?? '')
+
+/** 跨批/对 main 去重：同 host 只留首条，已有 host 全剔。无 host 行保留待人工核。 */
+export function dedupeRows(rows, existingHosts = []) {
+  const seen = new Set(existingHosts.map(normalizeHost).filter(Boolean))
+  const kept = []
+  const duplicates = []
+  for (const row of rows) {
+    const host = rowHost(row)
+    if (host && seen.has(host)) duplicates.push(row)
+    else {
+      if (host) seen.add(host)
+      kept.push(row)
+    }
+  }
+  return { kept, duplicates }
+}
+
+/**
+ * 入库闸门。sample 为抽审实测条目 [{status:'alive'|'dead'|'waf'|'unknown'}]，
+ * 必须是取回原文后的实测抽审，产出方自报数字不算。
+ * 判据：原文非空 → 行数与登记闭合 → 抽审样本 ≥min(30,行数) →
+ * 验活率 alive/(alive+dead) ≥85%（WAF/unknown 不进分母，单列报告）→
+ * 大包（≥100 行）unknown 占比 0 疑强填（除非已复核标记）→ 禁用词 0 命中。
+ */
+export function evaluateIngestGate({ pack, rows, sample, existingHosts = [] }) {
+  const failures = []
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { ok: false, failures: ['原文表未取回或为空，不得入库'], kept: 0, duplicates: 0 }
+  }
+  if (pack?.expectedRows != null && rows.length !== pack.expectedRows) {
+    failures.push(`行数不闭合：登记 ${pack.expectedRows}，原文 ${rows.length}`)
+  }
+  const needSample = Math.min(30, rows.length)
+  if (!Array.isArray(sample) || sample.length < needSample) {
+    failures.push(`抽审样本不足：需 ≥${needSample} 条实测，自报验活不算`)
+  } else {
+    const alive = sample.filter((s) => s.status === 'alive').length
+    const dead = sample.filter((s) => s.status === 'dead').length
+    if (alive + dead === 0) failures.push('抽审无 alive/dead 实测结论')
+    else if (alive / (alive + dead) < 0.85) {
+      failures.push(`抽审验活率 ${(100 * alive / (alive + dead)).toFixed(1)}% < 85%`)
+    }
+  }
+  if (rows.length >= 100 && !pack?.unknownZeroReviewed) {
+    const cells = rows.flatMap((r) => Object.values(r ?? {}))
+    const unknown = cells.filter((v) => v === 'unknown').length
+    if (unknown === 0) failures.push('大包 unknown 占比 0%，疑强填，须抽审复核后标记')
+  }
+  const blob = JSON.stringify(rows)
+  for (const term of FORBIDDEN_TERMS) {
+    if (blob.includes(term)) failures.push(`禁用词命中：${term}`)
+  }
+  const { kept, duplicates } = dedupeRows(rows, existingHosts)
+  return { ok: failures.length === 0, failures, kept: kept.length, duplicates: duplicates.length }
+}
+
+/** 登记表结构校验：id 唯一、状态枚举、未入库逐包写明差什么。返回问题列表。 */
+export function validateRegistry(registry) {
+  const problems = []
+  if (!Array.isArray(registry?.packs)) return ['registry.packs 不是数组']
+  const ids = new Set()
+  for (const p of registry.packs) {
+    if (!p.id || ids.has(p.id)) problems.push(`id 缺失或重复：${p.id ?? '(空)'}`)
+    ids.add(p.id)
+    if (!INGEST_STATUSES.includes(p.status)) problems.push(`${p.id}: 状态非法 ${p.status}`)
+    if (!p.source || !p.title) problems.push(`${p.id}: 缺 source/title`)
+    if (p.status !== 'ingested' && !(typeof p.missing === 'string' && p.missing.length > 0)) {
+      problems.push(`${p.id}: 未入库但未写明差什么`)
+    }
+    if (p.status === 'ingested' && !p.ingestedFile) {
+      problems.push(`${p.id}: 标已入库但无入库文件证据`)
+    }
+  }
+  return problems
+}

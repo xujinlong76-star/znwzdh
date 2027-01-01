@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { acquireNavReadLock, ensureBaselineHome } from './helpers';
+import { acquireNavReadLock, ensureBaselineHome, expandLegacyCategories } from './helpers';
 
 // 回归：豆包本地图标缺失导致首页 404。
 // 根因：LOCAL_LOGO_MAP 里 doubao.com / www.doubao.com 指向
@@ -58,6 +58,9 @@ test('品牌图标：豆包本地图标加载成功且无本地图标 404', asyn
   // 已改 domcontentloaded + 确定性等待；本例的就绪判据就是下方
   // 三合一 poll 本身，不靠网络空闲猜页面好了没有。
   await page.goto('/', { waitUntil: 'domcontentloaded' })
+  // #1666 胶囊改版后豆包卡在默认折叠的传统分类内未渲染：先展开，
+  // 再走原 poll；展开后 failedLocalAssets 覆盖的图标面反而更大，断言不动
+  await expandLegacyCategories(page)
   // 渐进渲染下豆包卡可能晚到：90s 轮询三合一——滚动触发揭示 +
   // img 入 DOM + 图片真解码（complete && naturalWidth > 0），
   // 不用固定 3s。只等入 DOM 会在图标未加载完时抢跑下方断言；

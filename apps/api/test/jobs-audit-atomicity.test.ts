@@ -12,7 +12,7 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { hashToken } from "../src/auth.ts";
-import { inFlightRunsSnapshot, JobRunner, jobEventBus } from "../src/jobs.ts";
+import { inFlightRunsSnapshot, JobRunner, jobEventBus, type JobEventPayload } from "../src/jobs.ts";
 
 let dir: string;
 let ctx: AppContext;
@@ -90,33 +90,43 @@ describe("Jobs auditStrict 失败回滚", () => {
 
   it("cancel：审计失败回滚状态，不触发 AbortSignal 或 SSE", async () => {
     const id = await insertJob();
-    // 使取消命中 running 执行体：阻塞 handler 的首个仓储读，保证取消发生在 in-flight 窗口。
-    let entered!: () => void;
-    const enteredPromise = new Promise<void>((resolve) => { entered = resolve; });
+    // 在当前 runner 的 handler 入口取得真实信号，阻塞到两次取消都返回。
+    let entered!: (signal: AbortSignal) => void;
+    const enteredPromise = new Promise<AbortSignal>((resolve) => { entered = resolve; });
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const originalClicks = ctx.repo.clickCountsSince.bind(ctx.repo);
-    ctx.repo.clickCountsSince = async (...args: Parameters<typeof ctx.repo.clickCountsSince>) => {
-      entered();
-      await gate;
-      return originalClicks(...args);
-    };
     const runner = new JobRunner(ctx, { maxPerTick: 1, enableCron: false });
-    const tick = runner.tick();
-    let eventCount = 0;
-    let eventStatusAtEmit: string | undefined;
-    const listener = (event: { jobId: string; status: string }) => {
+    const rank = runner.taskRegistry.get("recompute_rank");
+    if (!rank) throw new Error("missing recompute_rank handler");
+    runner.taskRegistry.register("recompute_rank", async (args) => {
+      entered(args.run.signal);
+      await gate;
+      return rank(args);
+    });
+    const db = ctx.db.sqlite!;
+    const events: Array<{ status: string; stored: string | undefined; inTransaction: boolean | undefined }> = [];
+    const listener = (event: JobEventPayload) => {
       if (event.jobId !== id) return;
-      eventCount++;
-      eventStatusAtEmit = (ctx.db.sqlite!.prepare("SELECT status FROM jobs WHERE id = ?").get(id) as { status?: string } | undefined)?.status;
+      const row = db.prepare("SELECT status FROM jobs WHERE id = ?").get(id) as { status: string } | undefined;
+      events.push({ status: event.status, stored: row?.status, inTransaction: db.inTransaction });
     };
     jobEventBus.on("job", listener);
+    const tick = runner.tick();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([
+      const signal = await Promise.race([
         enteredPromise,
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("runner did not enter rank handler")), 4000)),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("runner did not enter rank handler")), 4000);
+        }),
       ]);
+      const aborts: Array<boolean | undefined> = [];
+      signal.addEventListener("abort", () => aborts.push(db.inTransaction), { once: true });
+      // 认领任务本身会广播 running。保留完整序列，取消期间额外发出任何事件都应报错。
+      const started = { status: "running", stored: "running", inTransaction: false };
+      expect(events).toEqual([started]);
       expect(inFlightRunsSnapshot().some((run) => run.jobId === id && !run.abortRequested)).toBe(true);
+      const beforeCancel = await ctx.repo.getJob(id);
 
       const failed = await withAuditFailure(() => app.inject({
         method: "POST",
@@ -125,8 +135,11 @@ describe("Jobs auditStrict 失败回滚", () => {
       }));
       expect(failed.statusCode).toBe(500);
       expect(await statusOf(id)).toBe("running");
+      expect(await ctx.repo.getJob(id)).toEqual(beforeCancel);
       expect(inFlightRunsSnapshot().some((run) => run.jobId === id && run.abortRequested)).toBe(false);
-      expect(eventCount).toBe(0);
+      expect(signal.aborted).toBe(false);
+      expect(aborts).toEqual([]);
+      expect(events).toEqual([started]);
 
       const committed = await app.inject({
         method: "POST",
@@ -136,13 +149,14 @@ describe("Jobs auditStrict 失败回滚", () => {
       expect(committed.statusCode).toBe(200);
       expect(committed.json().status).toBe("cancelling");
       expect(inFlightRunsSnapshot().some((run) => run.jobId === id && run.abortRequested)).toBe(true);
-      expect(eventCount).toBe(1);
-      expect(eventStatusAtEmit).toBe("cancelling");
+      expect(signal.aborted).toBe(true);
+      expect(aborts).toEqual([false]);
+      expect(events).toEqual([started, { status: "cancelling", stored: "cancelling", inTransaction: false }]);
     } finally {
+      clearTimeout(timeout);
       release();
       jobEventBus.off("job", listener);
       await tick;
-      ctx.repo.clickCountsSince = originalClicks;
     }
   });
 

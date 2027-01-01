@@ -502,6 +502,7 @@
       "apps/api/src/routes/assets.ts",
       "apps/api/src/routes/audit.ts",
       "apps/api/src/routes/auth-better.ts",
+      "apps/api/src/routes/backup-helpers.ts",
       "apps/api/src/routes/backup.ts",
       "apps/api/src/routes/categories.ts",
       "apps/api/src/routes/collections.ts",
@@ -544,6 +545,7 @@
       "apps/api/src/routes/profile.ts",
       "apps/api/src/routes/public-pages.ts",
       "apps/api/src/routes/rank.ts",
+      "apps/api/src/routes/recipes-helpers.ts",
       "apps/api/src/routes/recipes.ts",
       "apps/api/src/routes/relations.ts",
       "apps/api/src/routes/scenes.ts",
@@ -650,6 +652,11 @@
         "lines": 80.76,
         "functions": 100,
         "branches": 59.37
+      },
+      "apps/api/src/routes/backup-helpers.ts": {
+        "lines": 100,
+        "functions": 100,
+        "branches": 95.23
       },
       "apps/api/src/routes/backup.ts": {
         "lines": 92.34,
@@ -856,6 +863,11 @@
         "lines": 53.26,
         "functions": 52.38,
         "branches": 45.94
+      },
+      "apps/api/src/routes/recipes-helpers.ts": {
+        "lines": 88.23,
+        "functions": 90,
+        "branches": 66.23
       },
       "apps/api/src/routes/recipes.ts": {
         "lines": 80.66,

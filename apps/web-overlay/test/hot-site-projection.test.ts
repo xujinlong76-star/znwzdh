@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { projectHotSite, projectHotSites } from '../src/lib/hot-site-projection'
+import { siteDetailPath } from '../src/lib/seo/site-url'
 import type { HubSite } from '../src/lib/navhub-api/types'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -32,6 +33,7 @@ const readSrc = (rel: string): string | null => {
 
 const fullSite = {
   id: 'site-1',
+  slug: 'example',
   url: 'https://example.com',
   title: '示例站',
   titleEn: 'Example',
@@ -64,6 +66,7 @@ describe('projectHotSite', () => {
         'iconKey',
         'id',
         'liveMetrics',
+        'slug',
         'tags',
         'title',
         'trendScore',
@@ -74,6 +77,11 @@ describe('projectHotSite', () => {
     expect(card.health).toEqual({ ok: true })
     expect(card.liveMetrics).toEqual({ githubStars: 4200 })
     expect(card.tags).toEqual(['开源', 'AI'])
+  })
+
+  it('卡片详情链接优先使用 slug，缺失时回退到 id', () => {
+    expect(siteDetailPath(projectHotSite(fullSite))).toBe('/site/example')
+    expect(siteDetailPath(projectHotSite({ ...fullSite, slug: null }))).toBe('/site/site-1')
   })
 
   it('health/liveMetrics 缺席时不带空对象', () => {
@@ -102,6 +110,7 @@ describe('/hot 投影接线守卫', () => {
   it('hot-view 客户端重取同过投影', () => {
     const view = readSrc('src/app/hot/hot-view.tsx')
     expect(view).not.toBeNull()
+    expect(view).toContain('href={siteDetailPath(site)}')
     expect(view).toContain('setTrending(projectHotSites(t.sites))')
     expect(view).toContain('setFresh(projectHotSites(f))')
   })

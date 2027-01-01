@@ -49,8 +49,8 @@ describe("知名度冷启动端到端", () => {
     // 2026-12-16 宽松键兜底新行为：微博/Midjourney/PromptBase/36氪/XMind
     // 5 站仅 www/scheme 形态差被救回，unmatched 5102→5097（断言按新行为改写）
     expect(seedPopularity.matchedByLoose).toBe(5);
-    // 全集版数据文件含 5097 条实况站条目，空库无此站 → unmatched 报告（非错误）
-    expect(seedPopularity.unmatched).toBe(5097);
+    // 移除旧品牌域名的实况排名记录，不把其分数转给新域名；种子命中数不变。
+    expect(seedPopularity.unmatched).toBe(5096);
     expect(seedPopularity.changed).toBeGreaterThan(0);
     const rollbackPath = join(dir, `popularity-rollback-${popData.version}.json`);
     expect(existsSync(rollbackPath)).toBe(true);
@@ -67,7 +67,7 @@ describe("知名度冷启动端到端", () => {
     expect(exact.matchedById).toBe(1173);
     expect(exact.matchedByUrl).toBe(426);
     expect(exact.matchedByLoose).toBe(5);
-    expect(exact.unmatchedEntryIds).toHaveLength(5097);
+    expect(exact.unmatchedEntryIds).toHaveLength(5096);
     expect(exact.changed).toBe(0);
     expect(exact.rollback).toEqual([]);
   });

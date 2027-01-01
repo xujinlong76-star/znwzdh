@@ -2,6 +2,7 @@
  * GeekMicroTools 极客微工具与 Spotlight 快捷模式单元测试
  */
 import { describe, expect, it } from "vitest";
+import { parseGeekTimeInput } from "../src/lib/date-format";
 
 describe("极客微工具 (Geek Micro Tools) 核心逻辑", () => {
   // 1. Base64
@@ -42,6 +43,44 @@ describe("极客微工具 (Geek Micro Tools) 核心逻辑", () => {
     const msInput = "1776518400000"; // 13 digits
     const dateFromMs = new Date(Number(msInput));
     expect(dateFromMs.getFullYear()).toBe(2026);
+  });
+
+  // 3b. 时间戳脏输入：超区间/Infinity 不崩、非法不回落当前时间
+  it("parseGeekTimeInput 拒绝超区间与非法输入", () => {
+    const now = 1776518400000;
+    for (const bad of [
+      "999999999999999999",
+      "-999999999999999999",
+      "Infinity",
+      "-Infinity",
+      "1e30",
+      "abc",
+      "2026-13-45",
+    ]) {
+      const r = parseGeekTimeInput(bad, now);
+      expect(r.ok, bad).toBe(false);
+    }
+  });
+
+  it("parseGeekTimeInput 正常输入口径不变", () => {
+    const now = 1776518400000;
+    const sec = parseGeekTimeInput("1776518400", now);
+    expect(sec.ok && sec.date.getTime()).toBe(1776518400000);
+    const ms = parseGeekTimeInput("1776518400000", now);
+    expect(ms.ok && ms.date.getTime()).toBe(1776518400000);
+    const negSec = parseGeekTimeInput("-86400", now);
+    expect(negSec.ok && negSec.date.getTime()).toBe(-86400000);
+    const empty = parseGeekTimeInput("", now);
+    expect(empty.ok && empty.date.getTime()).toBe(now);
+    const nowWord = parseGeekTimeInput("now", now);
+    expect(nowWord.ok && nowWord.date.getTime()).toBe(now);
+    const iso = parseGeekTimeInput("2026-04-18T00:00:00.000Z", now);
+    expect(iso.ok && iso.date.toISOString()).toBe("2026-04-18T00:00:00.000Z");
+    // 合法结果 toISOString 永不抛 RangeError
+    for (const okInput of ["0", "8640000000000", "-8640000000000"]) {
+      const r = parseGeekTimeInput(okInput, now);
+      expect(r.ok && (() => r.date.toISOString())()).toBeTruthy();
+    }
   });
 
   // 4. UUID 生成格式合规性

@@ -271,10 +271,14 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     kind: "location",
     expr: "callbackUrl",
     why:
-      "登录成功后软导航 8s 未落地的硬跳转兜底：callbackUrl 不是查询参数原值，变量定义处即经 " +
-      "normalizeCallbackUrl（lib/safe-callback）过闸——只接受与当前 origin 同源的 http(s) 地址并收敛为 " +
-      "path+search+hash，站外/伪协议一律落到默认 /admin；assign 拿到的是已过闸的站内路径。",
-    evidence: ["searchParams?.get('callbackUrl')", "from '@/lib/safe-callback'", "window.location.assign(callbackUrl)"],
+      "登录成功后软导航 8s 未落地的硬跳转兜底：挂载后从 window.location.search 读取 callbackUrl，" +
+      "再经 normalizeCallbackUrl（lib/safe-callback）和当前 origin 过闸——只接受同源 http(s) 地址并收敛为 " +
+      "path+search+hash，站外/伪协议一律落到默认回调路径；assign 拿到的是已过闸的站内路径。",
+    evidence: [
+      "const params = new URLSearchParams(window.location.search)",
+      "normalizeCallbackUrl(params.get('callbackUrl'), window.location.origin)",
+      "window.location.assign(callbackUrl)",
+    ],
   },
   {
     file: "src/components/search/wanted-actions.tsx",

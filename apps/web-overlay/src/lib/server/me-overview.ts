@@ -80,7 +80,12 @@ export async function fetchMeOverview(identity: string): Promise<Overview | null
       redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    if (!res.ok) { void res.body?.cancel().catch(() => {}); return null }
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {
+        /* 非 2xx 已回落客户端自取，响应体清理失败不改变首屏降级路径 */
+      })
+      return null
+    }
 
     const data: unknown = await res.json().catch(() => {
       // 非 JSON（网关错误页 / 半截响应）：当作取数失败，交给客户端自取

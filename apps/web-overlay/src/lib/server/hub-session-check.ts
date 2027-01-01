@@ -118,7 +118,9 @@ export async function hubSessionRevoked(
           return revoked
         }
       } else {
-        void res.body?.cancel().catch(() => {})
+        void res.body?.cancel().catch(() => {
+          /* 会话核对已按 fail-closed 返回 null，响应体清理失败不改变核验结论 */
+        })
       }
       return null
     } catch {

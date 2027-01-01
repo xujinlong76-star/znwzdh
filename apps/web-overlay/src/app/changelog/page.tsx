@@ -383,10 +383,10 @@ async function ChangelogBody({
             </nav>
 
             <form method="GET" action="/changelog" className="flex w-full items-center gap-2 sm:w-auto">
-              {view.month ? <input type="hidden" name="month" value={view.month} /> : null}
-              {lang !== 'all' ? <input type="hidden" name="lang" value={lang} /> : null}
-              {selectedVersion ? <input type="hidden" name="version" value={selectedVersion} /> : null}
-              {selectedGroup !== 'all' ? <input type="hidden" name="group" value={selectedGroup} /> : null}
+              {view.month ? <input type="hidden" name="month" value={view.month} aria-hidden="true" /> : null}
+              {lang !== 'all' ? <input type="hidden" name="lang" value={lang} aria-hidden="true" /> : null}
+              {selectedVersion ? <input type="hidden" name="version" value={selectedVersion} aria-hidden="true" /> : null}
+              {selectedGroup !== 'all' ? <input type="hidden" name="group" value={selectedGroup} aria-hidden="true" /> : null}
               <label htmlFor="changelog-q" className="sr-only">
                 搜索更新日志关键词或 commit sha
               </label>

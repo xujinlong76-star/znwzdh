@@ -95,7 +95,7 @@ function RankingRow({
     <a
       href={safeHref(drama.externalUrl)}
       target="_blank"
-      rel="noopener noreferrer"
+      rel="nofollow noopener noreferrer"
       className="min-w-0 truncate text-sm font-semibold text-zinc-900 underline-offset-2 hover:underline dark:text-zinc-100"
       title={`${drama.title} · 去搜短剧看详情`}
     >

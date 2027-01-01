@@ -198,7 +198,7 @@ function UnifiedDramaCard({
           <a
             href={safeHref(drama.externalUrl)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             className="text-sm text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
           >
             查看来源
@@ -625,7 +625,7 @@ export function DramaContent({
                     <a
                       href={safeHref(entry.playUrl)}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel="nofollow noopener noreferrer"
                       className="min-w-0 truncate text-base font-semibold text-zinc-900 underline-offset-2 hover:underline dark:text-zinc-100"
                       title={`去${entry.platformTitle}首页搜《${entry.title}》`}
                     >

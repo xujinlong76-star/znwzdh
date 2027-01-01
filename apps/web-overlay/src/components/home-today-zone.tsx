@@ -70,7 +70,7 @@ export function HomeTodayZone({ nowMs = Date.now() }: HomeTodayZoneProps) {
               <a
                 href={safeHref(drama.url)}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="nofollow noopener noreferrer"
                 className="inline-flex min-h-11 min-w-0 max-w-full items-center truncate text-sm font-medium hover:text-primary"
               >
                 {drama.title}

@@ -40,10 +40,13 @@ export function isGzipBytes(bytes: Uint8Array): boolean {
  * 把抓取结果归一成文本：gzip 魔数 → 解压后 UTF-8 解码；否则用 body。
  * 解压失败返回 null（调用方按解析失败处置，不把乱码喂给解析器）。
  */
+/** 解压后上限：压缩体虽已被调用方限 4MiB，高压缩比 gzip 仍可展开数 GB 同步打爆内存/事件循环。 */
+export const MAX_CRAWL_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
+
 export function decodeCrawlBody(body: string, bodyBytes: Uint8Array): string | null {
   if (!isGzipBytes(bodyBytes)) return body;
   try {
-    return gunzipSync(bodyBytes).toString("utf8");
+    return gunzipSync(bodyBytes, { maxOutputLength: MAX_CRAWL_DECOMPRESSED_BYTES }).toString("utf8");
   } catch {
     return null;
   }

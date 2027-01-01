@@ -52,6 +52,12 @@ describe("sitemap 解析", () => {
     expect(decodeCrawlBody("", new Uint8Array([0x1f, 0x8b, 0x00, 0x01]))).toBeNull();
   });
 
+  it("gzip 炸弹：压缩体很小但展开超 32MiB 上限返回 null，不抛错", () => {
+    const bomb = gzipSync(Buffer.alloc(33 * 1024 * 1024, 0x61));
+    expect(bomb.length).toBeLessThan(4 * 1024 * 1024);
+    expect(decodeCrawlBody("", bomb)).toBeNull();
+  });
+
   it("畸形输入不抛错、返回空结果", () => {
     expect(parseSitemap("not xml at all")).toEqual({ urls: [], sitemaps: [] });
     expect(parseFeed("<rss><channel></channel></rss>")).toEqual([]);

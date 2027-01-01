@@ -1,0 +1,486 @@
+{
+  "capturedAt": "2027-01-01T13:46:08.538Z",
+  "branch": "feat/search-merge-1228",
+  "codeSha": "67c97e39a975328ad6405836ac3c2c9f3e8a96f1",
+  "baseMainSha": "4c5dff7663c49340046406995b10e3bcc6296c4f",
+  "stack": {
+    "mode": "real-fullstack-nextjs-prod-plus-fastify-sqlite",
+    "nextDistDir": ".next-1828-r4",
+    "buildSeconds": 394.6,
+    "apiUrl": "http://192.168.1.2:18938",
+    "webUrl": "https://192.168.1.2:13939",
+    "homeHtmlBytes": 835928
+  },
+  "desktop1920": {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "foldPng": "desktop-1920-fold.png",
+    "fullPng": "desktop-1920-full.png",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "sameOriginFailed": [],
+    "externalFailedCount": 0,
+    "domAudit": {
+      "title": "58q8网址导航大全",
+      "innerWidth": 1920,
+      "scrollWidth": 1910,
+      "overflowX": -10,
+      "scrollHeight": 1345,
+      "visibleInputCount": 2,
+      "visibleSearchInputCount": 1,
+      "bodySearchInputCount": 0,
+      "visibleSearchFormCount": 1,
+      "visibleInputs": [
+        {
+          "tag": "input",
+          "type": "search",
+          "name": "q",
+          "role": "",
+          "placeholder": "搜索站点、标签或拼音…",
+          "ariaLabel": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": true,
+          "zone": "header",
+          "rect": {
+            "x": 317,
+            "y": 18,
+            "w": 834,
+            "h": 20
+          }
+        },
+        {
+          "tag": "input",
+          "type": "email",
+          "name": "",
+          "role": "",
+          "placeholder": "你的邮箱",
+          "ariaLabel": "",
+          "hasDataSearchInput": false,
+          "zone": "footer",
+          "rect": {
+            "x": 1367,
+            "y": 1036,
+            "w": 176,
+            "h": 36
+          }
+        }
+      ],
+      "visibleSearchForms": [
+        {
+          "tag": "form",
+          "action": "/search",
+          "role": "search",
+          "zone": "header",
+          "rect": {
+            "x": 280,
+            "y": 8,
+            "w": 880,
+            "h": 40
+          }
+        }
+      ],
+      "legacyChecks": {
+        "taskIntelBarCount": 0,
+        "homeTaskSearchFormCount": 0,
+        "heroSpotlightTriggerCount": 0,
+        "homeTaskZeroEnginesCount": 0,
+        "mobileOpenSearchBtnCount": 0,
+        "aiFinderDialogCount": 0,
+        "homeTaskCapsuleHubPresent": true,
+        "briefIslandPresent": false
+      },
+      "headerBottom": 57,
+      "taskHeadingTop": 108,
+      "headingOccludedByHeader": false,
+      "mobileBrandInfo": null,
+      "degradedBanner": [],
+      "searchRelatedButtons": [
+        {
+          "text": "AI 搜索知识16",
+          "aria": "",
+          "zone": "other"
+        }
+      ],
+      "duplicateHrefCount": 10,
+      "duplicateHrefs": [
+        {
+          "href": "/sites",
+          "count": 3,
+          "zones": [
+            "task-capsule-hub",
+            "main",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:浏览站点总览",
+            "main:全部站点",
+            "footer:站点目录"
+          ]
+        },
+        {
+          "href": "/",
+          "count": 2,
+          "zones": [
+            "other",
+            "footer"
+          ],
+          "samples": [
+            "other:58q8导航AI-Native Hub",
+            "footer:主页"
+          ]
+        },
+        {
+          "href": "/scenes",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:场景包",
+            "footer:场景工作流"
+          ]
+        },
+        {
+          "href": "/drama",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:短剧",
+            "footer:短剧专区"
+          ]
+        },
+        {
+          "href": "/videos",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:视频",
+            "footer:视频库"
+          ]
+        },
+        {
+          "href": "/cn-direct",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:国内直连",
+            "footer:国内直连工具"
+          ]
+        },
+        {
+          "href": "/similar",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:平替选型",
+            "footer:找平替工具"
+          ]
+        },
+        {
+          "href": "/marketplace",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:插件市场",
+            "footer:插件市场"
+          ]
+        },
+        {
+          "href": "/category",
+          "count": 2,
+          "zones": [
+            "main",
+            "footer"
+          ],
+          "samples": [
+            "main:全部分类",
+            "footer:工具分类总览"
+          ]
+        },
+        {
+          "href": "/tags",
+          "count": 2,
+          "zones": [
+            "main",
+            "footer"
+          ],
+          "samples": [
+            "main:按标签浏览",
+            "footer:标签云"
+          ]
+        }
+      ],
+      "duplicateButtonCount": 0,
+      "duplicateButtons": []
+    },
+    "interactiveCheck": {
+      "afterFocus": {
+        "visibleSearchInputsWhenFocused": 1,
+        "inputNames": [
+          "q"
+        ],
+        "hasTaskTab": true,
+        "hasAiTab": true,
+        "hasSimilarTab": true,
+        "reactVsVueCount": 1
+      },
+      "modalInfo": {
+        "modalOpened": true,
+        "modalTextSample": ""
+      }
+    }
+  },
+  "mobile390": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "foldPng": "mobile-390-fold.png",
+    "fullPng": "mobile-390-full.png",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "sameOriginFailed": [],
+    "externalFailedCount": 0,
+    "domAudit": {
+      "title": "58q8网址导航大全",
+      "innerWidth": 390,
+      "scrollWidth": 380,
+      "overflowX": -10,
+      "scrollHeight": 2618,
+      "visibleInputCount": 2,
+      "visibleSearchInputCount": 1,
+      "bodySearchInputCount": 0,
+      "visibleSearchFormCount": 1,
+      "visibleInputs": [
+        {
+          "tag": "input",
+          "type": "search",
+          "name": "q",
+          "role": "",
+          "placeholder": "搜索站点、标签或拼音…",
+          "ariaLabel": "搜索站点、标签或拼音…",
+          "hasDataSearchInput": true,
+          "zone": "header",
+          "rect": {
+            "x": 114,
+            "y": 15,
+            "w": 245,
+            "h": 23
+          }
+        },
+        {
+          "tag": "input",
+          "type": "email",
+          "name": "",
+          "role": "",
+          "placeholder": "你的邮箱",
+          "ariaLabel": "",
+          "hasDataSearchInput": false,
+          "zone": "footer",
+          "rect": {
+            "x": 46,
+            "y": 2346,
+            "w": 176,
+            "h": 36
+          }
+        }
+      ],
+      "visibleSearchForms": [
+        {
+          "tag": "form",
+          "action": "/search",
+          "role": "search",
+          "zone": "header",
+          "rect": {
+            "x": 77,
+            "y": 4,
+            "w": 291,
+            "h": 44
+          }
+        }
+      ],
+      "legacyChecks": {
+        "taskIntelBarCount": 0,
+        "homeTaskSearchFormCount": 0,
+        "heroSpotlightTriggerCount": 0,
+        "homeTaskZeroEnginesCount": 0,
+        "mobileOpenSearchBtnCount": 0,
+        "aiFinderDialogCount": 0,
+        "homeTaskCapsuleHubPresent": true,
+        "briefIslandPresent": false
+      },
+      "headerBottom": 101,
+      "taskHeadingTop": 118,
+      "headingOccludedByHeader": false,
+      "mobileBrandInfo": {
+        "text": "58q8导航",
+        "scrollWidth": 59,
+        "clientWidth": 59,
+        "truncated": false
+      },
+      "degradedBanner": [],
+      "searchRelatedButtons": [],
+      "duplicateHrefCount": 11,
+      "duplicateHrefs": [
+        {
+          "href": "/sites",
+          "count": 3,
+          "zones": [
+            "task-capsule-hub",
+            "main",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:浏览站点总览",
+            "main:全部站点",
+            "footer:站点目录"
+          ]
+        },
+        {
+          "href": "/drama",
+          "count": 3,
+          "zones": [
+            "task-capsule-hub",
+            "footer",
+            "other"
+          ],
+          "samples": [
+            "task-capsule-hub:短剧",
+            "footer:短剧专区",
+            "other:短剧"
+          ]
+        },
+        {
+          "href": "/category",
+          "count": 3,
+          "zones": [
+            "main",
+            "footer",
+            "other"
+          ],
+          "samples": [
+            "main:全部分类",
+            "footer:工具分类总览",
+            "other:分类"
+          ]
+        },
+        {
+          "href": "/me",
+          "count": 2,
+          "zones": [
+            "header",
+            "other"
+          ],
+          "samples": [
+            "header:用户中心",
+            "other:我的"
+          ]
+        },
+        {
+          "href": "/scenes",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:场景包",
+            "footer:场景工作流"
+          ]
+        },
+        {
+          "href": "/videos",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:视频",
+            "footer:视频库"
+          ]
+        },
+        {
+          "href": "/cn-direct",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:国内直连",
+            "footer:国内直连工具"
+          ]
+        },
+        {
+          "href": "/similar",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:平替选型",
+            "footer:找平替工具"
+          ]
+        },
+        {
+          "href": "/marketplace",
+          "count": 2,
+          "zones": [
+            "task-capsule-hub",
+            "footer"
+          ],
+          "samples": [
+            "task-capsule-hub:插件市场",
+            "footer:插件市场"
+          ]
+        },
+        {
+          "href": "/tags",
+          "count": 2,
+          "zones": [
+            "main",
+            "footer"
+          ],
+          "samples": [
+            "main:按标签浏览",
+            "footer:标签云"
+          ]
+        },
+        {
+          "href": "/",
+          "count": 2,
+          "zones": [
+            "footer",
+            "other"
+          ],
+          "samples": [
+            "footer:主页",
+            "other:首页"
+          ]
+        }
+      ],
+      "duplicateButtonCount": 0,
+      "duplicateButtons": []
+    },
+    "interactiveCheck": null
+  }
+}

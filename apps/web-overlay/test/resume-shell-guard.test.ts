@@ -59,7 +59,10 @@ describe("compose：web 内存限额与完整性健康检查", () => {
 
   it("web 服务限额 1024M + heap 上限显式（RSS 761MB 撞 768m 的教训）", () => {
     expect(compose).toContain("memory: 1024M");
-    expect(compose).toContain("--max-old-space-size=512");
+    // 2026-12-26 fb2d749c 2GiB 内存预算有意收紧 heap 512→384（mem_limit 保持
+    // 1024m 防 OOM 重演，scripts/prod-memory-budget.test.mjs 同钉 384）；
+    // 本守卫此前未同步、误报 heap 封顶丢失。384 比 512 更紧，非放宽。
+    expect(compose).toContain("--max-old-space-size=384");
   });
 
   it("web healthcheck 断言 </html> 完整，不只看 200", () => {

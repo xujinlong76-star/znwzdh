@@ -216,6 +216,8 @@ const CHECK_SCRIPTS = [
   ["check-file-line-ratchet.test.mjs", "文件行数棘轮判据自检（vitest）：回放存量巨石回增与新文件超阈值两种真实旧错形态断言判红，防放宽阈值或 --update-baseline 抬高基线"],
   ["check-destructive-migrations.mjs", "破坏性迁移守卫（2026-12-18 安全改造）：查 base..head 全 diff 新增行 DROP/TRUNCATE/ALTER...DROP 与既有迁移改/删/重命名，deploy.yml 真部署硬阻断、放行仅 dispatch 显式"],
   ["check-destructive-migrations.test.mjs", "破坏性迁移守卫单测（vitest）：复刻旧内联逻辑逐条证明其漏检（改既有迁移/DROP INDEX/TRUNCATE/ALTER DROP CONSTRAINT/删迁移）而新守卫会红"],
+  ["check-category-parent-forks.mjs", "类目父级分叉生产核对（巡检非 CI）：拉 /api/hub/categories 按 slug 比对注册表，实际分叉集合与白名单（13 父级分叉+4 UUID id 分叉）恰好相等才绿，新分叉/收敛未删登记/缺叶/注册表外类目判红；--fixture 可离线回放"],
+  ["check-category-parent-forks.test.mjs", "类目父级分叉判据单测（vitest）：合成生产行恰为白名单判绿，白名单删 inference 一条（R7 证伪）/收敛未删/新分叉/缺叶判红"],
 
 ];
 

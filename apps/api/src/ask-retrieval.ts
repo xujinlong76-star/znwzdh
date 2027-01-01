@@ -18,7 +18,12 @@
  */
 
 import { createHash } from "node:crypto";
-import { normalizeEmbeddingKey, siteEmbeddingText, type EncodeOptions } from "@navhub/ai";
+import {
+  isEmbeddingUnavailableError,
+  normalizeEmbeddingKey,
+  siteEmbeddingText,
+  type EncodeOptions,
+} from "@navhub/ai";
 import { cosineSimilarity } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import type { AskCandidate } from "./ask.ts";
@@ -365,7 +370,12 @@ export async function semanticAskCandidatesPersisted(
     }
     scored.sort((a, b) => b.similarity - a.similarity || b.createdAt - a.createdAt);
     return { candidates: scored.slice(0, SEMANTIC_POOL), available: true };
-  } catch {
+  } catch (err) {
+    // 编码本身不可用（服务层熔断/模型故障，A8）：回落只会把 query +
+    // 全语料失败路径再走一遍，直接如实降级，词法路仍在。
+    if (isEmbeddingUnavailableError(err)) {
+      return { candidates: [], available: false };
+    }
     // 持久层失败回落纯编码：宁可多编码一次，也不让问答挂在缓存层上
     return semanticAskCandidates(embed, query, corpus, threshold);
   }

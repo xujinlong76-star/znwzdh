@@ -14,6 +14,17 @@ import { hashSiteId, pluginVectorId } from "@navhub/store";
 import type { PluginManifest } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 
+/**
+ * note 去重（2026-12-29 全站审计 A4）：熔断本体已收敛到 embedding
+ * 服务层统一处理，本调用点只保证同型失败 note 只记一条——此前无去重
+ * 无上限 push，模型永久不可用时 health notes 堆积、响应放大。
+ */
+function pushNoteOnce(ctx: AppContext, note: string): void {
+  if (!ctx.capabilities.notes.includes(note)) {
+    ctx.capabilities.notes.push(note);
+  }
+}
+
 export interface IndexPluginItem {
   slug: string;
   name: string;
@@ -102,8 +113,9 @@ export async function indexPluginsBatch(
       });
     }
   } catch (err) {
-    ctx.capabilities.notes.push(
-      "插件向量化失败：" + (err instanceof Error ? err.message : String(err))
+    pushNoteOnce(
+      ctx,
+      "插件向量化失败：" + (err instanceof Error ? err.message : String(err)),
     );
   }
 }
@@ -122,8 +134,9 @@ export async function removePluginIndex(ctx: AppContext, slug: string): Promise<
       await indexPlugin(ctx, indexItemFromManifest(current.slug, current.manifest));
     }
   } catch (err) {
-    ctx.capabilities.notes.push(
-      "插件向量清理失败：" + (err instanceof Error ? err.message : String(err))
+    pushNoteOnce(
+      ctx,
+      "插件向量清理失败：" + (err instanceof Error ? err.message : String(err)),
     );
   }
 }

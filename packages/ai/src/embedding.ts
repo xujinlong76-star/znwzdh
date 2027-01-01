@@ -174,6 +174,40 @@ export interface EncodeOptions {
   priority?: EmbeddingPriority;
 }
 
+/**
+ * embedding 基础设施不可用（模型加载失败 / Worker 失败 / 编码超时 /
+ * 维度不符 / 熔断冷却中）的类型化错误。调用点靠它区分「编码本身不可用」
+ * 与持久层等其它失败：前者应直接降级、不回落重编码、不触发任务重试。
+ * 输入错误（空文本）不属于此类，不计入熔断。
+ */
+export class EmbeddingUnavailableError extends Error {
+  readonly code = "EMBEDDING_UNAVAILABLE" as const;
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "EmbeddingUnavailableError";
+  }
+}
+
+/** 是否 embedding 不可用错误（兼容跨模块副本：认 code 字段）。 */
+export function isEmbeddingUnavailableError(
+  err: unknown,
+): err is EmbeddingUnavailableError {
+  return (
+    err instanceof EmbeddingUnavailableError ||
+    (typeof err === "object" &&
+      err !== null &&
+      (err as { code?: unknown }).code === "EMBEDDING_UNAVAILABLE")
+  );
+}
+
+/** 服务层熔断参数（缺省：连续 3 次基础设施失败 → open 10 分钟）。 */
+export interface EmbeddingBreakerOptions {
+  breakerThreshold?: number;
+  breakerCooldownMs?: number;
+  /** 时钟注入（测试用） */
+  now?: () => number;
+}
+
 export interface EmbeddingService {
   readonly dim: number;
   readonly model: string;
@@ -181,7 +215,13 @@ export interface EmbeddingService {
   encodeBatch(texts: string[], opts?: EncodeOptions): Promise<Float32Array[]>;
   ready(): boolean;
   warmup(): Promise<boolean>;
-  stats?: () => { size: number; hits: number; misses: number };
+  stats?: () => {
+    size: number;
+    hits: number;
+    misses: number;
+    breakerState?: "closed" | "open" | "half-open";
+    consecutiveFailures?: number;
+  };
   close?: () => Promise<void>;
 }
 
@@ -351,9 +391,80 @@ export function createEmbeddingCache(maxEntries = 2048): EmbeddingCache {
  * @returns embedding 服务：encode / encodeBatch / ready / warmup / stats / close
  */
 export function createEmbeddingService(
-  config: Partial<EmbeddingConfig> = {}
+  config: Partial<EmbeddingConfig> = {},
+  breakerOptions: EmbeddingBreakerOptions = {}
 ): EmbeddingService {
   const cfg: EmbeddingConfig = { ...DEFAULT_EMBEDDING_CONFIG, ...config };
+  /**
+   * 服务层统一熔断（2026-12-29 全站审计 A3/A4/A8）：此前熔断只补在
+   * index-site 单个调用点，插件索引 / ask 语义路 / 搜索等调用点在模型
+   * 永久不可用时每次都重走整批失败路径。状态只放服务层一处，所有
+   * 调用点自动受益：连续基础设施失败达阈值 → open 冷却，open 期在
+   * 缓存命中检查之后、进调度队列之前快速抛 EmbeddingUnavailableError
+   * （缓存命中照常返回旧向量）；到期 half-open 只放行 1 个探针，
+   * 成功复位、失败重新 open。60s 加载负缓存与之叠加无冲突：
+   * 负缓存管加载、熔断管调用面。
+   */
+  const breakerThreshold = Math.max(
+    1,
+    Math.floor(breakerOptions.breakerThreshold ?? 3),
+  );
+  const breakerCooldownMs = breakerOptions.breakerCooldownMs ?? 10 * 60_000;
+  const breakerNow = breakerOptions.now ?? Date.now;
+  let consecutiveFailures = 0;
+  let breakerOpenUntil = 0;
+  let probeInFlight = false;
+  let lastBreakerError: string | null = null;
+
+  function breakerUnavailableError(): EmbeddingUnavailableError {
+    return new EmbeddingUnavailableError(
+      "embedding 模型不可用: 熔断冷却中" +
+        (lastBreakerError ? `（${lastBreakerError}）` : ""),
+    );
+  }
+
+  /** 熔断门：返回是否为 half-open 探针；open 期直接抛不可用错误。 */
+  function breakerGate(): boolean {
+    if (breakerOpenUntil === 0) return false;
+    if (breakerNow() < breakerOpenUntil || probeInFlight) {
+      throw breakerUnavailableError();
+    }
+    probeInFlight = true;
+    return true;
+  }
+
+  function recordBreakerSuccess(isProbe: boolean): void {
+    if (isProbe) probeInFlight = false;
+    // open 期非探针的在途成功不提前关熔断，等探针定性（标准熔断语义）。
+    if (!isProbe && breakerOpenUntil !== 0 && breakerNow() < breakerOpenUntil) {
+      return;
+    }
+    consecutiveFailures = 0;
+    breakerOpenUntil = 0;
+    lastBreakerError = null;
+  }
+
+  function recordBreakerFailure(isProbe: boolean, err: unknown): void {
+    if (isProbe) probeInFlight = false;
+    lastBreakerError = err instanceof Error ? err.message : String(err);
+    consecutiveFailures += 1;
+    // 已 open 时在途失败不延长冷却；探针失败或达阈值（且不在冷却中）才 open。
+    if (
+      isProbe ||
+      (consecutiveFailures >= breakerThreshold &&
+        breakerNow() >= breakerOpenUntil)
+    ) {
+      breakerOpenUntil = breakerNow() + breakerCooldownMs;
+    }
+  }
+
+  /** warmup 成功证明模型可用：强制复位熔断。 */
+  function resetBreaker(): void {
+    consecutiveFailures = 0;
+    breakerOpenUntil = 0;
+    probeInFlight = false;
+    lastBreakerError = null;
+  }
   let inProcessExtractorPromise: Promise<Extractor | null> | null = null;
   let inProcessLoaded = false;
   let inProcessLastError: string | null = null;
@@ -515,7 +626,31 @@ export function createEmbeddingService(
     return vecCache.getOrCompute(text, async (normalized) => {
       const sliced = normalized.slice(0, 2000);
       if (!sliced.trim()) throw new Error("embedding 输入为空");
-      return scheduler.submit(priority, () => runInference(sliced));
+      // 熔断门在缓存命中之后（命中根本不进 compute）、进队列之前。
+      const isProbe = breakerGate();
+      return scheduler.submit(priority, async () => {
+        // 排队期间熔断刚打开：派发时再查一次，不执行推理直接快速失败
+        // （探针除外；此类拒绝不计入失败计数，冷却不被排队任务延长）。
+        if (
+          !isProbe &&
+          breakerOpenUntil !== 0 &&
+          breakerNow() < breakerOpenUntil
+        ) {
+          throw breakerUnavailableError();
+        }
+        try {
+          const vec = await runInference(sliced);
+          recordBreakerSuccess(isProbe);
+          return vec;
+        } catch (err) {
+          recordBreakerFailure(isProbe, err);
+          if (isEmbeddingUnavailableError(err)) throw err;
+          throw new EmbeddingUnavailableError(
+            err instanceof Error ? err.message : String(err),
+            { cause: err },
+          );
+        }
+      });
     });
   }
 
@@ -524,8 +659,17 @@ export function createEmbeddingService(
     model: cfg.model,
 // 服务是否就绪：Worker 模式看 Worker 就绪态，进程内模式看管道加载态。
     ready: () => (fallbackInProcess ? inProcessLoaded : workerReady),
-// 返回向量缓存的规模与命中/未命中计数。
-    stats: () => vecCache.stats(),
+// 返回向量缓存计数与熔断状态（health 如实上报，不把熔断伪装成就绪）。
+    stats: () => ({
+      ...vecCache.stats(),
+      breakerState:
+        breakerOpenUntil === 0
+          ? ("closed" as const)
+          : breakerNow() < breakerOpenUntil
+            ? ("open" as const)
+            : ("half-open" as const),
+      consecutiveFailures,
+    }),
 // 预热：先让 Worker 加载模型，失败则回退进程内加载；返回是否就绪。
     async warmup() {
       if (!fallbackInProcess) {
@@ -551,6 +695,7 @@ export function createEmbeddingService(
           }
           workerReady = Boolean(res.ok);
           if (!workerReady && res.error) workerLastError = res.error;
+          if (workerReady) resetBreaker();
           return workerReady;
         } catch {
           fallbackInProcess = true;
@@ -558,6 +703,7 @@ export function createEmbeddingService(
       }
       try {
         await loadInProcess();
+        if (inProcessLoaded) resetBreaker();
         return inProcessLoaded;
       } catch {
         return false;
@@ -565,21 +711,35 @@ export function createEmbeddingService(
     },
     encode: (text, opts) => encodeOne(text, opts?.priority ?? "interactive"),
 // 批量编码：4 路生产者逐条提交（派发顺序由优先级调度器决定），保持输入顺序返回。
+// 首错即停提交新条目（A3）：此前 Promise.all 首错 reject 后其余 runner
+// 仍把整批全部编码完；现在共享 stopped 标志，首错后不再取新条目，
+// 已在途 ≤4 条自然收尾后仍以首错 reject（调用点语义不变）。
     async encodeBatch(texts: string[], opts?: EncodeOptions) {
       const priority = opts?.priority ?? "interactive";
       const concurrency = 4;
       const out: Float32Array[] = new Array(texts.length);
       let cursor = 0;
-// 批量编码的工作协程：从共享游标取下标逐条编码，直到取完。
+      let stopped = false;
+      let firstError: unknown = null;
+// 批量编码的工作协程：从共享游标取下标逐条编码，首错后停取新条目。
       async function workerRunner() {
-        while (cursor < texts.length) {
+        while (!stopped && cursor < texts.length) {
           const i = cursor++;
-          out[i] = await encodeOne(texts[i] ?? "", priority);
+          try {
+            out[i] = await encodeOne(texts[i] ?? "", priority);
+          } catch (err) {
+            if (!stopped) {
+              stopped = true;
+              firstError = err;
+            }
+            return;
+          }
         }
       }
       await Promise.all(
         Array.from({ length: Math.min(concurrency, texts.length) }, () => workerRunner())
       );
+      if (stopped) throw firstError;
       return out;
     },
 // 关闭服务：终止 Worker 线程并清掉就绪态。

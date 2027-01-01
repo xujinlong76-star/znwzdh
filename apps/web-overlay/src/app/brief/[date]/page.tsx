@@ -132,8 +132,11 @@ export default async function BriefDetailPage({
                               {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
                               <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
                             </a>
+                            {/* rel=nofollow：同今日版 /brief 站内搜口径，
+                                每条一个唯一 /search?q=<标题> URL 不喂爬虫。 */}
                             <Link
                               href={`/search?q=${encodeURIComponent(pick.title)}`}
+                              rel="nofollow"
                               aria-label={`站内搜「${pick.title}」`}
                               className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-link"
                             >

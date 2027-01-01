@@ -115,8 +115,12 @@ function DirectCard({ entry }: { entry: CnDirectSnapshotEntry }) {
         {chinese ? <FactRow label="中文支持">{chinese.value}</FactRow> : null}
       </dl>
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
+        {/* rel=nofollow：每卡一个唯一 /search?q=<工具名> URL；/search 为
+            noindex,follow 且 robots Disallow，follow 只把 P0 承接页权重
+            喂给无收录价值的搜索页（同 /brief 站内搜先例）。点击不变。 */}
         <Link
           href={`/search?q=${encodeURIComponent(entry.name)}`}
+          rel="nofollow"
           className="inline-flex min-h-9 items-center rounded-xl border border-border px-3 font-medium text-foreground transition-colors hover:bg-muted"
         >
           站内查看 {entry.name}

@@ -9,8 +9,7 @@
  * 诚实边界（不在源码里撒谎链）：
  * - 自建分类只活在本机，中枢没有它的分类页，链过去必 404——标题保持纯文本；
  * - 聚合 < MIN_SITES_FOR_CATEGORY_INDEX 站的分类页本身 404（`[slug]/page.tsx`），
- *   链过去也是死链——标题保持纯文本。当前导航树里 14 个一级分类全部 ≥ 5 站，
- *   所以当前数据下每个内置标题都链（本文件对 navigation.json 逐项断言）。
+ *   链过去也是死链——标题保持纯文本。其余内置标题均链接到分类页。
  *
  * 已知局限：
  * - chevron 的 `aria-controls` 指向内容区 id，内容区只在展开时渲染——折叠态下
@@ -78,12 +77,15 @@ describe('升级第 3 条：分类区标题链到分类页', () => {
   })
 
   it('切换门槛：自建分类与 < 5 站分类标题保持纯文本，不链向必 404 的页', () => {
-    expect(SECTION).toContain('canVisitCategoryPage')
-    expect(SECTION).toMatch(/!isCustom\s*&&\s*totalCount\s*>=\s*MIN_SITES_FOR_CATEGORY_INDEX/)
+    expect(MIN_SITES_FOR_CATEGORY_INDEX).toBe(5)
+    expect(SECTION).toMatch(/const canVisitCategoryPage\s*=\s*!isCustom\s*&&\s*totalCount\s*>=\s*MIN_SITES_FOR_CATEGORY_INDEX/)
+    const h2 = h2Block(SECTION)
+    expect(h2).toMatch(/\{canVisitCategoryPage\s*\?\s*\(\s*<Link\b/)
+    expect(h2).toMatch(/<\/Link>\s*\)\s*:\s*\(\s*<span>\{category\.title\}<\/span>/)
     expect(SECTION).toContain('const categoryContentId = `${category.id}-content`')
   })
 
-  it('当前导航树里除两个薄根外每个一级分类都 ≥ 门槛，薄根标题按规则保持纯文本', () => {
+  it('当前导航树里仅金融财经低于门槛，薄根标题按规则保持纯文本', () => {
     const raw = loadJson('src/navsphere/content/navigation.json')
     const items = raw.navigationItems as Array<Record<string, unknown>>
     expect(items.length).toBeGreaterThan(0)
@@ -94,11 +96,7 @@ describe('升级第 3 条：分类区标题链到分类页', () => {
       )
       if (count < MIN_SITES_FOR_CATEGORY_INDEX) thin.push(`${item.id}:${count}`)
     }
-    // 2026-12-02 数据入库激活金融财经（3 站）薄根：低于门槛时标题不链向分类页
-    // （上一条用例钉住的切换规则），薄根集合须与实测一致。
-    // 2026-12-07：游戏电竞根随注册表合并并入影音娱乐（game-platforms 子类
-    // 连同 2 站一并搬走），薄根只剩金融财经。
-    expect(thin).toEqual(['reg-finance-and-investing:3'])
+    expect(thin).toEqual(['reg-finance-and-investing:4'])
   })
 
   it('categoryHref 兜底：无 slug 时 reg- id 剥前缀得规范 slug（2026-12-20 豆包深扫 P0：内链不走非规范形态靠 308 兜底）', () => {

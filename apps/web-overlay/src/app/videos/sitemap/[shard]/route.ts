@@ -1,4 +1,7 @@
-import { buildVideoSitemapShardXml } from '@/lib/video-sitemap-server'
+import {
+  buildVideoSitemapShardXml,
+  VIDEO_SITEMAP_SHARD_OUT_OF_RANGE,
+} from '@/lib/video-sitemap-server'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -30,19 +33,21 @@ export async function GET(
     })
   }
 
-  let sitemap: string | null
+  let sitemap: string
   try {
     sitemap = await buildVideoSitemapShardXml(siteUrl, Number(match[1]) - 1)
-  } catch {
+  } catch (err) {
+    // 越界是 404（抛错不进生成层缓存，目录长出新片后立即可达）；
+    // 其余为取数失败/空目录，503 可重试。
+    if (err instanceof Error && err.message === VIDEO_SITEMAP_SHARD_OUT_OF_RANGE) {
+      return new Response('sitemap shard not found', {
+        status: 404,
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      })
+    }
     return new Response('video catalog temporarily unavailable', {
       status: 503,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
-    })
-  }
-  if (sitemap === null) {
-    return new Response('sitemap shard not found', {
-      status: 404,
-      headers: { 'content-type': 'text/plain; charset=utf-8' },
     })
   }
 

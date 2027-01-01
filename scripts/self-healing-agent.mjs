@@ -13,26 +13,20 @@
 import Database from "../node_modules/.pnpm/better-sqlite3@13.0.3/node_modules/better-sqlite3/lib/index.js";
 import { guardedFetch, SsrfBlockedError } from "../packages/ai/src/ssrf.ts";
 import { buildIndexFields } from "../packages/store/src/repository/dialect.ts";
+import { parseSelfHealingArgs } from "./self-healing-agent-args.mjs";
+
+// 参数先校验（fail-closed）再打开 DB：拼错 --dryrun 必须在任何写库可能前退出，
+// 不再静默落入 Live 模式。--batch 每批站点数（默认 20）、--dry-run 只读试跑、
+// --timeout 单站超时毫秒（默认 5000）。
+let CLI;
+try {
+  CLI = parseSelfHealingArgs(process.argv.slice(2));
+} catch (err) {
+  console.error(`[self-healing-agent] 参数错误：${err.message}`);
+  process.exit(1);
+}
 
 const db = new Database("data/navhub.db");
-
-// 解析参数：--batch 每批站点数（默认 20）、--dry-run 只读试跑、--timeout 单站超时毫秒（默认 5000）。
-function parseArgs(args) {
-  let batch = 20;
-  let dryRun = false;
-  let timeoutMs = 5000;
-
-  for (const arg of args) {
-    if (arg.startsWith("--batch=")) {
-      batch = parseInt(arg.split("=")[1], 10) || 20;
-    } else if (arg === "--dry-run") {
-      dryRun = true;
-    } else if (arg.startsWith("--timeout=")) {
-      timeoutMs = parseInt(arg.split("=")[1], 10) || 5000;
-    }
-  }
-  return { batch, dryRun, timeoutMs };
-}
 
 // 去 HTML 标签与 script/style，解常见实体并压空白，得到纯文本。
 function cleanHtmlText(raw) {
@@ -146,7 +140,7 @@ async function probeSite(site, timeoutMs) {
 // 自主巡检入口：取最久未检查的活跃站点逐个探活。
 // Live 模式把结果写回库（状态、耗时、跳转；描述过短且抓到更丰富描述时自愈描述与索引字段），dry-run 只读不写。
 async function run() {
-  const { batch, dryRun, timeoutMs } = parseArgs(process.argv.slice(2));
+  const { batch, dryRun, timeoutMs } = CLI;
   console.log(`=== 启动 NavHub 智能站点自主巡检与自愈 Agent ===`);
   console.log(`巡检批次上限: ${batch} | 单站点超时: ${timeoutMs}ms | 运行模式: ${dryRun ? "Dry-Run (只读试跑)" : "Live (自动更新入库)"}`);
 

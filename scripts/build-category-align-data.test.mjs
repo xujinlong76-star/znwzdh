@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCategoryAlignData } from "./build-category-align-data.mjs";
+import { buildCategoryAlignData, parseBuildCategoryAlignArgs } from "./build-category-align-data.mjs";
 
 /**
  * 类目对齐数据生成器校验测试：逐站目标根/叶 slug+标题、id 唯一、
@@ -63,5 +63,28 @@ describe("buildCategoryAlignData", () => {
     const { errors, data } = buildCategoryAlignData(doc, { version: "v1", generatedAt: "2026-12-02" });
     expect(data).toBeNull();
     expect(errors.some((e) => e.includes("url 为空"))).toBe(true);
+  });
+});
+
+describe("parseBuildCategoryAlignArgs 参数 fail-closed", () => {
+  it("默认与合法形式（空格/等号）照常解析", () => {
+    expect(parseBuildCategoryAlignArgs([])).toEqual({ version: "2026-12-02.1", date: "2026-12-02", check: false });
+    expect(parseBuildCategoryAlignArgs(["--version", "v2", "--date=2027-01-01", "--check"]))
+      .toEqual({ version: "v2", date: "2027-01-01", check: true });
+  });
+
+  it("未知/拼错、缺值、空值、重复、带值 --check 一律抛错，不落入写盘", () => {
+    for (const argv of [
+      ["--chek"], ["--version"], ["--version="], ["--date", "--check"],
+      ["--check=true"], ["--check", "--check"], ["--version", "a", "--version=b"],
+      ["positional"], ["--unknown=1"],
+    ]) {
+      expect(() => parseBuildCategoryAlignArgs(argv), argv.join(" ")).toThrow();
+    }
+  });
+
+  it("非法日期（非真实日历日/格式错）抛错", () => {
+    expect(() => parseBuildCategoryAlignArgs(["--date", "2027-02-30"])).toThrow();
+    expect(() => parseBuildCategoryAlignArgs(["--date=2027/01/01"])).toThrow();
   });
 });

@@ -44,11 +44,29 @@ export async function generate() {
 }
 
 /**
+ * 严格解析参数：只接受无参（写入）或单个 --check（只校验）。
+ * 拼错 --chek / 未知 / 重复参数若静默忽略，就会落入写盘模式覆写生成物——
+ * 本想只读校验却改了文件。参数错误抛错，由入口以退出码 1 报告
+ * （不用 2：check-generated-all 把 2 判为「未装配」本地不红，会藏住拼错）。
+ */
+export function parseArgs(argv) {
+  if (argv.length === 0) return { check: false };
+  if (argv.length === 1 && argv[0] === "--check") return { check: true };
+  throw new Error("未知参数：" + argv.join(" ") + "（只接受无参写入或单个 --check 只校验）");
+}
+
+/**
  * 入口：生成 REST 契约类型文件；--check 只比对不写盘，默认写 rest-contracts.generated.ts。
  * 不一致退出 1。
  */
 async function main() {
-  const check = process.argv.includes("--check");
+  let check;
+  try {
+    check = parseArgs(process.argv.slice(2)).check;
+  } catch (error) {
+    console.error("[rest-contracts] " + error.message);
+    process.exit(1);
+  }
   let text;
   try {
     text = await generate();

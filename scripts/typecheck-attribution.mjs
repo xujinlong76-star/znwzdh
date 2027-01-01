@@ -14,6 +14,11 @@
  *   node scripts/typecheck-attribution.mjs
  *   node scripts/typecheck-attribution.mjs --cmd="pnpm -w exec tsc --noEmit"
  *   node scripts/typecheck-attribution.mjs --json
+ *
+ * 参数 fail-closed：只接受 --json 与 --cmd=<命令>（各至多一次）；未知参数、
+ * 空格形式 --cmd xxx、重复参数都退出 2，不回落默认命令。命令执行失败且
+ * 输出无可解析 TS 错误时退出 1，不报「无错误」——tsc 崩溃/子命令拼错此前
+ * 会被吞成假绿。
  */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -100,10 +105,12 @@ function runTsc(cmd) {
   assertAllowedTscCommand(cmd);
   try {
     // 命令可能带空格参数，用 shell 执行
-    return execFileSync(cmd, { shell: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const output = execFileSync(cmd, { shell: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    return { output, status: 0 };
   } catch (error) {
-    // tsc 有错误时退出码非 0，但 stdout/stderr 仍含完整输出
-    return `${error?.stdout ?? ""}${error?.stderr ?? ""}`;
+    // tsc 有错误时退出码非 0，但 stdout/stderr 仍含完整输出；status 一并带回，
+    // 供调用方区分「有类型错误」与「命令本身失败」（后者无错误行时不得报无错误）
+    return { output: `${error?.stdout ?? ""}${error?.stderr ?? ""}`, status: error?.status ?? 1 };
   }
 }
 
@@ -119,15 +126,53 @@ function assertAllowedTscCommand(cmd) {
   }
 }
 
+/** 严格解析参数：只认 --json 与 --cmd=<命令>，各至多一次，其余一律抛错。 */
+export function parseAttributionArgs(argv) {
+  let json = false;
+  let cmd = null;
+  for (const arg of argv) {
+    if (arg === "--json") {
+      if (json) throw new Error("typecheck-attribution：参数重复：--json");
+      json = true;
+    } else if (arg.startsWith("--cmd=")) {
+      if (cmd !== null) throw new Error("typecheck-attribution：参数重复：--cmd=");
+      cmd = arg.slice("--cmd=".length);
+      if (!cmd.trim()) throw new Error("typecheck-attribution：--cmd= 不能为空");
+    } else {
+      throw new Error(
+        `typecheck-attribution：未知参数：${arg}（只接受 --json / --cmd=<命令>，空格形式 --cmd xxx 不支持）`,
+      );
+    }
+  }
+  return { json, cmd: cmd ?? "pnpm --filter navsphere exec tsc --noEmit" };
+}
+
+/** 命令失败且无可解析 TS 错误 = 执行本身坏了（崩溃/拼错），不得判「无错误」。 */
+export function isTscRunFailure(status, errorCount) {
+  return status !== 0 && errorCount === 0;
+}
+
 // 类型错误归因入口：跑 tsc，把每个错误按行 blame 到提交作者，分组打印。
 function main() {
-  const argv = process.argv.slice(2);
-  const json = argv.includes("--json");
-  const cmdArg = argv.find((a) => a.startsWith("--cmd="));
-  const cmd = cmdArg ? cmdArg.slice("--cmd=".length) : "pnpm --filter navsphere exec tsc --noEmit";
+  let parsed;
+  try {
+    parsed = parseAttributionArgs(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+  const { json, cmd } = parsed;
 
-  const output = runTsc(cmd);
+  const { output, status } = runTsc(cmd);
   const errors = parseTscOutput(output).filter((e) => !e.file.includes(".next-"));
+
+  if (isTscRunFailure(status, errors.length)) {
+    console.error(
+      `❌ 类型检查命令执行失败（退出码 ${status}）且输出无可解析 TS 错误，拒绝报「无错误」。命令：${cmd}`,
+    );
+    if (output.trim()) console.error(output.trim().slice(0, 2000));
+    process.exit(1);
+  }
 
   if (errors.length === 0) {
     console.log("✅ 类型检查：无错误，无需归因");

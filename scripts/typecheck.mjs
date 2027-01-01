@@ -8,8 +8,13 @@
  *   - 门禁编译器与工具链编译器分离，才能在不牺牲 lint 的前提下拿到 native 提速。
  *
  * 用法：
- *   node scripts/typecheck.mjs          # 逐包 typecheck
- *   node scripts/typecheck.mjs --list   # 只列出发现的 @navhub/* 包（供测试）
+ *   node scripts/typecheck.mjs                # 逐包 typecheck（@navhub/*）
+ *   node scripts/typecheck.mjs --with-web     # 再加前端 navsphere（--all 同义，二选一）
+ *   node scripts/typecheck.mjs --list         # 只列出发现的包（供测试，可与 --with-web/--all 组合）
+ *
+ * 参数 fail-closed：未知参数、重复参数、--with-web 与 --all 同时出现都退出 2，
+ * 不静默忽略——拼错 --with-we/--al 此前会悄悄缩小检查范围仍报通过，
+ * 拼错 --lis 会落入全量跑。校验在 typescript7 存在检查之前，拼错先报拼错。
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -18,6 +23,22 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TSC = join(ROOT, "node_modules/typescript7/bin/tsc");
+
+const KNOWN_ARGS = new Set(["--list", "--with-web", "--all"]);
+const argv = process.argv.slice(2);
+const unknownArgs = argv.filter((a) => !KNOWN_ARGS.has(a));
+if (unknownArgs.length > 0) {
+  console.error(`[typecheck] 未知参数：${unknownArgs.join(" ")}（只接受 --list / --with-web / --all）`);
+  process.exit(2);
+}
+if (new Set(argv).size !== argv.length) {
+  console.error(`[typecheck] 参数重复：${argv.join(" ")}`);
+  process.exit(2);
+}
+if (argv.includes("--with-web") && argv.includes("--all")) {
+  console.error("[typecheck] --with-web 与 --all 同义，只能选一个");
+  process.exit(2);
+}
 
 if (!existsSync(TSC)) {
   console.error("[typecheck] 未找到 typescript7，请先 pnpm install");
@@ -46,14 +67,14 @@ function discoverPackages(includeWeb = false) {
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const includeWeb = process.argv.includes("--with-web") || process.argv.includes("--all");
+const includeWeb = argv.includes("--with-web") || argv.includes("--all");
 const packages = discoverPackages(includeWeb);
 if (packages.length === 0) {
   console.error("[typecheck] 未发现 @navhub/* 包");
   process.exit(1);
 }
 
-if (process.argv.includes("--list")) {
+if (argv.includes("--list")) {
   for (const pkg of packages) console.log(`${pkg.name} ${relative(ROOT, pkg.dir)}`);
   process.exit(0);
 }

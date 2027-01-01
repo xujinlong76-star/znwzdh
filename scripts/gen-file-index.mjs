@@ -19,10 +19,17 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseGenFileIndexArgs } from "./gen-file-index-args.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "docs", "CODEBASE_FILE_INDEX.md");
-const check = process.argv.includes("--check");
+let check;
+try {
+  check = parseGenFileIndexArgs(process.argv.slice(2)).check;
+} catch (err) {
+  console.error(`[file-index] ❌ ${err.message}`);
+  process.exit(2);
+}
 
 const BINARY_EXT = new Set([
   ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".avif",

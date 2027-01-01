@@ -1,5 +1,16 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
+// 严格解析参数：只接受无参（同步写盘）或单个 --check（只比对）。
+// 拼错 --chek / 未知 / 重复参数若静默忽略，就会落入写盘模式覆写两份镜像——
+// 本想只读校验却改了文件。必须在读任何文件之前判定；退出码用 1 不用 2
+//（check-generated-all 把 2 判为「未装配」本地不红，会藏住拼错）。
+const argv = process.argv.slice(2);
+if (!(argv.length === 0 || (argv.length === 1 && argv[0] === '--check'))) {
+  console.error(`[manifest-parity] 未知参数：${argv.join(' ')}（只接受无参同步或单个 --check 只比对）`);
+  process.exit(1);
+}
+const CHECK_ONLY = argv.length === 1;
+
 // 用法：
 //   node scripts/sync-manifest-parity.mjs           # 从 core 重新生成 overlay 与 web 两份镜像
 //   node scripts/sync-manifest-parity.mjs --check  # 只比对不写盘（CI / verify 用；NEW-05 收口前
@@ -30,7 +41,7 @@ const content = overlayHeader + coreBody;
 
 // --check：只比对不写盘。overlay 腿是入库文件，必须一致；apps/web 腿是 vendor 生成物，
 // 未 vendor 时跳过（由 check:generated 的 overlay→web 链在 vendor 后复查），不判红。
-if (process.argv.includes('--check')) {
+if (CHECK_ONLY) {
   const problems = [];
   for (const target of [
     'apps/web-overlay/src/lib/plugins/plugin-manifest.ts',

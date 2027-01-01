@@ -22,7 +22,21 @@ export async function GET(
   }
 
   // origin 只认 NAVHUB_SITE_URL 配置，与 index 路由同纪律（防 Host 投毒进长缓存）。
-  const siteUrl = configuredSiteOrigin()
+  // origin 解析必须在 try 内（与 index 路由/主 sitemap 同口径）：生产环境
+  // NAVHUB_SITE_URL 指向非公网地址时 configuredSiteOrigin 抛错，裸奔在
+  // try 外会把可重试的 503 变成未捕获 500。日志只记原因类别，不打印 env 原值。
+  let siteUrl: string | null
+  try {
+    siteUrl = configuredSiteOrigin()
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : ''
+    const reason = msg.includes('非公网') ? 'non-public NAVHUB_SITE_URL' : 'invalid NAVHUB_SITE_URL'
+    console.error(`[video-sitemap] shard origin rejected: ${reason}`)
+    return new Response('sitemap origin unavailable', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
+    })
+  }
   if (!siteUrl) {
     return new Response('sitemap origin unavailable', {
       status: 503,

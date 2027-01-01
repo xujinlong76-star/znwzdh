@@ -1200,6 +1200,12 @@ img {
 [data-sub-links-wall] > a:focus-visible {
   @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-background;
 }
+/* 低矮横屏 Tab 到末行时仅收窄留白，保留 2px 焦点线和原有卡片几何。 */
+@media (orientation: landscape) and (max-height: 480px) {
+  [data-sub-links-wall] > a:focus-visible {
+    @apply ring-offset-1;
+  }
+}
 [data-sub-links-wall] > a img {
   grid-row: span 3;
   justify-self: center;

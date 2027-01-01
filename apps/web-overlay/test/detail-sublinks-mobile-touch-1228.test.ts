@@ -7,6 +7,7 @@
  * 2) 子站卡 min-h-11 与展开按钮 min-h-11 w-full + aria-expanded 在位。
  */
 import { describe, expect, it } from 'vitest'
+import { parse } from 'postcss'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,6 +34,34 @@ function block(src: string, selector: string): string {
 }
 
 describe('W1274 详情页子站区移动端 44px 触控', () => {
+  it('矮横屏 Tab 到子站时，保留 2px 焦点线且外沿不越过可视底边', () => {
+    // W1477：844×390、手动切换办公组后筛选 Docs，卡片 y=289 / h=97.75。
+    // 按实际 @apply 依次取普通规则与横屏覆盖，不把阴影当作布局尺寸。
+    const sheet = parse(css())
+    const tokens: string[] = []
+    const compact: string[] = []
+    sheet.walkRules(rule => {
+      if (!rule.selectors.includes('[data-sub-links-wall] > a:focus-visible')) return
+      const parent = rule.parent
+      if (parent?.type === 'atrule') {
+        const limit = parent.params.match(/max-height:\s*(\d+)px/)
+        if (parent.name !== 'media' || !/orientation:\s*landscape/.test(parent.params) ||
+          !limit || Number(limit[1]) < 390 || Number(limit[1]) >= 768) return
+      } else if (parent?.type !== 'root') return
+      rule.walkAtRules('apply', apply => {
+        const classes = apply.params.split(/\s+/)
+        tokens.push(...classes)
+        if (parent.type === 'atrule') compact.push(...classes)
+      })
+    })
+    const width = tokens.map(t => t.match(/^ring-(\d+)$/)?.[1]).filter(Boolean).at(-1)
+    const gap = tokens.map(t => t.match(/^ring-offset-(\d+)$/)?.[1]).filter(Boolean).at(-1)
+    expect(Number(width)).toBeGreaterThanOrEqual(2)
+    expect(289 + 97.75 + Number(width) + Number(gap)).toBeLessThanOrEqual(390)
+    expect(compact.length).toBeGreaterThan(0)
+    expect(compact.every(t => /^ring-offset-\d+$/.test(t))).toBe(true)
+  })
+
   it('.sl-gb 与 .sl-pill 触控下限均 ≥44px（min-h-11，无 <44px 覆盖）', () => {
     const src = css()
     for (const sel of ['.sl-gb', '.sl-pill']) {

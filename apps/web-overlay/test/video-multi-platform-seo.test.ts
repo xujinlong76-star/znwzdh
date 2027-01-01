@@ -398,6 +398,33 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
         '<video:view_count>12</video:view_count>'
       )
     })
+
+    it('脏 href/authorUrl 不进 VideoObject JSON-LD：空/javascript/相对/userinfo 省略字段，正常 https 保留', () => {
+      for (const href of ['', 'javascript:alert(1)', '/relative/path', 'https://user:pass@evil.example/x']) {
+        const dirty: NavigationSubItem = {
+          id: 'vid_dirty_href',
+          title: '脏链接守卫',
+          href,
+          enabled: true,
+          videoConfig: { type: 'custom', author: '作者', authorUrl: 'javascript:alert(1)' },
+        }
+        const schema = generateVideoObjectSchema(dirty, 'https://nav.example.com') as Record<string, any>
+        expect(schema).not.toHaveProperty('contentUrl')
+        expect(schema).not.toHaveProperty('embedUrl')
+        expect(schema.author).not.toHaveProperty('url')
+      }
+      const clean: NavigationSubItem = {
+        id: 'vid_clean_href',
+        title: '正常链接',
+        href: 'https://example.com/watch/1',
+        enabled: true,
+        videoConfig: { type: 'custom', author: '作者', authorUrl: 'https://example.com/author' },
+      }
+      const cleanSchema = generateVideoObjectSchema(clean, 'https://nav.example.com') as Record<string, any>
+      expect(cleanSchema.contentUrl).toBe('https://example.com/watch/1')
+      expect(cleanSchema.embedUrl).toBe('https://example.com/watch/1')
+      expect(cleanSchema.author.url).toBe('https://example.com/author')
+    })
   })
 
   describe('IndexNow 分批提交（submitUrlsToIndexNow）', () => {

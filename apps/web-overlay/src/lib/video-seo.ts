@@ -69,6 +69,7 @@ export function formatIso8601Duration(durationSec?: number): string | undefined 
 }
 
 import { buildVideoEmbedUrlForSeo } from './video-embed-url'
+import { isSafeHttpUrl } from './safe-url'
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
@@ -334,8 +335,9 @@ export function generateVideoObjectSchema(
     'thumbnailUrl': [thumbUrl],
     ...(uploadDate ? { 'uploadDate': uploadDate } : {}),
     ...(durationIso ? { 'duration': durationIso } : {}),
-    'embedUrl': embedUrl,
-    'contentUrl': item.href,
+    // 脏 href/embed（空、非 http(s)、userinfo、控制字符）省略字段，不进结构化数据
+    ...(isSafeHttpUrl(embedUrl) ? { 'embedUrl': embedUrl } : {}),
+    ...(item.href && isSafeHttpUrl(item.href) ? { 'contentUrl': item.href } : {}),
     'url': canonicalVideoUrl,
     'inLanguage': 'zh-CN',
     // isFamilyFriendly 无来源字段支撑，不硬编码 true 冒充审核结论
@@ -346,7 +348,7 @@ export function generateVideoObjectSchema(
           'author': {
             '@type': 'Person',
             'name': config.author,
-            ...(config.authorUrl ? { 'url': config.authorUrl } : {}),
+            ...(config.authorUrl && isSafeHttpUrl(config.authorUrl) ? { 'url': config.authorUrl } : {}),
           },
         }
       : {}),

@@ -1399,7 +1399,9 @@ export function useFavorites(): FavoritesApi {
       const incoming: LocalFavorite[] = Array.isArray(parsed) ? parsed : parsed?.items
       if (!Array.isArray(incoming)) return { ok: false, imported: 0, updated: 0, alreadyExisted: 0, addedSiteIds: [], skippedInvalid: 0, error: '格式不正确' }
       const accepted = incoming.filter((i) => {
-        if (!i || typeof i.siteId !== 'string' || typeof i.href !== 'string') return false
+        // 空 siteId 是无身份条目：放行会以 '' 为键落盘并与其它空键条目互相覆盖，
+        // 整条计入 skippedInvalid，不报导入成功。
+        if (!i || typeof i.siteId !== 'string' || !i.siteId.trim() || typeof i.href !== 'string') return false
         // 模板非法整条计入 skippedInvalid：带 templateUrl 就必须配有效前缀
         // 且模板本身过 validateQuicklink（缺 {q} / javascript: / 域名里有
         // {q} / 超长 / 含控制字符都算非法），而不是悄悄丢掉模板留一条
@@ -1417,7 +1419,28 @@ export function useFavorites(): FavoritesApi {
         // 下面 merge 云端条目（note 可选）时就对不上类型了。
         // 标签（T22）：导入文件可能带超限标签，落库前归一（≤8 个、各 ≤24 字符）
         .map((i): LocalFavorite => {
-          const note = typeof i.note === 'string' && i.note.length > 200 ? i.note.slice(0, 200) : i.note
+          // 脏字段白名单归一（#844）：导入文件不可信，此前 {...i} 原样透传——
+          // title/note/folderId 为对象、createdAt 为字符串都会落盘，收藏页渲染
+          // {f.title} 直接崩且刷新重载仍崩（读盘不校验条目），还报 imported 成功。
+          // 只保留 LocalFavorite 已知字段并逐个收敛类型，未知字段一并丢弃。
+          const base: LocalFavorite = {
+            siteId: i.siteId,
+            title: typeof i.title === 'string' && i.title.trim() ? i.title.slice(0, 200) : i.href,
+            href: i.href,
+            icon: typeof i.icon === 'string' ? i.icon : undefined,
+            description: typeof i.description === 'string' ? i.description : undefined,
+            note: typeof i.note === 'string' ? (i.note.length > 200 ? i.note.slice(0, 200) : i.note) : undefined,
+            folderId: typeof i.folderId === 'string' || i.folderId === null ? i.folderId : undefined,
+            createdAt:
+              typeof i.createdAt === 'number' && Number.isFinite(i.createdAt) && i.createdAt > 0
+                ? i.createdAt
+                : Date.now(),
+            lastOpenedAt:
+              typeof i.lastOpenedAt === 'number' && Number.isFinite(i.lastOpenedAt) && i.lastOpenedAt > 0
+                ? i.lastOpenedAt
+                : undefined,
+          }
+          const note = base.note
           // 快捷链接：无模板时孤零零的前缀没有意义，直接去掉；
           // 有模板时前缀归一（与 updateMeta 同口径），模板原样保留
           //（合法性已在 accepted 过滤器里验过）。
@@ -1427,7 +1450,7 @@ export function useFavorites(): FavoritesApi {
             quickPrefix: quickPrefix || undefined,
             templateUrl: templateUrl || undefined,
           }
-          if (!Array.isArray(i.tags) || i.tags.length === 0) return { ...i, note, tags: undefined, ...quicklinkFields, triageStatus: undefined, triageAt: undefined, updatedAt: updatedAtOf(i) }
+          if (!Array.isArray(i.tags) || i.tags.length === 0) return { ...base, note, tags: undefined, ...quicklinkFields, triageStatus: undefined, triageAt: undefined, updatedAt: updatedAtOf(i) }
           const seen = new Set<string>()
           for (const raw of i.tags) {
             if (typeof raw !== 'string') continue
@@ -1438,7 +1461,7 @@ export function useFavorites(): FavoritesApi {
           }
           // 导入的条目是旧存量，一律进 permanent：文件里带的分流字段
           // （哪怕是别的设备导出的）也不能把一条旧收藏塞进 24 小时箱。
-          return { ...i, note, tags: seen.size > 0 ? [...seen] : undefined, ...quicklinkFields, triageStatus: undefined, triageAt: undefined, updatedAt: updatedAtOf(i) }
+          return { ...base, note, tags: seen.size > 0 ? [...seen] : undefined, ...quicklinkFields, triageStatus: undefined, triageAt: undefined, updatedAt: updatedAtOf(i) }
         })
       // 合并键是指纹优先、siteId 兜底（SSOT 是指纹）：同一站带 utm / www /
       // http 与不带判同一条，绝不按 siteId（原始 href 的 djb2）重复入库。

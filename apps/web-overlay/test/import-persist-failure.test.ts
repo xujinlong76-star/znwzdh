@@ -249,3 +249,70 @@ describe('F3：exportJson stale 快照标记', () => {
     }
   })
 })
+
+describe('importJson 脏字段归一：毒数据不落盘、不谎报', () => {
+  it('非 string title/note/folderId、字符串 createdAt 归一为安全值后落盘', () => {
+    __resetFavoritesForTests()
+    __setSharedFavoritesForTests([])
+    const store = installStorage({})
+    try {
+      const api = captureApi()
+      const res = api.importJson(
+        importPayload([
+          {
+            siteId: 'x1',
+            href: 'https://example.com/x1',
+            title: { a: 1 },
+            note: { b: 2 },
+            folderId: { c: 3 },
+            description: 42,
+            icon: ['x'],
+            createdAt: '昨天',
+            unknownPoison: { d: 4 },
+          } as unknown as Record<string, unknown>,
+        ]),
+      )
+      expect(res.ok).toBe(true)
+      expect(res.imported).toBe(1)
+      const disk = JSON.parse(store[FAVORITES_KEY] as string) as Array<Record<string, unknown>>
+      expect(disk).toHaveLength(1)
+      // title 回退 href（string），渲染 {f.title} 不再崩；其余脏字段不进持久层
+      expect(disk[0]?.title).toBe('https://example.com/x1')
+      expect(disk[0]).not.toHaveProperty('note')
+      expect(disk[0]).not.toHaveProperty('folderId')
+      expect(disk[0]).not.toHaveProperty('description')
+      expect(disk[0]).not.toHaveProperty('icon')
+      expect(disk[0]).not.toHaveProperty('unknownPoison')
+      expect(typeof disk[0]?.createdAt).toBe('number')
+      expect(Number.isFinite(disk[0]?.createdAt as number)).toBe(true)
+    } finally {
+      delete globals.window
+      delete globals.localStorage
+      __resetFavoritesForTests()
+    }
+  })
+
+  it('空 siteId 整条计入 skippedInvalid，不落盘、不报导入', () => {
+    __resetFavoritesForTests()
+    __setSharedFavoritesForTests([])
+    const store = installStorage({})
+    try {
+      const api = captureApi()
+      const res = api.importJson(
+        importPayload([
+          { siteId: '  ', title: '无身份', href: 'https://example.com/blank', createdAt: 1 },
+          { siteId: 'x1', title: '站 1', href: 'https://example.com/x1', createdAt: 1 },
+        ]),
+      )
+      expect(res.ok).toBe(true)
+      expect(res.imported).toBe(1)
+      expect(res.skippedInvalid).toBe(1)
+      const disk = JSON.parse(store[FAVORITES_KEY] as string) as Array<Record<string, unknown>>
+      expect(disk.map((i) => i.siteId)).toEqual(['x1'])
+    } finally {
+      delete globals.window
+      delete globals.localStorage
+      __resetFavoritesForTests()
+    }
+  })
+})

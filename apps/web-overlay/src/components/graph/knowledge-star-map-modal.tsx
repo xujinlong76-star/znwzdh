@@ -69,6 +69,9 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
   // 语义查重状态
   const [dedupReport, setDedupReport] = useState<SiteDuplicateReport | null>(null)
   const [dedupLoading, setDedupLoading] = useState(false)
+  const [dedupError, setDedupError] = useState<string | null>(null)
+  // 雷同对「待处理」仅为本地标记（无服务端融合接口），不得冒充已提交/已融合
+  const [markedPairs, setMarkedPairs] = useState<ReadonlySet<string>>(new Set())
 
   // 加载全站星图网格数据
   const loadMesh = useCallback(async () => {
@@ -108,14 +111,17 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
   // 加载语义查重数据
   const loadDuplicates = useCallback(async () => {
     setDedupLoading(true)
+    setDedupError(null)
     try {
       const res = await fetchSiteDuplicates()
       if (res.ok && res.report) {
         setDedupReport(res.report)
       } else {
+        setDedupError('查重扫描失败')
         toast.error('查重扫描失败')
       }
     } catch {
+      setDedupError('网络异常，查重失败')
       toast.error('网络异常，查重失败')
     } finally {
       setDedupLoading(false)
@@ -125,10 +131,16 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
   useEffect(() => {
     if (open) {
       loadMesh()
-      handleFindPath(pathStart, pathTarget)
       loadDuplicates()
     }
-  }, [open, loadMesh, handleFindPath, loadDuplicates, pathStart, pathTarget])
+  }, [open, loadMesh, loadDuplicates])
+
+  // 寻路起终点变化只重算路径，不连带重跑全站查重扫描
+  useEffect(() => {
+    if (open) {
+      handleFindPath(pathStart, pathTarget)
+    }
+  }, [open, handleFindPath, pathStart, pathTarget])
 
   // 浮层公共行为：Esc 关（捕获阶段，不会同时触发全局快捷键）、点遮罩关、
   // 锁背景滚动、焦点圈养与还原、role=dialog + 可读名称
@@ -907,6 +919,8 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                                 ? 'remove_redundant'
                                 : 'keep_both')
 
+                          const pairKey = `${urlA}|${urlB}`
+                          const marked = markedPairs.has(pairKey)
                           return (
                             <div
                               key={idx}
@@ -965,11 +979,17 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                                 <Button
                                   size="sm"
                                   onClick={() => {
-                                    toast.success(`已标记合并操作: ${titleA} 与 ${titleB}`)
+                                    setMarkedPairs((prev) => {
+                                      const next = new Set(prev)
+                                      if (next.has(pairKey)) next.delete(pairKey)
+                                      else next.add(pairKey)
+                                      return next
+                                    })
+                                    toast.success(marked ? '已取消本地标记' : '已本地标记待处理（未提交服务器，融合需管理端处理）')
                                   }}
-                                  className="h-7 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
+                                  className={`h-7 text-xs text-white rounded-lg ${marked ? 'bg-zinc-500 hover:bg-zinc-600' : 'bg-indigo-600 hover:bg-indigo-700'}`}
                                 >
-                                  一键融合标签与关联
+                                  {marked ? '已标记待处理（本地）' : '标记待处理（本地）'}
                                 </Button>
                               </div>
                             </div>
@@ -977,6 +997,14 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                         })}
                       </div>
                     )}
+                  </div>
+                ) : dedupError && !dedupLoading ? (
+                  <div className="p-12 text-center text-zinc-500 dark:text-zinc-400">
+                    <AlertCircle className="w-6 h-6 mx-auto mb-2 text-rose-500" />
+                    <p className="mb-3">{dedupError}</p>
+                    <Button size="sm" variant="outline" onClick={loadDuplicates} className="text-xs rounded-lg">
+                      重试扫描
+                    </Button>
                   </div>
                 ) : (
                   <div className="p-12 text-center text-zinc-500 dark:text-zinc-400">

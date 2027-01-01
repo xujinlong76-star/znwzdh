@@ -10,7 +10,7 @@ import type { HubCollectionDetailSite } from './navhub-api/collections'
  * /collections/ai-coding 161,431B、/collections/editors-picks
  * 212,445B、/collections/agentic-ai 182,449B（2026-12-24 06:35
  * CST）。CollectionDetailView 实际只读 id/title/url/iconKey/
- * description/collectionNote（筛选、卡片、收藏、复制链接、书签
+ * description/collectionNote/slug（筛选、卡片、收藏、复制链接、书签
  * 导出、路线图打卡全量核对），其余字段首屏不可见、不该付费。
  *
  * 客户端重试（fetchCollectionDetail 回填）同样过本投影，岛内
@@ -18,7 +18,7 @@ import type { HubCollectionDetailSite } from './navhub-api/collections'
  */
 export type CollectionSiteCard = Pick<
   HubCollectionDetailSite,
-  'id' | 'url' | 'title' | 'description' | 'iconKey' | 'collectionNote'
+  'id' | 'url' | 'title' | 'description' | 'iconKey' | 'collectionNote' | 'slug'
 >
 
 /** 单站投影：只保留合集卡片与筛选真正消费的字段 */
@@ -30,6 +30,8 @@ export function projectCollectionSiteCard(site: HubCollectionDetailSite): Collec
     description: site.description,
     iconKey: site.iconKey,
     collectionNote: site.collectionNote,
+    // slug 供卡片内链走规范 /site/{slug}（缺失退 id 一跳 301，见 seo/site-url）
+    slug: site.slug ?? null,
   }
 }
 

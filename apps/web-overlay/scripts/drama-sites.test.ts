@@ -34,6 +34,17 @@ describe('collectDramaSites', () => {
     expect(sites.map((s) => s.id)).toEqual(['a', 'c'])
   })
 
+  it('透传 slug 供 ItemList 规范内链，缺省不写 slug 键', () => {
+    const sites = collectDramaSites([
+      { id: 'duanju', title: '短剧', items: [
+        { id: 'a', slug: 'a-platform', title: '甲平台', href: 'https://a.example.com' },
+        { id: 'c', title: '丙平台', href: 'https://c.example.com' },
+      ] },
+    ])
+    expect(sites[0].slug).toBe('a-platform')
+    expect('slug' in sites[1]).toBe(false)
+  })
+
   it('按标题也能找到短剧分类；找不到时返回空数组', () => {
     expect(collectDramaSites([{ title: '短剧', items: [{ id: 'x', title: 'X', href: 'https://x.example.com' }] }]).map((s) => s.id)).toEqual(['x'])
     expect(collectDramaSites([{ id: 'news', title: '资讯', items: [] }])).toEqual([])

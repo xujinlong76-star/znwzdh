@@ -11,6 +11,7 @@ import { isCountableSiteItem } from './site-counts'
 
 interface DramaSiteLike {
   id?: string
+  slug?: string | null
   title?: string
   href?: string
   description?: string
@@ -34,6 +35,8 @@ interface DramaCategoryLike {
 
 export interface DramaSite {
   id: string
+  /** 规范详情 slug（中枢文档投影带 slug；基线兜底无 slug 时缺省，内链退 id） */
+  slug?: string
   title: string
   href: string
   description?: string
@@ -129,7 +132,7 @@ export function collectDramaSites(navigationItems: unknown): DramaSite[] {
       if (it.enabled === false || it.status === 'broken') continue
       if (seen.has(it.id)) continue
       seen.add(it.id)
-      flat.push({ id: it.id, title: it.title, href: it.href, description: it.description, ...deriveDramaSiteGroup(it, sub) })
+      flat.push({ id: it.id, ...(typeof it.slug === 'string' && it.slug.trim() ? { slug: it.slug.trim() } : {}), title: it.title, href: it.href, description: it.description, ...deriveDramaSiteGroup(it, sub) })
     }
   }
   const drama = cats.find(

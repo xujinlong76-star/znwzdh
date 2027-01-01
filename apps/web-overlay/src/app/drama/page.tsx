@@ -114,7 +114,7 @@ export default async function DramaPage() {
         <JsonLd
           data={itemListLd(
             origin,
-            audienceSites.map((s) => ({ id: s.id, title: s.title })),
+            audienceSites.map((s) => ({ id: s.id, slug: s.slug ?? null, title: s.title })),
             "短剧平台",
           )}
         />

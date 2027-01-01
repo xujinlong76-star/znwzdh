@@ -6,7 +6,7 @@
  * 变异证明：把 projectCollectionSiteCard 改回透传（如 return site /
  * {...site}）会红：
  *  - 结构断言：输出字段集合严格等于
- *    id/url/title/description/iconKey/collectionNote；
+ *    id/url/title/description/iconKey/collectionNote/slug；
  *  - 体积断言：50 条投影体积远小于完整对象序列化；
  *  - 源码断言：page 传 projectCollectionSiteCards(sites)、岛的
  *    state 与重试回填都走 CollectionSiteCard 投影，不再把
@@ -36,6 +36,7 @@ function makeSite(i: number): HubCollectionDetailSite {
     iconKey: `icon-${i}`,
     screenshotKey: `shot-${i}`,
     collectionNote: `专题备注${i}`,
+    slug: `site-slug-${i}`,
     collectionSort: i,
     tags: ['ai', '开源'],
     categoryId: 'ai-tools',
@@ -56,10 +57,10 @@ function makeSite(i: number): HubCollectionDetailSite {
 }
 
 describe('projectCollectionSiteCard', () => {
-  it('只保留卡片与筛选消费的 6 个字段', () => {
+  it('只保留卡片与筛选消费的 7 个字段（含 slug 规范内链）', () => {
     const out = projectCollectionSiteCard(makeSite(1))
     expect(Object.keys(out).sort()).toEqual(
-      ['collectionNote', 'description', 'iconKey', 'id', 'title', 'url'].sort(),
+      ['collectionNote', 'description', 'iconKey', 'id', 'slug', 'title', 'url'].sort(),
     )
     expect(out).toEqual({
       id: 'site-1',
@@ -68,6 +69,7 @@ describe('projectCollectionSiteCard', () => {
       description: '站点1的简介，介绍核心功能与适用人群。',
       iconKey: 'icon-1',
       collectionNote: '专题备注1',
+      slug: 'site-slug-1',
     })
   })
 
@@ -86,5 +88,14 @@ describe('projectCollectionSiteCard', () => {
     expect(view).toContain('useState<CollectionSiteCard[]>(initialSites)')
     expect(view).toContain('setSites(projectCollectionSiteCards(d.sites ?? []))')
     expect(view).not.toContain('useState<HubCollectionDetailSite[]>')
+    // slug 透传守卫：ItemList 与卡片内链走规范 slug，不直拼 id
+    expect(page).toContain('slug: site.slug ?? null')
+    expect(view).not.toContain('"/site/" + encodeURIComponent(site.id)')
+  })
+
+  it('slug 缺失时投影为 null（内链退 id，不产死链）', () => {
+    const site = makeSite(2)
+    delete site.slug
+    expect(projectCollectionSiteCard(site).slug).toBeNull()
   })
 })

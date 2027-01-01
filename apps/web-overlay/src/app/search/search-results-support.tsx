@@ -64,6 +64,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
         </h2>
         <Link
           href={`/marketplace?q=${encodeURIComponent(q)}`}
+          rel="nofollow"
           className="text-xs text-primary hover:underline"
         >
           查看全部插件结果 →

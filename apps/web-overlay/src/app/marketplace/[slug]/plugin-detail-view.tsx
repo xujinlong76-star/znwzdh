@@ -696,7 +696,7 @@ export default function PluginDetailView({
                       AI 工坊升级
                     </Button>
                     <Button asChild size="sm" variant="outline" className="h-[34px] gap-1.5 text-xs">
-                      <Link href={`/marketplace/publish?from=${encodeURIComponent(plugin.slug)}`}>
+                      <Link href={`/marketplace/publish?from=${encodeURIComponent(plugin.slug)}`} rel="nofollow">
                         <Upload className="w-4 h-4 text-primary" />
                         手动发版本
                       </Link>

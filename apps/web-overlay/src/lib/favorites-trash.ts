@@ -88,6 +88,13 @@ export function formatTrashRemaining(deletedAt: number, now: number = Date.now()
   return `还剩 ${daysLeft} 天`
 }
 
+
+// deletedAt 须为有限正数：脏存储写 1e999 时 JSON.parse 得 Infinity，只查 typeof 会放行，
+// 导致永不剪 +「还剩 Infinity 天」；负数/0 入站即过期。未来值不在此丢弃，归一化时钳到当前时刻保条目。
+function isValidDeletedAt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
 // 校验未知值是否为一条回收站收藏：siteId、标题、链接、创建时间、删除时间与批次 id 须齐全
 function isTrashedItem(value: unknown): value is TrashedFavorite {
   if (!value || typeof value !== 'object') return false
@@ -98,7 +105,7 @@ function isTrashedItem(value: unknown): value is TrashedFavorite {
     typeof v.title === 'string' &&
     typeof v.href === 'string' &&
     typeof v.createdAt === 'number' &&
-    typeof v.deletedAt === 'number' &&
+    isValidDeletedAt(v.deletedAt) &&
     typeof v.batchId === 'string'
   )
 }
@@ -111,7 +118,7 @@ function isTrashedFolder(value: unknown): value is TrashedFolder {
     typeof v.id === 'string' &&
     v.id !== '' &&
     typeof v.name === 'string' &&
-    typeof v.deletedAt === 'number' &&
+    isValidDeletedAt(v.deletedAt) &&
     typeof v.batchId === 'string' &&
     Array.isArray(v.memberSiteIds)
   )
@@ -150,7 +157,8 @@ function normalizeTrashedItem(entry: TrashedFavorite): TrashedFavorite {
         ? entry.triageStatus
         : undefined,
     triageAt: typeof entry.triageAt === 'number' ? entry.triageAt : undefined,
-    deletedAt: entry.deletedAt,
+    // 未来 deletedAt（时钟偏移/脏数据）钳到当前时刻：保条目、保留期不虚高
+    deletedAt: Math.min(entry.deletedAt, Date.now()),
     batchId: entry.batchId,
     source:
       entry.source === 'single' ||
@@ -208,7 +216,7 @@ export function parseTrash(raw: string | null | undefined): FavoritesTrashState 
         name: entry.name,
         sort: typeof entry.sort === 'number' ? entry.sort : 0,
         createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : 0,
-        deletedAt: entry.deletedAt,
+        deletedAt: Math.min(entry.deletedAt, Date.now()),
         batchId: entry.batchId,
         memberSiteIds: entry.memberSiteIds.filter((s): s is string => typeof s === 'string'),
       })

@@ -48,7 +48,7 @@ env:
 jobs:
   diy-layout-e2e:
     name: E2E (${{ matrix.project }})
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 25
 
     strategy:

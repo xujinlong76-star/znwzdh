@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   label:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: 按路径打 area/risk 标签

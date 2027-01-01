@@ -1630,8 +1630,13 @@ function isValidCustomIconUrl(value: string): boolean {
   if (!trimmed) return false
   if (INVALID_CUSTOM_ICON_SENTINELS.has(trimmed.toLowerCase())) return false
   if (/[\u0000-\u001f\u007f]/.test(trimmed)) return false
-  if (/^data:image\/[a-z0-9.+-]+(?:;[^,]*)*,/i.test(trimmed)) {
-    return true
+  if (trimmed.slice(0, 11).toLowerCase() === 'data:image/') {
+    const commaIdx = trimmed.indexOf(',')
+    if (commaIdx <= 11) return false
+    const meta = trimmed.slice(11, commaIdx)
+    const semiIdx = meta.indexOf(';')
+    const subtype = semiIdx === -1 ? meta : meta.slice(0, semiIdx)
+    return /^[a-z0-9.+-]+$/i.test(subtype)
   }
   if (/\s/.test(trimmed)) return false
   if (trimmed.startsWith('/')) {

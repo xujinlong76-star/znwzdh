@@ -118,5 +118,15 @@ describe('resolveSiteIcon：拒绝无效占位串与非法协议并正确回落'
     expect(resolveSiteIcon('https://example.com/', '示例', 'data:image/png;base64,iVBORw0KGgo=')).toBe(
       'data:image/png;base64,iVBORw0KGgo=',
     )
+    expect(resolveSiteIcon('https://example.com/', '示例', 'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E')).toBe(
+      'data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E',
+    )
+  })
+
+  it('线性时间拒绝畸形重复分号 data:image/ 串（防 CodeQL js/redos 回溯）', () => {
+    const malicious = 'data:image/+;' + ';'.repeat(50_000)
+    const t0 = performance.now()
+    expect(resolveSiteIcon('https://unknown-placeholder.example/', '未知站', malicious)).toBe('')
+    expect(performance.now() - t0).toBeLessThan(200)
   })
 })

@@ -18,6 +18,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { parseGenJobKindMatrixArgs } from "./gen-job-kind-matrix-args.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const JOBS_TS = join(ROOT, "apps", "api", "src", "jobs.ts");
@@ -26,8 +27,13 @@ const PAGE_TSX = join(ROOT, "apps", "web-overlay", "src", "app", "admin", "jobs"
 const DOC = join(ROOT, "docs", "wiki", "09-run-and-test.md");
 const BEGIN = "<!-- BEGIN JOB KIND MATRIX -->";
 const END = "<!-- END JOB KIND MATRIX -->";
-const argv = process.argv.slice(2);
-const checkOnly = argv.includes("--check");
+let checkOnly;
+try {
+  checkOnly = parseGenJobKindMatrixArgs(process.argv.slice(2)).check;
+} catch (err) {
+  console.error(`[job-kind-matrix] ❌ ${err.message}`);
+  process.exit(2);
+}
 
 // 读文件全文
 function read(p) {

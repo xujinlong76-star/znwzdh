@@ -38,8 +38,12 @@ export async function GET(req: NextRequest) {
 
   if (mode === 'suggestions') {
     const data = await getSimilarSuggestionsServer(params.limit ?? 30)
+    // 空结果多为中枢抖动/冷启动残缺快照的降级产物，不进 public 缓存，
+    // 否则恢复后仍被 CDN/浏览器按空建议命中 120s+SWR 300s。
+    const cacheControl =
+      data.items.length > 0 ? 'public, max-age=120, stale-while-revalidate=300' : 'no-store'
     return NextResponse.json(data, {
-      headers: { 'Cache-Control': 'public, max-age=120, stale-while-revalidate=300' },
+      headers: { 'Cache-Control': cacheControl },
     })
   }
 

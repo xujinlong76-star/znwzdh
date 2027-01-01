@@ -194,12 +194,16 @@ describe("GET /api/assets/icon 兜底路径", () => {
     const second = await icon(`https://${host}`);
     expect(second.statusCode).toBe(200);
     expect(second.headers["etag"]).toBe(etag);
+    // 内存命中不得把兜底 SVG 升级成 7 天强缓存（与首响应/304 同为 1 小时）
+    expect(second.headers["cache-control"]).toContain("max-age=3600");
+    expect(second.headers["cache-control"]).not.toContain("604800");
     // 命中内存缓存的硬证据：两个计数器一个都没再涨
     expect(probeLog.dns).toHaveLength(dnsAfterFirst);
     expect(probeLog.outbound).toHaveLength(outboundAfterFirst);
 
     const negotiated = await icon(`https://${host}`, { "if-none-match": etag });
     expect(negotiated.statusCode).toBe(304);
+    expect(negotiated.headers["cache-control"]).toContain("max-age=3600");
   });
 
   it("R60：上游 Content-Type 与 magic bytes 不符时丢弃字节、走 SVG 兜底", async () => {
@@ -225,6 +229,26 @@ describe("GET /api/assets/icon 兜底路径", () => {
     const res = await icon(`https://${host}`);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.headers["content-type"]).toContain("image/png");
+  });
+
+  it("title 首字为 XML 非法字符时剥除回落 N，不生成非法 SVG；emoji 按码点完整保留", async () => {
+    const hostA = `icon-ctrl-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const ctrl = await app.inject({
+      method: "GET",
+      url: `/api/assets/icon?domain=${hostA}&title=${encodeURIComponent("\u0000abc")}`,
+    });
+    expect(ctrl.statusCode, ctrl.body).toBe(200);
+    expect(ctrl.headers["content-type"]).toContain("image/svg+xml");
+    expect(ctrl.body).not.toContain("\u0000");
+    expect(ctrl.body).toContain(">N<");
+
+    const hostB = `icon-emoji-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const emoji = await app.inject({
+      method: "GET",
+      url: `/api/assets/icon?domain=${hostB}&title=${encodeURIComponent("\u{1F600}abc")}`,
+    });
+    expect(emoji.statusCode, emoji.body).toBe(200);
+    expect(emoji.body).toContain("\u{1F600}");
   });
 
   it("缺少 url/domain 参数时拒绝，不落到兜底 SVG", async () => {

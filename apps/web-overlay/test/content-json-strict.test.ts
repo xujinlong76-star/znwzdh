@@ -58,26 +58,57 @@ export function findJsonUnicodeProblems(text: string): Problem[] {
   const problems: Problem[] = [];
   const lineOf = (idx: number) => text.slice(0, idx).split("\n").length;
 
-  // 1) 转义层面
-  const re = /\\u([0-9a-fA-F]{0,4})/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    if (m[1].length !== 4) {
-      problems.push({ kind: "短转义", line: lineOf(m.index), sample: JSON.stringify(m[0]) });
+  // 1) 转义层面：按 JSON 转义语义逐个消费，不能用裸正则找 \\u。
+  // 文本里字面的「\\\\u」（转义反斜杠 + 字母 u，如更新日志条目写
+  // 「\\u 转义还原字面中文」）是合法 JSON、serde 也接受；裸正则会把
+  // 第二个反斜杠误判成短转义（2026-12-23 changelog.json 实测误报，
+  // CI 基线红）。逐个消费：非 u 的转义（\\\\ \\" \\/ 等）整对跳过，
+  // 只有真 \\u 才校验 4 位与代理配对；转义反斜杠后跟真 \\uXXXX
+  // （\\\\\\uXXXX 形态）仍会被校验，守卫强度不降。
+  const HEX4 = /^[0-9a-fA-F]{4}$/;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== "\\") continue;
+    if (text[i + 1] !== "u") {
+      i++; // 整对跳过这个转义的第二个字符
       continue;
     }
-    const cp = parseInt(m[1], 16);
-    const after = m.index + 6;
+    const hex = text.slice(i + 2, i + 6);
+    if (!HEX4.test(hex)) {
+      const shortHex = /^[0-9a-fA-F]*/.exec(text.slice(i + 2))?.[0] ?? "";
+      problems.push({
+        kind: "短转义",
+        line: lineOf(i),
+        sample: JSON.stringify(text.slice(i, i + 2 + shortHex.length)),
+      });
+      i += 1 + shortHex.length;
+      continue;
+    }
+    const cp = parseInt(hex, 16);
     if (cp >= 0xd800 && cp <= 0xdbff) {
-      // 高位代理必须紧跟一个 \uDC00–\uDFFF
-      const nextIsEscape = text.slice(after, after + 2) === "\\" + "u";
-      const low = nextIsEscape ? parseInt(text.slice(after + 2, after + 6), 16) : Number.NaN;
-      if (!nextIsEscape || !(low >= 0xdc00 && low <= 0xdfff)) {
-        problems.push({ kind: "孤立高位代理", line: lineOf(m.index), sample: JSON.stringify(m[0]) });
+      // 高位代理必须紧跟一个 \\uDC00–\\uDFFF
+      const lowHex = text.slice(i + 8, i + 12);
+      const low =
+        text.slice(i + 6, i + 8) === "\\" + "u" && HEX4.test(lowHex)
+          ? parseInt(lowHex, 16)
+          : Number.NaN;
+      if (!(low >= 0xdc00 && low <= 0xdfff)) {
+        problems.push({
+          kind: "孤立高位代理",
+          line: lineOf(i),
+          sample: JSON.stringify(text.slice(i, i + 6)),
+        });
+      } else {
+        i += 11; // 配对的低位一并消费，不再单独判孤立低位
+        continue;
       }
     } else if (cp >= 0xdc00 && cp <= 0xdfff) {
-      problems.push({ kind: "孤立低位代理", line: lineOf(m.index), sample: JSON.stringify(m[0]) });
+      problems.push({
+        kind: "孤立低位代理",
+        line: lineOf(i),
+        sample: JSON.stringify(text.slice(i, i + 6)),
+      });
     }
+    i += 5;
   }
 
   // 2) 字符层面（文件里直接存了未配对代理字符的情形）
@@ -126,6 +157,35 @@ describe("内容 JSON 必须能被严格解析器接受", () => {
       expect(() => JSON.parse(text), `${file} 不是合法 JSON`).not.toThrow();
     });
   }
+});
+
+describe("findJsonUnicodeProblems 转义语义（防 \\\\u 误报）", () => {
+  it("字面 \\\\u（转义反斜杠 + u）是合法 JSON，不判短转义", () => {
+    // JSON 文本："\\\\u 转义还原字面中文"（changelog.json 真实条目形态）
+    expect(findJsonUnicodeProblems('"\\\\u 转义还原字面中文"')).toEqual([]);
+  });
+
+  it("真 \\u 短转义仍拦截", () => {
+    const problems = findJsonUnicodeProblems('"\\u12"');
+    expect(problems.map((p) => p.kind)).toEqual(["短转义"]);
+  });
+
+  it("孤立高位 / 低位代理仍拦截，配对放行", () => {
+    expect(findJsonUnicodeProblems('"\\ud83d"').map((p) => p.kind)).toEqual([
+      "孤立高位代理",
+    ]);
+    expect(findJsonUnicodeProblems('"\\udc00"').map((p) => p.kind)).toEqual([
+      "孤立低位代理",
+    ]);
+    expect(findJsonUnicodeProblems('"\\ud83d\\ude00"')).toEqual([]);
+  });
+
+  it("转义反斜杠后跟真孤立代理仍拦截（不被 \\\\ 跳过逻辑吞掉）", () => {
+    // JSON 文本："\\\\\\ud83d" = 字面反斜杠 + 孤立高位代理转义
+    expect(findJsonUnicodeProblems('"\\\\\\ud83d"').map((p) => p.kind)).toEqual([
+      "孤立高位代理",
+    ]);
+  });
 });
 
 /**

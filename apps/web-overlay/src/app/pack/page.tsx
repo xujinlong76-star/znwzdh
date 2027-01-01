@@ -337,6 +337,8 @@ export default function LinkPackPage() {
                 {itemsWithDeleted.map((item) => {
                   const planItem = plan.find((p) => p.index === item.index)
                   const isBad = item.status === 'invalid'
+                  // UGC 外链（#844）：包内容来自分享链接 hash，rel 带 ugc nofollow，
+                          // 与 marketplace/pub 作者自填外链同口径（#1530），不给他人自填 URL 传权重。
                   // 渲染期安全闸：包内容来自外部链接，http(s) 之外的一律不渲染成可点链接。
                   // safeHref 内联在 href 里（url-hygiene 扫描机只认这种形态），
                   // isSafeHttpUrl 决定「链还是不链」。
@@ -361,7 +363,7 @@ export default function LinkPackPage() {
                           {!linkable ? (
                             <span className="text-sm font-semibold break-words">{item.title}</span>
                           ) : (
-                            <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.href, '')} className="text-sm font-semibold break-words hover:underline underline-offset-2 inline-flex items-center gap-1 min-h-11" rel="noopener noreferrer">
+                            <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.href, '')} className="text-sm font-semibold break-words hover:underline underline-offset-2 inline-flex items-center gap-1 min-h-11" rel="ugc nofollow noopener noreferrer">
                               {item.title}
                               <ExternalLink className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                             </SiteOutboundLink>

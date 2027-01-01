@@ -14,6 +14,7 @@ import { handlePluginSeedSync } from "../../jobs/tasks/plugin-seed-sync.task.ts"
 import {
   summarizePluginManifest,
   comparePluginVersions,
+  MAX_SEARCH_QUERY_LENGTH,
   } from "@navhub/core";
 import { safeDecodeParam,
   badRequest,
@@ -52,7 +53,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   app.get(
     "/api/plugins",
     { config: { scope: "public", cache: { maxAge: 0, vary: ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"] } } },
-    async (req) => {
+    async (req, reply) => {
       const q = req.query as Record<string, string | string[] | undefined>;
       const kind = typeof q.kind === "string" ? q.kind.trim() : undefined;
       const rawSearch = typeof q.q === "string" ? q.q.trim() : undefined;
@@ -68,6 +69,16 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const hashTags = rawSearch ? [...rawSearch.matchAll(/#([^\s#]+)/g)].map((m) => m[1]!).filter(Boolean) : [];
       const paramTags = Array.isArray(q.tag) ? q.tag.map(String) : typeof q.tag === "string" ? [q.tag] : [];
       const tags = [...new Set([...hashTags, ...paramTags.map((t) => t.trim())])].filter(Boolean);
+      // 公开检索面与 /api/search 同口径（search.ts zod: q≤256、tags≤20、单 tag≤40）：
+      // 此前 q/tag 无上限，数百个 ?tag= 生成数百条 LIKE 谓词 ×2 查询（COUNT+列表），
+      // 未认证无缓存吸收，动态面饱和期直接放大 DB CPU。超限回 400，不静默截断
+      // （截断会改变多标签 AND 语义，返回比请求更宽的结果）。
+      if (rawSearch && rawSearch.length > MAX_SEARCH_QUERY_LENGTH) {
+        return badRequest(reply, "查询词超长");
+      }
+      if (tags.length > 20 || tags.some((t) => t.length > 40)) {
+        return badRequest(reply, "标签数量或长度超限");
+      }
       const search = rawSearch ? rawSearch.replace(/#[^\s#]+/g, " ").trim() || undefined : undefined;
       // 星标筛选（F-2）：只返回调用方已星标的插件。星标是 per-identity 数据，
       // 无身份时没有“别人的星标”可读，诚实返回空页而不是退回全量
@@ -234,11 +245,15 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   app.get(
     "/api/plugins/search",
     { config: { scope: "public", cache: { maxAge: 0 } } },
-    async (req, _reply) => {
+    async (req, reply) => {
       const q = req.query as Record<string, string | undefined>;
+      // 与 /api/plugins、/api/search 同口径：超长 q 不进 embedding 编码与 LIKE 回退
+      if (typeof q.q === "string" && q.q.trim().length > MAX_SEARCH_QUERY_LENGTH) {
+        return badRequest(reply, "查询词超长");
+      }
       return await searchPluginsSemantic(ctx, {
-        q: q.q?.trim() ?? "",
-        kind: q.kind?.trim() || undefined,
+        q: typeof q.q === "string" ? q.q.trim() : "", // 重复参数为数组，按未传处理
+        kind: (typeof q.kind === "string" ? q.kind.trim() : "") || undefined,
         limit: q.limit ? parseInt(q.limit, 10) || undefined : undefined,
       });
     }
@@ -252,10 +267,10 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     { config: { scope: "read" } },
     async (req) => {
       const q = req.query as Record<string, string | undefined>;
-      const status = q.status?.trim();
-      const kind = q.kind?.trim();
-      const search = q.q?.trim();
-      const sort = q.sort?.trim() || "new";
+      const status = typeof q.status === "string" ? q.status.trim() : undefined;
+      const kind = typeof q.kind === "string" ? q.kind.trim() : undefined;
+      const search = typeof q.q === "string" ? q.q.trim() : undefined;
+      const sort = (typeof q.sort === "string" ? q.sort.trim() : "") || "new";
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
       const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       const featured = q.featured === "true" ? true : q.featured === "false" ? false : undefined;

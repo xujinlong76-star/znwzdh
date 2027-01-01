@@ -326,8 +326,8 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rawSlug = (req.params as { slug: string }).slug;
       const slug = safeDecodeParam(rawSlug);
       const q = req.query as Record<string, string | undefined>;
-      const metric = q.metric?.toLowerCase().trim() || "version";
-      const customLabel = q.label?.trim() || "58q8";
+      const metric = (typeof q.metric === "string" ? q.metric.toLowerCase().trim() : "") || "version"; // 重复参数为数组，按未传处理
+      const customLabel = (typeof q.label === "string" ? q.label.trim() : "") || "58q8";
 
       reply.header("Content-Type", "image/svg+xml; charset=utf-8");
 

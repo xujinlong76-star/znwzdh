@@ -227,6 +227,11 @@ describe("GET /api/assets/icon 兜底路径", () => {
     expect(res.headers["content-type"]).toContain("image/png");
   });
 
+  it("重复 query 参数按未传处理回 400，不 500（?url=a&url=b 时为数组）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/assets/icon?url=a.example&url=b.example&title=X&title=Y" });
+    expect(res.statusCode).toBe(400);
+  });
+
   it("缺少 url/domain 参数时拒绝，不落到兜底 SVG", async () => {
     const res = await app.inject({ method: "GET", url: "/api/assets/icon" });
     expect(res.statusCode).toBe(400);

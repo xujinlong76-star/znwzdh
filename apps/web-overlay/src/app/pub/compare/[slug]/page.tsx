@@ -209,7 +209,9 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
         <Breadcrumbs
-          jsonLd={ok}
+          // 归一后 0 站点与降级壳同为 noindex（generateMetadata 同公式，
+          // items 即归一后条目）：面包屑 JSON-LD 跟随可索引判定关闭（#844）
+          jsonLd={ok && items.length > 0}
           items={[
             { label: '首页', path: '/' },
             { label: '冻结对照表', path: canonical },

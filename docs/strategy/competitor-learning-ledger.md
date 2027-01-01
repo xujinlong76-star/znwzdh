@@ -669,3 +669,11 @@
 - LTD 软件市场（主体 Sumo Group, Inc.，2010 创立；Terms 明示不背书 Partner 产品），规模自报多口径互斥（2M customers/1.5M buyers/25K Plus 无定义无日期），官方流量缺失、第三方 C 级月访估算互斥（Semrush 约2.05M/HypeStat 约1.26M/LeadWave 约590K）只作量级。P0五簇14/25：平替5（alternative-to 一簇一主页面 Quick answer+对比表+FAQ+方法披露）、对比4（排序法披露但按销量排名且自营在售）、场景4（三级类目+best-for 人群页，非工作流、无完成率）、免费商用1（FREE 仅资料下载，商用靠 Q&A 无字段）、国内直连0。
 - 核验交易级强事实级弱：verified buyer/bought/60天退款/We Got Your Back 关停保障/卖家 SLA 与关停义务承继；无逐字段 source/verifiedAt/TTL/探活/逐价核验日期，划线价=月价×12 放大折扣，Radar 明说不 vet 却同模板混排，AI 评论摘要粉饰，弱于 tool-facts。商业化一手：Radar 分成表公开（自带首购留90%、其余25%→50%分档）、Plus $12/月起、联盟 up to 100% 上限$50、约40%收入来自邮件；付费曝光/线索售卖未证实不扩大定性。
 - SEO：页型矩阵齐、平替模板与场景自动统计段落可学（数字须自洽，其样本45 vs 20矛盾）；robots 极宽松、sitemap daily 无 lastmod+过期产品残留、极窄 best-for 薄页、伪新鲜为反面。本轮事件：部署变量 BASELINE_CONFIRMED/DEPLOY_BASE_SHA 已设置（16:37），真部署 job 仍 skipped 等手动审批，hub 恢复200、首页814,296B超预算、CodeQL 残余1。可迁移：平替模板排序换核验字段、场景统计段落、信任字段前置、合作规则透明、订阅回路。不学 LTD/优惠榜/倒计时/销量排名/混排未核验层/薄页伪新鲜/多口径规模/AI摘要粉饰。开发价值门不过（瓶颈验收→部署→收录），只交深研。详见 strategy-round176-20261223-1828.md。复查2027-01-23。
+
+### 轮次209（2026-12-25）TopAI.tools × 输入输出筛选/Playbooks/Verified不可买可学，付费买搜索与分类置顶不学
+
+- 定位/规模：2023-01 上线，AI 工具搜索引擎（自然语言任务搜索+AI overview）；计数三口径互斥（首页 23,801+/120+ 分类、Categories 21,826+/237、About 20K+），不采定论；topaitools.com/khairpedia TopAI/top-ai.tools 为近名异站，数字禁用。
+- 页型：All/Free/Top 100/Categories/Use Cases/Playbooks/Deals；输入/输出筛选+角色/任务标签；详情=定价模型/起价+is-free FAQ（明示试用非永久）+alternatives 5 条+Updated 日期，无额度/商用/国内直连/source/verifiedAt/TTL/探活；/s/ 程序化薄页（无意义词页被索引）不学。
+- 流量/SEO（C 级估算，2026-12-25 采集）：自报 1M+ 月用户/3M+ PV（无审计，另有 5.1M/8M 冲突转述）；Semrush 2026-11 218.83K 且连月下滑（9 月 385K→11 月 219K）、Ahrefs 约 397K、HypeStat 约 635K，美国约 35%；头部词 chat ai 仅 31 位，以品牌词为主，不与中文 P0 簇撞词。
+- 核验/商业化：editorial review+被拒自动退款，Verified 单独申请不可买（无逐条记录/复核周期，弱于 tool-facts）；无免费收录，Fast Track $47、Featured $229/7 天买首页/分类顶部/搜索 boosted、PPC Search Boost、未认领更新 $14.99、Deals/LTD 墙——付费卖排名与 LTD 均已判不做，不重开；运营主体未具名。
+- P0 五簇 12/25（国内直连 0/平替 3/对比 3/免费商用 2.5/场景 3.5）。可迁移并入既有切片：输入/输出筛选入场景包与 AI 找站、Playbooks 单交付物分步入场景呈现、Verified 不可买与付费标识分离入 tool-facts 徽章、Updated 日期+试用/永久明示入免费额度簇。价值门：研究过门、开发不过门。复查 2027-01-24。详见 docs/strategy/strategy-round209-20261225-0328.md。

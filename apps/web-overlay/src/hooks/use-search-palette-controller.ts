@@ -119,13 +119,15 @@ export interface SearchPaletteProps {
   placeholder?: string
   /** 按需挂载后自动聚焦，承接轻量搜索入口的点击与 / 快捷键。 */
   autoFocus?: boolean
-  /** 快捷键在 chunk 到达前发出的 AI / 相似模式意图。 */
-  initialDiscoveryMode?: 'ai' | 'similar'
+  /** 快捷键在 chunk 到达前发出的模式意图（task / ai / similar）。 */
+  initialDiscoveryMode?: 'task' | 'ai' | 'similar'
+  /** URL ?taskq= 等深链在 chunk 到达前带入的初始查询词。 */
+  initialQuery?: string
   /** 三合一搜索窗「大窗工作台 / VS 深度横评」回调，由首页顶栏透传打开 AiFinderDialog */
   onOpenDiscoveryDialog?: (mode?: 'ai' | 'similar', initialQuery?: string) => void
 }
 
-export function useSearchPaletteController({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, onOpenDiscoveryDialog }: SearchPaletteProps) {
+export function useSearchPaletteController({ siteConfig, categoryId, placeholder = '搜索导航…（中文 / 拼音 / 语义）（按 / 快速搜索）', autoFocus = false, initialDiscoveryMode, initialQuery, onOpenDiscoveryDialog }: SearchPaletteProps) {
   const router = useRouter()
   const [isFocused, setIsFocused] = useState(false)
   const identity = useMemo(() => getIdentity(), [])
@@ -195,31 +197,27 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     initialDiscoveryMode ? initialDiscoveryMode === 'ai' : readSearchAiMode(),
   )
   const [similarMode, setSimilarMode] = useState<boolean>(() => initialDiscoveryMode === 'similar')
+  const [taskMode, setTaskMode] = useState<boolean>(() => initialDiscoveryMode === 'task')
   const [aiAutoRun, setAiAutoRun] = useState<{ query: string; sceneId?: string; seq: number } | null>(null)
   const [similarSubmitReq, setSimilarSubmitReq] = useState<{ query: string; resetTrail?: boolean; seq: number } | null>(null)
   const similarKeyNavRef = useRef<((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null>(null)
 
-  const activeDiscoveryTab: SearchDiscoveryTab = aiMode ? 'ai' : similarMode ? 'similar' : 'search'
-  const basePlaceholder = aiMode ? SEARCH_AI_PLACEHOLDER : placeholder
+  const activeDiscoveryTab: SearchDiscoveryTab = taskMode ? 'task' : aiMode ? 'ai' : similarMode ? 'similar' : 'search'
+  const basePlaceholder = aiMode ? SEARCH_AI_PLACEHOLDER : taskMode ? '一句话描述要办的任务…' : placeholder
   const effectivePlaceholder = similarMode ? '输入网址、域名或站名找相似平替…' : basePlaceholder
 
+  const applyDiscoveryTab = useCallback((tab: SearchDiscoveryTab) => {
+    setTaskMode(tab === 'task')
+    setAiMode(tab === 'ai')
+    writeSearchAiMode(tab === 'ai')
+    setSimilarMode(tab === 'similar')
+  }, [])
+
   const selectDiscoveryTab = useCallback((tab: SearchDiscoveryTab) => {
-    if (tab === 'ai') {
-      setSimilarMode(false)
-      setAiMode(true)
-      writeSearchAiMode(true)
-    } else if (tab === 'similar') {
-      setAiMode(false)
-      writeSearchAiMode(false)
-      setSimilarMode(true)
-    } else {
-      setAiMode(false)
-      writeSearchAiMode(false)
-      setSimilarMode(false)
-    }
+    applyDiscoveryTab(tab)
     setIsFocused(true)
     inputRef.current?.focus()
-  }, [])
+  }, [applyDiscoveryTab])
 
   /**
    * `>` 命令模式（search-command-panel-1130，全仓唯一新增的前缀路由）：
@@ -231,7 +229,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
   const commandFilter = isCommandMode ? query.slice(1) : ''
   const panelMode: SearchCommandMode = isCommandMode
     ? 'command'
-    : activeDiscoveryTab === 'search'
+    : activeDiscoveryTab === 'search' || activeDiscoveryTab === 'task'
       ? 'search'
       : activeDiscoveryTab
   const [commandActiveIndex, setCommandActiveIndex] = useState(-1)
@@ -259,29 +257,21 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
 
   const switchToSimilarWithQuery = useCallback((targetQuery: string) => {
     const q = targetQuery.trim()
-    setAiMode(false)
-    writeSearchAiMode(false)
-    setSimilarMode(true)
+    applyDiscoveryTab('similar')
     setQuery(q)
     setIsFocused(true)
-    if (q) {
-      setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
-    }
+    if (q) setSimilarSubmitReq((prev) => ({ query: q, resetTrail: true, seq: (prev?.seq ?? 0) + 1 }))
     inputRef.current?.focus()
-  }, [])
+  }, [applyDiscoveryTab])
 
   const switchToAiWithQuery = useCallback((nextQuery: string, sceneId?: string) => {
     const q = nextQuery.trim()
-    setSimilarMode(false)
-    setAiMode(true)
-    writeSearchAiMode(true)
+    applyDiscoveryTab('ai')
     setQuery(q)
     setIsFocused(true)
-    if (q) {
-      setAiAutoRun((prev) => ({ query: q, sceneId, seq: (prev?.seq ?? 0) + 1 }))
-    }
+    if (q) setAiAutoRun((prev) => ({ query: q, sceneId, seq: (prev?.seq ?? 0) + 1 }))
     inputRef.current?.focus()
-  }, [])
+  }, [applyDiscoveryTab])
   /**
    * 键盘高亮项索引。
    *
@@ -342,24 +332,26 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
    * 闭包捕获时是 TDZ 未初始化，按键即抛 ReferenceError。
    */
   useEffect(() => {
-    // 收到聚焦搜索事件：按 detail 切 AI / 相似模式
+    // 收到聚焦搜索事件：按 detail 切 任务 / AI / 相似模式或预填深链查询
     const onFocusSearch = (e: Event) => {
-      const detail = (e as CustomEvent<{ ai?: boolean; similar?: boolean }>).detail
-      if (detail?.similar) {
-        setAiMode(false)
-        writeSearchAiMode(false)
-        setSimilarMode(true)
-      } else if (detail?.ai) {
-        setSimilarMode(false)
-        setAiMode(true)
-        writeSearchAiMode(true)
-      }
+      const detail = (e as CustomEvent<{ task?: boolean; ai?: boolean; similar?: boolean; query?: string }>).detail
+      const tab = detail?.task ? 'task' : detail?.similar ? 'similar' : detail?.ai ? 'ai' : null
+      if (tab) applyDiscoveryTab(tab)
+      if (typeof detail?.query === 'string' && detail.query.trim()) setQuery(detail.query.trim())
       setIsFocused(true)
       inputRef.current?.focus()
     }
     window.addEventListener('navhub:focus-search', onFocusSearch as EventListener)
     return () => window.removeEventListener('navhub:focus-search', onFocusSearch as EventListener)
-  }, [])
+  }, [applyDiscoveryTab])
+
+  const seededQueryRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!initialQuery?.trim() || seededQueryRef.current === initialQuery) return
+    seededQueryRef.current = initialQuery
+    setQuery(initialQuery.trim())
+    setIsFocused(true)
+  }, [initialQuery, setQuery])
 
   const featureMask = useFeatureMask()
   const {
@@ -1613,6 +1605,8 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     setAiMode,
     similarMode,
     setSimilarMode,
+    taskMode,
+    setTaskMode,
     aiAutoRun,
     setAiAutoRun,
     similarSubmitReq,

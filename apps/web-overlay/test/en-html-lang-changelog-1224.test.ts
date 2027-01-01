@@ -88,9 +88,11 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
     // #1720/#1718/#1700/#1735/#1736/#1738/#1740/#1741/#1751/#1754/#1737），
     // 其中 9 条原进行中条目原地改实、新增 5 条已上线，auth-alias 等
     // 未合并项仍进行中，计数改 34/0/34（R7 改写不删）。
-    expect(pending).toHaveLength(34)
+    // 2026-12-29 feat/search-merge-1228（阶段 1+2，待审未合并未部署）：
+    // 新增「进行中」1 条，计数改 35/0/35（R7 改写不删）。
+    expect(pending).toHaveLength(35)
     expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(0)
-    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(34)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(35)
     // 2026-12-28 合流 main：A5 PR #1711 已合并 main 486dbf6e、未部署，条目改实已合并未部署，计数改 35/1/34（R7 改写不删）。
     // 2026-12-28 正式部署上线（run 52241640295 · main 013d99f7，公网
     // 回读 health sha 013d99f7）：A5 改实已上线，新增 embedding 熔断

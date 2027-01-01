@@ -43,15 +43,32 @@ import {
   type SpotlightSceneSummary,
 } from '@/lib/search/spotlight-quick-jumps'
 import { HOME_TASK_SELECT_EVENT } from '@/lib/home-task-capsules'
+import {
+  OPEN_SPOTLIGHT_EVENT,
+  OPEN_UNIFIED_SEARCH_EVENT,
+  type UnifiedSearchEventDetail,
+  type UnifiedSearchMode,
+} from '@/lib/search/unified-search-events'
 
 export interface SpotlightModalProps {
   initialOpen?: boolean
+  initialMode?: UnifiedSearchMode
+  initialQuery?: string
+  sceneTrigger?: string | null
   siteLinkTarget?: string | null
 }
 
-export function useSpotlightController({ initialOpen = false, siteLinkTarget }: SpotlightModalProps = {}) {
+export function useSpotlightController({
+  initialOpen = false,
+  initialMode = 'all',
+  initialQuery,
+  sceneTrigger = null,
+  siteLinkTarget,
+}: SpotlightModalProps = {}) {
   const router = useRouter()
   const [open, setOpen] = useState(initialOpen)
+  const [unifiedMode, setUnifiedMode] = useState<UnifiedSearchMode>(initialMode)
+  const [activeSceneTrigger, setActiveSceneTrigger] = useState<string | null>(sceneTrigger)
   const identity = useMemo(() => getIdentity(), [])
   const favorites = useFavorites()
   /* 检索状态机走共享无头引擎（useUnifiedOmnibar）：防抖/取消/召回/
@@ -221,11 +238,14 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
       }
     }
 
-    // 收到 open-spotlight 事件：打开弹窗并填入指定查询
+    // 收到 open-unified-search / open-spotlight 事件：打开弹窗并按详情切换模式与预填查询
     const handleCustomOpen = (e: Event) => {
-      const detail = (e as CustomEvent)?.detail
+      const detail = (e as CustomEvent<UnifiedSearchEventDetail>).detail
       setOpen(true)
-      if (detail?.query) {
+      if (detail?.mode) setUnifiedMode(detail.mode)
+      else setUnifiedMode('all')
+      if (detail?.sceneTrigger !== undefined) setActiveSceneTrigger(detail.sceneTrigger ?? null)
+      if (typeof detail?.query === 'string') {
         setQuery(detail.query)
       }
     }
@@ -236,14 +256,23 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('open-spotlight', handleCustomOpen)
+    window.addEventListener(OPEN_UNIFIED_SEARCH_EVENT, handleCustomOpen)
+    window.addEventListener(OPEN_SPOTLIGHT_EVENT, handleCustomOpen)
     window.addEventListener('open-site-health-audit', handleHealthAuditOpen)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('open-spotlight', handleCustomOpen)
+      window.removeEventListener(OPEN_UNIFIED_SEARCH_EVENT, handleCustomOpen)
+      window.removeEventListener(OPEN_SPOTLIGHT_EVENT, handleCustomOpen)
       window.removeEventListener('open-site-health-audit', handleHealthAuditOpen)
     }
   }, [shortcutMode])
+
+  const seededQueryRef = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!initialQuery?.trim() || seededQueryRef.current === initialQuery) return
+    seededQueryRef.current = initialQuery
+    setQuery(initialQuery.trim())
+  }, [initialQuery, setQuery])
 
   /* 最近搜索删除/清空与历史加载走引擎（P3-13 口径：删除按服务端 id、
      失败列表不动 + toast；清空两步确认 + 删本机快照防复活）。 */
@@ -520,6 +549,13 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
     router,
     open,
     setOpen,
+    unifiedMode,
+    setUnifiedMode,
+    activeSceneTrigger,
+    openCopilot: (q?: string) => {
+      setOpen(false)
+      openCopilot({ query: q, source: 'spotlight' })
+    },
     identity,
     favorites,
     omni,

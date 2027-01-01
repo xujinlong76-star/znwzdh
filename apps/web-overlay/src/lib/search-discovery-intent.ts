@@ -6,7 +6,7 @@
  *   - `detectDiscoveryIntent`：根据输入形态温和提示跨模式切换（网址/域名 → 找相似；任务需求句 → AI 找站）。
  */
 
-export type SearchDiscoveryTab = 'search' | 'ai' | 'similar'
+export type SearchDiscoveryTab = 'search' | 'task' | 'ai' | 'similar'
 
 /**
  * 解析输入是否以「找相似」快捷前缀开头（`sim ` / `similar ` / `相似 `）。

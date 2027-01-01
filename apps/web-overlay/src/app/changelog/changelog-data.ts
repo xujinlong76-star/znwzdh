@@ -32,6 +32,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-28',
     entries: [
+      { title: '首页单一搜索窗与重复功能合并（阶段 1+2）：顶栏唯一框、5 模式统一弹窗与历史/事件收口', status: '进行中', evidence: 'PR #1828 · feat/search-merge-1228 · main@4c5dff766 + 67c97e39a（对账 0d140d7e 删死代码 TaskIntelBar + R4 真实生产全栈 1920/390 双签 1 框 + CI 19 红 delta=0）· 未合并未部署（阶段 3 在 #1834 叠加）' },
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },
       { title: '站点图标补齐 5 站：字母兜底 151→146', status: '已上线', evidence: 'PR #1771 · f8b28ce2 · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd' },
       { title: '更新日记状态改实：A5 简报岛等条目按真实上线状态标注', status: '已上线', evidence: 'PR #1791 · 43e7d57e · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd' },

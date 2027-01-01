@@ -53,7 +53,7 @@ describe('命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可�
     expect(toolbar).toContain('placeholder="搜索站点、标签或拼音…"')
     const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('title="按 / 快速搜索"')
-    expect(palette).toContain('xl:inline-flex pointer-coarse:hidden')
+    expect(palette).toContain('min-[1536px]:flex min-[1536px]:pointer-coarse:hidden')
   })
 it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字链提供出口', () => {
   const src = read('src/app/hot/hot-view.tsx')
@@ -78,7 +78,7 @@ it('/hot 已移除全站搜索框（2026-11-21），改由 / 快捷键 + 文字�
     expect(ai).toContain("SEARCH_AI_PLACEHOLDER = '问 AI 找站，说一句话…'")
     expect(ai).not.toContain('按 /')
     const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
-    expect(palette).toContain('aiMode ? SEARCH_AI_PLACEHOLDER : placeholder')
+    expect(palette).toContain('aiMode ? SEARCH_AI_PLACEHOLDER :')
   })
 
   it('<kbd> 徽标不动：仍由 spotlightHotkeyHint 派生，且是可点击按钮（开超级搜索）', () => {

@@ -586,10 +586,10 @@ export function SiteDetailView({
 
   // 收录档案用的事实值：只在有真实时间戳时渲染，缺失就整行不出现，
   // 不用「未知 / --」占位（占位符会把缺失数据伪装成已核实）。
-  const createdDay = formatArchiveDay(site.createdAt)
+  const createdDay = formatArchiveDay(site.createdAt, serverNowMs)
   // 更新时间可见层：与 JSON-LD dateModified 同源同守卫（site-dates），未来/非法/早于收录整行不渲染
   const updatedDay = formatArchiveDay(visibleSiteUpdatedMs(site.updatedAt, site.createdAt, serverNowMs))
-  const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
+  const checkedDay = formatArchiveDay(site.health?.lastCheckedAt, serverNowMs)
   const archivedForDays = serverArchivedForDays
   // 条目来源白名单（未知自由值如 navsphere 整行隐藏，见 lib/site-facets）
   const sourceLabel = siteSourceLabel(site.source)

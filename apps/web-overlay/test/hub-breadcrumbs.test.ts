@@ -148,6 +148,20 @@ describe("枢纽面包屑与合集详情元数据", () => {
     expect(src).not.toContain("skipFirstSide");
   });
 
+  it("noindex 页 BreadcrumbList 同步关闭（brief 往期 / marketplace 分类空目录）", () => {
+    // 2026-12-24 fixall：Breadcrumbs 契约写明 noindex 页传 jsonLd={false}，
+    // tags/sites/scenes/cn-direct/category 均已按 indexable 同步，唯两处漏网：
+    // /brief/[date] 无条件 noindex 却默认发 BreadcrumbList；
+    // /marketplace/categories 条件 noindex（allEmpty）未同步关 JSON-LD。
+    const brief = overlayFile("src/app/brief/[date]/page.tsx");
+    expect(brief).toContain("robots: { index: false, follow: true }");
+    expect(brief).toContain("jsonLd={false}");
+    const cats = overlayFile("src/app/marketplace/categories/page.tsx");
+    expect(cats).toContain("jsonLd={!allEmpty}");
+    // 页面侧 allEmpty 与 generateMetadata 同公式，防两边口径漂移
+    expect(cats.match(/const allEmpty = totals !== null/g)?.length).toBe(2);
+  });
+
   it("/pub 与 /pub/compare 面包屑无重复 URL（中间级与末级同 canonical 已删）", () => {
     // 2026-12-18：两页中间级与末级同为 canonical，BreadcrumbList 与可见
     // DOM 同源重复，Google 可能整条丢弃；共享层 usableCrumbs/breadcrumbLd

@@ -67,7 +67,11 @@ export default async function BriefDetailPage({
   return (
     <Container as="main" id="main-content">
       <div className="space-y-6 py-4 sm:space-y-8 sm:py-8">
+        {/* 本页无条件 noindex（往期快照）：可见面包屑保留导航价值，
+            BreadcrumbList 不发（Breadcrumbs 契约：noindex 页 jsonLd={false}，
+            与 tags/sites/scenes 的 indexable 同步口径一致，#844）。 */}
         <Breadcrumbs
+          jsonLd={false}
           items={[
             { label: '首页', path: '/' },
             { label: '每日简报', path: '/brief' },

@@ -95,10 +95,12 @@ function normalizeHref(href: string): string {
   }
 }
 
-/** 与现有 loader 同口径：标题核心优先，空标题才回退 href/id。 */
+/** 有 href 时按规范化 href 去重；仅缺 href 时才用标题核心兜底。 */
 export function navigationEntryDedupeKey(entry: Pick<NavigationEntryContract, "id" | "title" | "href">): string {
+  const href = nonEmptyString(entry.href) ? normalizeHref(entry.href) : "";
+  if (href) return "h:" + href;
   const core = nonEmptyString(entry.title) ? titleCore(entry.title) : "";
-  return core ? "t:" + core : "h:" + (normalizeHref(entry.href) || entry.id);
+  return core ? "t:" + core : "h:" + entry.id;
 }
 
 function issue(code: NavigationContractIssueCode, path: string, message: string, key?: string): NavigationContractViolation {

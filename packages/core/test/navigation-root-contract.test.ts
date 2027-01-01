@@ -82,41 +82,34 @@ describe("G2a 根分类/入口契约", () => {
     expect(JSON.stringify(document)).toBe(before);
   });
 
-  it("只在同一父级列表内按 id 或标题核心去重，不误杀不同父级的同名入口", () => {
+  it("只按同一父级的规范化 href 去重，不误杀不同站点的同名入口", () => {
     const document = validDocument();
     const root = document.navigationItems[0];
     root.subCategories[0].items = [
       entry({ id: "nav-cline-1", title: "Cline", href: "https://github.com/cline/cline" }),
       entry({ id: "nav-cline-2", title: "Cline 官网", href: "https://cline.bot/" }),
+      entry({ id: "nav-cline-3", title: "Cline GitHub", href: "https://github.com/cline/cline/" }),
     ];
     root.subCategories.push({
       id: "reg-ai-coding-assistant",
       title: "编程助手",
       parentId: root.id,
-      items: [entry({ id: "nav-cline-3", title: "Cline", href: "https://cline.bot/" })],
+      items: [entry({ id: "nav-cline-4", title: "Cline 其他父级", href: "https://github.com/cline/cline" })],
     });
     const duplicateKeys = validateNavigationRootContract(document)
       .filter((issue) => issue.code === "duplicate-entry-key");
     expect(duplicateKeys).toHaveLength(1);
-    expect(duplicateKeys[0].path).toContain("subCategories[0].items[1]");
+    expect(duplicateKeys[0].path).toContain("subCategories[0].items[2]");
   });
 
-  it("暴露与现有前端去重口径一致的确定性入口键", () => {
-    expect(navigationEntryDedupeKey(entry({ title: "  Cline（官网）  " }))).toBe("t:cline");
-    expect(navigationEntryDedupeKey(entry({ title: "", href: "https://Example.com/" }))).toBe("h:https://example.com");
+  it("暴露同 href 优先、无 href 时标题兜底的确定性入口键", () => {
+    expect(navigationEntryDedupeKey(entry({ title: "  Cline（官网）  ", href: "https://Example.com/" }))).toBe("h:https://example.com");
+    expect(navigationEntryDedupeKey(entry({ title: "  Cline（官网）  ", href: "" }))).toBe("t:cline");
   });
 
   it("对现有导航快照给出可审计的真实违规清单", () => {
     const baseline = JSON.parse(readFileSync(baselinePath, "utf8")) as unknown;
     const issues = validateNavigationRootContract(baseline);
-    expect(issues.map((issue) => issue.code)).toEqual([
-      "missing-contract-version",
-      "duplicate-entry-key",
-      "duplicate-entry-key",
-    ]);
-    expect(issues.slice(1).map((issue) => issue.path)).toEqual([
-      "navigationItems[0].subCategories[3].items[23]",
-      "navigationItems[11].subCategories[0].items[14]",
-    ]);
+    expect(issues).toEqual([]);
   });
 });

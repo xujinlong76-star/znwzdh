@@ -16,6 +16,8 @@
 
 ### 修复
 
+- **W1484｜G2a 导航同名异站误报（2027-01-01，未合并、未部署）**：`navigation.json` 补齐 `contractVersion: 1`。同一父级内独立校验入口 ID，去重键优先使用规范化 href，避免把 Cline 仓库与官网、微信官网与网页版合并。原有 1,649 条入口全部保留。证据：`packages/core/test/navigation-root-contract.test.ts` 与 `category-registry.test.ts` 共 25/25 通过，真实快照违规 0 条。
+
 - **生成物漂移治理与方案 B2 规则对齐（PR 待合入，未部署）**：解决 `main@fb588b6e` 存量三件套漂移（`docs-index` `581→582`、`docs-metrics` `bffRoutes 71→73`、`FILE_INDEX` `12755→12811`）及本地 `pre-commit` 与 CI `check-generated-not-in-pr.mjs` 互斥死锁（堵死 PR `#1828`/`#1829` 等）。
   - **一致规则（方案 B2 主干后置生成）**：`docs/CODEBASE_FILE_INDEX.md`、`docs/docs-index.json`、`docs/metrics.json` 一律不进 PR，合并后由 `regen-generated-docs.yml` 统一重出回推 `main`。
   - **本地钩子与清单对齐**：`scripts/install-git-hooks.mjs` 移除旧 `gen-docs-index/metrics --check` 阻断，复用 `scripts/check-generated-not-in-pr.mjs` 拦暂存区三件套；`scripts/gates.json` 撤下 `docs-index-check`/`docs-metrics-check`，改登 `generated-not-in-staged`；三份生成器（`gen-docs-metrics.mjs` 另去 `node: process.version` 环境 churn、`gen-docs-index.mjs`、`gen-file-index.mjs`）提示语统一改为 B2 口径。

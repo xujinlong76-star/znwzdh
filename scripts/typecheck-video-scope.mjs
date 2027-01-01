@@ -24,11 +24,26 @@
  * 用法：
  *   node scripts/typecheck-video-scope.mjs
  *   node scripts/typecheck-video-scope.mjs --list   # 只打印清单
+ *
+ * 参数 fail-closed：只接受 --list（至多一次），未知/重复参数退出 2——拼错
+ * --lst 此前会落入全量跑。SCOPE_EXTRA 逐个验存在，改名/删除不再静默缩小
+ * 作用域；tsc 执行失败且输出无 error TS 行时退出 1，不报 OK。
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+const argv = process.argv.slice(2)
+const unknownArgs = argv.filter(arg => arg !== '--list')
+if (unknownArgs.length > 0) {
+  console.error(`[typecheck-video] 未知参数：${unknownArgs.join(' ')}（只接受 --list）`)
+  process.exit(2)
+}
+if (argv.length > 1) {
+  console.error(`[typecheck-video] 参数重复：${argv.join(' ')}`)
+  process.exit(2)
+}
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OVERLAY = join(ROOT, 'apps', 'web-overlay')
@@ -64,9 +79,17 @@ if (discovered.length === 0) {
   process.exit(1)
 }
 
+const missingExtra = SCOPE_EXTRA.filter(rel => !existsSync(join(OVERLAY, rel)))
+if (missingExtra.length > 0) {
+  console.error(
+    `[typecheck-video] SCOPE_EXTRA 文件不存在：${missingExtra.join(', ')}（改名/删除后请同步更新清单，拒绝静默缩小作用域）`,
+  )
+  process.exit(1)
+}
+
 const SCOPE = [...discovered, ...SCOPE_EXTRA]
 
-if (process.argv.includes('--list')) {
+if (argv.includes('--list')) {
   for (const rel of SCOPE) console.log(rel)
   process.exit(0)
 }
@@ -80,6 +103,7 @@ if (!existsSync(TSC)) {
 const ENV_NOISE = /Cannot find module 'next(\/[^']*)?'/
 
 let output = ''
+let tscStatus = 0
 try {
   // `--incremental false` 是必需的：overlay 的 tsconfig 开着 `incremental` 且会写出
   // `apps/web-overlay/tsconfig.tsbuildinfo`。实测过同一个改动在**陈旧缓存**下会被判成
@@ -95,11 +119,21 @@ try {
     },
   )
 } catch (err) {
-  // tsc 有错误时以非零退出，错误内容在 stdout/stderr 里
+  // tsc 有错误时以非零退出，错误内容在 stdout/stderr 里；status 一并留存，
+  // 区分「有类型错误」与「tsc 本身崩溃」（后者无 error TS 行时不得报 OK）
   output = `${err.stdout ?? ''}${err.stderr ?? ''}`
+  tscStatus = err.status ?? 1
 }
 
 const lines = output.split(/\r?\n/).filter(line => line.includes('error TS'))
+
+if (tscStatus !== 0 && lines.length === 0) {
+  console.error(
+    `[typecheck-video] tsc 执行失败（退出码 ${tscStatus}）且输出无 error TS 行，拒绝报 OK。`,
+  )
+  if (output.trim()) console.error(output.trim().slice(0, 2000))
+  process.exit(1)
+}
 
 const inScope = lines.filter(line => {
   if (ENV_NOISE.test(line)) return false

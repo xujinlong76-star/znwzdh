@@ -1467,7 +1467,7 @@ export default function FavoritesPage() {
             {/* 左：精炼标题 + 轻量状态徽标行 */}
             <div className="min-w-0">
               <h1 className="flex flex-wrap items-center gap-2 text-lg sm:text-2xl font-extrabold tracking-tight">
-                <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="p-1.5 rounded-lg bg-success/10 text-success-foreground border border-success/20">
                   <Shield className="w-4 h-4" aria-hidden />
                 </span>
                 <span>我的收藏与零知识金库</span>
@@ -1551,7 +1551,7 @@ export default function FavoritesPage() {
               ) : (
                 <Button
                   size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white h-8.5 rounded-xl text-xs gap-1.5 shadow-xs"
+                  className="bg-success hover:bg-success/90 text-white h-8.5 rounded-xl text-xs gap-1.5 shadow-xs"
                   onClick={() => {
                     setShowVaultExport(!showVaultExport)
                     setShowVaultImport(false)
@@ -1631,9 +1631,9 @@ export default function FavoritesPage() {
                       setShowUniversalImport(false)
                     }}
                   >
-                    <Shield className="w-3.5 h-3.5 mr-2 text-emerald-700 dark:text-emerald-400" aria-hidden />
+                    <Shield className="w-3.5 h-3.5 mr-2 text-success-foreground" aria-hidden />
                     <span className="flex-1">导出加密金库 (.navhub.vault)</span>
-                    <span className="ml-2 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                    <span className="ml-2 rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success-foreground">
                       推荐
                     </span>
                   </DropdownMenuItem>
@@ -1709,8 +1709,8 @@ export default function FavoritesPage() {
               syncBanner.tone === 'syncing'
                 ? 'bg-muted border-border text-muted-foreground'
                 : syncBanner.tone === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
-                  : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400'
+                  ? 'bg-success/10 border-success/30 text-success-foreground'
+                  : 'bg-pinned/10 border-pinned/30 text-pinned-foreground'
             }`}
           >
             {syncBanner.tone === 'syncing' ? (
@@ -1745,7 +1745,7 @@ export default function FavoritesPage() {
         {favorites.trashError && (
           <div
             role="alert"
-            className="mb-6 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-400 flex flex-wrap items-center gap-2"
+            className="mb-6 p-3 rounded-lg border border-pinned/30 bg-pinned/10 text-xs text-pinned-foreground flex flex-wrap items-center gap-2"
           >
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span className="flex-1 min-w-0">{favorites.trashError}</span>
@@ -1759,13 +1759,13 @@ export default function FavoritesPage() {
         {showAnonymousNote && (
           <div
             data-testid="anonymous-favorites-note"
-            className="mb-6 p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-400 flex flex-wrap items-center gap-2"
+            className="mb-6 p-3 rounded-lg border border-pinned/30 bg-pinned/10 text-xs text-pinned-foreground flex flex-wrap items-center gap-2"
           >
             <CloudOff className="w-4 h-4 flex-shrink-0" />
             <span className="flex-1 min-w-0">{describeAnonymousFavoritesNote()}</span>
             <Link
               href="/auth/signin?callbackUrl=/favorites"
-              className="inline-flex min-h-6 items-center gap-1 py-1 font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300"
+              className="inline-flex min-h-6 items-center gap-1 py-1 font-medium underline underline-offset-2 hover:text-pinned-foreground"
             >
               <LogIn className="w-3.5 h-3.5" />
               登录同步收藏
@@ -1774,7 +1774,7 @@ export default function FavoritesPage() {
               type="button"
               onClick={() => setAnonymousNoteDismissed(true)}
               aria-label="关闭本次会话的匿名提示"
-              className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-md text-amber-700/70 hover:bg-amber-500/15 hover:text-amber-800 dark:text-amber-400/70 dark:hover:text-amber-300"
+              className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-md text-pinned-foreground hover:bg-pinned/15 hover:text-pinned-foreground"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1785,7 +1785,7 @@ export default function FavoritesPage() {
         {favorites.storageBlocked && (
           <div
             role="alert"
-            className="mb-6 p-3 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2"
+            className="mb-6 p-3 rounded-lg border border-destructive/30 bg-destructive/15 text-xs text-destructive-text flex items-start gap-2"
           >
             <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
             <div className="space-y-2">
@@ -1823,9 +1823,9 @@ export default function FavoritesPage() {
           <div
             className={`mb-6 p-3 rounded-lg border text-xs flex items-center gap-2 ${
               syncStatus === 'success'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
+                ? 'bg-success/10 border-success/30 text-success-foreground'
                 : syncStatus === 'error'
-                ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400'
+                ? 'bg-destructive/15 border-destructive/30 text-destructive-text'
                 : 'bg-muted border-border text-muted-foreground'
             }`}
           >
@@ -1878,13 +1878,13 @@ export default function FavoritesPage() {
         {/* 好久没打开：超过 90 天没有记录到的打开的收藏，给一条回访入口，
             而不是让它们在列表里悄悄变旧（徽标在每张卡的日期旁）。 */}
         {staleById.size > 0 && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400 flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border border-pinned/30 bg-pinned/10 p-3 text-xs text-pinned-foreground flex flex-wrap items-center gap-2">
             <span className="flex-1 min-w-0">
               {isLoggedIn
                 ? `有 ${staleById.size} 个收藏超过 90 天没打开了（按你的账号记录算），今天翻一个？`
                 : `有 ${staleById.size} 个收藏超过 90 天没打开了（按本机记录算），今天翻一个？`}
             </span>
-            <Link href="/favorites/stale" className="font-medium underline underline-offset-2 hover:text-amber-800 dark:hover:text-amber-300">
+            <Link href="/favorites/stale" className="font-medium underline underline-offset-2 hover:text-pinned-foreground">
               去重温
             </Link>
           </div>
@@ -1892,7 +1892,7 @@ export default function FavoritesPage() {
 
         {/* 待读分流：结算写已移出区失败时，过期项还留在原处——原因必须说出来 */}
         {favorites.triageSettleError && (
-          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300">
+          <div className="rounded-lg border border-destructive/30 bg-destructive/15 p-3 text-xs text-destructive-text">
             {favorites.triageSettleError}
           </div>
         )}
@@ -2741,7 +2741,7 @@ export default function FavoritesPage() {
                           return (
                             <span
                               title={describeResurfaced(stale, isLoggedIn)}
-                              className="ml-2 inline-flex rounded-full bg-amber-500/10 px-2 py-0.5 font-sans text-[11px] font-medium text-amber-700 dark:text-amber-400"
+                              className="ml-2 inline-flex rounded-full bg-pinned/10 px-2 py-0.5 font-sans text-[11px] font-medium text-pinned-foreground"
                             >
                               {staleBadgeLabel(stale.daysSinceOpen)}
                             </span>
@@ -2938,7 +2938,7 @@ export default function FavoritesPage() {
                             : null
                           if (!conflict) return null
                           return (
-                            <span className="text-[11px] text-amber-700 dark:text-amber-400">
+                            <span className="text-[11px] text-pinned-foreground">
                               {conflict === 'builtin'
                                 ? '这个前缀与内置引擎相同，保存后你的快捷链接优先触发。'
                                 : '已有另一条收藏用这个前缀，保存后先匹配到的那条优先触发。'}

@@ -463,13 +463,13 @@ export function SitePeekDialog({
                 <DialogTitle className="text-lg sm:text-xl font-bold flex flex-wrap items-center gap-2 break-words">
                   <span>{item.title}</span>
                   {liveMetrics?.openSource && (
-                    <Badge variant="secondary" className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 font-medium">
+                    <Badge variant="secondary" className="text-xs bg-success/10 text-success-foreground border-success/20 font-medium">
                       开源
                     </Badge>
                   )}
                   {liveMetrics?.githubStars && (
-                    <Badge variant="outline" className="text-xs flex items-center gap-1 font-mono border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400">
-                      <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                    <Badge variant="outline" className="text-xs flex items-center gap-1 font-mono border-pinned/30 bg-pinned/5 text-pinned-foreground">
+                      <Star className="w-3 h-3 text-pinned-foreground fill-pinned" />
                       {(liveMetrics.githubStars / 1000).toFixed(1)}k
                     </Badge>
                   )}
@@ -494,7 +494,7 @@ export function SitePeekDialog({
                   title={isPinnedInCategory ? '取消当前分类置顶' : '置顶到当前分类首位'}
                   onClick={() => onTogglePinInCategory(item.id)}
                 >
-                  <Pin className={isPinnedInCategory ? 'w-3.5 h-3.5 fill-amber-500 text-amber-500' : 'w-3.5 h-3.5'} />
+                  <Pin className={isPinnedInCategory ? 'w-3.5 h-3.5 fill-pinned text-pinned-foreground' : 'w-3.5 h-3.5'} />
                   <span className="hidden sm:inline">{isPinnedInCategory ? '取消置顶' : '置顶'}</span>
                 </Button>
               ) : null}
@@ -508,7 +508,7 @@ export function SitePeekDialog({
                   aria-label={isSpeedDialPinned ? `从速览坞取消固定：${item.title}` : `钉入速览坞：${item.title}`}
                   onClick={handleToggleSpeedDialPin}
                 >
-                  <Zap className={isSpeedDialPinned ? 'w-3.5 h-3.5 fill-amber-500 text-amber-500' : 'w-3.5 h-3.5'} />
+                  <Zap className={isSpeedDialPinned ? 'w-3.5 h-3.5 fill-pinned text-pinned-foreground' : 'w-3.5 h-3.5'} />
                   <span className="hidden sm:inline">{isSpeedDialPinned ? '取消钉入' : '钉入速览坞'}</span>
                 </Button>
               ) : null}
@@ -539,7 +539,7 @@ export function SitePeekDialog({
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-1.5 min-h-11 px-3 shadow-2xs font-medium text-xs text-muted-foreground hover:text-emerald-500 border-border/70"
+                className="gap-1.5 min-h-11 px-3 shadow-2xs font-medium text-xs text-muted-foreground hover:text-success-foreground border-border/70"
                 title="📌 固定到工作台"
                 aria-label={`固定到工作台：${item.title}`}
                 onClick={handleWorkbenchPin}
@@ -579,13 +579,13 @@ export function SitePeekDialog({
         {/* 站点连通性与健康异常提示（03 §3：文案取 siteHealthState() 的分级，
             不再直接读 ok/error 猜原因） */}
         {healthState && healthState.state !== 'accessible' && (
-          <div className="mt-3 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+          <div className="mt-3 p-3 rounded-xl border border-pinned/30 bg-pinned/10 text-xs flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-pinned-foreground shrink-0 mt-0.5" />
             <div className="flex-1 space-y-1">
-              <div className="font-semibold text-amber-900 dark:text-amber-200">
+              <div className="font-semibold text-pinned-foreground">
                 站点连通性提示：{healthState.label}
               </div>
-              <div className="text-amber-900 dark:text-amber-200 leading-relaxed">
+              <div className="text-pinned-foreground leading-relaxed">
                 建议优先使用下方「平替雷达」中的可用替代产品，或点击右上角「历史快照」调取网页归档。
               </div>
             </div>
@@ -594,13 +594,13 @@ export function SitePeekDialog({
 
         {/* 用户反馈或本地探测异常提示 */}
         {!isCheckedHealthFailure(item.health) && (hasReportedBroken || (livePing && !livePing.reachable)) && (
-          <div className="mt-3 p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+          <div className="mt-3 p-3 rounded-xl border border-destructive/30 bg-destructive/15 text-xs flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-destructive-text shrink-0 mt-0.5" />
             <div className="flex-1 space-y-1">
-              <div className="font-semibold text-rose-900 dark:text-rose-200">
+              <div className="font-semibold text-destructive-text">
                 {hasReportedBroken ? '你已在本机标记该站点异常：它可能已下线或受网络策略阻隔' : `本地探测异常：${livePing?.label || '连接超时'}`}
               </div>
-              <div className="text-rose-900 dark:text-rose-200 leading-relaxed">
+              <div className="text-destructive-text leading-relaxed">
                 建议优先使用下方为您推导的「平替雷达」替代方案，或调取右上角「历史快照」访问网页镜像。
               </div>
             </div>
@@ -611,7 +611,7 @@ export function SitePeekDialog({
         {actions && actions.length > 0 && (
           <div className="mt-4 p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-3 shadow-2xs">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-              <Zap className="w-4 h-4 text-amber-500" />
+              <Zap className="w-4 h-4 text-pinned-foreground" />
               <span>直达微动作 (Deep-Launch)</span>
             </div>
             <div className="space-y-2.5">
@@ -661,7 +661,7 @@ export function SitePeekDialog({
           <div className="mt-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-indigo-500" />
+                <Sparkles className="w-4 h-4 text-category-foreground" />
                 <span>平替雷达与生态推荐 (AlternativeTo)</span>
               </span>
               <span className="text-xs font-mono text-muted-foreground">{relations.length} 个候选</span>
@@ -676,7 +676,7 @@ export function SitePeekDialog({
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs font-semibold group-hover:text-primary transition-colors">{rel.targetTitle}</span>
                       {rel.isFreeOrOpenSource && (
-                        <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium">
+                        <span className="text-xs px-2 py-0.5 rounded bg-success/10 text-success-foreground font-medium">
                           开源/免费
                         </span>
                       )}
@@ -707,7 +707,7 @@ export function SitePeekDialog({
 
         {/* 巡检哨兵防劫持与死链安全告警横幅 */}
         {isCheckedHealthFailure(item.health) && (
-          <div className="mt-3 p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 space-y-2.5 text-xs text-rose-700 dark:text-rose-400">
+          <div className="mt-3 p-3.5 rounded-xl border border-destructive/30 bg-destructive/15 space-y-2.5 text-xs text-destructive-text">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-1">
@@ -721,7 +721,7 @@ export function SitePeekDialog({
               <Button
                 size="sm"
                 variant="outline"
-                className="min-h-11 px-2.5 text-xs gap-1.5 border-rose-500/40 bg-background/80 hover:bg-rose-500/15 text-rose-700 dark:text-rose-300 font-medium"
+                className="min-h-11 px-2.5 text-xs gap-1.5 border-destructive/40 bg-background/80 hover:bg-destructive/15 text-destructive-text font-medium"
                 onClick={() => {
                   const snap = buildWaybackSnapshotUrl(item.href)
                   if (snap) safeWindowOpen(snap)
@@ -787,10 +787,10 @@ export function SitePeekDialog({
                   variant="outline"
                   className={
                     radar.pricingType.includes('免费') || radar.pricingType.includes('开源')
-                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+                      ? 'border-success/30 bg-success/10 text-success-foreground font-semibold'
                       : radar.pricingType.includes('订阅')
-                      ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-semibold'
-                      : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 font-semibold'
+                      ? 'border-pinned/30 bg-pinned/10 text-pinned-foreground font-semibold'
+                      : 'border-destructive/30 bg-destructive/15 text-destructive-text font-semibold'
                   }
                 >
                   {radar.pricingType}
@@ -819,8 +819,8 @@ export function SitePeekDialog({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {radar.pros && radar.pros.length > 0 && (
-                  <div className="space-y-1 p-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20">
-                    <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                  <div className="space-y-1 p-2 rounded-lg bg-success/5 border border-success/20">
+                    <span className="text-[11px] font-semibold text-success-foreground flex items-center gap-1">
                       <Check className="w-3 h-3" />
                       核心亮点
                     </span>
@@ -832,8 +832,8 @@ export function SitePeekDialog({
                   </div>
                 )}
                 {radar.cons && radar.cons.length > 0 && (
-                  <div className="space-y-1 p-2 rounded-lg bg-amber-500/5 border border-amber-500/20">
-                    <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                  <div className="space-y-1 p-2 rounded-lg bg-pinned/5 border border-pinned/20">
+                    <span className="text-[11px] font-semibold text-pinned-foreground flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" />
                       使用门槛 / 局限
                     </span>
@@ -922,23 +922,23 @@ export function SitePeekDialog({
           <div className="mt-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <Orbit className="w-4 h-4 text-cyan-500" />
+                <Orbit className="w-4 h-4 text-info-foreground" />
                 <span>洛伦兹双曲流形实时平替推导 (Lorentz Hyperboloid)</span>
               </span>
-              <span className="text-[11px] font-mono text-cyan-600 dark:text-cyan-400">测地线度量</span>
+              <span className="text-[11px] font-mono text-info-foreground">测地线度量</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {hyperbolicAlts.map((alt) => (
                 <div
                   key={alt.site.id}
-                  className="flex items-start justify-between p-3 rounded-xl border border-border/60 bg-card hover:border-cyan-500/40 transition-all shadow-2xs group"
+                  className="flex items-start justify-between p-3 rounded-xl border border-border/60 bg-card hover:border-info/40 transition-all shadow-2xs group"
                 >
                   <div className="space-y-1 min-w-0 pr-2">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold truncate group-hover:text-cyan-500 transition-colors">
+                      <span className="text-xs font-semibold truncate group-hover:text-info-foreground transition-colors">
                         {alt.site.title}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-mono shrink-0">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-info/10 text-info-foreground font-mono shrink-0">
                         d_L={alt.geodesicDistance}
                       </span>
                     </div>
@@ -1005,7 +1005,7 @@ export function SitePeekDialog({
               )}
               {previewState === 'blocked' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card p-6 text-center">
-                  <AlertTriangle className="w-6 h-6 text-amber-500" />
+                  <AlertTriangle className="w-6 h-6 text-pinned-foreground" />
                   <p className="text-sm font-medium">这个站点没能在预览窗里打开</p>
                   <p className="text-xs text-muted-foreground leading-relaxed max-w-sm">
                     不少站点（如 GitHub、知乎）出于安全策略禁止被嵌入到其他网页中，这不是本站故障。你可以直接去原站查看：
@@ -1018,7 +1018,7 @@ export function SitePeekDialog({
               )}
             </div>
             ) : (
-              <div className="p-4 rounded-xl border border-dashed border-rose-500/40 text-center text-xs text-muted-foreground bg-muted/10">
+              <div className="p-4 rounded-xl border border-dashed border-destructive/40 text-center text-xs text-muted-foreground bg-muted/10">
                 该站点地址不安全，已拦截预览（仅允许 http/https）。
               </div>
             )
@@ -1116,7 +1116,7 @@ export function SitePeekDialog({
                 className="text-[11px] text-muted-foreground flex items-center gap-1 px-1"
                 title="本机标记：只在这台设备上记过该站异常，不代表平台已收到反馈"
               >
-                <Check className="w-3 h-3 text-emerald-500" />
+                <Check className="w-3 h-3 text-success-foreground" />
                 <span>本机已标记</span>
               </span>
             )}

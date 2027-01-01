@@ -199,19 +199,22 @@ describe('无障碍 #11/#14 对比度打包修复', () => {
     expect(ux9Contrast('#34d399', '#09090b')).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('合集详情：已复制/全部收藏/已逛/阶段徽章/已掌握，浅色 -700 配 dark:-400', () => {
+  it('合集详情：已复制/全部收藏/已逛/阶段徽章/已掌握统一 L2 语义色，保持 AA', () => {
     const copied = collection.split('\n').find((l) => l.includes('>已复制<'))
-    expect(copied).toContain('text-emerald-700 dark:text-emerald-400')
+    expect(copied).toContain('text-success-foreground')
     const batch = collection.split('\n').find((l) => l.includes('border-amber-500/30'))
-    expect(batch).toContain('text-amber-700 dark:text-amber-400')
+    expect(batch).toBeUndefined()
+    const pinnedBatch = collection.split('\n').find((l) => l.includes('border-pinned/30'))
+    expect(pinnedBatch).toContain('text-pinned-foreground')
     const visited = collection.split('\n').find((l) => l.includes('✓ 已逛'))
-    expect(visited).toContain('text-emerald-700 dark:text-emerald-400')
-    const badges = collection.split('\n').filter((l) => l.includes('bg-emerald-500/10'))
+    expect(visited).toContain('text-success-foreground')
+    const badges = collection.split('\n').filter((l) => l.includes('bg-success/10'))
     expect(badges.length).toBeGreaterThanOrEqual(2)
     for (const line of badges) {
-      expect(line).toContain('text-emerald-700 dark:text-emerald-400')
-      expect(line).not.toContain('text-emerald-600')
+      expect(line).toContain('text-success-foreground')
+      expect(line).not.toMatch(/text-emerald-(?:600|700)|dark:text-emerald-/)
     }
+    expect(collection).not.toMatch(/(?:text|bg|border)-(?:emerald|amber|indigo|violet|blue)-\d/)
   })
 
   it('视频横幅：blue-600→blue-700 配 dark:blue-400，不再命中徽章门禁 §7', () => {
@@ -220,10 +223,10 @@ describe('无障碍 #11/#14 对比度打包修复', () => {
     expect(hotIcon).not.toContain('text-blue-600')
     const hotBtn = hot.split('\n').find((l) => l.includes('border-blue-500/30'))
     expect(hotBtn).toContain('text-blue-700 dark:text-blue-400')
-    const collIcon = collection.split('\n').find((l) => l.includes('bg-blue-500/10 text-blue-'))
-    expect(collIcon).toContain('text-blue-700 dark:text-blue-400')
-    const collBtn = collection.split('\n').find((l) => l.includes('border-blue-500/30'))
-    expect(collBtn).toContain('text-blue-700 dark:text-blue-400')
+    const collIcon = collection.split('\n').find((l) => l.includes('bg-info/10 text-info-foreground'))
+    expect(collIcon).toContain('text-info-foreground')
+    const collBtn = collection.split('\n').find((l) => l.includes('border-info/30'))
+    expect(collBtn).toContain('text-info-foreground')
     expect(ux9Contrast('#1d4ed8', '#ffffff')).toBeGreaterThanOrEqual(4.5)
     expect(ux9Contrast('#60a5fa', '#09090b')).toBeGreaterThanOrEqual(4.5)
   })
@@ -287,15 +290,16 @@ describe('无障碍 #11/#14 对比度打包修复', () => {
     expect(ux9Contrast('#38bdf8', '#09090b')).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('重置密码缺 token 提示条：浅色 amber-700 / 深色 amber-400，≥4.5:1', () => {
+  it('重置密码缺 token 提示条：L2 pinned 语义前景与底色，≥4.5:1', () => {
     const lines = resetPassword.split('\n')
     const idx = lines.findIndex((l) => l.includes('缺少重置令牌'))
     expect(idx).toBeGreaterThan(0)
-    // 文案在内层 div，类名在往上找的 bg-amber-500/10 外层提示条上
-    const classLine = [...lines.slice(0, idx)].reverse().find((l) => l.includes('bg-amber-500/10'))
+    // 文案在内层 div，类名在往上找的 bg-pinned/10 外层提示条上
+    const classLine = [...lines.slice(0, idx)].reverse().find((l) => l.includes('bg-pinned/10'))
     expect(classLine).toBeTruthy()
-    expect(classLine).toContain('text-amber-700 dark:text-amber-400')
-    expect(classLine).not.toContain('text-amber-600')
+    expect(classLine).toContain('text-pinned-foreground')
+    expect(classLine).not.toMatch(/text-amber-(?:600|700)|dark:text-amber-/)
+    expect(classLine).not.toContain('bg-amber-500/10')
     expect(ux9Contrast('#b45309', '#ffffff')).toBeGreaterThanOrEqual(4.5)
   })
 })

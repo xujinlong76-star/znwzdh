@@ -356,7 +356,7 @@ ${items}
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    <Milestone className="w-3 h-3 text-indigo-500" />
+                    <Milestone className="w-3 h-3 text-category-foreground" />
                     <span>路线图</span>
                   </button>
                 </div>
@@ -370,12 +370,12 @@ ${items}
               >
                 {copiedLinks ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="hidden sm:inline text-emerald-700 dark:text-emerald-400">已复制</span>
+                    <Check className="w-3.5 h-3.5 text-success-foreground" />
+                    <span className="hidden sm:inline text-success-foreground">已复制</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-indigo-500" />
+                    <Copy className="w-3.5 h-3.5 text-category-foreground" />
                     <span className="hidden sm:inline">复制链接</span>
                   </>
                 )}
@@ -387,7 +387,7 @@ ${items}
                 className="h-7 px-2.5 text-xs inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground border-border/70"
                 title="导出本专题所有站点为浏览器书签 HTML"
               >
-                <Download className="w-3.5 h-3.5 text-violet-500" />
+                <Download className="w-3.5 h-3.5 text-category-foreground" />
                 <span className="hidden sm:inline">导出书签</span>
               </Button>
               {unfavoritedSites.length > 0 && (
@@ -396,10 +396,10 @@ ${items}
                   size="sm"
                   disabled={batchFavoriting}
                   onClick={handleBatchFavorite}
-                  className="h-7 px-2.5 text-xs inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10"
+                  className="h-7 px-2.5 text-xs inline-flex items-center gap-1.5 text-pinned-foreground border-pinned/30 hover:bg-pinned/10"
                   title="一键将该合集所有站点加入我的收藏"
                 >
-                  <Star className="w-3.5 h-3.5 fill-amber-500/20 text-amber-500" />
+                  <Star className="w-3.5 h-3.5 fill-pinned/20 text-pinned-foreground" />
                   <span className="hidden sm:inline">全部收藏 ({unfavoritedSites.length})</span>
                 </Button>
               )}
@@ -456,8 +456,8 @@ ${items}
         ) : (
           <>
             <div className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-4 sm:p-8 shadow-xs">
-              <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl" />
-              <div aria-hidden className="pointer-events-none absolute -left-20 bottom-0 w-48 h-48 bg-sky-400/10 rounded-full blur-3xl" />
+              <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 bg-category/10 rounded-full blur-3xl" />
+              <div aria-hidden className="pointer-events-none absolute -left-20 bottom-0 w-48 h-48 bg-sky-info/10 rounded-full blur-3xl" />
               <Layers
                 aria-hidden
                 strokeWidth={1}
@@ -465,11 +465,11 @@ ${items}
               />
               <div className="relative z-10 space-y-2">
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-violet-500 border-violet-500/30 bg-violet-500/5 text-xs">
+                  <Badge variant="outline" className="text-category-foreground border-category/30 bg-category/5 text-xs">
                     {collection.kind === 'roadmap' ? (
-                      <Milestone className="w-3 h-3 mr-1 text-indigo-500" />
+                      <Milestone className="w-3 h-3 mr-1 text-category-foreground" />
                     ) : collection.kind === 'geo' ? (
-                      <MapPin className="w-3 h-3 mr-1 text-emerald-500" />
+                      <MapPin className="w-3 h-3 mr-1 text-success-foreground" />
                     ) : (
                       <Layers className="w-3 h-3 mr-1" />
                     )}
@@ -487,7 +487,7 @@ ${items}
                   </p>
                 )}
                 <div className="mt-4 pt-3.5 border-t border-border/50 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-500/25 bg-violet-500/5 text-xs text-violet-600 dark:text-violet-400">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-category/25 bg-category/5 text-xs text-category-foreground">
                     <Layers className="w-3 h-3" />
                     共收录 {sites.length} 个站点
                   </span>
@@ -501,7 +501,7 @@ ${items}
             {/* 站内搜索：专题只覆盖其中一部分站点，给出「直接搜全部」的出口 */}
 
       {editorial ? (
-        <section aria-label="精选专题头图" className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-violet-500/10 via-transparent to-sky-500/10 p-4 sm:p-6">
+        <section aria-label="精选专题头图" className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-category/10 via-transparent to-sky-info/10 p-4 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <div className="flex shrink-0 -space-x-2" aria-label="合集封面：收录站点图标拼贴">
               {coverSiteUrls(editorial).slice(0, 6).map((url) => (
@@ -509,7 +509,7 @@ ${items}
               ))}
             </div>
             <div className="min-w-0 w-full sm:w-auto sm:flex-1">
-              <p className="text-xs font-semibold tracking-widest text-violet-600 dark:text-violet-300">精选专题 · {issueLabel(editorial)}</p>
+              <p className="text-xs font-semibold tracking-widest text-category-foreground">精选专题 · {issueLabel(editorial)}</p>
               <p className="mt-1 break-words text-lg font-bold">{editorial.valueProposition}</p>
               <p className="mt-1 break-words text-sm text-muted-foreground">{editorial.intro}</p>
               <p className="mt-2 text-xs text-muted-foreground">策展：{editorial.curator}</p>
@@ -537,7 +537,7 @@ ${items}
           <div className="flex min-w-40 flex-1 items-center gap-2">
             <span className="shrink-0 text-xs text-muted-foreground">{visitProgressLabel(visitProgress)}</span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={visitProgress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="逛站进度">
-              <div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: `${visitProgress.percent}%` }} />
+              <div className="h-full rounded-full bg-category transition-all" style={{ width: `${visitProgress.percent}%` }} />
             </div>
             <span className="shrink-0 text-xs text-muted-foreground">{visitProgress.percent}%</span>
           </div>
@@ -574,7 +574,7 @@ ${items}
                     <li key={site.id} className="flex items-start gap-2 text-sm">
                       <SiteFavicon title={site.title} url={site.url} icon={site.iconKey} className="size-5 shrink-0 rounded" />
                       <span className="min-w-0">
-                        <Link href={"/site/" + encodeURIComponent(site.id)} onClick={() => markSiteVisited(site.id)} className="font-medium text-primary hover:underline">{site.title}</Link>{visitedSiteIds.includes(site.id) ? <span className="ml-1 text-xs text-emerald-700 dark:text-emerald-400">✓ 已逛</span> : null}
+                        <Link href={"/site/" + encodeURIComponent(site.id)} onClick={() => markSiteVisited(site.id)} className="font-medium text-primary hover:underline">{site.title}</Link>{visitedSiteIds.includes(site.id) ? <span className="ml-1 text-xs text-success-foreground">✓ 已逛</span> : null}
                         {site.collectionNote ? <span className="text-muted-foreground">：{site.collectionNote}</span> : null}
                       </span>
                     </li>
@@ -588,9 +588,9 @@ ${items}
             <SearchPalette placeholder="搜索全部站点（按 / 快速搜索）" />
 
             {/* 跨生态技术视频联动横幅 */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-info/25 bg-info/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-info/10 text-info-foreground flex items-center justify-center shrink-0">
                   <Video className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -602,7 +602,7 @@ ${items}
                   </div>
                 </div>
               </div>
-              <Button asChild size="sm" variant="outline" className="text-xs shrink-0 self-start sm:self-auto border-blue-500/30 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10">
+              <Button asChild size="sm" variant="outline" className="text-xs shrink-0 self-start sm:self-auto border-info/30 text-info-foreground hover:bg-info/10">
                 <Link href={`/videos?q=${encodeURIComponent(collection.title)}`}>
                   <span>查看相关视频</span>
                   <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -674,25 +674,25 @@ ${items}
               /* 路线图时间轴视图 */
               <div className="space-y-4">
                 {/* 学习进度条 */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-indigo-500/25 bg-indigo-500/5 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-category/25 bg-category/5 text-xs">
                   <div className="flex items-center gap-2">
-                    <Milestone className="w-4 h-4 text-indigo-500 shrink-0" />
+                    <Milestone className="w-4 h-4 text-category-foreground shrink-0" />
                     <span className="font-semibold text-foreground">路线图阶段学习打卡</span>
                     <span className="text-muted-foreground">
-                      已掌握 <span className="font-semibold text-indigo-600 dark:text-indigo-400 font-mono">{completedCount}</span> / {sites.length} 阶段 ({progressPercent}%)
+                      已掌握 <span className="font-semibold text-category-foreground font-mono">{completedCount}</span> / {sites.length} 阶段 ({progressPercent}%)
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="w-32 sm:w-48 h-2 rounded-full bg-muted overflow-hidden">
                       <div
-                        className="h-full bg-indigo-500 transition-all duration-300 rounded-full"
+                        className="h-full bg-category transition-all duration-300 rounded-full"
                         style={{ width: `${progressPercent}%` }}
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-3 before:top-3 before:bottom-3 before:w-0.5 before:bg-indigo-500/30">
+                <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-3 before:top-3 before:bottom-3 before:w-0.5 before:bg-category/30">
                   {orderedSites.map((site, index) => {
                     const isCompleted = completedSiteIds.has(site.id)
                     return (
@@ -704,8 +704,8 @@ ${items}
                           className={cn(
                             "absolute -left-6 sm:-left-8 top-3 w-6 h-6 rounded-full border-2 flex items-center justify-center text-[10px] font-bold shadow-xs transition-colors cursor-pointer",
                             isCompleted
-                              ? "bg-emerald-500 border-emerald-500 text-white"
-                              : "bg-background border-indigo-500 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50"
+                              ? "bg-success border-success text-white"
+                              : "bg-background border-category text-category-foreground hover:bg-category/10"
                           )}
                           title={isCompleted ? "点击取消掌握标记" : "点击标记为已掌握"}
                         >
@@ -715,8 +715,8 @@ ${items}
                         <div className={cn(
                           "rounded-xl border transition-all shadow-xs p-4",
                           isCompleted
-                            ? "border-emerald-500/40 bg-emerald-500/[0.02]"
-                            : "border-border/70 hover:border-indigo-500/40 bg-card/90"
+                            ? "border-success/40 bg-success/[0.02]"
+                            : "border-border/70 hover:border-category/40 bg-card/90"
                         )}>
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -733,8 +733,8 @@ ${items}
                                   <span className={cn(
                                     "text-xs font-mono font-semibold px-1.5 py-0.5 rounded",
                                     isCompleted
-                                      ? "text-emerald-700 dark:text-emerald-400 bg-emerald-500/10"
-                                      : "text-indigo-500 bg-indigo-500/10"
+                                       ? "text-success-foreground bg-success/10"
+                                       : "text-category-foreground bg-category/10"
                                   )}>
                                     阶段 {index + 1}
                                   </span>
@@ -749,7 +749,7 @@ ${items}
                                     {site.title}
                                   </SiteOutboundLink>
                                   {isCompleted && (
-                                    <span className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded font-medium">
+                                    <span className="text-[10px] text-success-foreground bg-success/10 px-1.5 py-0.2 rounded font-medium">
                                       已掌握
                                     </span>
                                   )}
@@ -760,8 +760,8 @@ ${items}
                                   </p>
                                 )}
                                 {site.collectionNote && (
-                                  <div className="mt-2 text-xs bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 rounded-md p-2 flex items-start gap-1.5">
-                                    <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                                  <div className="mt-2 text-xs bg-pinned/10 text-pinned-foreground border border-pinned/20 rounded-md p-2 flex items-start gap-1.5">
+                                    <Sparkles className="w-3.5 h-3.5 text-pinned-foreground shrink-0 mt-0.5" />
                                     <div>
                                       <span className="font-semibold">学习与实践要点：</span>
                                       <span>{site.collectionNote}</span>
@@ -779,7 +779,7 @@ ${items}
                                 onClick={() => toggleSiteProgress(site.id)}
                                 className={cn(
                                   "h-7 px-2 text-xs",
-                                  isCompleted ? "text-emerald-700 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-400" : "text-muted-foreground hover:text-foreground"
+                                  isCompleted ? "text-success-foreground hover:text-success-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                               >
                                 {isCompleted ? '已掌握' : '标记已学'}
@@ -860,7 +860,7 @@ ${items}
 
                     {/* 策展点评推荐语 */}
                     {site.collectionNote && (
-                      <div className="mt-2 text-xs bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 rounded-md px-2 py-1 flex items-start gap-1">
+                      <div className="mt-2 text-xs bg-pinned/10 text-pinned-foreground border border-pinned/20 rounded-md px-2 py-1 flex items-start gap-1">
                         <span className="font-semibold shrink-0">💡 推荐语：</span>
                         <span className="line-clamp-2 min-w-0 flex-1 break-words leading-relaxed">{site.collectionNote}</span>
                       </div>

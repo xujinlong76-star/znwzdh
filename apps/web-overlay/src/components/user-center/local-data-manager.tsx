@@ -528,7 +528,7 @@ export function LocalDataManager() {
             id="local-data-manager-heading"
             className="text-base sm:text-lg font-bold flex items-center gap-2 text-foreground"
           >
-            <Database className="w-5 h-5 text-emerald-500" />
+            <Database className="w-5 h-5 text-success-foreground" />
             <span>本机离线数据资产管理</span>
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -565,7 +565,7 @@ export function LocalDataManager() {
             type="button"
             size="sm"
             onClick={handleExportBackup}
-            className="h-8 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs font-medium cursor-pointer"
+            className="h-8 text-xs gap-1.5 bg-success hover:bg-success/90 text-white shadow-2xs font-medium cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>导出全量快照</span>
@@ -578,7 +578,7 @@ export function LocalDataManager() {
         <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-1.5 shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">专属分类与私有网址</span>
-            <Layers className="w-4 h-4 text-violet-500" />
+            <Layers className="w-4 h-4 text-category-foreground" />
           </div>
           <div className="text-xl font-extrabold text-foreground font-mono">
             {customSitesCount}
@@ -592,7 +592,7 @@ export function LocalDataManager() {
         <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-1.5 shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">本机收藏书签</span>
-            <Bookmark className="w-4 h-4 text-amber-500" />
+            <Bookmark className="w-4 h-4 text-pinned-foreground" />
           </div>
           <div className="text-xl font-extrabold text-foreground font-mono">
             {favorites.length}
@@ -606,7 +606,7 @@ export function LocalDataManager() {
         <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-1.5 shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">离线历史足迹</span>
-            <History className="w-4 h-4 text-sky-500" />
+            <History className="w-4 h-4 text-sky-info-foreground" />
           </div>
           <div className="text-xl font-extrabold text-foreground font-mono">
             {recentVisits.length}
@@ -633,7 +633,7 @@ export function LocalDataManager() {
         <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-1.5 shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">个性化排版方案</span>
-            <Palette className="w-4 h-4 text-rose-500" />
+            <Palette className="w-4 h-4 text-destructive-text" />
           </div>
           <div className="text-sm font-bold text-foreground truncate pt-0.5">
             {diyConfig.viewMode === 'hybrid'
@@ -650,7 +650,7 @@ export function LocalDataManager() {
         <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-1.5 shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">离线视频缓存</span>
-            <HardDriveDownload className="w-4 h-4 text-emerald-500" />
+            <HardDriveDownload className="w-4 h-4 text-success-foreground" />
           </div>
           <div className="text-xl font-extrabold text-foreground font-mono">
             {loadingVideoStats ? '—' : (videoStats?.count ?? 0)}
@@ -681,7 +681,7 @@ export function LocalDataManager() {
         <div className="rounded-xl border border-border/70 bg-card p-3.5 space-y-1.5 shadow-2xs">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">离线壳</span>
-            <CloudOff className="w-4 h-4 text-sky-500" />
+            <CloudOff className="w-4 h-4 text-sky-info-foreground" />
           </div>
           <div className="text-xl font-extrabold text-foreground font-mono">
             {loadingShellEntries ? '—' : (shellEntries ?? '—')}
@@ -712,7 +712,7 @@ export function LocalDataManager() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2 text-foreground">
-              <History className="w-4 h-4 text-violet-500" />
+              <History className="w-4 h-4 text-category-foreground" />
               <span>排版版本快照</span>
             </h3>
             <p className="text-[11px] text-muted-foreground mt-0.5">

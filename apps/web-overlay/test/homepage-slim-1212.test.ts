@@ -85,17 +85,17 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
     expect(strip).toContain('关闭今日简报')
   })
 
-  it('页脚精简为 3 列核心入口（19 链：sitemap 静态页 17 + /cn-direct + /en）', () => {
+  it('页脚精简为 3 列核心入口（20 链：sitemap 静态页 17 + /cn-direct + /en + /topics）', () => {
     const footer = src('components/footer.tsx')
     expect(footer).toContain('grid-cols-3')
     // main #621 新增关于/隐私/条款三页且要求页脚可达；/similar、/changelog
     // 入 sitemap 后 STATIC_PATHS 18 条（除 /marketplace/categories）17 条
-    // 必须全进页脚（seo-internal-links 守卫），加条件收录页 /cn-direct
-    // 与英文入口 /en 共 19 链下限，旧上限数学上已不可能；上限锁 19，
-    // 防再叠加重复链（2026-12-24 与 mobile-touch-targets 19 链对账同步）。
-    for (const href of ['/about', '/privacy', '/terms', '/similar', '/changelog']) expect(footer).toContain(`href="${href}"`)
+    // 必须全进页脚（seo-internal-links 守卫），加条件收录页 /cn-direct、
+    // 英文入口 /en 与长尾专题 /topics（2026-12-26 int11）共 20 链，
+    // 上限锁 20，防再叠加重复链（与 mobile-touch-targets 20 链对账同步）。
+    for (const href of ['/about', '/privacy', '/terms', '/similar', '/changelog', '/topics']) expect(footer).toContain(`href="${href}"`)
     const links = footer.match(/<Link href="([^"]+)"/g) ?? []
-    expect(links.length).toBeLessThanOrEqual(19)
+    expect(links.length).toBeLessThanOrEqual(20)
     expect(new Set(links).size).toBe(links.length)
   })
 

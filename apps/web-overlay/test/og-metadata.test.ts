@@ -103,6 +103,9 @@ const MIGRATED = [
   "search/page.tsx",
   // 2026-12-23 fixall：/changelog 新页已接入 pageShareMetadata，登记防漂移。
   "changelog/page.tsx",
+  // 2026-12-26 int11：长尾任务专题两页已接入 pageShareMetadata，登记防漂移。
+  "topics/page.tsx",
+  "topics/[slug]/page.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

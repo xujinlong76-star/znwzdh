@@ -201,15 +201,30 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
   });
 
   it("POST /api/sites/:id/archive 24h 内复用真实快照（reused=true，不再出站）", async () => {
-    const first = await app.inject({ method: "POST", url: `/api/sites/${createdSiteId}/archive` });
-    // 上一条用例刚捕获过 → 这里应当直接复用
+    // 预置一条 24h 内的真实快照（无 SYNTHETIC_ARCHIVE_MARKER）；此前用例依赖
+    // 离线失败壳未被标记而被误复用，int11 修复失败壳打标后必须用真实快照验复用。
+    const prev = await ctx.repo.getLatestSiteArchive(createdSiteId);
+    const realCapturedAt = Math.max(Date.now(), (prev?.capturedAt ?? 0) + 1);
+    const realHtml = '<article class="prose max-w-none"><h1>GitHub Official</h1><p>Real Snapshot Body</p></article>';
+    await ctx.repo.saveSiteArchive({
+      siteId: createdSiteId,
+      title: "GitHub Official",
+      url: "https://github.com",
+      capturedAt: realCapturedAt,
+      excerpt: "Code hosting platform",
+      readTimeMinutes: 1,
+      htmlContent: realHtml,
+      byteSize: Buffer.byteLength(realHtml, "utf8"),
+      tags: ["git", "devops"],
+    });
     const res = await app.inject({ method: "POST", url: `/api/sites/${createdSiteId}/archive` });
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.reused).toBe(true);
-    expect(body.capturedAt).toBe(first.json().capturedAt);
+    expect(body.capturedAt).toBe(realCapturedAt);
     // 复用只发生在「真实抓取」的快照上；响应体仍契约完整
     expect(body.htmlContent).toContain("GitHub Official");
+    expect(body.htmlContent).toContain("Real Snapshot Body");
     expect(body.byteSize).toBeGreaterThan(0);
   });
 

@@ -86,4 +86,19 @@ describe("archive 匿名面收口（字段白名单 + 统一 429 信封）", () 
     expect(r.headers["retry-after"]).toBeTruthy();
     expect(String(r.headers["cache-control"])).toContain("no-store");
   });
+
+  it("C: 远程抓取失败降级壳带 SYNTHETIC 标记，不被 24h 复用窗口锁死", async () => {
+    const deadSite = await ctx.repo.createSite({
+      title: "Dead Archive Site",
+      url: "https://127.0.0.1:1/unreachable",
+      description: "fallback desc",
+      categoryId: (await ctx.repo.listCategories())[0]!.id,
+    });
+    const first = await app.inject({ method: "POST", url: `/api/sites/${deadSite.id}/archive` });
+    expect(first.statusCode).toBe(200);
+    expect(first.json().archive?.htmlContent).toContain('data-snapshot-origin="metadata"');
+    const second = await app.inject({ method: "POST", url: `/api/sites/${deadSite.id}/archive` });
+    expect(second.statusCode).toBe(200);
+    expect(second.json().reused).not.toBe(true);
+  });
 });

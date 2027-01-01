@@ -85,7 +85,8 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     icon: z.string().nullable().optional(),
     sort: z.number().optional(),
     enabled: z.boolean().optional(),
-    sites: z.array(z.string()).optional(),
+    // 限制单专题站点数组长度，避免匿名/大请求在事务内串行查库拖垮 SQLite。
+    sites: z.array(z.string().trim().min(1).max(128)).max(500).optional(),
   });
 
   app.post("/api/collections", { config: { scope: "write" } }, async (req, reply) => {

@@ -368,3 +368,24 @@ export function cnDirectEntries(
     },
   ]
 }
+
+/**
+ * 长尾任务专题子片（/topics + /topics/{slug}）：独立分片 /sitemap/topics.xml，
+ * 不进 STATIC_PATHS，不写假 lastModified。
+ */
+export function topicEntries(
+  origin: string,
+  slugs?: readonly string[],
+): MetadataRoute.Sitemap {
+  const base = normOrigin(origin)
+  const list = slugs ?? []
+  const out: MetadataRoute.Sitemap = [{ url: `${base}/topics` }]
+  const seen = new Set<string>()
+  for (const raw of list) {
+    const slug = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+    if (!slug || seen.has(slug)) continue
+    seen.add(slug)
+    out.push({ url: `${base}/topics/${encodeURIComponent(slug)}` })
+  }
+  return out
+}

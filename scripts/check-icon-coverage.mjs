@@ -51,7 +51,7 @@
  * 退出码：0 通过；1 覆盖回升 / 未登记无图标 / 坏引用 / 队列陈旧 / 同内容未登记或回升；2 数据源读不了。
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -75,19 +75,28 @@ const BRAND_ICONS_DIR = resolve(PUBLIC_DIR, "brand-icons");
  */
 function scanDuplicateIcons() {
   if (!existsSync(BRAND_ICONS_DIR)) return [];
+  const byHash = new Map();
   const bySize = new Map();
   for (const name of readdirSync(BRAND_ICONS_DIR)) {
     const p = resolve(BRAND_ICONS_DIR, name);
-    const st = statSync(p);
-    if (!st.isFile()) continue;
+    // 单次打开 fd 同时 fstat + read，消除 CodeQL #358（js/file-system-race）TOCTOU。
+    const fd = openSync(p, "r");
+    let st;
+    let buf;
+    try {
+      st = fstatSync(fd);
+      if (!st.isFile()) continue;
+      buf = readFileSync(fd);
+    } finally {
+      closeSync(fd);
+    }
     if (!bySize.has(st.size)) bySize.set(st.size, []);
-    bySize.get(st.size).push(name);
+    bySize.get(st.size).push({ name, buf });
   }
-  const byHash = new Map();
-  for (const names of bySize.values()) {
-    if (names.length < 2) continue;
-    for (const name of names) {
-      const sha256 = createHash("sha256").update(readFileSync(resolve(BRAND_ICONS_DIR, name))).digest("hex");
+  for (const items of bySize.values()) {
+    if (items.length < 2) continue;
+    for (const { name, buf } of items) {
+      const sha256 = createHash("sha256").update(buf).digest("hex");
       if (!byHash.has(sha256)) byHash.set(sha256, []);
       byHash.get(sha256).push(name);
     }

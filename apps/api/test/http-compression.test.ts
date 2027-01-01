@@ -13,7 +13,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
-import { gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { registerCompression } from "../src/http-compression.ts";
 
 const BIG = { items: Array.from({ length: 200 }, (_, i) => ({ id: i, title: "站点标题-" + i, description: "描述".repeat(20) })) };
@@ -103,9 +103,12 @@ describe("http-compression", () => {
     expect(JSON.parse(gunzipSync(res.rawPayload).toString("utf8"))).toEqual(BIG);
   });
 
-  it("显式拒绝 gzip 优先于通配符（gzip;q=0, * 不应压缩）", async () => {
+  it("显式拒绝 gzip 优先于通配符（gzip;q=0, * 不用 gzip，改走通配符 br）", async () => {
+    // 2026-12-24 brotli 协商后语义更新：显式拒绝只拒绝 gzip 本身，
+    // 通配符仍允许未显式列出的 br，故结果为 br 而非 identity；
+    // 原断言「不应压缩」是只有 gzip 一种编码时的旧口径。
     const res = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "gzip;q=0, *" } });
-    expect(res.headers["content-encoding"]).toBeUndefined();
+    expect(res.headers["content-encoding"]).toBe("br");
   });
 
   /**
@@ -166,5 +169,48 @@ describe("http-compression", () => {
     expect(res.statusCode).toBe(206);
     expect(res.headers["content-encoding"]).toBeUndefined();
     expect(res.headers["content-range"]).toBe("bytes 0-999/2000");
+  });
+
+  /**
+   * Brotli 协商（2026-12-24 SEO 审计「无 brotli」）：服务器 nginx
+   * 无 brotli 模块，API 侧用 node:zlib 内置 brotli 补齐——零新依赖。
+   * 协商口径：br 与 gzip 同 q 时优先 br（同 CPU 档 wire 更小）；
+   * q 更高者胜；显式 q=0 拒绝该编码（通配符不覆盖显式拒绝）。
+   */
+  it("大 JSON + br：brotli 压缩且可无损解压，wire 不大于 gzip", async () => {
+    const br = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "gzip, deflate, br" } });
+    expect(br.headers["content-encoding"]).toBe("br");
+    expect(String(br.headers["vary"])).toContain("accept-encoding");
+    expect(JSON.parse(brotliDecompressSync(br.rawPayload).toString("utf8"))).toEqual(BIG);
+    const gz = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "gzip" } });
+    expect(br.rawPayload.length).toBeLessThanOrEqual(gz.rawPayload.length);
+  });
+
+  it("br;q=0 时回落 gzip；gzip q 更高时选 gzip", async () => {
+    const refused = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "br;q=0, gzip" } });
+    expect(refused.headers["content-encoding"]).toBe("gzip");
+    const preferGzip = await app.inject({
+      method: "GET",
+      url: "/big",
+      headers: { "accept-encoding": "br;q=0.5, gzip;q=1" },
+    });
+    expect(preferGzip.headers["content-encoding"]).toBe("gzip");
+  });
+
+  it("只声明 br 的客户端也压缩；两者都 q=0 不压缩", async () => {
+    const onlyBr = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "br" } });
+    expect(onlyBr.headers["content-encoding"]).toBe("br");
+    const none = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "br;q=0, gzip;q=0" } });
+    expect(none.headers["content-encoding"]).toBeUndefined();
+    expect(none.json()).toEqual(BIG);
+  });
+
+  it("SSE / no-transform / 206 对 br 同样不压缩", async () => {
+    const sse = await app.inject({ method: "GET", url: "/sse", headers: { "accept-encoding": "br" } });
+    expect(sse.headers["content-encoding"]).toBeUndefined();
+    const nt = await app.inject({ method: "GET", url: "/big-no-transform", headers: { "accept-encoding": "br" } });
+    expect(nt.headers["content-encoding"]).toBeUndefined();
+    const partial = await app.inject({ method: "GET", url: "/big-partial", headers: { "accept-encoding": "br" } });
+    expect(partial.headers["content-encoding"]).toBeUndefined();
   });
 });

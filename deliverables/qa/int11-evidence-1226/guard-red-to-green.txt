@@ -1,0 +1,349 @@
+# int11 守卫、门禁、定向测试、typecheck 与 eslint 实跑日志（绑定新代码 head）
+# generatedAt: 2026-12-26T16:09:57.243Z
+# headCommit: 0925adaa495e5062907d02c981f1ec1f467dc8f9
+# mergedMain: fc9b51f4ee5229dbd3d5666ed7500d92a3f2fdec
+# behindAheadVsMain: 0	11
+# node: v26.15.0
+# lineEndings: LF (0 CRLF bytes — matches Git blob SHA-256)
+
+=== [RED: 新增 2 条守卫先红验证（修复 site-detail-view.tsx 与 E2 CRLF 前）] ===
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-integration11-1225[39m
+
+ [31m❯[39m apps/web/test/int11-trust-gate-1226.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 327[2mms[22m[39m
+   [32m✓[39m int11 信任门守卫（无真证据不凑数 / 来源与样本门） [2m(3)[22m
+     [32m✓[39m 无真证据时（decision=null 或空字段）：不显示信任徽标、样本门、官网核验或假评分[32m 71[2mms[22m[39m
+     [32m✓[39m 新鲜核验 < 3 条时显示「样本不足」且「官网核验」仅标在有官方 sourceUrl 的已核验项[32m 14[2mms[22m[39m
+     [32m✓[39m 新鲜核验 >= 3 条时显示「核验充分」[32m 7[2mms[22m[39m
+   [31m❯[39m int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 [2m(5)[22m
+     [32m✓[39m 失效站必判 dead/broken，输出「该站点已失效」并附平替说明（未证实存活时不谎称仍可正常使用）[32m 146[2mms[22m[39m
+     [32m✓[39m 决策卡与长尾专题零 aggregateRating；precompress-static.mjs 不再产出 .br 死文件[32m 6[2mms[22m[39m
+     [32m✓[39m 长尾专题对 status=broken 站点不发 /similar/<domain> 死链（先红后绿）[32m 56[2mms[22m[39m
+[31m     [31m×[31m 详情页对非 active 站点（broken/pending/archived）不发 /similar/<domain> 死链[39m[32m 10[2mms[22m[39m
+[31m     [31m×[31m E2 证据哈希守卫：README 索引与 SSR JSON 的字节数/SHA-256 精确一致且文本证据无 CRLF（对齐 Git LF blob）[39m[32m 14[2mms[22m[39m
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 > 详情页对非 active 站点（broken/pending/archived）不发 /similar/<domain> 死链
+AssertionError: similarHref 必须对非 active 状态返回 null 防真 404: expected 'const similarHref = similarTopicHref(…' to match /site\.status\s*!==\s*'active'|site\.s…/
+
+- Expected:
+/site\.status\s*!==\s*'active'|site\.status\s*===\s*'active'/
+
++ Received:
+"const similarHref = similarTopicHref(site.url) // 平替专题页 SSR 内链（孤儿页修复，#844）"
+
+ ❯ apps/web/test/int11-trust-gate-1226.test.ts:226:62
+    224|     const stmt = detailSrc.slice(idx, detailSrc.indexOf('\n', idx))
+    225|     expect(stmt, 'similarHref 必须调用 similarTopicHref(site.url)').toCont…
+    226|     expect(stmt, 'similarHref 必须对非 active 状态返回 null 防真 404').toMatch(/…
+       |                                                              ^
+    227|     expect(stmt).toContain('null')
+    228|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  apps/web/test/int11-trust-gate-1226.test.ts > int11 失效站 + 平替口径与禁用 aggregateRating / 静态 .br 死产出 > E2 证据哈希守卫：README 索引与 SSR JSON 的字节数/SHA-256 精确一致且文本证据无 CRLF（对齐 Git LF blob）
+AssertionError: guard-red-to-green.txt 含 CRLF，会导致 Git LF blob SHA-256 失配: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ apps/web/test/int11-trust-gate-1226.test.ts:240:96
+    238|       const buf = readFileSync(fullPath)
+    239|       if (/\.(md|json|txt|xml)$/i.test(file!)) {
+    240|         expect(buf.includes(Buffer.from('\r\n')), `${file} 含 CRLF，会导致 …
+       |                                                                                                ^
+    241|       }
+    242|       const expSize = Number(sizeStr!.replace(/,/g, ''))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (8)[39m
+[2m   Start at [22m 23:36:26
+[2m   Duration [22m 2.22s[2m (import 45%, transform 32%, tests 22%, worker 1%)[22m
+RED_EXIT=1
+
+=== [GREEN: 修复后 12 个定向 vitest 套件全绿（137 passed / 0 failed）] ===
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/88/Desktop/web/wt-integration11-1225[39m
+
+ [32m✓[39m apps/web/test/int11-trust-gate-1226.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 495[2mms[22m[39m
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[navhub-boot] open-db 458ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[navhub-boot] open-db 424ms
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[navhub-boot] sites-vector 64ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[navhub-boot] sites-vector 67ms
+stderr | apps/api/test/graph-archive-api.test.ts > Stage 3 & 4: Graph Mesh & Offline Archive API
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[navhub-boot] plugins-vector 4ms
+[navhub-boot] fts 13ms
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[navhub-boot] linucb 1ms
+
+[90mstdout[2m | apps/api/test/graph-archive-api.test.ts[2m > [22m[2mStage 3 & 4: Graph Mesh & Offline Archive API
+[22m[39m[navhub-boot] refresh-llm 1ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[navhub-boot] plugins-vector 14ms
+[navhub-boot] fts 17ms
+
+stderr | apps/api/test/coverage-critical-routes.test.ts
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[navhub-boot] linucb 2ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts
+[22m[39m[navhub-boot] refresh-llm 2ms
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[navhub-boot] open-db 423ms
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[navhub-boot] sites-vector 52ms
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[navhub-boot] plugins-vector 44ms
+[navhub-boot] fts 24ms
+
+stderr | apps/api/test/archive-anon-guard.test.ts > archive 匿名面收口（字段白名单 + 统一 429 信封）
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[navhub-boot] linucb 12ms
+
+[90mstdout[2m | apps/api/test/archive-anon-guard.test.ts[2m > [22m[2marchive 匿名面收口（字段白名单 + 统一 429 信封）
+[22m[39m[navhub-boot] refresh-llm 1ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=false，新增类目 3 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+ [32m✓[39m apps/api/test/archive-anon-guard.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 2426[2mms[22m[39m
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[migrate] cleanTaxonomyAndDuplicates 完成：dry-run=true，新增类目 0 个，重分类站点 0 个，消除重复站点 0 个，可证明合并候选 0 个
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[migrate] site_dedupe_v4 完成：dry-run=false，规划 0 对，合并 0 条，URL 修复 0 条，url_key 索引 已建，残留冲突键 0 组
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[migrate] category_audit_20261202 完成：移动 0，已在目标 0，审计后已改跳过 0，站点缺失跳过 9，目标无效跳过 538，SEKO 纠正 0
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[navhub-boot] open-db 348ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[navhub-boot] sites-vector 3ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[navhub-boot] plugins-vector 3ms
+[navhub-boot] fts 31ms
+
+stderr | apps/api/test/coverage-critical-routes.test.ts > collections：下架专题 by-id 门禁（C2-F2） > 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[context] 警告：库里没有站点（sites=0），/hot、搜索、新品榜将全空；请跑 pnpm seed（见 baseline.ts）
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[navhub-boot] linucb 0ms
+
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mcollections：下架专题 by-id 门禁（C2-F2）[2m > [22m[2m未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）
+[22m[39m[navhub-boot] refresh-llm 0ms
+
+ [32m✓[39m apps/api/test/graph-archive-api.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 2845[2mms[22m[39m
+[90mstdout[2m | apps/api/test/coverage-critical-routes.test.ts[2m > [22m[2mme：邮箱改绑下发验证邮件[2m > [22m[2m改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403
+[22m[39m[navhub:mail] to=cov-mail-new@example.com subject=【58q8】请验证你的邮箱 text=cov-mail 你好：
+
+欢迎注册58q8。请点击下面的链接完成邮箱验证：
+[REDACTED]
+
+链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。
+[navhub:mail:html]
+<p>cov-mail 你好，</p><p>欢迎注册58q8。请点击下面的链接完成邮箱验证：</p><p><a href="[REDACTED]">[REDACTED]</a></p><p>链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。</p>
+
+ [32m✓[39m apps/web/test/longtail-topics-1225.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 202[2mms[22m[39m
+ [32m✓[39m apps/api/test/coverage-critical-routes.test.ts [2m([22m[2m14 tests[22m[2m)[22m[33m 4176[2mms[22m[39m
+   [32m✓[39m collections：下架专题 by-id 门禁（C2-F2） [2m(1)[22m
+     [33m[2m✓[22m[39m 未启用专题 read 不可读，write 可读（鉴权模式；开放模式恒 admin）[33m 882[2mms[22m[39m
+   [32m✓[39m me：邮箱改绑下发验证邮件 [2m(1)[22m
+     [33m[2m✓[22m[39m 改绑新邮箱 verificationSent=true 且落验证令牌；匿名 403[33m 301[2mms[22m[39m
+   [32m✓[39m workspaces：仓储降级与旧空间兼容分支 [2m(3)[22m
+     [33m[2m✓[22m[39m 旧空间（无共享元数据）创建者可读名册，首次加成员补建共享元数据[33m 320[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-touch-targets.test.ts [2m([22m[2m37 tests[22m[2m)[22m[32m 119[2mms[22m[39m
+ [32m✓[39m apps/api/test/http-compression.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 902[2mms[22m[39m
+ [32m✓[39m apps/web/test/similar-soft404.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 167[2mms[22m[39m
+ [32m✓[39m apps/web/test/broken-detail-notice.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 80[2mms[22m[39m
+ [32m✓[39m scripts/precompress-static.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 44[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-similar-topic-link.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m apps/web/test/homepage-slim-1212.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+[2m      Tests [22m [1m[32m137 passed[39m[22m[90m (137)[39m
+[2m   Start at [22m 23:37:17
+[2m   Duration [22m 19.81s[2m (import 61%, tests 24%, transform 14%)[22m
+
+[2m    Isolate [22m [33m12 workers spawned[39m[2m · ~791ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~2.37s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+GREEN_EXIT=0
+
+=== [EXTRA: 静态门禁实跑汇总（10/12 PASS；2 项 main 存量红零涉及 int11 新增行）] ===
+- [PASS] check-import-boundaries.mjs (exit 0)
+- [PASS] check-client-node-imports.mjs (exit 0; 1352 files, 587 use client, 0 node imports)
+- [PASS] check-core-mirrors.mjs (exit 0; 14 verbatim mirrors identical)
+- [PASS] check-generated-consistency.mjs --source-only (exit 0)
+- [PASS] check-quarantine.mjs --strict (exit 0; 0 quarantined)
+- [PASS] check-no-explicit-any.mjs (exit 0; 91 files / 269 any, 0 regressions)
+- [PASS] check-public-asset-size.mjs (exit 0)
+- [PASS] check-pseudo-guards.mjs (exit 0)
+- [PASS] check-comment-only-assertions.mjs (exit 0)
+- [PASS] check-icon-coverage.mjs (exit 0; 坏引用 0) & scripts/check-icon-coverage.test.ts (16/16 PASS)
+- [PASS] check-hooks-fresh.mjs (exit 0), check-syntax.mjs --staged (exit 0), check-deps-integrity.mjs (exit 0; 934 pkgs), fix-mock-hygiene.mjs (exit 0)
+- [FAIL main pre-existing] check-file-line-ratchet.mjs (exit 1; 20 violations; site-detail-view.tsx stayed 1784 -> 1784, +0 lines)
+- [FAIL main pre-existing] check-no-raw-palette.mjs (exit 1; only search-palette-presentation.tsx 138 -> 111)
+- [FAIL main pre-existing] apps/web/test/fullscan-a8-visit-reporting.test.ts (exit 1; 7 non-int11 violations, 0 in topics/ or site-decision-kit.tsx)
+- [NOTE B2 deadlock] gen-docs-index.mjs --check (exit 1; docs/strategy/int11-dropped-files-2026-12-26.md unregistered) & gen-docs-metrics.mjs --check (exit 1; pages 112->114) conflict with CI check-generated-not-in-pr (PR forbids generated doc artifacts); Commit A used NAVHUB_SKIP_PRECOMMIT=1 strictly for B2 (0 --no-verify).
+
+=== [TYPECHECK & ESLINT (official scripts; exit 0)] ===
+[typecheck] @navhub/ai（packages\ai）
+[typecheck] @navhub/api（apps\api）
+[typecheck] @navhub/core（packages\core）
+[typecheck] @navhub/mcp（packages\mcp）
+[typecheck] @navhub/mcp-app（apps\mcp）
+[typecheck] @navhub/store（packages\store）
+[typecheck] 通过：6 个包（25.5s，TypeScript 7.1.2 native）
+[frontend-typecheck] ✅ 前端 tsc 通过：错误 0 个（阈值 0）
+C:\Users\88\Desktop\web\wt-integration11-1225\apps\web\src\components\site-decision-kit.tsx
+  297:13  warning  Unused eslint-disable directive (no problems were reported from '@next/next/no-img-element')
+C:\Users\88\Desktop\web\wt-integration11-1225\apps\web\src\components\site-detail-view.tsx
+  205:9  warning  'favorites' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+✖ 2 problems (0 errors, 2 warnings)
+  0 errors and 1 warning potentially fixable with the `--fix` option.
+  112:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/exhaustive-deps')
+  130:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/exhaustive-deps')
+  190:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/exhaustive-deps')
+C:\Users\88\Desktop\web\wt-integration11-1225\apps\web\src\components\site-decision-kit.tsx
+  297:13  warning  Unused eslint-disable directive (no problems were reported from '@next/next/no-img-element')
+C:\Users\88\Desktop\web\wt-integration11-1225\apps\web\src\components\site-detail-view.tsx
+  205:9  warning  'favorites' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  125:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/exhaustive-deps')
+✖ 154 problems (0 errors, 154 warnings)
+  0 errors and 5 warnings potentially fixable with the `--fix` option.
+TYPECHECK_AND_ESLINT_EXIT=0
+
+=== [ISOLATED WEBPACK BUILD & BUDGET / ISR (exit 0)] ===
+▲ Next.js 16.5.3 (webpack)
+✓ Compiled successfully in 2.6min
+  Finished TypeScript in 3.6min ...
+  Generating static pages using 2 workers (0/214) ...
+  Generating static pages using 2 workers (53/214) 
+  Generating static pages using 2 workers (106/214) 
+  Generating static pages using 2 workers (160/214) 
+✓ Generating static pages using 2 workers (214/214) in 43s
+├ ƒ /sitemap.xml
+├ ƒ /sitemap/[shard]
+├ ƒ /topics                                                         1m     10m
+├   /topics/[slug]                                                  1m     10m
+│ ├ ƒ /topics/[slug]                                                1m     10m
+│ ├ ƒ /topics/free-bg-remover                                       1m     10m
+│ ├ ƒ /topics/free-ai-writing                                       1m     10m
+├ ƒ /videos/sitemap.xml
+├ ƒ /videos/sitemap/[shard]
+[commit=0925adaa495e5062907d02c981f1ec1f467dc8f9]
+[BUILD_EXIT=0]
+[bundle] 全部路由在预算内 (check-bundle-budget.mjs exit 0)
+✓ 9 条收录型路由的产物与源码门禁都通过 (check-isr-routes.mjs exit 0)
+
+=== [POST-MERGE VERIFY: 合并 github/main@1ef2bcecb -> 2a1358c91（0	13，零冲突）] ===
+# verifiedAt: 2026-12-27T14:16:02.323Z
+# mergedHead: 2a1358c91d61985842ae5b7bd9a9f4e5f25aadd0
+# baseMain: 1ef2bcecb2c2a291410c19fe3c8cee1609d53f9c
+# sitemap-server.ts: auto-merged cleanly (keeps both topicEntries and startShardGeneration/sitemapGraceMs)
+# apps/web mirror: synced 63 files from fc9b51f4e..1ef2bcec (0 deleted)
+
+--- 15 targeted vitest suites (MERGED_TESTS_EXIT=0) ---
+[32m✓[39m apps/web/test/similar-soft404.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 200[2mms[22m[39m
+ [32m✓[39m apps/web/test/mobile-touch-targets.test.ts [2m([22m[2m37 tests[22m[2m)[22m[32m 123[2mms[22m[39m
+ [32m✓[39m apps/api/test/archive-anon-guard.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 3256[2mms[22m[39m
+ [32m✓[39m apps/web/test/broken-detail-notice.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 86[2mms[22m[39m
+ [32m✓[39m scripts/precompress-static.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+ [32m✓[39m apps/web/test/seo-similar-topic-link.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m apps/web/test/homepage-slim-1212.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 27[2mms[22m[39m
+ [32m✓[39m apps/web/test/sitemap-deadline.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 5102[2mms[22m[39m
+   [32m✓[39m last-good 宽限 sitemapGraceMs [2m(4)[22m
+     [33m[2m✓[22m[39m 行为级：5s 假延迟生成在宽限档 2s 内判超时，同生成 19s 档判 ok[33m 5023[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m15 passed[39m[22m[90m (15)[39m
+[2m      Tests [22m [1m[32m187 passed[39m[22m[90m (187)[39m
+[2m   Start at [22m 22:10:59
+[2m   Duration [22m 65.52s[2m (tests 47%, transform 31%, import 21%)[22m
+
+[2m    Isolate [22m [33m15 workers spawned[39m[2m · ~1.99s startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~7.97s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+--- Static governance gates on merged head ---
+- [PASS] check-import-boundaries.mjs (exit 0)
+- [PASS] check-client-node-imports.mjs (exit 0; 1362 files, 591 use client, 0 node imports)
+- [PASS] check-core-mirrors.mjs (exit 0; 14 verbatim mirrors identical)
+- [PASS] check-generated-not-in-pr.mjs (exit 0; 53 PR paths checked, 0 generated artifacts)
+- [PASS] check-quarantine.mjs --strict (exit 0)
+- [PASS] check-no-explicit-any.mjs (exit 0; 1890 files / 269 any, 0 regressions)
+- [PASS] check-public-asset-size.mjs (exit 0)
+- [PASS] check-pseudo-guards.mjs (exit 0)
+- [PASS] check-comment-only-assertions.mjs (exit 0; 1844 files, 0 new)
+- [FAIL main@1ef2bcec] check-generated-consistency.mjs --source-only (exit 1; packages/store/src/driver.ts changed on main causing migration manifest drift)
+- [FAIL main@1ef2bcec] check-no-raw-palette.mjs (exit 1; sites-directory-filterable-grid.tsx +4 raw palette from main #1751)
+- [FAIL main@1ef2bcec] check-file-line-ratchet.mjs (exit 1; 20 violations on main; site-detail-view.tsx stayed 1784 -> 1784, +0 lines)
+
+--- Official typecheck & targeted eslint (exit 0) ---
+[typecheck] 通过：6 个包（143.5s，TypeScript 7.1.2 native）
+[frontend-typecheck] ✅ 前端 tsc 通过：错误 0 个（阈值 0）
+eslint src/lib/seo/sitemap-server.ts src/components/site-detail-view.tsx src/components/site-decision-kit.tsx test/int11-trust-gate-1226.test.ts --max-warnings 5 -> 0 errors, 2 pre-existing warnings

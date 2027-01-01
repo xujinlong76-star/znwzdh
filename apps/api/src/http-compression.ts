@@ -1,5 +1,5 @@
 /**
- * 响应压缩（gzip）。
+ * 响应压缩（brotli 优先，gzip 回落）。
  *
  * 为什么需要：中枢的 JSON 响应体量很不均匀——插件市场列表一页 24 条，
  * 每条都带完整 manifest，单次响应 **1.16MB**（实测 `content-length:
@@ -8,8 +8,10 @@
  *
  * 为什么不引 `@fastify/compress`：
  *  - 依赖面：本项目刻意保持「核心零额外依赖」（安全头、指标、限流都是手写/官方插件）；
- *  - 需求面：我们只需要「JSON 文本 > 1KB 时 gzip」，不需要 brotli 协商、
- *    流式压缩、阈值按路由配置这些能力。
+ *  - 需求面：我们只需要「JSON 文本 > 1KB 时压缩」，不需要流式压缩、
+ *    阈值按路由配置这些能力。brotli 用 node:zlib 内置实现协商
+ *    （2026-12-24 SEO 审计「无 brotli」；服务器 nginx 无 brotli
+ *    模块，API 侧补齐不依赖反代），仍零新依赖。
  *  30 行的 onSend 钩子即可覆盖，且行为完全可读。
  *
  * 刻意不压缩的响应：
@@ -31,17 +33,26 @@
  * 给所有编码的请求，两变体的 Cache-Control/Vary 声明互相矛盾。
  * 304 无 content-type（缓存钩子已剥），按「对应 200 会带 Vary」补齐。
  */
-import { gzip } from "node:zlib";
+import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
 import { promisify } from "node:util";
 import type { FastifyInstance } from "fastify";
 
 const gzipAsync = promisify(gzip);
+const brotliAsync = promisify(brotliCompress);
 
 /** 小于该字节数的响应压了反而更大（gzip 头 + 压缩率不足） */
 const MIN_COMPRESS_BYTES = 1024;
 
 /** gzip 级别：6 是压缩率/CPU 的常用折中（1.16MB JSON 实测约 6~10ms） */
 const GZIP_LEVEL = 6;
+
+/**
+ * brotli 质量：5。2026-12-24 本机量测（602KB 源码文本样本）：
+ * gzip6 211,043B / br q4 205,303B / q5 183,414B（-13%）/ q6
+ * 180,463B，q5 与 gzip6 同 CPU 档、wire 明显更小；q9+ CPU
+ * 陡增（合成样本 q9 710ms、q11 24s）绝不用于在线响应。
+ */
+const BROTLI_QUALITY = 5;
 
 /** 可压缩的 content-type 前缀（SSE 单独排除，见文件头注释） */
 function isCompressibleType(contentType: string): boolean {
@@ -56,28 +67,41 @@ function isCompressibleType(contentType: string): boolean {
   );
 }
 
-/** 客户端是否接受 gzip（q=0 视为拒绝，遵循 RFC 9110） */
-function acceptsGzip(header: string | undefined): boolean {
-  if (!header) return false;
-  // RFC 9110：显式列出的编码优先于 `*`。所以不能「先遇到谁就返回谁」——
-  // `*;q=0, gzip` 里通配符排在前面，会被误判成拒绝；`gzip;q=0, *` 则相反。
+/**
+ * 某编码在 Accept-Encoding 中的质量值（0 = 不接受，含未声明）。
+ * RFC 9110：显式列出的编码优先于 `*`。所以不能「先遇到谁就返回谁」——
+ * `*;q=0, gzip` 里通配符排在前面，会被误判成拒绝；`gzip;q=0, *` 则相反。
+ */
+function encodingQuality(header: string | undefined, encoding: string): number {
+  if (!header) return 0;
   let explicit: number | null = null;
   let wildcard: number | null = null;
   for (const part of header.split(",")) {
     const [name, ...params] = part.trim().toLowerCase().split(";");
-    if (name !== "gzip" && name !== "*") continue;
+    if (name !== encoding && name !== "*") continue;
     const qParam = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
     const parsed = qParam ? Number(qParam.slice(2)) : 1;
     const quality = Number.isFinite(parsed) ? parsed : 1;
-    if (name === "gzip") {
+    if (name === encoding) {
       // 同一编码重复出现时取最高的 q（宽松处理，避免受头顺序影响）
       if (explicit === null || quality > explicit) explicit = quality;
     } else if (wildcard === null || quality > wildcard) {
       wildcard = quality;
     }
   }
-  if (explicit !== null) return explicit > 0;
-  return wildcard !== null && wildcard > 0;
+  if (explicit !== null) return explicit;
+  return wildcard ?? 0;
+}
+
+/**
+ * 协商编码：q 更高者胜；同 q 优先 br（同 CPU 档 wire 更小）。
+ * 两者 q 均为 0 返回 null（identity）。
+ */
+function negotiateEncoding(header: string | undefined): "br" | "gzip" | null {
+  const br = encodingQuality(header, "br");
+  const gz = encodingQuality(header, "gzip");
+  if (br <= 0 && gz <= 0) return null;
+  return br >= gz ? "br" : "gzip";
 }
 
 /** Vary 累加 accept-encoding（不覆盖 CORS 的 Origin / 路由的身份头声明） */
@@ -124,14 +148,20 @@ export function registerCompression(app: FastifyInstance): void {
     if (reply.statusCode === 206 || reply.getHeader("content-range")) return payload;
     // 已编码（例如上游代理压过）就不再动，否则会二次压缩损坏内容
     if (reply.getHeader("content-encoding")) return payload;
-    if (!acceptsGzip(req.headers["accept-encoding"] as string | undefined)) return payload;
+    const encoding = negotiateEncoding(req.headers["accept-encoding"] as string | undefined);
+    if (!encoding) return payload;
 
     const body = Buffer.isBuffer(payload) ? payload : Buffer.from(payload, "utf8");
     if (body.length < MIN_COMPRESS_BYTES) return payload;
 
     let compressed: Buffer;
     try {
-      compressed = await gzipAsync(body, { level: GZIP_LEVEL });
+      compressed =
+        encoding === "br"
+          ? await brotliAsync(body, {
+              params: { [zlibConstants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY },
+            })
+          : await gzipAsync(body, { level: GZIP_LEVEL });
     } catch {
       // 压缩失败不能影响响应本身：原样返回未压缩体
       return payload;
@@ -139,7 +169,7 @@ export function registerCompression(app: FastifyInstance): void {
     // 极小概率压完更大（已高度随机的短文本）：此时保留原体更划算
     if (compressed.length >= body.length) return payload;
 
-    reply.header("content-encoding", "gzip");
+    reply.header("content-encoding", encoding);
     // Vary 已在上方统一声明（所有变体一致），这里不再重复写。
     // 长度由 Fastify 按新 payload 重新计算；残留旧值会让客户端读少/读多字节
     reply.removeHeader("content-length");

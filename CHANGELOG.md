@@ -16,6 +16,8 @@
 
 ### 修复
 
+- **W1488 全站 metadata alternates/canonical 审计（2027-01-01，分支 fix/dsh-w1488-site-alternates-0101，待审核未合并未部署）**：核对 112 个页面入口与 32 个元数据布局，确认唯一真实语言互链为 / ↔ /en 的 zh-CN/en/x-default 三条互指；新增 apps/web-overlay/test/metadata-alternates.test.ts 守卫，覆盖 114/114，缺失语言声明变异 1/1 拦截。详情推荐存量红与 clean github/main@4c5dff7663 同为 12 failed / 1 passed，未纳入提交。证据：pnpm typecheck:web exit 0（0 错误）、pnpm exec vitest run apps/web/test/metadata-alternates.test.ts exit 0（114/114）、baseline-comparison.md。
+
 - **生成物漂移治理与方案 B2 规则对齐（PR 待合入，未部署）**：解决 `main@fb588b6e` 存量三件套漂移（`docs-index` `581→582`、`docs-metrics` `bffRoutes 71→73`、`FILE_INDEX` `12755→12811`）及本地 `pre-commit` 与 CI `check-generated-not-in-pr.mjs` 互斥死锁（堵死 PR `#1828`/`#1829` 等）。
   - **一致规则（方案 B2 主干后置生成）**：`docs/CODEBASE_FILE_INDEX.md`、`docs/docs-index.json`、`docs/metrics.json` 一律不进 PR，合并后由 `regen-generated-docs.yml` 统一重出回推 `main`。
   - **本地钩子与清单对齐**：`scripts/install-git-hooks.mjs` 移除旧 `gen-docs-index/metrics --check` 阻断，复用 `scripts/check-generated-not-in-pr.mjs` 拦暂存区三件套；`scripts/gates.json` 撤下 `docs-index-check`/`docs-metrics-check`，改登 `generated-not-in-staged`；三份生成器（`gen-docs-metrics.mjs` 另去 `node: process.version` 环境 churn、`gen-docs-index.mjs`、`gen-file-index.mjs`）提示语统一改为 B2 口径。

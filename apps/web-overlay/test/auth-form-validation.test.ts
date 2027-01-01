@@ -6,17 +6,22 @@ import { validateSignInForm, validateSignUpForm } from "../src/lib/auth-form-val
  * 空字段必须在发请求前拦下并明说缺什么。
  */
 describe("validateSignInForm", () => {
-  it("空邮箱/纯空格邮箱先报邮箱", () => {
-    expect(validateSignInForm("", "secret123")).toBe("请输入邮箱");
-    expect(validateSignInForm("   ", "secret123")).toBe("请输入邮箱");
+  it("空账号/纯空格账号先报账号", () => {
+    expect(validateSignInForm("", "secret123")).toBe("请输入邮箱或用户名");
+    expect(validateSignInForm("   ", "secret123")).toBe("请输入邮箱或用户名");
   });
 
   it("有邮箱空密码报密码", () => {
     expect(validateSignInForm("a@example.com", "")).toBe("请输入密码");
   });
 
-  it("齐全时通过", () => {
-    expect(validateSignInForm("a@example.com", "secret123")).toBeNull();
+  it.each(["a@example.com", "abc", "访客Alice", "admin"])("%s 可用作登录标识", (identifier) => {
+    expect(validateSignInForm(identifier, "secret123")).toBeNull();
+    expect(validateSignInForm(identifier, "")).toBe("请输入密码");
+  });
+
+  it.each(["a b", "a\tb", " guest", "guest ", "name@", "@example.com", "a@b", "a@@b.com"])("拒绝 %s", (identifier) => {
+    expect(validateSignInForm(identifier, "secret123")).toBeTruthy();
   });
 });
 
@@ -33,8 +38,8 @@ describe("validateSignUpForm", () => {
 });
 
 describe("邮箱格式校验（2026-12-12 填 abc 无行内提示）", () => {
-  it("明显不是邮箱的输入被拦下", () => {
-    expect(validateSignInForm("abc", "secret123")).toBe("邮箱格式不正确");
+  it("登录含 @ 时和注册邮箱一样检查格式", () => {
+    expect(validateSignInForm("a@b", "secret123")).toBe("邮箱格式不正确");
     expect(validateSignUpForm("zhangsan", "abc", "secret123")).toBe("邮箱格式不正确");
     expect(validateSignUpForm("zhangsan", "a@b", "secret123")).toBe("邮箱格式不正确");
   });

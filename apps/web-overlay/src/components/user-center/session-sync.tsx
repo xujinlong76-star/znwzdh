@@ -12,8 +12,8 @@
  * 只做一次（每个 identity+anon 组合），失败不阻塞页面；合并失败会在
  * /me 页面显示待处理状态。未登录时清掉陈旧 userId，回落到匿名身份。
  */
-import { useEffect } from 'react'
-import { probeClientSession } from '@/lib/client-session'
+import { useEffect, useState } from 'react'
+import { CLIENT_SESSION_INVALIDATED, probeClientSession } from '@/lib/client-session'
 import { clearIdentity, getAnonId, getIdentity, setIdentity } from '@/lib/identity'
 import { USER_ID_STORAGE_KEY } from '@/lib/identity-keys'
 import { canonicalUserId } from '@/lib/me-identity'
@@ -22,6 +22,17 @@ import { readRaw, writeRaw } from '@/lib/browser-storage'
 
 // 会话同步器：登录后同步会话身份，只广播一次「会话同步完成」
 export function SessionSync() {
+  const [sessionVersion, setSessionVersion] = useState(0)
+  useEffect(() => {
+    const refresh = () => {
+      // 跳转目标页挂载时要等这轮确认，不能把上一轮「匿名已就绪」当成最终身份。
+      ;(window as unknown as { __navhubIdentityReady?: boolean }).__navhubIdentityReady = false
+      setSessionVersion((version) => version + 1)
+    }
+    window.addEventListener(CLIENT_SESSION_INVALIDATED, refresh)
+    return () => window.removeEventListener(CLIENT_SESSION_INVALIDATED, refresh)
+  }, [])
+
   useEffect(() => {
     let cancelled = false
 
@@ -52,7 +63,7 @@ export function SessionSync() {
         const probe = await probeClientSession()
         // 取不到会话 ≠ 未登录：网络中断 / 非 2xx / 正文坏了都保持本机身份，
         // 否则一次抖动就会把已同步的 userId 清掉，用户「掉回匿名」并重新触发合并
-        if (probe.kind !== 'ok') return false
+        if (cancelled || probe.kind !== 'ok') return false
         const session = probe.session
         if (!session.user?.id) {
           clearIdentity()
@@ -158,7 +169,7 @@ export function SessionSync() {
       window.removeEventListener('focus', onVisible)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [])
+  }, [sessionVersion])
 
   return null
 }

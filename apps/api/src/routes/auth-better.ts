@@ -23,10 +23,13 @@
  * Max-Age）由 better-auth 依据 secret 与 baseURL 生成，本层不做重写；
  * Web 侧转发只透传 Set-Cookie 原文。
  */
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
+import { z } from "zod";
 import type { AppContext } from "../context.ts";
+import { resolveAccountIdentifier } from "../account-identifier.ts";
 import { buildErrorEnvelope, normalizeErrorBody } from "../error-envelope.ts";
 import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockQuotaLimit, loginLockRemainingSecondsForEmail, readSessionGovernance, runWithLoginClientIp, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
@@ -40,7 +43,7 @@ export interface AuthHttpHandler {
   /** 处理一个 Node HTTP 请求；返回 true 表示路径已被本 handler 消费。 */
   handle(req: IncomingMessage, res: ServerResponse): Promise<boolean>;
   /** Web Request 入口；返回 null 表示路径不归本 handler（调用方自行 404）。 */
-  handleWeb(request: Request): Promise<Response | null>;
+  handleWeb(request: Request, onLoginEmail?: (email: string) => void): Promise<Response | null>;
   /** 会话读取的纯函数入口（供 Fastify 侧复用，不必绕 HTTP）。 */
   readSessionFromHeaders(headers: Headers, tokenSubject: string | null | undefined): Promise<SessionGovernance | null>;
   /** 登录锁定剩余秒数（派发层组装 429 包络 quota/Retry-After 用）；未锁定 0。 */
@@ -51,6 +54,38 @@ export interface AuthHttpHandler {
 const SESSION_PATH = "/api/auth-nh/session";
 const PROVIDERS_PATH = "/api/auth/providers";
 
+/** 保留原媒体类型及 Origin，表单 CSRF、凭据校验、签发 cookie 仍由原生 handler 负责。 */
+async function prepareSignIn(request: Request, repo: AppContext["repo"]) {
+  const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+  const form = type === "application/x-www-form-urlencoded";
+  if (!form && type !== "application/json") return null;
+  const text = await request.clone().text();
+  let body: Record<string, unknown>;
+  try {
+    body = form ? Object.fromEntries(new URLSearchParams(text)) : JSON.parse(text);
+  } catch {
+    return null; // 非法请求交原生解析器处理
+  }
+  const identifier = body?.email ?? body?.identifier;
+  if (typeof identifier !== "string") return null;
+  const byUsername = !identifier.includes("@");
+  const account = await resolveAccountIdentifier(repo, identifier);
+  // 仅用一次的保留域地址：未命中、歧义及旧库畸形邮箱也走原生未知邮箱的
+  // 哑哈希 + INVALID_EMAIL_OR_PASSWORD，不能以 INVALID_EMAIL 或快速返回暴露差异。
+  const email = account && (!byUsername || z.email().safeParse(account.email).success)
+    ? account.email
+    : `${randomUUID()}@navhub.local`;
+  if (body.email === email) return { request, email, byUsername };
+  body.email = email;
+  delete body.identifier;
+  const headers = new Headers(request.headers);
+  headers.delete("content-length");
+  const forwarded = new Request(request, {
+    headers,
+    body: form ? new URLSearchParams(body as Record<string, string>).toString() : JSON.stringify(body),
+  });
+  return { request: forwarded, email, byUsername };
+}
 
 
 function jsonResponse(code: number, body: unknown): Response {
@@ -112,7 +147,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     }
   }
 
-  async function handleWeb(request: Request): Promise<Response | null> {
+  async function handleWeb(request: Request, onLoginEmail?: (email: string) => void): Promise<Response | null> {
     const url = new URL(request.url);
     if (url.pathname === SESSION_PATH) {
       // 会话读取：GET。带 X-Navhub-Subject → 严格绑定校验（网关注入 subject
@@ -178,6 +213,20 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       ]);
       if (disabledNative.has(url.pathname)) {
         return jsonResponse(404, buildErrorEnvelope({ status: 404, message: "该入口已停用，请在账号设置中操作", requestId: request.headers.get("x-request-id") ?? undefined, retryable: false }));
+      }
+      if (request.method === "POST" && url.pathname === "/api/auth/sign-in/email") {
+        const login = await prepareSignIn(request, ctx.repo);
+        if (login) {
+          onLoginEmail?.(login.email);
+          const response = await host.auth.handler(login.request);
+          if (!login.byUsername || !response.ok) return response;
+          // better-auth 成功体默认包含 user.email；用户名入口不回显解析出的邮箱。
+          const data = await response.json() as { user?: { email?: string } };
+          if (data.user) delete data.user.email;
+          const headers = new Headers(response.headers);
+          headers.delete("content-length");
+          return new Response(JSON.stringify(data), { status: response.status, headers });
+        }
       }
       // better-auth 原生 handler：吃 Web Request，Set-Cookie 原样透传
       return host.auth.handler(request);
@@ -271,7 +320,11 @@ async function fastifyDispatch(
 ): Promise<void> {
   reply.hijack();
   try {
-    const response = await runWithLoginClientIp(req.ip ?? null, () => handler.handleWeb(toWebRequest(req)));
+    // 只在本次派发内保留实际送验的邮箱，429 不再从原始请求体读用户名或二次解析。
+    let email = "";
+    const response = await runWithLoginClientIp(req.ip ?? null, () =>
+      handler.handleWeb(toWebRequest(req), (resolved) => { email = resolved; }),
+    );
     if (!response) {
       reply.raw.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
       reply.raw.end(JSON.stringify({ error: "not found" }));
@@ -288,15 +341,6 @@ async function fastifyDispatch(
         if (p && typeof p === "object" && !Array.isArray(p)) parsed = p as Record<string, unknown>;
       } catch {
         parsed = {};
-      }
-      let email = "";
-      try {
-        const rawBody = (req as { body?: unknown }).body;
-        const bodyText = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : "";
-        const reqBody = JSON.parse(bodyText) as { email?: unknown };
-        if (typeof reqBody.email === "string") email = reqBody.email;
-      } catch {
-        email = "";
       }
       const remaining = await handler.loginLockRemainingSeconds(email, req.ip ?? null);
       const quotaLimit = await handler.loginLockQuotaLimit(email, req.ip ?? null);

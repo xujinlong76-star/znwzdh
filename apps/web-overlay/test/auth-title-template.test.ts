@@ -13,7 +13,7 @@
  *   2. 五个子层各自有字符串 title 与 noindex（删父层后不出现无标题路由）。
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -21,9 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 function overlayRoot(): string {
   const candidates = [resolve(HERE, ".."), resolve(HERE, "..", "..", "web-overlay")];
-  const hit = candidates.find(
-    (p) => (p.replace(/\\/g, "/").includes("/web-overlay/") || p.endsWith("/web-overlay")) && existsSync(p),
-  );
+  const hit = candidates.find((p) => basename(p) === "web-overlay" && existsSync(p));
   if (!hit) throw new Error("无法定位 web-overlay 根目录（候选：" + candidates.join(" | ") + "）");
   return hit;
 }

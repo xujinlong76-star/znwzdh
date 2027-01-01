@@ -120,6 +120,39 @@ describe('Universal Bookmarks Export & Import Engine', () => {
       expect(result.items[0].tags).toEqual(['react', 'frontend'])
     })
 
+    it('Netscape 嵌套文件夹关闭后应回退父级，根级条目不归入子文件夹', () => {
+      const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<DL><p>
+  <DT><H3>工作</H3>
+  <DL><p>
+    <DT><A HREF="https://a.example.com">甲站</A>
+    <DT><H3>子项目</H3>
+    <DL><p>
+      <DT><A HREF="https://b.example.com">乙站</A>
+    </DL><p>
+    <DT><A HREF="https://c.example.com">丙站</A>
+  </DL><p>
+  <DT><A HREF="https://d.example.com">丁站</A>
+</DL><p>`
+      const result = parseUniversalBookmarks(html)
+      expect(result.ok).toBe(true)
+      expect(result.items.map((i) => i.folderName)).toEqual([
+        '工作',
+        '子项目',
+        '工作',
+        undefined,
+      ])
+    })
+
+    it('Netscape 单行压缩格式同样按标签顺序回退文件夹', () => {
+      const html =
+        '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><DT><H3>甲夹</H3><DL>' +
+        '<DT><A HREF="https://x.example.com">X站</A></DL>' +
+        '<DT><A HREF="https://y.example.com">Y站</A></DL>'
+      const result = parseUniversalBookmarks(html)
+      expect(result.items.map((i) => i.folderName)).toEqual(['甲夹', undefined])
+    })
+
     it('应正确解析 Markdown 格式书签并提取分类', () => {
       const md = `# 个人书签
 ## 📂 人工智能

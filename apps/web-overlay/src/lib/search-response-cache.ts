@@ -9,6 +9,9 @@
  * 安全边界：
  * - 键就是完整查询串（含 userId/anonId 等个性化参数，天然分键）；
  * - 只缓存 200 响应，错误与非 200 一律不进缓存；
+ * - 降级响应不进缓存：语义超时/熔断时中枢以 200 返回词法结果并带
+ *   degradedChannels / channelTimings.semanticDegraded 标记，若缓存
+ *   20s，故障恢复后仍回放降级结果（线64 缺口一）；
  * - TTL 20s，与中枢 /api/search 的 max-age=20 对齐，不引入比中枢更旧的数据；
  * - 调用方（app/api/search/route.ts）不向中枢转发 Cookie/身份头，中枢侧看到的
  *   永远是匿名请求，共享缓存不会串个性化结果；
@@ -16,6 +19,19 @@
  */
 export const SEARCH_CACHE_TTL_MS = 20_000
 export const SEARCH_CACHE_MAX_ENTRIES = 200
+
+/** 响应体是否带语义降级标记（中枢 degradedChannels / semanticDegraded） */
+export function isDegradedSearchBody(body: unknown): boolean {
+  if (!body || typeof body !== 'object') return false
+  const record = body as Record<string, unknown>
+  if (Array.isArray(record.degradedChannels) && record.degradedChannels.length > 0) return true
+  const timings = record.channelTimings
+  if (timings && typeof timings === 'object') {
+    const degraded = (timings as Record<string, unknown>).semanticDegraded
+    if (typeof degraded === 'string' && degraded.length > 0) return true
+  }
+  return false
+}
 
 interface SearchCacheEntry {
   at: number
@@ -41,6 +57,9 @@ export class SearchResponseCache {
   }
 
   set(key: string, body: unknown, now: number = Date.now()): void {
+    // 降级标记双认（degradedChannels 非空或 semanticDegraded 有值）：
+    // 任一命中即不存，且不污染已有正常条目（降级复写直接丢弃）。
+    if (isDegradedSearchBody(body)) return
     if (!this.map.has(key) && this.map.size >= this.maxEntries) {
       const oldest = this.map.keys().next()
       if (!oldest.done) this.map.delete(oldest.value)

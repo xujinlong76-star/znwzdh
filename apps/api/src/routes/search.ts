@@ -153,7 +153,14 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);
     const facetFilter = clampFacets(parsed.data.facets);
     if (facetFilter.error) return badRequest(reply, "参数无效", facetFilter.error);
-    return runSearch(parsed.data, facetFilter.facets, req);
+    const result = await runSearch(parsed.data, facetFilter.facets, req);
+    // 降级结果不进 20s 缓存（线64 缺口一）：语义超时/熔断的词法结果若被
+    // 浏览器/BFF 缓存，故障恢复后仍回放降级结果。显式 no-store 由
+    // server.ts onSend 尊重（覆盖路由级 maxAge 策略）。
+    if (result.degradedChannels?.length) {
+      reply.header("cache-control", "private, no-store");
+    }
+    return result;
   });
 
   app.post("/api/search", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
@@ -260,7 +267,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     });
     const timings = result.channelTimings;
     if (timings) {
-      try { recordSearchChannels(timings, result.planner === "early-exit" ? "early-exit" : "full"); } catch { recordSearchWriteFailure("channels"); }
+      try { recordSearchChannels(timings, result.planner === "early-exit" ? "early-exit" : result.planner === "circuit-open" ? "circuit-open" : "full"); } catch { recordSearchWriteFailure("channels"); }
     }
     const siteIds = [...new Set(result.hits.map((h) => h.siteId))];
     const siteMap = await ctx.repo.getSitesByIds(siteIds);

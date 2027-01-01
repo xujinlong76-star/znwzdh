@@ -237,6 +237,9 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       useWorker: config.embedding.useWorker,
       allowRemote: config.embedding.allowRemote,
       allowedRemoteHosts: config.embedding.allowedRemoteHosts,
+      maxInFlight: config.embedding.maxInFlight,
+      interactiveQueueMax: config.embedding.interactiveQueueMax,
+      backgroundQueueMax: config.embedding.backgroundQueueMax,
     });
     notes.push("embedding 服务已装配（惰性加载：" + config.embedding.model + " via " + config.embedding.endpoint + "，health 在 ready() 前如实报 semantic=false）");
   } else {
@@ -249,12 +252,21 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       repo,
       fts,
       vectors,
-      // 搜索引擎的查询编码是用户在线请求：interactive，不被离线重索引挤占
-      embed: embedding ? (text: string) => embedding!.encode(text, { priority: "interactive" }) : null,
+      // 搜索引擎的查询编码是用户在线请求：interactive，不被离线重索引挤占；
+      // deadlineAt 透传调度器做排队过期丢弃（已超时的查询不再推理）。
+      embed: embedding
+        ? (text: string, opts?: { deadlineAt?: number }) =>
+            embedding!.encode(text, { priority: "interactive", deadlineAt: opts?.deadlineAt })
+        : null,
     },
-    // semanticMinSimilarity 是 SearchEngineOptions（第二个参数），不是 SearchEngineDeps——
+    // semanticMinSimilarity 等是 SearchEngineOptions（第二个参数），不是 SearchEngineDeps——
     // 放错对象会被 TS2353 挡下（2026-10-29 实测）。
-    { semanticMinSimilarity: config.search.semanticMinSimilarity },
+    {
+      semanticMinSimilarity: config.search.semanticMinSimilarity,
+      semanticDeadlineMs: config.search.semanticDeadlineMs,
+      embedDeadlineMs: config.search.embedDeadlineMs,
+      searchSoftDeadlineMs: config.search.searchSoftDeadlineMs,
+    },
   );
 
   const linucbStartedAt = Date.now();

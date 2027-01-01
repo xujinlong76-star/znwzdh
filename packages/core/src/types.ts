@@ -433,10 +433,18 @@ export interface SearchResult {
   relaxedFacets?: Record<string, string[]>;
   /**
    * Query Planner 决策（v2 新增）。
-   *   "early-exit"  exact 强命中，语义通道被剪枝（省一次 embedding 推理）
-   *   缺席        全通道正常跑（或 fuzzy 兜底）
+   *   "early-exit"   exact 强命中，语义通道被剪枝（省一次 embedding 推理）
+   *   "circuit-open" 语义熔断打开，本次直接跳过语义（词法结果照常）
+   *   缺席           全通道正常跑（或 fuzzy 兜底）
    */
-  planner?: "early-exit";
+  planner?: "early-exit" | "circuit-open";
+  /**
+   * 本次降级的通道（线64 缺口一）：语义超时/队列满/熔断/抛错时为
+   * ["semantic"]，结果只来自词法通道。前端据此提示「语义检索暂不可用，
+   * 已按关键词返回」；缓存层见此标记不得缓存（故障恢复后不回放降级结果）。
+   * 缺席 = 无降级（early-exit 剪枝不是降级，不在此列）。
+   */
+  degradedChannels?: Array<"semantic">;
   /**
    * 各通道耗时明细（供调参 / OTel / Prometheus 透出）。
    *
@@ -451,6 +459,8 @@ export interface SearchResult {
     skippedSemantic: boolean;
     /** 被相似度闸门剔除的向量命中数（闸门关闭时恒为 0） */
     semanticFiltered: number;
+    /** 语义通道降级原因（超时/队列满/熔断/抛错）；缺席 = 未降级 */
+    semanticDegraded?: "timeout" | "queue-full" | "circuit-open" | "error";
   };
   /** 自动从查询中提取到的分面修饰符意图 */
   inferredFacets?: Record<string, string[]>;

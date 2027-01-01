@@ -8,9 +8,12 @@ import type { AppContext } from "./context.ts";
 
 /* ---------------- 检索通道观测（升级 #6：Query Planner 效果量化） ---------------- */
 
-/** planner 决策计数：early-exit（剪掉语义） vs full（全通道） */
+/** planner 决策计数：early-exit（剪掉语义） vs full（全通道） vs circuit-open（熔断短路） */
 let plannerEarlyExit = 0;
 let plannerFull = 0;
+let plannerCircuitOpen = 0;
+/** 语义降级计数（按原因，有界基数 4 类；线64 缺口一可观测面） */
+const semanticDegradedCounts = { timeout: 0, "queue-full": 0, "circuit-open": 0, error: 0 };
 /** 语义通道未执行的次数（planner 剪枝或调用方显式 disableSemantic，≈ 省下的 embedding 推理） */
 export let semanticSkipped = 0;
 /** 各通道累计耗时（毫秒，通道自身墙钟；并行区间可重叠） */
@@ -25,16 +28,20 @@ export function recordSearchChannels(
     pinyinMs: number;
     semanticMs: number;
     skippedSemantic: boolean;
+    semanticDegraded?: "timeout" | "queue-full" | "circuit-open" | "error";
   },
-  /** search() 的真实 planner 决策（"early-exit" | "full"）；不要从 skippedSemantic 反推——
+  /** search() 的真实 planner 决策；不要从 skippedSemantic 反推——
    *  显式 disableSemantic 的请求语义没跑但并非 planner 剪枝，反推会让 early_exit 计数虚高 */
-  decision: "early-exit" | "full",
+  decision: "early-exit" | "full" | "circuit-open",
 ): void {
   if (decision === "early-exit") {
     plannerEarlyExit++;
+  } else if (decision === "circuit-open") {
+    plannerCircuitOpen++;
   } else {
     plannerFull++;
   }
+  if (t.semanticDegraded) semanticDegradedCounts[t.semanticDegraded]++;
   if (t.skippedSemantic) semanticSkipped++;
   channelSums.exact += t.exactMs;
   channelSums.fts += t.ftsMs;
@@ -50,7 +57,9 @@ export function recordSearchChannels(
 export function getSearchPlannerStats(): {
   earlyExit: number;
   full: number;
+  circuitOpen: number;
   semanticSkipped: number;
+  semanticDegraded: { timeout: number; "queue-full": number; "circuit-open": number; error: number };
   samples: number;
   avgMs: { exact: number; fts: number; pinyin: number; semantic: number };
 } {
@@ -59,7 +68,9 @@ export function getSearchPlannerStats(): {
   return {
     earlyExit: plannerEarlyExit,
     full: plannerFull,
+    circuitOpen: plannerCircuitOpen,
     semanticSkipped,
+    semanticDegraded: { ...semanticDegradedCounts },
     samples: channelSamples,
     avgMs: { exact: avg(channelSums.exact), fts: avg(channelSums.fts), pinyin: avg(channelSums.pinyin), semantic: avg(channelSums.semantic) },
   };

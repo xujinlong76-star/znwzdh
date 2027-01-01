@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: '搜索语义通道超时三层防护：deadline 预算+有界队列+熔断降级，降级结果不进缓存', status: '进行中', evidence: '分支 fix/search-embed-timeout-1225 rebase 至 main fb588b6e（零冲突）· 三守卫新基底重跑 20/20 绿 · 待复核合并，未部署', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

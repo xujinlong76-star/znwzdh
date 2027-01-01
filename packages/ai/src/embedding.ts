@@ -14,6 +14,12 @@ export interface EmbeddingConfig {
   /** allowRemote=true 时允许的模型下载主机名（小写精确匹配）；缺省用内置白名单 */
   allowedRemoteHosts?: string[] | undefined;
   useWorker: boolean;
+  /** 调度器在途上限（默认 2，见 EMBEDDING_MAX_IN_FLIGHT）；大机器可调回 4 */
+  maxInFlight?: number | undefined;
+  /** interactive 排队上限（默认 16）；满时立即 reject，引擎降级词法结果 */
+  interactiveQueueMax?: number | undefined;
+  /** background 排队上限（默认 64）；满时立即 reject，由调用方重试/丢弃 */
+  backgroundQueueMax?: number | undefined;
 }
 
 /**
@@ -172,6 +178,40 @@ export type EmbeddingPriority = "interactive" | "background";
 export interface EncodeOptions {
   /** 缺省 interactive：与加优先级之前的「提交即派发」行为一致，老调用方零感知。 */
   priority?: EmbeddingPriority;
+  /**
+   * 排队截止时刻（epoch ms）：任务派发进推理前已越过该时刻则直接丢弃
+   * （reject embedding_queue_expired，不推理）。搜索引擎按 embed 子预算
+   * 传入——已超时的查询再推理纯属烧 CPU，这是引擎层 race 做不到的一步。
+   * 已派发进推理的任务不可取消，结果回来后由调用方按自身 deadline 丢弃。
+   */
+  deadlineAt?: number;
+}
+
+/**
+ * 调度器默认参数（线64 缺口一）：生产 2 核机 ONNX 4 路并发只会互相抢核，
+ * 在途上限降为 2；双队列有界，满时立即 reject 而不是无界排队等死。
+ * env 覆盖见 apps/api config（NAVHUB_EMBED_MAX_INFLIGHT 等）。
+ */
+export const EMBEDDING_MAX_IN_FLIGHT = 2;
+export const EMBEDDING_INTERACTIVE_QUEUE_MAX = 16;
+export const EMBEDDING_BACKGROUND_QUEUE_MAX = 64;
+
+/** 队列已满：立即拒绝入队。code 供引擎区分降级原因（queue-full）。 */
+export class EmbeddingQueueFullError extends Error {
+  readonly code = "embedding_queue_full" as const;
+  constructor(priority: EmbeddingPriority, limit: number) {
+    super(`embedding ${priority} 队列已满（上限 ${limit}），拒绝入队`);
+    this.name = "EmbeddingQueueFullError";
+  }
+}
+
+/** 排队已过期：派发前丢弃、未推理。code 供引擎区分降级原因（timeout）。 */
+export class EmbeddingQueueExpiredError extends Error {
+  readonly code = "embedding_queue_expired" as const;
+  constructor() {
+    super("embedding 排队已越过 deadline，派发前丢弃");
+    this.name = "EmbeddingQueueExpiredError";
+  }
 }
 
 export interface EmbeddingService {
@@ -192,13 +232,18 @@ export interface EmbeddingPrioritySchedulerSnapshot {
 }
 
 export interface EmbeddingPriorityScheduler {
-  submit<T>(priority: EmbeddingPriority, run: () => Promise<T>): Promise<T>;
+  submit<T>(
+    priority: EmbeddingPriority,
+    run: () => Promise<T>,
+    opts?: { deadlineAt?: number },
+  ): Promise<T>;
   snapshot(): EmbeddingPrioritySchedulerSnapshot;
 }
 
 interface QueuedEmbeddingJob {
   priority: EmbeddingPriority;
   enqueuedAt: number;
+  deadlineAt?: number | undefined;
   run: () => Promise<unknown>;
   resolve: (value: never) => void;
   reject: (err: unknown) => void;
@@ -209,20 +254,41 @@ interface QueuedEmbeddingJob {
  * 「谁先被派发进推理」。
  *
  * 语义：
- *  - 在途上限 maxInFlight（默认 4，与 encodeBatch 原有 4 路并发一致，不降吞吐）；
+ *  - 在途上限 maxInFlight（默认 2：生产 2 核机 4 路 ONNX 并发只会抢核；
+ *    encodeBatch 的后台吞吐靠排队而非并发，aging 防饿死保留）；
+ *  - 双队列有界（interactive 16 / background 64）：满时立即 reject
+ *    EmbeddingQueueFullError，调用方降级/重试，不无界排队等死；
+ *  - 带 deadlineAt 的任务派发前已过期则丢弃（reject
+ *    EmbeddingQueueExpiredError，run 不被调用）——引擎 race 超时释放不了
+ *    队列槽位，这一步必须在调度器做；
  *  - 槽位释放时先派发 interactive 队列，再派发 background；同优先级内 FIFO；
  *  - background 队首等待超过 agingMs（默认 3s）时先行派发，防止持续的
  *    interactive 流量把离线批次无限推迟（防饿死）；
  *  - 已派发进推理的任务不可抢占（ONNX 推理不可取消），interactive 的等待
  *    上界是「当前在途任务里最先完成的那一个」。
  *
- * @param options maxInFlight 在途上限；agingMs background 老化阈值；now 时钟注入（测试用）
+ * @param options maxInFlight 在途上限；interactiveQueueMax/backgroundQueueMax
+ *   队列上限；agingMs background 老化阈值；now 时钟注入（测试用）
  * @returns submit / snapshot
  */
 export function createEmbeddingPriorityScheduler(
-  options: { maxInFlight?: number; agingMs?: number; now?: () => number } = {},
+  options: {
+    maxInFlight?: number;
+    interactiveQueueMax?: number;
+    backgroundQueueMax?: number;
+    agingMs?: number;
+    now?: () => number;
+  } = {},
 ): EmbeddingPriorityScheduler {
-  const maxInFlight = Math.max(1, Math.floor(options.maxInFlight ?? 4));
+  const maxInFlight = Math.max(1, Math.floor(options.maxInFlight ?? EMBEDDING_MAX_IN_FLIGHT));
+  const interactiveQueueMax = Math.max(
+    0,
+    Math.floor(options.interactiveQueueMax ?? EMBEDDING_INTERACTIVE_QUEUE_MAX),
+  );
+  const backgroundQueueMax = Math.max(
+    0,
+    Math.floor(options.backgroundQueueMax ?? EMBEDDING_BACKGROUND_QUEUE_MAX),
+  );
   const agingMs = options.agingMs ?? 3_000;
   const now = options.now ?? Date.now;
   const interactiveQueue: QueuedEmbeddingJob[] = [];
@@ -242,6 +308,12 @@ export function createEmbeddingPriorityScheduler(
     while (inFlight < maxInFlight) {
       const job = pickNext();
       if (!job) return;
+      // 排队过期丢弃：派发前已越过 deadline 的任务不再推理（不占槽位），
+      // 继续取下一个——洪峰后队列里积压的过期请求一次清完。
+      if (job.deadlineAt !== undefined && now() > job.deadlineAt) {
+        job.reject(new EmbeddingQueueExpiredError());
+        continue;
+      }
       inFlight += 1;
       void (async () => {
         try {
@@ -257,16 +329,34 @@ export function createEmbeddingPriorityScheduler(
   }
 
   return {
-    submit<T>(priority: EmbeddingPriority, run: () => Promise<T>): Promise<T> {
+    submit<T>(
+      priority: EmbeddingPriority,
+      run: () => Promise<T>,
+      opts?: { deadlineAt?: number },
+    ): Promise<T> {
       return new Promise<T>((resolve, reject) => {
+        // 提交时已过期：立即拒绝，不入队不占槽位。
+        if (opts?.deadlineAt !== undefined && now() > opts.deadlineAt) {
+          reject(new EmbeddingQueueExpiredError());
+          return;
+        }
+        const queue = priority === "interactive" ? interactiveQueue : backgroundQueue;
+        const limit = priority === "interactive" ? interactiveQueueMax : backgroundQueueMax;
+        // 有界队列：只有真的要排队（槽位已满）且队列已达上限才拒绝；
+        // 有空槽时任务随即被 pump 派发，不受队列上限误伤。
+        if (inFlight >= maxInFlight && queue.length >= limit) {
+          reject(new EmbeddingQueueFullError(priority, limit));
+          return;
+        }
         const job: QueuedEmbeddingJob = {
           priority,
           enqueuedAt: now(),
+          deadlineAt: opts?.deadlineAt,
           run: run as () => Promise<unknown>,
           resolve: resolve as (value: never) => void,
           reject,
         };
-        (priority === "interactive" ? interactiveQueue : backgroundQueue).push(job);
+        queue.push(job);
         pump();
       });
     },
@@ -473,7 +563,11 @@ export function createEmbeddingService(
   const vecCache = createEmbeddingCache(2048);
   // 双优先级派发：推理执行（Worker/进程内）统一过调度器，interactive 先于
   // 排队中的 background 派发；缓存命中不进队列（见 encodeOne）。
-  const scheduler = createEmbeddingPriorityScheduler();
+  const scheduler = createEmbeddingPriorityScheduler({
+    maxInFlight: cfg.maxInFlight,
+    interactiveQueueMax: cfg.interactiveQueueMax,
+    backgroundQueueMax: cfg.backgroundQueueMax,
+  });
 
 // 执行一次推理：Worker 失败且尚未就绪时回退进程内推理。
   async function runInference(sliced: string): Promise<Float32Array> {
@@ -507,15 +601,18 @@ export function createEmbeddingService(
   }
 
 // 编码单条文本：走缓存（命中/在途合并都不占调度槽位）；未命中时按优先级派发推理。
-// 同文本并发合并时以先到者的优先级为准——工作已在途，后到者等的是同一份推理。
+// 同文本并发合并时以先到者的优先级与 deadlineAt 为准——工作已在途，
+// 后到者等的是同一份推理；先到者排队过期被丢弃时合并等待者一同降级，
+// 下一请求会重新提交（缓存不存失败）。
   async function encodeOne(
     text: string,
     priority: EmbeddingPriority = "interactive",
+    deadlineAt?: number,
   ): Promise<Float32Array> {
     return vecCache.getOrCompute(text, async (normalized) => {
       const sliced = normalized.slice(0, 2000);
       if (!sliced.trim()) throw new Error("embedding 输入为空");
-      return scheduler.submit(priority, () => runInference(sliced));
+      return scheduler.submit(priority, () => runInference(sliced), { deadlineAt });
     });
   }
 
@@ -563,7 +660,7 @@ export function createEmbeddingService(
         return false;
       }
     },
-    encode: (text, opts) => encodeOne(text, opts?.priority ?? "interactive"),
+    encode: (text, opts) => encodeOne(text, opts?.priority ?? "interactive", opts?.deadlineAt),
 // 批量编码：4 路生产者逐条提交（派发顺序由优先级调度器决定），保持输入顺序返回。
     async encodeBatch(texts: string[], opts?: EncodeOptions) {
       const priority = opts?.priority ?? "interactive";

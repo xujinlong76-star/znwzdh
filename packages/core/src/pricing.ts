@@ -56,7 +56,11 @@ export function pricingOverrideKey(rawUrl: string): string | null {
 export function lookupPricingOverride(rawUrl: string, overrides: PricingOverrides): PricingOverride | null {
   const key = pricingOverrideKey(rawUrl);
   if (!key) return null;
-  return overrides[key] ?? null;
+  // 裸下标会命中原型链：host 为 constructor/__proto__/toString 等单标签时
+  // overrides[key] 返回继承属性（函数/Object.prototype），derivePricing
+  // 随之产出 value=undefined，下游 facet 回填 .trim() 崩溃中断整批。
+  // 只认自有键，继承属性一律当未命中。
+  return Object.hasOwn(overrides, key) ? (overrides[key] ?? null) : null;
 }
 
 export interface PricingSignalInput {

@@ -222,7 +222,10 @@ export function normalizeFacets(
         values = [v.trim().toLowerCase()];
       }
       if (values.length > 0) {
-        setOwnRecordValue(out, key, [...new Set(values)]);
+        // 同轴大小写/空白变体合并去重保序（与 clampFacetFilter 同口径）：
+        // 覆盖写会静默丢掉先到的值；键任意，hasOwn 守卫原型名键。
+        const existing = Object.hasOwn(out, key) ? (out[key] ?? []) : [];
+        setOwnRecordValue(out, key, [...new Set([...existing, ...values])]);
       }
     }
   }
@@ -352,6 +355,8 @@ export function clampFacetFilter(input: unknown, options?: FacetFilterOptions): 
     return { error: `facets 最多 ${FACET_MAX_KEYS} 个键，收到 ${entries.length} 个` };
   }
   const facets: Record<string, string[]> = {};
+  // allowUncontrolled 同轴累计 raw 值数：拆成大小写/空白变体也不能绕过单轴预算。
+  const uncontrolledRawCounts = new Map<string, number>();
   for (const [rawKey, rawValue] of entries) {
     const key = rawKey.trim();
     if (!key) continue;
@@ -385,7 +390,18 @@ export function clampFacetFilter(input: unknown, options?: FacetFilterOptions): 
     }
     const normalizedKey = key.toLowerCase();
     if (options?.allowUncontrolled) {
-      setOwnRecordValue(facets, normalizedKey, [...new Set(values)]);
+      // 与受控分支同口径：同轴（trim+小写后同名）多次出现合并去重保序，
+      // 轴内语义是 OR，覆盖写会静默丢掉先到的值。键任意，必须 hasOwn 守卫，
+      // 否则 __proto__/constructor 等原型名轴会读到继承的非数组真值。
+      const total = (uncontrolledRawCounts.get(normalizedKey) ?? 0) + values.length;
+      if (total > FACET_MAX_VALUES_PER_KEY) {
+        return {
+          error: `facets.${normalizedKey} 最多 ${FACET_MAX_VALUES_PER_KEY} 个值，收到 ${total} 个`,
+        };
+      }
+      uncontrolledRawCounts.set(normalizedKey, total);
+      const existing = Object.hasOwn(facets, normalizedKey) ? (facets[normalizedKey] ?? []) : [];
+      setOwnRecordValue(facets, normalizedKey, [...new Set([...existing, ...values])]);
       continue;
     }
     const axis = Object.hasOwn(FACET_QUERY_KEY_ALIASES, normalizedKey)

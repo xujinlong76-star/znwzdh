@@ -216,4 +216,48 @@ describe("clampFacetFilter：受控词表白名单（分面爬取防御小步 5�
       lang: ["zh"],
     });
   });
+
+  it("allowUncontrolled 同轴大小写/空白变体合并去重保序，lang/language 仍分开", () => {
+    const result = clampFacetFilter(
+      { Pricing: ["free", "paid"], " pricing ": ["paid", "trial"], lang: ["zh"], language: ["en"] },
+      { allowUncontrolled: true },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.facets).toEqual({ pricing: ["free", "paid", "trial"], lang: ["zh"], language: ["en"] });
+    expect(
+      clampFacetFilter({ Custom_Axis: ["a"], custom_axis: ["b"] }, { allowUncontrolled: true }).facets,
+    ).toEqual({ custom_axis: ["a", "b"] });
+  });
+
+  it("allowUncontrolled 原型名轴不抛错、不污染原型，同轴变体合并", () => {
+    const input = JSON.parse(
+      '{"__proto__":["a"],"__PROTO__":["b"],"constructor":["c"],"Constructor":["d"]}',
+    ) as Record<string, string[]>;
+    const result = clampFacetFilter(input, { allowUncontrolled: true });
+    expect(result.error).toBeUndefined();
+    expect(Object.hasOwn(result.facets ?? {}, "__proto__")).toBe(true);
+    expect(result.facets?.["__proto__"]).toEqual(["a", "b"]);
+    expect(result.facets?.["constructor"]).toEqual(["c", "d"]);
+    expect(({} as Record<string, unknown>)["a"]).toBeUndefined();
+  });
+
+  it("allowUncontrolled 同轴 raw 累计预算：拆分变体不能绕过 200 上限", () => {
+    const mk = (n: number, p: string) => Array.from({ length: n }, (_, i) => `${p}${i}`);
+    expect(
+      clampFacetFilter({ Pricing: mk(101, "a"), pricing: mk(100, "b") }, { allowUncontrolled: true }).error,
+    ).toContain(String(FACET_MAX_VALUES_PER_KEY));
+    const ok = clampFacetFilter(
+      { Pricing: mk(100, "a"), pricing: mk(100, "b") },
+      { allowUncontrolled: true },
+    );
+    expect(ok.error).toBeUndefined();
+    expect(ok.facets?.["pricing"]).toHaveLength(FACET_MAX_VALUES_PER_KEY);
+    // raw 口径：含重复也计数，与单键去重前计数一致
+    expect(
+      clampFacetFilter(
+        { Pricing: Array.from({ length: 150 }, () => "free"), pricing: mk(51, "b") },
+        { allowUncontrolled: true },
+      ).error,
+    ).toContain(String(FACET_MAX_VALUES_PER_KEY));
+  });
 });

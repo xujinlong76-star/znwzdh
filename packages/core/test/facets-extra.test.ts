@@ -99,6 +99,17 @@ describe("normalizeFacets", () => {
     expect(normalizeFacets({}, ["  ", ""])).toEqual({});
     expect(normalizeFacets({ pricing: ["free"] }, null)).toEqual({ pricing: ["free"] });
   });
+
+  it("同轴大小写/空白变体合并去重保序，原型名键不污染", () => {
+    expect(
+      normalizeFacets({ Pricing: ["free", "paid"], " pricing ": ["paid", "trial"] }),
+    ).toEqual({ pricing: ["free", "paid", "trial"] });
+    const input = JSON.parse('{"__proto__":["a"],"__PROTO__":["b"]}') as Record<string, string[]>;
+    const out = normalizeFacets(input);
+    expect(Object.hasOwn(out, "__proto__")).toBe(true);
+    expect(out["__proto__"]).toEqual(["a", "b"]);
+    expect(({} as Record<string, unknown>)["a"]).toBeUndefined();
+  });
 });
 
 describe("分面推导（A15 强信号）", () => {

@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref } from '@/lib/safe-url'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -76,9 +77,12 @@ function shareCanonical(slug: string): string {
 // 取对照表分享详情（中枢 /api/compare/shares/<slug>，60s 缓存）。
 async function loadCompareShare(slug: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 0)
+  const probe = await hubGetProbe<CompareShareDetail>('/api/compare/shares/' + encodeURIComponent(slug), 0)
+  // 失败结果短命（与首页 homeCacheLife 同口径）：failed 探针的 noindex
+  // 降级壳被 30/60/600 长缓存时，中枢恢复后爬虫仍抓到不可索引空壳。
+  cacheLife(homeCacheLife(probe.status === 'failed'))
+  return probe
 }
 
 // 冻结日期格式化为中文日期（Asia/Shanghai），非法值返回「未知日期」。

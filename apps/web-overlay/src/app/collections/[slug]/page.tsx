@@ -13,6 +13,7 @@ import { JsonLd } from '@/components/json-ld'
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet, hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -54,19 +55,25 @@ type CollectionDetail = { collection: HubCollection; sites: HubCollectionDetailS
 /** generateMetadata 与页面共用；同请求内 fetch memoization 去重 */
 async function loadCollection(slug: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const probe = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
   // revalidate 必须 >0：同 site/[id]——'use cache' 内探针 fetch 不进 Data Cache
   // 会被 Cache Components 判为运行时数据，预渲染被拦。
-  if (probe.status !== 'failed') return probe
+  if (probe.status !== 'failed') {
+    cacheLife(homeCacheLife(false))
+    return probe
+  }
   // 中枢冷启动/瞬时抖动会让首探失败：降级壳没有 h1/JSON-LD，会被 ISR
   // 收录契约判红（CI 实测）。隔 300ms 重试一次，仍失败才走降级——真故障时
   // 降级语义不变。重试同样走 revalidate=60：失败的探针不会进 Data Cache，
   // 本次仍是实时读；用 0 会把整页钉成运行时数据（与 site/[id] 的 loadSite
   // 同款），'use cache' 失效。
   await new Promise((resolve) => setTimeout(resolve, 300))
-  return hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  const retried = await hubGetProbe<CollectionDetail>('/api/collections/' + encodeURIComponent(slug), 60)
+  // 失败结果短命（与首页 homeCacheLife 同口径）：重试仍 failed 时 noindex
+  // 降级壳不被 30/60/600 长缓存，中枢恢复后至多约 5s 触发再生。
+  cacheLife(homeCacheLife(retried.status === 'failed'))
+  return retried
 }
 
 /**

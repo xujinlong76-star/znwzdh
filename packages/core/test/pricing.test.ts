@@ -103,6 +103,17 @@ describe("derivePricing 覆盖表优先", () => {
   });
 });
 
+describe("lookupPricingOverride 原型链守卫", () => {
+  it("host 为 constructor/__proto__/toString 等单标签时不命中继承属性", () => {
+    for (const host of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"]) {
+      expect(lookupPricingOverride(`https://${host}/`, PRICING_OVERRIDES)).toBeNull();
+      const r = derivePricing({ url: `https://${host}/` }, PRICING_OVERRIDES);
+      expect(r.value).toBe("unknown");
+      expect(r.source).toBe("unknown");
+    }
+  });
+});
+
 describe("derivePricing 强信号规则（收紧版）", () => {
   const d = (description: string) => derivePricing({ url: "https://x.example.com", description }, PRICING_OVERRIDES).value;
   it("明示开源 → open_source", () => {

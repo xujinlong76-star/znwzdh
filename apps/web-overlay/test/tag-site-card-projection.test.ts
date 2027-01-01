@@ -3,7 +3,8 @@
  * 的 titleEn/descriptionEn/health/facets/时间戳等不进 RSC flight。
  *
  * 变异证明：把 projectTagSiteCard 改回透传（如 return site / {...site}）会红：
- *  - 结构断言：输出字段集合严格等于 id/url/title/description/iconKey/tags/status；
+ *  - 结构断言：输出字段集合严格等于 id/slug/url/title/description/iconKey/tags/status
+ *    （slug 必须透传：卡片详情链与 ItemList 出规范 /site/{slug}，漏掉即全量 UUID 一跳 301）；
  *  - 体积断言：100 条投影体积远小于完整 HubSite 序列化；
  *  - 源码断言：page 传 projectTagSiteCards(sites)、岛的 state 与重试回填
  *    都走 TagSiteCard 投影，不再把 HubSite[] 整包下发。
@@ -21,6 +22,7 @@ const read = (rel: string) => readFileSync(join(here, '..', rel), 'utf8')
 function makeSite(i: number): HubSite {
   return {
     id: `site-${i}`,
+    slug: `site-slug-${i}`,
     url: `https://example-${i}.com`,
     title: `站点${i}`,
     titleEn: `Site ${i}`,
@@ -42,13 +44,14 @@ function makeSite(i: number): HubSite {
 }
 
 describe('projectTagSiteCard', () => {
-  it('只保留卡片与筛选消费的 7 个字段', () => {
+  it('只保留卡片与筛选消费的 8 个字段（含 slug 详情链）', () => {
     const out = projectTagSiteCard(makeSite(1))
     expect(Object.keys(out).sort()).toEqual(
-      ['description', 'iconKey', 'id', 'status', 'tags', 'title', 'url'].sort(),
+      ['description', 'iconKey', 'id', 'slug', 'status', 'tags', 'title', 'url'].sort(),
     )
     expect(out).toEqual({
       id: 'site-1',
+      slug: 'site-slug-1',
       url: 'https://example-1.com',
       title: '站点1',
       description: '站点1的简介，介绍核心功能与适用人群。',
@@ -68,6 +71,8 @@ describe('projectTagSiteCard', () => {
   it('page 与岛都走投影，不整包下发 HubSite', () => {
     const page = read('src/app/tags/[slug]/page.tsx')
     expect(page).toContain('initialSites={projectTagSiteCards(sites)}')
+    // ItemList JSON-LD 同样传 slug，出规范详情 URL 不走 UUID 一跳
+    expect(page).toContain('({ id: site.id, slug: site.slug, title: site.title })')
     const board = read('src/components/tag-results-board.tsx')
     expect(board).toContain('initialSites: TagSiteCard[]')
     expect(board).toContain('useState<TagSiteCard[]>(initialSites)')

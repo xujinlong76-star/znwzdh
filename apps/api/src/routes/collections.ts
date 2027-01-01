@@ -77,13 +77,18 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
   /* ----------------------- 精选专题管理 (写操作) ----------------------- */
 
+  // sort 落 PG INTEGER(int4) 列：小数/超 int4 值须在 zod 层拒为 400，
+  // 否则直达存储层报 invalid input / out of range 变 500（与 favorites
+  // sort 的 z.number().int() 口径对齐，并补 int4 范围）。
+  const sortSchema = z.number().int().min(-2_147_483_648).max(2_147_483_647).optional();
+
   const collectionCreateSchema = z.object({
     slug: z.string().trim().min(1).max(100),
     title: z.string().trim().min(1).max(200),
     description: z.string().trim().nullable().optional(),
     kind: z.enum(["topic", "geo", "roadmap"]).optional(),
     icon: z.string().nullable().optional(),
-    sort: z.number().optional(),
+    sort: sortSchema,
     enabled: z.boolean().optional(),
     sites: z.array(z.string()).optional(),
   });
@@ -122,7 +127,7 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     description: z.string().trim().nullable().optional(),
     kind: z.enum(["topic", "geo", "roadmap"]).optional(),
     icon: z.string().nullable().optional(),
-    sort: z.number().optional(),
+    sort: sortSchema,
     enabled: z.boolean().optional(),
   });
 
@@ -181,7 +186,7 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   const itemAddSchema = z.object({
     siteId: z.string().trim().min(1),
     note: z.string().trim().nullable().optional(),
-    sort: z.number().optional(),
+    sort: sortSchema,
   });
 
   app.post("/api/collections/:id/items", { config: { scope: "write" } }, async (req, reply) => {
@@ -216,7 +221,7 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
 
   const itemPatchSchema = z.object({
     note: z.string().trim().nullable().optional(),
-    sort: z.number().optional(),
+    sort: sortSchema,
   });
 
   app.patch("/api/collections/:id/items/:siteId", { config: { scope: "write" } }, async (req, reply) => {

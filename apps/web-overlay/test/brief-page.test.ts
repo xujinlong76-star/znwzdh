@@ -74,6 +74,20 @@ describe('简报页源码守卫', () => {
     expect(page).toContain("newSitesScope === 'today'")
     expect(page).toContain('最近收录')
   })
+
+  it('BriefBody 并行取 brief 与 hotlist，降级分支不二次串行取 hotlist（full-audit-1228 D）', () => {
+    const body = page.slice(page.indexOf('async function BriefBody()'))
+    // 两 loader 出现在同一 Promise.all 中（互不依赖，串行最坏叠加两轮重试）
+    expect(body).toMatch(
+      /const \[brief, hotlist\] = await Promise\.all\(\[\s*loadBriefTodayCached\(\),\s*loadHotlistCached\(\),\s*\]\)/,
+    )
+    // if (!brief) 降级分支复用并行取到的 hotlist，不再有第二次调用；
+    // BriefBody 段内 loadHotlistCached() 只许出现这一次（HotlistSection 的
+    // provided ?? 兜底取数在段外，不在此限）。
+    const briefBodyOnly = body.slice(0, body.indexOf('async function HotlistSection'))
+    expect(briefBodyOnly.match(/loadHotlistCached\(\)/g)).toHaveLength(1)
+    expect(briefBodyOnly).not.toContain('const hotlist = await loadHotlistCached()')
+  })
 })
 
 describe('热榜站内搜入口（升级第 7 条）', () => {
@@ -203,6 +217,22 @@ describe('简报页 metadata 收录口径与正文同源（战略轮次42，#844
     expect(meta).toContain('loadHotlistCached()')
     expect(meta).toContain('hotlistItems > 0')
     expect(meta).toContain('当前共 ${hotlistItems} 条')
+  })
+
+  it('metadata 双 loader 并行启动、按需 await（方案 A，不裸 Promise.all）', () => {
+    // brief 与 hotlist 同时起跑；新鲜简报分支不等 hotlist（裸
+    // Promise.all 会让新鲜路径白等 hotlist 故障重试），故先启动、
+    // 只在需要时 await hotlistPromise。
+    const briefStart = meta.indexOf('const briefPromise = loadBriefTodayCached()')
+    const hotlistStart = meta.indexOf('const hotlistPromise = loadHotlistCached()')
+    const briefAwait = meta.indexOf('await briefPromise')
+    expect(briefStart).toBeGreaterThanOrEqual(0)
+    expect(hotlistStart).toBeGreaterThanOrEqual(0)
+    expect(briefAwait).toBeGreaterThan(briefStart)
+    expect(briefAwait).toBeGreaterThan(hotlistStart)
+    expect(meta).toContain('const hotlist = await hotlistPromise')
+    expect(meta).not.toContain('const brief = await loadBriefTodayCached()')
+    expect(meta).not.toContain('const hotlist = await loadHotlistCached()')
   })
 
   it('只剩过期存档或降级壳时 noindex，存档标题带日期不冒充今天', () => {

@@ -36,6 +36,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
       { title: '站点图标补齐 5 站：字母兜底 151→146', status: '已上线', evidence: 'PR #1771 · f8b28ce2 · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd' },
       { title: '更新日记状态改实：A5 简报岛等条目按真实上线状态标注', status: '已上线', evidence: 'PR #1791 · 43e7d57e · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd' },
       { title: '今日简报岛 A5：首页简报入口（默认收起，展开看热榜/追剧/收藏健康）', status: '已上线', evidence: 'PR #1711 · 已上线 2026-12-28 部署 run 52241640295 · main 013d99f7' },
+      { title: '每日简报页并行取数+失败熔断+metadata 并行：简报与热榜同时加载，中枢故障时快速降级不再久等', status: '进行中', evidence: 'fix/brief-schemeA-1229 叠 fix/brief-parallel-1228@4c856df · 基底 main fb588b6e · 未合并未部署', scope: '内部' },
       { title: '慢站止血：向量化模型不可用时自动熔断，不再反复重试拖慢全站', status: '已上线', evidence: 'PR #1784 · a7b91ddaa3 · 已上线 2026-12-28 部署 run 52241640295 · main 013d99f7', scope: '内部' },
       { title: '部署门禁语法修复：补守卫缺失闭合括号，解 TS1005 拦部署', status: '已上线', evidence: 'PR #1785 · f81926f187 · 已上线 2026-12-28 部署 run 52241640295 · main 013d99f7', scope: '内部' },
     ],

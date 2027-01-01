@@ -65,7 +65,16 @@ export async function generateMetadata(): Promise<Metadata> {
   // 口径抛错，会让 /brief 静态预渲染直接失败、整个 next build 退出
   // （PR #615 E2E 两作业实证）。运行时语义不变：成功进缓存、失败不进。
   await connection()
-  const brief = await loadBriefTodayCached()
+  // brief 与 hotlist 并行启动、按需 await（2026-12-29 方案 A）：旧串行
+  // 双失败最坏 81s 阻塞 TTFB（Suspense 救不了 head）；裸 Promise.all
+  // 又会让新鲜简报路径白等 hotlist 故障重试。故先同时起跑，只在
+  // 无新鲜简报时才 await hotlistPromise（此时已并行跑了 brief 的
+  // 时长），双失败最坏 max 一份、新鲜路径零新增等待。loader 永不
+  // reject（熔断外层折叠 null），早返回无未处理拒绝；hotlist 预取
+  // 顺带填 use-cache 供 BriefBody/HotlistSection。
+  const briefPromise = loadBriefTodayCached()
+  const hotlistPromise = loadHotlistCached()
+  const brief = await briefPromise
   const briefHasItems = brief !== null && brief.hotPicks.length + brief.newSites.length > 0
   if (brief && briefHasItems && isBriefFresh(brief.date)) {
     // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
@@ -82,7 +91,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   // 无新鲜简报时正文仍渲染全网热榜（每小时更新）：热榜有真实条目即
   // 可索引，描述只报热榜真实条数，不冒充简报/新收录已生成。
-  const hotlist = await loadHotlistCached()
+  const hotlist = await hotlistPromise
   const hotlistItems = (hotlist?.sources ?? []).reduce((sum, source) => sum + source.items.length, 0)
   if (hotlistItems > 0) {
     const description = `全网热榜（微博/百度/头条/抖音/B站/知乎）每小时更新，当前共 ${hotlistItems} 条，一页看完今天值得看的。`
@@ -294,16 +303,22 @@ function BriefBodySkeleton() {
 
 async function BriefBody() {
   await connection()
-  const brief = await loadBriefTodayCached()
   // 精选区要给过期源打标（fullscan-1211 ⑨：知乎抓取失败 655 小时的旧缓存
   // 在精选区无任何过期标识）：热榜源状态与精选同源，缓存读便宜，一并取。
-  const hotlistForPicks = brief ? await loadHotlistCached() : null
+  // brief 与 hotlist 互不依赖，且 brief 为 null 时降级分支同样需要 hotlist：
+  // 并行取，冷缓存/中枢抖动时少一个串行往返（每 loader 内层两枪最坏
+  // 20.25s、外层 30s 熔断，方案 A；串行最坏叠加两份）。语义不变：
+  // 下方 brief/hotlist 分支原样。
+  const [brief, hotlist] = await Promise.all([
+    loadBriefTodayCached(),
+    loadHotlistCached(),
+  ])
+  const hotlistForPicks = brief ? hotlist : null
   const staleSourceIds = new Set(
     (hotlistForPicks?.sources ?? []).filter((s) => s.status === 'stale').map((s) => s.id),
   )
   if (!brief) {
     // 简报取不到时再看热榜：双双取不到才是降级壳（与迁移前口径一致）。
-    const hotlist = await loadHotlistCached()
     if (!hotlist) {
       return (
         <section className="rounded-xl border bg-card p-6 text-center">

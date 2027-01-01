@@ -294,6 +294,7 @@ export default async function VideoSeoDetailPage({
           <span>/</span>
           <Link
             href={`/videos?c=${encodeURIComponent(categoryId)}`}
+            rel="nofollow"
             className="hover:text-amber-400 transition-colors"
           >
             {categoryTitle}
@@ -515,6 +516,7 @@ export default async function VideoSeoDetailPage({
               </h2>
               <Link
                 href={`/videos?c=${encodeURIComponent(categoryId)}`}
+                rel="nofollow"
                 className="text-xs text-amber-400 hover:underline"
               >
                 查看全部 {categoryTitle} 视频 →

@@ -872,7 +872,7 @@ export function SimilarSitesExplorer({
 
           {mode === 'embedded' && (
             <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1">
-              <Link href={`/similar?q=${encodeURIComponent(displayTargetHost)}`}>
+              <Link href={`/similar?q=${encodeURIComponent(displayTargetHost)}`} rel="nofollow">
                 <Compass className="h-3.5 w-3.5 text-primary" />
                 <span>全景发现</span>
                 <ArrowRight className="h-3 w-3" />
@@ -1815,6 +1815,7 @@ export function SimilarSitesExplorer({
                         <Button asChild size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1">
                           <Link
                             href={`/similar?q=${encodeURIComponent(host || item.site.title)}`}
+                            rel="nofollow"
                             title={`以「${item.site.title}」为起点继续查相似站`}
                           >
                             <Radar className="h-3 w-3 text-primary" />

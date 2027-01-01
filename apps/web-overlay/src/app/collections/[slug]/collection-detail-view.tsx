@@ -603,7 +603,7 @@ ${items}
                 </div>
               </div>
               <Button asChild size="sm" variant="outline" className="text-xs shrink-0 self-start sm:self-auto border-blue-500/30 text-blue-700 dark:text-blue-400 hover:bg-blue-500/10">
-                <Link href={`/videos?q=${encodeURIComponent(collection.title)}`}>
+                <Link href={`/videos?q=${encodeURIComponent(collection.title)}`} rel="nofollow">
                   <span>查看相关视频</span>
                   <ArrowRight className="w-3.5 h-3.5 ml-1" />
                 </Link>
@@ -935,7 +935,7 @@ ${items}
           <div id="correction" className="scroll-mt-20 rounded-2xl border border-border/70 bg-surface p-4">
             <h2 className="text-base font-bold">纠错</h2>
             <p className="mt-1 text-sm text-muted-foreground">发现链接失效、信息有误或收录不当？欢迎提交纠错，编辑部会核实后更新。</p>
-            <a href={editorial.correctionHref} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-sm font-medium text-primary hover:underline">提交纠错</a>
+            <a href={editorial.correctionHref} target="_blank" rel="nofollow noopener noreferrer" className="mt-2 inline-flex text-sm font-medium text-primary hover:underline">提交纠错</a>
           </div>
         </section>
       ) : null}

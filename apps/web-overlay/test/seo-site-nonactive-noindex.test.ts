@@ -36,4 +36,26 @@ describe('/site/[id] pending/archived noindex', () => {
   it('canonical 仍自指站点详情路径', () => {
     expect(metadata).toContain('alternates: { canonical }')
   })
+
+  // 正文 JSON-LD 必须与 metadata 同公式门控（#844，2026-12-25 fixall）：
+  // pending/archived 已 noindex，WebPage/子站 ItemList/BreadcrumbList
+  // 此前只按 site 非空输出，给不可索引页背书。broken 保留收录不关。
+  const body = page.slice(page.indexOf('export default async function SiteDetailPage'))
+
+  it('正文 indexable 谓词与 metadata 同公式（pending/archived 关、broken 不关）', () => {
+    expect(body).toContain(
+      "site !== null && site.status !== 'pending' && site.status !== 'archived'",
+    )
+    expect(body).not.toContain("site.status !== 'broken'")
+  })
+
+  it('WebPage 与子站 ItemList JSON-LD 跟随 indexable 门控', () => {
+    expect(body).toContain('site && origin && indexable')
+    expect(body).toContain('site && indexable && subLinks.length > 0')
+  })
+
+  it('BreadcrumbList 跟随 indexable 门控（不再只看 site 非空）', () => {
+    expect(body).toContain('jsonLd={indexable}')
+    expect(body).not.toContain('jsonLd={Boolean(site)}')
+  })
 })

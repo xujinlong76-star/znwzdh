@@ -456,6 +456,13 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     { label: site?.title ?? '站点详情', path: sitePath },
   ]
 
+  // 可索引判定与 generateMetadata 同公式（#844）：pending/archived 已
+  // noindex,follow，正文三处 JSON-LD（WebPage/子站 ItemList/
+  // BreadcrumbList）同步关闭，不给不可索引页背书；broken 按
+  // 2026-12-23 拍板保留收录，照常输出。降级壳（site=null）同关。
+  const indexable =
+    site !== null && site.status !== 'pending' && site.status !== 'archived'
+
   // WebPage JSON-LD（#844）：页面实体 + 真实 datePublished/dateModified，
   // 与 sitemap lastModified 同源（site.updatedAt）。origin 只走
   // configuredSiteOrigin（与 Breadcrumbs 同口径，缺配置不输出，
@@ -470,7 +477,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   // 日期守卫时钟：'use cache' 注入，预渲染不直读 Date.now()（#901 ISR 红）
   const serverNowMs = await loadNowMs()
   const webPageLd =
-    site && origin
+    site && origin && indexable
       ? siteDetailWebPageLd(origin, {
           id: site.id,
           slug: site.slug,
@@ -490,7 +497,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   // 无子站不输出；降级壳（site=null）不输出，同 webPageLd 口径。
   const subLinks = site ? sortSubLinks(directSubLinks(site.actions)) : []
   const subLinksLd =
-    site && subLinks.length > 0
+    site && indexable && subLinks.length > 0
       ? subLinksItemListLd(
           `${site.title} ${SUB_LINK_TEMPLATE_TITLES[resolveSubLinkTemplate({ siteUrl: site.url, categoryTitle: context.category?.title ?? null, tags: site.tags, links: subLinks })]}`,
           subLinks,
@@ -514,7 +521,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         relatedScope={context.relatedScope}
         relatedLabel={context.relatedLabel}
         relatedCategory={context.relatedCategory}
-        breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+        breadcrumb={<Breadcrumbs items={crumbs} jsonLd={indexable} />}
         archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
       />
     </>

@@ -69,7 +69,8 @@ export async function listTagsWithCounts(
   if (group && group.trim()) params.push(group.trim());
   if (typeof limit === "number" && Number.isFinite(limit) && limit > 0) {
     sql += " LIMIT ?";
-    params.push(Math.trunc(limit));
+    // limit>0 时钳最小 1：0.5 截断为 0 会让 LIMIT 0 回空，与路由层 0=无限制口径冲突
+    params.push(Math.max(1, Math.trunc(limit)));
   }
 
   const rows = await repo.raw(sql, params);

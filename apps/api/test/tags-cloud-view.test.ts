@@ -84,4 +84,12 @@ describe("GET /api/tags?view=cloud", () => {
     expect(limited).toHaveLength(1);
     expect(Object.keys(limited[0]).sort()).toEqual(["count", "name", "slug", "updatedAt"]);
   });
+
+  it("limit 小数<1 钳为 1，不回全量也不回空", async () => {
+    const frac = (await app.inject({ method: "GET", url: "/api/tags?minCount=1&limit=0.5" })).json();
+    expect(frac).toHaveLength(1);
+    expect(frac[0].name).toBe("Alpha");
+    const fracCloud = (await app.inject({ method: "GET", url: "/api/tags?minCount=1&limit=0.9&view=cloud" })).json();
+    expect(fracCloud).toHaveLength(1);
+  });
 });

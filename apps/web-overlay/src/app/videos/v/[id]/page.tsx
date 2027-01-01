@@ -68,7 +68,9 @@ function matchInCategory(cat: NavigationData["navigationItems"][number], safeId:
   for (const candidate of cat.items || []) {
     if (matchesVideoIdentifier(candidate, safeId)) {
       const enriched = enrichVideoItemSeo(candidate, cat.title)
-      const relatedPool = catItems.filter((it) => it.id !== candidate.id && it.enabled !== false)
+      // 相关推荐只链有 videoConfig 的条目：无配置条目详情页已按不存在
+      // 处理（matchesVideoIdentifier），链过去只会 404。
+      const relatedPool = catItems.filter((it) => it.id !== candidate.id && it.enabled !== false && !!it.videoConfig)
       const related = getRelatedVideos(candidate, relatedPool, 6)
         .map((it) => enrichVideoItemSeo(it, cat.title))
       return {
@@ -84,7 +86,9 @@ function matchInCategory(cat: NavigationData["navigationItems"][number], safeId:
     for (const candidate of sub.items || []) {
       if (matchesVideoIdentifier(candidate, safeId)) {
         const enriched = enrichVideoItemSeo(candidate, `${cat.title} ${sub.title}`)
-        const relatedPool = catItems.filter((it) => it.id !== candidate.id && it.enabled !== false)
+        // 相关推荐只链有 videoConfig 的条目：无配置条目详情页已按不存在
+      // 处理（matchesVideoIdentifier），链过去只会 404。
+      const relatedPool = catItems.filter((it) => it.id !== candidate.id && it.enabled !== false && !!it.videoConfig)
         const related = getRelatedVideos(candidate, relatedPool, 6)
           .map((it) => enrichVideoItemSeo(it, cat.title))
         return {
@@ -148,11 +152,16 @@ async function loadVideoContext(rawId: string): Promise<MatchedVideoContext | nu
 }
 
 // 判断视频条目是否匹配目标标识（id / seoSlug / bvid / videoId）。
+// 无 videoConfig 的条目一律不匹配（含 id 直达）：详情页正文依赖
+// videoConfig 渲染播放器与 VideoObject，无配置条目此前可 id 命中后在
+// 正文解引用抛错 500，且 metadata 给 index:true，与 videos sitemap /
+// ItemList「无 videoConfig 排除」的口径不一致。按不存在处理走 404，
+// 三方同口径。
 function matchesVideoIdentifier(item: NavigationSubItem, target: string): boolean {
   if (!item) return false
-  if (item.id === target) return true
   const vc = item.videoConfig
   if (!vc) return false
+  if (item.id === target) return true
   if (vc.seoSlug && vc.seoSlug === target) return true
   if (vc.bvid && vc.bvid.toLowerCase() === target.toLowerCase()) return true
   if (vc.videoId && vc.videoId === target) return true
@@ -218,7 +227,7 @@ export async function generateMetadata({
     vc?.seoDescription?.trim() ? vc.seoDescription : item.description,
     `${item.title}（${categoryTitle}精选视频课程，支持章节跳转与字幕检索）。`,
   )
-  const isIndexable = vc?.indexable !== false && vc?.healthStatus !== 'broken' && item.enabled !== false
+  const isIndexable = !!vc && vc.indexable !== false && vc.healthStatus !== 'broken' && item.enabled !== false
 
   return {
     title,

@@ -453,3 +453,19 @@ describe('buildDecisionFaq 扩问 PR-A：模板问句保留、答案只拼真实
     expect(com.some((f) => f.q.includes('商用') && f.a.includes('可商用'))).toBe(true)
   })
 })
+
+describe('toolFactRows 脏价格守卫', () => {
+  it('负数/小数分/Infinity/超长币种回待核验，正常价格原样', async () => {
+    const { toolFactRows } = await import('../src/lib/site-decision')
+    const row = (value: unknown) => toolFactRows({
+      level: 'basic',
+      fields: [{ field: 'startingPrice', status: 'verified', value, verifiedAt: '2026-12-16', sourceUrl: null, note: null, stale: false }],
+    })[0].valueText
+    expect(row({ amountMinor: -500, currency: 'USD', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: 100.5, currency: 'USD', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: Infinity, currency: 'USD', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: 1500, currency: 'USD 超长币种串', period: 'month' })).toBe('待核验')
+    expect(row({ amountMinor: 1500, currency: 'USD', period: 'month' })).toBe('USD 15/月 起')
+    expect(row({ amountMinor: 0, currency: 'CNY' })).toBe('CNY 0 起')
+  })
+})

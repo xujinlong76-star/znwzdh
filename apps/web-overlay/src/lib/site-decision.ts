@@ -123,8 +123,12 @@ export interface ToolFactRow {
 function toolFactValueText(field: string, value: unknown): string {
   if (field === 'startingPrice' && value && typeof value === 'object') {
     const price = value as { amountMinor?: unknown; currency?: unknown; period?: unknown; basis?: unknown }
-    const amount = typeof price.amountMinor === 'number' ? price.amountMinor / 100 : null
-    const currency = typeof price.currency === 'string' ? price.currency : ''
+    const amount =
+      Number.isSafeInteger(price.amountMinor) && (price.amountMinor as number) >= 0
+        ? (price.amountMinor as number) / 100
+        : null
+    const rawCurrency = typeof price.currency === 'string' ? price.currency.trim() : ''
+    const currency = /^[A-Za-z]{1,8}$/.test(rawCurrency) ? rawCurrency : ''
     const period = price.period === 'month' ? '/月' : price.period === 'year' ? '/年' : ''
     const basis = typeof price.basis === 'string' && price.basis ? `（${price.basis}）` : ''
     if (amount !== null && currency) return `${currency} ${amount}${period} 起${basis}`

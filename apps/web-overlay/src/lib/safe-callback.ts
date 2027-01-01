@@ -29,10 +29,21 @@ export function normalizeCallbackUrl(
     const url = new URL(raw, origin)
     if (url.origin !== origin) return fallback
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return fallback
+    // 同源绝对地址或点段折叠也能产生 //host，脱离 origin 后会被当成站外跳转。
+    if (url.pathname.startsWith('//')) return fallback
 
     const path = `${url.pathname}${url.search}${url.hash}`
     return path || fallback
   } catch {
     return fallback
   }
+}
+
+/** 只携带已归一化的回跳目标和本次流程的提示参数，避免透传验证令牌等 query。 */
+export function signInUrl(callbackUrl: string, status?: 'registered' | 'verified', email?: string): string {
+  const params = new URLSearchParams()
+  if (status) params.set(status, '1')
+  if (email) params.set('email', email.trim())
+  if (callbackUrl !== DEFAULT_CALLBACK_URL) params.set('callbackUrl', callbackUrl)
+  return params.size ? `/auth/signin?${params}` : '/auth/signin'
 }

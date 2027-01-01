@@ -81,10 +81,7 @@ export async function raceSignInTimeout<T>(
   }
 }
 
-/** 邮箱 + 密码登录（对应原 signIn('credentials', ...)）。
- * 后端只支持邮箱登录（fullscan-1211 F3）：输入无 @ 时只认管理员用户名
- * admin → admin@navhub.local，其余用户名直接给可读错误指路邮箱，
- * 不再把用户名原样塞给 signIn.email 换回一句 Invalid email。 */
+/** 邮箱或用户名 + 密码登录。普通用户名由 API 在服务端按原大小写唯一解析。 */
 export async function signInWithPassword(input: {
   identifier: string
   password: string
@@ -94,10 +91,7 @@ export async function signInWithPassword(input: {
     ? identifier.toLowerCase()
     : identifier.toLowerCase() === 'admin'
       ? 'admin@navhub.local'
-      : null
-  if (!email) {
-    return { ok: false, error: '请使用注册邮箱登录（管理员账号填 admin@navhub.local）', status: 400 }
-  }
+      : identifier
   try {
     const res = await raceSignInTimeout(
       authClient.signIn.email({

@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'
-import { DEFAULT_CALLBACK_URL, normalizeCallbackUrl } from '@/lib/safe-callback'
+import { DEFAULT_CALLBACK_URL, normalizeCallbackUrl, signInUrl } from '@/lib/safe-callback'
 import { describeSignupFailure } from '@/lib/auth-error-message'
 import { timeoutAwareErrorMessage } from '@/lib/fetch-timeout'
 import { validateSignUpForm } from '@/lib/auth-form-validation'
@@ -75,6 +75,7 @@ function SignUpInner() {
           username: username.trim(),
           email: email.trim(),
           password,
+          callbackUrl,
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -83,7 +84,7 @@ function SignUpInner() {
         setIsLoading(false)
         // 短暂展示成功态后回到登录页（带已注册提示）
         setTimeout(() => {
-          router.push(`/auth/signin?registered=1&email=${encodeURIComponent(email.trim())}`)
+          router.push(signInUrl(callbackUrl, 'registered', email))
         }, 2200)
         return
       }
@@ -241,7 +242,7 @@ function SignUpInner() {
 
             <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50 text-center">
               <Link
-                href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}
+                href={signInUrl(callbackUrl)}
                 className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
               >
                 <ArrowLeft className="w-3 h-3" />

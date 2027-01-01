@@ -17,6 +17,7 @@ import { z } from "zod";
 import { generateToken, hashPassword, hashToken, validatePassword } from "@navhub/core";
 
 import type { AppContext } from "../context.ts";
+import { resolveAccountIdentifier } from "../account-identifier.ts";
 import { badRequest, conflict } from "./shared.ts";
 import { sendRateLimited } from "../error-envelope.ts";
 
@@ -86,13 +87,14 @@ function isTest(): boolean {
  * 按邮箱复合分桶后，攻击者只能锁死自己填的邮箱，正常用户互不影响。
  * 无邮箱字段的请求回退纯 IP（与改造前同口径）。
  */
-function accountRateLimit(max: number) {
+function accountRateLimit(max: number, allowIdentifier = false) {
   return {
     rateLimit: {
       max: isTest() ? 10_000 : max,
       timeWindow: "1 hour",
       keyGenerator: (req: { ip: string; body?: unknown }) => {
-        const email = (req.body as { email?: unknown } | null | undefined)?.email;
+        const body = req.body as { email?: unknown; identifier?: unknown } | null | undefined;
+        const email = body?.email ?? (allowIdentifier ? body?.identifier : undefined);
         return typeof email === "string" && email.length > 0
           ? `${req.ip}|${email.trim().toLowerCase()}`
           : req.ip;
@@ -171,8 +173,25 @@ function accountIpRateLimit(bucket: string, max: number) {
   };
 }
 
-export function buildVerifyUrl(ctx: AppContext, token: string): string {
-  return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/verify-email?token=${encodeURIComponent(token)}`;
+// Web 已将同源 URL 收敛成路径；直接调用公开 API 时也只允许站内路径进入邮件。
+function normalizeCallbackUrl(raw: string | undefined, publicUrl: string): string | null {
+  if (!raw?.startsWith("/") || raw.startsWith("//") || raw.length > 2048) return null;
+  try {
+    const origin = new URL(publicUrl).origin;
+    const url = new URL(raw, origin);
+    if (url.origin !== origin || url.pathname.startsWith("//")) return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}
+
+export function buildVerifyUrl(ctx: AppContext, token: string, callbackUrl?: string, email?: string): string {
+  const params = new URLSearchParams({ token });
+  const target = normalizeCallbackUrl(callbackUrl, ctx.config.publicUrl);
+  if (target) params.set("callbackUrl", target);
+  if (email) params.set("email", email);
+  return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/verify-email?${params}`;
 }
 
 function buildResetUrl(ctx: AppContext, token: string): string {
@@ -250,6 +269,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           username: z.string().min(1).max(40),
           email: z.string().min(1).max(200),
           password: z.string().min(1).max(200),
+          callbackUrl: z.string().optional(),
         })
         .safeParse(req.body);
       if (!body.success) {
@@ -308,7 +328,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       });
       // P0-3：username 用户可控 → HTML escape 防邮件内容注入/钓鱼（与 resend 路径同口径）
       const safeName = result.user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      await sendVerificationMail(ctx, ctx.mail, email, safeName, buildVerifyUrl(ctx, token));
+      await sendVerificationMail(ctx, ctx.mail, email, safeName, buildVerifyUrl(ctx, token, body.data.callbackUrl, email));
 
       await ctx.repo.audit({
         actor: result.user.id,
@@ -377,28 +397,32 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
   app.post(
     "/api/account/resend-verification",
-    { config: { scope: "public", ...accountRateLimit(5) }, preHandler: accountIpRateLimit("resend-verification", 20) },
+    { config: { scope: "public", ...accountRateLimit(5, true) }, preHandler: accountIpRateLimit("resend-verification", 20) },
     async (req, reply) => {
       const body = z
-        .object({ email: z.string().min(1).max(200) })
+        .object({
+          email: z.string().min(1).max(200).optional(),
+          identifier: z.string().min(1).max(200).optional(),
+          callbackUrl: z.string().optional(),
+        })
         .safeParse(req.body);
-      if (!body.success) {
+      const identifier = body.data?.email ?? body.data?.identifier;
+      if (!body.success || !identifier) {
         reply.code(400);
         return { error: "参数无效" };
       }
-      const email = body.data.email.trim().toLowerCase();
-      const user = await ctx.repo.findUserByEmail(email);
+      const account = await resolveAccountIdentifier(ctx.repo, identifier);
+      const user = account && await ctx.repo.findUserByEmail(account.email);
       // 防枚举（P0-1）：三个分支统一返回同一响应，攻击者无法区分
       // 「邮箱未注册」「已注册已验证」「已注册未验证」——审计走独立通道
       // 未配 SMTP 时不谎报“已发送”：邮件只进了日志投递（脱敏），用户收不到。
-  // 防枚举：两种文案与用户是否存在无关。
-  const UNIFORM = {
-    ok: true,
-    message: ctx.mail.isConfigured()
-      ? "若该邮箱已注册且未验证，验证邮件已发送"
-      : "若该邮箱已注册且未验证，验证邮件无法发送：本站未配置邮件发送，请联系管理员",
-  };
-      if (!user) {
+      const UNIFORM = {
+        ok: true,
+        message: ctx.mail.isConfigured()
+          ? "若该邮箱已注册且未验证，验证邮件已发送"
+          : "若该邮箱已注册且未验证，验证邮件无法发送：本站未配置邮件发送，请联系管理员",
+      };
+      if (!account || !user || (account.userId && user.id !== account.userId)) {
         return UNIFORM;
       }
       if (user.emailVerified) {
@@ -419,7 +443,12 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       }
       // P0-3：username 用户可控 → HTML escape 防邮件内容注入/钓鱼
       const safeName = user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-      await sendVerificationMail(ctx, ctx.mail, email, safeName, buildVerifyUrl(ctx, token));
+      // 预填只带请求者自己给出的邮箱；用户名解析结果仅作投递地址。SMTP 延迟和
+      // 异常不反映到公开响应中，避免通过投递耗时/失败状态判断账号存在性。
+      const link = buildVerifyUrl(ctx, token, body.data.callbackUrl, identifier.includes("@") ? account.email : undefined);
+      void sendVerificationMail(ctx, ctx.mail, account.email, safeName, link).catch(() => {
+        req.log.warn("重发验证邮件失败");
+      });
       return UNIFORM;
     },
   );

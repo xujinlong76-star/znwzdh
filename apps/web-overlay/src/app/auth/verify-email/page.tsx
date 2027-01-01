@@ -16,6 +16,7 @@ import { AlertCircle, CheckCircle2, Loader2, MailCheck } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { describeAuthFailure } from '@/lib/auth-error-message'
+import { DEFAULT_CALLBACK_URL, normalizeCallbackUrl, signInUrl } from '@/lib/safe-callback'
 
 type Phase = 'loading' | 'success' | 'error'
 
@@ -33,14 +34,17 @@ function VerifyEmailInner() {
   const router = useRouter()
   const [token, setToken] = useState('')
   const [tokenReady, setTokenReady] = useState(false)
+  const [callbackUrl, setCallbackUrl] = useState(DEFAULT_CALLBACK_URL)
+  const [email, setEmail] = useState('')
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     setToken(params.get('token') ?? '')
+    setCallbackUrl(normalizeCallbackUrl(params.get('callbackUrl'), window.location.origin))
+    setEmail(params.get('email')?.trim() ?? '')
     setTokenReady(true)
   }, [])
   const [phase, setPhase] = useState<Phase>('loading')
   const [message, setMessage] = useState('正在验证你的邮箱...')
-  const [email, setEmail] = useState('')
   const [isResending, setIsResending] = useState(false)
   const [resendMessage, setResendMessage] = useState<string | null>(null)
   const started = useRef(false)
@@ -55,7 +59,7 @@ function VerifyEmailInner() {
       const res = await fetch('/api/hub/account/resend-verification', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
+        body: JSON.stringify({ email: email.trim(), callbackUrl }),
       })
       const data = await res.json().catch(() => ({}))
       setResendMessage(
@@ -125,7 +129,7 @@ function VerifyEmailInner() {
             <div className="flex flex-col items-center gap-3 py-6 text-center">
               <CheckCircle2 className="w-8 h-8 text-emerald-500" />
               <p className="text-sm font-medium text-foreground">{message}</p>
-              <p className="text-xs text-muted-foreground">现在可以使用邮箱和密码登录</p>
+              <p className="text-xs text-muted-foreground">现在可以使用邮箱或用户名和密码登录</p>
             </div>
           )}
           {phase === 'error' && (
@@ -133,7 +137,7 @@ function VerifyEmailInner() {
               <AlertCircle className="w-8 h-8 text-destructive-text" />
               <p className="text-sm font-medium text-foreground">{message}</p>
               <Link
-                href="/auth/signin"
+                href={signInUrl(callbackUrl)}
                 className="inline-flex min-h-11 items-center px-2 text-xs text-primary hover:underline"
               >
                 返回登录
@@ -143,7 +147,7 @@ function VerifyEmailInner() {
         </CardContent>
         {phase === 'success' && (
           <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50">
-            <Button className="w-full h-9 text-xs" onClick={() => router.push('/auth/signin')}>
+            <Button className="w-full h-9 text-xs" onClick={() => router.push(signInUrl(callbackUrl, 'verified', email))}>
               <MailCheck className="mr-1.5 h-3.5 w-3.5" />
               前往登录
             </Button>

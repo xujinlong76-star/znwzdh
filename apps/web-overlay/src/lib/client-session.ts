@@ -40,6 +40,15 @@ const SESSION_ENDPOINT = '/api/auth/session'
 
 let inflight: Promise<ClientSessionProbe> | null = null
 
+export const CLIENT_SESSION_INVALIDATED = 'navhub_session_invalidated'
+
+/** cookie 已切换：后续调用不能复用登录前的匿名探测，常驻根布局也要重新确认身份。 */
+export function invalidateClientSession(): void {
+  inflight = null
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new Event(CLIENT_SESSION_INVALIDATED))
+}
+
 /**
  * 探测客户端会话状态：并发调用复用同一份在途请求；网络失败、非 200、解析失败分别记为 network/http/parse。
  * @returns 会话探测结果（ok 时带会话内容）

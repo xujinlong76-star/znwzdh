@@ -1,6 +1,7 @@
 'use client'
 
 import { getCurrentSession, signInWithGithub, signInWithPassword } from '@/lib/auth-client'
+import { invalidateClientSession } from '@/lib/client-session'
 import { useRouter } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,7 +23,7 @@ import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { signinGithubPresentation } from '@/lib/signin-github-presentation'
 import { DEFAULT_CALLBACK_URL, normalizeCallbackUrl } from '@/lib/safe-callback'
-import { validateSignInForm } from '@/lib/auth-form-validation'
+import { validateEmail, validateSignInForm } from '@/lib/auth-form-validation'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示。
 // query 挂载后读 window.location.search 入 state（2026-12-26）：不用
@@ -33,8 +34,6 @@ function SignInContent() {
   const router = useRouter()
   const [callbackUrl, setCallbackUrl] = useState(DEFAULT_CALLBACK_URL)
   const [urlError, setUrlError] = useState<string | null>(null)
-  const [justRegistered, setJustRegistered] = useState(false)
-  const [registeredEmail, setRegisteredEmail] = useState('')
   // 静态外壳先于水合出现：慢速移动端抢先输入会被受控空状态盖掉，
   // 等挂载读参完成再开放输入与提交（与 signup 同款 isReady 门）。
   const [isReady, setIsReady] = useState(false)
@@ -58,8 +57,13 @@ function SignInContent() {
     const nextCallbackUrl = normalizeCallbackUrl(params.get('callbackUrl'), window.location.origin)
     setCallbackUrl(nextCallbackUrl)
     setUrlError(params.get('error'))
-    setJustRegistered(params.get('registered') === '1')
-    setRegisteredEmail(params.get('email') ?? '')
+    const registered = params.get('registered') === '1'
+    const verified = params.get('verified') === '1'
+    if ((registered || verified) && !params.get('error')) {
+      const email = params.get('email')?.trim() ?? ''
+      if (!validateEmail(email)) setUsername((current) => current || email)
+      setSuccessMessage(verified ? '邮箱验证成功，请登录' : '账号已创建，请查收验证邮件完成激活')
+    }
     setIsReady(true)
     let cancelled = false
     getCurrentSession()
@@ -94,17 +98,6 @@ function SignInContent() {
     setErrorAction(describeSignInFailure({ error: urlError }).action ?? null)
   }, [urlError])
 
-  // 注册成功后跳回登录页：给出「已注册，请验证邮箱」的提示
-  useEffect(() => {
-    if (!justRegistered) return
-    setErrorMessage(null)
-    setSuccessMessage(
-      registeredEmail
-        ? `账号 ${registeredEmail} 已创建，请查收验证邮件完成激活`
-        : '账号已创建，请查收验证邮件完成激活',
-    )
-  }, [justRegistered, registeredEmail])
-
   // 1. 凭证登录（密码 / Token）
   const handleCredentialsSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -127,8 +120,8 @@ function SignInContent() {
       })
 
       if (isSignInSuccess(res)) {
-        // 软导航：留在当前文档内切到 /admin，admin layout 的 loading.tsx
-        // 骨架随即接管等待态；硬导航会整文档卸载、白屏等 layout 的两次 await。
+        // 软导航会复用根布局，先通知 SessionSync 用新 cookie 重探、合并匿名数据。
+        invalidateClientSession()
         router.push(callbackUrl)
         router.refresh()
         // 兜底：软导航在服务端慢时可能长时间不落地（登录已成功却停在
@@ -169,7 +162,7 @@ function SignInContent() {
       const res = await fetch('/api/hub/account/resend-verification', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, callbackUrl }),
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
@@ -305,7 +298,7 @@ function SignInContent() {
               )}
 
               {successMessage && (
-                <div className="flex items-start gap-2.5 p-3 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs leading-snug animate-in fade-in">
+                <div role="status" className="flex items-start gap-2.5 p-3 rounded-lg bg-primary/10 border border-primary/30 text-primary text-xs leading-snug animate-in fade-in">
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                   <div className="flex-1">{successMessage}</div>
                 </div>
@@ -331,20 +324,20 @@ function SignInContent() {
                   )}
                 </TabsList>
 
-                {/* 邮箱密码登录面板 */}
+                {/* 账号密码登录面板 */}
                 <TabsContent value="credentials" className="space-y-3 mt-0">
                   <form onSubmit={handleCredentialsSignIn} className="space-y-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="username" className="text-xs font-medium flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-muted-foreground" />
-                        邮箱
+                        邮箱或用户名
                       </Label>
                       <Input
                         id="username"
-                        type="email"
-                        placeholder="输入注册邮箱"
+                        type="text"
+                        placeholder="输入注册邮箱或用户名"
                         required
-                        autoComplete="email"
+                        autoComplete="username"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         disabled={!isReady || isLoading}

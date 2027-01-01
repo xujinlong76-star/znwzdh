@@ -7,12 +7,6 @@
  * （原生气泡不依赖主题 token，必可见）。
  */
 
-/**
- * 校验登录表单：邮箱与密码都不能为空。
- * @param username 邮箱输入（identifier 以 email 形式提交）
- * @param password 密码输入
- * @returns 错误提示；通过返回 null
- */
 /** 邮箱格式（宽松口径：只拦明显不是邮箱的输入，真实性由验证邮件判定） */
 export function validateEmail(email: string): string | null {
   const value = email.trim()
@@ -21,9 +15,15 @@ export function validateEmail(email: string): string | null {
   return null
 }
 
-export function validateSignInForm(username: string, password: string): string | null {
-  const emailError = validateEmail(username)
-  if (emailError) return emailError
+/** 含 @ 的账号按邮箱校验；用户名保留注册时的大小写。 */
+export function validateSignInForm(identifier: string, password: string): string | null {
+  if (!identifier.trim()) return '请输入邮箱或用户名'
+  if (identifier.includes('@')) {
+    const emailError = validateEmail(identifier)
+    if (emailError) return emailError
+  } else if (/\s/.test(identifier)) {
+    return '用户名不能包含空白字符'
+  }
   if (!password) return '请输入密码'
   return null
 }

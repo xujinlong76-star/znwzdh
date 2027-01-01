@@ -3,7 +3,7 @@ import { getFileContent } from '@/lib/github'
 import { hubGetDetailed } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { configuredSiteOrigin, siteOrigin } from '@/lib/seo/origin'
-import { normalizeBrandName } from '@/lib/seo/metadata'
+import { normalizeBrandName, sanitizeBrandText } from '@/lib/seo/metadata'
 import { buildSiteFeedXml } from '@/lib/seo/feed'
 import { feedLastGood } from '@/lib/seo/feed-last-good'
 import { feedBuildError, feedErrorReason, logFeedDegraded, logFeedOriginFromHeader } from '@/lib/seo/feed-log'
@@ -158,7 +158,12 @@ async function buildFeedXml(origin: string): Promise<string> {
     // 会是上游旧名（实测 feed 标题输出过「NavSphere导航」），其余页面都走
     // normalizeBrandName，feed 漏了这一步（2026-11-11 修）。
     title: siteConfig?.basic?.title ? normalizeBrandName(siteConfig.basic.title) : '站点导航',
-    description: siteConfig?.basic?.description ?? null,
+    // 描述与标题同口径收敛：basic.description 是运行时配置值，源码字面量
+    // 守卫扫不到，含旧品牌时会原样进 RSS 频道描述（manifest.ts 已套
+    // sanitizeBrandText，feed 此前漏了这一步，2026-12-27 fixall）。
+    description: siteConfig?.basic?.description
+      ? sanitizeBrandText(siteConfig.basic.description)
+      : null,
     sites,
     lastBuildDate: Date.now(),
     limit: FEED_LIMIT,

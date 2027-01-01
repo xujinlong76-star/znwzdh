@@ -171,11 +171,21 @@ export function batchExportSitesToMarkdown(
   options: { categoryTitle?: string } = {}
 ): string {
   const { categoryTitle = '选中的书签合集' } = options
-  const lines: string[] = [`# ${categoryTitle}`, '']
+  const lines: string[] = [`# ${categoryTitle.replace(/\r?\n/g, ' ')}`, '']
 
   for (const site of sites) {
     const desc = site.description ? ` - ${site.description.replace(/\r?\n/g, ' ')}` : ''
-    lines.push(`- [${site.title}](${site.href})${desc}`)
+    // 标题含 [] 会截断链接文本、href 含 ()/空格会截断链接目标，导出后无法被
+    // 自家导入器（parseMarkdownBookmarks）往返解析：方括号全角化、href 编码。
+    const safeTitle = site.title
+      .replace(/\r?\n/g, ' ')
+      .replace(/\[/g, '［')
+      .replace(/\]/g, '］')
+    const safeHref = site.href
+      .replace(/ /g, '%20')
+      .replace(/\(/g, '%28')
+      .replace(/\)/g, '%29')
+    lines.push(`- [${safeTitle}](${safeHref})${desc}`)
   }
 
   return lines.join('\n')

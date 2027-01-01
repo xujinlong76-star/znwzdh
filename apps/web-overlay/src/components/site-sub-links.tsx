@@ -270,6 +270,7 @@ export function SiteSubLinks({
   const rankOf = new Map(links.map((l, i) => [l.id, i]))
   const collapsible = links.length > topCount
   const title = SUB_LINK_TEMPLATE_TITLES[resolvedTemplate]
+  const q = tier === 'L' && expanded ? query.trim().toLowerCase() : ''
 
   const toggleGroup = (group: string) => {
     setTouchedGroups((prev) => new Set(prev).add(group))
@@ -418,7 +419,7 @@ export function SiteSubLinks({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`速搜 ${links.length} 个子站（名称/说明/域名）`}
           aria-label="速搜子站"
-          className="min-h-11 w-full border border-border/70 bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="min-h-11 w-full border border-border/70 bg-card px-3 py-2 text-sm pointer-coarse:text-base any-pointer-coarse:text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         />
       )}
 
@@ -433,53 +434,47 @@ export function SiteSubLinks({
       >
         {groups.map((group, groupIndex) => {
           const groupSlug = pills[groupIndex]?.slug ?? `sl-group-${groupIndex}`
-          const groupOpen = openGroups.has(group.group)
+          // 搜索只是临时视图：标题与卡片共用命中集合，不改用户的展开和触碰记录。
+          const matches = q ? new Set(group.links.filter(link => matchesSubLink(link, group.group, q))) : null
+          const groupOpen = matches ? matches.size > 0 : openGroups.has(group.group)
+          const headerHidden = !expanded || matches?.size === 0
+          const heading = matches
+            ? `${group.group} · 匹配 ${matches.size} 个`
+            : `${group.group} ${group.links.length} 个`
           const headerOrder = sequence++
           return [
             <h3
               key={`h-${group.group}`}
               id={groupSlug}
-              aria-hidden={!expanded || undefined}
+              aria-hidden={headerHidden || undefined}
               style={{ order: expanded ? headerOrder : 9999 } as CSSProperties}
               className={cn(
                 'sl-gh',
                 groupIndex > 0 && 'mt-1.5',
-                (!expanded ||
-                  (query.trim() &&
-                    !group.links.some((l) =>
-                      `${l.label} ${l.description ?? ''} ${l.usage ?? ''} ${l.group ?? ''} ${hostOf(l.urlTemplate)}`
-                        .toLowerCase()
-                        .includes(query.trim().toLowerCase()),
-                    ))) &&
-                  VISUALLY_COLLAPSED,
+                headerHidden && VISUALLY_COLLAPSED,
               )}
             >
               {foldableGroups ? (
                 <button
                   type="button"
                   aria-expanded={groupOpen}
-                  tabIndex={expanded ? undefined : -1}
-                  onClick={() => toggleGroup(group.group)}
-                  className="sl-gb"
+                  disabled={matches !== null}
+                  tabIndex={headerHidden ? -1 : undefined}
+                  onClick={matches ? undefined : () => toggleGroup(group.group)}
+                  className={matches ? 'min-h-11 cursor-default text-foreground opacity-100' : 'sl-gb'}
                 >
-                  {`${group.group} ${group.links.length} 个 ${groupOpen ? '▾' : '▸'}`}
+                  {matches ? heading : `${heading} ${groupOpen ? '▾' : '▸'}`}
                 </button>
               ) : (
-                `${group.group} ${group.links.length} 个`
+                heading
               )}
             </h3>,
             ...group.links.map((link) => {
               const cardOrder = sequence++
               const inTop = topIds.has(link.id)
-              const q = query.trim().toLowerCase()
-              const matches =
-                !q ||
-                `${link.label} ${link.description ?? ''} ${link.usage ?? ''} ${lGroupFallback(link.group, group.group)} ${hostOf(link.urlTemplate)}`
-                  .toLowerCase()
-                  .includes(q)
-              const visible = expanded ? (q ? matches : groupOpen) : inTop
+              const visible = expanded ? (matches?.has(link) ?? groupOpen) : inTop
               const mobileCollapsed =
-                expanded && groupIndex === 1 && foldableGroups && !touchedGroups.has(group.group)
+                expanded && !matches && groupIndex === 1 && foldableGroups && !touchedGroups.has(group.group)
               const isActive = popup?.link.id === link.id
               const cardClass = cn(
                 !visible && VISUALLY_COLLAPSED,
@@ -493,6 +488,7 @@ export function SiteSubLinks({
                   title={link.label}
                   rel={externalRel}
                   dataHost={hostOf(link.urlTemplate)}
+                  tabIndex={matches && !visible ? -1 : undefined}
                   ariaDescribedBy={isActive && popup?.mode === 'popover' ? POPOVER_ID : undefined}
                   style={(expanded || inTop ? { order: expanded ? cardOrder : rankOf.get(link.id) } : undefined) as CSSProperties}
                   className={cardClass || undefined}
@@ -680,6 +676,8 @@ export function SiteSubLinks({
   )
 }
 
-function lGroupFallback(rawGroup: string | undefined, resolvedGroup: string): string {
-  return rawGroup ?? resolvedGroup
+function matchesSubLink(link: SiteSubLink, group: string, q: string): boolean {
+  return `${link.label} ${link.description ?? ''} ${link.usage ?? ''} ${link.group ?? group} ${hostOf(link.urlTemplate)}`
+    .toLowerCase()
+    .includes(q)
 }

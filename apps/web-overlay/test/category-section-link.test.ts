@@ -83,22 +83,29 @@ describe('升级第 3 条：分类区标题链到分类页', () => {
     expect(SECTION).toContain('const categoryContentId = `${category.id}-content`')
   })
 
-  it('当前导航树里除两个薄根外每个一级分类都 ≥ 门槛，薄根标题按规则保持纯文本', () => {
+  it('当前导航树里除金融财经薄根外每个一级分类都 ≥ 门槛，薄根标题按规则保持纯文本', () => {
     const raw = loadJson('src/navsphere/content/navigation.json')
     const items = raw.navigationItems as Array<Record<string, unknown>>
-    expect(items.length).toBeGreaterThan(0)
-    const thin: string[] = []
-    for (const item of items) {
-      const count = countCategorySites(
-        item as unknown as Parameters<typeof countCategorySites>[0],
-      )
-      if (count < MIN_SITES_FOR_CATEGORY_INDEX) thin.push(`${item.id}:${count}`)
+    expect(items.length).toBeGreaterThanOrEqual(14)
+    const THIN_ROOT_ID = 'reg-finance-and-investing'
+    const counts = items.map((item) => ({
+      id: String(item.id),
+      count: countCategorySites(item as unknown as Parameters<typeof countCategorySites>[0]),
+    }))
+    const thin = counts.filter((c) => c.count < MIN_SITES_FOR_CATEGORY_INDEX)
+    // 2026-12-27 W1208：同型扫描后把薄根计数断言从硬编码快照（':3'）改为数据派生，
+    // 避免每次补站都产生伪漂移；门槛 5、薄根身份与非薄根 ≥ 门槛均不放宽。
+    // 薄根身份钉住：计数越过门槛时须显式同步「标题不链向必 404 页」的规则。
+    expect(MIN_SITES_FOR_CATEGORY_INDEX).toBe(5)
+    expect(thin.map((c) => c.id)).toEqual([THIN_ROOT_ID])
+    const thinCount = counts.find((c) => c.id === THIN_ROOT_ID)?.count
+    expect(thinCount).toBeLessThan(MIN_SITES_FOR_CATEGORY_INDEX)
+    expect(thinCount).toBeGreaterThanOrEqual(MIN_SITES_FOR_CATEGORY_INDEX - 2)
+    for (const c of counts) {
+      if (c.id !== THIN_ROOT_ID) {
+        expect(c.count, `${c.id} 低于分类页门槛`).toBeGreaterThanOrEqual(MIN_SITES_FOR_CATEGORY_INDEX)
+      }
     }
-    // 2026-12-02 数据入库激活金融财经（3 站）薄根：低于门槛时标题不链向分类页
-    // （上一条用例钉住的切换规则），薄根集合须与实测一致。
-    // 2026-12-07：游戏电竞根随注册表合并并入影音娱乐（game-platforms 子类
-    // 连同 2 站一并搬走），薄根只剩金融财经。
-    expect(thin).toEqual(['reg-finance-and-investing:3'])
   })
 
   it('categoryHref 兜底：无 slug 时 reg- id 剥前缀得规范 slug（2026-12-20 豆包深扫 P0：内链不走非规范形态靠 308 兜底）', () => {

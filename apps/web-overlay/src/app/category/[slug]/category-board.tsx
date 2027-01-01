@@ -76,13 +76,6 @@ export const PAGE_SIZE = 60
 const MAX_PAGE_LINKS = 5
 /** 叶子页的「同 L1 兄弟叶」条数 */
 const SIBLING_LINKS = 8
-/**
- * 根页列出的子叶条数上限。
- * 不跟 SIBLING_LINKS 共用：兄弟位是「顺带推荐」，子叶是这一页存在的理由，
- * 截到 8 个就等于把 6 个达标子叶藏起来。权威树每根最多 14 叶
- * （packages/core/test/category-registry.test.ts 钉死），这个数就是它。
- */
-const CHILD_LINKS = 14
 const TAG_LINKS = 5
 
 type CategoryPageData = {
@@ -100,7 +93,7 @@ type CategoryPageData = {
   qualifies: boolean
 }
 
-/** 权威树的展示序：根 sort 1–18、叶 sort 1–14。
+/** 优先采用权威树的展示序。
  * 0 或缺失是存量脏行，视为「没排过序」沉到末尾，而不是抢到首位。 */
 function categorySortRank(c: HubCategory): number {
   return c.sort && c.sort > 0 ? c.sort : Number.MAX_SAFE_INTEGER
@@ -344,7 +337,7 @@ export async function CategoryBoard({
 
   // 层级推荐：根页链自己的达标子叶，叶子页链同父兄弟叶；
   // 两种都只链达标分类，避免把用户/爬虫送去 404。
-  const related =
+  const rankedRelated =
     categories && counts && category
       ? categories
           .filter(
@@ -360,8 +353,19 @@ export async function CategoryBoard({
               (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) ||
               a.title.localeCompare(b.title, 'zh-CN'),
           )
-          .slice(0, isRootPage ? CHILD_LINKS : SIBLING_LINKS)
       : []
+
+  // 根页是目录，达标子叶不能按旧树的最大叶数截断。先处理计数轨，再处理策展，
+  // 同一目的页（含历史别名）只保留排序靠前的入口。叶页仍按同级推荐上限展示。
+  const rootUrls = new Set<string>()
+  function keepFirstRootLink(item: HubCategory) {
+    if (!isRootPage) return true
+    const href = categoryHref(item)
+    if (rootUrls.has(href)) return false
+    rootUrls.add(href)
+    return true
+  }
+  const related = isRootPage ? rankedRelated.filter(keepFirstRootLink) : rankedRelated.slice(0, SIBLING_LINKS)
 
   // P16：管理后台 curated 的跨树关联（`relatedCategories`，SKOS:related）
   // 与同义别名（`altLabels`）：此前库里有列、后台能填，但分类页从没消费。
@@ -369,7 +373,7 @@ export async function CategoryBoard({
   // 树结构说的是「从属」，这里说的是「相关」。解析口径见
   // lib/server/categories.ts 的 resolveRelatedCategories（只链达标分类，
   // 薄分类页本身 404，链过去是死链）。
-  const curatedRelated = resolveRelatedCategories(category, categories, counts)
+  const curatedRelated = resolveRelatedCategories(category, categories, counts).filter(keepFirstRootLink)
   const altLabels = categoryAltLabels(category)
   // P2-12：相关插件入口。只映射已验证有命中的搜索词/kind（见
   // lib/plugins/marketplace-categories.ts），映射不到时为 null，调用处只给
@@ -662,7 +666,7 @@ export async function CategoryBoard({
             <div className="space-y-2 pt-1 pb-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">包含子分类目录 ({related.length})</span>
-                <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-xs text-primary hover:underline">查看全部分类</Link>
+                <Link href="/category" className="inline-flex min-h-11 items-center py-1 text-xs text-primary hover:underline">查看全部分类</Link>
               </div>
               {/* 移动端子分类轨单行横滑（P0-2）：根分类子分类多时此前折 3–4 行 */}
               <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible sm:pb-0">
@@ -670,7 +674,7 @@ export async function CategoryBoard({
                   <Link
                     key={sub.id}
                     href={categoryHref(sub)}
-                    className="px-2.5 py-1 rounded-lg border border-border/70 bg-muted/30 text-xs text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors flex items-center gap-1.5"
+                    className="min-h-11 px-2.5 py-1 rounded-lg border border-border/70 bg-muted/30 text-xs text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors flex items-center gap-1.5"
                   >
                     <span>{categoryDisplayName(sub, categories ?? [])}</span>
                     <span className="text-[10px] font-mono text-muted-foreground">
@@ -814,10 +818,10 @@ export async function CategoryBoard({
             </nav>
           ) : null}
 
-          {related.length > 0 ? (
+          {!isRootPage && related.length > 0 ? (
             <section className="pt-2 space-y-2">
               <h2 className="text-sm font-semibold text-foreground">
-                {isRootPage ? '子分类' : '同类分类'}
+                同类分类
               </h2>
               <div className="flex flex-wrap gap-2">
                 {related.map((item) => (

@@ -41,6 +41,31 @@ function fail(message) {
   process.exit(1);
 }
 
+// 参数白名单 fail-closed：本脚本默认真推送，唯一刹车是精确匹配的 --dry-run。
+// 未知参数若静默忽略，--dryrun 拼错、--help、--base 空格形式都会绕过刹车
+// 直接把全站 URL 推给 IndexNow——宁可报错退出，也不能误推（与姊妹脚本
+// indexnow-submit.mjs 的 parseIndexNowSubmitArgs 同口径）。
+const KNOWN_FLAGS = new Set(["--dry-run", "--skip-key-check"]);
+const KNOWN_VALUES = new Set(["base", "sitemap"]);
+if (args.includes("--help") || args.includes("-h")) {
+  console.log(
+    "用法：node scripts/indexnow.mjs [--base=https://your.site] [--sitemap=<url>] [--dry-run] [--skip-key-check]",
+  );
+  process.exit(0);
+}
+const seenValues = new Set();
+for (const arg of args) {
+  if (KNOWN_FLAGS.has(arg)) continue;
+  const valueMatch = /^--([a-z-]+)=(.*)$/.exec(arg);
+  if (valueMatch && KNOWN_VALUES.has(valueMatch[1])) {
+    if (!valueMatch[2]) fail(`参数 --${valueMatch[1]}= 缺少取值`);
+    if (seenValues.has(valueMatch[1])) fail(`参数 --${valueMatch[1]}= 重复给出，只保留一个`);
+    seenValues.add(valueMatch[1]);
+    continue;
+  }
+  fail(`未知参数：${arg}（合法参数：--dry-run、--skip-key-check、--base=<url>、--sitemap=<url>；取值须用 = 形式）`);
+}
+
 const base = (valueOf("base") ?? process.env.NAVHUB_SITE_URL ?? "").trim().replace(/\/+$/, "");
 const key = (process.env.NAVHUB_INDEXNOW_KEY || process.env.INDEXNOW_KEY || "").trim();
 const dryRun = flags.has("--dry-run");

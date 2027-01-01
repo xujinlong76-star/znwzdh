@@ -66,9 +66,9 @@ function startStub(keyAt, mode = "urlset") {
   });
 }
 
-async function runIndexnow(port) {
+async function runIndexnow(port, extraArgs = []) {
   try {
-    const { stdout, stderr } = await execFileAsync(process.execPath, [scriptPath], {
+    const { stdout, stderr } = await execFileAsync(process.execPath, [scriptPath, ...extraArgs], {
       timeout: 30_000,
       env: {
         ...process.env,
@@ -137,6 +137,44 @@ describe("scripts/indexnow.mjs sitemap index 展开", () => {
       expect(result.code).toBe(1);
       expect(submissions).toHaveLength(0);
       expect(result.stderr).toContain("sitemap-missing.xml");
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe("scripts/indexnow.mjs 参数 fail-closed", () => {
+  it("--dryrun 拼错退出 1 且不提交（不绕过 dry-run 刹车真推送）", async () => {
+    const { server, port, submissions } = await startStub("/indexnow-key.txt");
+    try {
+      const result = await runIndexnow(port, ["--dryrun"]);
+      expect(result.code).toBe(1);
+      expect(submissions).toHaveLength(0);
+      expect(result.stderr).toContain("未知参数");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("--help 只打印用法退出 0，不提交", async () => {
+    const { server, port, submissions } = await startStub("/indexnow-key.txt");
+    try {
+      const result = await runIndexnow(port, ["--help"]);
+      expect(result.code).toBe(0);
+      expect(submissions).toHaveLength(0);
+      expect(result.stdout).toContain("用法");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("--base 空格形式退出 1，不回落 env 域名误推", async () => {
+    const { server, port, submissions } = await startStub("/indexnow-key.txt");
+    try {
+      const result = await runIndexnow(port, ["--base", `http://127.0.0.1:${port}`]);
+      expect(result.code).toBe(1);
+      expect(submissions).toHaveLength(0);
+      expect(result.stderr).toContain("未知参数");
     } finally {
       server.close();
     }

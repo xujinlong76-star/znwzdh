@@ -557,7 +557,9 @@ export function userDomainWriteAllowed(
  * 新增用户域写路由必须同步登记本表；守卫测试枚举路由表逐条核对
  * （apps/api/test/readonly-token-write-gate.test.ts），漏登记即红。
  * favorites 域路由（/api/favorites 等）由 handler 内同口径守卫覆盖，
- * 不重复登记；/api/me/* 由 me 插件级 onRequest 覆盖。
+ * 不重复登记；/api/me/* 中 me 插件自有路由由其插件级 onRequest 覆盖，
+ * 但独立插件注册的 /api/me/* 写路由（如 me-scenes 场景收藏）不在该
+ * 封装域内，必须在此登记（2027-01-02 fixall 实测漏网补齐）。
  */
 export const USER_DOMAIN_WRITE_POLICY: ReadonlyMap<string, UserDomainWriteScope> = new Map([
   // CRDT 同步
@@ -605,6 +607,9 @@ export const USER_DOMAIN_WRITE_POLICY: ReadonlyMap<string, UserDomainWriteScope>
   // 插件 p5 同类写面（举报落库、短链创建；taps 段为 admin scope 不在此表）
   ["POST /api/plugins/:slug/report", "write"],
   ["POST /api/shortlinks", "write"],
+  // 场景收藏（独立插件 me-scenes，不在 me 插件级门禁封装域内）
+  ["POST /api/me/scene-favorites", "write"],
+  ["DELETE /api/me/scene-favorites/:sceneId", "write"],
 ]);
 
 /** 按方法+路由模式查用户域写策略；未登记返回 null（不拦截）。 */

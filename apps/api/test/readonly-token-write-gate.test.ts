@@ -46,7 +46,7 @@ const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
 /** 路由模式 → 可注入的具体路径（门禁在 onRequest 先于 handler，参数值不重要） */
 const concrete = (pattern: string): string =>
-  pattern.replace(":slug", "demo-plugin").replace(":id", "x1").replace(":userId", "u1");
+  pattern.replace(":slug", "demo-plugin").replace(":id", "x1").replace(":userId", "u1").replace(":sceneId", "make-ppt");
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "navhub-p03-"));
@@ -111,7 +111,7 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
   //    分类必须写明理由，不许顺手补登记了事。
   const HANDLER_GUARDED_PREFIXES = [
     "/api/favorites", // handler 内 favorites 域守卫
-    "/api/me", // me 插件级 onRequest 全覆盖（含 custom-sites 双守卫）
+    "/api/me", // me 插件级 onRequest 覆盖其自有路由；独立插件的 /api/me/* 写路由须登记策略表（scene-favorites 已登记，见策略表实测）
     "/api/vault/sync", // handler 内守卫
     "/api/profile", // handler 内守卫
     "/api/search-history", // handler 内守卫
@@ -195,6 +195,9 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     ["POST", "/api/public-pages", {}],
     ["POST", "/api/scenes/submissions", {}],
     ["POST", "/api/scenes/generate", { query: "p03 场景", save: true }],
+    // 独立插件 me-scenes：不在 me 插件级门禁内，靠策略表统一门禁拦截
+    ["POST", "/api/me/scene-favorites", { sceneId: "make-ppt" }],
+    ["DELETE", "/api/me/scene-favorites/make-ppt", {}],
   ];
   for (const [method, url, payload] of probes) {
     it(`handler 守卫实测：${method} ${url} 只读令牌 403`, async () => {

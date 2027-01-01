@@ -297,8 +297,11 @@ export async function removeOfflineVideo(id: string): Promise<void> {
       tx.onerror = () => reject(tx.error)
     })
   } catch {
-    lsRemove(id)
+    // IDB 失败时下方 finally 仍会清兜底，双后端都删才算删
   } finally {
+    // 双后端删除：IDB 成功时也要清 localStorage 兜底里的同 id 旧副本，
+    // 否则 IDB 后续失败/不可用时 list 回退 lsList，已删条目会复活。
+    lsRemove(id)
     invalidateOfflineIdSet()
   }
 }
@@ -431,10 +434,11 @@ export async function migrateLegacyOfflinePackages(): Promise<number> {
   const idb = getIndexedDB()
   if (!idb) return 0
   try {
-    const packages = await new Promise<LegacyOfflinePackage[]>((resolve) => {
+    // null = 读旧库失败（与确认空库的 [] 区分）：失败绝不删旧库，下次打开重试
+    const packages = await new Promise<LegacyOfflinePackage[] | null>((resolve) => {
       const request = idb.open(LEGACY_DB_NAME, 1)
       request.onupgradeneeded = () => {
-        // 旧库不存在时 open 会新建空库：标记无包，稍后整库删除
+        // 旧库不存在时 open 会新建空库：中止建库，onerror 走失败路径保留现状（无数据可丢）
         request.transaction?.abort()
       }
       request.onsuccess = () => {
@@ -452,21 +456,32 @@ export async function migrateLegacyOfflinePackages(): Promise<number> {
         }
         getAll.onerror = () => {
           db.close()
-          resolve([])
+          resolve(null)
         }
       }
-      request.onerror = () => resolve([])
-      request.onblocked = () => resolve([])
+      request.onerror = () => resolve(null)
+      request.onblocked = () => resolve(null)
     })
 
-    if (packages.length > 0) {
+    if (packages === null) return 0
+
+    // 脏包（videoId 非非空字符串）无法迁移：迁走有效条目但保留旧库，不整库删除丢数据
+    const valid = packages.filter(
+      (pkg) => typeof pkg?.videoId === 'string' && pkg.videoId.trim().length > 0,
+    )
+    if (valid.length > 0) {
       const existing = await listOfflineVideos()
-      const merged = mergeOfflineItems(existing, packages.map(legacyPackageToOfflineItem))
+      const merged = mergeOfflineItems(existing, valid.map(legacyPackageToOfflineItem))
       const existingIds = new Set(existing.map((i) => i.id))
-      for (const item of merged) {
-        if (!existingIds.has(item.id)) await saveOfflineVideo(item)
+      const migrated = merged.filter((item) => !existingIds.has(item.id))
+      for (const item of migrated) {
+        await saveOfflineVideo(item)
       }
+      // saveOfflineVideo 吞 IDB/配额失败：回读确认迁移条目确已落盘，缺任一保留旧库重试
+      const afterIds = new Set((await listOfflineVideos()).map((i) => i.id))
+      if (migrated.some((item) => !afterIds.has(item.id))) return valid.length
     }
+    if (valid.length !== packages.length) return valid.length
 
     await new Promise<void>((resolve) => {
       const del = idb.deleteDatabase(LEGACY_DB_NAME)
@@ -474,7 +489,7 @@ export async function migrateLegacyOfflinePackages(): Promise<number> {
       del.onerror = () => resolve()
       del.onblocked = () => resolve()
     })
-    return packages.length
+    return valid.length
   } catch {
     return 0
   }
@@ -502,8 +517,11 @@ export async function clearOfflineCache(): Promise<void> {
       tx.onerror = () => reject(tx.error)
     })
   } catch {
-    lsClear()
+    // IDB 失败时下方 finally 仍会清兜底，双后端都清才算清
   } finally {
+    // 双后端清空：IDB 成功时也要清 localStorage 兜底，
+    // 否则 IDB 后续失败/不可用时 list 回退 lsList，已清条目会整批复活。
+    lsClear()
     invalidateOfflineIdSet()
   }
 }

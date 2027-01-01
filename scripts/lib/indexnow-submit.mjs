@@ -156,3 +156,20 @@ export function chunkUrls(urls, size = INDEXNOW_BATCH) {
   }
   return out
 }
+
+/**
+ * 严格解析提交脚本参数（fail-closed）：只认无参（真推）与单个 --dry-run。
+ * 此前脚本用 argv.includes('--dry-run')，拼错（--dryrun）、--help 或任何
+ * 未知参数都会被忽略——环境里带 key 时本想演练却直接真推全站 URL。
+ * 与 baidu-push（#1941）、gen-indexnow-key（#1907）同口径。
+ * @param {string[]} argv process.argv.slice(2)
+ * @returns {{ dryRun: boolean }}
+ */
+export function parseIndexNowSubmitArgs(argv) {
+  const args = Array.isArray(argv) ? argv : []
+  if (args.length === 0) return { dryRun: false }
+  if (args.length === 1 && args[0] === '--dry-run') return { dryRun: true }
+  throw new Error(
+    `未知参数：${args.join(' ')}（只支持无参真推或单个 --dry-run；拼错不会被忽略后照常真推）`,
+  )
+}

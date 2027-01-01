@@ -16,7 +16,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { Card, CardContent } from '@/registry/new-york/ui/card'
 import { Badge } from '@/components/ui/badge'
 import {
-  Upload, FileUp, CheckCircle, ArrowLeft, Loader2, Sparkles, AlertCircle,
+  Upload, ArrowLeft, Loader2, Sparkles,
   Bookmark, Globe, ArrowRight, ShieldCheck, Lock, X, Download, Layers, Tag,
 } from 'lucide-react'
 import Link from 'next/link'

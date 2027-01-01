@@ -30,6 +30,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-29',
+    entries: [
+      { title: 'CI 存量红小修：站点目录错误条改语义色标、E2E 构建堆上限放宽，解锁前端门禁与浏览器测试分片', status: '进行中', evidence: '分支 fix/ci-red-palette-e2e-oom-1229 基于 main fb588b6e · raw palette 守卫全量通过 · 未合并未部署', scope: '内部' },
+    ],
+  },
+  {
     date: '2026-12-28',
     entries: [
       { title: 'OpenSearch 地址栏搜索：浏览器可把 58q8 加为搜索引擎', status: '已上线', evidence: 'PR #1786 · 408248fc · 已上线 2026-12-28 部署 run 52285951059 · main 56b8d3bd · /opensearch.xml 公网回读 200' },

@@ -143,9 +143,9 @@ export async function recordCategoryGap(
  * 跨页会抖动；补上后全序稳定，游标页边界才无重复无遗漏。
  */
 const TAXONOMY_PROPOSAL_KEYSET_KEYS: KeysetKey[] = [
-  { column: "confidence", direction: "DESC" },
-  { column: "created_at", direction: "DESC" },
-  { column: "id", direction: "DESC" },
+  { column: "confidence", direction: "DESC", valueType: "float" },
+  { column: "created_at", direction: "DESC", valueType: "bigint" },
+  { column: "id", direction: "DESC", valueType: "string" },
 ];
 
 // 列分类治理提案（可按状态 / 种类过滤）：总数 + 键集游标分页
@@ -176,7 +176,7 @@ export async function listTaxonomyProposals(
   const offset = Math.max(0, filter.offset ?? 0);
   // Keyset 游标（M12）：传了就走 WHERE (confidence,created_at,id) > (?,?,?)，
   // 不再 OFFSET；无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
-  const keysetValues = parseKeysetCursor(filter.cursor, TAXONOMY_PROPOSAL_KEYSET_KEYS.length);
+  const keysetValues = parseKeysetCursor(filter.cursor, TAXONOMY_PROPOSAL_KEYSET_KEYS);
   const keyset = keysetValues ? buildKeysetPredicate(TAXONOMY_PROPOSAL_KEYSET_KEYS, keysetValues) : null;
   const pageWhere = keyset
     ? whereClause + (wheres.length > 0 ? " AND " : " WHERE ") + keyset.sql

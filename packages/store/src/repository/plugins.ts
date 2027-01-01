@@ -2526,8 +2526,8 @@ export async function createPluginReview(
  * id 是新增的决胜键：此前同 updated_at 的并列行顺序不稳定，跨页会抖动。
  */
 const PLUGIN_REVIEW_KEYSET_KEYS: KeysetKey[] = [
-  { column: "updated_at", direction: "DESC" },
-  { column: "id", direction: "DESC" },
+  { column: "updated_at", direction: "DESC", valueType: "bigint" },
+  { column: "id", direction: "DESC", valueType: "string" },
 ];
 
 export interface PluginReviewWithInstallStatus extends PluginReviewRecord {
@@ -2571,7 +2571,7 @@ export async function listPluginReviews(
   // 与 helpful/highest/lowest 的 ORDER BY 逐项不一致，混用会丢行/重行。
   // 非默认排序一律走 offset 翻页，nextCursor 置 null（前端 loadMore 本来就用 offset）。
   const keysetValues =
-    sort === "newest" ? parseKeysetCursor(options.cursor, PLUGIN_REVIEW_KEYSET_KEYS.length) : null;
+    sort === "newest" ? parseKeysetCursor(options.cursor, PLUGIN_REVIEW_KEYSET_KEYS) : null;
   const keyset = keysetValues ? buildKeysetPredicate(PLUGIN_REVIEW_KEYSET_KEYS, keysetValues) : null;
   // 不论 offset 还是游标，都多取一行判定 hasMore：有余行就给 nextCursor，
   // 否则 null（已到末页）。offset 页也给游标——客户端可以从第 1 页（offset）

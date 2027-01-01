@@ -68,10 +68,19 @@ export function assertKeysetKey(key: KeysetKey): void {
   }
 }
 
+/**
+ * 游标值在该位的合法类型域（与列的 PG 类型对齐）：
+ * string=TEXT；float=DOUBLE PRECISION/REAL（有限数）；int32=INTEGER；
+ * bigint=BIGINT 时间戳/自增 id（JS 安全整数）。逐位不符即无效游标（400），
+ * 不让错类型绑定参数进 SQL——PG 会 22P02/22003 打成 500，SQLite 会静默错页。
+ */
+export type KeysetValueType = "string" | "float" | "int32" | "bigint";
+
 export interface KeysetKey {
   /** 列或表达式（如 `LOWER(COALESCE(s.title, ''))`）；调用方保证它与 ORDER BY 同款。 */
   column: string;
   direction: KeysetDirection;
+  valueType: KeysetValueType;
 }
 
 export type KeysetValue = string | number;
@@ -105,7 +114,8 @@ export function decodeKeysetCursor(cursor: unknown): KeysetValue[] | null {
     return null;
   }
   if (!Array.isArray(parsed) || parsed.length === 0) return null;
-  if (parsed.some((v) => typeof v !== "string" && typeof v !== "number")) return null;
+  // JSON 的 1e999 解析为 Infinity，typeof 仍是 number——非有限数一律无效。
+  if (parsed.some((v) => (typeof v !== "string" && typeof v !== "number") || (typeof v === "number" && !Number.isFinite(v)))) return null;
   return parsed as KeysetValue[];
 }
 
@@ -143,14 +153,27 @@ export function buildKeysetPredicate(
   return { sql: `(${terms.join(" OR ")})`, params };
 }
 
+function valueMatchesType(value: KeysetValue, valueType: KeysetValueType): boolean {
+  switch (valueType) {
+    case "string":
+      return typeof value === "string";
+    case "float":
+      return typeof value === "number" && Number.isFinite(value);
+    case "int32":
+      return typeof value === "number" && Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
+    case "bigint":
+      return typeof value === "number" && Number.isSafeInteger(value);
+  }
+}
+
 /**
  * 解析调用方传进来的 cursor 参数：缺省返回 undefined（走 OFFSET 老路）；
- * 传了但解不出、或键数不对，抛 InvalidKeysetCursorError。
+ * 传了但解不出、键数不对、或逐位类型/数值域不符，抛 InvalidKeysetCursorError。
  */
-export function parseKeysetCursor(cursor: unknown, expectedKeys: number): KeysetValue[] | undefined {
+export function parseKeysetCursor(cursor: unknown, keys: ReadonlyArray<KeysetKey>): KeysetValue[] | undefined {
   if (cursor === undefined || cursor === null || cursor === "") return undefined;
   const values = decodeKeysetCursor(cursor);
-  if (!values || values.length !== expectedKeys) {
+  if (!values || values.length !== keys.length || values.some((v, i) => !valueMatchesType(v, keys[i]!.valueType))) {
     throw new InvalidKeysetCursorError();
   }
   return values;
@@ -168,10 +191,10 @@ export function parseKeysetCursor(cursor: unknown, expectedKeys: number): Keyset
  * 自 repository/sites.ts 抽出（文件行数棘轮），键与顺序逐字不变。
  */
 export const SITE_KEYSET_KEYS: KeysetKey[] = [
-  { column: "s.popularity_score", direction: "DESC" },
-  { column: "s.sort", direction: "ASC" },
-  { column: "s.trend_score", direction: "DESC" },
-  { column: "s.id", direction: "ASC" },
+  { column: "s.popularity_score", direction: "DESC", valueType: "float" },
+  { column: "s.sort", direction: "ASC", valueType: "int32" },
+  { column: "s.trend_score", direction: "DESC", valueType: "float" },
+  { column: "s.id", direction: "ASC", valueType: "string" },
 ];
 
 /** 取一行的 keyset 键值：路由层据此给末行编 nextCursor（见 encodeKeysetCursor）。 */

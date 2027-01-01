@@ -506,8 +506,8 @@ export async function heartbeatJob(repo: Repository, id: string, runToken: strin
  * id 第二键的理由见原注释（同毫秒批量入队）。
  */
 export const JOB_KEYSET_KEYS: KeysetKey[] = [
-  { column: "created_at", direction: "DESC" },
-  { column: "id", direction: "DESC" },
+  { column: "created_at", direction: "DESC", valueType: "bigint" },
+  { column: "id", direction: "DESC", valueType: "string" },
 ];
 
 /** 取一行的 keyset 键值：路由层据此给末行编 nextCursor。 */
@@ -528,7 +528,7 @@ export async function listJobs(
   const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0;
   // Keyset 游标（M12）：传了就走 WHERE (created_at,id) > (?,?)，不再 OFFSET；
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。
-  const keysetValues = parseKeysetCursor(options.cursor, JOB_KEYSET_KEYS.length);
+  const keysetValues = parseKeysetCursor(options.cursor, JOB_KEYSET_KEYS);
   const keyset = keysetValues ? buildKeysetPredicate(JOB_KEYSET_KEYS, keysetValues) : null;
   const keysetSql = keyset ? ` AND ${keyset.sql}` : "";
   const keysetParams = keyset ? keyset.params : [];

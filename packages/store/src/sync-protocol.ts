@@ -67,8 +67,8 @@ export const SYNC_PAGE_DEFAULT_LIMIT = 1000;
 export const SYNC_PAGE_MAX_LIMIT = 5000;
 
 const SYNC_PAGE_KEYS: ReadonlyArray<KeysetKey> = [
-  { column: "updated_at", direction: "ASC" },
-  { column: "id", direction: "ASC" },
+  { column: "updated_at", direction: "ASC", valueType: "bigint" },
+  { column: "id", direction: "ASC", valueType: "string" },
 ];
 
 interface NormalizedSyncPage {
@@ -85,7 +85,7 @@ function normalizeSyncPage(page?: SyncPageRequest): NormalizedSyncPage | null {
   if (page === undefined) return null;
   const rawLimit = typeof page.limit === "number" && Number.isFinite(page.limit) ? Math.trunc(page.limit) : SYNC_PAGE_DEFAULT_LIMIT;
   const limit = Math.min(Math.max(rawLimit, 1), SYNC_PAGE_MAX_LIMIT);
-  const cursorValues = parseKeysetCursor(page.cursor, SYNC_PAGE_KEYS.length);
+  const cursorValues = parseKeysetCursor(page.cursor, SYNC_PAGE_KEYS);
   return { limit, cursorValues };
 }
 

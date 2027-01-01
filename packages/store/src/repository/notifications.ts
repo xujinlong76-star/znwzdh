@@ -391,8 +391,8 @@ export async function relayNotifications(
 
 /** 通知列表排序键（M12 keyset）：created_at DESC, id DESC——与 ORDER BY 逐项一致。 */
 const NOTIFICATION_KEYSET_KEYS: KeysetKey[] = [
-  { column: "created_at", direction: "DESC" },
-  { column: "id", direction: "DESC" },
+  { column: "created_at", direction: "DESC", valueType: "bigint" },
+  { column: "id", direction: "DESC", valueType: "string" },
 ];
 
 /** 仅供管理员调用；鉴权由调用层负责，仓储不读取外部发送器配置。 */
@@ -405,7 +405,7 @@ export async function listNotificationDeliveries(
   }
   const limit = deliveryLimit(options.limit);
   const offset = Number.isFinite(options.offset) ? Math.max(0, Math.trunc(options.offset!)) : 0;
-  const keysetValues = parseKeysetCursor(options.cursor, NOTIFICATION_KEYSET_KEYS.length);
+  const keysetValues = parseKeysetCursor(options.cursor, NOTIFICATION_KEYSET_KEYS);
   const keyset = keysetValues ? buildKeysetPredicate(NOTIFICATION_KEYSET_KEYS, keysetValues) : null;
   const where = options.status === undefined ? "" : " WHERE status = ?";
   const keysetSql = keyset ? `${where ? " AND " : " WHERE "}${keyset.sql}` : "";
@@ -487,7 +487,7 @@ export async function listNotificationsPage(
   cursor?: string,
 ): Promise<{ items: NotificationRecord[]; hasMore: boolean; nextCursor: string | null }> {
   const capped = Math.min(Math.max(limit, 1), 50);
-  const keysetValues = parseKeysetCursor(cursor, NOTIFICATION_KEYSET_KEYS.length);
+  const keysetValues = parseKeysetCursor(cursor, NOTIFICATION_KEYSET_KEYS);
   const keyset = keysetValues ? buildKeysetPredicate(NOTIFICATION_KEYSET_KEYS, keysetValues) : null;
   const where = unreadOnly ? " WHERE identity = ? AND read_at IS NULL" : " WHERE identity = ?";
   const keysetSql = keyset ? ` AND ${keyset.sql}` : "";

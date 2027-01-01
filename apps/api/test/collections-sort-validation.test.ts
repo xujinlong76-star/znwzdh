@@ -1,5 +1,5 @@
 /**
- * collections 四处 sort 校验：sort 落 PG INTEGER(int4) 列，此前裸
+ * collections 四处 + categories 两处 sort 校验：sort 落 PG INTEGER(int4) 列，此前裸
  * z.number() 让小数/超 int4 值直达存储层——生产 PG 报 invalid input /
  * out of range 变 500（PATCH 专题则把 DB 原始错误回给调用方），SQLite
  * 本地则把 1.5 存成 REAL 静默漂移。修复后 zod 层统一拒为 400，
@@ -132,5 +132,39 @@ describe("collections sort 校验（int + int4 范围）", () => {
       });
       expect(patch.statusCode).toBe(400);
     }
+  });
+});
+
+describe("categories sort 校验（int + int4 范围）", () => {
+  it("创建分类：小数/超 int4 sort 一律 400", async () => {
+    for (const sort of BAD_SORTS) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/categories",
+        headers: writeAuth,
+        payload: { title: `坏排序分类-${String(sort)}`, sort },
+      });
+      expect(res.statusCode).toBe(400);
+    }
+  });
+
+  it("PATCH 分类：坏 sort 400，int4 下界合法且读回一致", async () => {
+    for (const sort of BAD_SORTS) {
+      const res = await app.inject({
+        method: "PATCH",
+        url: "/api/categories/cat-ai",
+        headers: writeAuth,
+        payload: { sort },
+      });
+      expect(res.statusCode).toBe(400);
+    }
+    const ok = await app.inject({
+      method: "PATCH",
+      url: "/api/categories/cat-ai",
+      headers: writeAuth,
+      payload: { sort: -2_147_483_648 },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().sort).toBe(-2_147_483_648);
   });
 });

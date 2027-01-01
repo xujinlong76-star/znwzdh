@@ -553,7 +553,7 @@ export const CategoryCreateInput = z.object({
   parentId: z.string().nullable().optional(),
   icon: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
-  sort: z.number().optional(),
+  sort: z.number().int().min(-2_147_483_648).max(2_147_483_647).optional(),
   altLabels: z.array(z.string()).max(50).optional(),
   relatedCategories: z.array(z.string()).max(50).optional(),
 });
@@ -564,7 +564,7 @@ export const CategoryUpdateInput = z.object({
   icon: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   enabled: z.boolean().optional(),
-  sort: z.number().optional(),
+  sort: z.number().int().min(-2_147_483_648).max(2_147_483_647).optional(),
   altLabels: z.array(z.string()).max(50).optional(),
   relatedCategories: z.array(z.string()).max(50).optional(),
 });

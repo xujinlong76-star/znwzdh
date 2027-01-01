@@ -237,7 +237,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground min-w-0">
           <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
           <a
-            href={`/weather?city=${encodeURIComponent(detailCityKey)}`}
+            href={`/weather?city=${encodeURIComponent(detailCityKey)}`} rel="nofollow"
             className="truncate hover:underline"
             title="打开天气详情页"
           >
@@ -378,7 +378,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
                 return (
                   <a
                     key={h.time}
-                    href={`/weather?city=${encodeURIComponent(detailCityKey)}`}
+                    href={`/weather?city=${encodeURIComponent(detailCityKey)}`} rel="nofollow"
                     className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg bg-muted/30 border border-border/30 text-[10px] shrink-0"
                     title={`${h.time} · ${hc.label}`}
                   >
@@ -419,7 +419,7 @@ export function WeatherWidget({ config }: WeatherWidgetProps) {
           </div>
           <div className="text-right -mt-1">
             <a
-              href={`/weather?city=${encodeURIComponent(detailCityKey)}`}
+              href={`/weather?city=${encodeURIComponent(detailCityKey)}`} rel="nofollow"
               className="text-[11px] text-primary hover:underline"
             >
               查看 7 日预报 →

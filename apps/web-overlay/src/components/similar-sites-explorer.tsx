@@ -1388,6 +1388,7 @@ export function SimilarSitesExplorer({
           </button>
           <Link
             href={`/submit?title=${encodeURIComponent(`推荐「${displayTargetName}」平替`)}`}
+            rel="nofollow"
             className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
           >
             <PlusCircle className="h-3 w-3" aria-hidden />

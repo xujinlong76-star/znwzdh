@@ -1474,6 +1474,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               <TooltipTrigger asChild>
                                 <Link
                                   href={`/graph?category=${encodeURIComponent(category.id)}`}
+                                  rel="nofollow"
                                   prefetch={false}
                                   className="relative inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   aria-label={`查看「${category.title}」的技术生态图谱`}

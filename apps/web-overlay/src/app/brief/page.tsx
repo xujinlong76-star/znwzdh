@@ -389,7 +389,7 @@ async function BriefBody() {
             <h2 className="text-base font-semibold">
               {brief.newSitesScope === 'today' ? '今日新收录' : '最近收录'}
             </h2>
-            <Link href="/hot?tab=new" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
+            <Link href="/hot?tab=new" rel="nofollow" className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
               看新品榜 <ArrowRight className="h-3 w-3" aria-hidden />
             </Link>
           </div>

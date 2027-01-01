@@ -8,6 +8,7 @@ import {
 import { buildVideoPipContent } from '@/lib/video-pip-content'
 import { Button } from '@/registry/new-york/ui/button'
 import { PictureInPicture } from 'lucide-react'
+import { toast } from 'sonner'
 
 interface VideoPipWindowRendererProps {
   videoTitle: string
@@ -29,10 +30,11 @@ export function VideoPipWindowRenderer({
 }: VideoPipWindowRendererProps) {
   const [, setIsPipOpen] = useState<boolean>(false)
 
-  // 打开 Document PiP 悬浮窗：不支持时提示并降级为标准全屏或小窗
+  // 打开 Document PiP 悬浮窗：本组件没有视频元素引用，做不了标准 PiP/全屏降级，
+  // 不支持时如实提示（旧文案谎称自动降级、实际直接 return，Safari/Firefox 必现）
   const handleLaunchDocumentPip = async () => {
     if (!isDocumentPipSupported()) {
-      alert('当前浏览器环境不支持 Document Picture-in-Picture API，已自动降级为标准全屏或小窗。')
+      toast.error('当前浏览器不支持桌面伴学窗（Document Picture-in-Picture），请用 Chrome / Edge 打开')
       return
     }
 
@@ -45,6 +47,9 @@ export function VideoPipWindowRenderer({
     })
 
     setIsPipOpen(success)
+    if (!success) {
+      toast.error('桌面伴学窗打开失败，请重试')
+    }
   }
 
   return (

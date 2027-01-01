@@ -465,3 +465,45 @@ export function buildSoft404Probes(token) {
     { family: "sites-page-syntax", layer: "syntax", path: `/sites/p/0` },
   ];
 }
+
+/**
+ * robots.txt `*` 组 Disallow 与源码口径对账。
+ *
+ * 源码 `apps/web-overlay/src/app/robots.ts` 只禁 /admin、/api/、/s/；
+ * 其余私密/工具页走页面级 noindex 且刻意不 Disallow——禁抓后爬虫读不到
+ * noindex，已进索引的 URL 删不掉。线上曾出现 nginx 静态 robots.txt
+ * （2026-12-13 落盘）影子盖住 Next 路由，多出 Disallow: /search 与
+ * /videos?*，部署新版也不更新，而旧审计只查 Sitemap/Host 发现不了。
+ * 这里把 `*` 组里白名单外的每条 Disallow 都报为冲突；具体 UA 组不误报。
+ * @param text robots.txt 全文
+ * @returns 冲突的 Disallow 路径列表（去重、保序）
+ */
+export function findRobotsDisallowConflicts(text) {
+  const allowed = new Set(["/admin", "/api/", "/s/"]);
+  const conflicts = [];
+  let agents = [];
+  let seenRule = false;
+  for (const rawLine of String(text ?? "").split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const sep = line.indexOf(":");
+    if (sep < 0) continue;
+    const field = line.slice(0, sep).trim().toLowerCase();
+    const value = line.slice(sep + 1).trim();
+    if (field === "user-agent") {
+      if (seenRule) {
+        agents = [];
+        seenRule = false;
+      }
+      agents.push(value);
+    } else if (field === "disallow") {
+      seenRule = true;
+      if (agents.includes("*") && value && !allowed.has(value) && !conflicts.includes(value)) {
+        conflicts.push(value);
+      }
+    } else if (field === "allow" || field === "crawl-delay") {
+      seenRule = true;
+    }
+  }
+  return conflicts;
+}

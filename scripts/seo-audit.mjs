@@ -10,7 +10,8 @@
  *   node scripts/seo-audit.mjs --retries=2           # 超时/网络错误重试（默认 2）
  *
  * 检查项：
- *   - robots.txt 可访问且声明 Sitemap（且不再输出 Yandex Host）；
+ *   - robots.txt 可访问、声明 Sitemap、不再输出 Yandex Host，且 `*` 组
+ *     Disallow 只含源码口径 /admin、/api/、/s/（防静态文件影子盖路由）；
  *   - sitemap.xml 可解析，抽样页面均 200、无跳转；
  *   - 每页 title / description / canonical / lang / 唯一 h1 齐全；
  *   - 跨页 title 与 description 重复检测（同一文案覆盖多页 = 模板没落到页面，或该合并）；
@@ -36,6 +37,7 @@ import {
   analyzeHtml,
   auditPageDetailed,
   buildSoft404Probes,
+  findRobotsDisallowConflicts,
   normalizeUrl,
   parseSitemapLocs,
   pickSample,
@@ -176,6 +178,9 @@ try {
   } else {
     if (!/^sitemap:\s*\S+/im.test(robots.body)) issue("/robots.txt", "未声明 Sitemap");
     if (/^host:\s*\S+/im.test(robots.body)) issue("/robots.txt", "仍输出 Yandex 私有的 Host 指令");
+    for (const path of findRobotsDisallowConflicts(robots.body)) {
+      issue("/robots.txt", `Disallow ${path} 与源码口径不一致（只应禁 /admin、/api/、/s/；疑似静态文件影子盖住 robots 路由，禁抓会让页面级 noindex 失效）`);
+    }
     report.results.push({ url: `${base}/robots.txt`, status: robots.status, kind: "robots" });
     log(`✓ robots.txt（HTTP ${robots.status}）`);
   }

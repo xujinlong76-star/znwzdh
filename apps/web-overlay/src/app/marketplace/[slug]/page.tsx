@@ -12,6 +12,10 @@ import { hubGet } from '@/lib/server/hub'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import PluginDetailView from './plugin-detail-view'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { softwareApplicationLd } from '@/lib/seo/json-ld'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { JsonLd } from '@/components/json-ld'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
@@ -127,11 +131,40 @@ export default async function PluginDetailPage({
   const probe = await loadPluginDetail(safeSlug)
   if (probe.status === 'miss') notFound()
 
+  // 面包屑 + SoftwareApplication JSON-LD 只在详情页渲染（原 layout
+  // 同时包裹 noindex 的 preview 子路由且无法区分，LD 会漏进预览通道）。
+  // 'failed' 降级壳 metadata 为 noindex,follow：可见面包屑照常，
+  // jsonLd 与 SoftwareApplication 一并关掉，与 generateMetadata 的
+  // 可收录条件（probe.status === 'ok'）同源。
+  const indexable = probe.status === 'ok'
+  const origin = configuredSiteOrigin()
+  const plugin = indexable ? probe.data.plugin : null
   return (
-    <PluginDetailView
-      slug={safeSlug}
-      initialPlugin={probe.status === 'ok' ? probe.data.plugin : null}
-      initialSummary={probe.status === 'ok' ? probe.data.summary : null}
-    />
+    <>
+      <Breadcrumbs
+        jsonLd={indexable}
+        items={[
+          { label: '首页', path: '/' },
+          { label: '插件市场', path: '/marketplace' },
+          ...(plugin
+            ? [{ label: plugin.name.slice(0, 60), path: `/marketplace/${encodeURIComponent(safeSlug)}` }]
+            : []),
+        ]}
+      />
+      {origin && plugin ? (
+        <JsonLd
+          data={softwareApplicationLd(origin, {
+            slug: safeSlug,
+            name: plugin.name.slice(0, 60),
+            description: (plugin.description || '58q8插件市场：声明式插件，一键安装即用。').slice(0, 160),
+          })}
+        />
+      ) : null}
+      <PluginDetailView
+        slug={safeSlug}
+        initialPlugin={indexable ? probe.data.plugin : null}
+        initialSummary={indexable ? probe.data.summary : null}
+      />
+    </>
   )
 }

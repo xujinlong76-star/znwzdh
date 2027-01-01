@@ -9,7 +9,7 @@
  * staged 登记，否则 check-gates-registry 即红。
  */
 import { describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +27,22 @@ describe("TS 7 类型检查门禁（scripts/typecheck.mjs）", () => {
       .map((line) => line.split(/\s+/)[0]);
     expect(names).toEqual(["@navhub/ai", "@navhub/api", "@navhub/core", "@navhub/mcp", "@navhub/mcp-app", "@navhub/store"]);
     expect(names).not.toContain("navsphere");
+  });
+
+  it.each([["--bogus"], ["--with-we"], ["--al"], ["--lis"], ["foo"], ["--list", "--bogus"]])(
+    "未知参数 %j 退出 2，不静默忽略（拼错 --with-we 此前会缩小检查范围仍报通过）",
+    (...argv: string[]) => {
+      const r = spawnSync(process.execPath, [SCRIPT, ...argv], { encoding: "utf8", cwd: ROOT });
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain("未知参数");
+    },
+  );
+
+  it("重复参数与 --with-web/--all 同现退出 2", () => {
+    for (const argv of [["--list", "--list"], ["--with-web", "--all"]]) {
+      const r = spawnSync(process.execPath, [SCRIPT, ...argv], { encoding: "utf8", cwd: ROOT });
+      expect(r.status).toBe(2);
+    }
   });
 
   it("门禁用 TS 7.1.2 native，lint/工具走 TS6 API 并排", () => {

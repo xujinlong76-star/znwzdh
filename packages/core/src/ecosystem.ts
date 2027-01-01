@@ -5,6 +5,7 @@
 import type { SiteAction, SiteRelation, SiteLiveMetrics } from "./types.ts";
 import { GOOGLE_SUB_LINKS } from "./ecosystem-google.ts";
 import { BAIDU_SUB_LINKS, TAOBAO_SUB_LINKS, TMALL_SUB_LINKS } from "./ecosystem-batch1.ts";
+import { MICROSOFT_SUB_LINKS } from "./ecosystem-microsoft.ts";
 
 export interface EnhancedSiteData {
   actions?: SiteAction[];
@@ -204,6 +205,12 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
   },
   "tmall.com": {
     actions: TMALL_SUB_LINKS,
+  },
+  // --- 子站微软批（2026-12-29，验活种子见 ecosystem-microsoft.ts）---
+  // 母站生产行实查：slug=microsoft 的 url 是 support.microsoft.com/zh-cn，
+  // 库内无 microsoft.com 首页行；先按 google.com 先例登记，母站行补录后命中。
+  "microsoft.com": {
+    actions: MICROSOFT_SUB_LINKS,
   },
 };
 

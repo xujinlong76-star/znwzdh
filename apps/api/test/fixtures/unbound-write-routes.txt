@@ -96,11 +96,6 @@ POST /api/submissions/prefill | 投稿预填：根据 URL 抓取与模型抽取�
 POST /api/videos/copilot | 视频 copilot 建议：逐条候选与理由（随模型输出变化）
 POST /api/recipes/scaffold | 配方脚手架：按配方层级生成 .env 模板与粘合代码建议（随模型输出变化）
 
-# ---- 公开导航页（Batch 3 第 6 项，2026-11-13 新增，待补 schema）----
-POST /api/public-pages | 创建回执是固定形状 {page, url}（201），Batch 3 第 6 项收尾时未及在 core 登记 PublicPage 响应 schema，纯拖欠，补 schema + RESPONSE_SCHEMA_BINDINGS 后删除本行
-PATCH /api/public-pages/{slug} | 改状态回执是固定形状 {page}，同上，纯拖欠，待补 schema 后删除本行
-DELETE /api/public-pages/{slug} | 删除回执是固定形状 {ok: true}，同上，纯拖欠，待补 schema 后删除本行
-
 # ---- 采集来源管理（2026-11-24 新增，待补 schema）----
 POST /api/admin/crawl-sources | 创建回执是固定形状 {ok,item}，待补 CrawlSourceResponse schema 后删除本行
 PATCH /api/admin/crawl-sources/{id} | 更新回执同创建，待补 schema 后删除本行

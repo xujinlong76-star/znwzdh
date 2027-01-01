@@ -57,6 +57,25 @@ export const FavoriteCreateResponse = z.looseObject({
   existed: z.boolean(),
 });
 
+/** 收藏夹的公开导航页：严格对应 publicView，仓储的 ownerIdentity 不得出现在回执里。 */
+export const PublicPagePayload = z.strictObject({
+  id: z.string(),
+  slug: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  folderId: z.string().nullable(),
+  status: z.enum(["published", "unpublished"]),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+export const PublicPageCreateResponse = z.strictObject({
+  page: PublicPagePayload,
+  url: z.string().startsWith("/pub/"),
+});
+
+export const PublicPageUpdateResponse = z.strictObject({ page: PublicPagePayload });
+
 /**
  * 问问我的收藏前置状态（GET /api/ask/status）：收藏条数、够不够 5 条开问、
  * 模型是否就绪、3 条取自真实收藏标题的动态示例。只读，不占额度。

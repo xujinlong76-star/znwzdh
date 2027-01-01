@@ -1471,12 +1471,16 @@ jobs:
           path: .cache/pnpm-ci-store
           key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
       - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
+        id: responsive-install
       - run: node scripts/vendor-web.mjs
+        id: responsive-vendor
       # 猫挂件媒体夹具：与 test-e2e 同理由（缺媒体会让挂件 display:none，
       # 遮挡断言失去对象、变成假绿）
       - name: 放置猫挂件 E2E 夹具媒体
+        id: responsive-cat-media
         run: node scripts/ensure-cat-media.mjs
       - name: 安装 Playwright Chromium
+        id: responsive-playwright
         run: |
           sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
           # 2026-12-22 main CI 实测：自托管 runner 的 apt 源（清华镜像）经代理 403，
@@ -1485,6 +1489,7 @@ jobs:
           # 依赖真缺失时浏览器启动失败、测试步照样判红，不掩盖、不降门禁。
           pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }
       - name: 执行响应式矩阵（PR 档）
+        id: responsive-pr
         run: pnpm test:responsive:pr --reporter=list
       - name: 上传失败现场
         if: failure()
@@ -1493,6 +1498,13 @@ jobs:
           name: responsive-pr-failures
           path: test-results/
           retention-days: 7
+      - name: 撤防账（没跑成的门禁要点名）
+        id: defused-gates
+        if: ${{ always() }}
+        env:
+          NAVHUB_STEP_CONCLUSIONS: ${{ toJSON(steps) }}
+        run: node scripts/ci-defused-gates.mjs --job test-responsive-pr
+
   mcp-http-smoke:
     needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
@@ -1559,6 +1571,12 @@ jobs:
             exit 1
           fi
           echo 'MCP HTTP /health = 200'
+      - name: 撤防账（没跑成的门禁要点名）
+        id: defused-gates
+        if: ${{ always() }}
+        env:
+          NAVHUB_STEP_CONCLUSIONS: ${{ toJSON(steps) }}
+        run: node scripts/ci-defused-gates.mjs --job mcp-http-smoke
 
   verify-gates:
     timeout-minutes: 10

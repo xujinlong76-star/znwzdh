@@ -53,7 +53,7 @@ export const GATE_STEP_RE =
  * 2026-11-09（S-6）：`ignoreBuildErrors` 已关掉，`next build` 恢复内置类型检查。
  * 于是「作业自己跑整前端 build」的那几道（check-isr-live 的 `--filter navsphere build`、
  * docker-smoke 的 Dockerfile.web）重新蕴含「类型过」，不再需要声明；
- * 只 vendor / next start 的作业（test-sqlite / coverage / test-e2e / check-web-overlay）
+ * 只 vendor / next start 的作业（test-sqlite / coverage / test-e2e / test-responsive-pr / check-web-overlay）
  * 仍然不判类型，声明继续有效。
  */
 export const FRONTEND_TYPECHECK_AUTHORITY = { job: "test-web", stepId: "web-typecheck" };
@@ -376,6 +376,24 @@ export const DEFUSED_GATES = [
       { id: "audit-full", label: "全量依赖审计（含 dev，--audit-level high 阻断）" },
       { id: "audit-prod", label: "生产面依赖审计（--prod）" },
     ],
+  },
+  {
+    job: "test-responsive-pr",
+    reporterStepId: "defused-gates",
+    typeTrust: { dependsOnJob: "test-web", dependsOnStepId: "web-typecheck" },
+    env: [
+      { id: "responsive-install", label: "pnpm install --frozen-lockfile" },
+      { id: "responsive-vendor", label: "vendor 重建 apps/web" },
+      { id: "responsive-cat-media", label: "放置猫挂件 E2E 夹具媒体" },
+      { id: "responsive-playwright", label: "安装 Playwright Chromium" },
+    ],
+    gates: [{ id: "responsive-pr", label: "响应式布局验收（PR 档：390 + 1366）" }],
+  },
+  {
+    job: "mcp-http-smoke",
+    reporterStepId: "defused-gates",
+    env: [{ id: "mcp-install", label: "pnpm install --frozen-lockfile" }],
+    gates: [{ id: "mcp-http-smoke", label: "启动 MCP HTTP 真进程并探测 /health" }],
   },
   {
     job: "verify-gates",

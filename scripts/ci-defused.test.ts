@@ -273,11 +273,7 @@ describe("撤防账：读数（findDefused）", () => {
 });
 
 describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）", () => {
-  // 10 个阻塞作业全部接线（2026-10-30 第二轮补齐 test-postgres / check-isr-live /
-  // docker-smoke / audit；2026-11-06 补 coverage；2026-12-07 #487 补 verify-gates）。
-  // 没接的只剩 seo-audit-prod
-  // （手动/定时，多一处红不阻塞合并）和 ci-passed（只做聚合）——口径见
-  // docs/GATES-OPERATIONS.md §2.3。
+  // 只算会判定产品或门禁结果的作业，不含变更检测、预热、手动审计和汇总。
   const WIRED = [
     "test-sqlite",
     "test-postgres",
@@ -288,20 +284,34 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
     "docker-smoke",
     "audit",
     "coverage",
+    "test-responsive-pr",
+    "mcp-http-smoke",
     "verify-gates",
   ];
 
-  it("仓库现状：十个接入作业的接线与覆盖面全部通过", () => {
+  it("仓库现状：所有接入作业的接线与覆盖面全部通过", () => {
     for (const job of WIRED) {
       expect(lib.defusedWiringProblems(jobBlock(job), entryOf(job)), job).toEqual([]);
       expect(lib.defusedCoverageProblems(jobBlock(job), entryOf(job)), job).toEqual([]);
     }
   });
 
-  it("登记表覆盖的正好是这十个阻塞作业 ⇒ 增删作业必须在这里改口", () => {
+  it("登记表覆盖的正好是这些阻塞作业 ⇒ 增删作业必须在这里改口", () => {
     // 覆盖面判据是「按作业」跑的：作业不在 DEFUSED_GATES 里，它里面的门禁 skipped 就无人记账。
     // 把范围钉成一条断言，避免「新作业接了读数步骤但没登记」被反向检查之外的空隙漏掉。
     expect(lib.DEFUSED_GATES.map((e) => e.job).sort()).toEqual([...WIRED].sort());
+  });
+
+  it.each([
+    ["test-responsive-pr", "responsive-playwright", "responsive-pr"],
+    ["mcp-http-smoke", "mcp-install", "mcp-http-smoke"],
+  ])("%s 的准备步骤失败时，CLI 读数点名根因与唯一被跳过的门禁", (job, blocker, gate) => {
+    const conclusions = conclusionsOf(entryOf(job), { fail: [blocker], skip: [gate] });
+    const res = runCliRaw(job, conclusions);
+    expect(res.status, res.out).toBe(0);
+    expect(lib.parseDefusedTrace(res.out)).toMatchObject({
+      job, gateTotal: 1, defused: 1, ids: [gate], blocker, trustNote: job === "test-responsive-pr",
+    });
   });
 
   it("工作区是 CRLF 时判定不变（autocrlf 检出与 CI 检出必须同口径）", () => {
@@ -763,7 +773,7 @@ describe("撤防账：backend-lint 硬化后（YAML 与登记表必须同口径�
     expect(lib.defusedCoverageProblems(block, entry)).toEqual([]);
   });
 
-  it("现状：10 个登记作业 / 41 道门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
+  it("现状：在册门禁里一个软门禁都没有（YAML 与登记表两侧都数得到）", () => {
     // 两侧各数一次而不是只数一侧：只数登记表会漏「YAML 悄悄加回 flag」，只数 YAML 会漏
     // 「登记表凭空标 soft」。今天两个都是 0 —— 这正是硬化要钉住的形状。
     for (const entry of lib.DEFUSED_GATES) {
@@ -1184,9 +1194,9 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
  * 自己跑整前端 build 的两道（check-isr-live / docker-smoke）已摘掉。
  */
 describe("撤防账：可信度声明（哪些作业的绿不含前端类型判定）", () => {
-  // 2026-11-09（S-6）后：只 vendor / next start、仍不判类型的 4 道带声明；
+  // 2026-11-09（S-6）后：只 vendor / next start、仍不判类型的作业带声明；
   // check-isr-live 与 docker-smoke 自己跑整前端 build（ignoreBuildErrors 已关），声明被摘掉。
-  const DEPENDENTS = ["test-sqlite", "coverage", "test-e2e", "check-web-overlay"];
+  const DEPENDENTS = ["test-sqlite", "coverage", "test-e2e", "test-responsive-pr", "check-web-overlay"];
   const BUILD_OWNERS = ["check-isr-live", "docker-smoke"];
 
   // cliText 住在上面那个 describe 里（作用域到不了这儿），这里自己起一份：
@@ -1204,7 +1214,7 @@ describe("撤防账：可信度声明（哪些作业的绿不含前端类型判�
     return `${res.stdout ?? ""}${res.stderr ?? ""}`;
   }
 
-  it("真 ci.yml：4 道只 vendor/运行前端产物又没有整前端 tsc 的作业都带声明，权威作业带 self ⇒ 全部无问题", () => {
+  it("真 ci.yml：只 vendor/运行前端产物又没有整前端 tsc 的作业都带声明，权威作业带 self ⇒ 全部无问题", () => {
     for (const job of DEPENDENTS) {
       expect(lib.reliesOnForeignTypecheck(jobBlock(job), job), job).toBe(true);
       expect(lib.reliesOnForeignTypecheck(jobBlock(job), job, false), job).toBe(true);
@@ -1236,7 +1246,7 @@ describe("撤防账：可信度声明（哪些作业的绿不含前端类型判�
       ).toEqual([]);
     }
     // 根本不碰前端产物的作业不许被算进来（audit / test-postgres 的说明注释里满是 next start 字样）
-    for (const job of ["audit", "test-postgres"]) {
+    for (const job of ["audit", "test-postgres", "mcp-http-smoke"]) {
       expect(lib.reliesOnForeignTypecheck(jobBlock(job), job), job).toBe(false);
       expect(entryOf(job).typeTrust, job).toBeUndefined();
     }
@@ -1346,7 +1356,7 @@ describe("撤防账：可信度声明（哪些作业的绿不含前端类型判�
  * 判据不另立名单，直接从 ci.yml 现推：有登记表那步 `id: defused-gates` 的作业才该有账。
  */
 describe("接线期望（defusedWiring）：谁本该有账", () => {
-  it("登记表里 10 个作业在真实 ci.yml 里都带读数步骤 ⇒ 它们读不到账才是发现", () => {
+  it("登记表里所有作业在真实 ci.yml 里都带读数步骤 ⇒ 它们读不到账才是发现", () => {
     const wiring = lib.defusedWiring(realCi);
     for (const entry of lib.DEFUSED_GATES) {
       const w = wiring.find((x) => x.key === entry.job);

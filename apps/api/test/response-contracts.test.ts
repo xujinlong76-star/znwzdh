@@ -1108,6 +1108,36 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     expect(starBody.starCount).toBeGreaterThanOrEqual(1);
   });
 
+  it("公开导航页：发布、下线、删除的真实响应与绑定的状态码和 schema 一致", async () => {
+    const headers = { "x-navhub-user-id": "contract-public-page" };
+    const [site] = await ctx.repo.listSites({ status: "active", limit: 1 });
+    const favorite = await app.inject({ method: "POST", url: "/api/favorites", headers, payload: { siteId: site!.id } });
+    expect(favorite.statusCode).toBe(201);
+
+    const created = await app.inject({ method: "POST", url: "/api/public-pages", headers, payload: { title: "导航契约" } });
+    expect(created.statusCode).toBe(201);
+    const { page, url } = created.json();
+    expect(url).toBe(`/pub/${page.slug}`);
+    expect(page).toMatchObject({ status: "published", description: null, folderId: null });
+    const endpoint = `/api/public-pages/${page.slug}`;
+    const updated = await app.inject({ method: "PATCH", url: endpoint, headers, payload: { status: "unpublished" } });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json().page.status).toBe("unpublished");
+    const deleted = await app.inject({ method: "DELETE", url: endpoint, headers });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+
+    for (const [key, response] of [
+      ["POST /api/public-pages", created],
+      ["PATCH /api/public-pages/{slug}", updated],
+      ["DELETE /api/public-pages/{slug}", deleted],
+    ] as const) {
+      const binding = RESPONSE_SCHEMA_BINDINGS[key]!;
+      expect(binding.status ?? "200", key).toBe(String(response.statusCode));
+      expectRoutedContract(key, binding.schema!, response.json());
+    }
+  });
+
   it("收藏与收藏夹全链路（含两种状态码并存与清空）", async () => {
     expect(writeSiteId, "前一条用例没建出站点").toBeTruthy();
 

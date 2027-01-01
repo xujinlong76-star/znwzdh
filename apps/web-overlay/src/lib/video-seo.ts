@@ -17,6 +17,45 @@ function resolveChapterSec(ch: unknown): number | null {
   return 0
 }
 
+/**
+ * 详情页渲染面章节清洗（与上方 Clip 同口径）：目录数据可含 null/非对象/空标题/
+ * 脏起始秒元素，渲染前逐条跳过，绝不让一条毒数据炸掉整页；非数组按无章节。
+ */
+export function cleanVideoChaptersForRender(
+  chapters: unknown,
+): Array<{ title: string; startSec: number }> {
+  if (!Array.isArray(chapters)) return []
+  const out: Array<{ title: string; startSec: number }> = []
+  for (const ch of chapters) {
+    if (!ch || typeof ch !== 'object') continue
+    const title = (ch as Record<string, unknown>).title
+    if (typeof title !== 'string' || !title.trim()) continue
+    const startSec = resolveChapterSec(ch)
+    if (startSec === null) continue
+    out.push({ title, startSec })
+  }
+  return out
+}
+
+/**
+ * 详情页渲染面字幕清洗：null/非对象/空文本/脏起始秒逐条跳过，不编造 0 秒假时间戳。
+ */
+export function cleanVideoTranscriptForRender(
+  transcript: unknown,
+): Array<{ startSec: number; text: string }> {
+  if (!Array.isArray(transcript)) return []
+  const out: Array<{ startSec: number; text: string }> = []
+  for (const line of transcript) {
+    if (!line || typeof line !== 'object') continue
+    const rec = line as Record<string, unknown>
+    if (typeof rec.text !== 'string' || !rec.text.trim()) continue
+    const startSec = sanitizeChapterSec(rec.startSec)
+    if (startSec === null) continue
+    out.push({ startSec, text: rec.text })
+  }
+  return out
+}
+
 // 互动计数只认有限安全整数：上游 1e999/Infinity/超大值/小数不进 JSON-LD 与 sitemap，非法省略不编造
 function cleanInteractionCount(v: unknown): number | null {
   if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > Number.MAX_SAFE_INTEGER) return null

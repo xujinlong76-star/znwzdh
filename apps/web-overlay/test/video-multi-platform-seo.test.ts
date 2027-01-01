@@ -10,6 +10,8 @@ import {
 import {
   auditVideoSeoReadiness,
   buildVideoEmbedUrlForSeo,
+  cleanVideoChaptersForRender,
+  cleanVideoTranscriptForRender,
   enrichVideoItemSeo,
   generateVideoBreadcrumbSchema,
   generateVideoObjectSchema,
@@ -534,6 +536,42 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
         fetchImpl: fetchImpl as unknown as typeof fetch,
       })
       expect(bodies[0].keyLocation).toBe('https://nav.example.com/custom-key.txt')
+    })
+  })
+
+  describe('详情页渲染面脏章节/字幕清洗', () => {
+    it('章节：null/非对象/空标题/脏起始秒逐条跳过，合法保留且负数钳 0', () => {
+      expect(
+        cleanVideoChaptersForRender([
+          null,
+          'x',
+          { title: '', timeSec: 1 },
+          { title: '脏时间', timeSec: '12' },
+          { title: 'NaN', startTime: Number.NaN },
+          { title: '开场', timeSec: -5 },
+          { title: '正文', startTime: 61.9 },
+          { title: '无时间保留旧口径' },
+        ]),
+      ).toEqual([
+        { title: '开场', startSec: 0 },
+        { title: '正文', startSec: 61 },
+        { title: '无时间保留旧口径', startSec: 0 },
+      ])
+      expect(cleanVideoChaptersForRender('not-array')).toEqual([])
+      expect(cleanVideoChaptersForRender(undefined)).toEqual([])
+    })
+
+    it('字幕：null/空文本/脏起始秒跳过，不编造假时间戳', () => {
+      expect(
+        cleanVideoTranscriptForRender([
+          null,
+          { startSec: 0, text: '  ' },
+          { startSec: '3', text: '脏时间' },
+          { text: '缺时间' },
+          { startSec: 3.7, text: '第一句' },
+        ]),
+      ).toEqual([{ startSec: 3, text: '第一句' }])
+      expect(cleanVideoTranscriptForRender(null)).toEqual([])
     })
   })
 })

@@ -7,7 +7,7 @@ import { GlobalTopBar } from '@/components/global-top-bar'
 // 隐私政策页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
 export async function generateMetadata(): Promise<Metadata> {
   const title = '隐私政策'
-  const description = '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。'
+  const description = '58q8 隐私政策：账号信息、收藏端到端加密、本机数据、搜索与遥测开关、Cookie 与第三方链接的数据处理说明，只写可核实的事实。'
   return {
     title,
     description,

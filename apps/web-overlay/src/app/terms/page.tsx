@@ -7,7 +7,7 @@ import { GlobalTopBar } from '@/components/global-top-bar'
 // 服务条款页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
 export async function generateMetadata(): Promise<Metadata> {
   const title = '服务条款'
-  const description = '服务内容、账号、投稿与插件、第三方站点责任说明。'
+  const description = '58q8 服务条款：网址导航、搜索、热榜与插件市场等服务内容，账号、投稿与插件规范，以及第三方站点责任与服务变更说明，使用本站前请先阅读。'
   return {
     title,
     description,

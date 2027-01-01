@@ -75,7 +75,9 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
       brand,
       sectionLabel: 'PLUGIN MARKETPLACE',
       kindPill: data ? (KIND_EN[data.kind] ?? 'PLUGIN') : 'PLUGIN',
-      hero: data?.asciiName ?? safeSlug.slice(0, 42),
+      // 降级态不出裸 slug（同 site 卡口径，防铸造品牌分享卡）；
+      // 插件存在但中文名过滤为空时 asciiName 回退真实 slug，不受影响。
+      hero: data?.asciiName ?? '58q8',
       metaLine: data
         ? `v${data.version} · ${data.statLine} · ${data.installs} installs`
         : 'declarative plugins for 58q8',

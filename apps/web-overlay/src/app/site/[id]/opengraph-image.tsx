@@ -48,7 +48,9 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
   const site = data?.site ?? null
   const host = ogHost(site?.url)
   // 站名过滤后为空（纯中文）→ 用域名当主标题，此时不再重复一遍 subline
-  const hero = site ? ogBestLabel([site.title, site.titleEn]) || host : safeId.slice(0, 42)
+  // 降级态（取不到站点）不出裸 URL 参数：任意 id 都能铸造带品牌分享卡写任意文案，
+  // 与 category/author 降级通用卡口径一致；真实站点仍走站名/域名回退。
+  const hero = site ? ogBestLabel([site.title, site.titleEn]) || host : '58q8'
   const tagCount = (site?.tags ?? []).filter((t) => ogAscii(t)).length
 
   return new ImageResponse(

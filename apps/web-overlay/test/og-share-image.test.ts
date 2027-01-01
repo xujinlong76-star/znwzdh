@@ -111,6 +111,18 @@ describe("逐页分享图路由", () => {
     });
   }
 
+  it("降级态 hero 不出裸 URL 参数（防铸造品牌分享卡）", () => {
+    // site/marketplace 降级态曾把 safeId/safeSlug 直接上 hero：任意人拼
+    // /site/<任意 ASCII>/opengraph-image 即可生成带 58q8 品牌的分享卡。
+    // category/author/pub/tags/collections 降级态均出通用卡，此处钉同口径。
+    const site = overlayFile("src/app/site/[id]/opengraph-image.tsx");
+    expect(site).not.toContain("safeId.slice(0, 42)");
+    expect(site).toContain(": '58q8'");
+    const market = overlayFile("src/app/marketplace/[slug]/opengraph-image.tsx");
+    expect(market).not.toContain("safeSlug.slice(0, 42)");
+    expect(market).toContain("data?.asciiName ?? '58q8'");
+  });
+
   it("构图只有一份：光斑装饰在 og-card.tsx，不再散落到各路由", () => {
     const card = overlayFile("src/lib/seo/og-card.tsx");
     expect(card).toContain("position: 'absolute'");

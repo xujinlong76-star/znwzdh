@@ -297,7 +297,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         if (!selectedVideo) return null
         return generateVideoObjectSchema(
             selectedVideo,
-            typeof window !== 'undefined' ? window.location.origin : 'https://localhost:3000'
+            typeof window !== 'undefined' ? window.location.origin : 'https://www.58q8.com'
         )
     }, [selectedVideo])
 

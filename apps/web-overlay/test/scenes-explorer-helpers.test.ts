@@ -17,6 +17,7 @@ import {
   groupTitle,
   levelLabel,
   matchesSceneQuery,
+  pickSceneSiblings,
   stepShortLabel,
 } from "../src/components/scenes/scene-groups";
 
@@ -153,5 +154,39 @@ describe("收藏页取消收藏即时收起（visible 依赖守卫）", () => {
       "utf8",
     );
     expect(src).toContain("[queryMatched, group, sort, favoriteIds]");
+  });
+});
+
+describe("详情页同级内链挑选（pickSceneSiblings）", () => {
+  // 2026-12-24 每小时维护：旧口径恒取清单前 8，24 个场景只有前 9 个
+  // 能从详情页拿到同级内链；同组优先 + 轮转补位后全覆盖。
+  const all = Object.keys(LEGACY_GROUP_BY_ID).map((id) => ({ id }));
+
+  it("同组优先：做 PPT 的页先推同组办公场景，不推追剧", () => {
+    const picked = pickSceneSiblings(all, "make-ppt", 8).map((s) => s.id);
+    expect(picked).not.toContain("make-ppt");
+    expect(picked.slice(0, 4)).toEqual(["data-sheets", "meeting-notes", "translate-doc", "make-resume"]);
+    expect(picked).toHaveLength(8);
+  });
+
+  it("24 个场景每个都能从至少一张详情页拿到同级内链", () => {
+    const linked = new Set<string>();
+    for (const s of all) for (const p of pickSceneSiblings(all, s.id, 8)) linked.add(p.id);
+    expect([...linked].sort()).toEqual(all.map((s) => s.id).sort());
+  });
+
+  it("当前场景不在清单时只轮转补位，不抛错不重复", () => {
+    const picked = pickSceneSiblings(all, "generated-xyz", 8).map((s) => s.id);
+    expect(picked).toHaveLength(8);
+    expect(new Set(picked).size).toBe(8);
+  });
+
+  it("详情页接线走 pickSceneSiblings，不再恒取前 8", () => {
+    const src = readFileSync(
+      new URL("../src/app/scenes/[id]/page.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(src).toContain("pickSceneSiblings(summaries ?? [], safeId, 8)");
+    expect(src).not.toContain(".filter((s) => s.id !== safeId).slice(0, 8)");
   });
 });

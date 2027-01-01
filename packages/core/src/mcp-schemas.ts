@@ -127,7 +127,7 @@ export const ListPluginsInput = z.object({
   sort: z.enum(["new", "popular", "stars", "rating", "updated"]).default("new").describe("排序：new 最新 / popular 安装最多 / stars 星标最多 / rating 评分最高 / updated 最近更新"),
   featured: z.boolean().optional().describe("只看编辑精选"),
   limit: z.number().int().min(1).max(50).default(20).describe("返回条数上限"),
-  offset: z.number().int().min(0).default(0).describe("分页偏移"),
+  offset: z.number().int().min(0).max(100_000).default(0).describe("分页偏移"),
 });
 
 export const SearchPluginsInput = z.object({
@@ -251,7 +251,7 @@ export const ListFavoritesInput = z.object({
   /** 只看某个收藏夹（folderId）；缺省 = 全部收藏 */
   folder: z.string().min(1).optional(),
   limit: z.number().int().min(1).max(200).default(50),
-  offset: z.number().int().min(0).default(0),
+  offset: z.number().int().min(0).max(100_000).default(0),
 });
 
 /**
@@ -268,7 +268,7 @@ export const SearchFavoritesInput = z.object({
   folder: z.string().min(1).optional().describe("只搜某个收藏夹（folderId，可从 list_favorite_folders 取）"),
   tag: z.string().min(1).optional().describe("只搜带某个标签的收藏"),
   limit: z.number().int().min(1).max(50).default(10).describe("返回条数上限"),
-  offset: z.number().int().min(0).default(0).describe("分页偏移"),
+  offset: z.number().int().min(0).max(100_000).default(0).describe("分页偏移"),
 });
 
 /** 列出本人收藏夹（MCP `list_favorite_folders`）：无入参，范围恒为令牌归属人。 */
@@ -276,7 +276,7 @@ export const ListFavoriteFoldersInput = z.object({});
 
 export const ListSearchHistoryInput = z.object({
   limit: z.number().int().min(1).max(200).default(20),
-  offset: z.number().int().min(0).default(0),
+  offset: z.number().int().min(0).max(100_000).default(0),
 });
 
 export const GetProfileSummaryInput = z.object({});

@@ -64,7 +64,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         [who]
       );
 
-      const items = rows.map((r: any) => ({
+      const items = rows.map((r) => ({
         id: String(r.id),
         slug: String(r.slug),
         kind: String(r.kind),

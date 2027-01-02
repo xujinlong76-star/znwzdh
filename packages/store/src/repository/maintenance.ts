@@ -5,6 +5,12 @@ import type {
   MaintenanceStatus,
 } from "./records.ts";
 
+function asDbRow(value: unknown): DbRow | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as DbRow
+    : undefined;
+}
+
 /** 维护体检：sqlite 跑 integrity_check + 页统计，pg 只做连通探针；失败时 integrity 带 error 前缀。 */
 export async function maintenanceCheck(repo: Repository): Promise<MaintenanceStatus> {
   let integrity = "ok";
@@ -184,11 +190,10 @@ export interface SqliteSnapshotInspection {
  * 恢复演练也用它核对。打开失败直接抛错（调用方据此判备份失败）。
  */
 export async function inspectSqliteSnapshot(snapshotPath: string): Promise<SqliteSnapshotInspection> {
-  const mod = await import("better-sqlite3");
-  const Database = (mod as any).default ?? mod;
+  const Database = (await import("better-sqlite3")).default;
   const db = new Database(snapshotPath, { readonly: true, fileMustExist: true });
   try {
-    const check = db.prepare("PRAGMA integrity_check").get() as any;
+    const check = asDbRow(db.prepare("PRAGMA integrity_check").get());
     const integrity = String(check?.["integrity_check"] ?? "unknown");
     // 虚拟表（vec0/FTS5）是派生索引：无扩展时 COUNT 直接抛 no such module，
     // 且其内容可由持久表重建，不计入备份体检的表计数（影子表仍照常计数）。

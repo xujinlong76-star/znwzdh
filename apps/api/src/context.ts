@@ -23,6 +23,17 @@ import { indexSitesBatch } from "./index-site.ts";
 import { removePluginIndex } from "./index-plugin.ts";
 import { bootLog } from "./boot.ts";
 
+function hasSqliteExtensionLoader(value: unknown): value is {
+  loadExtension(file: string, entrypoint?: string): void;
+} {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "loadExtension" in value &&
+    typeof value.loadExtension === "function"
+  );
+}
+
 export interface Capabilities {
   semantic: boolean;
   fts: boolean;
@@ -109,9 +120,14 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
     let sitesVectorLogged = false;
     let pluginsVectorLogged = false;
     try {
-      const sqliteVec: any = await import("sqlite-vec");
-      sqliteVec.load(db.sqlite as never);
-      const store = new SqliteVecStore({ db: db.sqlite as never, gateDb: db, dim: config.embedding.dim });
+      const sqlite = db.sqlite;
+      if (!sqlite) throw new Error("SQLite 方言缺少 sqlite 连接");
+      if (!hasSqliteExtensionLoader(sqlite)) {
+        throw new Error("SQLite 连接不支持扩展加载");
+      }
+      const sqliteVec = await import("sqlite-vec");
+      sqliteVec.load(sqlite);
+      const store = new SqliteVecStore({ db: sqlite, gateDb: db, dim: config.embedding.dim });
       store.init();
       // 进程重启后重建 key -> siteId 映射，并在 vec0 表与持久层不一致时用向量重灌。
       // 只取当前模型/维度：换模型后旧向量不能混进 KNN，否则计数也会永久对不上。
@@ -126,7 +142,7 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       sitesVectorLogged = true;
       vectorStageStartedAt = Date.now();
       // 插件向量：同一数据库、独立 vec0 表；持久层 plugin_embeddings 为唯一事实源
-      const pluginStore = new SqliteVecStore({ db: db.sqlite as never, gateDb: db, dim: config.embedding.dim, table: "plugins_vec" });
+      const pluginStore = new SqliteVecStore({ db: sqlite, gateDb: db, dim: config.embedding.dim, table: "plugins_vec" });
       pluginStore.init();
       if (pluginStore.rehydrateIndex(await repo.savedPluginEmbeddingIndex(vectorFilter))) {
         pluginStore.rebuildVectors(await repo.savedPluginEmbeddings(vectorFilter));

@@ -6,6 +6,7 @@
  */
 import type { FastifyReply } from "fastify";
 import { clampFacetFilter, type FacetFilterOptions, type FacetFilterResult } from "@navhub/core";
+import type { Repository } from "@navhub/store";
 import { sendError, type ErrorEnvelope } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
 import { isPubliclyVisibleSite } from "../storage.ts";
@@ -284,8 +285,8 @@ export function startSseHeartbeat(
  * 安全审计容错写入：审计日志写入异常时不阻断主业务响应
  */
 export async function auditSafely(
-  repo: { audit: (entry: any) => Promise<void> },
-  entry: any
+  repo: Pick<Repository, "audit">,
+  entry: Parameters<Repository["audit"]>[0],
 ): Promise<void> {
   try {
     await repo.audit(entry);

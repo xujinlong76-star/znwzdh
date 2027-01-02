@@ -1,3 +1,42 @@
+interface SceneSqliteRunner {
+  exec(sql: string): unknown | PromiseLike<unknown>;
+  prepare(sql: string): {
+    all(...params: unknown[]): unknown | PromiseLike<unknown>;
+    run(...params: unknown[]): unknown | PromiseLike<unknown>;
+  };
+}
+
+interface ScenePgRunner {
+  query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
+}
+
+interface SceneDb {
+  dialect: string;
+  sqlite?: SceneSqliteRunner;
+  pg?: ScenePgRunner;
+}
+
+type SceneRow = Record<string, unknown>;
+
+function isRecord(value: unknown): value is SceneRow {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
+function rowsFromUnknown(value: unknown): SceneRow[] {
+  if (!Array.isArray(value) || !value.every(isRecord)) {
+    throw new TypeError("数据库查询未返回对象行数组");
+  }
+  return value;
+}
+
 /**
  * AI 生成场景包的持久化（2026-12-04）。
  *
@@ -8,11 +47,7 @@
  *
  * 口径：只存用户提交的一句话与模型拆出的步骤；不存站点 id/URL。
  */
-export async function migrateSceneGenerated(db: {
-  dialect: string;
-  sqlite?: { exec: (sql: string) => void };
-  pg?: { query: (sql: string) => Promise<unknown> };
-}): Promise<void> {
+export async function migrateSceneGenerated(db: SceneDb): Promise<void> {
   const time = db.dialect === "pg" ? "BIGINT" : "INTEGER";
   const stmts = [
     `CREATE TABLE IF NOT EXISTS scene_generated (
@@ -31,7 +66,8 @@ export async function migrateSceneGenerated(db: {
     if (db.dialect === "pg" && db.pg) {
       await db.pg.query(sql);
     } else if (db.sqlite) {
-      db.sqlite.exec(sql);
+      const result = db.sqlite.exec(sql);
+      if (isThenable(result)) await result;
     }
   }
 }
@@ -64,7 +100,7 @@ export interface SceneGeneratedCleanupResult {
  * 空间 O(D) 每批只取 id 列表。
  */
 export async function cleanExpiredAnonymousGeneratedScenes(
-  db: { dialect: string; sqlite?: any; pg?: any },
+  db: SceneDb,
   options: { keepDays?: number; dryRun?: boolean; now?: number } = {},
 ): Promise<SceneGeneratedCleanupResult> {
   const keepDays = Number.isFinite(options.keepDays) && (options.keepDays ?? 0) > 0
@@ -86,10 +122,11 @@ export async function cleanExpiredAnonymousGeneratedScenes(
     if (isPg) {
       if (!db.pg) throw new Error("[scene-cleanup] PG 方言缺少 pg 连接");
       const res = await db.pg.query(toPg(selectSql), [cutoff, lastId, CLEAN_BATCH]);
-      ids = (res.rows as Array<{ id: unknown }>).map((r) => String(r.id));
+      ids = rowsFromUnknown(res.rows).map((r) => String(r.id));
     } else {
       if (!db.sqlite) throw new Error("[scene-cleanup] SQLite 方言缺少 sqlite 连接");
-      ids = (db.sqlite.prepare(selectSql).all(cutoff, lastId, CLEAN_BATCH) as Array<{ id: unknown }>).map((r) => String(r.id));
+      const raw = db.sqlite.prepare(selectSql).all(cutoff, lastId, CLEAN_BATCH);
+      ids = rowsFromUnknown(isThenable(raw) ? await raw : raw).map((r) => String(r.id));
     }
     if (ids.length === 0) break;
     matched += ids.length;
@@ -98,10 +135,13 @@ export async function cleanExpiredAnonymousGeneratedScenes(
       const inList = ids.map(() => "?").join(",");
       const deleteSql = `DELETE FROM scene_generated WHERE id IN (${inList}) AND created_by IS NULL AND created_at < ?`;
       if (isPg) {
+        if (!db.pg) throw new Error("[scene-cleanup] PG 方言缺少 pg 连接");
         await db.pg.query(toPg(deleteSql), [...ids, cutoff]);
       } else {
         // better-sqlite3 的 exec() 不接受绑定参数，必须用 prepare().run()
-        db.sqlite.prepare(deleteSql).run(...ids, cutoff);
+        if (!db.sqlite) throw new Error("[scene-cleanup] SQLite 方言缺少 sqlite 连接");
+        const result = db.sqlite.prepare(deleteSql).run(...ids, cutoff);
+        if (isThenable(result)) await result;
       }
       deleted += ids.length;
     }

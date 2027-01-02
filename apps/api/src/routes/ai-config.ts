@@ -39,6 +39,10 @@ import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 import { parseModelJson } from "../model-json.ts";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export function buildWidgetCatalogPromptLines(): string[] {
   return Object.values(BUILTIN_WIDGET_CATALOG).map((meta) => {
     const span = `建议 colSpan ${meta.minColSpan}~${meta.maxColSpan}、rowSpan ${meta.minRowSpan}~${meta.maxRowSpan}`;
@@ -563,7 +567,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   async function callLlmJson(
     resolved: Awaited<ReturnType<typeof resolveLlm>>,
     opts: Parameters<typeof callLlm>[2],
-  ): Promise<{ parsed: Record<string, any>; result: Awaited<ReturnType<typeof callLlm>> }> {
+  ): Promise<{ parsed: Record<string, unknown>; result: Awaited<ReturnType<typeof callLlm>> }> {
     const result = await callLlm(ctx, resolved, opts);
     try {
       return { parsed: parseModelJson(result.content), result };
@@ -871,8 +875,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           timeoutMs: body.data.thinking ? 90_000 : 45_000,
         });
 
-        const rawManifest =
-          parsed.manifest && typeof parsed.manifest === "object" ? parsed.manifest : parsed;
+        const rawManifest = isRecord(parsed.manifest) ? parsed.manifest : parsed;
 
         // 基础自愈与默认字段修补
         rawManifest.manifestVersion = 1;
@@ -893,22 +896,23 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         }
 
         // 针对 site-pack URL 自动修补协议
-        if (rawManifest.kind === "site-pack" && rawManifest.payload?.sites && Array.isArray(rawManifest.payload.sites)) {
-          for (const s of rawManifest.payload.sites) {
-            if (s && typeof s.url === "string") {
-              const u = s.url.trim();
+        const payload = isRecord(rawManifest.payload) ? rawManifest.payload : null;
+        if (rawManifest.kind === "site-pack" && Array.isArray(payload?.sites)) {
+          for (const value of payload.sites) {
+            if (isRecord(value) && typeof value.url === "string") {
+              const u = value.url.trim();
               if (!u.startsWith("http://") && !u.startsWith("https://")) {
-                s.url = `https://${u}`;
+                value.url = `https://${u}`;
               }
             }
           }
         }
 
         // 针对 search-pack 自动修补 {q} 与前缀 !
-        if (rawManifest.kind === "search-pack" && rawManifest.payload?.engines && Array.isArray(rawManifest.payload.engines)) {
-          for (let idx = 0; idx < rawManifest.payload.engines.length; idx++) {
-            const e = rawManifest.payload.engines[idx];
-            if (e && typeof e === "object") {
+        if (rawManifest.kind === "search-pack" && Array.isArray(payload?.engines)) {
+          for (let idx = 0; idx < payload.engines.length; idx++) {
+            const e = payload.engines[idx];
+            if (isRecord(e)) {
               if (typeof e.prefix === "string" && !e.prefix.startsWith("!")) {
                 e.prefix = `!${e.prefix.replace(/[^a-zA-Z0-9_-]/g, "") || `s${idx + 1}`}`;
               }

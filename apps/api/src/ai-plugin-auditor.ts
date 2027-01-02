@@ -462,7 +462,7 @@ export async function evaluatePluginAudit(
       // 管理端只填了名字没填 model 时，报告会自称跑过一个并不存在的模型。
       auditModel = chatRes.model || resolved.provider.model || "unknown-model";
 
-      const parsed = parseModelJson(chatRes.content) as Record<string, any>;
+      const parsed = parseModelJson(chatRes.content);
       if (parsed && typeof parsed === "object" && parsed.decision === "reject") {
         llmRejected = true;
       }
@@ -866,4 +866,3 @@ export function autoRemediatePluginManifest(manifest: PluginManifest): {
 
   return { fixedManifest: cloned, changes };
 }
-

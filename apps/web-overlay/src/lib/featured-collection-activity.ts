@@ -9,13 +9,28 @@ export function visitedCollectionKey(slug: string): string {
   return `navhub_collection_visited:${slug}`;
 }
 
-// 解析本机存的 slug 列表：空值、解析失败或非数组返回空数组
+// 存档条数上限：防超长数组拖慢渲染期 includes/Set 构建
+const MAX_SLUG_LIST_ENTRIES = 10_000;
+// 单条 slug/站点 id 长度上限：超长必为脏数据，不进状态
+const MAX_SLUG_LENGTH = 512;
+
+// 解析本机存的 slug 列表：空值、解析失败或非数组返回空数组；
+// 元素只认非空字符串并去重（保序），脏元素（数字/空串/超长）逐条跳过，
+// 不让旧版本或被篡改的存档虚高收藏/订阅/已逛/打卡计数。
 export function parseSlugList(raw: string | null): string[] {
   if (!raw) return [];
   try {
     const value: unknown = JSON.parse(raw);
     if (!Array.isArray(value)) return [];
-    return value.filter((item): item is string => typeof item === "string");
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of value.slice(0, MAX_SLUG_LIST_ENTRIES)) {
+      if (typeof item !== "string" || item.trim().length === 0 || item.length > MAX_SLUG_LENGTH) continue;
+      if (seen.has(item)) continue;
+      seen.add(item);
+      out.push(item);
+    }
+    return out;
   } catch {
     return [];
   }

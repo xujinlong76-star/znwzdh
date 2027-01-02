@@ -72,7 +72,41 @@ export function parseJpegSize(buf: Buffer): { width: number; height: number } {
   throw new ScreenshotValidationError("not_jpeg", "JPEG 无帧头（SOF）");
 }
 
-/** 上传/采集共用的截图验收：格式、体积、尺寸、宽高比全过才算真图 */
+/**
+ * 结构完整性：帧头之后须有 SOS 扫描段，且文件以 EOI（FF D9）结尾、扫描数据非空。
+ * 只验帧头会放行截断假图（SOI+SOF 声明尺寸、无图像数据）：落盘登记成功还会删掉旧真图。
+ * 这不是完整解码校验——熵编码损坏但结构齐全的图仍可能通过，靠采集端产出真图兜底。
+ */
+function assertJpegComplete(buf: Buffer): void {
+  let off = 2; // SOI 已由 parseJpegSize 验证
+  while (off + 4 <= buf.length) {
+    if (buf[off] !== 0xff) {
+      throw new ScreenshotValidationError("truncated", "JPEG 标记流损坏（扫描段前截断）");
+    }
+    const marker = buf[off + 1]!;
+    if (marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+      off += 2;
+      continue;
+    }
+    if (marker === 0xd9) break; // 还没见到 SOS 就 EOI = 无扫描数据
+    const segLen = buf.readUInt16BE(off + 2);
+    if (segLen < 2 || off + 2 + segLen > buf.length) {
+      throw new ScreenshotValidationError("truncated", "JPEG 段截断");
+    }
+    if (marker === 0xda) {
+      const scanStart = off + 2 + segLen;
+      const endsWithEoi = buf.length >= 2 && buf[buf.length - 2] === 0xff && buf[buf.length - 1] === 0xd9;
+      if (!endsWithEoi || buf.length - 2 <= scanStart) {
+        throw new ScreenshotValidationError("truncated", "JPEG 扫描数据截断（缺 EOI 或扫描数据为空）");
+      }
+      return;
+    }
+    off += 2 + segLen;
+  }
+  throw new ScreenshotValidationError("truncated", "JPEG 无扫描段（SOS），疑似截断");
+}
+
+/** 上传/采集共用的截图验收：格式、体积、尺寸、宽高比、结构完整性全过才算真图 */
 export function validateScreenshotJpeg(buf: Buffer): ScreenshotImageInfo {
   if (buf.length === 0) {
     throw new ScreenshotValidationError("empty", "截图为空");
@@ -94,6 +128,7 @@ export function validateScreenshotJpeg(buf: Buffer): ScreenshotImageInfo {
   if (aspect < 1.1 || aspect > 2.2) {
     throw new ScreenshotValidationError("bad_aspect", `截图宽高比 ${aspect.toFixed(2)} 不像桌面视口`);
   }
+  assertJpegComplete(buf);
   return { width, height, bytes: buf.length };
 }
 

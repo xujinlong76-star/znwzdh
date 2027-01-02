@@ -39,11 +39,14 @@ import { loadConfig } from "../src/config.ts";
 import {
   awaitPendingVerifyJobs,
   isRobotsDisallowed,
+  pruneVerifyJobStates,
   setVerifyProbeForTests,
   setVerifyRobotsCheckForTests,
   VERIFY_BATCH_BUDGET_MS,
+  VERIFY_JOB_STATE_TTL_MS,
   VERIFY_SINGLE_TIMEOUT_MS,
   verifyOutboundBudget,
+  type VerifyJobState,
   type VerifyProbeResult,
 } from "../src/routes/verify.ts";
 import { getProbeCache } from "../src/probe-cache.ts";
@@ -518,5 +521,44 @@ describe("NIT 11：在途任务去重", () => {
       // 断言中途失败也必须放行被挂住的探活，否则 afterEach 会等它超时。
       release?.();
     }
+  });
+});
+
+describe("jobStates 封顶与过期淘汰：长驻进程内存不单调增长、GET 不回旧结论", () => {
+  const state = (status: VerifyJobState["status"], finishedAt: number | null): VerifyJobState => ({
+    siteId: "s",
+    status,
+    outcome: null,
+    finishedAt,
+    previousLastCheckedAt: null,
+  });
+
+  it("过期完成态淘汰、新鲜完成态与 pending 保留", () => {
+    const now = 1_000_000_000;
+    const states = new Map<string, VerifyJobState>([
+      ["expired", state("done", now - VERIFY_JOB_STATE_TTL_MS - 1)],
+      ["expired-robots", state("robots_disallowed", now - VERIFY_JOB_STATE_TTL_MS - 1)],
+      ["fresh", state("done", now - 1000)],
+      ["pending", state("pending", null)],
+    ]);
+    pruneVerifyJobStates(states, now);
+    expect([...states.keys()].sort()).toEqual(["fresh", "pending"]);
+  });
+
+  it("超封顶按插入序淘汰最旧完成态，pending 即使最旧也不淘汰", () => {
+    const now = 1_000_000_000;
+    const states = new Map<string, VerifyJobState>([["p", state("pending", null)]]);
+    for (let i = 0; i < 5; i++) states.set("d" + i, state("done", now - i));
+    pruneVerifyJobStates(states, now, 3);
+    expect([...states.keys()]).toEqual(["p", "d3", "d4"]);
+  });
+
+  it("全是 pending 时允许暂时超额，不破坏在途去重", () => {
+    const states = new Map<string, VerifyJobState>([
+      ["p1", state("pending", null)],
+      ["p2", state("pending", null)],
+    ]);
+    pruneVerifyJobStates(states, Date.now(), 1);
+    expect(states.size).toBe(2);
   });
 });

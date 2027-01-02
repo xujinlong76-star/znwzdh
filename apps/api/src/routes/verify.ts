@@ -123,6 +123,45 @@ export function resetVerifyRobotsCacheForTests(): void {
 const pendingJobs = new Set<Promise<void>>();
 const jobStates = new Map<string, VerifyJobState>();
 
+/** 任务状态表封顶：身份×站点键只增不减会让长驻进程内存单调增长（与 robots 缓存同型）。 */
+export const VERIFY_JOB_STATES_MAX = 1000;
+/** 完成态保留时长：前端轮询以分钟计，过期后 GET 回 idle，不再回旧结论。 */
+export const VERIFY_JOB_STATE_TTL_MS = 30 * 60_000;
+
+/**
+ * 淘汰过期/超额的任务状态（纯函数，供守卫测试直接喂 Map）：
+ * - pending 永不淘汰（在途去重靠它，淘汰会重复探活）；
+ * - finishedAt 超过 TTL 的完成态先清；
+ * - 仍超封顶时按插入序淘汰最旧完成态；全是 pending 时允许暂时超额。
+ */
+export function pruneVerifyJobStates(
+  states: Map<string, VerifyJobState>,
+  now: number,
+  max: number = VERIFY_JOB_STATES_MAX,
+): void {
+  for (const [key, state] of states) {
+    if (
+      state.status !== "pending" &&
+      state.finishedAt !== null &&
+      now - state.finishedAt > VERIFY_JOB_STATE_TTL_MS
+    ) {
+      states.delete(key);
+    }
+  }
+  if (states.size <= max) return;
+  for (const [key, state] of states) {
+    if (states.size <= max) break;
+    if (state.status !== "pending") states.delete(key);
+  }
+}
+
+function setJobState(key: string, state: VerifyJobState): void {
+  // 先删后设刷新插入序：刚更新的状态算最新，不被 FIFO 误淘汰。
+  jobStates.delete(key);
+  jobStates.set(key, state);
+  pruneVerifyJobStates(jobStates, Date.now());
+}
+
 /** 仅测试用：等全部后台验证任务跑完（POST 只返回 202，测试靠它定序）。 */
 export async function awaitPendingVerifyJobs(): Promise<void> {
   while (pendingJobs.size > 0) {
@@ -220,7 +259,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       const robotsDisallowed = await checkRobotsAllowed(site.url);
       if (robotsDisallowed) {
         const key = jobKey(identity, siteId);
-        jobStates.set(key, {
+        setJobState(key, {
           siteId,
           status: "robots_disallowed",
           outcome: {
@@ -249,7 +288,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       }
 
       const previousLastCheckedAt = site.health?.lastCheckedAt ?? null;
-      jobStates.set(key, {
+      setJobState(key, {
         siteId,
         status: "pending",
         outcome: null,
@@ -267,7 +306,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           const probe = probeOverride ?? probeWithCandidateProfile;
           const result = await probe(site.url, controller.signal);
           if (result.robotsDisallowed) {
-            jobStates.set(key, {
+            setJobState(key, {
               siteId,
               status: "robots_disallowed",
               outcome: result,
@@ -292,7 +331,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
               markBroken: false,
             });
           }
-          jobStates.set(key, {
+          setJobState(key, {
             siteId,
             status: "done",
             outcome: result,
@@ -302,7 +341,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         } catch (err) {
           // 后台任务绝不把异常抛回请求：记一条日志状态，前端轮询到 done
           // 的 unverified 结论，而不是挂起。
-          jobStates.set(key, {
+          setJobState(key, {
             siteId,
             status: "done",
             outcome: {
@@ -356,6 +395,7 @@ export const verifyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         return sendError(reply, loaded.status, loaded.code, loaded.message);
       }
       const { identity, site } = loaded;
+      pruneVerifyJobStates(jobStates, Date.now());
       const state = jobStates.get(jobKey(identity, siteId));
       return {
         ok: true,

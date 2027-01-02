@@ -92,9 +92,21 @@ describe("citationOfSite：只暴露引用所需字段", () => {
       title: "示例",
       url: "https://example.com",
       description: null,
-    } as never);
-    expect(citation).toEqual({
+    });
+    expect(citation).toStrictEqual({
       siteId: "s1",
+      slug: null,
+      title: "示例",
+      url: "https://example.com",
+      description: null,
+    });
+  });
+
+  it("保留详情页 slug，不透传站点的其他字段", () => {
+    const site = { id: "s1", slug: "example", title: "示例", url: "https://example.com", tags: ["工具"] };
+    expect(citationOfSite(site)).toStrictEqual({
+      siteId: "s1",
+      slug: "example",
       title: "示例",
       url: "https://example.com",
       description: null,

@@ -33,7 +33,8 @@ function assertRestoreAndInstall(block: string) {
 
 describe("统一 CI pnpm store 预热与恢复", () => {
   it("hosted 官方源在冷缓存时预取锁定包，且不修改 lockfile", () => {
-    expect(warm.block).toContain("runs-on: ubuntu-26.04");
+    expect(warm.block).toMatch(/^\s*runs-on:\s*ubuntu-latest\s*$/m);
+    expect(warm.block).not.toContain("self-hosted");
     expect(warm.block).toContain("NPM_CONFIG_REGISTRY: https://registry.npmjs.org/");
     expect(warm.block).toContain("needs: [changes]");
     expect(warm.block).toContain("if: needs.changes.outputs.docs_only != 'true'");

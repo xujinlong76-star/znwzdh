@@ -16,7 +16,7 @@ const POMO_PRESETS = [
  * @param config 小组件配置
  * @returns 时钟番茄钟小组件
  */
-export function ClockWidget({ config: _config }: { config?: Record<string, any> }) {
+export function ClockWidget({ config: _config }: { config?: Record<string, unknown> }) {
   const [time, setTime] = useState<Date | null>(null)
   const [lunarLabel, setLunarLabel] = useState('')
   const [isPomodoro, setIsPomodoro] = useState(false)

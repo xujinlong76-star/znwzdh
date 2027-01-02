@@ -309,8 +309,7 @@ export async function GET(request: NextRequest) {
         if (!Array.isArray(issues)) throw new Error('Failed to fetch issues')
 
         // 解析投稿数据
-         
-        const submissions: SubmissionIssue[] = issues.map((issue: any) => ({
+        const submissions: SubmissionIssue[] = issues.map((issue) => ({
             id: issue.id,
             number: issue.number,
             title: issue.title,

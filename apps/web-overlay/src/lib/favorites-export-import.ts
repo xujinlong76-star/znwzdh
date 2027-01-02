@@ -279,6 +279,10 @@ export function exportFavoritesToMarkdown(
   return lines.join('\n')
 }
 
+function isBookmarkRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
 /**
  * 通用多格式解析：自动检测 Netscape HTML, Markdown, OneTab, JSON
  */
@@ -298,8 +302,8 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
   // 1. 尝试 JSON 格式
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     try {
-      const parsed = JSON.parse(trimmed)
-      const rawList: any[] = Array.isArray(parsed) ? parsed : (parsed.items || parsed.favorites || [])
+      const parsed: unknown = JSON.parse(trimmed)
+      const rawList = isBookmarkRecord(parsed) ? parsed.items || parsed.favorites : parsed
       if (Array.isArray(rawList) && rawList.length > 0) {
         const items: ParsedUniversalItem[] = []
         const folders = new Set<string>()
@@ -314,10 +318,16 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
 
         for (const r of rawList) {
           consumed++
-          const href = sanitizeBookmarkUrl(r.href || r.url || '')
+          if (!isBookmarkRecord(r)) {
+            skipped++
+            continue
+          }
+          const rawHref = r.href || r.url
+          const href = sanitizeBookmarkUrl(typeof rawHref === 'string' ? rawHref : '')
           const fp = fingerprintUrl(href)
           const title = String(r.title || r.name || href).trim()
-          const folderName = r.folderName || r.category || undefined
+          const folder = r.folderName || r.category
+          const folderName = typeof folder === 'string' && folder ? folder : undefined
           if (!href || !fp) {
             skipped++
             continue
@@ -325,13 +335,12 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
           // 别名归一（W8 §4 第 3 步）：旧 href 指纹命中已下线站点时，siteId
           // 归一为新条目 id，href 保持原文件值；批内去重键仍用原始指纹。
           // 文件自带 custom_site_* 的用户手输自定义收藏豁免，不归一。
-          const movedSiteId =
-            typeof r.siteId === 'string' && r.siteId.startsWith('custom_site_')
-              ? undefined
-              : resolveMovedSiteId(href)
+          const originalId = typeof r.siteId === 'string' ? r.siteId : ''
+          const movedSiteId = originalId.startsWith('custom_site_') ? undefined : resolveMovedSiteId(href)
+          const siteId = movedSiteId ?? (originalId || generateBookmarkId(href))
           if (seenFingerprints.has(fp)) {
             droppedDuplicates.push({
-              siteId: movedSiteId ?? (r.siteId || generateBookmarkId(href)),
+              siteId,
               title: title.slice(0, 200),
               href,
               description: r.description ? String(r.description).slice(0, 300) : undefined,
@@ -364,7 +373,7 @@ export function parseUniversalBookmarks(content: string, limit = 5000): ParseRes
           seenFingerprints.add(fp)
 
           items.push({
-            siteId: movedSiteId ?? (r.siteId || generateBookmarkId(href)),
+            siteId,
             title: title.slice(0, 200),
             href,
             description: r.description ? String(r.description).slice(0, 300) : undefined,

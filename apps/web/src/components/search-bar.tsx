@@ -25,15 +25,17 @@ import { reportClick } from '@/lib/navhub-api/search';
 import { countCategorySites } from '@/lib/modular/category-counts'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 
+type SearchResultItem = (NavigationItem | NavigationSubItem) & { matchedChannels?: string[] }
+
 interface SearchBarProps {
   navigationData: NavigationData
   onSearch: (query: string) => void
   searchResults: Array<{
     category: NavigationItem
-    items: (NavigationItem | NavigationSubItem)[]
+    items: SearchResultItem[]
     subCategories: Array<{
       title: string
-      items: (NavigationItem | NavigationSubItem)[]
+      items: SearchResultItem[]
     }>
   }>
   searchQuery: string
@@ -507,7 +509,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
                             <span className="text-sm font-medium truncate min-w-0">
                               {highlightText(item.title)}
                             </span>
-                            {renderBadges((item as any).matchedChannels)}
+                            {renderBadges(item.matchedChannels)}
                           </div>
                           {item.description && (
                             <span className="text-xs text-muted-foreground line-clamp-1">
@@ -561,7 +563,7 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
                                 <span className="text-sm font-medium truncate min-w-0">
                                   {highlightText(item.title)}
                                 </span>
-                                {renderBadges((item as any).matchedChannels)}
+                                {renderBadges(item.matchedChannels)}
                               </div>
                               {item.description && (
                                 <span className="text-xs text-muted-foreground line-clamp-1">

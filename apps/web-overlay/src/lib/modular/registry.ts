@@ -440,6 +440,11 @@ export const WIDGET_REGISTRY: Record<string, ModularWidgetDefinition> = {
   },
 }
 
+interface WidgetComponentProps {
+  config?: WidgetInstance['config']
+  title?: string
+  onConfigure?: () => void
+}
 
 /**
  * 16 个 widget 组件的懒加载表：与 WIDGET_REGISTRY 元数据一一对应，
@@ -447,7 +452,10 @@ export const WIDGET_REGISTRY: Record<string, ModularWidgetDefinition> = {
  * 仍走 WIDGET_REGISTRY 静态取，组件库列表、预设安装等不触发下载。
  * 注意：各 widget 模块均为命名导出、无默认导出，lazy 需 .then 映射 default。
  */
-export const WIDGET_COMPONENTS: Record<string, React.LazyExoticComponent<React.ComponentType<any>>> = {
+export const WIDGET_COMPONENTS: Record<
+  string,
+  React.LazyExoticComponent<React.ComponentType<WidgetComponentProps>>
+> = {
   'clock-pomodoro': React.lazy(() => import('@/components/modular/modules/clock-widget').then((m) => ({ default: m.ClockWidget }))),
   'quick-tools': React.lazy(() => import('@/components/modular/modules/quick-tools-widget').then((m) => ({ default: m.QuickToolsWidget }))),
   'trending-radar': React.lazy(() => import('@/components/modular/modules/trending-widget').then((m) => ({ default: m.TrendingWidget }))),

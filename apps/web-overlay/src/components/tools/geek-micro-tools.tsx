@@ -487,8 +487,8 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
         const obj = JSON.parse(raw)
         formatted = JSON.stringify(obj, null, 2)
         minified = JSON.stringify(obj)
-      } catch (e: any) {
-        error = e?.message || 'JSON 语法错误'
+      } catch (e) {
+        error = e instanceof Error && e.message ? e.message : 'JSON 语法错误'
       }
     }
 

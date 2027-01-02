@@ -468,7 +468,7 @@ export function useModularLayout() {
 
   // 7.1 更新模块个性化配置与自定义标题
   const updateWidgetConfig = useCallback(
-    (id: string, newConfig: Record<string, any>, newTitle?: string) => {
+    (id: string, newConfig: WidgetInstance['config'], newTitle?: string) => {
       updateCurrentWidgets((prev) =>
         prev.map((w) => {
           if (w.id !== id) return w
@@ -730,5 +730,4 @@ export function useModularLayout() {
     replaceWorkspaceState,
   }
 }
-
 

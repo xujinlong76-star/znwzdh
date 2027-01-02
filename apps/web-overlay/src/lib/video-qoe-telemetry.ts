@@ -47,9 +47,10 @@ export function createQoETracker(
 
   let networkType = 'unknown'
   if (typeof navigator !== 'undefined' && 'connection' in navigator) {
-    const conn = (navigator as any).connection
-    if (conn && conn.effectiveType) {
-      networkType = conn.effectiveType
+    const conn = navigator.connection
+    if (conn && typeof conn === 'object' && 'effectiveType' in conn) {
+      const { effectiveType } = conn
+      if (typeof effectiveType === 'string' && effectiveType) networkType = effectiveType
     }
   }
 

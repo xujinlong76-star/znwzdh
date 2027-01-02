@@ -9,7 +9,7 @@ import {
 } from '@/lib/video-harvest-service'
 import { HarvestBusyError } from '@/lib/video-task-queue'
 import { readReplacementHistory } from '@/lib/video-library-store'
-import { VideoShrinkBlockedError } from '@/lib/video-harvester'
+import { VideoShrinkBlockedError, type HarvestRunOptions } from '@/lib/video-harvester'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -150,7 +150,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: authCheck.error, message: authCheck.status === 401 ? '请先登录管理员账号' : '无权执行该操作' }, { status: authCheck.status })
     }
 
-    let body: Record<string, any> = {}
+    let body: Pick<HarvestRunOptions, 'dryRun' | 'categoryId' | 'forceKeywords'> & {
+      platforms?: unknown
+      limitPerKeyword?: unknown
+    } = {}
     try {
       body = await request.json()
     } catch {

@@ -75,7 +75,7 @@ function pickSite(hits: HubSite[], query: string): HubSite | null {
  * @param config 小组件配置
  * @returns 平替雷达小组件
  */
-export function HyperbolicRadarWidget({ config }: { config?: Record<string, any> }) {
+export function HyperbolicRadarWidget({ config }: { config?: Record<string, unknown> }) {
   const seedQuery = typeof config?.site === 'string' ? config.site.trim() : ''
   const limit = clampLimit(config?.limit)
   const [query, setQuery] = useState(seedQuery)

@@ -188,7 +188,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, onOpenTools }: Key
       if (bare && (e.key === 'd' || e.key === 'D')) {
         e.preventDefault()
         const order = ['dense', 'comfortable', 'spacious'] as const
-        const nextIndex = (order.indexOf(density as any) + 1) % order.length
+        const nextIndex = (order.indexOf(density) + 1) % order.length
         const next = order[nextIndex]
         setDensity(next)
         // 文案与设置页/首页菜单同源（canonicalDensityLabel），不再另写一套叫法

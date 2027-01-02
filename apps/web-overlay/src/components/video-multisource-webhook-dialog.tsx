@@ -95,8 +95,9 @@ export function VideoMultisourceWebhookDialog({
 
       const data = await res.json()
       setResponseLog(JSON.stringify(data, null, 2))
-    } catch (err: any) {
-      setResponseLog(`❌ 发送失败: ${err?.message || err}`)
+    } catch (err) {
+      const message = err && typeof err === 'object' && 'message' in err ? err.message : undefined
+      setResponseLog(`❌ 发送失败: ${message || err}`)
     } finally {
       setIsDispatching(false)
     }

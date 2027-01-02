@@ -219,17 +219,19 @@ export function computeSimilarSitesForTarget(
   const targetOpenSource = isSiteOpenSource(target);
   const targetRegDomain = extractRegistrableDomain(target.url);
 
-  // 汇总知识图谱关系边（双向容错：按 targetSiteId 或规范化域名匹配）
+  // 汇总知识图谱关系边（按 targetSiteId 精确匹配，或按规范化 URL 键精确匹配）。
+  // 不按主机匹配：同主机不同路径是不同条目（如托管平台上的不同项目、同一域名下的
+  // 不同子产品），主机级继承会把「认证平替/生态关联」声明与图谱分错发给无关条目。
   const relationBySiteId = new Map<string, SiteRelation>();
-  const relationByHost = new Map<string, SiteRelation>();
+  const relationByUrlKey = new Map<string, SiteRelation>();
   const relations = [...(options.targetRelations ?? []), ...(target.relations ?? [])];
   for (const rel of relations) {
     if (rel.targetSiteId && !relationBySiteId.has(rel.targetSiteId)) {
       relationBySiteId.set(rel.targetSiteId, rel);
     }
-    const relHost = normalizeSiteHost(rel.targetUrl);
-    if (relHost && !relationByHost.has(relHost)) {
-      relationByHost.set(relHost, rel);
+    const relUrlKey = normalizeUrlTargetKey(rel.targetUrl);
+    if (relUrlKey && !relationByUrlKey.has(relUrlKey)) {
+      relationByUrlKey.set(relUrlKey, rel);
     }
   }
 
@@ -333,8 +335,8 @@ export function computeSimilarSitesForTarget(
     const facetScore = facetTotal > 0 ? Math.min(1, facetMatches / facetTotal) : 0;
 
     // 5. 知识图谱关系 + 受众收藏共现
-    const candHost = normalizeSiteHost(cand.url);
-    const rel = relationBySiteId.get(cand.id) ?? (candHost ? relationByHost.get(candHost) : undefined) ?? null;
+    const candUrlKey = normalizeUrlTargetKey(cand.url);
+    const rel = relationBySiteId.get(cand.id) ?? (candUrlKey ? relationByUrlKey.get(candUrlKey) : undefined) ?? null;
     const relScore = rel
       ? rel.relationType === "alternative"
         ? 1.0

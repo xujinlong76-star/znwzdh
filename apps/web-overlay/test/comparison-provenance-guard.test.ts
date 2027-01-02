@@ -1,9 +1,8 @@
+// @vitest-environment jsdom
 /**
  * Batch 4 Phase 2 P2-5：第 4 步前端标注守卫测试。
  *
- * 环境：仓库 vitest 是 node 环境、无 jsdom / @testing-library——组件挂载
- * 测不了（见 compare-page-guard.test.ts 同款说明），三态标注的 UI 区分走
- * 源码守卫体例（注释剥掉后断言，防“注释里提到了、代码没做”）：
+ * 徽标检查实际渲染的文案及同一节点的样式；逐字段接线继续检查去注释源码。
  *  - model_generated 格：徽标“模型生成”+“仅供参考”文案双通道（不只颜色）；
  *  - measured 格：“已核实”徽标，与模型生成格样式与文案都不同；
  *  - unverified 格：显式“未验证”，且不渲染原值；
@@ -14,7 +13,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { countPalette } from '../../../scripts/check-no-raw-palette.mjs'
+import { TechComparisonCard } from '@/components/tech-comparison-card'
+import type { ComparisonProvenance, TechComparisonSpec } from '@/lib/comparison'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -38,22 +42,55 @@ const card = stripComments(overlaySource('src/components/tech-comparison-card.ts
 const palette = stripComments(overlaySource('src/components/search/InstantIntentCard.tsx'))
 const mirror = overlaySource('src/lib/comparison.ts')
 
+// 摘要全部标为未验证，确保“已核实”或“模型生成”只能来自带 withNote 的结论。
+function renderVerdict(verdictProvenance: ComparisonProvenance) {
+  const item: TechComparisonSpec = {
+    name: 'A', category: '', license: '', primaryPros: [], tradeoffs: [], bestFor: '',
+    provenance: { category: 'unverified', license: 'unverified', primaryPros: 'unverified' },
+  }
+  const html = renderToStaticMarkup(createElement(TechComparisonCard, {
+    matrix: {
+      id: 'test', title: 'A vs B', itemA: item, itemB: { ...item, name: 'B' },
+      dimensions: [], verdict: '比较结论', verdictProvenance,
+    },
+  }))
+  return new DOMParser().parseFromString(html, 'text/html').body
+}
+
+// 当前主题的警示色为 pinned。检查语义色组，不固定透明度或类名排列。
+function expectBadge(root: HTMLElement, label: string, tone: 'success' | 'pinned') {
+  const badges = Array.from(root.querySelectorAll('span')).filter((s) => s.textContent?.trim() === label)
+  expect(badges).toHaveLength(1)
+  const classes = Array.from(badges[0].classList)
+  expect(classes).toEqual(expect.arrayContaining([
+    'border', `text-${tone}-foreground`,
+    expect.stringMatching(new RegExp(`^border-${tone}(?:/[1-9]\\d*)?$`)),
+    expect.stringMatching(new RegExp(`^bg-${tone}(?:/[1-9]\\d*)?$`)),
+  ]))
+  const opposite = tone === 'success' ? 'pinned' : 'success'
+  expect(classes.some((c) => c.includes(`-${opposite}`))).toBe(false)
+  return badges[0]
+}
+
 describe('三态徽标：模型生成格双通道区分', () => {
   it('model_generated 格有“模型生成”徽标与“仅供参考”文案（徽标样式 + 文案，不只颜色）', () => {
-    expect(card).toContain('模型生成')
-    expect(card).toContain('仅供参考')
-    // 徽标有独立的琥珀样式（边框 + 底色 + 文字色），不是只改文字颜色
-    expect(card).toContain('border-amber-400/40')
-    expect(card).toContain('bg-amber-500/10')
+    const root = renderVerdict('model_generated')
+    const badge = expectBadge(root, '模型生成', 'pinned')
+    expect(badge.nextElementSibling?.textContent?.trim()).toBe('仅供参考')
+    expect(root.textContent).not.toContain('已核实')
     // “仅供参考”由 withNote 开关控制，随徽标一起出现，不是散落的静态文案
     expect(card).toContain('withNote')
     expect(card).toContain('<ProvenanceTag provenance={p} withNote />')
   })
 
   it('measured 格有“已核实”徽标，样式与模型生成格不同', () => {
-    expect(card).toContain('已核实')
-    expect(card).toContain('border-emerald-400/40')
-    expect(card).toContain('bg-emerald-500/10')
+    const root = renderVerdict('measured')
+    expectBadge(root, '已核实', 'success')
+    expect(root.textContent).not.toMatch(/模型生成|仅供参考/)
+  })
+
+  it('卡片所有分支均不得混入裸调色板类，包括暗色与悬停变体', () => {
+    expect(countPalette(card, 'tech-comparison-card.tsx')).toBe(0)
   })
 
   it('unverified 格显式“未验证”，且不渲染原值', () => {

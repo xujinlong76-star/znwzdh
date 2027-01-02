@@ -144,7 +144,7 @@ export function UniversalBookmarkModal({
       <DialogContent className="max-w-xl p-5 sm:p-6">
         <DialogHeader className="space-y-1.5">
           <DialogTitle className="text-lg font-bold flex items-center gap-2">
-            <Upload className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
+            <Upload className="w-5 h-5 text-success-foreground" />
             <span>导入外部书签与导航数据</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -160,7 +160,7 @@ export function UniversalBookmarkModal({
               onClick={() => setActiveTab('file')}
               className={`pb-2 border-b-2 transition-colors ${
                 activeTab === 'file'
-                  ? 'border-emerald-600 text-foreground font-semibold'
+                  ? 'border-success-foreground text-foreground font-semibold'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -171,7 +171,7 @@ export function UniversalBookmarkModal({
               onClick={() => setActiveTab('text')}
               className={`pb-2 border-b-2 transition-colors ${
                 activeTab === 'text'
-                  ? 'border-emerald-600 text-foreground font-semibold'
+                  ? 'border-success-foreground text-foreground font-semibold'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -201,8 +201,8 @@ export function UniversalBookmarkModal({
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-200 ${
                 isDragOver
-                  ? 'border-emerald-500 bg-emerald-50/20 dark:bg-emerald-950/20'
-                  : 'border-border/70 hover:border-emerald-500/60 bg-muted/20 hover:bg-muted/30'
+                  ? 'border-success-foreground bg-success/10'
+                  : 'border-border-strong hover:border-success-foreground bg-muted/20 hover:bg-muted/30'
               }`}
             >
               <input
@@ -214,7 +214,7 @@ export function UniversalBookmarkModal({
                 onChange={handleFileChange}
               />
               <div className="flex flex-col items-center justify-center gap-2">
-                <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-success/10 text-success-foreground flex items-center justify-center">
                   <FileCode className="w-6 h-6" />
                 </div>
                 <div className="text-sm font-semibold text-foreground">
@@ -232,12 +232,12 @@ export function UniversalBookmarkModal({
                 onChange={(e) => setRawText(e.target.value)}
                 placeholder={`在此粘贴书签 HTML、Markdown 链接（- [标题](URL)）或 OneTab 纯文本链接...`}
                 aria-label="粘贴书签内容"
-                className="w-full h-36 rounded-lg border border-border/70 bg-background p-2.5 text-xs font-mono placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full h-36 rounded-lg border border-border-strong bg-background p-2.5 text-xs font-mono placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-success-foreground"
               />
               <div className="flex justify-end gap-2">
                 <Button
                   size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8"
+                  className="bg-success-foreground hover:bg-foreground text-background text-xs h-8"
                   disabled={!rawText.trim()}
                   onClick={() => handleProcessContent(rawText, '剪贴板内容')}
                 >
@@ -250,10 +250,10 @@ export function UniversalBookmarkModal({
         ) : (
           /* 解析结果确认区 */
           <div className="space-y-4">
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/20 p-4 space-y-3">
+            <div className="rounded-xl border border-success/30 bg-success/5 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
+                  <CheckCircle2 className="w-5 h-5 text-success-foreground" />
                   <span className="text-sm font-semibold text-foreground">
                     解析成功：识别到 {parseResult.items.length} 个书签
                   </span>
@@ -283,7 +283,7 @@ export function UniversalBookmarkModal({
                   </span>
                 )}
                 {duplicateCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                  <span className="px-2 py-0.5 rounded-md bg-pinned/5 text-pinned-foreground border border-pinned/20">
                     与现有收藏重复：{duplicateCount} 条
                   </span>
                 )}
@@ -291,7 +291,7 @@ export function UniversalBookmarkModal({
 
               {/* 识别到的文件夹清单预览 */}
               {parseResult.detectedFolders.length > 0 && (
-                <div className="pt-2 border-t border-emerald-500/20">
+                <div className="pt-2 border-t border-success/20">
                   <div className="text-[11px] font-medium text-muted-foreground mb-1.5 flex items-center gap-1">
                     <Folder className="w-3.5 h-3.5" />
                     <span>检测到的文件夹分类：</span>
@@ -317,7 +317,7 @@ export function UniversalBookmarkModal({
                   type="checkbox"
                   checked={createFolders}
                   onChange={(e) => setCreateFolders(e.target.checked)}
-                  className="rounded border-border text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500"
+                  className="rounded border-border-strong accent-success-foreground focus:ring-success-foreground"
                 />
                 <span className="text-foreground">自动同步创建对应的收藏夹/分类并归类</span>
               </label>
@@ -326,7 +326,7 @@ export function UniversalBookmarkModal({
                   type="checkbox"
                   checked={skipDuplicates}
                   onChange={(e) => setSkipDuplicates(e.target.checked)}
-                  className="rounded border-border text-emerald-700 dark:text-emerald-400 focus:ring-emerald-500"
+                  className="rounded border-border-strong accent-success-foreground focus:ring-success-foreground"
                 />
                 <span className="text-foreground">跳过已存在的相同网址（避免重复）</span>
               </label>
@@ -339,7 +339,7 @@ export function UniversalBookmarkModal({
               </Button>
               <Button
                 size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                className="bg-success-foreground hover:bg-foreground text-background text-xs"
                 disabled={busy || parseResult.items.length === 0}
                 onClick={handleExecuteImport}
               >

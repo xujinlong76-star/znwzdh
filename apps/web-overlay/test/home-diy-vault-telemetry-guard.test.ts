@@ -419,9 +419,159 @@ describe('弹窗上报点（源码级钉子）', () => {
     expect(dialog).toContain(`trackVaultEvent('vault_delete', 'no_identity'`);
   });
 
+  /** 剥离注释（保留字符串字面量）并按花括号配平提取代码块 */
+  function stripSourceComments(src: string): string {
+    let out = '';
+    let i = 0;
+    let quote = '';
+    while (i < src.length) {
+      const c = src[i];
+      const n = src[i + 1];
+      if (quote) {
+        out += c;
+        if (c === '\\') {
+          out += n ?? '';
+          i += 2;
+          continue;
+        }
+        if (c === quote) quote = '';
+        i++;
+        continue;
+      }
+      if (c === '/' && n === '*') {
+        const end = src.indexOf('*/', i + 2);
+        if (end === -1) break;
+        out += src.slice(i, end + 2).replace(/[^\n]/g, ' ');
+        i = end + 2;
+        continue;
+      }
+      if (c === '/' && n === '/') {
+        const end = src.indexOf('\n', i + 2);
+        if (end === -1) break;
+        out += ' '.repeat(end - i);
+        i = end;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') quote = c;
+      out += c;
+      i++;
+    }
+    return out;
+  }
+
+  function extractBraceBlock(src: string, openBraceIndex: number): { body: string; endIndex: number } {
+    if (src[openBraceIndex] !== '{') throw new Error('预期左花括号');
+    let depth = 0;
+    let quote = '';
+    for (let i = openBraceIndex; i < src.length; i++) {
+      const c = src[i];
+      if (quote) {
+        if (c === '\\') i++;
+        else if (c === quote) quote = '';
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') quote = c;
+      else if (c === '{') depth++;
+      else if (c === '}') {
+        depth--;
+        if (depth === 0) return { body: src.slice(openBraceIndex + 1, i), endIndex: i };
+      }
+    }
+    throw new Error('花括号未闭合');
+  }
+
+  function findFunctionBodyOpen(src: string, anchorAt: number): number {
+    let searchFrom = anchorAt;
+    const nextBrace = src.indexOf('{', searchFrom);
+    const parenOpen = src.indexOf('(', searchFrom);
+    if (parenOpen >= 0 && (nextBrace < 0 || parenOpen < nextBrace)) {
+      let pDepth = 0;
+      let pQuote = '';
+      for (let i = parenOpen; i < src.length; i++) {
+        const c = src[i];
+        if (pQuote) {
+          if (c === '\\') i++;
+          else if (c === pQuote) pQuote = '';
+          continue;
+        }
+        if (c === "'" || c === '"' || c === '`') pQuote = c;
+        else if (c === '(') pDepth++;
+        else if (c === ')') {
+          pDepth--;
+          if (pDepth === 0) {
+            searchFrom = i + 1;
+            break;
+          }
+        }
+      }
+    }
+    const open = src.indexOf('{', searchFrom);
+    if (open < 0) throw new Error('函数签名后缺少左花括号');
+    return open;
+  }
+
+  /** 将字符串字面量替换为等长空格，防止文案里的标识符伪装成函数调用 */
+  function maskStringLiterals(src: string): string {
+    let out = '';
+    let i = 0;
+    let quote = '';
+    while (i < src.length) {
+      const c = src[i];
+      if (quote) {
+        if (c === '\\') {
+          out += '  ';
+          i += 2;
+          continue;
+        }
+        out += c === '\n' ? '\n' : ' ';
+        if (c === quote) quote = '';
+        i++;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === '`') {
+        quote = c;
+        out += ' ';
+        i++;
+        continue;
+      }
+      out += c;
+      i++;
+    }
+    return out;
+  }
+
   it('上报顺序：先落事件再弹 toast —— 界面崩了也不该丢掉这次观测', () => {
-    const syncBlock = dialog.slice(dialog.indexOf('const res = await syncToCloudVault'), dialog.indexOf('const handleRetryStatusCheck'));
-    expect(syncBlock.indexOf('trackVaultEvent')).toBeLessThan(syncBlock.indexOf('toast({'));
+    const clean = stripSourceComments(dialog);
+    const uploadAt = clean.indexOf('const handleCloudUpload = async');
+    expect(uploadAt).toBeGreaterThan(-1);
+    const uploadBody = extractBraceBlock(clean, findFunctionBodyOpen(clean, uploadAt)).body;
+    const syncAt = uploadBody.indexOf('const res = await syncToCloudVault');
+    expect(syncAt).toBeGreaterThan(-1);
+    // 逐分支配平提取 success / conflict / failed 三支，确认每一支都严格先 trackVaultEvent 再 toast
+    const successIf = uploadBody.indexOf('if (res.success)', syncAt);
+    expect(successIf).toBeGreaterThan(syncAt);
+    const successBlk = extractBraceBlock(uploadBody, uploadBody.indexOf('{', successIf));
+
+    const conflictTail = uploadBody.slice(successBlk.endIndex + 1);
+    const conflictMatch = conflictTail.match(/^\s*else\s+if\s*\(\s*res\.conflict\s*\)\s*\{/);
+    expect(conflictMatch, 'handleCloudUpload 缺少 else if (res.conflict) 分支').toBeTruthy();
+    const conflictOpen = successBlk.endIndex + 1 + conflictMatch![0].lastIndexOf('{');
+    const conflictBlk = extractBraceBlock(uploadBody, conflictOpen);
+
+    const failedTail = uploadBody.slice(conflictBlk.endIndex + 1);
+    const failedMatch = failedTail.match(/^\s*else\s*\{/);
+    expect(failedMatch, 'handleCloudUpload 缺少 failed else 分支').toBeTruthy();
+    const failedOpen = conflictBlk.endIndex + 1 + failedMatch![0].lastIndexOf('{');
+    const failedBlk = extractBraceBlock(uploadBody, failedOpen);
+
+    const callOrder = (branchBody: string) =>
+      [...maskStringLiterals(branchBody).matchAll(/\b(trackVaultEvent|toast)\s*\(/g)].map((m) => m[1]);
+    expect(callOrder(successBlk.body)).toEqual(['trackVaultEvent', 'toast']);
+    expect(successBlk.body).toContain("trackVaultEvent('vault_sync', 'success')");
+    expect(callOrder(conflictBlk.body)).toEqual(['trackVaultEvent', 'toast']);
+    expect(conflictBlk.body).toContain("trackVaultEvent('vault_sync', 'conflict'");
+    expect(callOrder(failedBlk.body)).toEqual(['trackVaultEvent', 'toast']);
+    expect(failedBlk.body).toContain("trackVaultEvent('vault_sync', 'failed'");
   });
 
   it('推送成功后的复查不得再报一次 vault_status（分母会被同一个人重复计数）', () => {

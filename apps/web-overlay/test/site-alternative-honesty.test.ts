@@ -81,6 +81,104 @@ function labelOf(block: string): string {
   return m[1];
 }
 
+/** 剥离 JS/JSX 注释并保留字符串字面量，防止注释里的片段误充真实逻辑 */
+function stripSourceComments(src: string): string {
+  let out = "";
+  let i = 0;
+  let quote = "";
+  while (i < src.length) {
+    const c = src[i];
+    const n = src[i + 1];
+    if (quote) {
+      out += c;
+      if (c === "\\") {
+        out += n ?? "";
+        i += 2;
+        continue;
+      }
+      if (c === quote) quote = "";
+      i++;
+      continue;
+    }
+    if (c === "{" && n === "/" && src[i + 2] === "*") {
+      const end = src.indexOf("*/}", i + 3);
+      if (end === -1) break;
+      out += src.slice(i, end + 3).replace(/[^\n]/g, " ");
+      i = end + 3;
+      continue;
+    }
+    if (c === "/" && n === "*") {
+      const end = src.indexOf("*/", i + 2);
+      if (end === -1) break;
+      out += src.slice(i, end + 2).replace(/[^\n]/g, " ");
+      i = end + 2;
+      continue;
+    }
+    if (c === "/" && n === "/") {
+      const end = src.indexOf("\n", i + 2);
+      if (end === -1) break;
+      out += " ".repeat(end - i);
+      i = end;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") quote = c;
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+function extractBalanced(src: string, openIdx: number, openCh = "{", closeCh = "}"): { inner: string; raw: string; end: number } {
+  if (src[openIdx] !== openCh) throw new Error(`预期 ${openCh}`);
+  let depth = 0;
+  let quote = "";
+  for (let i = openIdx; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === "'" || c === '"' || c === "`") quote = c;
+    else if (c === openCh) depth++;
+    else if (c === closeCh) {
+      depth--;
+      if (depth === 0) return { inner: src.slice(openIdx + 1, i), raw: src.slice(openIdx, i + 1), end: i };
+    }
+  }
+  throw new Error(`括号未闭合：${openCh}...${closeCh}`);
+}
+
+function findFunctionBodyOpen(src: string, anchorAt: number): number {
+  let searchFrom = anchorAt;
+  const nextBrace = src.indexOf("{", searchFrom);
+  const parenOpen = src.indexOf("(", searchFrom);
+  if (parenOpen >= 0 && (nextBrace < 0 || parenOpen < nextBrace)) {
+    let pDepth = 0;
+    let pQuote = "";
+    for (let i = parenOpen; i < src.length; i++) {
+      const c = src[i];
+      if (pQuote) {
+        if (c === "\\") i++;
+        else if (c === pQuote) pQuote = "";
+        continue;
+      }
+      if (c === "'" || c === '"' || c === "`") pQuote = c;
+      else if (c === "(") pDepth++;
+      else if (c === ")") {
+        pDepth--;
+        if (pDepth === 0) {
+          searchFrom = i + 1;
+          break;
+        }
+      }
+    }
+  }
+  const open = src.indexOf("{", searchFrom);
+  if (open < 0) throw new Error("函数签名后缺少左花括号");
+  return open;
+}
+
 /** 候选卡片的源码区间：从 map 开始到「一键平替」按钮的 disabled 为止 */
 function candidateCard(src: string): string {
   const start = src.indexOf("currentAlts.map(");
@@ -147,25 +245,56 @@ describe("界面层：档位说得出、拦得住", () => {
   });
 
   it("禁用真的接到档位，且处理函数二次早退", () => {
-    expect(modal).toMatch(/const adoptable = !meta \|\| meta\.adoptable/);
-    const btnStart = modal.indexOf("disabled={!adoptable || healingId === issue.siteId}");
+    const clean = stripSourceComments(modal);
+    expect(clean).toMatch(/const adoptable = !meta \|\| meta\.adoptable/);
+    const btnStart = clean.indexOf("disabled={!adoptable || healingId === issue.siteId}");
     expect(btnStart).toBeGreaterThan(-1);
     // 禁用挂在「一键平替」这枚按钮上，不是别的按钮
-    expect(modal.indexOf("一键平替")).toBeGreaterThan(btnStart);
-    const handler = modal.slice(modal.indexOf("const handleApplyAlternative"), modal.indexOf("const handleFetchAiAlternatives"));
-    expect(handler).toContain("if (meta && !meta.adoptable)");
-    expect(handler).toMatch(/toast\.error\([^)]*不能直接采纳/);
-    // 早退必须在真正发起写库请求之前
-    expect(handler.indexOf("return")).toBeLessThan(handler.indexOf("applySiteHealingAction"));
+    const buttonOpen = clean.lastIndexOf("<Button", btnStart);
+    expect(buttonOpen).toBeGreaterThan(-1);
+    const buttonClose = clean.indexOf("</Button>", btnStart);
+    expect(buttonClose).toBeGreaterThan(btnStart);
+    expect(clean.slice(buttonOpen, buttonClose)).toContain("一键平替");
+    const handlerAt = clean.indexOf("const handleApplyAlternative");
+    expect(handlerAt).toBeGreaterThan(-1);
+    const handlerBody = extractBalanced(clean, findFunctionBodyOpen(clean, handlerAt)).inner;
+    const guardMatch = handlerBody.match(/if\s*\(\s*meta\s*&&\s*!meta\.adoptable\s*\)\s*\{/);
+    expect(guardMatch, "handleApplyAlternative 缺少 if (meta && !meta.adoptable) 早退守卫").toBeTruthy();
+    const guardStart = guardMatch!.index as number;
+    const guardOpen = guardStart + guardMatch![0].lastIndexOf("{");
+    const guardBlock = extractBalanced(handlerBody, guardOpen);
+    expect(guardBlock.inner).toMatch(/toast\.error\([^)]*不能直接采纳/);
+    expect(guardBlock.inner).toMatch(/\breturn\b/);
+    // 写库请求 applySiteHealingAction 不得出现在二次早退守卫之前或守卫体内，只能在其之后执行
+    expect(handlerBody.slice(0, guardBlock.end + 1)).not.toContain("applySiteHealingAction");
+    expect(handlerBody.slice(guardBlock.end + 1)).toContain("applySiteHealingAction(");
   });
 
   it("整批实测读数与口径声明随列表渲染，不只在 toast 里一闪而过", () => {
-    expect(modal).toContain("实测读数：");
-    expect(modal).toContain("{currentProbe.caveat}");
-    expect(modal).toContain("const currentProbe = Object.hasOwn(altProbes, issue.siteId) ? altProbes[issue.siteId] : undefined");
-    // 读数只在「本轮实测过」时出现：报告自带的建议替换不能借用别轮结论
-    expect(modal).toContain("{currentProbe && (");
-    expect(modal.indexOf("const currentProbe")).toBeLessThan(modal.indexOf("{currentProbe && ("));
+    const clean = stripSourceComments(modal);
+    // 定位到 summary.issues.map((issue) => { ... }) 的逐站点渲染块，确认 currentProbe 按 issue.siteId 隔离且守住读数 JSX
+    const issuesMapAt = clean.indexOf("summary.issues.map((issue) =>");
+    expect(issuesMapAt).toBeGreaterThan(-1);
+    const issueCallback = extractBalanced(clean, clean.indexOf("{", issuesMapAt)).inner;
+    const returnAt = issueCallback.indexOf("return (");
+    expect(returnAt).toBeGreaterThan(-1);
+    const setupPart = issueCallback.slice(0, returnAt);
+    const jsxPart = issueCallback.slice(returnAt);
+    expect(setupPart).toContain("const currentProbe = Object.hasOwn(altProbes, issue.siteId) ? altProbes[issue.siteId] : undefined");
+    // 读数块必须位于 {currentAlts.length > 0 && (...)} 内的 {currentProbe && (...)} 条件分支中：
+    // 报告自带的建议替换（无 currentProbe）不能借用别轮结论，且整张 issue 卡片除该条件块外不得裸露读数与 caveat
+    const altsListAt = jsxPart.indexOf("{currentAlts.length > 0 && (");
+    expect(altsListAt).toBeGreaterThan(-1);
+    const altsListBlock = extractBalanced(jsxPart, altsListAt).raw;
+    const probeGuardAt = altsListBlock.indexOf("{currentProbe && (");
+    expect(probeGuardAt).toBeGreaterThan(-1);
+    const probeBlock = extractBalanced(altsListBlock, probeGuardAt).raw;
+    expect(probeBlock).toContain("实测读数：");
+    expect(probeBlock).toContain("{currentProbe.caveat}");
+    expect(probeBlock).toContain("{currentProbe.checked}");
+    const withoutProbeBlock = issueCallback.replace(probeBlock, "");
+    expect(withoutProbeBlock).not.toContain("实测读数：");
+    expect(withoutProbeBlock).not.toContain("currentProbe.caveat");
   });
 
   it("每条候选给出实测依据与可点开的 URL，供人工复核", () => {
@@ -194,12 +323,24 @@ describe("界面层：档位说得出、拦得住", () => {
   });
 
   it("目标已在站内时如实说「已归档并关联既有条目」，不谎称站点被替换", () => {
-    const handler = modal.slice(modal.indexOf("const handleApplyAlternative"), modal.indexOf("const handleFetchAiAlternatives"));
-    // 必须是真的条件分支：只写个 res.merged 的引用（如 `false && res.merged`）骗不过这条
-    expect(handler).toMatch(/if \(res\.merged\) \{/);
-    expect(handler).toMatch(/toast\.info\([^)]*已在站内收录/);
-    // 两种结果的先后：先判 merged，再报「已成功替换」
-    expect(handler.indexOf("res.merged")).toBeLessThan(handler.indexOf("已成功替换为平替站点"));
+    const clean = stripSourceComments(modal);
+    const handlerAt = clean.indexOf("const handleApplyAlternative");
+    expect(handlerAt).toBeGreaterThan(-1);
+    const handlerBody = extractBalanced(clean, findFunctionBodyOpen(clean, handlerAt)).inner;
+    // 必须是真的 if (res.merged) { ... } else { ... } 互斥分支：只写个 `false && res.merged` 或漏掉 else 都会失败
+    const mergedMatch = handlerBody.match(/if\s*\(\s*res\.merged\s*\)\s*\{/);
+    expect(mergedMatch, "handleApplyAlternative 缺少 if (res.merged) 分支").toBeTruthy();
+    const mergedOpen = (mergedMatch!.index as number) + mergedMatch![0].lastIndexOf("{");
+    const mergedBranch = extractBalanced(handlerBody, mergedOpen);
+    const elseTail = handlerBody.slice(mergedBranch.end + 1);
+    const elseMatch = elseTail.match(/^\s*else\s*\{/);
+    expect(elseMatch, "handleApplyAlternative 的 if (res.merged) 后缺少互斥 else 分支").toBeTruthy();
+    const elseOpen = mergedBranch.end + 1 + elseMatch![0].lastIndexOf("{");
+    const elseBranch = extractBalanced(handlerBody, elseOpen);
+    expect(mergedBranch.inner).toMatch(/toast\.info\([^)]*已在站内收录/);
+    expect(mergedBranch.inner).not.toContain("已成功替换为平替站点");
+    expect(elseBranch.inner).toMatch(/toast\.success\([^)]*已成功替换为平替站点/);
+    expect(elseBranch.inner).not.toContain("已在站内收录");
     // 中枢契约要带这两个字段，否则前端永远走不到合并分支
     // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/health.ts，读入口+子模块合并源码，断言意图不变。
     const api = readFileSync(resolve(overlayRoot(), "src/lib/navhub-api.ts"), "utf8") + readFileSync(resolve(overlayRoot(), "src/lib/navhub-api/health.ts"), "utf8");

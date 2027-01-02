@@ -18,6 +18,196 @@ import { formatHotValue } from '../src/lib/format-hot-value'
 const here = dirname(fileURLToPath(import.meta.url))
 const read = (rel: string) => readFileSync(join(here, '..', rel), 'utf8')
 
+/** 剥离 JS/JSX 注释并保留字符串字面量，防止注释误充实现 */
+function stripSourceComments(src: string): string {
+  let out = ''
+  let i = 0
+  let quote = ''
+  while (i < src.length) {
+    const c = src[i]
+    const n = src[i + 1]
+    if (quote) {
+      out += c
+      if (c === '\\') {
+        out += n ?? ''
+        i += 2
+        continue
+      }
+      if (c === quote) quote = ''
+      i++
+      continue
+    }
+    if (c === '{' && n === '/' && src[i + 2] === '*') {
+      const end = src.indexOf('*/}', i + 3)
+      if (end === -1) break
+      out += src.slice(i, end + 3).replace(/[^\n]/g, ' ')
+      i = end + 3
+      continue
+    }
+    if (c === '/' && n === '*') {
+      const end = src.indexOf('*/', i + 2)
+      if (end === -1) break
+      out += src.slice(i, end + 2).replace(/[^\n]/g, ' ')
+      i = end + 2
+      continue
+    }
+    if (c === '/' && n === '/') {
+      const end = src.indexOf('\n', i + 2)
+      if (end === -1) break
+      out += ' '.repeat(end - i)
+      i = end
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    out += c
+    i++
+  }
+  return out
+}
+
+/** 按花括号配平提取锚点对应的函数体（先跳过函数参数列表 (...)，避免被解构参数里的 { 截断） */
+function extractBalancedBlock(src: string, anchor: string): string {
+  const at = src.indexOf(anchor)
+  if (at < 0) throw new Error(`找不到锚点：${anchor}`)
+  let searchFrom = at + anchor.length
+  const parenOpen = src.indexOf('(', searchFrom)
+  if (parenOpen >= 0 && parenOpen < src.indexOf('{', searchFrom)) {
+    let pDepth = 0
+    let pQuote = ''
+    for (let i = parenOpen; i < src.length; i++) {
+      const c = src[i]
+      if (pQuote) {
+        if (c === '\\') i++
+        else if (c === pQuote) pQuote = ''
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') pQuote = c
+      else if (c === '(') pDepth++
+      else if (c === ')') {
+        pDepth--
+        if (pDepth === 0) {
+          searchFrom = i + 1
+          break
+        }
+      }
+    }
+  }
+  const open = src.indexOf('{', searchFrom)
+  if (open < 0) throw new Error(`锚点后缺少左花括号：${anchor}`)
+  let depth = 0
+  let quote = ''
+  for (let i = open; i < src.length; i++) {
+    const c = src[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = ''
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    else if (c === '{') depth++
+    else if (c === '}') {
+      depth--
+      if (depth === 0) return src.slice(at, i + 1)
+    }
+  }
+  throw new Error(`代码块花括号未闭合：${anchor}`)
+}
+
+function findJsxOpenTagEnd(src: string, start: number): { end: number; selfClosing: boolean } {
+  let braceDepth = 0
+  let quote = ''
+  for (let i = start + 1; i < src.length; i++) {
+    const c = src[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = ''
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    else if (c === '{') braceDepth++
+    else if (c === '}') braceDepth--
+    else if (braceDepth === 0 && c === '>') {
+      return { end: i, selfClosing: src[i - 1] === '/' }
+    }
+  }
+  throw new Error(`JSX 开始标签未闭合：${src.slice(start, start + 40)}`)
+}
+
+/** 提取某 JSX 容器的直接子元素列表（配平嵌套，拦截误嵌套或错序） */
+function extractDirectJsxChildren(jsxInner: string): Array<{ tag: string; raw: string }> {
+  const children: Array<{ tag: string; raw: string }> = []
+  let i = 0
+  while (i < jsxInner.length) {
+    if (jsxInner[i] === '{') {
+      let depth = 1
+      let quote = ''
+      i++
+      while (i < jsxInner.length && depth > 0) {
+        const c = jsxInner[i]
+        if (quote) {
+          if (c === '\\') i++
+          else if (c === quote) quote = ''
+        } else if (c === "'" || c === '"' || c === '`') quote = c
+        else if (c === '{') depth++
+        else if (c === '}') depth--
+        i++
+      }
+      continue
+    }
+    const openMatch = jsxInner.slice(i).match(/^<([A-Za-z][A-Za-z0-9.]*)(?=[\s/>])/)
+    if (!openMatch) {
+      i++
+      continue
+    }
+    const tag = openMatch[1]
+    const open = findJsxOpenTagEnd(jsxInner, i)
+    if (open.selfClosing) {
+      children.push({ tag, raw: jsxInner.slice(i, open.end + 1) })
+      i = open.end + 1
+      continue
+    }
+    let nest = 1
+    let j = open.end + 1
+    while (j < jsxInner.length && nest > 0) {
+      if (jsxInner[j] === '{') {
+        let depth = 1
+        let quote = ''
+        j++
+        while (j < jsxInner.length && depth > 0) {
+          const c = jsxInner[j]
+          if (quote) {
+            if (c === '\\') j++
+            else if (c === quote) quote = ''
+          } else if (c === "'" || c === '"' || c === '`') quote = c
+          else if (c === '{') depth++
+          else if (c === '}') depth--
+          j++
+        }
+        continue
+      }
+      const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const closeMatch = jsxInner.slice(j).match(new RegExp(`^</${escapedTag}\\s*>`))
+      if (closeMatch) {
+        nest--
+        j += closeMatch[0].length
+        continue
+      }
+      const nestedOpen = jsxInner.slice(j).match(new RegExp(`^<${escapedTag}(?=[\\s/>])`))
+      if (nestedOpen) {
+        const nestedEnd = findJsxOpenTagEnd(jsxInner, j)
+        if (!nestedEnd.selfClosing) nest++
+        j = nestedEnd.end + 1
+        continue
+      }
+      j++
+    }
+    if (nest !== 0) throw new Error(`JSX 标签 <${tag}> 未闭合`)
+    children.push({ tag, raw: jsxInner.slice(i, j) })
+    i = j
+  }
+  return children
+}
+
 describe('formatHotValue', () => {
   it('万级取整、亿级留一位小数', () => {
     expect(formatHotValue(11790321)).toContain('1179')
@@ -91,17 +281,25 @@ describe('热榜站内搜入口（升级第 7 条）', () => {
   })
 
   it('站内搜是独立的 Next Link（同页跳转），不嵌进标题外链、不抢点击区', () => {
-    expect(hotRow).toMatch(/<Link[^>]*href=\{`\/search\?q=/)
+    // 解析 HotRow 返回的 <li> 直接子元素：必须严格是 [<a>, <Link>] 并列，不得嵌套进 <a> 或错序
+    const cleanHotRow = extractBalancedBlock(stripSourceComments(page), 'function HotRow')
+    const liMatch = cleanHotRow.match(/<li(?=[\s>])/)
+    expect(liMatch?.index, 'HotRow 缺少 <li> 容器').toBeDefined()
+    const liOpen = findJsxOpenTagEnd(cleanHotRow, liMatch!.index!)
+    const liClose = cleanHotRow.lastIndexOf('</li>')
+    expect(liClose).toBeGreaterThan(liOpen.end)
+    const rowChildren = extractDirectJsxChildren(cleanHotRow.slice(liOpen.end + 1, liClose))
+    expect(rowChildren.map((c) => c.tag)).toEqual(['a', 'Link'])
+    const [titleAnchor, searchLink] = rowChildren
     // HotRow 里唯一的 target="_blank" 是标题直达原平台的那个 <a>；
     // 站内搜 Link 上没有任何 target 属性（Next Link 默认同页跳转）。
-    expect(hotRow.match(/target="_blank"/g)?.length ?? 0).toBe(1)
-    // 搜按钮出现在标题 </a> 之后，与标题链接并列，不嵌套
-    //（不用“站内搜”三个字定位：函数头的注释里就有它；用 <Link> 本身定位）
-    expect(hotRow.indexOf('</a>')).toBeGreaterThan(-1)
-    expect(hotRow.indexOf('<Link')).toBeGreaterThan(hotRow.indexOf('</a>'))
-    expect(hotRow.indexOf('aria-label={`站内搜')).toBeGreaterThan(hotRow.indexOf('</a>'))
-    // 标题仍是外链主链路
-    expect(hotRow).toContain('safeHref(item.url)')
+    expect(cleanHotRow.match(/target="_blank"/g)?.length ?? 0).toBe(1)
+    expect(titleAnchor.raw).toContain('safeHref(item.url)')
+    expect(titleAnchor.raw).toContain('target="_blank"')
+    expect(titleAnchor.raw).not.toContain('<Link')
+    expect(searchLink.raw).toMatch(/<Link[^>]*href=\{`\/search\?q=/)
+    expect(searchLink.raw).toContain('aria-label={`站内搜「${item.title}」`}')
+    expect(searchLink.raw).not.toContain('target=')
   })
 
   it('简报胶囊（方案 C，William 2026-12-12 22:26 令移出首页正文）：单行截断、只链 /brief，不再外链/站内搜各源条目', () => {
@@ -161,10 +359,20 @@ describe('首页简报条守卫', () => {
 
 describe('待读岛守卫', () => {
   it('/brief 在今日重温之后挂待读岛，SSR 壳本身不带用户数据', () => {
-    const page = read('src/app/brief/page.tsx')
-    expect(page).toContain('<BriefResurface />')
-    expect(page).toContain('<BriefTriage />')
-    expect(page.indexOf('<BriefTriage />')).toBeGreaterThan(page.indexOf('<BriefResurface />'))
+    const cleanPage = stripSourceComments(read('src/app/brief/page.tsx'))
+    // 定位 BriefIslands 的真实返回片段并解析其直接子组件序列，同时验证 BriefBody 挂载了 <BriefIslands />
+    const islandsFn = extractBalancedBlock(cleanPage, 'function BriefIslands')
+    const fragOpen = islandsFn.indexOf('<>')
+    const fragClose = islandsFn.lastIndexOf('</>')
+    expect(fragOpen).toBeGreaterThan(-1)
+    expect(fragClose).toBeGreaterThan(fragOpen)
+    const islandTags = extractDirectJsxChildren(islandsFn.slice(fragOpen + 2, fragClose)).map((c) => c.tag)
+    expect(islandTags.filter((t) => t === 'BriefResurface' || t === 'BriefTriage')).toEqual([
+      'BriefResurface',
+      'BriefTriage',
+    ])
+    const briefBody = extractBalancedBlock(cleanPage, 'async function BriefBody')
+    expect(briefBody).toContain('<BriefIslands />')
     const island = read('src/app/brief/brief-triage.tsx')
     expect(island).toContain("'use client'")
     // 无内容时安静消失，不拿空盒子占版面：箱空、或箱里无 24h 内到期都消失

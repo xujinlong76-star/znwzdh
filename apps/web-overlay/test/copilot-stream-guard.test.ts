@@ -451,12 +451,143 @@ describe("抽屉接线：草稿只作进度，终稿覆盖，链接在定稿前�
     expect(drawer).not.toMatch(/content: draftRef\.current/);
   });
 
+  /** 剥离注释（保留字符串字面量）并按花括号配平提取函数体 */
+  function stripComments(src: string): string {
+    let out = "";
+    let i = 0;
+    let quote = "";
+    while (i < src.length) {
+      const c = src[i];
+      const n = src[i + 1];
+      if (quote) {
+        out += c;
+        if (c === "\\") {
+          out += n ?? "";
+          i += 2;
+          continue;
+        }
+        if (c === quote) quote = "";
+        i++;
+        continue;
+      }
+      if (c === "/" && n === "*") {
+        const end = src.indexOf("*/", i + 2);
+        if (end === -1) break;
+        out += src.slice(i, end + 2).replace(/[^\n]/g, " ");
+        i = end + 2;
+        continue;
+      }
+      if (c === "/" && n === "/") {
+        const end = src.indexOf("\n", i + 2);
+        if (end === -1) break;
+        out += " ".repeat(end - i);
+        i = end;
+        continue;
+      }
+      if (c === "'" || c === '"' || c === "`") quote = c;
+      out += c;
+      i++;
+    }
+    return out;
+  }
+
+  function balancedBody(src: string, anchor: string): string {
+    const at = src.indexOf(anchor);
+    if (at < 0) throw new Error(`找不到锚点：${anchor}`);
+    let searchFrom = at + anchor.length;
+    const nextBrace = src.indexOf("{", searchFrom);
+    const parenOpen = src.indexOf("(", searchFrom);
+    if (parenOpen >= 0 && (nextBrace < 0 || parenOpen < nextBrace)) {
+      let pDepth = 0;
+      let pQuote = "";
+      for (let i = parenOpen; i < src.length; i++) {
+        const c = src[i];
+        if (pQuote) {
+          if (c === "\\") i++;
+          else if (c === pQuote) pQuote = "";
+          continue;
+        }
+        if (c === "'" || c === '"' || c === "`") pQuote = c;
+        else if (c === "(") pDepth++;
+        else if (c === ")") {
+          pDepth--;
+          if (pDepth === 0) {
+            searchFrom = i + 1;
+            break;
+          }
+        }
+      }
+    }
+    const open = src.indexOf("{", searchFrom);
+    if (open < 0) throw new Error(`锚点后缺少左花括号：${anchor}`);
+    let depth = 0;
+    let quote = "";
+    for (let i = open; i < src.length; i++) {
+      const c = src[i];
+      if (quote) {
+        if (c === "\\") i++;
+        else if (c === quote) quote = "";
+        continue;
+      }
+      if (c === "'" || c === '"' || c === "`") quote = c;
+      else if (c === "{") depth++;
+      else if (c === "}") {
+        depth--;
+        if (depth === 0) return src.slice(open + 1, i);
+      }
+    }
+    throw new Error(`花括号未闭合：${anchor}`);
+  }
+
+  function topLevelStatements(body: string): string[] {
+    const stmts: string[] = [];
+    let start = 0;
+    let depth = 0;
+    let quote = "";
+    for (let i = 0; i < body.length; i++) {
+      const c = body[i];
+      if (quote) {
+        if (c === "\\") i++;
+        else if (c === quote) quote = "";
+        continue;
+      }
+      if (c === "'" || c === '"' || c === "`") quote = c;
+      else if (c === "(" || c === "[" || c === "{") depth++;
+      else if (c === ")" || c === "]" || c === "}") depth--;
+      else if (depth === 0 && (c === ";" || c === "\n")) {
+        const piece = body.slice(start, i).trim();
+        if (piece) stmts.push(piece);
+        start = i + 1;
+      }
+    }
+    const tail = body.slice(start).trim();
+    if (tail) stmts.push(tail);
+    return stmts;
+  }
+
   it("入列与销毁草稿同批：不留「草稿 + 终稿」同屏的那一帧", () => {
-    const commit = /const commit = \(msg: ChatMessage\) => \{([\s\S]*?)\}/.exec(drawer);
-    expect(commit, "抽屉里没有 commit()").toBeTruthy();
-    const bodyText = commit![1];
-    expect(bodyText.indexOf("draftRef.current = null")).toBeLessThan(bodyText.indexOf("setMessages("));
-    expect(bodyText.indexOf("setDraft(null)")).toBeLessThan(bodyText.indexOf("setMessages("));
+    const clean = stripComments(drawer);
+    const bodyText = balancedBody(clean, "const commit = (msg: ChatMessage) =>");
+    // 必须同步批处理，不能在清草稿与入列之间切异步
+    expect(bodyText).not.toMatch(/\bawait\b|setTimeout|queueMicrotask/);
+    const stmts = topLevelStatements(bodyText);
+    const ops = stmts
+      .map((s) => {
+        if (/^draftRef\.current\s*=\s*null$/.test(s)) return "clearDraftRef";
+        if (/^setDraft\(\s*null\s*\)$/.test(s)) return "clearDraftState";
+        if (/^setMessages\(/.test(s)) return "appendMessage";
+        return null;
+      })
+      .filter((op) => op !== null);
+    // 三步缺一不可，且清 ref / 清 state 均须严格排在 setMessages 入列之前
+    expect(ops).toHaveLength(3);
+    expect(ops.slice(0, 2).sort()).toEqual(["clearDraftRef", "clearDraftState"]);
+    expect(ops[2]).toBe("appendMessage");
+    // handleSend 内实际经 commit 入列终稿/停止/错误消息，不得绕开
+    const handleSend = balancedBody(clean, "const handleSend = async");
+    expect(handleSend).toContain("commit(assistantMsg)");
+    expect(handleSend).toContain("commit(stopMsg)");
+    expect(handleSend).toContain("commit(errMsg)");
   });
 
   it("草稿气泡是纯文本：链接没经过引用校验，提前可点就是替模型编造背书", () => {

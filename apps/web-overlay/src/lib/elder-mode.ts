@@ -150,7 +150,9 @@ export const ELDER_MODE_PREPAINT_SCRIPT = [
   'try{',
   `var raw=${prepaintRead(ELDER_MODE_STORAGE_KEY)};`,
   'var on=false;',
-  'try{on=!!(raw&&JSON.parse(raw).on);}catch(e){on=raw===\'true\';}',
+  // 与 parseRecord 同口径：旧版布尔字符串 'true' 的 JSON.parse 不抛错，
+  // 须补布尔分支；对象记录只认 on===true，truthy 脏值不算开启。
+  'try{var v=JSON.parse(raw);on=(typeof v==="boolean")?v:!!(v&&v.on===true);}catch(e){on=raw===\'true\';}',
   'if(on){',
   `document.documentElement.style.fontSize=${JSON.stringify(FONT_SIZE_PX.xlarge)}+"px";`,
   `document.documentElement.dataset.fontSize=${JSON.stringify('xlarge')};`,

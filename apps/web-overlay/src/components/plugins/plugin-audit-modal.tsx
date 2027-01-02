@@ -26,25 +26,25 @@ interface PluginAuditModalProps {
 }
 
 const TONE_BADGE_CLASS: Record<AuditLevelTone, string> = {
-  good: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
-  ok: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30',
-  warn: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
-  bad: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30',
+  good: 'bg-success/10 text-success-foreground border-success/30',
+  ok: 'bg-sky-info/10 text-sky-info-foreground border-sky-info/30',
+  warn: 'bg-pinned/5 text-pinned-foreground border-pinned/30',
+  bad: 'bg-destructive/15 text-destructive-text border-destructive/30',
 }
 
-// 分维文字用 -700：正文 -600 在白底只有 3.19/3.77:1，不足 AA 4.5:1（a11y #11 扫荡守卫）。
+// 分数用文字档，随明暗主题切换，避免将底色档用于正文。
 const TONE_TEXT_CLASS: Record<AuditLevelTone, string> = {
-  good: 'text-emerald-700 dark:text-emerald-400',
-  ok: 'text-sky-600 dark:text-sky-400',
-  warn: 'text-amber-700 dark:text-amber-400',
-  bad: 'text-red-600 dark:text-red-400',
+  good: 'text-success-foreground',
+  ok: 'text-sky-info-foreground',
+  warn: 'text-pinned-foreground',
+  bad: 'text-destructive-text',
 }
 
 const TONE_ICON_CLASS: Record<AuditLevelTone, string> = {
-  good: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-  ok: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  warn: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-  bad: 'bg-red-500/10 text-red-700 dark:text-red-400',
+  good: 'bg-success/10 text-success-foreground',
+  ok: 'bg-sky-info/10 text-sky-info-foreground',
+  warn: 'bg-pinned/10 text-pinned-foreground',
+  bad: 'bg-destructive/15 text-destructive-text',
 }
 
 /**
@@ -181,9 +181,9 @@ export function PluginAuditModal({ open, onOpenChange, plugin }: PluginAuditModa
                   {check.skipped ? (
                     <MinusCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-muted-foreground" />
                   ) : check.passed ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-700 dark:text-emerald-400" />
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-success-foreground" />
                   ) : (
-                    <CircleAlert className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                    <CircleAlert className="w-3.5 h-3.5 shrink-0 mt-0.5 text-destructive-text" />
                   )}
                   <div className="min-w-0">
                     <div className="font-medium flex flex-wrap items-center gap-1.5">

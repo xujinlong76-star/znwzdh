@@ -21,7 +21,7 @@ function ProvenanceTag({ provenance, withNote = false }: { provenance?: Comparis
   const p = provenance ?? 'model_generated'
   if (p === 'measured') {
     return (
-      <span className="inline-flex items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/10 px-1.5 py-px text-[11px] leading-4 text-emerald-700 dark:text-emerald-400">
+      <span className="inline-flex items-center gap-1 rounded border border-success/40 bg-success/10 px-1.5 py-px text-[11px] leading-4 text-success-foreground">
         <ShieldCheck className="w-3 h-3" />
         已核实
       </span>
@@ -36,11 +36,11 @@ function ProvenanceTag({ provenance, withNote = false }: { provenance?: Comparis
   }
   return (
     <span className="inline-flex items-center gap-1">
-      <span className="inline-flex items-center gap-0.5 rounded border border-amber-400/40 bg-amber-500/10 px-1.5 py-px text-[11px] leading-4 text-amber-700 dark:text-amber-400">
+      <span className="inline-flex items-center gap-0.5 rounded border border-pinned/40 bg-pinned/5 px-1.5 py-px text-[11px] leading-4 text-pinned-foreground">
         <Sparkles className="w-3 h-3" />
         模型生成
       </span>
-      {withNote && <span className="text-[11px] text-amber-700 dark:text-amber-400">仅供参考</span>}
+      {withNote && <span className="text-[11px] text-pinned-foreground">仅供参考</span>}
     </span>
   )
 }
@@ -56,9 +56,9 @@ function DimensionValue({ value, provenance, winner }: { value: string; provenan
     )
   }
   return (
-    <span className={winner ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}>
+    <span className={winner ? 'font-semibold text-success-foreground' : 'text-muted-foreground'}>
       <span className="flex items-center gap-1 flex-wrap">
-        {winner && <Trophy className="w-3 h-3 text-amber-500 inline flex-shrink-0" />}
+        {winner && <Trophy className="w-3 h-3 text-pinned-foreground inline flex-shrink-0" />}
         <span>{value}</span>
       </span>
       <span className="mt-1 block">
@@ -77,17 +77,17 @@ export function TechComparisonCard({ matrix }: TechComparisonCardProps) {
   const [expanded, setExpanded] = useState(false)
 
   return (
-    <div className="mx-2 mb-2 p-3.5 rounded-xl border border-violet-500/30 bg-gradient-to-br from-violet-500/5 via-primary/[0.02] to-transparent shadow-sm space-y-3">
+    <div className="mx-2 mb-2 p-3.5 rounded-xl border border-scene-ai/30 bg-gradient-to-br from-scene-ai/5 via-primary/[0.02] to-transparent shadow-sm space-y-3">
       {/* 头部标题与标识 */}
       <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2.5">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-md bg-violet-500/10 text-violet-700 dark:text-violet-400">
+          <div className="p-1.5 rounded-md bg-scene-ai/10 text-scene-ai-foreground">
             <Scale className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold text-foreground">{matrix.title}</span>
-              <Badge variant="outline" className="text-xs text-violet-600 dark:text-violet-400 border-violet-400/30">
+              <Badge variant="outline" className="text-xs text-scene-ai-foreground border-scene-ai/30">
                 Agentic 决策矩阵
               </Badge>
             </div>
@@ -123,13 +123,13 @@ export function TechComparisonCard({ matrix }: TechComparisonCardProps) {
             </span>
           </p>
           <div className="space-y-1 pt-1">
-            <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
+            <span className="text-xs text-success-foreground font-semibold flex items-center gap-1">
               核心优势：
               <ProvenanceTag provenance={matrix.itemA.provenance?.primaryPros} withNote />
             </span>
             {matrix.itemA.primaryPros.slice(0, 2).map((pro, i) => (
               <div key={i} className="text-xs text-muted-foreground flex items-start gap-1">
-                <Check className="w-3 h-3 text-emerald-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-3 h-3 text-success-foreground flex-shrink-0 mt-0.5" />
                 <span className="line-clamp-1">{pro}</span>
               </div>
             ))}
@@ -152,13 +152,13 @@ export function TechComparisonCard({ matrix }: TechComparisonCardProps) {
             </span>
           </p>
           <div className="space-y-1 pt-1">
-            <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
+            <span className="text-xs text-success-foreground font-semibold flex items-center gap-1">
               核心优势：
               <ProvenanceTag provenance={matrix.itemB.provenance?.primaryPros} withNote />
             </span>
             {matrix.itemB.primaryPros.slice(0, 2).map((pro, i) => (
               <div key={i} className="text-xs text-muted-foreground flex items-start gap-1">
-                <Check className="w-3 h-3 text-emerald-500 flex-shrink-0 mt-0.5" />
+                <Check className="w-3 h-3 text-success-foreground flex-shrink-0 mt-0.5" />
                 <span className="line-clamp-1">{pro}</span>
               </div>
             ))}
@@ -187,10 +187,10 @@ export function TechComparisonCard({ matrix }: TechComparisonCardProps) {
       )}
 
       {/* 结论建议 */}
-      <div className="p-2.5 rounded-lg bg-violet-500/10 border border-violet-500/20 text-xs flex items-start gap-2">
-        <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400 flex-shrink-0 mt-0.5" />
+      <div className="p-2.5 rounded-lg bg-scene-ai/5 border border-scene-ai/20 text-xs flex items-start gap-2">
+        <Sparkles className="w-4 h-4 text-scene-ai-foreground flex-shrink-0 mt-0.5" />
         <div className="text-xs text-foreground leading-relaxed">
-          <span className="font-bold text-violet-700 dark:text-violet-300 mr-1">选型建议：</span>
+          <span className="font-bold text-scene-ai-foreground mr-1">选型建议：</span>
           <ProvenanceTag provenance={matrix.verdictProvenance} withNote />
           <span className="ml-1">{matrix.verdict}</span>
         </div>

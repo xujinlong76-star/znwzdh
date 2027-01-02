@@ -3,38 +3,38 @@
 export const RELATION_TYPE_LABEL: Record<string, { label: string; color: string; bg: string }> = {
   alternative: {
     label: '对标平替',
-    color: 'text-amber-700 dark:text-amber-300',
-    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800',
+    color: 'text-pinned-foreground',
+    bg: 'bg-pinned/5 border-pinned/30',
   },
   complementary: {
     label: '生态搭配',
-    color: 'text-indigo-700 dark:text-indigo-300',
-    bg: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800',
+    color: 'text-category-foreground',
+    bg: 'bg-category/10 border-category/30',
   },
   ecosystem: {
     label: '同技术生态',
-    color: 'text-blue-700 dark:text-blue-300',
-    bg: 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800',
+    color: 'text-info-foreground',
+    bg: 'bg-info/10 border-info/30',
   },
   part_of: {
     label: '套件组件',
-    color: 'text-purple-700 dark:text-purple-300',
-    bg: 'bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800',
+    color: 'text-scene-ai-foreground',
+    bg: 'bg-scene-ai/10 border-scene-ai/30',
   },
   upstream: {
     label: '核心依赖',
-    color: 'text-rose-700 dark:text-rose-300',
-    bg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800',
+    color: 'text-scene-media-foreground',
+    bg: 'bg-scene-media/10 border-scene-media/30',
   },
   mirror: {
     label: '镜像分流',
-    color: 'text-cyan-700 dark:text-cyan-300',
-    bg: 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-200 dark:border-cyan-800',
+    color: 'text-sky-info-foreground',
+    bg: 'bg-sky-info/10 border-sky-info/30',
   },
   related: {
     label: '关联项目',
-    color: 'text-gray-700 dark:text-gray-300',
-    bg: 'bg-gray-50 dark:bg-gray-950/40 border-gray-200 dark:border-gray-800',
+    color: 'text-muted-foreground',
+    bg: 'bg-muted border-border',
   },
 }
 

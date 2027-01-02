@@ -8,7 +8,7 @@
 import { isNotFound } from '../degrade'
 import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
-import type { PluginDiffResult, PluginManifest } from '../plugins/plugin-manifest'
+import type { PluginDiffResult, PluginManifest, PluginSummary } from '../plugins/plugin-manifest'
 import type { InstalledPluginsResponse, PluginInstallResponse, PluginStarResponse, PluginUninstallResponse } from '../rest-contracts.generated'
 import { anonHeaders, degrade, getJson, notifyDegraded, sendJson, trackPluginEvent } from './core'
 import type { HubPluginAuditReport } from './ecosystem'
@@ -201,10 +201,10 @@ export async function fetchPluginDetail(
   identity?: string,
   onDegraded?: DegradedHandler,
   signal?: AbortSignal,
-): Promise<{ plugin: HubPluginItem; summary: any } | null> {
+): Promise<{ plugin: HubPluginItem; summary: PluginSummary } | null> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   try {
-    return await getJson<{ plugin: HubPluginItem; summary: any }>(
+    return await getJson<{ plugin: HubPluginItem; summary: PluginSummary }>(
       `/api/plugins/${encodeURIComponent(slug)}`,
       signal,
       effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined,
@@ -267,7 +267,7 @@ export async function fetchSimilarPlugins(
  */
 export async function validatePlugin(
   manifest: unknown,
-): Promise<{ ok: boolean; manifest?: any; summary?: any; error?: string; errors?: string[] }> {
+): Promise<{ ok: boolean; manifest?: PluginManifest; summary?: PluginSummary; error?: string; errors?: string[] }> {
   return sendJson('/api/plugins/validate', 'POST', { manifest })
 }
 
@@ -458,13 +458,16 @@ export async function submitPluginVersion(
   )
 }
 
+type PluginPreAuditResponse = { ok: boolean; audit: HubPluginAuditReport; summary: PluginSummary }
+type PluginAutoFixResponse = PluginPreAuditResponse & { manifest: PluginManifest; changes: string[] }
+
 /** 插件清单提交前 AI 预检 (Pre-flight Audit) */
 export async function preAuditPlugin(
   manifest: unknown,
   identity?: string
-): Promise<{ ok: boolean; audit: HubPluginAuditReport; summary: any }> {
+): Promise<PluginPreAuditResponse> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
-  return sendJson<{ ok: boolean; audit: HubPluginAuditReport; summary: any }>(
+  return sendJson<PluginPreAuditResponse>(
     `/api/plugins/pre-audit`,
     'POST',
     { manifest },
@@ -477,9 +480,9 @@ export async function preAuditPlugin(
 export async function autoFixPlugin(
   manifest: unknown,
   identity?: string
-): Promise<{ ok: boolean; manifest: any; changes: string[]; audit: HubPluginAuditReport; summary: any }> {
+): Promise<PluginAutoFixResponse> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
-  return sendJson<{ ok: boolean; manifest: any; changes: string[]; audit: HubPluginAuditReport; summary: any }>(
+  return sendJson<PluginAutoFixResponse>(
     `/api/plugins/auto-fix`,
     'POST',
     { manifest },
@@ -760,11 +763,11 @@ export interface HubPluginVersionItem {
 export interface HubPluginVersionDetail {
   slug: string
   version: string
-  manifest: any
+  manifest: PluginManifest
   changelog?: string | null
   checksum: string
   publishedAt: number
-  diffAgainstCurrent: any
+  diffAgainstCurrent: PluginDiffResult
 }
 
 /** 查询插件版本时间轴历史 */
@@ -858,7 +861,7 @@ export async function submitPluginReview(
   slug: string,
   input: { rating: number; title?: string; content?: string },
   identity?: string,
-): Promise<{ ok: boolean; created: boolean; review: HubPluginReviewItem; stats: any }> {
+): Promise<{ ok: boolean; created: boolean; review: HubPluginReviewItem; stats: HubPluginReviewsResponse['stats'] }> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   return sendJson(
     `/api/plugins/${encodeURIComponent(slug)}/reviews`,

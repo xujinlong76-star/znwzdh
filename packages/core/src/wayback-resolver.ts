@@ -121,24 +121,29 @@ export function resolveWaybackHealTarget(
   return { healed: true, recoveryUrl };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
 /**
  * 5. 解析 Internet Archive Availability API 响应
  */
-export function parseWaybackAvailabilityResponse(data: any): WaybackSnapshotInfo {
-  if (!data || typeof data !== 'object') {
+export function parseWaybackAvailabilityResponse(data: unknown): WaybackSnapshotInfo {
+  const snapshots = isRecord(data) ? data.archived_snapshots : undefined
+  const closest = isRecord(snapshots) ? snapshots.closest : undefined
+  if (!isRecord(closest) || closest.available !== true) {
     return { available: false }
   }
 
-  const snapshots = data.archived_snapshots
-  if (!snapshots || !snapshots.closest || !snapshots.closest.available) {
+  // 数字状态码也必须参与自愈裁决，不能把 404 当作「未提供状态」放行。
+  const { status } = closest
+  if (status != null && typeof status !== 'string' && typeof status !== 'number') {
     return { available: false }
   }
-
-  const closest = snapshots.closest
   return {
     available: true,
     url: typeof closest.url === 'string' ? closest.url : undefined,
     timestamp: typeof closest.timestamp === 'string' ? closest.timestamp : undefined,
-    status: typeof closest.status === 'string' ? closest.status : undefined,
+    status: status == null ? undefined : String(status),
   }
 }

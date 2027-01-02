@@ -27,6 +27,23 @@ export interface VoiceCommandIntent {
   rawText: string
 }
 
+/** 只声明实际使用的 Web Speech 接口，兼容仍带 webkit 前缀的浏览器。 */
+interface RecognitionEngine {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onresult: ((event: { results: SpeechRecognitionResultList }) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start(): void
+  stop(): void
+}
+
+interface SpeechWindow extends Window {
+  SpeechRecognition?: new () => RecognitionEngine
+  webkitSpeechRecognition?: new () => RecognitionEngine
+}
+
 interface VoiceCommanderListener {
   start: () => boolean
   stop: () => void
@@ -85,7 +102,7 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
     callbacks.add(options.onCommand)
   }
 
-  let recognition: any = null
+  let recognition: RecognitionEngine | null = null
 
   // 清掉待处理的语音重启定时器
   const clearPendingTimers = () => {
@@ -113,22 +130,34 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
     restartTimer = setTimeout(() => {
       restartTimer = null
       if (!listening) return
-      tryStartRecognition()
+      if (!tryStartRecognition()) {
+        listening = false
+        options?.onError?.({
+          kind: 'transient',
+          code: 'restart-failed',
+          message: '语音识别重启失败，请重新点击麦克风',
+        })
+      }
     }, delayMs)
   }
 
   if (typeof window !== 'undefined') {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (SpeechRecognition) {
+    const speechWindow: SpeechWindow = window
+    const SpeechRecognition = typeof speechWindow.SpeechRecognition === 'function'
+      ? speechWindow.SpeechRecognition : speechWindow.webkitSpeechRecognition
+    if (typeof SpeechRecognition === 'function') {
       try {
         recognition = new SpeechRecognition()
         recognition.continuous = true
         recognition.interimResults = false
         recognition.lang = 'zh-CN'
 
-        recognition.onresult = (event: any) => {
-          const lastIdx = event.results.length - 1
-          const text = event.results[lastIdx][0].transcript
+        recognition.onresult = (event) => {
+          // stop() 之后引擎仍可能送达最后一批识别结果。
+          if (!listening) return
+          const results = event?.results
+          const text = results?.[results.length - 1]?.[0]?.transcript
+          if (typeof text !== 'string' || !text.trim()) return
           // 引擎给的真实 confidence 不进意图：解析器是确定性正则，本无置信度可言。
           errorRetryCount = 0
           endRestartCount = 0
@@ -136,12 +165,12 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
           callbacks.forEach(cb => cb(intent))
         }
 
-        recognition.onerror = (event: { error?: unknown }) => {
+        recognition.onerror = (event) => {
           const code = typeof event?.error === 'string' ? event.error : 'unknown'
           // stop() 触发的 aborted 不在聆听态，不处理。
           if (!listening) return
           recognitionActive = false
-          const fatalMessage = FATAL_RECOGNITION_ERRORS[code]
+          const fatalMessage = Object.hasOwn(FATAL_RECOGNITION_ERRORS, code) ? FATAL_RECOGNITION_ERRORS[code] : undefined
           if (fatalMessage) {
             listening = false
             clearPendingTimers()
@@ -166,7 +195,8 @@ export function createVoiceCommander(options?: VoiceCommanderOptions): VoiceComm
 
         recognition.onend = () => {
           recognitionActive = false
-          if (!listening) return
+          // onerror 后紧跟的 onend 不能覆盖已安排的退避或重复计次。
+          if (!listening || restartTimer !== null) return
           if (endRestartCount < MAX_END_RESTARTS) {
             const delayMs = RESTART_BACKOFF_BASE_MS * 2 ** endRestartCount
             endRestartCount += 1

@@ -6,7 +6,7 @@
  */
 
 import { getIdentity } from '../identity'
-import type { PluginKind, PluginManifest } from '../plugins/plugin-manifest'
+import type { PluginKind, PluginManifest, PluginSummary } from '../plugins/plugin-manifest'
 import { anonHeaders, getJson, sendJson } from './core'
 import type { HubSite } from './types'
 
@@ -470,14 +470,14 @@ export interface AiPluginGenerateParams {
   prompt: string
   kind?: PluginKind | 'auto'
   thinking?: boolean
-  existingManifest?: any
+  existingManifest?: PluginManifest | null
   changelogNote?: string
 }
 
 export interface AiPluginGenerateResponse {
   success: boolean
   manifest?: PluginManifest
-  summary?: any
+  summary?: PluginSummary
   rationale?: string
   reasoningContent?: string
   model?: string

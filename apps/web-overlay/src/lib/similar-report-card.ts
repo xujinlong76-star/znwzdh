@@ -18,7 +18,7 @@ import type { HubSite } from './navhub-api/types'
  *
  * 客户端岛（similar-hub-client / similar-sites-explorer /
  * similar-compare-dialog / similar-helpers 决策兜底）实际只读
- * site 的 id/url/title/titleEn/description/iconKey/tags/
+ * site 的 id/slug/url/title/titleEn/description/iconKey/tags/
  * categoryId/trendScore 与 health.ok/latencyMs、
  * liveMetrics.openSource；match/target 其余字段（breakdown/
  * sharedTags/decision/rank 等）是卡片真渲染内容，保留。
@@ -31,6 +31,7 @@ import type { HubSite } from './navhub-api/types'
 export type SimilarSiteCard = Pick<
   HubSite,
   | 'id'
+  | 'slug'
   | 'url'
   | 'title'
   | 'titleEn'
@@ -65,6 +66,7 @@ export type SimilarReportCard = Omit<
 export function projectSimilarSiteCard(site: HubSite): SimilarSiteCard {
   return {
     id: site.id,
+    slug: site.slug,
     url: site.url,
     title: site.title,
     titleEn: site.titleEn,

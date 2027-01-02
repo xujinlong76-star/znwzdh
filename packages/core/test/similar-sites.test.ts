@@ -344,4 +344,67 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     expect(extractHtmlPageMetadata(html).description).toBeNull();
   });
 
+
+  it("关系边不按主机继承：同主机不同路径条目不冒领认证平替声明", () => {
+    const journal = mkSite({
+      id: "letterboxd-journal",
+      title: "Letterboxd Journal",
+      url: "https://letterboxd.com/journal/",
+      categoryId: "ent-rating",
+      description: "Letterboxd 官方杂志专栏",
+      tags: ["影视评分", "影评", "观影记录"],
+      visitCount: 60,
+    });
+    const toolA = mkSite({
+      id: "tool-a",
+      title: "Tool A",
+      url: "https://tools.example.com/tool-a",
+      categoryId: "ent-rating",
+      description: "影视评分工具 A",
+      tags: ["影视评分", "影评", "观影记录"],
+      visitCount: 50,
+    });
+    const toolB = mkSite({
+      id: "tool-b",
+      title: "Tool B",
+      url: "https://tools.example.com/tool-b",
+      categoryId: "ent-rating",
+      description: "影视评分工具 B",
+      tags: ["影视评分", "影评", "观影记录"],
+      visitCount: 40,
+    });
+    const report = computeSimilarSitesForTarget(SITES[0]!, [...SITES, journal, toolA, toolB], CATEGORIES, {
+      targetRelations: [
+        {
+          targetSiteId: "letterboxd",
+          targetTitle: "Letterboxd",
+          targetUrl: "https://letterboxd.com/",
+          relationType: "alternative",
+          note: "国际影迷首选观影记录平替",
+        },
+        {
+          targetTitle: "Tool A",
+          targetUrl: "https://tools.example.com/tool-a",
+          relationType: "alternative",
+          note: "路径级关系只命中本体",
+        },
+      ],
+      limit: 20,
+    });
+    const byId = new Map(report.items.map((i) => [i.site.id, i]));
+    // 本体仍命中（targetSiteId 与根路径 URL 键）
+    expect(byId.get("letterboxd")?.relationType).toBe("alternative");
+    // 路径级关系命中本体
+    expect(byId.get("tool-a")?.relationType).toBe("alternative");
+    // 同主机异路径不继承：无关系类型、无认证平替理由/摘要
+    for (const id of ["letterboxd-journal", "tool-b"]) {
+      const item = byId.get(id);
+      expect(item, id).toBeDefined();
+      expect(item!.relationType).toBeNull();
+      expect(item!.relationNote).toBeNull();
+      expect(item!.reasons.some((r) => r.includes("认证平替"))).toBe(false);
+      expect(item!.matchSummary).not.toContain("认证平替");
+    }
+  });
+
 });

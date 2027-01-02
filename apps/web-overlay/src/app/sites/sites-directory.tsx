@@ -235,7 +235,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             <JsonLd
               data={itemListLd(
                 origin,
-                items.map((site) => ({ id: site.id, title: site.title })),
+                items.map((site) => ({ id: site.id, slug: site.slug, title: site.title })),
               )}
             />
           ) : null}

@@ -114,6 +114,166 @@ describe('clearCloudVault：四种事实四种结果', () => {
   });
 });
 
+/** 剥离 JS/JSX 注释并保留字符串字面量 */
+function stripSourceComments(src: string): string {
+  let out = '';
+  let i = 0;
+  let quote = '';
+  while (i < src.length) {
+    const c = src[i];
+    const n = src[i + 1];
+    if (quote) {
+      out += c;
+      if (c === '\\') {
+        out += n ?? '';
+        i += 2;
+        continue;
+      }
+      if (c === quote) quote = '';
+      i++;
+      continue;
+    }
+    if (c === '{' && n === '/' && src[i + 2] === '*') {
+      const end = src.indexOf('*/}', i + 3);
+      if (end === -1) break;
+      out += src.slice(i, end + 3).replace(/[^\n]/g, ' ');
+      i = end + 3;
+      continue;
+    }
+    if (c === '/' && n === '*') {
+      const end = src.indexOf('*/', i + 2);
+      if (end === -1) break;
+      out += src.slice(i, end + 2).replace(/[^\n]/g, ' ');
+      i = end + 2;
+      continue;
+    }
+    if (c === '/' && n === '/') {
+      const end = src.indexOf('\n', i + 2);
+      if (end === -1) break;
+      out += ' '.repeat(end - i);
+      i = end;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c;
+    out += c;
+    i++;
+  }
+  return out;
+}
+
+function findJsxOpenTagEnd(src: string, start: number): { end: number; selfClosing: boolean } {
+  let braceDepth = 0;
+  let quote = '';
+  for (let i = start + 1; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c;
+    else if (c === '{') braceDepth++;
+    else if (c === '}') braceDepth--;
+    else if (braceDepth === 0 && c === '>') {
+      return { end: i, selfClosing: src[i - 1] === '/' };
+    }
+  }
+  throw new Error(`JSX 开始标签未闭合：${src.slice(start, start + 40)}`);
+}
+
+function extractJsxElement(src: string, tag: string, fromIndex = 0): string {
+  const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`<${escapedTag}(?=[\\s/>])`, 'g');
+  re.lastIndex = fromIndex;
+  const m = re.exec(src);
+  if (!m) throw new Error(`找不到 JSX 元素 <${tag}>`);
+  const start = m.index;
+  const open = findJsxOpenTagEnd(src, start);
+  if (open.selfClosing) return src.slice(start, open.end + 1);
+  let nest = 1;
+  let j = open.end + 1;
+  while (j < src.length && nest > 0) {
+    if (src[j] === '{') {
+      let depth = 1;
+      let quote = '';
+      j++;
+      while (j < src.length && depth > 0) {
+        const c = src[j];
+        if (quote) {
+          if (c === '\\') j++;
+          else if (c === quote) quote = '';
+        } else if (c === "'" || c === '"' || c === '`') quote = c;
+        else if (c === '{') depth++;
+        else if (c === '}') depth--;
+        j++;
+      }
+      continue;
+    }
+    const closeMatch = src.slice(j).match(new RegExp(`^</${escapedTag}\\s*>`));
+    if (closeMatch) {
+      nest--;
+      j += closeMatch[0].length;
+      continue;
+    }
+    const nestedOpen = src.slice(j).match(new RegExp(`^<${escapedTag}(?=[\\s/>])`));
+    if (nestedOpen) {
+      const nestedEnd = findJsxOpenTagEnd(src, j);
+      if (!nestedEnd.selfClosing) nest++;
+      j = nestedEnd.end + 1;
+      continue;
+    }
+    j++;
+  }
+  if (nest !== 0) throw new Error(`JSX 元素 <${tag}> 未闭合`);
+  return src.slice(start, j);
+}
+
+function extractAllJsxElements(src: string, tag: string): string[] {
+  const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`<${escapedTag}(?=[\\s/>])`, 'g');
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const el = extractJsxElement(src, tag, m.index);
+    out.push(el);
+    re.lastIndex = m.index + el.length;
+  }
+  return out;
+}
+
+function extractDirectJsxChildren(jsxInner: string): Array<{ tag: string; raw: string }> {
+  const children: Array<{ tag: string; raw: string }> = [];
+  let i = 0;
+  while (i < jsxInner.length) {
+    if (jsxInner[i] === '{') {
+      let depth = 1;
+      let quote = '';
+      i++;
+      while (i < jsxInner.length && depth > 0) {
+        const c = jsxInner[i];
+        if (quote) {
+          if (c === '\\') i++;
+          else if (c === quote) quote = '';
+        } else if (c === "'" || c === '"' || c === '`') quote = c;
+        else if (c === '{') depth++;
+        else if (c === '}') depth--;
+        i++;
+      }
+      continue;
+    }
+    const openMatch = jsxInner.slice(i).match(/^<([A-Za-z][A-Za-z0-9.]*)(?=[\s/>])/);
+    if (!openMatch) {
+      i++;
+      continue;
+    }
+    const tag = openMatch[1];
+    const el = extractJsxElement(jsxInner, tag, i);
+    children.push({ tag, raw: el });
+    i += el.length;
+  }
+  return children;
+}
+
 describe('删除入口与话术（源码级钉子）', () => {
   it('工具栏把 clearCloudVault 注入弹窗 —— 否则删除入口依旧不可达', () => {
     const toolbar = readFileSync(overlayFile('src/components/home-diy-toolbar.tsx'), 'utf8');
@@ -128,9 +288,18 @@ describe('删除入口与话术（源码级钉子）', () => {
     const absentBranch = dialog.slice(dialog.indexOf("res.kind === 'absent'"), dialog.indexOf("res.kind === 'no-identity'"));
     expect(absentBranch).toContain('本次请求没有删除任何数据');
     expect(absentBranch).not.toContain('云端金库已永久删除');
-    expect(dialog).toContain('此操作不可撤销');
-    // 破坏性确认：Cancel 必须排在 Action 前，初始焦点才不会落在「永久删除」上
-    expect(dialog.indexOf('<AlertDialogCancel')).toBeLessThan(dialog.indexOf('<AlertDialogAction'));
+    // 破坏性确认对话框结构守卫：按语义锚定删除确认 <AlertDialog> → <AlertDialogFooter> 的直接子元素，
+    // Cancel 必须且只能排在 Action 前，初始焦点才不会落在「永久删除」上
+    const clean = stripSourceComments(dialog);
+    const alertDialog = extractAllJsxElements(clean, 'AlertDialog').find((el) => el.includes('永久删除云端金库备份'));
+    expect(alertDialog, '缺少「永久删除云端金库备份」确认 <AlertDialog>').toBeDefined();
+    expect(alertDialog!).toContain('此操作不可撤销');
+    const footer = extractJsxElement(alertDialog!, 'AlertDialogFooter');
+    const footerOpen = findJsxOpenTagEnd(footer, 0);
+    const footerInner = footer.slice(footerOpen.end + 1, footer.lastIndexOf('</AlertDialogFooter>'));
+    const footerChildren = extractDirectJsxChildren(footerInner);
+    expect(footerChildren.map((c) => c.tag)).toEqual(['AlertDialogCancel', 'AlertDialogAction']);
+    expect(footerChildren[1]!.raw).toContain('handleCloudDelete()');
   });
 });
 

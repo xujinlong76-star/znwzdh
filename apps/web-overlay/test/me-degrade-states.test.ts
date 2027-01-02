@@ -38,11 +38,130 @@ describe('/me：会话探测失败必须落 error，不得落 anonymous', () => 
     expect(probe).not.toContain('json().catch(() => ({}))')
   })
 
+  /** 剥离注释（保留字符串字面量） */
+  function stripSourceComments(code: string): string {
+    let out = ''
+    let i = 0
+    let quote = ''
+    while (i < code.length) {
+      const c = code[i]
+      const n = code[i + 1]
+      if (quote) {
+        out += c
+        if (c === '\\') {
+          out += n ?? ''
+          i += 2
+          continue
+        }
+        if (c === quote) quote = ''
+        i++
+        continue
+      }
+      if (c === '/' && n === '*') {
+        const end = code.indexOf('*/', i + 2)
+        if (end === -1) break
+        out += code.slice(i, end + 2).replace(/[^\n]/g, ' ')
+        i = end + 2
+        continue
+      }
+      if (c === '/' && n === '/') {
+        const end = code.indexOf('\n', i + 2)
+        if (end === -1) break
+        out += ' '.repeat(end - i)
+        i = end
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') quote = c
+      out += c
+      i++
+    }
+    return out
+  }
+
+  function extractBalancedRange(code: string, openIdx: number, openCh: string, closeCh: string): { inner: string; end: number } {
+    if (code[openIdx] !== openCh) throw new Error(`预期 ${openCh}`)
+    let depth = 0
+    let quote = ''
+    for (let i = openIdx; i < code.length; i++) {
+      const c = code[i]
+      if (quote) {
+        if (c === '\\') i++
+        else if (c === quote) quote = ''
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') quote = c
+      else if (c === openCh) depth++
+      else if (c === closeCh) {
+        depth--
+        if (depth === 0) return { inner: code.slice(openIdx + 1, i), end: i }
+      }
+    }
+    throw new Error(`括号未闭合：${openCh}...${closeCh}`)
+  }
+
+  /** 解析块内顶层按序出现的 `if (<cond>) { <body> }` 守卫语句 */
+  function extractTopLevelIfBlocks(block: string): Array<{ cond: string; body: string }> {
+    const out: Array<{ cond: string; body: string }> = []
+    let i = 0
+    let quote = ''
+    while (i < block.length) {
+      const c = block[i]
+      if (quote) {
+        if (c === '\\') i += 2
+        else {
+          if (c === quote) quote = ''
+          i++
+        }
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') {
+        quote = c
+        i++
+        continue
+      }
+      if (c === '{') {
+        i = extractBalancedRange(block, i, '{', '}').end + 1
+        continue
+      }
+      const m = block.slice(i).match(/^if\s*\(/)
+      if (m && (i === 0 || !/[\w$]/.test(block[i - 1]))) {
+        const parenOpen = i + m[0].length - 1
+        const condRange = extractBalancedRange(block, parenOpen, '(', ')')
+        let afterCond = condRange.end + 1
+        while (afterCond < block.length && /\s/.test(block[afterCond])) afterCond++
+        if (block[afterCond] === '{') {
+          const bodyRange = extractBalancedRange(block, afterCond, '{', '}')
+          out.push({ cond: condRange.inner.trim(), body: bodyRange.inner.trim() })
+          i = bodyRange.end + 1
+          continue
+        }
+        i = condRange.end + 1
+        continue
+      }
+      i++
+    }
+    return out
+  }
+
   it('岛把任何非 ok 探测落 error，且排在匿名判定之前', () => {
-    expect(island).toMatch(/if \(probe\.kind !== 'ok'\) \{[\s\S]{0,400}setState\('error'\)\s*\n\s*return/)
-    expect(island).toMatch(/if \(!probe\.session\.user\?\.id\) \{[\s\S]{0,300}setState\('anonymous'\)/)
-    // 顺序即语义：先判故障再判「有没有 user」。反过来写，断网就会被说成「你是匿名」。
-    expect(island.indexOf("probe.kind !== 'ok'")).toBeLessThan(island.indexOf('!probe.session.user?.id'))
+    const clean = stripSourceComments(island)
+    const loadAt = clean.indexOf('const load = useCallback(async () =>')
+    expect(loadAt).toBeGreaterThan(-1)
+    const loadBody = extractBalancedRange(clean, clean.indexOf('{', loadAt), '{', '}').inner
+    const tryMatch = loadBody.match(/\btry\s*\{/)
+    expect(tryMatch?.index, 'load 缺少 try 块').toBeDefined()
+    const tryBody = extractBalancedRange(loadBody, tryMatch!.index! + tryMatch![0].lastIndexOf('{'), '{', '}').inner
+    const probeStmt = 'const probe = await probeClientSession()'
+    const probeAt = tryBody.indexOf(probeStmt)
+    expect(probeAt).toBeGreaterThan(-1)
+    // 解析 await probeClientSession() 之后的顶层 if 分支序列：
+    // 顺序即语义——先判故障并早退，再判「有没有 user」；反过来或漏 return，断网就会被说成匿名。
+    const guards = extractTopLevelIfBlocks(tryBody.slice(probeAt + probeStmt.length)).filter(
+      (g) => g.cond === "probe.kind !== 'ok'" || g.cond === '!probe.session.user?.id',
+    )
+    expect(guards.map((g) => g.cond)).toEqual(["probe.kind !== 'ok'", '!probe.session.user?.id'])
+    expect(guards[0].body).toMatch(/setState\('error'\);?\s*return\b/)
+    expect(guards[1].body).toMatch(/setState\('anonymous'\);?\s*return\b/)
   })
 
   it('未登录返回的字面量 null 是「没有会话」，不是故障', () => {

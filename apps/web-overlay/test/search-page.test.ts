@@ -526,8 +526,121 @@ describe('U-189：超限页码服务端 redirect 到归一化 URL', () => {
     expect(searchPage).toContain('searchHref({ q, page: overLimit, tag, category, facets, nocorrect })')
   })
 
+  /** 剥离注释（保留字符串字面量） */
+  function stripSourceComments(src: string): string {
+    let out = ''
+    let i = 0
+    let quote = ''
+    while (i < src.length) {
+      const c = src[i]
+      const n = src[i + 1]
+      if (quote) {
+        out += c
+        if (c === '\\') {
+          out += n ?? ''
+          i += 2
+          continue
+        }
+        if (c === quote) quote = ''
+        i++
+        continue
+      }
+      if (c === '/' && n === '*') {
+        const end = src.indexOf('*/', i + 2)
+        if (end === -1) break
+        out += src.slice(i, end + 2).replace(/[^\n]/g, ' ')
+        i = end + 2
+        continue
+      }
+      if (c === '/' && n === '/') {
+        const end = src.indexOf('\n', i + 2)
+        if (end === -1) break
+        out += ' '.repeat(end - i)
+        i = end
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') quote = c
+      out += c
+      i++
+    }
+    return out
+  }
+
+  function extractBraceBlock(src: string, openIdx: number): { body: string; end: number } {
+    if (src[openIdx] !== '{') throw new Error('预期左花括号')
+    let depth = 0
+    let quote = ''
+    for (let i = openIdx; i < src.length; i++) {
+      const c = src[i]
+      if (quote) {
+        if (c === '\\') i++
+        else if (c === quote) quote = ''
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') quote = c
+      else if (c === '{') depth++
+      else if (c === '}') {
+        depth--
+        if (depth === 0) return { body: src.slice(openIdx + 1, i), end: i }
+      }
+    }
+    throw new Error('花括号未闭合')
+  }
+
+  function findFunctionBodyOpen(src: string, anchorAt: number): number {
+    let searchFrom = anchorAt
+    const parenOpen = src.indexOf('(', searchFrom)
+    if (parenOpen >= 0) {
+      let pDepth = 0
+      let pQuote = ''
+      for (let i = parenOpen; i < src.length; i++) {
+        const c = src[i]
+        if (pQuote) {
+          if (c === '\\') i++
+          else if (c === pQuote) pQuote = ''
+          continue
+        }
+        if (c === "'" || c === '"' || c === '`') pQuote = c
+        else if (c === '(') pDepth++
+        else if (c === ')') {
+          pDepth--
+          if (pDepth === 0) {
+            searchFrom = i + 1
+            break
+          }
+        }
+      }
+    }
+    const open = src.indexOf('{', searchFrom)
+    if (open < 0) throw new Error('SearchBody 签名后缺少左花括号')
+    return open
+  }
+
   it('redirect 判断在取数之前，不浪费一次中枢往返', () => {
-    expect(searchPage.indexOf('redirect(searchHref')).toBeLessThan(searchPage.indexOf('Promise.all'))
+    const clean = stripSourceComments(searchPage)
+    const bodyAnchor = clean.indexOf('async function SearchBody')
+    expect(bodyAnchor).toBeGreaterThan(-1)
+    const fnBodyOpen = findFunctionBodyOpen(clean, bodyAnchor)
+    const searchBody = extractBraceBlock(clean, fnBodyOpen).body
+
+    const overLimitGuardMatch = searchBody.match(/if\s*\(\s*overLimit\s*!==\s*null\s*\)\s*\{/)
+    expect(overLimitGuardMatch, 'SearchBody 缺少 if (overLimit !== null) 早退守卫').toBeTruthy()
+    const guardStart = overLimitGuardMatch!.index as number
+    const guardOpen = guardStart + overLimitGuardMatch![0].lastIndexOf('{')
+    const guardBlock = extractBraceBlock(searchBody, guardOpen)
+
+    const beforeRedirect = searchBody.slice(0, guardStart)
+    const afterRedirect = searchBody.slice(guardBlock.end + 1)
+    // 超限页码判定须先于 redirect 守卫，且守卫体内部真调用 redirect(searchHref(...))
+    expect(beforeRedirect).toContain('const overLimit = overLimitSearchPage(sp.page)')
+    expect(guardBlock.body).toContain(
+      'redirect(searchHref({ q, page: overLimit, tag, category, facets, nocorrect }))',
+    )
+    // 早退守卫之前不得触发任何中枢取数（Promise.all / loadSearchPage / hubGet / loadCategories）
+    expect(beforeRedirect).not.toMatch(/\b(Promise\.all|loadSearchPage|hubGet|loadCategories)\b/)
+    // 真实并发取数落在超限早退守卫之后
+    expect(afterRedirect).toContain('await Promise.all([')
+    expect(afterRedirect).toContain('loadSearchPage(')
   })
 })
 

@@ -182,12 +182,224 @@ describe('存储读写（localStorage 往返）', () => {
   })
 })
 
+/** 剥离 JS/JSX 注释并保留字符串字面量 */
+function stripSourceComments(src: string): string {
+  let out = ''
+  let i = 0
+  let quote = ''
+  while (i < src.length) {
+    const c = src[i]
+    const n = src[i + 1]
+    if (quote) {
+      out += c
+      if (c === '\\') {
+        out += n ?? ''
+        i += 2
+        continue
+      }
+      if (c === quote) quote = ''
+      i++
+      continue
+    }
+    if (c === '{' && n === '/' && src[i + 2] === '*') {
+      const end = src.indexOf('*/}', i + 3)
+      if (end === -1) break
+      out += src.slice(i, end + 3).replace(/[^\n]/g, ' ')
+      i = end + 3
+      continue
+    }
+    if (c === '/' && n === '*') {
+      const end = src.indexOf('*/', i + 2)
+      if (end === -1) break
+      out += src.slice(i, end + 2).replace(/[^\n]/g, ' ')
+      i = end + 2
+      continue
+    }
+    if (c === '/' && n === '/') {
+      const end = src.indexOf('\n', i + 2)
+      if (end === -1) break
+      out += ' '.repeat(end - i)
+      i = end
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    out += c
+    i++
+  }
+  return out
+}
+
+function extractBalancedBlock(src: string, anchor: string): string {
+  const at = src.indexOf(anchor)
+  if (at < 0) throw new Error(`找不到锚点：${anchor}`)
+  let searchFrom = at + anchor.length
+  const nextBrace = src.indexOf('{', searchFrom)
+  const parenOpen = src.indexOf('(', searchFrom)
+  if (parenOpen >= 0 && (nextBrace < 0 || parenOpen < nextBrace)) {
+    let pDepth = 0
+    let pQuote = ''
+    for (let i = parenOpen; i < src.length; i++) {
+      const c = src[i]
+      if (pQuote) {
+        if (c === '\\') i++
+        else if (c === pQuote) pQuote = ''
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') pQuote = c
+      else if (c === '(') pDepth++
+      else if (c === ')') {
+        pDepth--
+        if (pDepth === 0) {
+          searchFrom = i + 1
+          break
+        }
+      }
+    }
+  }
+  const open = src.indexOf('{', searchFrom)
+  if (open < 0) throw new Error(`锚点后缺少左花括号：${anchor}`)
+  let depth = 0
+  let quote = ''
+  for (let i = open; i < src.length; i++) {
+    const c = src[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = ''
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    else if (c === '{') depth++
+    else if (c === '}') {
+      depth--
+      if (depth === 0) return src.slice(at, i + 1)
+    }
+  }
+  throw new Error(`代码块花括号未闭合：${anchor}`)
+}
+
+function findJsxOpenTagEnd(src: string, start: number): { end: number; selfClosing: boolean } {
+  let braceDepth = 0
+  let quote = ''
+  for (let i = start + 1; i < src.length; i++) {
+    const c = src[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = ''
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    else if (c === '{') braceDepth++
+    else if (c === '}') braceDepth--
+    else if (braceDepth === 0 && c === '>') {
+      return { end: i, selfClosing: src[i - 1] === '/' }
+    }
+  }
+  throw new Error(`JSX 开始标签未闭合：${src.slice(start, start + 40)}`)
+}
+
+function extractDirectJsxChildren(jsxInner: string): Array<{ tag: string; raw: string }> {
+  const children: Array<{ tag: string; raw: string }> = []
+  let i = 0
+  while (i < jsxInner.length) {
+    if (jsxInner[i] === '{') {
+      let depth = 1
+      let quote = ''
+      i++
+      while (i < jsxInner.length && depth > 0) {
+        const c = jsxInner[i]
+        if (quote) {
+          if (c === '\\') i++
+          else if (c === quote) quote = ''
+        } else if (c === "'" || c === '"' || c === '`') quote = c
+        else if (c === '{') depth++
+        else if (c === '}') depth--
+        i++
+      }
+      continue
+    }
+    const openMatch = jsxInner.slice(i).match(/^<([A-Za-z][A-Za-z0-9.]*)(?=[\s/>])/)
+    if (!openMatch) {
+      i++
+      continue
+    }
+    const tag = openMatch[1]
+    const open = findJsxOpenTagEnd(jsxInner, i)
+    if (open.selfClosing) {
+      children.push({ tag, raw: jsxInner.slice(i, open.end + 1) })
+      i = open.end + 1
+      continue
+    }
+    let nest = 1
+    let j = open.end + 1
+    while (j < jsxInner.length && nest > 0) {
+      if (jsxInner[j] === '{') {
+        let depth = 1
+        let quote = ''
+        j++
+        while (j < jsxInner.length && depth > 0) {
+          const c = jsxInner[j]
+          if (quote) {
+            if (c === '\\') j++
+            else if (c === quote) quote = ''
+          } else if (c === "'" || c === '"' || c === '`') quote = c
+          else if (c === '{') depth++
+          else if (c === '}') depth--
+          j++
+        }
+        continue
+      }
+      const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const closeMatch = jsxInner.slice(j).match(new RegExp(`^</${escapedTag}\\s*>`))
+      if (closeMatch) {
+        nest--
+        j += closeMatch[0].length
+        continue
+      }
+      const nestedOpen = jsxInner.slice(j).match(new RegExp(`^<${escapedTag}(?=[\\s/>])`))
+      if (nestedOpen) {
+        const nestedEnd = findJsxOpenTagEnd(jsxInner, j)
+        if (!nestedEnd.selfClosing) nest++
+        j = nestedEnd.end + 1
+        continue
+      }
+      j++
+    }
+    if (nest !== 0) throw new Error(`JSX 标签 <${tag}> 未闭合`)
+    children.push({ tag, raw: jsxInner.slice(i, j) })
+    i = j
+  }
+  return children
+}
+
 describe('接线守卫', () => {
   it('简报页把专注岛挂在最前面（面包屑之后、简报开场之前）', () => {
-    const page = read('src/app/brief/page.tsx')
-    expect(page).toContain('<DailyFocus />')
-    expect(page.indexOf('<DailyFocus />')).toBeGreaterThan(page.indexOf('<Breadcrumbs'))
-    expect(page).toMatch(/<DailyFocus \/>[\s\S]*aria-label=\{briefFresh \? '今日简报'/)
+    const clean = stripSourceComments(read('src/app/brief/page.tsx'))
+    const briefPage = extractBalancedBlock(clean, 'export default function BriefPage')
+    const briefBody = extractBalancedBlock(clean, 'async function BriefBody')
+    // 定位 BriefPage 的 return (...) 内的 <Container> → 首层 <div>，按直接子元素序锁定 Breadcrumbs → DailyFocus → 含 BriefBody 的 Suspense
+    const returnAt = briefPage.indexOf('return (')
+    expect(returnAt).toBeGreaterThan(-1)
+    const rootChildren = extractDirectJsxChildren(briefPage.slice(returnAt + 'return ('.length))
+    const rootContainer = rootChildren.find((c) => c.tag === 'Container')
+    expect(rootContainer, 'BriefPage 缺少 <Container> 根容器').toBeDefined()
+    const rootOpen = findJsxOpenTagEnd(rootContainer!.raw, 0)
+    const rootInner = rootContainer!.raw.slice(rootOpen.end + 1, rootContainer!.raw.lastIndexOf('</Container>'))
+    const mainDiv = extractDirectJsxChildren(rootInner).find((c) => c.tag === 'div')
+    expect(mainDiv, 'BriefPage <Container> 内缺少主内容 <div>').toBeDefined()
+    const divOpen = findJsxOpenTagEnd(mainDiv!.raw, 0)
+    const topBlocks = extractDirectJsxChildren(mainDiv!.raw.slice(divOpen.end + 1, mainDiv!.raw.lastIndexOf('</div>')))
+    const milestoneOrder = topBlocks
+      .map((node) => {
+        if (node.tag === 'Breadcrumbs') return 'Breadcrumbs'
+        if (node.tag === 'DailyFocus') return 'DailyFocus'
+        if (node.tag === 'Suspense' && node.raw.includes('<BriefBody />')) return 'BriefBodySuspense'
+        return null
+      })
+      .filter((x) => x !== null)
+    expect(milestoneOrder).toEqual(['Breadcrumbs', 'DailyFocus', 'BriefBodySuspense'])
+    // 专注岛在 BriefPage 静态壳内（不落进 BriefBody 条件分支），而简报开场白位于 BriefBody 内
+    expect(briefBody).not.toContain('<DailyFocus')
+    expect(briefBody).toMatch(/aria-label=\{briefFresh \? '今日简报'/)
   })
 
   it('专注岛只走 lib/daily-focus 的读写助手，不直读直写 localStorage', () => {

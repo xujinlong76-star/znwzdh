@@ -260,12 +260,213 @@ describe('归档柜', () => {
   })
 })
 
+/** 剥离 JS/JSX 注释并保留字符串字面量 */
+function stripSourceComments(src: string): string {
+  let out = ''
+  let i = 0
+  let quote = ''
+  while (i < src.length) {
+    const c = src[i]
+    const n = src[i + 1]
+    if (quote) {
+      out += c
+      if (c === '\\') {
+        out += n ?? ''
+        i += 2
+        continue
+      }
+      if (c === quote) quote = ''
+      i++
+      continue
+    }
+    if (c === '{' && n === '/' && src[i + 2] === '*') {
+      const end = src.indexOf('*/}', i + 3)
+      if (end === -1) break
+      out += src.slice(i, end + 3).replace(/[^\n]/g, ' ')
+      i = end + 3
+      continue
+    }
+    if (c === '/' && n === '*') {
+      const end = src.indexOf('*/', i + 2)
+      if (end === -1) break
+      out += src.slice(i, end + 2).replace(/[^\n]/g, ' ')
+      i = end + 2
+      continue
+    }
+    if (c === '/' && n === '/') {
+      const end = src.indexOf('\n', i + 2)
+      if (end === -1) break
+      out += ' '.repeat(end - i)
+      i = end
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    out += c
+    i++
+  }
+  return out
+}
+
+function extractBalancedBlock(src: string, anchor: string): string {
+  const at = src.indexOf(anchor)
+  if (at < 0) throw new Error(`找不到锚点：${anchor}`)
+  let searchFrom = at + anchor.length
+  const nextBrace = src.indexOf('{', searchFrom)
+  const parenOpen = src.indexOf('(', searchFrom)
+  if (parenOpen >= 0 && (nextBrace < 0 || parenOpen < nextBrace)) {
+    let pDepth = 0
+    let pQuote = ''
+    for (let i = parenOpen; i < src.length; i++) {
+      const c = src[i]
+      if (pQuote) {
+        if (c === '\\') i++
+        else if (c === pQuote) pQuote = ''
+        continue
+      }
+      if (c === "'" || c === '"' || c === '`') pQuote = c
+      else if (c === '(') pDepth++
+      else if (c === ')') {
+        pDepth--
+        if (pDepth === 0) {
+          searchFrom = i + 1
+          break
+        }
+      }
+    }
+  }
+  const open = src.indexOf('{', searchFrom)
+  if (open < 0) throw new Error(`锚点后缺少左花括号：${anchor}`)
+  let depth = 0
+  let quote = ''
+  for (let i = open; i < src.length; i++) {
+    const c = src[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = ''
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    else if (c === '{') depth++
+    else if (c === '}') {
+      depth--
+      if (depth === 0) return src.slice(at, i + 1)
+    }
+  }
+  throw new Error(`代码块花括号未闭合：${anchor}`)
+}
+
+function findJsxOpenTagEnd(src: string, start: number): { end: number; selfClosing: boolean } {
+  let braceDepth = 0
+  let quote = ''
+  for (let i = start + 1; i < src.length; i++) {
+    const c = src[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = ''
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') quote = c
+    else if (c === '{') braceDepth++
+    else if (c === '}') braceDepth--
+    else if (braceDepth === 0 && c === '>') {
+      return { end: i, selfClosing: src[i - 1] === '/' }
+    }
+  }
+  throw new Error(`JSX 开始标签未闭合：${src.slice(start, start + 40)}`)
+}
+
+function extractDirectJsxChildren(jsxInner: string): Array<{ tag: string; raw: string }> {
+  const children: Array<{ tag: string; raw: string }> = []
+  let i = 0
+  while (i < jsxInner.length) {
+    if (jsxInner[i] === '{') {
+      let depth = 1
+      let quote = ''
+      i++
+      while (i < jsxInner.length && depth > 0) {
+        const c = jsxInner[i]
+        if (quote) {
+          if (c === '\\') i++
+          else if (c === quote) quote = ''
+        } else if (c === "'" || c === '"' || c === '`') quote = c
+        else if (c === '{') depth++
+        else if (c === '}') depth--
+        i++
+      }
+      continue
+    }
+    const openMatch = jsxInner.slice(i).match(/^<([A-Za-z][A-Za-z0-9.]*)(?=[\s/>])/)
+    if (!openMatch) {
+      i++
+      continue
+    }
+    const tag = openMatch[1]
+    const open = findJsxOpenTagEnd(jsxInner, i)
+    if (open.selfClosing) {
+      children.push({ tag, raw: jsxInner.slice(i, open.end + 1) })
+      i = open.end + 1
+      continue
+    }
+    const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    let nest = 1
+    let j = open.end + 1
+    while (j < jsxInner.length && nest > 0) {
+      if (jsxInner[j] === '{') {
+        let depth = 1
+        let quote = ''
+        j++
+        while (j < jsxInner.length && depth > 0) {
+          const c = jsxInner[j]
+          if (quote) {
+            if (c === '\\') j++
+            else if (c === quote) quote = ''
+          } else if (c === "'" || c === '"' || c === '`') quote = c
+          else if (c === '{') depth++
+          else if (c === '}') depth--
+          j++
+        }
+        continue
+      }
+      const closeMatch = jsxInner.slice(j).match(new RegExp(`^</${escapedTag}\\s*>`))
+      if (closeMatch) {
+        nest--
+        j += closeMatch[0].length
+        continue
+      }
+      const nestedOpen = jsxInner.slice(j).match(new RegExp(`^<${escapedTag}(?=[\\s/>])`))
+      if (nestedOpen) {
+        const nestedEnd = findJsxOpenTagEnd(jsxInner, j)
+        if (!nestedEnd.selfClosing) nest++
+        j = nestedEnd.end + 1
+        continue
+      }
+      j++
+    }
+    if (nest !== 0) throw new Error(`JSX 标签 <${tag}> 未闭合`)
+    children.push({ tag, raw: jsxInner.slice(i, j) })
+    i = j
+  }
+  return children
+}
+
 describe('接线守卫', () => {
   it('/brief 挂了今日重温岛（在 BriefWatch 之后），SSR 壳本身不带用户数据', () => {
     const page = read('src/app/brief/page.tsx')
     expect(page).toContain("import BriefResurface from './brief-resurface'")
-    expect(page).toContain('<BriefResurface />')
-    expect(page.indexOf('<BriefResurface />')).toBeGreaterThan(page.indexOf('<BriefWatch />'))
+    const clean = stripSourceComments(page)
+    // 定位 BriefIslands 真实 JSX 片段，解析其中直接子组件顺序（兼容带 props/成对标签），并验证 BriefBody 实际挂载 <BriefIslands />
+    const islandsFn = extractBalancedBlock(clean, 'function BriefIslands')
+    const fragOpen = islandsFn.indexOf('<>')
+    const fragClose = islandsFn.lastIndexOf('</>')
+    expect(fragOpen).toBeGreaterThan(-1)
+    expect(fragClose).toBeGreaterThan(fragOpen)
+    const mountedIslands = extractDirectJsxChildren(islandsFn.slice(fragOpen + 2, fragClose)).map((c) => c.tag)
+    expect(mountedIslands.filter((t) => t === 'BriefWatch' || t === 'BriefResurface')).toEqual([
+      'BriefWatch',
+      'BriefResurface',
+    ])
+    const briefBody = extractBalancedBlock(clean, 'async function BriefBody')
+    expect(briefBody).toContain('<BriefIslands />')
     const island = read('src/app/brief/brief-resurface.tsx')
     expect(island).toContain('selectDailyResurface')
     expect(island).toContain('/favorites/stale')

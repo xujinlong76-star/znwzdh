@@ -104,6 +104,29 @@ describe("截图验收 validateScreenshotJpeg", () => {
     }
   });
 
+  it("截断假图拒绝（truncated）：只有帧头声明尺寸、无扫描数据", () => {
+    // SOI + SOF0（640×400）共 21 字节：旧验收只看帧头会放行，落盘后还会删掉旧真图
+    const headerOnly = Buffer.from([
+      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0x90, 0x02, 0x80,
+      0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
+    ]);
+    expect(parseJpegSize(headerOnly)).toEqual({ width: 640, height: 400 });
+    try {
+      validateScreenshotJpeg(headerOnly);
+      expect.unreachable();
+    } catch (err) {
+      expect((err as ScreenshotValidationError).code).toBe("truncated");
+    }
+    // 有 SOS 但缺 EOI（采集截断）同样拒绝
+    const noEoi = goodJpeg.subarray(0, goodJpeg.length - 2);
+    try {
+      validateScreenshotJpeg(Buffer.from(noEoi));
+      expect.unreachable();
+    } catch (err) {
+      expect((err as ScreenshotValidationError).code).toBe("truncated");
+    }
+  });
+
   it("过小图拒绝（bad_size）；非 JPEG 拒绝（not_jpeg）", () => {
     try {
       validateScreenshotJpeg(tinyJpeg);

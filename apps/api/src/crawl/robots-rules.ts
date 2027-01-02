@@ -135,7 +135,24 @@ type CacheEntry =
   | { outcome: "none"; expiresAt: number }
   | { outcome: "unavailable"; reason: string; expiresAt: number };
 
+/** 规则集缓存上限：长驻进程持续探活/采集不同 origin，过期条目不淘汰会
+ * 让内存随历史 origin 数单调增长（单条规则集可达数十 KB）。封顶 1000，
+ * 写入前先清过期、仍超限按插入序 FIFO 淘汰最旧。 */
+export const ROBOTS_CACHE_MAX_ENTRIES = 1000;
+
 const robotsCache = new Map<string, CacheEntry>();
+
+function pruneRobotsCache(now: number): void {
+  if (robotsCache.size < ROBOTS_CACHE_MAX_ENTRIES) return;
+  for (const [key, entry] of robotsCache) {
+    if (now >= entry.expiresAt) robotsCache.delete(key);
+  }
+  while (robotsCache.size >= ROBOTS_CACHE_MAX_ENTRIES) {
+    const oldest = robotsCache.keys().next().value;
+    if (oldest === undefined) break;
+    robotsCache.delete(oldest);
+  }
+}
 
 type RobotsFetchFn = (
   origin: string,
@@ -215,6 +232,9 @@ async function loadRobotsEntry(
       };
     }
   }
+  // 同 origin 刷新时先删旧键，让插入序反映最近写入（FIFO 淘汰口径）
+  robotsCache.delete(origin);
+  pruneRobotsCache(options.now);
   robotsCache.set(origin, entry);
   return entry;
 }

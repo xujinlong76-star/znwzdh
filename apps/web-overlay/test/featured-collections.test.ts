@@ -124,6 +124,12 @@ describe("精选专题（第 2 笔：AI 视频创作工具箱、打工人效率�
     expect(parseSlugList("[]")).toEqual([]);
     expect(parseSlugList("[\"ai-video-toolkit\", \"office-boost\"]")).toEqual(["ai-video-toolkit", "office-boost"]);
     expect(parseSlugList("[1, \"a\", null]")).toEqual(["a"]);
+    // 脏存档清洗：字符串存档不拆单字、重复/空串/超长逐条跳过、条数封顶
+    expect(parseSlugList("\"abc\"")).toEqual([]);
+    expect(parseSlugList("{\"a\":1}")).toEqual([]);
+    expect(parseSlugList("[\"a\", \"a\", \"\", \"  \", \"b\"]")).toEqual(["a", "b"]);
+    expect(parseSlugList(JSON.stringify(["x".repeat(513), "ok"]))).toEqual(["ok"]);
+    expect(parseSlugList(JSON.stringify(Array.from({ length: 10005 }, (_, i) => `s${i}`)))).toHaveLength(10000);
     expect(toggleSlug([], "ai-video-toolkit")).toEqual(["ai-video-toolkit"]);
     expect(toggleSlug(["ai-video-toolkit"], "ai-video-toolkit")).toEqual([]);
     expect(toggleSlug(["a"], "b")).toEqual(["a", "b"]);
@@ -161,6 +167,9 @@ describe("精选专题（第 2 笔：AI 视频创作工具箱、打工人效率�
     expect(detail).toContain("role=\"progressbar\"");
     expect(detail).toContain("visitProgressLabel");
     expect(detail).toContain("已逛");
+    // 路线图打卡与收藏/订阅/已逛同走 parseSlugList，不再裸 JSON.parse 进 Set
+    expect(detail).toContain("new Set(parseSlugList(readRaw(`navhub_roadmap_progress:${slug}`)))");
+    expect(detail).not.toContain("new Set(JSON.parse");
   });
 });
 

@@ -33,6 +33,31 @@ function overlayRoot(): string {
 
 const ROOT = overlayRoot();
 
+/** 只去注释、保留字符串与 JSX 文本，防止注释常量假绿 */
+function stripComments(source: string): string {
+  let out = "";
+  let i = 0;
+  let st = "code";
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (st === "code") {
+      if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
+      if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
+      if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      if (c === "\\") { out += c + (n ?? ""); i += 2; continue; }
+      out += c; i++; continue;
+    }
+    if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }
+    if (st === "block") { if (c === "*" && n === "/") { out += "  "; i += 2; st = "code"; continue; } out += c === "\n" ? "\n" : " "; i++; continue; }
+    out += c;
+    if (c === "\\") { out += n ?? ""; i += 2; continue; }
+    if (c === st) st = "code";
+    i++;
+  }
+  return out;
+}
+
 /** 最小 Storage 替身：setHighContrast 只用 getItem/setItem（其余补齐防意外调用） */
 function fakeStorage(entries: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(entries));
@@ -442,10 +467,33 @@ describe("工具栏挂载（源码守卫）：2026-11-24 外观与阅读聚合�
     expect(itemChunk).not.toContain("hidden");
   });
 
-  it("360/390 宽度账：融合后移动端固定 7 钮 320px ≤ 336px，不留过期文字", () => {
+  it("360/390 宽度账：移动端工具行独占一行且按钮总宽严格 ≤ 336px（44px 触控目标 + 2px 间距）", () => {
     expect(toolbar).not.toContain("需协调方裁决");
-    // M-02（2026-11-25）：顶栏加第 7 个 44px 热榜按钮，宽度账由
-    // 6×44 + 5×2 = 274px 更新为 7×44 + 6×2 = 320px，仍 ≤ 336px 预算，CDP 390 零溢出。
-    expect(toolbar).toContain("7×44 + 6×2 = 320px ≤ 336px");
+    const toolbarCode = stripComments(toolbar);
+    // 头部水平内边距 px-3（左右各 12px → 360px 视口内容预算 336px），移动端工具行独占一行不换行溢出
+    expect(toolbarCode).toContain("px-3");
+    expect(toolbarCode).toContain("max-sm:w-full");
+    expect(toolbarCode).toContain("max-sm:flex-nowrap");
+    const rowAnchor = 'data-testid="toolbar-button-row"';
+    const rowStart = toolbarCode.indexOf(rowAnchor);
+    expect(rowStart).toBeGreaterThan(-1);
+    const headerEnd = toolbarCode.indexOf("</header>", rowStart);
+    expect(headerEnd).toBeGreaterThan(rowStart);
+    const rowChunk = toolbarCode.slice(rowStart, headerEnd);
+    const rowTagEnd = rowChunk.indexOf(">");
+    expect(rowTagEnd).toBeGreaterThan(0);
+    // 严格锁定 toolbar-button-row 自身容器的移动端 2px 间距（避免被子按钮内部 gap-0.5 假绿掩盖）
+    expect(rowChunk.slice(0, rowTagEnd)).toContain("gap-0.5");
+    // 剥离下拉菜单门户内容，仅核验顶栏工具行内直接渲染的移动端按钮宽与 44px 触控高度
+    const menuStart = rowChunk.indexOf("<DropdownMenuContent");
+    const menuEnd = rowChunk.indexOf("</DropdownMenuContent>");
+    expect(menuStart).toBeGreaterThan(-1);
+    expect(menuEnd).toBeGreaterThan(menuStart);
+    const visibleRow = rowChunk.slice(0, menuStart) + rowChunk.slice(menuEnd + "</DropdownMenuContent>".length);
+    const mobileButtons = [...visibleRow.matchAll(/\bh-11\s+w-(11|12)\b/g)];
+    expect(mobileButtons.length).toBeGreaterThanOrEqual(4);
+    const totalButtonPx = mobileButtons.reduce((sum, m) => sum + (m[1] === "12" ? 48 : 44), 0);
+    const totalGapPx = (mobileButtons.length - 1) * 2; // gap-0.5 = 2px
+    expect(totalButtonPx + totalGapPx).toBeLessThanOrEqual(336);
   });
 });

@@ -28,6 +28,31 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 
+/** 只去注释、保留字符串与 JSX 文本，防止注释文本假绿 */
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
 /** role 被默认成 admin 的旧写法（`...role || 'admin'`） */
 const ROLE_DEFAULT_ADMIN = /token\.role\s*=\s*\(user as \{ role\?: string \}\)\.role\s*\|\|/
 
@@ -72,9 +97,11 @@ describe('P0-2：所有导航/视频动态写路由必须统一走 verifyAdminSe
   ]
 
   it.each(DYNAMIC_ADMIN_ROUTES)('%s 使用 verifyAdminSession 校验而非裸 getServerGithubToken', (rel) => {
-    const src = read(rel)
-    expect(src).toContain('verifyAdminSession')
-    expect(src).not.toContain('getServerGithubToken(session.user.id)')
+    const code = stripComments(read(rel))
+    expect(code).toContain("import { verifyAdminSession } from '@/lib/auth'")
+    expect(code).toMatch(/await\s+verifyAdminSession\s*\(\s*\)/)
+    expect(code).toMatch(/if\s*\(\s*!authCheck\.ok\s*\)/)
+    expect(code).not.toContain('getServerGithubToken(session.user.id)')
   })
 })
 

@@ -30,6 +30,30 @@ function repoRoot(): string {
 const ROOT = repoRoot();
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
+function stripComments(source: string): string {
+  let out = "";
+  let i = 0;
+  let st = "code";
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (st === "code") {
+      if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
+      if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
+      if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      if (c === "\\") { out += c + (n ?? ""); i += 2; continue; }
+      out += c; i++; continue;
+    }
+    if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }
+    if (st === "block") { if (c === "*" && n === "/") { out += "  "; i += 2; st = "code"; continue; } out += c === "\n" ? "\n" : " "; i++; continue; }
+    out += c;
+    if (c === "\\") { out += n ?? ""; i += 2; continue; }
+    if (c === st) st = "code";
+    i++;
+  }
+  return out;
+}
+
 const WIKI = read("wiki.md");
 const OVERVIEW = read("docs/CODEBASE_OVERVIEW.md");
 const FILE_INDEX = read("docs/CODEBASE_FILE_INDEX.md");
@@ -146,11 +170,19 @@ describe("B13-3 REST 路由数 / 表数：文档与 metrics.json 事实源一致
 // 断言对象（两扩展 README）不复存在，保留断言只会读不存在的文件。
 
 describe("B13-5 网址包已卸载：种子只剩精选站", () => {
-  it("seed 注释称网址包已删除，不再称 34 个专业网址包", () => {
+  it("seed-data 目录与可执行聚合入口不再含 site-packs，只保留搜索包/主题/预设", () => {
+    expect(existsSync(join(ROOT, "apps/api/src/seed-data/site-packs"))).toBe(false);
+    expect(existsSync(join(ROOT, "apps/api/src/seed-data/site-packs.ts"))).toBe(false);
     const seedIndex = read("apps/api/src/seed-data/index.ts");
-    expect(seedIndex).toContain("site-packs/");
-    expect(seedIndex).toContain("已删除");
-    expect(seedIndex).toContain("卸载 34 个网址包");
+    const seedCode = stripComments(seedIndex);
+    // 可执行导入只允许 ./types.ts、./search-packs*、./themes*、./presets*，禁止任何 site-packs 导入
+    const importPaths = [...seedCode.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+    expect(importPaths.length).toBeGreaterThan(0);
+    expect(importPaths.some((p) => p.includes("site-packs"))).toBe(false);
+    for (const p of importPaths) {
+      expect(p).toMatch(/^\.\/(?:types\.ts|search-packs(?:\/|\.ts)|themes(?:\/|\.ts)|presets(?:\/|\.ts))/);
+    }
+    expect(seedCode).toContain("export const allSeedPluginDefs: SeedPluginDef[] = [");
     expect(seedIndex).not.toContain("34 个专业网址包");
     expect(seedIndex).not.toContain("×34");
   });

@@ -16,13 +16,40 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORE_SSRF_PORTS = resolve(ROOT, "../../packages/core/src/ssrf-ports.ts");
 const AI_SRC = readFileSync(resolve(ROOT, "../../packages/ai/src/ssrf.ts"), "utf8");
 const WEB_SRC = readFileSync(resolve(ROOT, "src/lib/ssrf-guard.ts"), "utf8");
 const CORE_SRC = readFileSync(CORE_SSRF_PORTS, "utf8");
+
+function stripComments(source: string): string {
+  let out = "";
+  let i = 0;
+  let st = "code";
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (st === "code") {
+      if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
+      if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
+      if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      if (c === "\\") { out += c + (n ?? ""); i += 2; continue; }
+      out += c; i++; continue;
+    }
+    if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }
+    if (st === "block") { if (c === "*" && n === "/") { out += "  "; i += 2; st = "code"; continue; } out += c === "\n" ? "\n" : " "; i++; continue; }
+    out += c;
+    if (c === "\\") { out += n ?? ""; i += 2; continue; }
+    if (c === st) st = "code";
+    i++;
+  }
+  return out;
+}
+
+const AI_CODE = stripComments(AI_SRC);
+const CORE_CODE = stripComments(CORE_SRC);
 
 /** 从 core 源码里解析出 BLOCKED_PORTS_UNION 的数值数组（不 import，避免 tsc 解析问题） */
 function coreUnion(): number[] {
@@ -68,17 +95,45 @@ describe("SSRF 端口单一事实源", () => {
     }
   });
 
-  it("core 导出了工具函数与漂移基线", () => {
-    expect(CORE_SRC).toContain("normalizePort");
-    expect(CORE_SRC).toContain("isBlockedPortUnion");
-    expect(CORE_SRC).toContain("diffPortSets");
-    expect(CORE_SRC).toContain("KNOWN_PORT_DRIFT");
+  it("core 导出了工具函数与漂移基线，且运行时行为符合并集契约", async () => {
+    expect(CORE_CODE).toContain("export function normalizePort");
+    expect(CORE_CODE).toContain("export function isBlockedPortUnion");
+    expect(CORE_CODE).toContain("export function diffPortSets");
+    expect(CORE_CODE).toContain("export const KNOWN_PORT_DRIFT");
+    const coreMod = (await import(pathToFileURL(CORE_SSRF_PORTS).href)) as {
+      BLOCKED_PORTS_UNION: readonly number[];
+      KNOWN_PORT_DRIFT: { aiOnly: readonly number[]; webOnly: readonly number[] };
+      normalizePort: (port: number | string | null | undefined) => number | null;
+      isBlockedPortUnion: (port: number | string | null | undefined) => boolean;
+      diffPortSets: (
+        a: Iterable<number | string>,
+        b: Iterable<number | string>,
+      ) => { aiOnly: number[]; webOnly: number[]; union: number[] };
+    };
+    expect(coreMod.normalizePort(22)).toBe(22);
+    expect(coreMod.normalizePort("3306")).toBe(3306);
+    expect(coreMod.normalizePort("")).toBeNull();
+    expect(coreMod.normalizePort(0)).toBeNull();
+    expect(coreMod.normalizePort(70000)).toBeNull();
+    expect(coreMod.isBlockedPortUnion(22)).toBe(true);
+    expect(coreMod.isBlockedPortUnion("6379")).toBe(true);
+    expect(coreMod.isBlockedPortUnion(443)).toBe(false);
+    expect(coreMod.isBlockedPortUnion(8080)).toBe(false);
+    expect(coreMod.diffPortSets([22, 6379], [22, 3306])).toEqual({
+      aiOnly: [6379],
+      webOnly: [3306],
+      union: [22, 3306, 6379],
+    });
+    expect(coreMod.KNOWN_PORT_DRIFT.aiOnly).toEqual([]);
+    expect(coreMod.KNOWN_PORT_DRIFT.webOnly).toEqual([]);
   });
 });
 
 describe("端口表三方一致（round 14 已统一）", () => {
   it("ai 侧改为引用 core 并集，不再自维护字面量端口表", () => {
-    expect(AI_SRC).toContain("BLOCKED_PORTS_UNION");
+    expect(AI_CODE).toContain('import { BLOCKED_PORTS_UNION } from "@navhub/core"');
+    expect(AI_CODE).toContain("const BLOCKED_PORTS = new Set(BLOCKED_PORTS_UNION.map(String))");
+    expect(AI_CODE).toContain("BLOCKED_PORTS.has(url.port)");
   });
 
   it("web 侧数值副本与 core 并集逐项相等", () => {

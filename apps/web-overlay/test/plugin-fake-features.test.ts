@@ -33,6 +33,30 @@ function overlaySource(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
 function fakePlugin(overrides: Partial<HubPluginItem>): HubPluginItem {
   return {
     id: 'p1',
@@ -113,13 +137,23 @@ describe('F-2 星标筛选：市场有真实星标视图', () => {
     expect(view).toContain('/marketplace?starred=1')
   })
 
-  it('市场岛接线星标筛选：读 URL 参数、带 starred 取数、有切换入口', () => {
-    const board = overlaySource('src/components/plugin-market-board.tsx')
-    expect(board).toContain('starred')
-    expect(board).toContain('starred=1')
+  it('市场岛接线星标筛选：读 URL 参数、带 starred 取数、有切换入口与原生表单隐藏域', () => {
+    const boardCode = stripComments(overlaySource('src/components/plugin-market-board.tsx'))
+    // URL 双向同步（parseMarketplaceFilters ↔ buildMarketplaceQuery）
+    expect(boardCode).toContain('parseMarketplaceFilters(window.location.search)')
+    expect(boardCode).toContain('setStarredOnly(parsed.starred)')
+    expect(boardCode).toContain('buildMarketplaceQuery({ kind, invalidKind, q, sort, starred: starredOnly })')
+    // 请求层带 starred 参数
+    expect(boardCode).toContain('starred: starredOnly || undefined')
+    // 切换按钮与原生 GET 表单隐藏字段（name="starred" value="1"）
+    expect(boardCode).toContain('aria-pressed={starredOnly}')
+    expect(boardCode).toContain('onClick={() => setStarredOnly((v) => !v)}')
+    expect(boardCode).toContain('name="starred" value="1"')
     // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
-    const api = overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/plugins.ts')
-    expect(api).toContain('starred')
+    const apiCode = stripComments(
+      overlaySource('src/lib/navhub-api.ts') + overlaySource('src/lib/navhub-api/plugins.ts'),
+    )
+    expect(apiCode).toContain('starred')
   })
 })
 

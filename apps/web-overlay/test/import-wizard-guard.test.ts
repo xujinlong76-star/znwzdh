@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import {
+  buildDedupReport,
+  buildLocalFingerprintIndex,
+  collectSkippedItems,
+  freezeExecutionPlan,
+  isAllSkippedSummary,
+} from '../src/lib/import-dedup-report'
 
 /**
  * 第 2 批第 11 项「导入向导补完」守卫测试。
@@ -55,12 +62,33 @@ const LOCK = readFileSync(
   'utf8',
 )
 
-/** 只留代码，注释里的提及不算命中 */
+/** 只留代码，注释里的提及不算命中（字符串安全剥离行注释与块注释） */
 function codeOnly(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
 }
 
 const CODE = codeOnly(IMPORTER)
+const HOOK_CODE = codeOnly(HOOK)
 const ROLLBACK_CODE = codeOnly(ROLLBACK)
 
 describe('向导步骤机与无障碍', () => {
@@ -124,15 +152,31 @@ describe('数字同源：报告、确认文案、汇总页同一份来源', () =
   })
 
   it('不存在第二处独立计数逻辑：imported 不许再拿 valid.length 冒充新增', () => {
-    expect(HOOK).not.toContain('imported: valid.length')
-    expect(HOOK).toContain('return { ok: true, imported, updated, alreadyExisted, addedSiteIds, skippedInvalid: skippedInvalid + extraSkippedInvalid }')
+    expect(HOOK_CODE).not.toContain('imported: valid.length')
+    expect(HOOK_CODE).toContain('return { ok: true, imported, updated, alreadyExisted, addedSiteIds, skippedInvalid: skippedInvalid + extraSkippedInvalid }')
   })
 
-  it('importJson 合并键是指纹，不是 siteId', () => {
-    expect(HOOK).toContain('fingerprintUrl(ex.href)')
-    expect(HOOK).toContain('byFingerprint')
-    expect(HOOK).toContain('alreadyExisted')
-    expect(HOOK).toContain('addedSiteIds')
+  it('importJson 合并键是指纹，不是 siteId；去重报告按指纹判 exists-local 并计入跳过', () => {
+    expect(HOOK_CODE).toContain('fingerprintUrl(ex.href)')
+    expect(HOOK_CODE).toContain('const byFingerprint = new Map<string, number>()')
+    expect(HOOK_CODE).toContain('const fingerprintAt = byFingerprint.get(fp)')
+    expect(HOOK_CODE).toContain('alreadyExisted++')
+    expect(HOOK_CODE).toContain('addedSiteIds')
+    // 运行时行为断言：同指纹不同追踪参数在去重报告中判为 exists-local、默认不重复导入
+    const localIndex = buildLocalFingerprintIndex([
+      { siteId: 'local-1', title: 'Example', href: 'https://example.com/docs' },
+    ])
+    const report = buildDedupReport(
+      [{ siteId: 'imp-1', title: 'Example', href: 'https://example.com/docs/?utm_source=test' }],
+      localIndex,
+      { mode: 'private', publicIndex: [] },
+    )
+    expect(report.counts['exists-local']).toBe(1)
+    expect(report.counts.new).toBe(0)
+    expect(collectSkippedItems(report)).toHaveLength(1)
+    const plan = freezeExecutionPlan(report)
+    expect(plan.privateCount).toBe(0)
+    expect(isAllSkippedSummary(plan, 0)).toBe(true)
   })
 
   it('三处只 import fingerprintUrl，不各写一份归一化', () => {

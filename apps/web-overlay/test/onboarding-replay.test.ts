@@ -20,6 +20,30 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
 function memoryStorage(initial: Record<string, string> = {}): Storage {
   const store = new Map(Object.entries(initial))
   return {
@@ -110,10 +134,25 @@ describe('B11 设置页重看入口（源码守卫）', () => {
     expect(card).not.toContain("setItem(STORAGE_KEY, 'done')")
   })
 
-  it('引导卡注释指向真实入口与打开路径，不再是空头承诺', () => {
-    const card = read('src/components/onboarding-card.tsx')
-    expect(card).toContain('/me/settings')
-    expect(card).toContain('新手引导')
-    expect(card).toContain('DIY 排版 → 外观与向导')
+  it('真实入口与打开路径全链路可执行接线：/me/settings → 重置 → 外观与向导挂载 OnboardingCard', () => {
+    // 1. /me/settings 路由真实存在并挂载设置视图
+    const settingsPageCode = stripComments(read('src/app/me/settings/page.tsx'))
+    expect(settingsPageCode).toContain("url: '/me/settings'")
+    expect(settingsPageCode).toContain('export default function MeSettingsPage')
+    // 2. 设置面板真实展示「DIY 排版 → 外观与向导」文案并执行 resetOnboarding
+    const panelCode = stripComments(read('src/components/user-center/settings-panel.tsx'))
+    expect(panelCode).toContain('DIY 排版 → 外观与向导')
+    expect(panelCode).toContain('resetOnboarding(getBrowserStorage())')
+    // 3. 外观与向导弹窗真实导入并渲染 OnboardingCard
+    const guideCode = stripComments(read('src/components/home-windows/appearance-guide-dialog.tsx'))
+    expect(guideCode).toContain("import { OnboardingCard } from '@/components/onboarding-card'")
+    expect(guideCode).toContain('<OnboardingCard')
+    // 4. 引导卡本体可读/写关闭键并响应关闭事件
+    const cardCode = stripComments(read('src/components/onboarding-card.tsx'))
+    expect(cardCode).toContain('aria-label="新手引导"')
+    expect(cardCode).toContain('readRaw(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE')
+    expect(cardCode).toContain('writeRaw(ONBOARDING_STORAGE_KEY, ONBOARDING_DISMISSED_VALUE)')
+    expect(cardCode).toContain("window.dispatchEvent(new Event('navhub:onboarding-dismissed'))")
+    expect(cardCode).toContain('if (dismissed) return null')
   })
 })

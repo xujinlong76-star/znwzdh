@@ -25,7 +25,10 @@ export async function GET() {
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
     })
   }
-  const settings = await readSiteSettings().catch(() => null)
+  const settings = await readSiteSettings().catch(() => {
+    /* 站点设置读取失败时保留已确定的 origin，用空品牌继续生成可用的搜索描述 */
+    return null
+  })
   const brand = normalizeBrandName(settings?.basic.title ?? '')
   return new Response(buildOpenSearchXml(origin, brand), {
     headers: {

@@ -17,8 +17,8 @@ export interface CopilotCitation {
 }
 
 /**
- * 把站点行转成 Copilot 引用：只取 id / 标题 / 链接 / 描述四字段。
- * @param site 站点行（只取 id / title / url / description）
+ * 把站点行转成 Copilot 引用：slug 缺失时返回 null，详情链接可回退到 siteId。
+ * @param site 站点行（只取 id / slug / title / url / description）
  * @returns 引用对象
  */
 export function citationOfSite(site: Pick<Site, "id" | "slug" | "title" | "url" | "description">): CopilotCitation {

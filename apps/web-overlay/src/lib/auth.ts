@@ -192,7 +192,12 @@ async function readRemoteSession(cookie: string): Promise<RemoteSession | null> 
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })
-    if (!res.ok) { void res.body?.cancel().catch(() => {}); return null }
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {
+        /* 非 2xx 已按 fail-closed 返回 null，响应体清理失败不改变拒绝结果 */
+      })
+      return null
+    }
     const data = (await res.json()) as RemoteSession
     if (typeof data.userId !== 'string' || !data.userId) return null
     return data

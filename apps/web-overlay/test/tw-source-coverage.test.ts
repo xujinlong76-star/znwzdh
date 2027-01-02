@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -25,22 +26,25 @@ function walkSources(dir: string, out: string[] = []): string[] {
 
 function repoRoot(): string | null {
   const r = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: WEB, encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : null;
+  if (r.status === 0) return r.stdout.trim();
+  if (r.error && "code" in r.error && r.error.code === "ENOENT") return null;
+  if (r.stderr?.includes("not a git repository")) return null;
+  throw r.error ?? new Error(r.stderr);
 }
 
 /** 一次性拿到被 .gitignore 忽略的文件（相对仓库根）。 */
-function ignoredFiles(root: string, files: string[]): Set<string> | null {
+function ignoredFiles(root: string, files: string[]): Set<string> {
   const rel = files.map((f) => relative(root, f).replaceAll("\\", "/"));
-  const out = spawnSync("git", ["check-ignore", "--stdin"], {
+  const out = spawnSync("git", ["check-ignore", "-z", "--stdin"], {
     cwd: root,
-    input: rel.join("\n"),
+    input: rel.join("\0") + "\0",
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
   });
-  if (out.status !== 0 && out.status !== 1) return null;
+  if (out.status !== 0 && out.status !== 1) throw out.error ?? new Error(out.stderr);
   return new Set(
     out.stdout
-      .split(/\r?\n/)
+      .split("\0")
       .filter(Boolean)
       .map((line) => line.replaceAll("\\", "/")),
   );
@@ -54,54 +58,80 @@ function ignoredFiles(root: string, files: string[]): Set<string> | null {
  * 但引擎遍历时会剪掉被 .gitignore 忽略的目录 —— 纯字符串匹配会把
  * 「一条都没扫到」误判为全覆盖（2026-10-20 实测，负向对照为 0 uncovered）。
  */
+type Source = { base: string; pattern: string; negated: boolean };
+type TailwindNode = {
+  compile(css: string, options: { base: string; onDependency: (path: string) => void }): Promise<{ sources: Source[] }>;
+  __unstable__loadDesignSystem(css: string, options: { base: string }): Promise<{
+    candidatesToCss(classes: string[]): (string | null)[];
+  }>;
+};
 type OxideScanner = {
   Scanner: new (o: {
-    sources: { base: string; pattern: string; negated: boolean }[];
-  }) => { files?: string[] };
+    sources: Source[];
+  }) => {
+    files: string[];
+    scanFiles(input: { content: string; extension: string }[]): string[];
+  };
 };
 
-function scannedByEngine(patterns: string[]): Set<string> | null {
-  let oxide: OxideScanner;
-  try {
-    const requireFromApp = createRequire(import.meta.url);
-    // 先解析插件入口，再从插件位置解析它自带的 @tailwindcss/oxide
-    const pluginEntry = requireFromApp.resolve("@tailwindcss/postcss");
-    oxide = createRequire(pluginEntry)("@tailwindcss/oxide") as OxideScanner;
-  } catch {
-    return null;
+/** 只检查引擎漏扫的特定 .ts；从语法树取字面量，避免把注释里的 grid 或数组的 filter 当样式。 */
+function nonUiSource(file: string) {
+  const tree = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  const literals: string[] = [];
+  let hasMarkup = false;
+  function visit(node: ts.Node) {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node) ||
+        (ts.isIdentifier(node) && node.text === "className")) hasMarkup = true;
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      if (/\bclassName\b|\bclass\s*=/.test(node.text)) hasMarkup = true;
+      literals.push(node.text);
+    }
+    ts.forEachChild(node, visit);
   }
-  const scanner = new oxide.Scanner({
-    sources: patterns.map((pattern) => ({ base: STYLES, pattern, negated: false })),
-  });
-  return new Set((scanner.files ?? []).map((f) => String(f).replaceAll("\\", "/")));
+  visit(tree);
+  return { hasMarkup, content: literals.join("\n") };
 }
 
 describe("Tailwind @source 覆盖守卫（引擎级）", () => {
-  it("所有被 gitignore 的源码文件都真的进入扫描集", () => {
-    if (!existsSync(SRC)) return; // 未 vendor 时跳过（CI 在 vitest 前已 vendor）
+  it("被 gitignore 的源码必须进入扫描集，漏扫的路由和任务数据须自证无 JSX 和工具类", async ({ skip }) => {
+    if (!existsSync(SRC)) return skip("未生成 Web 镜像");
     const root = repoRoot();
-    if (!root) return; // 无 git 环境时跳过
+    if (!root) return skip("无 Git 仓库，无法核实忽略清单");
 
     const css = readFileSync(GLOBALS, "utf8");
-    const patterns = [...css.matchAll(/@source\s+'([^']+)'/g)].map((m) => m[1]);
-    expect(patterns.length).toBeGreaterThan(0);
-
     const files = walkSources(SRC);
     const ignored = ignoredFiles(root, files);
-    if (!ignored) return;
-    const scanned = scannedByEngine(patterns);
-    expect(scanned, "无法加载 @tailwindcss/oxide（构建引擎）").not.toBeNull();
-    if (!scanned) return;
+    const fromPlugin = createRequire(createRequire(import.meta.url).resolve("@tailwindcss/postcss"));
+    const { Scanner } = fromPlugin("@tailwindcss/oxide") as OxideScanner;
+    const tailwind = fromPlugin("@tailwindcss/node") as TailwindNode;
+    const { sources } = await tailwind.compile(css, { base: STYLES, onDependency: () => {} });
+    expect(sources.length).toBeGreaterThan(0);
+    const scanner = new Scanner({ sources });
+    const scanned = new Set(scanner.files.map((f) => f.replaceAll("\\", "/")));
+    // 用本项目主题实际编译候选，覆盖 bg-primary、变体、任意值和插件类，不维护前缀猜测表。
+    const theme = await tailwind.__unstable__loadDesignSystem(css, { base: STYLES });
 
-    const missing = files.filter((file) => {
+    const missing: string[] = [];
+    for (const file of files) {
       const repoRel = relative(root, file).replaceAll("\\", "/");
-      if (!ignored.has(repoRel)) return false; // 未被忽略：自动检测会扫
-      const abs = file.replaceAll("\\", "/");
-      return ![...scanned].some((s) => s.endsWith(abs));
-    });
+      if (!ignored.has(repoRel)) continue; // 未被忽略：自动检测会扫
+      if (scanned.has(file.replaceAll("\\", "/"))) continue;
+      const rel = relative(WEB, file).replaceAll("\\", "/");
+      if (!/^src\/(?:app\/(?:[^/]+\/)*route|lib\/task-intel\/[^/]+)\.ts$/.test(rel)) {
+        missing.push(rel);
+        continue;
+      }
+
+      const { hasMarkup, content } = nonUiSource(file);
+      const candidates = new Scanner({ sources: [] }).scanFiles([{ content, extension: "ts" }]);
+      const compiled = theme.candidatesToCss(candidates);
+      const utilities = candidates.filter((_, i) => compiled[i] !== null);
+      expect.soft(hasMarkup, `${rel} 出现 JSX 或 className，请补 @source`).toBe(false);
+      expect.soft(utilities, `${rel} 出现 Tailwind 工具类，请补 @source`).toEqual([]);
+    }
 
     expect(
-      missing.map((f) => relative(WEB, f).replaceAll("\\", "/")),
+      missing,
       missing.length === 0
         ? ""
         : `以下被 .gitignore 忽略的文件没有被任何 @source 实际扫到，其独有工具类不会生成：\n` +

@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi, afterAll } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import robots from '../src/app/robots'
+import { STATIC_PATHS } from '../src/lib/seo/sitemap-entries'
+
+// 只隔离 Next 请求头；使用实际生成的全部规则组。
+vi.mock('@/lib/seo/origin', () => ({ siteOrigin: async () => 'https://58q8.com' }))
 
 /**
  * SEO 收录闭环守卫：sitemap 里的页必须可索引。
  *
  * 判定口径（写在这里，避免"锁字符串"式的假绿）：
- * 1. 路径清单一律从 sitemap-entries.ts 的 STATIC_PATHS **解析**出来，不在测试里
+ * 1. 路径清单直接使用 sitemap-entries.ts 导出的 STATIC_PATHS，不在测试里
  *    硬编码一份"应该有哪些路径"的副本——那样实现改了测试还绿。
  * 2. "顶层写死 noindex" 的判定：把注释与字符串遮罩成空格（保留长度与换行），
  *    对剩下的代码找出所有 `index: false`；若某处落在 `if (...) { ... }` 块或
@@ -24,25 +29,18 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..', '..')
 const OVERLAY = path.join(ROOT, 'apps', 'web-overlay')
 const APP_DIR = path.join(OVERLAY, 'src', 'app')
-const SITEMAP_SRC = path.join(OVERLAY, 'src', 'lib', 'seo', 'sitemap-entries.ts')
-const ROBOTS_SRC = path.join(APP_DIR, 'robots.ts')
 const SEO_AUDIT = path.join(ROOT, 'scripts', 'seo-audit.mjs')
 
 function read(file: string): string {
   return fs.readFileSync(file, 'utf8')
 }
 
-/** 从源码解析 STATIC_PATHS（不复制一份常量到测试里） */
-function parseStaticPaths(): string[] {
-  const src = read(SITEMAP_SRC)
-  const marker = src.indexOf('STATIC_PATHS')
-  if (marker < 0) throw new Error('STATIC_PATHS 未找到')
-  const open = src.indexOf('[', marker)
-  const close = src.indexOf(']', open)
-  if (open < 0 || close < 0) throw new Error('STATIC_PATHS 数组括号未找到')
-  const body = src.slice(open + 1, close)
-  const paths = [...body.matchAll(/'([^']+)'/g)].map((m) => m[1])
-  return paths
+/** robots 默认前缀匹配；仅 * 和末尾 $ 有特殊含义，查询串的 ? 是字面量。 */
+function disallowPattern(rule: string): RegExp {
+  const exact = rule.endsWith('$')
+  const prefix = exact ? rule.slice(0, -1) : rule
+  const pattern = prefix.split('*').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')
+  return new RegExp(`^${pattern}${exact ? '$' : ''}`)
 }
 
 /** '/' → app/page.tsx；'/a/b' → app/a/b/page.tsx */
@@ -156,9 +154,15 @@ function unconditionalNoindexLines(file: string): number[] {
   return bad
 }
 
+// mock 卫生兜底：isolate:false 下同 worker 的后续文件会看到本文件留下的
+// 跨模块 mock 与 process.env 改写，这里统一清掉。
+afterAll(() => {
+  vi.resetModules();
+});
+
 describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
   it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 19 条基线）', () => {
-    const paths = parseStaticPaths()
+    const paths = STATIC_PATHS
     // 2026-12-11 删除批：/algorithms、/exam、/exam/guokao-checklist 随功能删除；
     // 2026-12-12 新增 /about、/privacy、/terms。基线 18 − 3 = 15；
     // 2026-12-22 基线订正 15 → 16：STATIC_PATHS 已有意新增 /similar
@@ -174,7 +178,7 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
 
   it('19 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
     const violations: string[] = []
-    for (const p of parseStaticPaths()) {
+    for (const p of STATIC_PATHS) {
       const file = pageFileFor(p)
       if (!fs.existsSync(file)) continue // 由上一条负责报缺失
       const lines = unconditionalNoindexLines(file)
@@ -195,15 +199,28 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
     expect(items.some((i) => i.startsWith('sitemap 页面不得声明 noindex'))).toBe(true)
   })
 
-  it('robots.ts 的 Disallow 不命中任何 sitemap 收录路径', () => {
-    const src = read(ROBOTS_SRC)
-    const block = src.match(/disallow\s*:\s*\[([\s\S]*?)\]/)
-    expect(block).toBeTruthy()
-    const disallow = [...(block?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
-    expect(disallow).toEqual(expect.arrayContaining(['/admin', '/api/', '/s/']))
-    const conflicts = parseStaticPaths().filter((p) =>
-      disallow.some((d) => (d.endsWith('/') ? p.startsWith(d) : p === d || p.startsWith(`${d}/`))),
+  it('Disallow 区分前缀、通配符、终止符和查询串', () => {
+    expect('/marketplace').toMatch(disallowPattern('/market'))
+    expect('/marketplace/categories').toMatch(disallowPattern('/*/categories$'))
+    expect('/videos').not.toMatch(disallowPattern('/videos?*'))
+    expect('/videos?page=2').toMatch(disallowPattern('/videos?*'))
+    expect('/videos/1').not.toMatch(disallowPattern('/videos$'))
+  })
+
+  it('robots.ts 各组 Disallow 均保留关键禁爬前缀，且不命中任何 sitemap 静态路径', async () => {
+    const { rules } = await robots()
+    const groups = Array.isArray(rules) ? rules : [rules]
+    expect(groups.flatMap((group) => group.userAgent)).toEqual(
+      expect.arrayContaining(['*', 'Googlebot', 'GPTBot']),
     )
-    expect(conflicts).toEqual([])
+    for (const group of groups) {
+      const agents = String(group.userAgent)
+      const disallow = typeof group.disallow === 'string' ? [group.disallow] : group.disallow ?? []
+      expect(disallow, agents).toEqual(expect.arrayContaining(['/admin', '/api/', '/s/', '/search', '/videos?*']))
+      for (const rule of disallow) {
+        const pattern = disallowPattern(rule)
+        expect(STATIC_PATHS.filter((p) => pattern.test(p)), `${agents} Disallow: ${rule}`).toEqual([])
+      }
+    }
   })
 })

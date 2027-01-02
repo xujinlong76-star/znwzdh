@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 
 /**
  * /sites 首屏预算守卫：页内筛选的查询记录必须走轻量模块，不能再把
@@ -65,12 +66,40 @@ describe('/sites 包体积：搜索记录走轻量模块', () => {
     expect(s).toContain("export { recordLocalSearchHistory } from './search-history-record'")
   })
 
-  it('目录页筛选框仍在：筛选输入与记录接线都在', () => {
+  it('目录页筛选框接轻量记录器：索引就绪后才记查询与未截断的匹配数', () => {
     const s = overlayFile('src/components/sites-directory-filterable-grid.tsx')
-    expect(s).toContain('placeholder="在全部站点中筛选…"')
-    expect(s).toContain('aria-label="在全部站点中筛选"')
-    expect(s).toContain("import { useLocalSearchRecorder } from '@/lib/local-search-record'")
-    expect(s).toContain('useLocalSearchRecorder(filterQuery, (matches ?? []).length)')
+    const file = ts.createSourceFile('grid.tsx', s, ts.ScriptTarget.Latest, true)
+    const imports = file.statements.filter(ts.isImportDeclaration).map((i) => i.getText())
+    expect(imports).toContainEqual(expect.stringMatching(
+      /^import\s*\{\s*useLocalSearchRecorder\s*,?\s*\}\s*from\s*['"]@\/lib\/local-search-record['"]/,
+    ))
+    const grid = file.statements.filter(ts.isFunctionDeclaration)
+      .find((fn) => fn.name?.text === 'SitesDirectoryFilterableGrid')?.body
+    if (!grid) throw new Error('缺少 SitesDirectoryFilterableGrid 渲染体')
+
+    // 只认组件里的真实调用和同一个 FilterBar；注释、重置按钮或截断后的 visibleSites 都不能代打。
+    const calls: ts.CallExpression[] = []
+    const bars: ts.JsxAttributes[] = []
+    function visit(node: ts.Node) {
+      if (ts.isCallExpression(node) && node.expression.getText() === 'useLocalSearchRecorder') calls.push(node)
+      if (ts.isJsxSelfClosingElement(node) && node.tagName.getText() === 'FilterBar') bars.push(node.attributes)
+      node.forEachChild(visit)
+    }
+    visit(grid)
+    expect(bars).toHaveLength(1)
+    const props = bars[0].properties.filter(ts.isJsxAttribute).map((p) => p.getText())
+    expect(props).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^value\s*=\s*\{\s*filterQuery\s*\}$/),
+      expect.stringMatching(/^onChange\s*=\s*\{\s*handleFilterChange\s*\}$/),
+      expect.stringMatching(/^placeholder\s*=\s*['"]在全部站点中筛选…['"]$/),
+      expect.stringMatching(/^aria-label\s*=\s*['"]在全部站点中筛选['"]$/),
+    ]))
+    expect(grid.getText()).toMatch(/\bindexReady\s*=\s*indexState\.status\s*===\s*['"]ready['"]/)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].arguments.map((arg) => arg.getText())).toEqual([
+      expect.stringMatching(/^indexReady\s*\?\s*filterQuery\s*:\s*(?:''|"")$/),
+      expect.stringMatching(/^(?:\(\s*matches\s*\?\?\s*\[\s*\]\s*\)\.length|matches\?\.length\s*\?\?\s*0)$/),
+    ])
   })
 })
 

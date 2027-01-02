@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   submit:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -92,7 +92,7 @@ jobs:
           node scripts/indexnow-submit.mjs 2>&1 | tee indexnow-submit.log
           rc=${PIPESTATUS[0]}
           # 从脚本真实输出解析提交数：「sitemap 共 N 条 URL」是本次推送的 URL 数。
-          count=$(grep -oE 'sitemap 共 [0-9]+ 条 URL' indexnow-submit.log | grep -oE '[0-9]+' | head -1)
+          count=$(grep -oE 'sitemap 共 [0-9]+ 条 URL' indexnow-submit.log | grep -oE '[0-9]+' | head -n 1)
           echo "count=${count:-0}" >> "$GITHUB_OUTPUT"
           exit "$rc"
 

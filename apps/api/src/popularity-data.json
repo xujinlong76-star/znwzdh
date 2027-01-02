@@ -5,7 +5,7 @@
  "scoreScale": "0-100；score=0 且 source=no_public_rank_evidence@… = 已评估、无公开排名证据（叶内排尾）；source 为空仅表示数据文件未回填",
  "entryCounts": {
   "seed": 1173,
-  "liveOnly": 5528
+  "liveOnly": 5527
  },
  "pins": {
   "5265e9ca-861e-4a24-8682-f88e11f952a5": "学习强国",
@@ -10224,13 +10224,6 @@
    "url": "https://www.shopline.com/",
    "score": 28.64,
    "tier": "T4_top100k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
-  },
-  {
-   "id": "444c1e92-ed2d-4bfa-a00c-161d2d555f78",
-   "url": "https://www.shanyanghu.com/",
-   "score": 7.98,
-   "tier": "T6_beyond1m",
    "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
   },
   {

@@ -6,11 +6,8 @@
  * 本站收录的简介、巡检健康、平替再决定去不去，只能后退重进。同页上方的
  * 「同分类站点」区却是站内 Link + 独立外链图标，两处行为不一致。
  *
- * 修法：照抄同分类区模式——卡片主链改站内 `/site/{id}` Link，外链保留
- * 为独立小图标按钮（aria-label「访问 {title} 官网」）。不上报点击：
- * 本文件刻意无 reportClick（hot-report-click.test.ts:17 口径：详情页
- * 挂载时不另外上报，/hot → 详情是唯一一次上报），同分类区 Link 同样
- * 无 onClick，加上报会重复计数。
+ * 与同分类区一致：主链用 siteDetailPath（slug 优先、缺失回退 id），外链
+ * 保留独立图标与可访问名称。详情挂载不另报点击，只有出站时才上报。
  *
  * 路径用仓库根相对定位：本文件经 mirror:web 在 apps/web 与
  * apps/web-overlay 双份存放，两边跑同一份断言。
@@ -26,36 +23,41 @@ const WEB_ROOT = resolve(REPO_ROOT, 'apps', 'web')
 const OVERLAY_ROOT = resolve(REPO_ROOT, 'apps', 'web-overlay')
 const REL = 'src/components/site-detail-view.tsx'
 
-/** KNN 卡片主链：站内详情内链（与同分类区同款） */
-const KNN_DETAIL_LINK = 'href={`/site/${encodeURIComponent(s.id)}`}'
-/** KNN 卡片外链：独立小图标按钮 */
-const KNN_EXTERNAL_LINK = 'ariaLabel={`访问 ${s.title} 官网`}'
-/** 旧写法：整卡一个外站锚点 */
-const KNN_WHOLE_CARD_EXTERNAL =
-  '<a href={safeHref(s.url)} target="_blank" rel={externalRel} className="flex items-center gap-3">'
+// 同分类区也用 siteDetailPath(s)，整文件搜索会在 KNN 主链被删时假绿。
+function knnCard(src: string): string {
+  const card = src.match(/\bsimilar\.map\(\s*\(s\)\s*=>\s*\(([\s\S]*?)\)\s*\)\s*\}/)?.[1]
+  if (!card) throw new Error('未找到 similar.map 的 KNN 卡片')
+  return card
+}
 
 describe('详情页 KNN 推荐卡：主链进站内详情，外链保留为小图标', () => {
   for (const [name, root] of [
     ['apps/web', WEB_ROOT],
     ['apps/web-overlay', OVERLAY_ROOT],
   ] as const) {
+    const src = readFileSync(resolve(root, REL), 'utf8')
+
     it(`${name}：KNN 卡含站内详情内链`, () => {
-      const src = readFileSync(resolve(root, REL), 'utf8')
-      expect(src).toContain(KNN_DETAIL_LINK)
+      const link = knnCard(src).match(/<Link\b[^>]*>[\s\S]*?<\/Link>/)?.[0]
+      expect(link).toMatch(/<Link\b[^>]*\bhref\s*=\s*\{\s*siteDetailPath\(\s*s\s*\)\s*\}/)
+      expect(link).toMatch(/>\s*\{\s*s\.title\s*\}\s*</)
     })
 
     it(`${name}：KNN 卡保留独立外链图标按钮`, () => {
-      const src = readFileSync(resolve(root, REL), 'utf8')
-      expect(src).toContain(KNN_EXTERNAL_LINK)
+      const outbound = knnCard(src).match(/<SiteOutboundLink\b([^>]*)>([\s\S]*?)<\/SiteOutboundLink>/)
+      expect(outbound?.[1]).toMatch(/\bhref\s*=\s*\{\s*safeHref\(\s*s\.url\s*\)\s*\}/)
+      expect(outbound?.[1]).toContain('ariaLabel={`访问 ${s.title} 官网`}')
+      expect(outbound?.[2]).toMatch(/<ExternalLink\b/)
     })
 
     it(`${name}：KNN 卡不再是整卡外链`, () => {
-      const src = readFileSync(resolve(root, REL), 'utf8')
-      expect(src).not.toContain(KNN_WHOLE_CARD_EXTERNAL)
+      const card = knnCard(src)
+      expect(card).not.toMatch(/<a\b/)
+      expect(card).toMatch(/<\/Link>\s*<SiteOutboundLink\b/)
+      expect(card.match(/<SiteOutboundLink\b/g)).toHaveLength(1)
     })
 
     it(`${name}：详情页挂载不上报、出站点击才上报（不重复计数）`, () => {
-      const src = readFileSync(resolve(root, REL), 'utf8')
       // A8：reportClick 只在出站点击 handler reportVisit 内调用一次，
       // 挂载 effect 不上报，/hot → 详情仍是唯一一次挂载期上报。
       expect(src.match(/reportClick\(/g)).toHaveLength(1)

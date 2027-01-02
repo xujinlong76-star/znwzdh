@@ -115,7 +115,8 @@ function walk(dir: string, base: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name)
     if (statSync(full).isDirectory()) walk(full, base, out)
-    else if (/\.(ts|tsx)$/.test(name)) out.push(full.slice(base.length + 1))
+    // 白名单使用仓库相对路径，Windows 下也统一为正斜杠。
+    else if (/\.(ts|tsx)$/.test(name)) out.push(full.slice(base.length + 1).replaceAll('\\', '/'))
   }
   return out
 }

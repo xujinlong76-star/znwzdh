@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 /**
  * 站点详情页软 404 消灭战的源码守卫（2026-10-21）。
@@ -31,6 +32,23 @@ function overlayFile(rel: string): string {
   const hit = candidates.find((p) => p.replace(/\\/g, "/").includes("/web-overlay/") && existsSync(p));
   if (!hit) throw new Error("无法定位 overlay 文件 " + rel + "（候选：" + candidates.join(" | ") + "）");
   return readFileSync(hit, "utf8");
+}
+
+function functionBody(src: string, name: string) {
+  const file = ts.createSourceFile("detail.tsx", src, ts.ScriptTarget.Latest, true);
+  const body = file.statements.filter(ts.isFunctionDeclaration).find((fn) => fn.name?.text === name)?.body;
+  if (!body) throw new Error(`缺少 ${name} 函数体`);
+  return body;
+}
+
+function descendants<T extends ts.Node>(root: ts.Node, match: (node: ts.Node) => node is T): T[] {
+  const found: T[] = [];
+  function visit(node: ts.Node) {
+    if (match(node)) found.push(node);
+    node.forEachChild(visit);
+  }
+  visit(root);
+  return found;
 }
 
 describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", () => {
@@ -75,10 +93,11 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     // 在元数据层同形（都拿不到站点名），统一走 loadSiteMetadataData 后的
     // `if (!site)` 降级分支：只给通用标题「站点详情」+ noindex，绝不编造站点名。
     // 真 404 的状态码仍由页面体的探针判定 notFound() 承担（见上两条钉子）。
-    const meta = src.slice(src.indexOf("export async function generateMetadata"));
-    expect(meta).toContain("if (!site) {");
-    expect(meta).toContain("const title = '站点详情'");
-    expect(meta).toContain("robots: 'noindex, follow'");
+    const meta = functionBody(src, "generateMetadata");
+    const fallback = meta.statements.filter(ts.isIfStatement).find((stmt) => stmt.expression.getText() === "!site");
+    if (!fallback) throw new Error("缺少 generateMetadata 的 !site 降级分支");
+    expect(fallback.thenStatement.getText()).toContain("const title = '站点详情'");
+    expect(fallback.thenStatement.getText()).toContain("robots: 'noindex, follow'");
   });
 
   it("layout 不再保有静态 metadata（页面级元信息才是唯一来源）", () => {
@@ -102,7 +121,18 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
   it("客户端岛承接交互，并由壳下发 id + 首屏 initialSite（SSR 直出 h1 与正文）", () => {
     const pageSrc = overlayFile("src/app/site/[id]/page.tsx");
     expect(pageSrc).toContain("import { SiteDetailView } from '@/components/site-detail-view'");
-    expect(pageSrc).toMatch(/<SiteDetailView\s+key=\{safeId\}\s+id=\{safeId\}\s+initialSite=\{site\}/);
+    const page = functionBody(pageSrc, "SiteDetailPage");
+    const render = page.statements.find(ts.isReturnStatement)?.expression;
+    if (!render) throw new Error("SiteDetailPage 未返回页面");
+    const views = descendants(render, ts.isJsxSelfClosingElement).filter((tag) => tag.tagName.getText() === "SiteDetailView");
+    expect(views).toHaveLength(1);
+    // slug 不是交互用的站点 id；成功时用实体 id，探针失败时仍用安全路由参数重试。
+    // 按同一挂载点的属性名取值，不依赖顺序，也不会被内嵌的 <Breadcrumbs /> 截断。
+    const props = views[0].attributes.properties.filter(ts.isJsxAttribute);
+    const prop = (name: string) => props.find((p) => p.name.getText() === name)?.initializer?.getText();
+    expect(prop("id")).toMatch(/^\{\s*site\?\.id\s*\?\?\s*safeId\s*\}$/);
+    expect(prop("key")).toMatch(/^\{\s*site\?\.id\s*\?\?\s*safeId\s*\}$/);
+    expect(prop("initialSite")).toMatch(/^\{\s*site\s*\}$/);
 
     const islandSrc = overlayFile("src/components/site-detail-view.tsx");
     expect(islandSrc).toMatch(/^\s*['"]use client['"]/m);
@@ -162,8 +192,19 @@ describe("站点详情页内链闭环（F2）", () => {
     // initialRelated 非空时 relatedCandidates 必然非空，渲染条件等价，只是多了同标签候选。
     expect(src).toContain("relatedCandidates.length > 0");
     expect(src).toContain("mergeCompareCandidates(id, initialRelated, similarByTags)");
-    expect(src).toContain("href={`/site/${encodeURIComponent(s.id)}`}");
-    expect(src).toContain("category && canLinkCategory");
-    expect(src).toContain("href={`/category/${encodeURIComponent(category.slug)}`}");
+    expect(src).toMatch(/import\s*\{[^}]*\bsiteDetailPath\b[^}]*\}\s*from\s*['"]@\/lib\/seo\/site-url['"]/);
+    const view = functionBody(src, "SiteDetailView");
+    // KNN 区也有 siteDetailPath(s)，不能用它替同分类卡片过关。
+    const card = descendants(view, ts.isCallExpression)
+      .find((call) => call.expression.getText() === "relatedCandidates.map")?.arguments[0];
+    if (!card || !ts.isArrowFunction(card)) throw new Error("缺少 relatedCandidates.map 推荐卡");
+    const links = descendants(card.body, ts.isJsxOpeningElement).filter((tag) => tag.tagName.getText() === "Link");
+    expect(links).toHaveLength(1);
+    const href = links[0].attributes.properties.filter(ts.isJsxAttribute).find((attr) => attr.name.getText() === "href");
+    expect(href?.initializer?.getText().replace(/\s/g, "")).toBe(`{siteDetailPath(${card.parameters[0].name.getText()})}`);
+
+    const category = descendants(view, ts.isConditionalExpression)
+      .find((expr) => /^category\s*&&\s*canLinkCategory$/.test(expr.condition.getText()));
+    expect(category?.whenTrue.getText()).toContain("href={`/category/${encodeURIComponent(category.slug)}`}");
   });
 });

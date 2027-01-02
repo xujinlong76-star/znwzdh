@@ -312,32 +312,44 @@ describe('A5 活信息岛：无源不显示、零造假与真实时间戳', () =
 
   it('收藏站存活变化：少于 2 次或无状态跳变不造假变化；真实跳变带准确时间', () => {
     const fav = { siteId: 'nav-abc', title: '示例站', href: 'https://example.com', createdAt: 1 }
-    expect(detectHealthChange(fav, [])).toBeNull()
-    expect(detectHealthChange(fav, [{ ok: true, checkedAt: FIXED_NOW - 1000 }])).toBeNull()
+    expect(detectHealthChange(fav, [], FIXED_NOW)).toBeNull()
+    expect(detectHealthChange(fav, [{ ok: true, checkedAt: FIXED_NOW - 1000 }], FIXED_NOW)).toBeNull()
     expect(
       detectHealthChange(fav, [
         { ok: true, checkedAt: FIXED_NOW - 3600_000 },
         { ok: true, checkedAt: FIXED_NOW - 1000 },
-      ]),
+      ], FIXED_NOW),
     ).toBeNull()
 
-    const degraded = detectHealthChange(fav, [
-      { ok: true, checkedAt: FIXED_NOW - 3600_000 },
-      { ok: false, checkedAt: FIXED_NOW - 60_000 },
-    ])
+    const previousCheckedAt = FIXED_NOW - 3600_000
+    const checkedAt = FIXED_NOW - 60_000
+    const checks = [
+      { ok: true, checkedAt: previousCheckedAt },
+      { ok: false, checkedAt },
+    ]
+    const degraded = detectHealthChange(fav, checks, FIXED_NOW)
     expect(degraded).toEqual({
       siteId: 'nav-abc',
       title: '示例站',
       kind: 'degraded',
-      checkedAt: FIXED_NOW - 60_000,
-      previousCheckedAt: FIXED_NOW - 3600_000,
+      checkedAt,
+      previousCheckedAt,
     })
+    const expiresAt = checkedAt + 7 * 86_400_000
+    expect(detectHealthChange(fav, checks, expiresAt - 1)).toEqual(degraded)
+    expect(detectHealthChange(fav, checks, expiresAt)).toBeNull()
 
     const recovered = detectHealthChange(fav, [
-      { ok: false, checkedAt: FIXED_NOW - 3600_000 },
-      { ok: true, checkedAt: FIXED_NOW - 60_000 },
-    ])
-    expect(recovered?.kind).toBe('recovered')
+      { ok: false, checkedAt: previousCheckedAt },
+      { ok: true, checkedAt },
+    ], FIXED_NOW)
+    expect(recovered).toEqual({
+      siteId: 'nav-abc',
+      title: '示例站',
+      kind: 'recovered',
+      checkedAt,
+      previousCheckedAt,
+    })
   })
 
   it('场景包今日入口：空/0站过滤、按上海日期确定性轮换、updatedAt 为 null 不编时间', () => {

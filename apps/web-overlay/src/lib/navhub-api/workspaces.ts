@@ -5,6 +5,7 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
+import type { CRDTOperation, CRDTReducedState } from '../crdt-sync'
 import { getJson, sendJson } from './core'
 
 /* ------------------------------------------------------------------ *
@@ -150,18 +151,26 @@ export async function removeWorkspaceMember(
  * Phase 4: CRDT 多端协同漫游 (CRDT Sync)
  * ------------------------------------------------------------------ */
 
-const inflightCrdtSync = new Map<string, Promise<{ ok: boolean; operations: any[]; state: any }>>()
+interface CrdtSyncResponse {
+  ok: boolean
+  operations: CRDTOperation[]
+  state: CRDTReducedState
+}
+
+type CrdtPushResponse = CrdtSyncResponse & { mergedCount?: number }
+
+const inflightCrdtSync = new Map<string, Promise<CrdtSyncResponse>>()
 
 /**
  * 拉取 CRDT 同步状态：同一地址的并发请求复用同一在途请求。
  * @param identity 匿名身份
  * @returns 同步操作与合并后状态
  */
-export async function fetchCrdtSync(identity?: string): Promise<{ ok: boolean; operations: any[]; state: any }> {
+export async function fetchCrdtSync(identity?: string): Promise<CrdtSyncResponse> {
   const url = identity ? `/api/crdt/sync?userId=${encodeURIComponent(identity)}` : '/api/crdt/sync'
   const cached = inflightCrdtSync.get(url)
   if (cached) return cached
-  const promise = getJson<{ ok: boolean; operations: any[]; state: any }>(url).finally(() => {
+  const promise = getJson<CrdtSyncResponse>(url).finally(() => {
     inflightCrdtSync.delete(url)
   })
   inflightCrdtSync.set(url, promise)
@@ -175,9 +184,9 @@ export async function fetchCrdtSync(identity?: string): Promise<{ ok: boolean; o
  * @returns 合并结果与合并的操作数
  */
 export async function pushCrdtSync(
-  operations: any[],
+  operations: CRDTOperation[],
   identity?: string
-): Promise<{ ok: boolean; operations: any[]; state: any; mergedCount?: number }> {
+): Promise<CrdtPushResponse> {
   const url = identity ? `/api/crdt/sync?userId=${encodeURIComponent(identity)}` : '/api/crdt/sync'
-  return sendJson<{ ok: boolean; operations: any[]; state: any; mergedCount?: number }>(url, 'POST', { operations })
+  return sendJson<CrdtPushResponse>(url, 'POST', { operations })
 }

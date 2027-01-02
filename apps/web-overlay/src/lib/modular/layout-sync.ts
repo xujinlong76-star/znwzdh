@@ -65,16 +65,24 @@ function stableStringify(v: unknown): string {
   return JSON.stringify(v ?? null)
 }
 
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+}
+
+// 删除同名插槽时不能把原型上的 constructor 等当作另一端的值。
+function ownValue(record: Record<string, unknown>, key: string): unknown {
+  return Object.hasOwn(record, key) ? record[key] : undefined
+}
+
 // 未知值转键值对数组：非对象返回空数组
 function entriesOfRecord(v: unknown): Array<[string, unknown]> {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return []
-  return Object.entries(v as Record<string, unknown>)
+  return isRecord(v) ? Object.entries(v) : []
 }
 
 // 取元素的 id：带 id 字段时转字符串，否则返回空串
 function idOfElement(el: unknown): string {
-  if (el && typeof el === 'object' && 'id' in (el as Record<string, unknown>)) {
-    return String((el as Record<string, unknown>).id ?? '')
+  if (el && typeof el === 'object' && 'id' in el) {
+    return String(el.id ?? '')
   }
   return ''
 }
@@ -85,16 +93,16 @@ function idOfElement(el: unknown): string {
  * @param next 新布局
  * @returns 变化的槽位 key 列表
  */
-export function diffChangedSlots(prev: any, next: any): string[] {
+export function diffChangedSlots(prev: unknown, next: unknown): string[] {
   const slots: string[] = []
-  const a = (prev ?? {}) as Record<string, unknown>
-  const b = (next ?? {}) as Record<string, unknown>
+  const a = isRecord(prev) ? prev : {}
+  const b = isRecord(next) ? next : {}
   const keys = new Set([...Object.keys(a), ...Object.keys(b)])
 
   for (const k of keys) {
     if (NON_MERGEABLE_FIELDS.has(k)) continue
-    const av = a[k]
-    const bv = b[k]
+    const av = ownValue(a, k)
+    const bv = ownValue(b, k)
     if (stableStringify(av) === stableStringify(bv)) continue
 
     slots.push(slotKey(k))
@@ -148,13 +156,12 @@ export interface LayoutMergeResult<T> {
 
 /** 读一个插槽的值：字段级取 config[field]；元素级取容器里对应 id 的元素/条目 */
 export function slotValue(config: Record<string, unknown>, slot: string): unknown {
-  const [field, id] = slot.split(LAYOUT_SLOT_SEP)
-  const cfg = config ?? {}
-  const v = Object.hasOwn(cfg, field as string) ? cfg[field as string] : undefined
-  if (id === undefined) return v
+  const sep = slot.indexOf(LAYOUT_SLOT_SEP)
+  if (sep < 0) return ownValue(config ?? {}, slot)
+  const v = ownValue(config ?? {}, slot.slice(0, sep))
+  const id = slot.slice(sep + LAYOUT_SLOT_SEP.length)
   if (Array.isArray(v)) return v.find((e) => idOfElement(e) === id)
-  if (v && typeof v === 'object') return Object.hasOwn(v, id) ? (v as Record<string, unknown>)[id] : undefined
-  return undefined
+  return isRecord(v) ? ownValue(v, id) : undefined
 }
 
 const LAYOUT_SLOT_LABELS: Record<string, string> = {
@@ -190,13 +197,13 @@ export function describeLayoutSlot(slot: string): string {
   return (Object.hasOwn(LAYOUT_SLOT_LABELS, field) ? LAYOUT_SLOT_LABELS[field] : undefined) ?? field
 }
 
-export function mergeLayoutSlots<T extends Record<string, any>>(
+export function mergeLayoutSlots<T extends object>(
   local: LayoutMergeSide<T>,
   remote: LayoutMergeSide<T>
 ): LayoutMergeResult<T> {
-  const lc = (local.config ?? {}) as Record<string, any>
-  const rc = (remote.config ?? {}) as Record<string, any>
-  const out: Record<string, any> = { ...lc }
+  const lc: Record<string, unknown> = isRecord(local.config) ? local.config : {}
+  const rc: Record<string, unknown> = isRecord(remote.config) ? remote.config : {}
+  const out: Record<string, unknown> = { ...lc }
   const clocks: LayoutSlotClocks = { ...local.clocks }
   let changed = false
   const remoteWon: string[] = []
@@ -204,12 +211,14 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
 
   for (const k of new Set([...Object.keys(lc), ...Object.keys(rc)])) {
     if (NON_MERGEABLE_FIELDS.has(k)) continue
+    const localValue = ownValue(lc, k)
+    const remoteValue = ownValue(rc, k)
 
     if (ELEMENT_CONTAINER_FIELDS.has(k)) {
-      const merged = mergeElementContainer(k, lc[k], rc[k], local.clocks, remote.clocks)
+      const merged = mergeElementContainer(k, localValue, remoteValue, local.clocks, remote.clocks)
       setOwnRecordValue(out, k, merged.value)
       for (const [slot, v] of Object.entries(merged.clocks)) setOwnRecordValue(clocks, slot, v)
-      if (stableStringify(merged.value) !== stableStringify(lc[k])) changed = true
+      if (stableStringify(merged.value) !== stableStringify(localValue)) changed = true
       if (merged.remoteWon.length > 0) {
         // 字段级插槽与元素级插槽都记：diffChangedSlots 也是这个口径，
         // 调用方按 describeLayoutSlot() 的标签去重后再展示。
@@ -222,16 +231,16 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
     const lv = (Object.hasOwn(local.clocks, k) ? local.clocks[k] : undefined) ?? 0
     const rv = (Object.hasOwn(remote.clocks, k) ? remote.clocks[k] : undefined) ?? 0
     if (rv > lv) {
-      setOwnRecordValue(out, k, rc[k])
+      setOwnRecordValue(out, k, remoteValue)
       setOwnRecordValue(clocks, k, rv)
-      if (stableStringify(out[k]) !== stableStringify(lc[k])) {
+      if (stableStringify(remoteValue) !== stableStringify(localValue)) {
         changed = true
         remoteWon.push(k)
         // 本地改过这个插槽（时钟 > 0）却被远端覆盖 = 本地改动被丢弃
         if (lv > 0) discardedLocal.push(k)
       }
     } else {
-      setOwnRecordValue(out, k, lc[k])
+      setOwnRecordValue(out, k, localValue)
       setOwnRecordValue(clocks, k, lv)
     }
   }
@@ -258,24 +267,24 @@ function mergeElementContainer(
   remoteVal: unknown,
   localClocks: LayoutSlotClocks,
   remoteClocks: LayoutSlotClocks
-): { value: any; clocks: LayoutSlotClocks; remoteWon: string[]; discardedLocal: string[] } {
+): { value: unknown[] | Record<string, unknown>; clocks: LayoutSlotClocks; remoteWon: string[]; discardedLocal: string[] } {
   const clocks: LayoutSlotClocks = {}
   const remoteWon: string[] = []
   const discardedLocal: string[] = []
 
   if (Array.isArray(localVal) || Array.isArray(remoteVal)) {
-    const lArr = Array.isArray(localVal) ? localVal : []
-    const rArr = Array.isArray(remoteVal) ? remoteVal : []
-    const lMap = new Map<string, any>()
+    const lArr: unknown[] = Array.isArray(localVal) ? localVal : []
+    const rArr: unknown[] = Array.isArray(remoteVal) ? remoteVal : []
+    const lMap = new Map<string, unknown>()
     for (const e of lArr) if (idOfElement(e)) lMap.set(idOfElement(e), e)
-    const rMap = new Map<string, any>()
+    const rMap = new Map<string, unknown>()
     for (const e of rArr) if (idOfElement(e)) rMap.set(idOfElement(e), e)
 
     const orderedIds: string[] = []
     for (const id of lMap.keys()) if (!orderedIds.includes(id)) orderedIds.push(id)
     for (const id of rMap.keys()) if (!orderedIds.includes(id)) orderedIds.push(id)
 
-    const result: any[] = []
+    const result: unknown[] = []
     for (const id of orderedIds) {
       const slot = slotKey(field, id)
       const lv = (Object.hasOwn(localClocks, slot) ? localClocks[slot] : undefined) ?? 0
@@ -326,8 +335,8 @@ export function readSlotClocks(storageKey: string): LayoutSlotClocks {
   try {
     const raw = readRaw(storageKey)
     if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed)) return {}
     const out: LayoutSlotClocks = {}
     for (const [k, v] of Object.entries(parsed)) {
       if (typeof v === 'number' && Number.isFinite(v)) setOwnRecordValue(out, k, v)

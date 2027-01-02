@@ -12,12 +12,14 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 
 export type WidgetCategory = 'tools' | 'efficiency' | 'analytics' | 'content' | 'ai'
 
+type WidgetConfigValue = string | number | boolean
+
 export interface WidgetConfigSchemaItem {
   key: string
   label: string
   type: 'select' | 'boolean' | 'number' | 'text'
-  options?: Array<{ label: string; value: any }>
-  defaultValue: any
+  options?: Array<{ label: string; value: WidgetConfigValue }>
+  defaultValue: WidgetConfigValue
   description?: string
 }
 
@@ -959,4 +961,3 @@ export function validateCanvasWidgets(input: unknown, opts: { idPrefix: string }
   }
   return { widgets, droppedTypes, issues, usedFallback: false }
 }
-

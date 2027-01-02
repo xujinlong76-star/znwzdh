@@ -6,6 +6,7 @@
  */
 
 import { getJson, sendJson } from './core'
+import type { HubSite } from './types'
 
 /* ------------------------------------------------------------------ *
  * 站点自治巡检与无感自愈 (Autonomous Health Audit & Self-Healing)
@@ -90,7 +91,7 @@ export async function applySiteHealingAction(data: {
 }): Promise<{
   ok: boolean
   action: string
-  site?: any
+  site?: HubSite
   /** 目标 URL 已在站内收录时：中枢把原站点归档并返回既有条目，这里带上关联结果 */
   merged?: { siteId: string; title: string; url: string }
   archivedSiteId?: string
@@ -98,7 +99,7 @@ export async function applySiteHealingAction(data: {
   return sendJson<{
     ok: boolean
     action: string
-    site?: any
+    site?: HubSite
     merged?: { siteId: string; title: string; url: string }
     archivedSiteId?: string
   }>('/api/admin/audit/apply', 'POST', data)
@@ -257,28 +258,87 @@ export interface SiteOfflineArchive {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function records(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : []
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+// 旧版裸响应没有 ok；显式失败不能因同时返回了占位数据而被改写成成功。
+function isSuccess(value: unknown): value is Record<string, unknown> {
+  return isRecord(value) && (value.ok === undefined || value.ok === true)
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  const n = typeof value === 'string' && value.trim() ? Number(value) : value
+  return typeof n === 'number' && Number.isFinite(n) ? n : undefined
+}
+
+function siteIdOf(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim()) return value
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : undefined
+}
+
+// 旧版裸图使用 relation，新版 mesh 另带前端的 type。
+function meshEdgeType(value: unknown): SiteKnowledgeEdge['type'] | undefined {
+  switch (value) {
+    case 'belongs_to': case 'tagged_with': case 'alternative_to': case 'complements': case 'cross_link': return value
+    case 'has_tag': return 'tagged_with'
+    case 'similar_to': return 'alternative_to'
+    case 'integrates_with': return 'complements'
+    default: return undefined
+  }
+}
+
 /**
  * 拉取站点知识图谱：兼容 mesh 包裹与裸节点两种返回形；都不符合返回空图谱。
  * @returns 知识图谱
  */
 export async function fetchKnowledgeMesh(): Promise<{ ok: boolean; mesh: SiteKnowledgeMesh }> {
-  const raw = await getJson<any>('/api/graph/mesh')
-  if (raw && raw.mesh && Array.isArray(raw.mesh.nodes)) {
-    return { ok: true, mesh: raw.mesh }
-  }
-  if (raw && Array.isArray(raw.nodes)) {
-    return {
-      ok: true,
-      mesh: {
-        nodes: raw.nodes.map((n: any) => ({
-          ...n,
-          label: n.label || n.name || n.id,
-          category: n.category || (n.categoryId ? `cat_${n.categoryId}` : undefined),
-        })),
-        edges: raw.edges || [],
-        stats: raw.stats || { totalNodes: raw.nodes.length, totalEdges: (raw.edges || []).length, categoryCount: 0, siteCount: 0 },
+  const raw = await getJson<unknown>('/api/graph/mesh')
+  const base = isRecord(raw) && isRecord(raw.mesh) && Array.isArray(raw.mesh.nodes) ? raw.mesh : raw
+  if (isSuccess(raw) && isSuccess(base) && Array.isArray(base.nodes)) {
+    const nodes: SiteKnowledgeNode[] = []
+    for (const n of records(base.nodes)) {
+      if (typeof n.id !== 'string' || (n.type !== 'site' && n.type !== 'category' && n.type !== 'tag')) continue
+      const { id, type, url, size, importance, ...rest } = n
+      const categoryId = siteIdOf(n.categoryId)
+      const node: SiteKnowledgeNode = {
+        ...rest, id, type,
+        label: optionalString(n.label) || optionalString(n.name) || n.id,
+        category: optionalString(n.category) || (categoryId ? `cat_${categoryId}` : undefined),
+      }
+      if (typeof url === 'string') node.url = url
+      if (typeof size === 'number' && Number.isFinite(size)) node.size = size
+      if (typeof importance === 'number' && Number.isFinite(importance)) node.importance = importance
+      nodes.push(node)
+    }
+    const edges: SiteKnowledgeEdge[] = []
+    for (const { source, target, weight, ...rest } of records(base.edges)) {
+      const type = meshEdgeType(rest.type) ?? meshEdgeType(rest.relation)
+      if (typeof source !== 'string' || typeof target !== 'string' || !type) continue
+      const edge: SiteKnowledgeEdge = { ...rest, source, target, type }
+      if (typeof weight === 'number' && Number.isFinite(weight)) edge.weight = weight
+      edges.push(edge)
+    }
+    const stats = isRecord(base.stats) ? base.stats : {}
+    const mesh: SiteKnowledgeMesh = {
+      nodes, edges,
+      stats: {
+        ...stats,
+        totalNodes: finiteNumber(stats.totalNodes) ?? nodes.length,
+        totalEdges: finiteNumber(stats.totalEdges) ?? edges.length,
+        categoryCount: finiteNumber(stats.categoryCount) ?? 0,
+        siteCount: finiteNumber(stats.siteCount) ?? 0,
       },
     }
+    return { ok: true, mesh }
   }
   return { ok: false, mesh: { nodes: [], edges: [], stats: { totalNodes: 0, totalEdges: 0, categoryCount: 0, siteCount: 0 } } }
 }
@@ -290,26 +350,40 @@ export async function fetchKnowledgeMesh(): Promise<{ ok: boolean; mesh: SiteKno
  * @returns 路径查询结果
  */
 export async function findTechGraphPath(start: string, target: string): Promise<{ ok: boolean; path: TechGraphPath; result: TechGraphPath }> {
-  const raw = await getJson<any>(
+  const response = await getJson<unknown>(
     `/api/graph/path?start=${encodeURIComponent(start)}&target=${encodeURIComponent(target)}`
   )
-  const payload = raw?.path || raw?.result || raw
+  const raw = isRecord(response) ? response : {}
+  const payload = isRecord(raw.path) ? raw.path : isRecord(raw.result) ? raw.result : raw
+  const endpoint = (id: unknown, node: unknown) =>
+    optionalString(id) || (isRecord(node) && (optionalString(node.name) || optionalString(node.id))) || ''
   const normalized: TechGraphPath = {
-    found: Boolean(payload?.found),
-    from: String(payload?.from || payload?.startId || start),
-    to: String(payload?.to || payload?.targetId || target),
-    distance: typeof payload?.distance === 'number' ? payload.distance : 0,
-    steps: Array.isArray(payload?.steps)
-      ? payload.steps.map((s: any) => ({
-          from: String(s.from || s.fromNode?.name || s.fromNode?.id || ''),
-          to: String(s.to || s.toNode?.name || s.toNode?.id || ''),
-          relation: String(s.relation || ''),
-          direction: s.direction === 'incoming' ? 'incoming' : 'outgoing',
-          description: s.description,
-        }))
-      : [],
+    found: payload.found === true,
+    from: optionalString(payload.from) || optionalString(payload.startId) || start,
+    to: optionalString(payload.to) || optionalString(payload.targetId) || target,
+    distance: finiteNumber(payload.distance) ?? 0,
+    steps: records(payload.steps).map((s) => ({
+      from: endpoint(s.from, s.fromNode),
+      to: endpoint(s.to, s.toNode),
+      relation: optionalString(s.relation) ?? '',
+      direction: s.direction === 'incoming' ? 'incoming' : 'outgoing',
+      description: optionalString(s.description),
+    })),
   }
-  return { ok: Boolean(raw?.ok ?? true), path: normalized, result: normalized }
+  return { ok: isSuccess(response) && isSuccess(payload), path: normalized, result: normalized }
+}
+
+function duplicateSite(pair: Record<string, unknown>, side: 'A' | 'B'): SiteDuplicatePair['siteA'] | undefined {
+  const nested = pair[`site${side}`]
+  const site = isRecord(nested) ? nested : {}
+  const id = siteIdOf(site.id) ?? siteIdOf(pair[`id${side}`])
+  if (!id) return undefined
+  return {
+    ...site, id,
+    title: optionalString(site.title) ?? optionalString(pair[`title${side}`]) ?? '',
+    url: optionalString(site.url) ?? optionalString(pair[`url${side}`]) ?? '',
+    categoryId: optionalString(site.categoryId ?? pair[`category${side}`]),
+  }
 }
 
 /**
@@ -317,27 +391,30 @@ export async function findTechGraphPath(start: string, target: string): Promise<
  * @returns 重复报告
  */
 export async function fetchSiteDuplicates(): Promise<{ ok: boolean; report: SiteDuplicateReport }> {
-  const raw = await getJson<any>('/api/sites/duplicates')
-  const base = raw?.report || raw
-  if (base && Array.isArray(base.duplicatePairs)) {
-    const pairs: SiteDuplicatePair[] = base.duplicatePairs.map((p: any) => ({
-      siteA: p.siteA || { id: p.idA, title: p.titleA, url: p.urlA, categoryId: p.categoryA },
-      siteB: p.siteB || { id: p.idB, title: p.titleB, url: p.urlB, categoryId: p.categoryB },
-      similarity: Number(p.similarity) || 0,
-      reason: String(p.reason || ''),
-      suggestedAction:
-        p.suggestedAction ||
-        (p.recommendation === 'merge' ? 'merge_tags' : p.recommendation === 'archive_b' ? 'remove_redundant' : 'keep_both'),
-    }))
+  const raw = await getJson<unknown>('/api/sites/duplicates')
+  const base = isRecord(raw) && isRecord(raw.report) ? raw.report : raw
+  if (isSuccess(raw) && isSuccess(base) && Array.isArray(base.duplicatePairs)) {
+    const pairs: SiteDuplicatePair[] = []
+    for (const p of records(base.duplicatePairs)) {
+      const siteA = duplicateSite(p, 'A')
+      const siteB = duplicateSite(p, 'B')
+      if (!siteA || !siteB) continue
+      pairs.push({
+        siteA, siteB,
+        similarity: finiteNumber(p.similarity) ?? 0,
+        reason: optionalString(p.reason) ?? '',
+        suggestedAction:
+          p.suggestedAction === 'merge_tags' || p.suggestedAction === 'remove_redundant' || p.suggestedAction === 'keep_both'
+            ? p.suggestedAction
+            : p.recommendation === 'merge' ? 'merge_tags' : p.recommendation === 'archive_b' ? 'remove_redundant' : 'keep_both',
+      })
+    }
     return {
       ok: true,
       report: {
-        scannedCount: Number(base.scannedCount) || 0,
+        scannedCount: finiteNumber(base.scannedCount) ?? 0,
         duplicatePairs: pairs,
-        highConfidenceCount:
-          typeof base.highConfidenceCount === 'number'
-            ? base.highConfidenceCount
-            : pairs.filter((x) => x.similarity >= 0.85).length,
+        highConfidenceCount: finiteNumber(base.highConfidenceCount) ?? pairs.filter((x) => x.similarity >= 0.85).length,
       },
     }
   }
@@ -345,30 +422,38 @@ export async function fetchSiteDuplicates(): Promise<{ ok: boolean; report: Site
 }
 
 // 归一化站点离线存档返回体：缺 siteId 视为失败，正文缺失时用摘要或去标签后的 HTML 补齐
-function normalizeArchivePayload(raw: any): { ok: boolean; archive: SiteOfflineArchive } {
-  const base = raw?.archive || raw
-  if (!base || typeof base !== 'object' || !base.siteId) {
+function normalizeArchivePayload(raw: unknown): { ok: boolean; archive: SiteOfflineArchive } {
+  const base = isSuccess(raw) ? raw.archive ?? raw : undefined
+  const siteId = isRecord(base) ? siteIdOf(base.siteId) : undefined
+  if (!isSuccess(base) || !siteId) {
+    // 旧调用方以 !ok || !archive 触发首次抓取，失败时保留原有的 null 哨兵。
     return { ok: false, archive: null as unknown as SiteOfflineArchive }
   }
-  const htmlContent = String(base.htmlContent || '')
+  const meta: Record<string, unknown> = isRecord(base.meta)
+    ? base.meta
+    : { description: base.excerpt || undefined, keywords: Array.isArray(base.tags) ? base.tags : [] }
+  const htmlContent = optionalString(base.htmlContent) ?? ''
   const plainText =
     typeof base.plainText === 'string' && base.plainText.trim()
       ? base.plainText
-      : String(base.excerpt || htmlContent.replace(/<[^>]+>/g, ' ').trim())
+      : optionalString(base.excerpt) || htmlContent.replace(/<[^>]+>/g, ' ').trim()
   return {
     ok: true,
     archive: {
-      siteId: String(base.siteId),
-      url: String(base.url || ''),
-      title: String(base.title || ''),
-      capturedAt: Number(base.capturedAt) || Date.now(),
-      contentLength: Number(base.contentLength) || Number(base.byteSize) || plainText.length || htmlContent.length,
-      readTimeMinutes: Number(base.readTimeMinutes) || 1,
+      siteId,
+      url: optionalString(base.url) ?? '',
+      title: optionalString(base.title) ?? '',
+      capturedAt: finiteNumber(base.capturedAt) || Date.now(),
+      contentLength: finiteNumber(base.contentLength) || finiteNumber(base.byteSize) || plainText.length || htmlContent.length,
+      readTimeMinutes: finiteNumber(base.readTimeMinutes) || 1,
       htmlContent,
       plainText,
-      meta: base.meta || {
-        description: base.excerpt || undefined,
-        keywords: Array.isArray(base.tags) ? base.tags : [],
+      meta: {
+        ...meta,
+        author: optionalString(meta.author),
+        description: optionalString(meta.description),
+        favicon: optionalString(meta.favicon),
+        keywords: Array.isArray(meta.keywords) ? meta.keywords.filter((k): k is string => typeof k === 'string') : undefined,
       },
     },
   }
@@ -380,7 +465,7 @@ function normalizeArchivePayload(raw: any): { ok: boolean; archive: SiteOfflineA
  * @returns 存档结果
  */
 export async function fetchSiteArchive(siteId: string): Promise<{ ok: boolean; archive: SiteOfflineArchive }> {
-  const raw = await getJson<any>(`/api/sites/${encodeURIComponent(siteId)}/archive`)
+  const raw = await getJson<unknown>(`/api/sites/${encodeURIComponent(siteId)}/archive`)
   return normalizeArchivePayload(raw)
 }
 
@@ -390,6 +475,6 @@ export async function fetchSiteArchive(siteId: string): Promise<{ ok: boolean; a
  * @returns 存档结果
  */
 export async function createSiteArchive(siteId: string): Promise<{ ok: boolean; archive: SiteOfflineArchive }> {
-  const raw = await sendJson<any>(`/api/sites/${encodeURIComponent(siteId)}/archive`, 'POST', {})
+  const raw = await sendJson<unknown>(`/api/sites/${encodeURIComponent(siteId)}/archive`, 'POST', {})
   return normalizeArchivePayload(raw)
 }

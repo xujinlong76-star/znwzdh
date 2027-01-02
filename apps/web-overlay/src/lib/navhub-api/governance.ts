@@ -7,6 +7,7 @@
 
 import type { DegradedHandler } from '../degrade'
 import { getIdentity } from '../identity'
+import type { PluginDiffResult } from '../plugins/plugin-manifest'
 import { anonHeaders, degrade, getJson, hubUrl, sendJson } from './core'
 import type { HubPluginItem, HubPluginReviewItem } from './types'
 
@@ -299,7 +300,7 @@ export function trackSettingsHandoffEvent(
 export async function diffPluginManifestsApi(
   baseManifest: unknown,
   targetManifest: unknown,
-): Promise<{ ok: boolean; diff: any }> {
+): Promise<{ ok: boolean; diff: PluginDiffResult }> {
   return sendJson('/api/plugins/diff', 'POST', { baseManifest, targetManifest })
 }
 

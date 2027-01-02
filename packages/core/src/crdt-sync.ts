@@ -83,12 +83,13 @@ export function clampCrdtOperation(
   const ts = clampCrdtTimestamp(op.timestamp, now)
   let clamped = ts !== op.timestamp
   let payload = op.payload
-  const rawUpdatedAt = (payload as { updatedAt?: unknown } | null | undefined)?.updatedAt
+  const fields = payloadFields(payload)
+  const rawUpdatedAt = fields.updatedAt
   if (typeof rawUpdatedAt === 'number' && Number.isFinite(rawUpdatedAt)) {
     const clampedUpdatedAt = clampCrdtTimestamp(rawUpdatedAt, now)
     if (clampedUpdatedAt !== rawUpdatedAt) {
       clamped = true
-      payload = { ...(payload as Record<string, unknown>), updatedAt: clampedUpdatedAt }
+      payload = { ...fields, updatedAt: clampedUpdatedAt }
     }
   }
   return clamped ? { op: { ...op, timestamp: ts, payload }, clamped } : { op, clamped }
@@ -126,9 +127,40 @@ export function planCrdtReplay(
   return pending.filter((o) => !serverIds.has(o.id))
 }
 
-const VIDEO_PLATFORMS: ReadonlySet<string> = new Set(['bilibili', 'youtube', 'other'])
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
 
-export interface CRDTOperation<T = any> {
+function payloadFields(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {}
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+function isCategoryOrder(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((id) => typeof id === 'string')
+}
+
+// 老日志允许仅含 id/title 的站点。保留它的 LWW 写入，缺地址时不建立 URL 索引。
+function readSite(value: unknown): CRDTCustomSite | undefined {
+  if (!isRecord(value) || !isId(value.id) || typeof value.title !== 'string') return undefined
+  if (value.href != null && typeof value.href !== 'string') return undefined
+  const { id, title, href, icon, description, ...rest } = value
+  const site: CRDTCustomSite = { ...rest, id, title, href: href ?? '' }
+  if (typeof icon === 'string') site.icon = icon
+  if (typeof description === 'string') site.description = description
+  return site
+}
+
+// 缺失或非法的 updatedAt 退回 op.timestamp；规约和压缩必须使用同一 LWW 水位。
+function videoUpdatedAtOf(op: CRDTOperation): number {
+  const raw = payloadFields(op.payload).updatedAt
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : op.timestamp
+}
+
+export interface CRDTOperation<T = unknown> {
   id: string
   type: CRDTOpType
   entityId: string // 操作针对的实体主键 (如 categoryId, siteId, 或 'global')
@@ -163,7 +195,7 @@ export interface CRDTReducedState {
 /**
  * 1. 创建规范的 CRDT 原子操作
  */
-export function createCRDTOperation<T = any>(
+export function createCRDTOperation<T = unknown>(
   type: CRDTOpType,
   entityId: string,
   payload: T,
@@ -273,18 +305,12 @@ export function reduceOperationsToState(
     videoLww.set(videoId, updatedAt)
     return true
   }
-  // payload.updatedAt 缺失/非法时退回 op.timestamp（压缩前的老 op 与手写 op 仍能参与 LWW）。
-  const videoUpdatedAtOf = (op: CRDTOperation): number => {
-    const raw = (op.payload as { updatedAt?: unknown } | null | undefined)?.updatedAt
-    return typeof raw === 'number' && Number.isFinite(raw) ? raw : op.timestamp
-  }
-
   for (const op of operations) {
+    const p = payloadFields(op.payload)
     switch (op.type) {
       case 'UPSERT_VIDEO_PROGRESS': {
         const videoId = op.entityId
         if (!videoId) break
-        const p = (op.payload || {}) as Partial<VideoProgress>
         // 先校验 payload 再占 LWW 水位：无效 op 不得挡住随后有效的 op。
         if (
           typeof p.title !== 'string' ||
@@ -307,9 +333,7 @@ export function reduceOperationsToState(
         const progress: VideoProgress = {
           videoId,
           title: p.title,
-          platform: VIDEO_PLATFORMS.has(p.platform as string)
-            ? (p.platform as VideoPlatform)
-            : 'other',
+          platform: p.platform === 'bilibili' || p.platform === 'youtube' ? p.platform : 'other',
           timestampSec: p.timestampSec,
           durationSec: p.durationSec,
           progressPercent: Math.min(100, Math.max(0, p.progressPercent)),
@@ -338,9 +362,9 @@ export function reduceOperationsToState(
 
       case 'SET_CATEGORY_PIN': {
         const key = `cat_pin_${op.entityId}`
-        if (isMoreRecent(key, op)) {
-          const isPinned = Boolean(op.payload?.isPinned)
-          if (isPinned) {
+        // 缺失或非法的标志不能占用水位，更不能被压缩成取消置顶的 tombstone。
+        if (typeof p.isPinned === 'boolean' && isMoreRecent(key, op)) {
+          if (p.isPinned) {
             if (!state.pinnedCategoryIds.includes(op.entityId)) {
               state.pinnedCategoryIds.push(op.entityId)
             }
@@ -353,17 +377,15 @@ export function reduceOperationsToState(
 
       case 'REORDER_CATEGORIES': {
         const key = 'global_category_order'
-        if (isMoreRecent(key, op)) {
-          if (Array.isArray(op.payload?.categoryOrder)) {
-            state.categoryOrder = [...op.payload.categoryOrder]
-          }
+        if (isCategoryOrder(p.categoryOrder) && isMoreRecent(key, op)) {
+          state.categoryOrder = [...p.categoryOrder]
         }
         break
       }
 
       case 'PIN_SITE_IN_CATEGORY': {
-        const { siteId } = op.payload || {}
-        if (!siteId) break
+        const { siteId } = p
+        if (!isId(siteId)) break
         const key = `site_pin_${op.entityId}_${siteId}`
         if (isMoreRecent(key, op)) {
           const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
@@ -376,8 +398,8 @@ export function reduceOperationsToState(
       }
 
       case 'UNPIN_SITE_IN_CATEGORY': {
-        const { siteId } = op.payload || {}
-        if (!siteId) break
+        const { siteId } = p
+        if (!isId(siteId)) break
         const key = `site_pin_${op.entityId}_${siteId}`
         if (isMoreRecent(key, op)) {
           const rawPinned = state.pinnedSiteIdsByCategory[op.entityId]
@@ -389,23 +411,16 @@ export function reduceOperationsToState(
 
       case 'UPSERT_CUSTOM_CATEGORY': {
         const key = `custom_cat_${op.entityId}`
-        if (isMoreRecent(key, op)) {
-          const cat = op.payload as CRDTCustomCategory
-          if (cat && cat.id) {
-            const idx = state.customCategories.findIndex((c) => c.id === cat.id)
-            if (idx >= 0) {
-              state.customCategories[idx] = {
-                ...state.customCategories[idx]!,
-                title: cat.title || state.customCategories[idx]!.title,
-              }
-            } else {
-              state.customCategories.push({
-                id: cat.id,
-                title: cat.title,
-                items: cat.items ? [...cat.items] : [],
-              })
-            }
-          }
+        if (!isId(p.id) || typeof p.title !== 'string' || !isMoreRecent(key, op)) break
+        const existing = state.customCategories.find((c) => c.id === p.id)
+        if (existing) {
+          existing.title = p.title || existing.title
+        } else {
+          state.customCategories.push({
+            id: p.id,
+            title: p.title,
+            items: Array.isArray(p.items) ? p.items.map(readSite).filter((site) => site !== undefined) : [],
+          })
         }
         break
       }
@@ -420,9 +435,9 @@ export function reduceOperationsToState(
       }
 
       case 'UPSERT_CUSTOM_SITE': {
-        const { site, categoryId } = op.payload || {}
-        const targetCatId = categoryId || op.entityId
-        if (!site || !site.id) break
+        const site = readSite(p.site)
+        if (!site) break
+        const targetCatId = isId(p.categoryId) ? p.categoryId : op.entityId
         const key = `custom_site_${site.id}`
         if (isMoreRecent(key, op)) {
           // 跨分类移动：先从所有其他分类移除，再写入目标（避免旧分类残留）
@@ -433,16 +448,16 @@ export function reduceOperationsToState(
           if (targetCat) {
             const itemIdx = targetCat.items.findIndex((i) => i.id === site.id)
             if (itemIdx >= 0) {
-              targetCat.items[itemIdx] = { ...site }
+              targetCat.items[itemIdx] = site
             } else {
-              targetCat.items.push({ ...site })
+              targetCat.items.push(site)
             }
           } else {
             // 目标分类尚未存在时自动初始化，防止站点操作日志在合流时静默丢失
             state.customCategories.push({
               id: targetCatId,
               title: "自定义分类",
-              items: [{ ...site }],
+              items: [site],
             })
           }
         }
@@ -450,9 +465,9 @@ export function reduceOperationsToState(
       }
 
       case 'DELETE_CUSTOM_SITE': {
-        const { siteId, categoryId } = op.payload || {}
+        const { siteId, categoryId } = p
         const targetSiteId = siteId || op.entityId
-        if (!targetSiteId) break
+        if (!isId(targetSiteId)) break
         const key = `custom_site_${targetSiteId}`
         if (isMoreRecent(key, op)) {
           for (const cat of state.customCategories) {
@@ -492,10 +507,6 @@ export function compactOperationLog(
     const prev = latestByKey.get(key)
     if (!prev || orderTs >= prev.orderTs) latestByKey.set(key, { op, orderTs })
   }
-  const videoOrderTsOf = (op: CRDTOperation): number => {
-    const raw = (op.payload as { updatedAt?: unknown } | null | undefined)?.updatedAt
-    return typeof raw === 'number' && Number.isFinite(raw) ? raw : op.timestamp
-  }
   // 分类删除还会清除该分类的 pin/site。即使分类随后重建，也必须保留最新删除屏障，
   // 否则与老 peer 合流时，删除时间点之前的跨键正值会重新挂到重建分类下。
   const latestCategoryDelete = new Map<string, LatestWrite>()
@@ -507,49 +518,49 @@ export function compactOperationLog(
   }
   const now = Date.now()
   for (const op of operations) {
+    const p = payloadFields(op.payload)
     switch (op.type) {
       case 'SET_CATEGORY_PIN':
-        remember(`cat_pin_${op.entityId}`, op)
+        remember(`cat_pin_${op.entityId}`, op, typeof p.isPinned === 'boolean')
         break
       case 'REORDER_CATEGORIES':
-        remember('global_category_order', op)
+        remember('global_category_order', op, isCategoryOrder(p.categoryOrder))
         break
       case 'PIN_SITE_IN_CATEGORY':
       case 'UNPIN_SITE_IN_CATEGORY':
-        if (op.payload?.siteId) remember(`site_pin_${op.entityId}_${op.payload.siteId}`, op)
+        if (isId(p.siteId)) remember(`site_pin_${op.entityId}_${p.siteId}`, op)
         break
       case 'UPSERT_CUSTOM_CATEGORY':
-        remember(`custom_cat_${op.entityId}`, op)
+        remember(`custom_cat_${op.entityId}`, op, isId(p.id) && typeof p.title === 'string')
         break
       case 'DELETE_CUSTOM_CATEGORY':
         remember(`custom_cat_${op.entityId}`, op)
         rememberCategoryDelete(op.entityId, op)
         break
-      case 'UPSERT_CUSTOM_SITE':
-        if (op.payload?.site?.id) {
-          remember(`custom_site_${op.payload.site.id}`, op)
-        }
+      case 'UPSERT_CUSTOM_SITE': {
+        const site = readSite(p.site)
+        if (site) remember(`custom_site_${site.id}`, op)
         break
+      }
       case 'DELETE_CUSTOM_SITE': {
-        const siteId = op.payload?.siteId || op.entityId
-        if (siteId) remember(`custom_site_${siteId}`, op)
+        const siteId = p.siteId || op.entityId
+        if (isId(siteId)) remember(`custom_site_${siteId}`, op)
         break
       }
       case 'UPSERT_VIDEO_PROGRESS': {
         if (!op.entityId) break
-        const p = (op.payload || {}) as Partial<VideoProgress>
         const valid =
           typeof p.title === 'string' && p.title.length > 0 &&
           typeof p.timestampSec === 'number' && Number.isFinite(p.timestampSec) && p.timestampSec >= 0 &&
           typeof p.durationSec === 'number' && Number.isFinite(p.durationSec) && p.durationSec >= 0 &&
           typeof p.progressPercent === 'number' && Number.isFinite(p.progressPercent)
-        const orderTs = videoOrderTsOf(op)
+        const orderTs = videoUpdatedAtOf(op)
         remember(`video_${op.entityId}`, op, valid && orderTs <= now + VIDEO_PROGRESS_FUTURE_SKEW_MS, orderTs)
         break
       }
       case 'DELETE_VIDEO_PROGRESS': {
         if (!op.entityId) break
-        const orderTs = videoOrderTsOf(op)
+        const orderTs = videoUpdatedAtOf(op)
         remember(`video_${op.entityId}`, op, orderTs <= now + VIDEO_PROGRESS_FUTURE_SKEW_MS, orderTs)
         break
       }
@@ -651,29 +662,30 @@ export function compactOperationLog(
   // 6. 负向终态显式落成 tombstone。只输出规约后确实不存在的对象，避免与上面的正值快照互相覆盖。
   // tombstone 必须原样保留 op.timestamp/clientId/id：它既是本键水位，也是同时间戳的 tie-break。
   for (const { op: negative } of latestByKey.values()) {
-    if (negative.type === 'SET_CATEGORY_PIN' && !negative.payload?.isPinned) {
+    const fields = payloadFields(negative.payload)
+    if (negative.type === 'SET_CATEGORY_PIN' && fields.isPinned === false) {
       if (reduced.pinnedCategoryIds.includes(negative.entityId)) continue
       compacted.push({ ...negative, payload: { isPinned: false } })
       continue
     }
     if (negative.type === 'UNPIN_SITE_IN_CATEGORY') {
-      const siteId = negative.payload?.siteId
+      const siteId = fields.siteId
       const reducedPinned = reduced.pinnedSiteIdsByCategory[negative.entityId]
-      if (!siteId || (Array.isArray(reducedPinned) && reducedPinned.includes(siteId))) continue
+      if (!isId(siteId) || (Array.isArray(reducedPinned) && reducedPinned.includes(siteId))) continue
       compacted.push({ ...negative, payload: { siteId } })
       continue
     }
     if (negative.type === 'DELETE_CUSTOM_SITE') {
-      const siteId = negative.payload?.siteId || negative.entityId
-      if (!siteId || reduced.customCategories.some((cat) => cat.items.some((site) => site.id === siteId))) continue
-      const payload = negative.payload?.categoryId ? { siteId, categoryId: negative.payload.categoryId } : { siteId }
+      const siteId = fields.siteId || negative.entityId
+      if (!isId(siteId) || reduced.customCategories.some((cat) => cat.items.some((site) => site.id === siteId))) continue
+      const payload = fields.categoryId ? { siteId, categoryId: fields.categoryId } : { siteId }
       compacted.push({ ...negative, payload })
       continue
     }
     if (negative.type === 'DELETE_VIDEO_PROGRESS') {
       if (Object.hasOwn(reduced.videoProgress, negative.entityId) && reduced.videoProgress[negative.entityId]) continue
       // 视频删除的 LWW 水位仍是原始 updatedAt；op.timestamp 也保持原值，避免无关 op 抬高它。
-      const payload = { ...(negative.payload || {}), updatedAt: videoOrderTsOf(negative) }
+      const payload = { ...fields, updatedAt: videoUpdatedAtOf(negative) }
       compacted.push({ ...negative, payload })
     }
   }
@@ -683,21 +695,16 @@ export function compactOperationLog(
 
 export const compactOperationLogs = compactOperationLog;
 
-export type CrdtOperation<T = any> = CRDTOperation<T>
+export type CrdtOperation<T = unknown> = CRDTOperation<T>
 
 export type VectorClock = Record<string, number>
 
 /**
- * 从操作载荷里安全读取 seq：载荷是跨端 JSON，seq 缺失或非数字时返回 undefined，
- * 调用方走本地时钟兜底（旧写法 `(payload as any)?.seq` 在 seq 为字符串时会把
- * Math.max 毒成 NaN，这里收紧为仅数字才认）。
+ * 非法序号走本地时钟兜底，避免非有限数进入 Math.max 后污染后续增量同步。
  */
 function payloadSeq(payload: unknown): number | undefined {
-  if (payload && typeof payload === 'object' && 'seq' in payload) {
-    const seq = (payload as { seq?: unknown }).seq
-    return typeof seq === 'number' ? seq : undefined
-  }
-  return undefined
+  const seq = payloadFields(payload).seq
+  return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0 ? seq : undefined
 }
 
 export function compareVectorClocks(
@@ -794,13 +801,14 @@ export class CrdtStore {
       this.operations.push(op)
       const opSeq = payloadSeq(op.payload) ?? (((Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0) + 1)
       setOwnRecordValue(this.clock, op.clientId, Math.max((Object.hasOwn(this.clock, op.clientId) ? this.clock[op.clientId] : undefined) ?? 0, opSeq))
-      if (op.type === 'UPSERT_CUSTOM_SITE' && op.payload?.site) {
-        const s = op.payload.site
+      const { site, categoryId } = payloadFields(op.payload)
+      const s = op.type === 'UPSERT_CUSTOM_SITE' ? readSite(site) : undefined
+      if (s?.href) {
         this.sites.set(s.href, {
           id: s.id,
           url: s.href,
           title: s.title,
-          categoryId: op.payload.categoryId || 'default',
+          categoryId: isId(categoryId) ? categoryId : 'default',
           updatedAt: op.timestamp,
         })
       }
@@ -809,4 +817,3 @@ export class CrdtStore {
     return applied
   }
 }
-

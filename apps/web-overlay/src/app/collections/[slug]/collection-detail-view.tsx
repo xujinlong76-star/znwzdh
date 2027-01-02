@@ -67,8 +67,9 @@ export default function CollectionDetailView({
   const [completedSiteIds, setCompletedSiteIds] = useState<Set<string>>(() => {
     if (typeof window === 'undefined') return new Set()
     try {
-      const raw = readRaw(`navhub_roadmap_progress:${slug}`)
-      return raw ? new Set(JSON.parse(raw)) : new Set()
+      // 与收藏/订阅/已逛同口径走 parseSlugList：存档为字符串时旧裸解析
+      // 会拆成单字假打卡，非字符串/重复/超长元素也不清洗
+      return new Set(parseSlugList(readRaw(`navhub_roadmap_progress:${slug}`)))
     } catch {
       return new Set()
     }

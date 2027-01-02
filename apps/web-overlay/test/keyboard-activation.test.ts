@@ -16,9 +16,8 @@
  *    `safeWindowOpen`：features 由闸门硬编码，调用方传不进去。
  *
  * 后续：#53 让拓扑图节点变成可聚焦的 role="button"（见 graph-keyboard.test.ts），
- * 这一版把「管理端表格行与选项行」也补齐。补完之后全仓只剩两处「只有鼠标」的写法，
- * 都不是哑口，而是有键盘等价入口 —— 文末的全仓扫描会连着证据一起断言，
- * 免得这两条白名单变成一纸空文。
+ * 这一版把「管理端表格行与选项行」也补齐。其余「只有鼠标」的写法都要有键盘等价入口，
+ * 文末的全仓扫描会连着证据一起断言，免得白名单变成一纸空文。
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -214,7 +213,7 @@ interface MouseOnlyAllowlistEntry {
   /** 这条白名单要挡住的写法。用它反向确认「白名单没过期」 */
   marker: RegExp;
   /** 键盘等价入口必须真的还在，否则白名单就成了一纸空文 */
-  evidence: string[];
+  evidence: (string | RegExp)[];
   why: string;
 }
 
@@ -244,6 +243,16 @@ const MOUSE_ONLY_ALLOWLIST: MouseOnlyAllowlistEntry[] = [
       "遮罩「点空白处关闭」只服务鼠标；键盘等价入口是这个 hook 自己装的：" +
       "浮层打开时在 document 捕获阶段监听 keydown，Esc 走 entry.close() 关掉最上层浮层，" +
       "面板带 role='dialog' + tabIndex=-1 供读屏与焦点定位。遮罩 aria-hidden，本就不在辅助树里。",
+  },
+  {
+    file: "src/components/site-sub-links.tsx",
+    marker: /^<div\s+className="sl-backdrop"\s+onClick=\{\(\) => setPopup\(null\)\}\s*>$/,
+    evidence: [
+      /^\s*window\.addEventListener\(['"]keydown['"],\s*onKeyDown\)/m,
+      // 关闭必须在对应处理器的 Escape 分支里；滚动、遮罩和按钮也会调用 setPopup(null)。
+      /^\s*const onKeyDown = \(e: KeyboardEvent\) => \{\s*if \(e\.key === ['"]Escape['"]\) \{\s*(?:clearTimers\(\);?\s*)?setPopup\(null\)/m,
+    ],
+    why: "说明面板可点遮罩关闭；打开时监听 keydown，Escape 清理定时器并关闭同一个 popup。",
   },
   // Spotlight 的三种结果行以前靠白名单说明「键盘走 ↑/↓ + Enter」。
   // 现在它们是真列表语义（role=option + aria-selected + 搜索框的 aria-activedescendant），
@@ -282,13 +291,9 @@ describe("全仓扫描：能点的地方键盘也要能到", () => {
 
   it("扫描确实扫到了东西（正则写错导致空跑时要立刻发现）", () => {
     expect(sources.length).toBeGreaterThan(60);
-    // 下限 2 是当前真实命中数：死链存档徽标随卡片徽标下线而移除后，全仓只剩
-    // 5 处纯鼠标点击（见白名单）；2026-11-21 审计 P0-3 把卡片平替两处 span
-    // 改成真 <button>（进方向键漫游），命中再减 2 → 3；2026-12-11 无用功能
-    // 删除批（成长/考试/算法实验室）又移除一处纯鼠标点击，命中 → 2（已核对：
-    // 剩余 2 处均在白名单内、无未登记命中）。若命中数再掉，要么是扫描坏了，
-    // 要么是又有一处被改成了真按钮——两种情况都值得停下来看一眼再改这个数。
-    expect(hits.length).toBeGreaterThanOrEqual(2);
+    expect(hits.length).toBeGreaterThanOrEqual(3);
+    // 每条只解释一处，复制同样的遮罩也需要独立审核。
+    expect(hits.length).toBe(MOUSE_ONLY_ALLOWLIST.length);
   });
 
   it("每一处都必须在白名单里说明「键盘怎么做同一件事」", () => {
@@ -311,7 +316,8 @@ describe("全仓扫描：能点的地方键盘也要能到", () => {
     for (const entry of MOUSE_ONLY_ALLOWLIST) {
       const text = stripComments(overlaySource(entry.file));
       for (const snippet of entry.evidence) {
-        if (!text.includes(snippet)) broken.push(`${entry.file} 缺少证据：${snippet}`);
+        const found = typeof snippet === "string" ? text.includes(snippet) : snippet.test(text);
+        if (!found) broken.push(`${entry.file} 缺少证据：${snippet}`);
       }
     }
     expect(broken, broken.join("\n")).toEqual([]);

@@ -14,6 +14,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -284,6 +285,48 @@ describe("check-coverage 坏夹具自测", () => {
   });
 });
 
+/** 只解析助手本身。语法节点排除注释和字符串，按声明区分 Map.get(key) 和路由注册。 */
+function checkRouteHelpers(helpers: string[]) {
+  const program = ts.createProgram(helpers.map((f) => join(REPO_ROOT, f)), { noResolve: true, noLib: true, types: [] });
+  const checker = program.getTypeChecker();
+  const methods = new Set([
+    "get", "post", "put", "patch", "delete", "options", "head", "all", "on", "use", "route", "mount", "register",
+  ]);
+  function isMap(receiver: ts.Expression) {
+    const decl = checker.getSymbolAtLocation(receiver)?.valueDeclaration;
+    const init = decl && ts.isVariableDeclaration(decl) && decl.initializer;
+    return init && ts.isNewExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === "Map";
+  }
+  const violations: string[] = [];
+  for (const file of helpers) {
+    const source = program.getSourceFile(join(REPO_ROOT, file));
+    if (!source) throw new Error(`无法读取路由助手：${file}`);
+    expect(program.getSyntacticDiagnostics(source), `${file} 无法解析`).toHaveLength(0);
+    function visit(node: ts.Node) {
+      if (ts.isNewExpression(node) || ts.isCallExpression(node)) {
+        const expr = node.expression;
+        const name = ts.isPropertyAccessExpression(expr) ? expr.name
+          : ts.isElementAccessExpression(expr) ? expr.argumentExpression : expr;
+        const key = ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : "";
+        if (ts.isNewExpression(node)) {
+          const alias = checker.getSymbolAtLocation(expr)?.declarations?.some((d) =>
+            ts.isImportSpecifier(d) && d.propertyName?.text === "Hono",
+          );
+          if (key === "Hono" || alias) violations.push(`${file}: new ${expr.getText(source)}`);
+        } else if ((ts.isPropertyAccessExpression(expr) || ts.isElementAccessExpression(expr)) && methods.has(key)) {
+          const receiver = expr.expression;
+          const mapAccess = (key === "get" || key === "delete") && node.arguments.length === 1 && isMap(receiver);
+          const promiseAll = key === "all" && ts.isIdentifier(receiver) && receiver.text === "Promise";
+          if (!mapAccess && !promiseAll) violations.push(`${file}: ${expr.getText(source)}`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  expect(violations, "*-helpers.ts 不得定义或挂载 HTTP 路由").toEqual([]);
+}
+
 describe("criticalFiles 登记完整性（真实仓库）", () => {
   it("apps/api/src/routes 下每个路由文件都已登记 criticalFiles", () => {
     // 2026-12-13 实测：9 个后增路由未登记，逐文件 floor 对它们完全
@@ -296,7 +339,9 @@ describe("criticalFiles 登记完整性（真实仓库）", () => {
       .map(String)
       .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.endsWith(".d.ts"))
       .map((f) => `apps/api/src/routes/${f.split("\\").join("/")}`);
-    const missing = routeFiles.filter((f) => !registered.has(f));
+    const helpers = routeFiles.filter((f) => f.endsWith("-helpers.ts"));
+    checkRouteHelpers(helpers);
+    const missing = routeFiles.filter((f) => !helpers.includes(f) && !registered.has(f));
     expect(missing, `未登记 criticalFiles 的路由文件: ${missing.join(", ")}`).toEqual([]);
   });
 });

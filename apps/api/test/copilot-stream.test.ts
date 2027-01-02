@@ -326,8 +326,15 @@ describe("SSE 出口：逐段增量 + 权威终稿", () => {
     expect(String(done?.reply)).toContain("https://obsidian.md/");
     expect(String(done?.reply)).not.toContain(HALLUCINATED_HOST);
     expect(String(done?.reply)).toContain("某个不存在的神器");
-    expect(done?.citations).toEqual([{ siteId: targetSiteId, title: "Obsidian 离线 Markdown 编辑器", url: TARGET_URL, description: "本地优先的知识库与 Markdown 写作工具" }]);
-    expect((done?.retrieval as { unverifiedLinks: number }).unverifiedLinks).toBe(1);
+    expect(done?.citations).toStrictEqual([{
+      siteId: targetSiteId,
+      slug: "obsidian-markdown",
+      title: "Obsidian 离线 Markdown 编辑器",
+      url: TARGET_URL,
+      description: "本地优先的知识库与 Markdown 写作工具",
+    }]);
+    expect(done?.citations).toHaveProperty("0.slug", expect.stringMatching(/^[a-z0-9]+(?:-[a-z0-9]+)*$/));
+    expect(done?.retrieval).toHaveProperty("unverifiedLinks", 1);
     expect(done?.suggestions).toEqual(["试试离线笔记", "看看 Markdown 工具"]);
     // 降级字段在成功流里绝不出现，否则前端会把模型回答染成兜底色
     expect(done?.degraded).toBeUndefined();

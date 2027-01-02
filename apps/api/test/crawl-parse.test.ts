@@ -8,7 +8,7 @@ import {
   parseFeed,
   parseSitemap,
 } from "../src/crawl/crawl-parse.ts";
-import { HostRateLimiter } from "../src/crawl/crawl-rate-limit.ts";
+import { HostRateLimiter, MAX_HOST_INTERVAL_MS } from "../src/crawl/crawl-rate-limit.ts";
 
 /**
  * P1-2 线A 守卫：采集解析层契约 + per-host 限速。
@@ -122,6 +122,36 @@ describe("per-host 限速令牌桶", () => {
     expect(now - t0).toBe(1000);
     await limiter.acquire("a.example.com", 2500); // Crawl-delay 抬升间隔
     expect(now - t0).toBe(1000 + 2500);
+  });
+
+  it("外部 Crawl-delay 无上限时封顶 MAX_HOST_INTERVAL_MS，不挂死任务", async () => {
+    let now = 0;
+    const waits: number[] = [];
+    const limiter = new HostRateLimiter({
+      minIntervalMs: 1000,
+      now: () => now,
+      sleep: async (ms) => { waits.push(ms); now += ms; },
+    });
+    await limiter.acquire("a.example.com");
+    // 登记源 robots 写 Crawl-delay: 86400（一天）——旧实现睡满 86_400_000
+    await limiter.acquire("a.example.com", 86_400_000);
+    expect(waits).toEqual([MAX_HOST_INTERVAL_MS]);
+    // 脏 override（NaN/Infinity）不毒化槽位表
+    await limiter.acquire("a.example.com", Number.NaN);
+    await limiter.acquire("a.example.com", Number.POSITIVE_INFINITY);
+    expect(waits.every((w) => Number.isFinite(w) && w <= MAX_HOST_INTERVAL_MS)).toBe(true);
+  });
+
+  it("默认 sleep 睡中被中止立即抛错，不等满间隔（真实定时器）", async () => {
+    const limiter = new HostRateLimiter({ minIntervalMs: MAX_HOST_INTERVAL_MS });
+    await limiter.acquire("a.example.com");
+    const ac = new AbortController();
+    const started = Date.now();
+    const pending = limiter.acquire("a.example.com", null, ac.signal);
+    setTimeout(() => ac.abort(), 10);
+    await expect(pending).rejects.toThrow(/中止/);
+    // 旧实现裸 setTimeout 会等满 60s（本用例超时即红）
+    expect(Date.now() - started).toBeLessThan(5_000);
   });
 
   it("等待中被中止信号打断时抛错（停机语义）", async () => {

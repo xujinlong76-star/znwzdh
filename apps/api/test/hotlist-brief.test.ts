@@ -528,10 +528,11 @@ describe("当日简报滞后自愈（2026-12-22）", () => {
   });
 
   it("超 6 小时但新素材为空时保留旧丰版，不用空精选覆盖", async () => {
-    // 把 now 推到种子 fetchedAt 48 小时新鲜度门之外：新组版 hotPicks 必空。
-    // 旧版有精选时不得被空版覆盖（中枢热榜全过期/素材恰空的自愈副作用）。
-    const nowMs = Date.now() + 49 * 3_600_000;
-    const date = briefDateKey(nowMs);
+    // 上海日期推后三天，确保种子已过 48 小时新鲜度门。当天 06:00 生成、13:00 读取，
+    // 只触发超龄自愈，避免随运行时刻误入 05:00 前抢跑版的强制重组分支。
+    const date = briefDateKey(Date.now() + 3 * 86_400_000);
+    const generatedAt = briefRegenerateCutoffMs(date) + 3_600_000;
+    const now = new Date(generatedAt + 7 * 3_600_000);
     const richPick = {
       source: "weibo",
       sourceName: "微博热搜",
@@ -540,24 +541,26 @@ describe("当日简报滞后自愈（2026-12-22）", () => {
       url: "https://s.weibo.com/weibo?q=x",
       hotValue: 1000,
       hotLabel: null,
-      fetchedAt: nowMs - 7 * 3_600_000,
+      fetchedAt: generatedAt,
     };
+    const payload = JSON.stringify({ date, hotPicks: [richPick], newSitesScope: "recent", newSites: [] });
     await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [date]);
     try {
       await ctx.repo.upsertDailyBrief({
         date,
-        generatedAt: nowMs - 7 * 3_600_000,
+        generatedAt,
         opening: "哨兵丰版开场白",
         openingMode: "template",
-        payload: JSON.stringify({ date, hotPicks: [richPick], newSitesScope: "recent", newSites: [] }),
+        payload,
       });
       const brief = await getOrGenerateTodayBrief(ctx, {
-        now: new Date(nowMs),
+        now,
         openingCaller: async () => null,
       });
       expect(brief.opening).toBe("哨兵丰版开场白");
-      expect(brief.generatedAt).toBe(nowMs - 7 * 3_600_000);
-      expect(brief.payload.hotPicks).toHaveLength(1);
+      expect(brief.generatedAt).toBe(generatedAt);
+      expect(brief.payload.hotPicks).toEqual([richPick]);
+      expect((await ctx.repo.getDailyBrief(date))?.payload).toBe(payload);
     } finally {
       await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [date]);
     }

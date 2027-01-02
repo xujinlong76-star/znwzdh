@@ -214,7 +214,7 @@ export async function similarPlugins(
        LIMIT ?`,
       [self.id, n * 2]
     );
-    coInstallSlugs = (coRows || []).map((r: any) => String(r.slug)).filter((s: string) => s && s !== slug);
+    coInstallSlugs = coRows.map((r) => String(r.slug)).filter((s: string) => s && s !== slug);
   } catch {
     coInstallSlugs = [];
   }

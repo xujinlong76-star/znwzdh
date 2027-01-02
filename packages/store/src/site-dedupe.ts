@@ -20,14 +20,63 @@
 import { siteDedupeKey} from "@navhub/core";
 import { buildIndexFields} from "./repository/dialect.ts";
 import { toPgSql} from "./repository/dialect.ts";
-import { recordMigrationFailure, tableColumns, withMigrationTransaction} from "./migrate.ts";
+import { recordMigrationFailure, tableColumns, withMigrationTransaction, type MigrationDb} from "./migrate.ts";
 
-import type { Dialect } from "./driver.ts";
-
-type Db = { dialect: Dialect; sqlite?: any; pg?: any };
-type Row = Record<string, any>;
+type Db = MigrationDb;
+type Row = Record<string, unknown>;
 type Read = (sql: string, params?: unknown[]) => Promise<Row[]>;
 type Write = (sql: string, params?: unknown[]) => Promise<void>;
+
+function isRecord(value: unknown): value is Row { return value !== null && typeof value === "object" && !Array.isArray(value); }
+
+function isThenable(value: unknown): value is PromiseLike<unknown> { return value !== null && (typeof value === "object" || typeof value === "function") && typeof (value as { then?: unknown }).then === "function"; }
+
+function rowsFromUnknown(value: unknown): Row[] { if (!Array.isArray(value) || !value.every(isRecord)) throw new TypeError("数据库查询未返回对象行数组"); return value; }
+
+function nullableString(value: unknown): string | null { return value == null ? null : String(value); }
+
+function nullableFiniteNumber(value: unknown): number | null { if (value == null || value === "") return null; const number = Number(value); return Number.isFinite(number) ? number : null; }
+
+function toDedupeSiteRow(row: Row): DedupeSiteRow | null {
+  const id = nullableString(row.id);
+  const url = nullableString(row.url);
+  const title = nullableString(row.title);
+  const categoryId = nullableString(row.category_id);
+  const status = nullableString(row.status);
+  const createdAt = nullableFiniteNumber(row.created_at);
+  if (id === null || url === null || title === null || categoryId === null || status === null || createdAt === null) {
+    return null;
+  }
+  const popularityPin = row.popularity_pin == null
+    ? null
+    : typeof row.popularity_pin === "boolean"
+      ? row.popularity_pin
+      : nullableFiniteNumber(row.popularity_pin);
+  return {
+    id,
+    url,
+    title,
+    category_id: categoryId,
+    sub_category_id: nullableString(row.sub_category_id),
+    status,
+    health_ok: nullableFiniteNumber(row.health_ok),
+    http_status: nullableFiniteNumber(row.http_status),
+    redirect_to: nullableString(row.redirect_to),
+    description: nullableString(row.description),
+    icon_key: nullableString(row.icon_key),
+    popularity_score: nullableFiniteNumber(row.popularity_score),
+    popularity_pin: popularityPin,
+    created_at: createdAt,
+  };
+}
+
+function dedupeRowsFromRows(rows: Row[]): DedupeSiteRow[] {
+  return rows.map((row) => {
+    const site = toDedupeSiteRow(row);
+    if (!site) throw new TypeError("sites 查询行缺少去重规划所需字段");
+    return site;
+  });
+}
 
 import {
   canonicalUrlForGroup,
@@ -243,12 +292,12 @@ function stableJson(value: unknown): string {
 }
 
 // 解析 JSON 对象字符串；空值返回 {}，非法或非对象返回 null
-function parseJsonObject(raw: unknown): Record<string, any> | null {
+function parseJsonObject(raw: unknown): Record<string, unknown> | null {
   if (raw == null || raw === "") return {};
-  if (typeof raw !== "string") return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, any>) : null;
+  if (typeof raw !== "string") return isRecord(raw) ? raw : null;
   try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -361,9 +410,10 @@ async function attachmentConflicts(ctx: MergeContext, keepId: string, dupId: str
     if (metadata === null) {
       reasons.push("保留站点 metadata 不是合法 JSON 对象，无法追加合并审计快照");
     } else if (
-      (metadata._navhubMigration != null && (typeof metadata._navhubMigration !== "object" || Array.isArray(metadata._navhubMigration))) ||
-      (metadata._navhubMigration?.mergedSites != null &&
-        (typeof metadata._navhubMigration.mergedSites !== "object" || Array.isArray(metadata._navhubMigration.mergedSites)))
+      (metadata._navhubMigration != null && !isRecord(metadata._navhubMigration)) ||
+      (isRecord(metadata._navhubMigration) &&
+        metadata._navhubMigration.mergedSites != null &&
+        !isRecord(metadata._navhubMigration.mergedSites))
     ) {
       reasons.push("保留站点 metadata._navhubMigration 结构冲突，拒绝覆盖");
     }
@@ -411,7 +461,9 @@ export async function mergeSitePair(ctx: MergeContext, pair: DedupePair): Promis
   const currentKeep = (await read("SELECT * FROM sites WHERE id = ? AND deleted_at IS NULL", [keepId]))[0];
   const currentDup = (await read("SELECT * FROM sites WHERE id = ? AND deleted_at IS NULL", [dupId]))[0];
   if (!currentKeep || !currentDup) return ["保留行或被合并行已不存在（可能已被先行合并）"];
-  if (!verifyDedupePairProof(pair, currentKeep as DedupeSiteRow, currentDup as DedupeSiteRow)) {
+  const keepSite = toDedupeSiteRow(currentKeep);
+  const dupSite = toDedupeSiteRow(currentDup);
+  if (!keepSite || !dupSite || !verifyDedupePairProof(pair, keepSite, dupSite)) {
     return ["写前证明已失效（URL/标题/重定向与规划时不一致）"];
   }
   const reasons = await attachmentConflicts(ctx, keepId, dupId);
@@ -419,12 +471,9 @@ export async function mergeSitePair(ctx: MergeContext, pair: DedupePair): Promis
 
   // 完整保留被删站点行（含未合并字段）与撞 collection 的源行快照
   const keepMetadata = parseJsonObject(currentKeep.metadata)!;
-  const migrationMeta =
-    keepMetadata._navhubMigration && typeof keepMetadata._navhubMigration === "object" && !Array.isArray(keepMetadata._navhubMigration)
-      ? keepMetadata._navhubMigration
-      : {};
+  const migrationMeta = isRecord(keepMetadata._navhubMigration) ? keepMetadata._navhubMigration : {};
   const mergedSites =
-    migrationMeta.mergedSites && typeof migrationMeta.mergedSites === "object" && !Array.isArray(migrationMeta.mergedSites)
+    isRecord(migrationMeta.mergedSites)
       ? migrationMeta.mergedSites
       : {};
   const dupCollections = await read("SELECT * FROM collection_items WHERE site_id = ?", [dupId]);
@@ -674,7 +723,7 @@ export async function mergeSitePair(ctx: MergeContext, pair: DedupePair): Promis
     );
     const index = buildIndexFields({
       title: String(finalKeep.title),
-      description: finalKeep.description ?? null,
+      description: finalKeep.description == null ? null : String(finalKeep.description),
       url: String(finalKeep.url),
       tags: tagRows.map((r) => String(r.name)),
     });
@@ -708,19 +757,19 @@ function makeReadWrite(db: Db, dryRun: boolean): { read: Read; write: Write } {
   const isSqlite = db.dialect !== "pg" && !!db.sqlite;
 // 读：sqlite 同步取 all，pg 走 toPgSql 转译后取 rows
   const read: Read = async (sql, params = []) => {
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).all(...params);
-      return maybe && typeof maybe.then === "function" ? await maybe : maybe;
+    if (isSqlite && db.sqlite) {
+      const maybe: unknown = db.sqlite.prepare(sql).all(...params);
+      return rowsFromUnknown(isThenable(maybe) ? await maybe : maybe);
     }
     if (!db.pg) return [];
-    return (await db.pg.query(toPgSql(sql), params)).rows;
+    return rowsFromUnknown((await db.pg.query(toPgSql(sql), params)).rows);
   };
 // 写：dryRun 时直接返回不写库；否则 sqlite 走 run、pg 走 toPgSql
   const write: Write = async (sql, params = []) => {
     if (dryRun) return;
-    if (isSqlite) {
-      const maybe = db.sqlite.prepare(sql).run(...params);
-      if (maybe && typeof maybe.then === "function") await maybe;
+    if (isSqlite && db.sqlite) {
+      const maybe: unknown = db.sqlite.prepare(sql).run(...params);
+      if (isThenable(maybe)) await maybe;
       return;
     }
     if (db.pg) await db.pg.query(toPgSql(sql), params);
@@ -749,8 +798,8 @@ async function dedupeSitesV4InTransaction(db: Db, dryRun: boolean): Promise<Site
   if (!siteCols.has("url_key") && !dryRun) {
     const ddl = db.dialect === "pg" ? "TEXT NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''";
     if (db.dialect !== "pg" && db.sqlite) {
-      const maybe = db.sqlite.exec(`ALTER TABLE sites ADD COLUMN url_key ${ddl}`);
-      if (maybe && typeof maybe.then === "function") await maybe;
+      const maybe: unknown = db.sqlite.exec(`ALTER TABLE sites ADD COLUMN url_key ${ddl}`);
+      if (isThenable(maybe)) await maybe;
     } else if (db.pg) {
       await db.pg.query(`ALTER TABLE sites ADD COLUMN url_key ${ddl}`);
     }
@@ -764,11 +813,11 @@ async function dedupeSitesV4InTransaction(db: Db, dryRun: boolean): Promise<Site
   // 未登记）：缺列以 NULL 兜底，规划口径不变（缺失=无证据）。
   const opt = (name: string) => (siteCols.has(name) ? name : `NULL AS ${name}`);
   const popCols = hasPopularity ? ", popularity_score, popularity_pin" : "";
-  const rows = (await read(
+  const rows = dedupeRowsFromRows(await read(
     `SELECT id, url, title, category_id, ${opt("sub_category_id")}, status, ${opt("health_ok")}, ${opt("http_status")}, ${opt("redirect_to")},
             ${opt("description")}, ${opt("icon_key")}, created_at${popCols}
      FROM sites WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
-  )) as DedupeSiteRow[];
+  ));
   const refCounts = new Map<string, number>();
   for (const table of ["favorites", "collection_items", "events", "site_tags"]) {
     if (!tables.has(table)) continue;
@@ -842,7 +891,7 @@ async function dedupeSitesV4InTransaction(db: Db, dryRun: boolean): Promise<Site
     const tagRows = await read("SELECT t.name AS name FROM site_tags st JOIN tags t ON t.id = st.tag_id WHERE st.site_id = ?", [target.id]);
     const index = buildIndexFields({
       title: String(target.title),
-      description: target.description ?? null,
+      description: target.description == null ? null : String(target.description),
       url: fix.toUrl,
       tags: tagRows.map((r) => String(r.name)),
     });
@@ -872,8 +921,8 @@ async function dedupeSitesV4InTransaction(db: Db, dryRun: boolean): Promise<Site
   if (collisions.length === 0) {
     const indexSql = "CREATE UNIQUE INDEX IF NOT EXISTS sites_url_key_uniq ON sites(url_key) WHERE deleted_at IS NULL AND url_key <> ''";
     if (db.dialect !== "pg" && db.sqlite) {
-      const maybe = db.sqlite.exec(indexSql);
-      if (maybe && typeof maybe.then === "function") await maybe;
+      const maybe: unknown = db.sqlite.exec(indexSql);
+      if (isThenable(maybe)) await maybe;
     } else if (db.pg) {
       await db.pg.query(indexSql);
     }
@@ -913,7 +962,7 @@ async function dedupeSitesV4InTransaction(db: Db, dryRun: boolean): Promise<Site
 export async function dedupeSitesV4(db: Db, options: { dryRun?: boolean } = {}): Promise<SiteDedupeV4Result> {
   const dryRun = options.dryRun ?? true;
   try {
-    const result = await withMigrationTransaction(db, (txDb) => dedupeSitesV4InTransaction(txDb as Db, dryRun));
+    const result = await withMigrationTransaction(db, (txDb) => dedupeSitesV4InTransaction(txDb, dryRun));
     if (result.conflicts.length > 0) {
       console.warn(
         `[migrate] site_dedupe_v4 冲突 ${result.conflicts.length} 对，已保留重复：${result.conflicts

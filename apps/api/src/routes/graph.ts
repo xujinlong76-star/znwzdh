@@ -284,7 +284,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         mesh,
         ...mesh,
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       app.log.error(err, "Failed to build knowledge mesh");
       return sendError(reply, 500, "INTERNAL_ERROR", "Failed to build knowledge star mesh");
     }
@@ -335,7 +335,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         report,
         ...report,
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       app.log.error(err, "Failed to scan site duplicates");
       return sendError(reply, 500, "INTERNAL_ERROR", "Failed to scan site duplicates");
     }

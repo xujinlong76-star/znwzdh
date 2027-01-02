@@ -17,9 +17,29 @@
  */
 
 import type { Db } from "../driver.ts";
+import type { DbRow } from "../driver.ts";
 import { withMigrationTransaction } from "../migrate.ts";
 import { toPgSql } from "../repository/dialect.ts";
 import { CATEGORY_AUDIT_20261202_MOVES } from "./category-audit-20261202-data.ts";
+
+function isRecord(value: unknown): value is DbRow {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
+function rowsFromUnknown(value: unknown): DbRow[] {
+  if (!Array.isArray(value) || !value.every(isRecord)) {
+    throw new TypeError("数据库查询未返回对象行数组");
+  }
+  return value;
+}
 
 export interface CategoryAuditMigrationResult {
   moved: number;
@@ -35,17 +55,15 @@ export async function migrateCategoryAudit20261202(
 ): Promise<CategoryAuditMigrationResult> {
   return withMigrationTransaction(db, async (txDb) => {
     const isSqlite = txDb.dialect !== "pg" && !!txDb.sqlite;
-    const read = async (sql: string, params: unknown[] = []): Promise<Array<Record<string, any>>> => {
+    const read = async (sql: string, params: unknown[] = []): Promise<DbRow[]> => {
       if (isSqlite) {
         // SqliteRunner 的 prepare 形状按 unknown 声明（libsql 垫片可同期可异步）：
         // 先落 unknown 再按 thenable 收窄，与 migrate.ts 的 isThenable 同口径。
         const maybe: unknown = txDb.sqlite!.prepare(sql).all(...params);
-        return maybe && typeof (maybe as { then?: unknown }).then === "function"
-          ? await (maybe as PromiseLike<Array<Record<string, any>>>)
-          : (maybe as Array<Record<string, any>>);
+        return rowsFromUnknown(isThenable(maybe) ? await maybe : maybe);
       }
       if (!txDb.pg) return [];
-      return (await txDb.pg.query(toPgSql(sql), params)).rows as Array<Record<string, any>>;
+      return rowsFromUnknown((await txDb.pg.query(toPgSql(sql), params)).rows);
     };
     const write = async (sql: string, params: unknown[] = []): Promise<number> => {
       if (isSqlite) {

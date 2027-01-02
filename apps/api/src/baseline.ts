@@ -65,6 +65,26 @@ import {
 /** writeNavigationData 的入参形状（storage.ts 内部类型，未导出，按参数位引用） */
 type NavigationDoc = Parameters<typeof writeNavigationData>[1];
 
+type NavigationRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is NavigationRecord {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function recordsOf(value: unknown): NavigationRecord[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+function siteItemOf(value: unknown): { id: string; title?: string; href: string; icon?: string } | null {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.href !== "string") return null;
+  return {
+    id: value.id,
+    title: typeof value.title === "string" ? value.title : undefined,
+    href: value.href,
+    icon: typeof value.icon === "string" ? value.icon : undefined,
+  };
+}
+
 /** 基线检查结论的存储文档路径（经 /api/storage 以普通文档读写） */
 export const BASELINE_MARKER_PATH = "baseline-import.json";
 
@@ -159,14 +179,18 @@ export function normalizeUrlForCompare(url: string): string {
 
 /** 从一份导航文档里抽出全部站点（顶级 items + 二级 items，与 countNavigationDoc 同口径） */
 export function collectFileSites(data: unknown): Array<{ id: string; title: string; href: string; icon?: string }> {
-  const items = (data as { navigationItems?: any[] })?.navigationItems || [];
+  const items = isRecord(data) ? recordsOf(data.navigationItems) : [];
   const out: Array<{ id: string; title: string; href: string; icon?: string }> = [];
   for (const top of items) {
-    for (const item of top.items ?? []) {
+    for (const rawItem of recordsOf(top.items)) {
+      const item = siteItemOf(rawItem);
+      if (!item) continue;
       out.push({ id: item.id, title: item.title ?? item.href, href: item.href, icon: item.icon });
     }
-    for (const sub of top.subCategories ?? []) {
-      for (const item of sub.items ?? []) {
+    for (const sub of recordsOf(top.subCategories)) {
+      for (const rawItem of recordsOf(sub.items)) {
+        const item = siteItemOf(rawItem);
+        if (!item) continue;
         out.push({ id: item.id, title: item.title ?? item.href, href: item.href, icon: item.icon });
       }
     }
@@ -407,15 +431,15 @@ export async function syncNewBaselineSites(
 
 /** 数一份导航文档的类目与站点（与 writeNavigationData 的遍历口径一致） */
 export function countNavigationDoc(data: unknown): { categories: number; sites: number } {
-  const items = (data as { navigationItems?: any[] })?.navigationItems || [];
+  const items = isRecord(data) ? recordsOf(data.navigationItems) : [];
   let categories = 0;
   let sites = 0;
   for (const top of items) {
     categories++;
-    sites += top.items?.length || 0;
-    for (const sub of top.subCategories || []) {
+    sites += recordsOf(top.items).length;
+    for (const sub of recordsOf(top.subCategories)) {
       categories++;
-      sites += sub.items?.length || 0;
+      sites += recordsOf(sub.items).length;
     }
   }
   return { categories, sites };

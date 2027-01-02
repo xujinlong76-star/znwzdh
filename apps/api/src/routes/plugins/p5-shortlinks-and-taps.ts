@@ -30,6 +30,14 @@ import {
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isScoredAuditNote(value: unknown): value is Record<string, unknown> & { score: number } {
+  return isRecord(value) && typeof value.score === "number";
+}
+
 /**
  * 精选订阅源：2026-11-10 审计实测，原先写死的三条 navhub-org/community-taps
  * 外链（featured.json / ai-agents.json / homelab.json）全部返回 404——源根本
@@ -495,10 +503,11 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
       });
       if (internalHost) deductions += 50;
 
-      let parsedNote: any = null;
+      let parsedNote: unknown = null;
       if (plugin.reviewNote) {
         try {
-          parsedNote = JSON.parse(plugin.reviewNote);
+          const parsed: unknown = JSON.parse(plugin.reviewNote);
+          if (isRecord(parsed)) parsedNote = parsed;
         } catch {
           // not json
         }
@@ -514,9 +523,7 @@ export const pluginRoutesPart5: FastifyPluginAsync<{ ctx: AppContext }> = async 
        *  - level 不允许出现 safe，最高只能到 low_risk；
        *  - decision 固定 pending_review，不再用 status 反推「approve」。
        */
-      const hasAuditNote = parsedNote !== null && typeof parsedNote.score === "number";
-
-      if (!hasAuditNote) {
+      if (!isScoredAuditNote(parsedNote)) {
         const staticScore = Math.max(0, 100 - deductions);
         return {
           ok: true,

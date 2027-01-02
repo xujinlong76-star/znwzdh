@@ -6,7 +6,7 @@
  * 本文件由 plugins.ts 的 pluginRoutes 直接调用（不经 register：register 会把路由
  * 延后到父级 ready 之后，改变注册顺序）。
  */
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { indexSitesBatch } from "../../index-site.ts";
 import { indexPluginsBatch, indexItemFromManifest, removePluginIndex } from "../../index-plugin.ts";
@@ -158,7 +158,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 更新插件版本/清单 (PUT / PATCH)
    * 状态自动重置为 pending，清空 published_at
    */
-  const updateHandler = async (req: any, reply: any) => {
+  const updateHandler = async (req: FastifyRequest, reply: FastifyReply) => {
     const { slug } = req.params as { slug: string };
     const body = (req.body ?? {}) as { manifest?: unknown } & Record<string, unknown>;
     const manifestInput = body.manifest ?? body;
@@ -289,7 +289,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 混进去会污染用户侧统计。可追溯性由 `audit_logs`（action='plugin.review'）
    * 承担——`GET /api/me/activity` 读的也是它，用户能看到与自己相关的审核记录。
    */
-  const reviewHandler = async (req: any, reply: any) => {
+  const reviewHandler = async (req: FastifyRequest, reply: FastifyReply) => {
     const { slug } = req.params as { slug: string };
     const body = z
       .object({
@@ -632,7 +632,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 卸载插件 (DELETE & POST)
    * removeSites: true 可选将插件带来的站点软删除
    */
-  const uninstallHandler = async (req: any, reply: any) => {
+  const uninstallHandler = async (req: FastifyRequest, reply: FastifyReply) => {
     const { slug } = req.params as { slug: string };
     // 卸载会按 identity 找安装记录，并默认把该用户「由插件带入」的站点**软删除**
     // （removeSites 缺省为 true）。无票自称他人身份 =  anyone 可以清空他人的库。
@@ -697,7 +697,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 不必卸载；启用恢复。作用在「自己的安装记录」上，身份即权限边界。
    * store 层幂等：重复禁用/启用返回 disabled 状态与 changed=false。
    */
-  const disableEnableHandler = (enable: boolean) => async (req: any, reply: any) => {
+  const disableEnableHandler = (enable: boolean) => async (req: FastifyRequest, reply: FastifyReply) => {
     const { slug } = req.params as { slug: string };
     if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");
     const identity = extractPluginIdentity(req);

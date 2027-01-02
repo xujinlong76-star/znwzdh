@@ -19,11 +19,11 @@ afterEach(() => {
 })
 
 function stubFetch(status = 200, body = 'ok') {
-  const calls: Array<{ url: string; body: string }> = []
+  const calls: Array<{ url: string; body: string; redirect?: string }> = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: unknown, init?: RequestInit) => {
-      calls.push({ url: String(url), body: String(init?.body ?? '') })
+      calls.push({ url: String(url), body: String(init?.body ?? ''), redirect: init?.redirect })
       return new Response(body, { status })
     }),
   )
@@ -129,6 +129,16 @@ describe('sendHarvestWebhookNotification（R70）', () => {
     expect(result.error).toBe('Webhook returned HTTP 500')
     expect(result.error).not.toContain('SECRET-TOKEN')
     expect(calls).toHaveLength(1)
+  })
+
+  it('不跟随重定向：302 按未送达处理，防绕过链路本地守卫（SEC-22 同口径）', async () => {
+    const calls = stubFetch(302, '')
+    const result = await sendHarvestWebhookNotification(report(), {
+      url: 'https://hooks.example.com/hook',
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.redirect).toBe('manual')
+    expect(result).toEqual({ success: false, error: 'Webhook returned HTTP 302' })
   })
 
   it('fetch 抛错只回固定文案，不带目标地址', async () => {

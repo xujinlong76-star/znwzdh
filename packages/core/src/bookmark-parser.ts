@@ -483,6 +483,23 @@ function hasMarkdownLink(text: string): boolean {
 }
 
 /**
+ * 递归统计全部条目数（含任意深度 subFolders）。
+ * Netscape 导入的条目大多落在子文件夹里，只加顶层 items 会把
+ * totalItems 严重少报（导入预览/计数与实际落库不一致）。
+ * 迭代栈遍历：恶意深嵌套 HTML 不靠调用栈深度。
+ */
+function countBookmarkItems(folders: ParsedBookmarkFolder[]): number {
+  let total = 0
+  const stack: ParsedBookmarkFolder[] = [...folders]
+  while (stack.length > 0) {
+    const folder = stack.pop()!
+    total += folder.items.length
+    if (folder.subFolders) stack.push(...folder.subFolders)
+  }
+  return total
+}
+
+/**
  * 自动嗅探格式并调用对应解析引擎
  */
 export function parseUniversalBookmarks(content: string): {
@@ -513,7 +530,7 @@ export function parseUniversalBookmarks(content: string): {
               .filter((it) => Boolean(it.href)),
           }))
           .filter((f) => f.items.length > 0)
-        const total = folders.reduce((acc, f) => acc + f.items.length, 0)
+        const total = countBookmarkItems(folders)
         return { format: 'json', folders, totalItems: total }
       }
     } catch {}
@@ -522,7 +539,7 @@ export function parseUniversalBookmarks(content: string): {
   // 2. 检查是否为 Netscape HTML
   if (/<h3|<dl|<dt|<a\s/i.test(trimmed) && (trimmed.includes('DOCTYPE NETSCAPE') || trimmed.includes('<A HREF='))) {
     const folders = parseNetscapeBookmarksHtml(trimmed)
-    const total = folders.reduce((acc, f) => acc + f.items.length, 0)
+    const total = countBookmarkItems(folders)
     return { format: 'netscape_html', folders, totalItems: total }
   }
 
@@ -532,13 +549,13 @@ export function parseUniversalBookmarks(content: string): {
   // 改用 hasMarkdownLink 线性扫描（indexOf 递增），语义等价。
   if (/^#{1,4}\s+/m.test(trimmed) || hasMarkdownLink(trimmed)) {
     const folders = parseMarkdownBookmarks(trimmed)
-    const total = folders.reduce((acc, f) => acc + f.items.length, 0)
+    const total = countBookmarkItems(folders)
     return { format: 'markdown', folders, totalItems: total }
   }
 
   // 4. 回退为 OneTab / 纯 URL 文本流
   const folders = parseOneTabExportText(trimmed)
-  const total = folders.reduce((acc, f) => acc + f.items.length, 0)
+  const total = countBookmarkItems(folders)
   return { format: 'onetab_text', folders, totalItems: total }
 }
 

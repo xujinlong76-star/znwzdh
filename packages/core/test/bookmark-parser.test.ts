@@ -194,6 +194,24 @@ describe('全格式书签智能解析与语义去重清洗引擎 (Universal Book
     expect(mdResult.totalItems).toBe(1)
   })
 
+  it('totalItems 含子文件夹条目：嵌套 Netscape 不少报', () => {
+    const nested = [
+      '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>',
+      '<DT><H3>外层</H3><DL><p>',
+      '<DT><A HREF="https://a.com">A</A>',
+      '<DT><H3>内层</H3><DL><p>',
+      '<DT><A HREF="https://b.com">B</A>',
+      '<DT><A HREF="https://c.com">C</A>',
+      '<DT><H3>最内层</H3><DL><p>',
+      '<DT><A HREF="https://d.com">D</A>',
+      '</DL><p></DL><p></DL><p></DL>',
+    ].join('\n')
+    const result = parseUniversalBookmarks(nested)
+    expect(result.format).toBe('netscape_html')
+    // 外层 1 + 内层 2 + 最内层 1；旧实现只加顶层 items 得 1
+    expect(result.totalItems).toBe(4)
+  })
+
   it('Markdown 嗅探：链接探测是线性的，100KB 全 `[` 不阻塞（CodeQL #20）', () => {
     const input = '['.repeat(100000)
     const t0 = Date.now()

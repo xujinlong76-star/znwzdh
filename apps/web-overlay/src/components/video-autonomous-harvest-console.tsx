@@ -118,13 +118,14 @@ export function VideoAutonomousHarvestPanel({
           },
         ])
       }
-    } catch (err: any) {
+    } catch (err) {
+      const message = err && typeof err === 'object' && 'message' in err ? err.message : undefined
       setLogs(prev => [
         ...prev,
         {
           timestamp: Date.now(),
           level: 'rejected',
-          message: `❌ 网络或服务通信失败: ${err?.message || err}`,
+          message: `❌ 网络或服务通信失败: ${message || err}`,
         },
       ])
     } finally {

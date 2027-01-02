@@ -96,7 +96,7 @@ export function ModularCanvas() {
   const [isAiGenOpen, setIsAiGenOpen] = useState(false)
   const [isExportPluginOpen, setIsExportPluginOpen] = useState(false)
   const [isTimeMachineOpen, setIsTimeMachineOpen] = useState(false)
-  const [configTargetWidget, setConfigTargetWidget] = useState<any | null>(null)
+  const [configTargetWidget, setConfigTargetWidget] = useState<WidgetInstance | null>(null)
   const [exportNotice, setExportNotice] = useState<{ text: string; tone: NoticeTone } | null>(null)
   const [isCreatingBoard, setIsCreatingBoard] = useState(false)
   const [newBoardName, setNewBoardName] = useState('')
@@ -156,8 +156,8 @@ export function ModularCanvas() {
   useEffect(() => {
     try {
       const savedBg = readRaw('navhub_modular_bg_style')
-      if (savedBg && ['dots', 'grid', 'aurora', 'clean'].includes(savedBg)) {
-        setCanvasBg(savedBg as any)
+      if (savedBg === 'dots' || savedBg === 'grid' || savedBg === 'aurora' || savedBg === 'clean') {
+        setCanvasBg(savedBg)
       }
     } catch {
       // 读不到就沿用默认画布背景：纯外观偏好，不值得打扰用户

@@ -58,10 +58,9 @@ export function getModifierKey(): '⌘' | 'Ctrl' {
  */
 export function isTouchDevice(): boolean {
   if (!isClient()) return false
-  const nav = (window.navigator || {}) as any
   return (
     'ontouchstart' in window ||
-    (nav.maxTouchPoints || 0) > 0 ||
+    (window.navigator?.maxTouchPoints || 0) > 0 ||
     window.matchMedia?.('(pointer: coarse)').matches === true
   )
 }

@@ -109,11 +109,12 @@ export async function probeSourceHealth(
       healthy: true,
       latencyMs: Date.now() - start,
     }
-  } catch (err: any) {
+  } catch (err) {
+    const message = err && typeof err === 'object' && 'message' in err ? err.message : undefined
     return {
       healthy: false,
       latencyMs: Date.now() - start,
-      error: err?.message || 'Mirror probe timeout or network failure',
+      error: typeof message === 'string' && message ? message : 'Mirror probe timeout or network failure',
     }
   }
 }

@@ -103,11 +103,13 @@ export function LiveApiWidget({ config }: LiveApiWidgetProps) {
       }
       setLastUpdated(new Date())
       failuresRef.current = 0
-    } catch (err: any) {
+    } catch (err) {
       // 主动取消不计失败、不刷错误态
-      if (err?.name === 'AbortError') return
+      const failure = err && typeof err === 'object' ? err : null
+      if (failure && 'name' in failure && failure.name === 'AbortError') return
       failuresRef.current += 1
-      setErrorMsg(err?.message || '抓取失败')
+      const message = failure && 'message' in failure ? failure.message : undefined
+      setErrorMsg(typeof message === 'string' && message ? message : '抓取失败')
       setStatusOk(false)
     } finally {
       clearTimeout(timeoutId)

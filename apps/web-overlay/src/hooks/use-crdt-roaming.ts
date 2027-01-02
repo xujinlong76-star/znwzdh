@@ -281,7 +281,7 @@ export function useCrdtRoaming({ enabled = true }: UseCrdtRoamingOptions = {}) {
 
   // 提交并广播原子操作（未启用时直接丢弃：未登录不产生任何云端写入）
   const dispatchOp = useCallback(
-    async <T = any>(type: CRDTOpType, entityId: string, payload: T) => {
+    async <T>(type: CRDTOpType, entityId: string, payload: T) => {
       if (!enabled) return
       const cid = clientIdRef.current || 'client_anon'
       const op = createCRDTOperation(type, entityId, payload, cid)

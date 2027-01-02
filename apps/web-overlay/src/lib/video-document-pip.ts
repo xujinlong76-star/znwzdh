@@ -48,7 +48,10 @@ export function createDocumentPipController(
       }
 
       try {
-        const docPip = (window as any).documentPictureInPicture
+        const docPip = (window as Window & {
+          documentPictureInPicture?: { requestWindow(options: DocumentPipOptions): Promise<Window> }
+        }).documentPictureInPicture
+        if (!docPip) return false
         const width = defaultOptions?.width || 480
         const height = defaultOptions?.height || 280
 

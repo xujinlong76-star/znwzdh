@@ -118,7 +118,7 @@ export function buildDailyChartModel(daily: HubAiDailyTrendPoint[]): DailyChartM
       label: d.day.slice(5), // MM-DD
       segments: segs,
       totalCalls: d.calls,
-      errorCalls: (d as any).errorCalls ?? 0,
+      errorCalls: d.errorCalls ?? 0,
       costRmb: d.costRmb,
       cumCostRmb: hasAnyCost ? Number(cum.toFixed(6)) : null,
     }

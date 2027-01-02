@@ -22,6 +22,7 @@ import {
 } from '@/registry/new-york/ui/dropdown-menu'
 import { useToast } from '@/components/ui/use-toast'
 import { copyText } from '@/lib/clipboard'
+import type { CustomCategory } from '@/lib/modular/home-diy-storage'
 import {
   batchExportSitesToMarkdown,
   batchExportSitesToOneTab,
@@ -30,11 +31,7 @@ import {
 
 interface BatchOperationDockProps {
   selectedSites: BatchSiteItem[]
-  customCategories: Array<{
-    id: string
-    title: string
-    items: any[]
-  }>
+  customCategories: Pick<CustomCategory, 'id' | 'title' | 'items'>[]
   onClearSelection: () => void
   onSelectAll?: () => void
   totalCount?: number

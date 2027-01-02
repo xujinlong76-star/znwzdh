@@ -129,7 +129,7 @@ export function buildCategoryTabs(
  * @param config 小组件配置
  * @returns 分类精选站点小组件
  */
-export function CustomCategoryWidget({ config }: { config?: Record<string, any> }) {
+export function CustomCategoryWidget({ config }: { config?: Record<string, unknown> }) {
   const configuredRef = trimText(config?.categoryId)
   const limit = clampLimit(config?.limit)
 

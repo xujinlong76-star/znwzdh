@@ -88,4 +88,30 @@ describe("upsertOauthUser：username 兜底的认领边界", () => {
     const named = await repo.raw("SELECT id FROM users WHERE username = 'carol'");
     expect(named.map((r) => String(r.id))).toEqual(["github:3003"]);
   });
+
+  it("username 兜底不可认领 credentials 行（同名显示名防改邮箱接管）", async () => {
+    // 本地邮箱/密码注册行：裸 UUID + password_hash 非空 + source='local'
+    await repo.run(
+      "INSERT INTO users (id, username, password_hash, role, email, source, created_at) VALUES ('uuid-victim', 'victim', 'hash123', 'user', 'victim@example.com', 'local', 1)",
+    );
+    // 攻击者把显示名设为 victim 后 OAuth 登录触发 sync
+    const attacker = await repo.upsertOauthUser({
+      id: "github:5005",
+      username: "victim",
+      email: "attacker@example.com",
+    });
+    // 不得认领受害者行：新建消歧行
+    expect(attacker.id).toBe("github:5005");
+    expect(attacker.username).toBe("victim-5005");
+    // 受害者行邮箱/source 未被覆写（忘记密码仍发往本人邮箱）
+    const victimRow = (await repo.raw("SELECT * FROM users WHERE id = 'uuid-victim'"))[0]!;
+    expect(String(victimRow.email)).toBe("victim@example.com");
+    expect(String(victimRow.source)).toBe("local");
+    // 不得写入身份合并 alias
+    const aliases = await repo.raw(
+      "SELECT alias FROM identity_aliases WHERE alias = ?",
+      ["uuid-victim"],
+    );
+    expect(aliases).toEqual([]);
+  });
 });

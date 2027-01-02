@@ -244,16 +244,6 @@ const MOUSE_ONLY_ALLOWLIST: MouseOnlyAllowlistEntry[] = [
       "浮层打开时在 document 捕获阶段监听 keydown，Esc 走 entry.close() 关掉最上层浮层，" +
       "面板带 role='dialog' + tabIndex=-1 供读屏与焦点定位。遮罩 aria-hidden，本就不在辅助树里。",
   },
-  {
-    file: "src/components/site-sub-links.tsx",
-    marker: /^<div\s+className="sl-backdrop"\s+onClick=\{\(\) => setPopup\(null\)\}\s*>$/,
-    evidence: [
-      /^\s*window\.addEventListener\(['"]keydown['"],\s*onKeyDown\)/m,
-      // 关闭必须在对应处理器的 Escape 分支里；滚动、遮罩和按钮也会调用 setPopup(null)。
-      /^\s*const onKeyDown = \(e: KeyboardEvent\) => \{\s*if \(e\.key === ['"]Escape['"]\) \{\s*(?:clearTimers\(\);?\s*)?setPopup\(null\)/m,
-    ],
-    why: "说明面板可点遮罩关闭；打开时监听 keydown，Escape 清理定时器并关闭同一个 popup。",
-  },
   // Spotlight 的三种结果行以前靠白名单说明「键盘走 ↑/↓ + Enter」。
   // 现在它们是真列表语义（role=option + aria-selected + 搜索框的 aria-activedescendant），
   // 不再是「只有鼠标」的写法，改由文末的 describe 直接断言这套接线。
@@ -291,7 +281,8 @@ describe("全仓扫描：能点的地方键盘也要能到", () => {
 
   it("扫描确实扫到了东西（正则写错导致空跑时要立刻发现）", () => {
     expect(sources.length).toBeGreaterThan(60);
-    expect(hits.length).toBeGreaterThanOrEqual(3);
+    // W0-3 已将 site-sub-links.tsx 遮罩迁至 overlay 公共原语，全仓回落至 2 处白名单命中
+    expect(hits.length).toBeGreaterThanOrEqual(2);
     // 每条只解释一处，复制同样的遮罩也需要独立审核。
     expect(hits.length).toBe(MOUSE_ONLY_ALLOWLIST.length);
   });

@@ -174,7 +174,9 @@ export async function hubGetDetailed<T>(
       }
       const res = await fetch(url, init)
       if (!res.ok) {
-        void res.body?.cancel().catch(() => {})
+        void res.body?.cancel().catch(() => {
+          /* 上游非 2xx 已被归类为具体失败原因，响应体清理失败不改变降级结果 */
+        })
         const reason: HubFailureReason =
           res.status === 429
             ? 'rate_limited'
@@ -294,8 +296,18 @@ export async function hubGetProbe<T>(
     // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
     const load = async (): Promise<HubProbe<T>> => {
       const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-      if (res.status === 404) { void res.body?.cancel().catch(() => {}); return { status: 'miss' } }
-      if (!res.ok) { void res.body?.cancel().catch(() => {}); return { status: 'failed' } }
+      if (res.status === 404) {
+        void res.body?.cancel().catch(() => {
+          /* 404 已确认资源不存在并返回 miss，响应体清理失败不改变该结论 */
+        })
+        return { status: 'miss' }
+      }
+      if (!res.ok) {
+        void res.body?.cancel().catch(() => {
+          /* 非 2xx 探针结果统一降级为 failed，响应体清理失败不改变该状态 */
+        })
+        return { status: 'failed' }
+      }
       // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
       // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
       const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)

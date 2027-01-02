@@ -232,11 +232,15 @@ describe('真实 navigation.json 端到端（本基底 1649 站）', () => {
     const entries = flattenNavigationItems(nav)
     expect(entries.length).toBe(1649)
     const index = buildLiveIndex(entries)
-    const resolved = resolveFavorite(OLD_REMOVE_BG(), index)
+    const pixlr = index.get(PIXLR_ENTRY.id)
+    expect(pixlr?.icon).toBe('/brand-icons/pixlr.png')
+    const old = OLD_REMOVE_BG()
+    const resolved = resolveFavorite(old, index)
     expect(resolved).toMatchObject({
+      siteId: old.siteId,
       title: 'Pixlr Remove BG',
       href: 'https://pixlr.com/remove-background',
-      icon: 'https://pixlr.com/favicon.ico',
+      icon: pixlr?.icon,
     })
     expect(resolved.description).toBe('免费在线 AI 抠图去背景')
   })

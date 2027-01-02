@@ -50,13 +50,20 @@ interface DeclarativeWidgetFeedItem {
   tag?: string
 }
 
+type DeclarativeWidgetItem =
+  | DeclarativeWidgetKpiItem
+  | DeclarativeWidgetKeyValueItem
+  | DeclarativeWidgetProgressItem
+  | DeclarativeWidgetFeedItem
+  | { status: string }
+
 interface DeclarativeWidgetConfig {
   title?: string
   description?: string
   layout?: 'kpi-grid' | 'key-value' | 'progress-bar' | 'feed-list' | 'status-badge'
   endpoint?: string
   refreshIntervalSeconds?: number
-  items?: any[]
+  items?: DeclarativeWidgetItem[]
   status?: 'operational' | 'degraded' | 'maintenance' | 'unknown'
 }
 
@@ -128,6 +135,51 @@ function isSameOriginWidgetEndpoint(raw?: string): boolean {
 /** D-12：微组件响应字节上限，超限拒绝解析（防大响应打爆标签页内存） */
 const MAX_WIDGET_RESPONSE_BYTES = 256 * 1024
 
+function isWidgetRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function widgetText(value: unknown): string | number | null | undefined {
+  // 进度计算中 Number(null) 为 0，不能把显式 null 与缺字段合并。
+  return value === null || typeof value === 'string' || typeof value === 'number' ? value : undefined
+}
+
+// 远端行可缺字段，保留条目顺序和数量；只把可展示的标量送入 JSX。
+function readWidgetRow(value: unknown) {
+  const row = isWidgetRecord(value) ? value : {}
+  return {
+    label: widgetText(row.label),
+    key: widgetText(row.key),
+    value: widgetText(row.value),
+    unit: widgetText(row.unit),
+    trend: typeof row.trend === 'string' ? row.trend : undefined,
+    trendValue: widgetText(row.trendValue),
+    highlight: Boolean(row.highlight),
+    title: widgetText(row.title),
+    current: widgetText(row.current),
+    total: widgetText(row.total),
+    url: typeof row.url === 'string' ? row.url : undefined,
+    date: widgetText(row.date),
+    tag: widgetText(row.tag),
+    status: typeof row.status === 'string' ? row.status : undefined,
+  }
+}
+
+type WidgetRow = Partial<ReturnType<typeof readWidgetRow>>
+type WidgetData = WidgetRow[] | { items: WidgetRow[]; status?: string }
+
+function normalizeWidgetData(json: unknown): WidgetData {
+  if (Array.isArray(json)) return json.map(readWidgetRow)
+  if (json === null) throw new Error('invalid-widget-response')
+  if (isWidgetRecord(json) && Array.isArray(json.items)) {
+    return {
+      items: json.items.map(readWidgetRow),
+      status: typeof json.status === 'string' ? json.status : undefined,
+    }
+  }
+  return [readWidgetRow(json)]
+}
+
 /** 有界读 JSON：先看 content-length，再流式累计字节，超限抛错 */
 async function readWidgetJsonLimited(res: Response): Promise<unknown> {
   const declared = Number(res.headers.get('content-length') ?? 0)
@@ -178,19 +230,13 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
   const intervalSec = Math.max(10, config?.refreshIntervalSeconds || 60)
 
   const [loading, setLoading] = useState(false)
-  const [data, setData] = useState<any>(config?.items || [])
+  const [data, setData] = useState<WidgetData>(config?.items || [])
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
   // 包装形态 {status, items:[...]}：items 作数据列，顶层 status 供 status-badge 读取
-  const wrapperStatus = !Array.isArray(data) && typeof (data as { status?: unknown })?.status === 'string'
-    ? ((data as { status: string }).status)
-    : undefined
-  const dataList = Array.isArray(data)
-    ? data
-    : Array.isArray((data as { items?: unknown })?.items)
-      ? ((data as { items: unknown[] }).items)
-      : []
+  const wrapperStatus = !Array.isArray(data) && typeof data.status === 'string' ? data.status : undefined
+  const dataList = Array.isArray(data) ? data : Array.isArray(data.items) ? data.items : []
   // 空态门控：无数据、非加载中、无错误时才显示空态（取数中不闪烁）
   // status-badge 有状态报告时不走空态（items 为空也要显状态）
   const isEmpty = !loading && !errorMsg && dataList.length === 0 && !(layout === 'status-badge' && (wrapperStatus || config?.status))
@@ -221,9 +267,8 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
     try {
       const res = await fetch(endpoint, { cache: 'no-store', signal: ctrl.signal })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = (await readWidgetJsonLimited(res)) as { items?: unknown } | unknown[]
-      // 包装形态 {status, items} 原样保留：拆 items 会丢顶层 status，渲染层读不到
-      setData(Array.isArray(json) ? json : Array.isArray(json.items) ? json : [json])
+      const json = await readWidgetJsonLimited(res)
+      setData(normalizeWidgetData(json))
       setLastUpdated(new Date())
       failureStreakRef.current = 0
       setFailureStreak(0)
@@ -309,7 +354,7 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
           <WidgetEmptyState onConfigure={onConfigure} />
         ) : layout === 'kpi-grid' ? (
           <div className="grid grid-cols-2 gap-2.5 h-full items-center">
-            {dataList.map((kpi: DeclarativeWidgetKpiItem, idx: number) => (
+            {dataList.map((kpi, idx) => (
               <div
                 key={idx}
                 className="p-2.5 rounded-xl border border-border/60 bg-muted/40 flex flex-col justify-between"
@@ -343,7 +388,7 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
           </div>
         ) : layout === 'key-value' ? (
           <div className="space-y-2">
-            {dataList.map((kv: DeclarativeWidgetKeyValueItem, idx: number) => (
+            {dataList.map((kv, idx) => (
               <div
                 key={idx}
                 className="flex items-center justify-between p-2 rounded-lg bg-muted/30 border border-border/40 text-xs"
@@ -361,8 +406,8 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
           </div>
         ) : layout === 'progress-bar' ? (
           <div className="space-y-3">
-            {dataList.map((prog: DeclarativeWidgetProgressItem, idx: number) => {
-              const pct = Math.min(100, Math.round((prog.current / Math.max(1, prog.total)) * 100))
+            {dataList.map((prog, idx) => {
+              const pct = Math.min(100, Math.round((Number(prog.current) / Math.max(1, Number(prog.total))) * 100))
               return (
                 <div key={idx} className="space-y-1">
                   <div className="flex justify-between text-xs">
@@ -383,7 +428,7 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
           </div>
         ) : layout === 'feed-list' ? (
           <div className="space-y-2">
-            {dataList.map((item: DeclarativeWidgetFeedItem, idx: number) => {
+            {dataList.map((item, idx) => {
               const safeHref = isSafeWidgetUrl(item.url) ? item.url! : '#'
               return (
                 <a
@@ -417,11 +462,9 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
           // status 字段；degraded/maintenance 如实呈现，未知/缺失显中性态，
           // 绝不因「有数据」就断言运行正常
           (() => {
-            // 实时 payload 优先于静态配置；包装形态 {status, items} 的顶层 status
-            // 在取数层已并入 dataList 首项时同样可读，缺失则回退 config.status
-            const payloadStatus = wrapperStatus ?? (typeof (dataList[0] as { status?: unknown })?.status === 'string'
-              ? ((dataList[0] as { status: string }).status)
-              : undefined)
+            // 实时 payload 优先于静态配置：顶层状态 → 首项状态 → config.status。
+            const firstStatus = dataList[0]?.status
+            const payloadStatus = wrapperStatus ?? (typeof firstStatus === 'string' ? firstStatus : undefined)
             const effectiveStatus = payloadStatus ?? config?.status
             const view = effectiveStatus === 'operational'
               ? { title: '系统运行正常', desc: '数据源报告状态正常', cls: 'bg-success/10 border-success/20 text-success-foreground' }

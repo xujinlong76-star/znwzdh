@@ -34,7 +34,7 @@ interface DetailModalsProps {
   identity: string
   loading: boolean
   modalMode: 'install' | 'uninstall' | 'upgrade'
-  manifest: any
+  manifest: HubPluginItem['manifest']
   installModalOpen: boolean
   setInstallModalOpen: (v: boolean) => void
   reportModalOpen: boolean
@@ -48,7 +48,7 @@ interface DetailModalsProps {
   auditReport: HubPluginAuditReport | null
   studioModalOpen: boolean
   setStudioModalOpen: (v: boolean) => void
-  studioInitialManifest?: any
+  studioInitialManifest?: PluginManifest
   loadDetail: () => void
 }
 

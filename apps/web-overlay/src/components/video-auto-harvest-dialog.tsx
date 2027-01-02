@@ -2,9 +2,7 @@
 
 import React, { useState, useMemo } from 'react'
 import dynamic from 'next/dynamic'
-import {
-  type TrendingHarvestResult,
-} from '@/lib/video-trending-harvester'
+import type { VideoHarvestReport } from '@/lib/video-harvester'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/registry/new-york/ui/dialog'
 import { Button } from '@/registry/new-york/ui/button'
 import { Input } from '@/registry/new-york/ui/input'
@@ -25,8 +23,8 @@ import {
 import { formatDuration } from '@/lib/video-format'
 import { cn } from '@/lib/utils'
 import { ensureAdminSession } from '@/lib/client-auto-auth'
-import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
-import type { VideoPlatformType } from '@/types/navigation'
+import { lookupVideoPlatform } from '@/lib/video-platform-registry'
+import type { VideoConfig, VideoPlatformType } from '@/types/navigation'
 
 const HARVEST_PLATFORMS: Array<{ id: VideoPlatformType; label: string; color: string }> = [
   { id: 'bilibili', label: '哔哩哔哩 (B站)', color: '#00A1D6' },
@@ -56,6 +54,25 @@ interface VideoAutoHarvestDialogProps {
   onOpenChange: (open: boolean) => void
   onHarvestCompleted?: () => void
   defaultCategoryId?: string
+}
+
+// 手动采集的预览允许缺失评分、时长，并携带筛选用的真实元数据。
+interface HarvestPreview {
+  timestamp: number
+  harvestedCount: number
+  categoriesEnriched: string[]
+  topDiscoveredVideos: Array<{
+    title: string
+    category: string
+    subCategory?: string
+    mainCategory: string
+    author: string
+    hotIndex: number | null
+    durationSec: number | null
+    tags: string[]
+    difficulty: VideoConfig['difficulty']
+    platform: VideoPlatformType
+  }>
 }
 
 /**
@@ -95,8 +112,8 @@ export function VideoAutoHarvestDialog({
   const [isHarvesting, setIsHarvesting] = useState<boolean>(false)
   const [currentStep, setCurrentStep] = useState<number>(0) // 0: 就绪, 1: 全网雷达, 2: 质量筛除, 3: 语义分流, 4: HD标签入库
   const [logs, setLogs] = useState<string[]>([])
-  const [result, setResult] = useState<TrendingHarvestResult | null>(null)
-  const [reportDetails, setReportDetails] = useState<any>(null)
+  const [result, setResult] = useState<HarvestPreview | null>(null)
+  const [reportDetails, setReportDetails] = useState<VideoHarvestReport | null>(null)
   const [activeFilter, setActiveFilter] = useState<'all' | 'high_quality' | 'beginner' | 'advanced'>('all')
   /** 采集中心唯一入口内的两个 tab：手动采集 / 自动巡航（后端各走各的接口） */
   const [tab, setTab] = useState<'manual' | 'autonomous'>('manual')
@@ -160,9 +177,9 @@ export function VideoAutoHarvestDialog({
         throw new Error(`服务端采集调度返回 HTTP ${response.status}`)
       }
 
-      const json = await response.json()
+      const json: { report?: VideoHarvestReport | null } = await response.json()
       const report = json.report
-      setReportDetails(report)
+      setReportDetails(report ?? null)
 
       setCurrentStep(4)
       setLogs(prev => [
@@ -171,13 +188,13 @@ export function VideoAutoHarvestDialog({
         `[Smart Router] 智能匹配子分类并去重：通过 ${report?.totalAddedCount || 0} 部，替换过时 ${report?.totalReplacedCount || 0} 部。`,
       ])
 
-      const res: TrendingHarvestResult = {
+      const res: HarvestPreview = {
         timestamp: report?.timestamp || Date.now(),
         harvestedCount: (report?.totalAddedCount || 0) + (report?.totalReplacedCount || 0),
         categoriesEnriched: (report?.categorySummaries || [])
-          .filter((c: any) => c.addedCount > 0 || c.replacedCount > 0)
-          .map((c: any) => c.categoryTitle),
-        topDiscoveredVideos: (report?.additions || []).slice(0, 16).map((a: any) => ({
+          .filter((c) => c.addedCount > 0 || c.replacedCount > 0)
+          .map((c) => c.categoryTitle),
+        topDiscoveredVideos: (report?.additions || []).slice(0, 16).map((a) => ({
           title: a.item?.title || '新采集视频',
           category: a.subCategoryTitle ? `${a.categoryTitle} · ${a.subCategoryTitle}` : a.categoryTitle,
           subCategory: a.subCategoryTitle,
@@ -206,10 +223,11 @@ export function VideoAutoHarvestDialog({
       }
 
       setResult(res)
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err && typeof err === 'object' && 'message' in err ? err.message : undefined
       setLogs(prev => [
         ...prev,
-        `❌ [Error] 采集流水线异常: ${err?.message || err}`,
+        `❌ [Error] 采集流水线异常: ${message || err}`,
       ])
     } finally {
       setIsHarvesting(false)
@@ -219,7 +237,7 @@ export function VideoAutoHarvestDialog({
   // 结果集根据筛选过滤
   const filteredDiscoveredVideos = useMemo(() => {
     if (!result?.topDiscoveredVideos) return []
-    return result.topDiscoveredVideos.filter((v: any) => {
+    return result.topDiscoveredVideos.filter((v) => {
       if (activeFilter === 'high_quality') return (v.hotIndex ?? 0) >= 90
       if (activeFilter === 'beginner') return v.difficulty === 'beginner'
       if (activeFilter === 'advanced') return v.difficulty === 'advanced' || v.difficulty === 'intermediate'
@@ -468,16 +486,16 @@ export function VideoAutoHarvestDialog({
               {result.topDiscoveredVideos.length > 0 && (
                 <div className="flex items-center gap-1.5 pt-1 overflow-x-auto">
                   <span className="text-[11px] text-muted-foreground shrink-0">快速查看:</span>
-                  {[
+                  {([
                     { id: 'all', label: `全部 (${result.topDiscoveredVideos.length})` },
-                    { id: 'high_quality', label: `高分精品 ≥90分 (${result.topDiscoveredVideos.filter((v: any) => v.hotIndex >= 90).length})` },
-                    { id: 'beginner', label: `入门教程 (${result.topDiscoveredVideos.filter((v: any) => v.difficulty === 'beginner').length})` },
-                    { id: 'advanced', label: `进阶高阶 (${result.topDiscoveredVideos.filter((v: any) => v.difficulty === 'advanced' || v.difficulty === 'intermediate').length})` },
-                  ].map((tab) => (
+                    { id: 'high_quality', label: `高分精品 ≥90分 (${result.topDiscoveredVideos.filter((v) => (v.hotIndex ?? 0) >= 90).length})` },
+                    { id: 'beginner', label: `入门教程 (${result.topDiscoveredVideos.filter((v) => v.difficulty === 'beginner').length})` },
+                    { id: 'advanced', label: `进阶高阶 (${result.topDiscoveredVideos.filter((v) => v.difficulty === 'advanced' || v.difficulty === 'intermediate').length})` },
+                  ] as const).map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setActiveFilter(tab.id as any)}
+                      onClick={() => setActiveFilter(tab.id)}
                       className={cn(
                         'px-2 py-0.5 rounded-md text-[10px] font-medium transition-colors shrink-0',
                         activeFilter === tab.id
@@ -495,7 +513,7 @@ export function VideoAutoHarvestDialog({
                 <p className="text-muted-foreground text-[11px] py-2 text-center">当前筛选标签下无条目。</p>
               ) : (
                 <div className="space-y-1.5 pt-1 max-h-48 overflow-y-auto pr-1">
-                  {filteredDiscoveredVideos.map((v: any, i: number) => (
+                  {filteredDiscoveredVideos.map((v, i) => (
                     <div
                       key={i}
                       className="p-2.5 rounded-lg bg-card border border-border/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs hover:border-primary/30 transition-colors"
@@ -507,10 +525,10 @@ export function VideoAutoHarvestDialog({
                               className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white shrink-0 shadow-2xs"
                               style={{
                                 backgroundColor:
-                                  (lookupVideoPlatform(v.platform as VideoPlatformType)).badgeColor,
+                                  lookupVideoPlatform(v.platform).badgeColor,
                               }}
                             >
-                              {(lookupVideoPlatform(v.platform as VideoPlatformType)).shortName}
+                              {lookupVideoPlatform(v.platform).shortName}
                             </span>
                           )}
                           <span className="text-xs font-semibold text-foreground truncate">

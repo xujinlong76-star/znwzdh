@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { validatePlugin, publishPlugin } from '@/lib/navhub-api/plugins';
-import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
+import { pluginKindLabel, type SitePackPayload, type WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 import { copyText } from '@/lib/clipboard'
 import {
@@ -26,17 +26,18 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
-interface ExportPluginModalProps {
+type ExportPluginModalProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  kind: 'site-pack' | 'workspace-preset'
   defaultName: string
   defaultSlug?: string
   defaultDescription?: string
   defaultAuthor?: string
   defaultTags?: string[]
-  payload: any
-}
+} & (
+  | { kind: 'site-pack'; payload: SitePackPayload & { staleSnapshot?: boolean } }
+  | { kind: 'workspace-preset'; payload: Partial<WorkspacePresetPayload> & { layout?: readonly unknown[] } }
+)
 
 // 文本转 slug：小写、去特殊字符、空白与下划线折成连字符，空结果回退 custom-plugin
 function slugify(text: string): string {
@@ -176,9 +177,11 @@ export function ExportPluginModal({
       })
       onOpenChange(false)
       router.push(pluginDetailHref(res.slug, res.status))
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+        ? err.message : undefined
       toast.error('投递失败', {
-        description: err?.message || '请检查同名插件冲突或重试',
+        description: message || '请检查同名插件冲突或重试',
       })
     } finally {
       setPublishing(false)

@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import dynamic from 'next/dynamic'
 
 import { PublishIntroSteps } from './publish-intro-steps'
-import { PublishPayloadStep } from './publish-payload-step'
+import { PublishPayloadStep, type PublishValidationResult } from './publish-payload-step'
 
 const AiPluginStudioModal = dynamic(
   () => import('@/components/plugins/ai-plugin-studio-modal').then((m) => m.AiPluginStudioModal),
@@ -97,11 +97,7 @@ export default function PluginPublishPage() {
 
   // 预检校验状态
   const [validating, setValidating] = useState(false)
-  const [validationResult, setValidationResult] = useState<{
-    ok: boolean
-    errors?: string[]
-    summary?: any
-  } | null>(null)
+  const [validationResult, setValidationResult] = useState<PublishValidationResult | null>(null)
 
   // 提交状态
   const [submitting, setSubmitting] = useState(false)
@@ -289,7 +285,11 @@ export default function PluginPublishPage() {
     setCheckingUrls(true)
     setUrlCheckResults(null)
     try {
-      let parsedPayload: any = {}
+      // 体检发生在清单校验前，只读取候选链接并逐项确认字符串类型。
+      let parsedPayload: {
+        sites?: Array<{ url?: unknown }>
+        engines?: Array<{ searchUrl?: unknown }>
+      }
       try {
         parsedPayload = JSON.parse(payloadJson)
       } catch {
@@ -343,7 +343,7 @@ export default function PluginPublishPage() {
 
   // 组合完整 Manifest
   const buildManifest = () => {
-    let parsedPayload: any = {}
+    let parsedPayload: unknown
     try {
       parsedPayload = JSON.parse(payloadJson)
     } catch {

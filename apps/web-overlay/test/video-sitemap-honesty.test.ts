@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import {
   auditVideoSeoReadiness,
@@ -37,6 +38,24 @@ function makeItem(overrides: Partial<NavigationSubItem> = {}): NavigationSubItem
     },
     ...overrides,
   }
+}
+
+function readSource(rel: string) {
+  const src = readFileSync(new URL(`../src/${rel}`, import.meta.url), 'utf8')
+  return ts.createSourceFile(rel, src, ts.ScriptTarget.Latest, true)
+}
+
+function bodyOf(file: ts.SourceFile, name: string) {
+  const body = file.statements.filter(ts.isFunctionDeclaration).find((fn) => fn.name?.text === name)?.body
+  if (!body) throw new Error(`${file.fileName} 缺少 ${name} 函数体`)
+  return body
+}
+
+function expect503(branch: ts.Statement | undefined) {
+  if (!branch) throw new Error('缺少 origin 不可用时的降级分支')
+  const ret = ts.isBlock(branch) ? branch.statements.at(-1) : branch
+  if (!ret || !ts.isReturnStatement(ret)) throw new Error('origin 不可用时必须返回响应')
+  expect(ret.getText()).toMatch(/return\s+new\s+Response\([\s\S]*\bstatus\s*:\s*503\b/)
 }
 
 describe('视频 sitemap 诚实性', () => {
@@ -94,29 +113,59 @@ describe('视频 sitemap 诚实性', () => {
     expect(src).toContain('configuredSiteOrigin()')
   })
 
-  it('route 无语义合并残留：origin 只认配置、空目录守卫在生成层', () => {
-    // 2026-12-23 01:13 两次 unlock 语义合并把 GET 拼坏：items 未定义、
-    // const siteUrl 重复声明、siteOrigin() 不存在，main 编译必红。
-    // 2026-12-23 分片改造：sitemap 生成层移入 lib/video-sitemap-server.ts，
-    // 空目录守卫随之迁移、子片路由纳入同查，意图不变。
-    for (const route of ['sitemap.xml', 'sitemap/[shard]', 'feed.xml']) {
-      const src = readFileSync(
-        new URL(`../src/app/videos/${route}/route.ts`, import.meta.url),
-        'utf8',
-      )
-      expect(src).not.toContain('siteOrigin()')
-      expect(src.match(/const siteUrl/g)).toHaveLength(1)
-      expect(src).toContain('configuredSiteOrigin()')
+  it.each(['sitemap.xml', 'sitemap/[shard]', 'feed.xml'])('%s：GET 的 siteUrl 只取一次配置，禁止请求头兜底', (route) => {
+    const file = readSource(`app/videos/${route}/route.ts`)
+    const get = bodyOf(file, 'GET')
+    // 分开数声明、写入和调用，再校验写入的右值就是该调用，排除注释、孤立调用及二次覆盖。
+    const declarations: ts.VariableDeclaration[] = []
+    const writes: ts.Expression[] = []
+    const calls: ts.CallExpression[] = []
+    function visit(node: ts.Node) {
+      if (ts.isVariableDeclaration(node) && node.name.getText() === 'siteUrl') {
+        declarations.push(node)
+        if (node.initializer) writes.push(node.initializer)
+      }
+      if (ts.isBinaryExpression(node) && node.left.getText() === 'siteUrl' &&
+          node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+        expect(node.operatorToken.kind).toBe(ts.SyntaxKind.EqualsToken)
+        writes.push(node.right)
+      }
+      if (ts.isCallExpression(node) && node.expression.getText() === 'configuredSiteOrigin') calls.push(node)
+      if (ts.isIdentifier(node)) expect(node.text).not.toBe('siteOrigin')
+      node.forEachChild(visit)
     }
-    const feed = readFileSync(
-      new URL('../src/app/videos/feed.xml/route.ts', import.meta.url),
-      'utf8',
-    )
-    expect(feed).toContain("throw new Error('video catalog empty')")
-    const sitemapServer = readFileSync(
-      new URL('../src/lib/video-sitemap-server.ts', import.meta.url),
-      'utf8',
-    )
-    expect(sitemapServer).toContain("throw new Error('video catalog empty')")
+    visit(file)
+    expect(declarations).toHaveLength(1)
+    expect(writes).toHaveLength(1)
+    expect(calls).toHaveLength(1)
+    expect(calls[0].arguments).toHaveLength(0)
+    expect(writes[0]).toBe(calls[0])
+    const declaration = declarations[0]
+    expect(declaration.parent.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let)).not.toBe(0)
+    expect(declaration.parent.parent.parent).toBe(get)
+
+    // index / 子片当前为 const 直赋；feed 分开声明，解析抛错必须由包住赋值的 try 回 503。
+    if (route === 'feed.xml' || !declaration.initializer) {
+      const guarded = get.statements.filter(ts.isTryStatement)
+        .find((stmt) => stmt.tryBlock.statements.includes(calls[0].parent.parent as ts.Statement))
+      expect503(guarded?.catchClause?.block)
+    }
+    const missing = get.statements.filter(ts.isIfStatement).find((stmt) => stmt.expression.getText() === '!siteUrl')
+    expect503(missing?.thenStatement)
+  })
+
+  it('空目录在生成层抛错，不能缓存空版 sitemap 或 feed', () => {
+    const feed = bodyOf(readSource('app/videos/feed.xml/route.ts'), 'buildVideoFeedXml')
+    const sitemap = bodyOf(readSource('lib/video-sitemap-server.ts'), 'loadEnrichedVideoItems')
+    function emptyGuard(body: ts.Block) {
+      const guard = body.statements.filter(ts.isIfStatement).find((stmt) => /^items\.length\s*===\s*0$/.test(stmt.expression.getText()))
+      if (!guard) throw new Error(`${body.getSourceFile().fileName} 缺少空目录守卫`)
+      const branch = guard.thenStatement
+      const first = ts.isBlock(branch) ? branch.statements[0] : branch
+      if (!first || !ts.isThrowStatement(first)) throw new Error('空目录必须抛错')
+      return first.expression.getText()
+    }
+    expect(emptyGuard(feed)).toMatch(/^feedBuildError\(\s*['"]video catalog empty['"]\s*,\s*['"]empty_catalog['"]\s*\)$/)
+    expect(emptyGuard(sitemap)).toMatch(/^new Error\(\s*['"]video catalog empty['"]\s*\)$/)
   })
 })

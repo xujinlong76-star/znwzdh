@@ -214,4 +214,26 @@ describe('CI hosted 硬化守卫（全仓 16 份 workflow 治理 + OOM/uutils/�
     expect(runE2ePos).toBeGreaterThan(prebuildPos)
     expect(e2eBlock.slice(prebuildPos, runE2ePos)).toContain('next build')
   })
+
+  it('ci.yml test-e2e 配置 --global-timeout 且早于 job timeout-minutes 至少 15 分钟，防止超时取消丢 JUnit 并阻断 deploy-ci-gate', () => {
+    const ciSrc = readWf('ci.yml')
+    const e2eIdx = ciSrc.indexOf('\n  test-e2e:\n')
+    const dockerIdx = ciSrc.indexOf('\n  docker-smoke:\n')
+    expect(e2eIdx).toBeGreaterThan(-1)
+    expect(dockerIdx).toBeGreaterThan(e2eIdx)
+    const e2eBlock = ciSrc.slice(e2eIdx, dockerIdx)
+
+    const jobTimeoutMatch = e2eBlock.match(/^\s{4}timeout-minutes:\s*(\d+)/m)
+    expect(jobTimeoutMatch, 'test-e2e 缺少 timeout-minutes').toBeTruthy()
+    const jobTimeoutMin = Number(jobTimeoutMatch![1])
+    expect(jobTimeoutMin, 'test-e2e timeout-minutes 应 >= 75').toBeGreaterThanOrEqual(75)
+
+    const e2eLine = e2eBlock.split('\n').find((l) => l.includes('PLAYWRIGHT_JUNIT_OUTPUT_NAME=')) ?? ''
+    const globalTimeoutMatch = e2eLine.match(/--global-timeout=(\d+)/)
+    expect(globalTimeoutMatch, 'test-e2e 缺少 --global-timeout=<ms> 优雅落盘守卫').toBeTruthy()
+    const globalTimeoutMs = Number(globalTimeoutMatch![1])
+    // 下限 >= 45m 防缩水跳过用例；上限 <= (jobTimeoutMin - 15)m 保 JUnit/遥测/隔离步骤在 job 取消前落盘
+    expect(globalTimeoutMs).toBeGreaterThanOrEqual(45 * 60 * 1000)
+    expect(globalTimeoutMs).toBeLessThanOrEqual((jobTimeoutMin - 15) * 60 * 1000)
+  })
 })

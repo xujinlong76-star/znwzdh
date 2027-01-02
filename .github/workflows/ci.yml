@@ -1008,7 +1008,11 @@ jobs:
   test-e2e:
     needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
-    timeout-minutes: 60
+    # 2027-01-02 实证（PR #1972 run 53165923646）：解除 2GB OOM 后，5 片在 5.6–42.7m 跑完，
+    # 分片 1/8 与 4/8 持续推进 128 例至 60m 硬上限被取消（cancelled），未落盘 JUnit 致
+    # deploy-ci-gate 阻断。提至 75m 并配 Playwright --global-timeout=3300000（55m），
+    # 留足 20m 缓冲保证超时前优雅落盘 junit-e2e-*.xml 并以 failure（非 cancelled）收尾。
+    timeout-minutes: 75
     # E2E 是 CI 的最长杆（CI-02）：run 47721552012 两分片各约 520 例，30 分钟上限到时
     # 仍在跑（分片 2/2 在 27.5 分钟内只完成 280 次尝试、其中失败类标记 96 个；
     # 分片 1/2 更慢，仅 86 次尝试）——不是某个用例挂起（进度标记直至被取消前一刻
@@ -1073,7 +1077,7 @@ jobs:
           # --grep-invert @quarantine（TESTING-STRATEGY §4.3）：带 @quarantine tag 的用例
           # 不进主门禁 —— 主 E2E 的红必须只指向真回归，否则长期 flake 会淹没新问题。
           # 隔离用例由独立作业 test-e2e-quarantine 继续跑（continue-on-error），仍留证据。
-          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/8 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
+          PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml pnpm test:e2e --grep-invert @quarantine --shard=${{ matrix.shard }}/8 --global-timeout=3300000 --reporter=list --reporter=junit 2>&1 | tee /tmp/e2e.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" != "0" ]; then

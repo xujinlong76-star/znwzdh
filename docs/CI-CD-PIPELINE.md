@@ -220,7 +220,7 @@
      - **运维与回退理由**：默认未配置 `USE_SELF_HOSTED_MAIN_CI` 即 100% 走 GitHub-hosted；未来在独立窗口按既有预案重建并验活 WSL2 `znwzdh-ci-linux` 后，仅需设置仓库变量 `USE_SELF_HOSTED_MAIN_CI=true` 即可免改 workflow 切回自托管，异常时删/关变量即刻秒退 `ubuntu-latest`；全程不执行 `wsl --unregister`、不删盘、不取消在途 CI。
 - **守卫覆盖**：`scripts/lib/workflow-actions.test.ts` 与 `scripts/ci-pnpm-cache.test.ts` 锁死全仓零 `ubuntu-26.04` 残留、零无门控 `self-hosted` 死锁、零 `pull_request` 自托管越界。
 - **Hosted 运行时硬化（2027-01-01，分支 `ci/hosted-hardening-0101`，未合并未部署）**：
-  1. `ci.yml`、`diy-layout-e2e.yml`、`responsive-nightly.yml` 补齐 `NODE_OPTIONS` `--max-old-space-size=4096`（与 `deploy.yml` 对齐），并在 `ci.yml` `test-e2e` 内以 4GB 堆预建 `apps/web/.next-e2e`（对齐 `diy-layout-e2e.yml` `#1494` 复用 `BUILD_ID`），根治 8 分片落入 `playwright.config.ts:161` 2048MB `webServer` 构建 OOM 的基建故障；
+  1. `ci.yml`、`diy-layout-e2e.yml`、`responsive-nightly.yml` 补齐 `NODE_OPTIONS` `--max-old-space-size=4096`（与 `deploy.yml` 对齐），并在 `ci.yml` `test-e2e` 内以 4GB 堆预建 `apps/web/.next-e2e`（对齐 `diy-layout-e2e.yml` `#1494` 复用 `BUILD_ID`），同时将 `test-e2e` `timeout-minutes` 调至 `75` 并注入 Playwright `--global-timeout=3300000`（55 分钟，留足 20 分钟缓冲保证优雅落盘 `junit-e2e-*.xml` 并以 `failure` 而非不可豁免的 `cancelled` 收尾），根治 8 分片 2048MB 构建 OOM 与 60 分钟硬取消丢 JUnit 故障；
   2. `ci.yml` `changes` 作业改为 `git -c core.quotepath=false diff`，消除中文文档 PR 因路径转义加引号误判 `docs_only=false` 触发全量 24 作业占队列的问题；
   3. 全仓 11 处废弃短参数 `tail -N`/`head -N`（`ci.yml` 10 处 + `indexnow.yml` 1 处）统一改 POSIX `tail -n N`/`head -n N`，修复 Ubuntu `uutils-coreutils` 报错；
   4. `responsive-nightly.yml`（`upload-artifact` v7）与 `links-weekly.yml`（`actions/cache` v6）对齐 Node 24 兼容 SHA（避让 M3-4 `#1964` 在 `ci.yml` L1471–1506 / L1559–1575 的行段）。

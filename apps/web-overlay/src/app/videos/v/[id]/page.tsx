@@ -17,6 +17,8 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { clampMetaDescription } from '@/lib/seo/site-description'
 import {
   buildVideoEmbedUrlForSeo,
+  cleanVideoChaptersForRender,
+  cleanVideoTranscriptForRender,
   enrichVideoItemSeo,
   generateVideoBreadcrumbSchema,
   generateVideoObjectSchema,
@@ -26,7 +28,7 @@ import { signIcon } from '@/lib/media-proxy'
 import { getRelatedVideos } from '@/lib/video-recommendation'
 import { VideoEmbedFacade } from '@/components/video-embed-facade'
 import { VideoAiSummary } from '@/components/video-ai-summary'
-import { chapterStartSec, type NavigationData, type NavigationSubItem } from '@/types/navigation'
+import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
@@ -253,6 +255,9 @@ export default async function VideoSeoDetailPage({
 
   const { item, categoryId, categoryTitle, subCategoryTitle, relatedItems } = ctx
   const vc = item.videoConfig!
+  // 渲染面与 JSON-LD 同口径清洗：脏章节/字幕元素逐条跳过，不炸整页（见 video-seo.ts）
+  const cleanChapters = cleanVideoChaptersForRender(vc.chapters)
+  const cleanTranscript = cleanVideoTranscriptForRender(vc.transcript)
   const platformMeta = lookupVideoPlatform(vc.type)
   // origin 未配置时不回退假域名：JSON-LD 宁可不输出，也不把 canonical 级
   // 结构化数据指向假域名（与 sitemap route 503 口径一致）。
@@ -425,18 +430,18 @@ export default async function VideoSeoDetailPage({
                 chapters={
                   vc.synthetic
                     ? []
-                    : (vc.chapters || []).map((ch) => ({ title: ch.title, startSec: chapterStartSec(ch) }))
+                    : cleanChapters
                 }
                 transcript={
                   vc.synthetic
                     ? []
-                    : (vc.transcript || []).map((line) => ({ startSec: line.startSec, text: line.text }))
+                    : cleanTranscript
                 }
               />
             ) : null}
 
             {/* 结构化章节时间轴（Google Key Moments 对应 HTML 锚点） */}
-            {Array.isArray(vc.chapters) && vc.chapters.length > 0 ? (
+            {cleanChapters.length > 0 ? (
               <section aria-labelledby="video-chapters-heading" className="space-y-3 pt-4 border-t border-slate-800/80">
                 <h2 id="video-chapters-heading" className="text-lg font-semibold text-white">
                   章节目录与关键时刻 (Key Moments)
@@ -447,17 +452,17 @@ export default async function VideoSeoDetailPage({
                   ) : null}
                 </h2>
                 <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {vc.chapters.map((ch, idx) => (
-                    <li key={`${chapterStartSec(ch)}-${idx}`}>
+                  {cleanChapters.map((ch, idx) => (
+                    <li key={`${ch.startSec}-${idx}`}>
                       <Link
-                        href={`/videos/player?id=${encodeURIComponent(item.id)}&t=${Math.max(0, Math.floor(chapterStartSec(ch)))}`}
+                        href={`/videos/player?id=${encodeURIComponent(item.id)}&t=${ch.startSec}`}
                         className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 transition-colors"
                       >
                         <span className="text-sm text-slate-200 font-medium truncate">
                           {idx + 1}. {ch.title}
                         </span>
                         <span className="text-xs font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 shrink-0">
-                          {formatDurationHuman(chapterStartSec(ch))}
+                          {formatDurationHuman(ch.startSec)}
                         </span>
                       </Link>
                     </li>
@@ -467,7 +472,7 @@ export default async function VideoSeoDetailPage({
             ) : null}
 
             {/* 可检索视频字幕与讲稿全文（高价值长尾词索引区） */}
-            {Array.isArray(vc.transcript) && vc.transcript.length > 0 ? (
+            {cleanTranscript.length > 0 ? (
               <section aria-labelledby="video-transcript-heading" className="space-y-3 pt-4 border-t border-slate-800/80">
                 <h2 id="video-transcript-heading" className="text-lg font-semibold text-white">
                   视频语音字幕与要点文稿
@@ -478,7 +483,7 @@ export default async function VideoSeoDetailPage({
                   ) : null}
                 </h2>
                 <div className="space-y-2 max-h-80 overflow-y-auto pr-2 text-sm text-slate-300">
-                  {vc.transcript.map((line, idx) => (
+                  {cleanTranscript.map((line, idx) => (
                     <p key={`${line.startSec}-${idx}`} className="flex gap-3 leading-relaxed">
                       <span className="font-mono text-xs text-slate-400 shrink-0 pt-0.5">
                         [{formatDurationHuman(line.startSec)}]

@@ -161,6 +161,65 @@ export function extractHeuristicChapters(
   return { chapters, keyTakeaways, overview, estimatedChapters: synthesized }
 }
 
+
+/** 缓存形状清洗：localStorage 存量可能来自旧版本/扩展/同源脚本，裸断言会让脏
+ * chapters（字符串、[null]、对象 title）直达播放器渲染崩溃，且命中缓存永不
+ * 重生成、永久毒化该 videoId。不合格条目返回 null，交启发式重生成覆盖。 */
+function isPlainRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function cleanCachedChapter(raw: unknown, index: number): VideoChapter | null {
+  if (!isPlainRecord(raw)) return null
+  const title = typeof raw.title === 'string' ? raw.title.trim() : ''
+  if (!title) return null
+  const chapter: VideoChapter = {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : `ch-cache-${index + 1}`,
+    title: title.slice(0, 300),
+  }
+  for (const key of ['startTime', 'endTime', 'timeSec', 'duration'] as const) {
+    const v = raw[key]
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) chapter[key] = v
+  }
+  for (const key of ['summary', 'codeSnippet', 'codeLanguage'] as const) {
+    if (typeof raw[key] === 'string') chapter[key] = raw[key] as string
+  }
+  if (Array.isArray(raw.keyPoints)) {
+    chapter.keyPoints = raw.keyPoints.filter((k): k is string => typeof k === 'string')
+  }
+  return chapter
+}
+
+export function normalizeCachedSummary(videoId: string, raw: unknown): VideoAISummary | null {
+  if (!isPlainRecord(raw) || !Array.isArray(raw.chapters)) return null
+  const chapters = raw.chapters
+    .slice(0, 200)
+    .map((c, i) => cleanCachedChapter(c, i))
+    .filter((c): c is VideoChapter => c !== null)
+  // 启发式产出恒有章节；清洗后为空说明存量全脏，返回 null 让其重生成而非永久空章节
+  if (chapters.length === 0) return null
+  return {
+    videoId,
+    title: typeof raw.title === 'string' ? raw.title : '',
+    overview: typeof raw.overview === 'string' ? raw.overview : '',
+    keyTakeaways: Array.isArray(raw.keyTakeaways)
+      ? raw.keyTakeaways.filter((k): k is string => typeof k === 'string')
+      : [],
+    chapters,
+    generatedAt: typeof raw.generatedAt === 'string' ? raw.generatedAt : '',
+    source: 'cache',
+    // 估算标注只认严格 true，脏真值不得绕过诚实标注、也不得伪造标注
+    estimatedChapters: raw.estimatedChapters === true,
+  }
+}
+
+function parseSummaryDict(raw: string | null): Record<string, unknown> {
+  if (!raw) return {}
+  const parsed: unknown = JSON.parse(raw)
+  // dict 为数组时命名属性会被 JSON.stringify 静默丢弃（假持久化），一律重置
+  return isPlainRecord(parsed) ? parsed : {}
+}
+
 /**
  * Get cached summary from memory or storage.
  */
@@ -174,8 +233,10 @@ export function getCachedAISummary(videoId: string): VideoAISummary | null {
     if (!storage) return null
     const raw = readRaw(SUMMARY_STORAGE_KEY, storage)
     if (!raw) return null
-    const dict: Record<string, VideoAISummary> = JSON.parse(raw)
-    const item = Object.hasOwn(dict, videoId) ? dict[videoId] : undefined
+    const dict = parseSummaryDict(raw)
+    const item = Object.hasOwn(dict, videoId)
+      ? normalizeCachedSummary(videoId, dict[videoId])
+      : null
     if (item) {
       memoryCache.set(videoId, item)
       return item
@@ -195,7 +256,7 @@ export function saveAISummaryToCache(summary: VideoAISummary): void {
     const storage = getBrowserStorage()
     if (!storage) return
     const raw = readRaw(SUMMARY_STORAGE_KEY, storage)
-    const dict: Record<string, VideoAISummary> = raw ? JSON.parse(raw) : {}
+    const dict = parseSummaryDict(raw)
     setOwnRecordValue(dict, summary.videoId, summary)
     writeRaw(SUMMARY_STORAGE_KEY, JSON.stringify(dict), storage)
   } catch {

@@ -77,3 +77,22 @@ describe('摘要接口注册', () => {
     expect(route).toContain('非全文稿')
   })
 })
+
+describe('本地摘要缓存形状清洗', () => {
+  const lib = overlaySource('src/lib/video-ai-summary.ts')
+
+  it('读侧走 normalize，不再裸断言 JSON.parse 结果', () => {
+    expect(lib).toContain('normalizeCachedSummary(videoId, dict[videoId])')
+    expect(lib).not.toContain('const dict: Record<string, VideoAISummary> = JSON.parse(raw)')
+  })
+
+  it('脏 chapters 与全脏条目返回 null 让启发式重生成，不永久毒化', () => {
+    expect(lib).toContain('!Array.isArray(raw.chapters)')
+    expect(lib).toContain('if (chapters.length === 0) return null')
+  })
+
+  it('估算标注只认严格 true，写侧 dict 非普通对象重置防假持久化', () => {
+    expect(lib).toContain('estimatedChapters: raw.estimatedChapters === true')
+    expect(lib).toContain('return isPlainRecord(parsed) ? parsed : {}')
+  })
+})

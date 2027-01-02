@@ -10,6 +10,8 @@ import {
 import {
   auditVideoSeoReadiness,
   buildVideoEmbedUrlForSeo,
+  cleanVideoChaptersForRender,
+  cleanVideoTranscriptForRender,
   enrichVideoItemSeo,
   generateVideoBreadcrumbSchema,
   generateVideoObjectSchema,
@@ -347,6 +349,28 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(audit.seoScore).toBeGreaterThanOrEqual(90)
     })
 
+    it('audit 章节计数与渲染同口径：脏章节不虚高，正常章计数，synthetic 不计数', () => {
+      const make = (chapters: unknown, synthetic?: boolean): NavigationSubItem =>
+        ({
+          id: 'vid_audit_chapters',
+          title: '审计章节',
+          href: 'https://www.bilibili.com/video/BV1audit',
+          enabled: true,
+          videoConfig: { type: 'bilibili', bvid: 'BV1audit', chapters, synthetic },
+        }) as never
+      for (const dirty of [[null], ['x'], [{}], [{ title: '' }], 'not-array']) {
+        expect(auditVideoSeoReadiness([make(dirty)]).withKeyMomentsChapters).toBe(0)
+      }
+      expect(
+        auditVideoSeoReadiness([make([null, { startTime: 0, title: '开场' }])])
+          .withKeyMomentsChapters
+      ).toBe(1)
+      expect(
+        auditVideoSeoReadiness([make([{ startTime: 0, title: '开场' }], true)])
+          .withKeyMomentsChapters
+      ).toBe(0)
+    })
+
     it('generateVideoRssFeed 正确输出符合 RSS 2.0 与 MRSS 媒体扩展格式的聚合源', () => {
       const feedXml = generateVideoRssFeed([sampleItem], 'https://nav.example.com')
       expect(feedXml).toContain('<?xml version="1.0" encoding="UTF-8"?>')
@@ -356,6 +380,117 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(feedXml).toContain('视频教程订阅源')
       expect(feedXml).toContain('<media:thumbnail')
       expect(feedXml).toContain('<link>https://nav.example.com/videos/v/vid_seo_01</link>')
+    })
+    it('脏 durationSec 不进 SEO 描述：Infinity/负数/超大值省略时长句，正常值照常', () => {
+      const make = (durationSec: number) =>
+        enrichVideoItemSeo({
+          id: 'vid_dirty_duration',
+          title: '脏时长守卫',
+          href: 'https://www.bilibili.com/video/BV1dirty',
+          description: '短',
+          enabled: true,
+          videoConfig: { type: 'bilibili', bvid: 'BV1dirty', durationSec },
+        }).videoConfig?.seoDescription ?? ''
+      for (const dirty of [Infinity, -600, 0, NaN, 1e15, 28801]) {
+        expect(make(dirty)).not.toContain('分钟')
+        expect(make(dirty)).not.toContain('Infinity')
+      }
+      expect(make(1540)).toContain('全片时长约 26 分钟')
+      expect(make(28800)).toContain('全片时长约 480 分钟')
+    })
+
+    it('脏 stats 不进 JSON-LD 与 sitemap：Infinity/超大值省略，小数取整，正常值照常', () => {
+      const dirtyItem: NavigationSubItem = {
+        ...sampleItem,
+        videoConfig: { ...sampleItem.videoConfig!, stats: { views: Infinity, likes: 1e21 } },
+      }
+      const dirtySchema = generateVideoObjectSchema(dirtyItem, 'https://nav.example.com') as Record<string, any>
+      expect(JSON.stringify(dirtySchema)).not.toContain('Infinity')
+      expect(dirtySchema.interactionStatistic ?? []).toHaveLength(0)
+      const dirtyXml = generateVideoSitemapXml([dirtyItem], 'https://nav.example.com')
+      expect(dirtyXml).not.toContain('view_count')
+      expect(dirtyXml).not.toContain('Infinity')
+      expect(dirtyXml).not.toContain('e+21')
+
+      const fractionalItem: NavigationSubItem = {
+        ...sampleItem,
+        videoConfig: { ...sampleItem.videoConfig!, stats: { views: 12.9, likes: 3.2 } },
+      }
+      const fractionalSchema = generateVideoObjectSchema(fractionalItem, 'https://nav.example.com') as Record<string, any>
+      expect(fractionalSchema.interactionStatistic.map((x: any) => x.userInteractionCount)).toEqual([12, 3])
+      expect(generateVideoSitemapXml([fractionalItem], 'https://nav.example.com')).toContain(
+        '<video:view_count>12</video:view_count>'
+      )
+    })
+
+    it('脏 href/authorUrl 不进 VideoObject JSON-LD：空/javascript/相对/userinfo 省略字段，正常 https 保留', () => {
+      for (const href of ['', 'javascript:alert(1)', '/relative/path', 'https://user:pass@evil.example/x']) {
+        const dirty: NavigationSubItem = {
+          id: 'vid_dirty_href',
+          title: '脏链接守卫',
+          href,
+          enabled: true,
+          videoConfig: { type: 'custom', author: '作者', authorUrl: 'javascript:alert(1)' },
+        }
+        const schema = generateVideoObjectSchema(dirty, 'https://nav.example.com') as Record<string, any>
+        expect(schema).not.toHaveProperty('contentUrl')
+        expect(schema).not.toHaveProperty('embedUrl')
+        expect(schema.author).not.toHaveProperty('url')
+      }
+      const clean: NavigationSubItem = {
+        id: 'vid_clean_href',
+        title: '正常链接',
+        href: 'https://example.com/watch/1',
+        enabled: true,
+        videoConfig: { type: 'custom', author: '作者', authorUrl: 'https://example.com/author' },
+      }
+      const cleanSchema = generateVideoObjectSchema(clean, 'https://nav.example.com') as Record<string, any>
+      expect(cleanSchema.contentUrl).toBe('https://example.com/watch/1')
+      expect(cleanSchema.embedUrl).toBe('https://example.com/watch/1')
+      expect(cleanSchema.author.url).toBe('https://example.com/author')
+    })
+    it('脏 chapters 不炸页不进 JSON-LD：null 元素/字符串时间/NaN/脏 endTime 跳过，负数钳制，正常章保留', () => {
+      const makeSchema = (chapters: unknown, durationSec: unknown = 1540) =>
+        generateVideoObjectSchema(
+          {
+            ...sampleItem,
+            videoConfig: {
+              ...sampleItem.videoConfig!,
+              durationSec: durationSec as number,
+              chapters: chapters as never,
+            },
+          },
+          'https://nav.example.com'
+        ) as Record<string, any>
+
+      // null/undefined 元素与下一章为 null：不抛错，无 Clip 或仅保留可定界的正常章
+      expect(() => makeSchema([null])).not.toThrow()
+      expect(makeSchema([null]).hasPart).toBeUndefined()
+      expect(makeSchema([undefined]).hasPart).toBeUndefined()
+      expect(
+        makeSchema([{ startTime: 0, title: '正常章' }, null]).hasPart
+      ).toBeUndefined()
+      // 非数组 chapters 不产无名 Clip
+      expect(makeSchema('abc').hasPart).toBeUndefined()
+      // 字符串/NaN 起始秒、脏 endTime、空标题：跳过，不产字符串偏移或 name:null
+      expect(makeSchema([{ startTime: '420', title: '字符串时间', endTime: 600 }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: NaN, title: 'NaN 时间', endTime: 600 }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: '脏终点', endTime: 'abc' }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: '无穷终点', endTime: Infinity }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: null, endTime: 100 }]).hasPart).toBeUndefined()
+      expect(makeSchema([{ startTime: 0, title: '  ', endTime: 100 }]).hasPart).toBeUndefined()
+      // 末章终点取脏 durationSec 时不产 Clip
+      expect(makeSchema([{ startTime: 0, title: '末章' }], Infinity).hasPart).toBeUndefined()
+      // 负数起始钳到 0、正常章照常产出，偏移均为有限非负整数
+      const mixed = makeSchema([
+        { startTime: -50, title: '负数章', endTime: 100 },
+        null,
+        { startTime: 420.9, title: '正常章', endTime: 980 },
+      ])
+      expect(mixed.hasPart).toHaveLength(2)
+      expect(mixed.hasPart[0]).toMatchObject({ name: '负数章', startOffset: 0, endOffset: 100 })
+      expect(mixed.hasPart[1]).toMatchObject({ name: '正常章', startOffset: 420, endOffset: 980 })
+      expect(JSON.stringify(mixed)).not.toContain('NaN')
     })
   })
 
@@ -423,6 +558,42 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
         fetchImpl: fetchImpl as unknown as typeof fetch,
       })
       expect(bodies[0].keyLocation).toBe('https://nav.example.com/custom-key.txt')
+    })
+  })
+
+  describe('详情页渲染面脏章节/字幕清洗', () => {
+    it('章节：null/非对象/空标题/脏起始秒逐条跳过，合法保留且负数钳 0', () => {
+      expect(
+        cleanVideoChaptersForRender([
+          null,
+          'x',
+          { title: '', timeSec: 1 },
+          { title: '脏时间', timeSec: '12' },
+          { title: 'NaN', startTime: Number.NaN },
+          { title: '开场', timeSec: -5 },
+          { title: '正文', startTime: 61.9 },
+          { title: '无时间保留旧口径' },
+        ]),
+      ).toEqual([
+        { title: '开场', startSec: 0 },
+        { title: '正文', startSec: 61 },
+        { title: '无时间保留旧口径', startSec: 0 },
+      ])
+      expect(cleanVideoChaptersForRender('not-array')).toEqual([])
+      expect(cleanVideoChaptersForRender(undefined)).toEqual([])
+    })
+
+    it('字幕：null/空文本/脏起始秒跳过，不编造假时间戳', () => {
+      expect(
+        cleanVideoTranscriptForRender([
+          null,
+          { startSec: 0, text: '  ' },
+          { startSec: '3', text: '脏时间' },
+          { text: '缺时间' },
+          { startSec: 3.7, text: '第一句' },
+        ]),
+      ).toEqual([{ startSec: 3, text: '第一句' }])
+      expect(cleanVideoTranscriptForRender(null)).toEqual([])
     })
   })
 })

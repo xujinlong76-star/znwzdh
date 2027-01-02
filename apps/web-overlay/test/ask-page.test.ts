@@ -154,9 +154,23 @@ describe('/ask 页面源码守卫', () => {
   })
 
   it('引用只渲染服务端引用表：角标 [n] + 站内站点页 + safeHref 外链，不渲染模型原文链接', () => {
-    expect(view).toContain("href={`/site/${encodeURIComponent(card.siteId)}`}")
-    expect(view).toContain('safeHref(card.url)')
-    expect(view).toContain('打开原站')
+    const card = view.match(/function CitationCard\b[\s\S]*?\breturn\s*\(([\s\S]*?)^\}/m)?.[1]
+    expect(card).toMatch(/\[\{index\s*\+\s*1\}\]/)
+    const detail = card?.match(/<Link\b[^>]*\bhref\s*=\s*\{\s*siteDetailPath\(\s*\{([^{}]+)\}\s*\)\s*\}/)?.[1]
+    expect(detail?.replace(/\s/g, '').split(',').filter(Boolean).sort()).toEqual(['id:card.siteId', 'slug:card.slug'])
+    expect(card).toMatch(/<SiteOutboundLink\b[^>]*\bhref=\{safeHref\(card\.url\)\}[^>]*>\s*打开原站/)
+    // 流式与终稿都只能把模型正文当文本；未知引用 ID 不得变成链接或角标。
+    expect(view).toMatch(/const citations\s*=\s*result\?\.citations\s*\?\?\s*\[\]/)
+    const answers = view.match(/<p\b[^>]*>\s*\{\s*seg\.text\s*\}[\s\S]*?<\/p>/g) ?? []
+    expect(answers).toHaveLength(2)
+    for (const table of ['draftCitations', 'citations']) {
+      const answer = answers.find((paragraph) => paragraph.includes(`${table}.findIndex`))
+      expect(answer).toMatch(/seg\.citations\.map\(/)
+      expect(answer).toMatch(/\.findIndex\(\(c\)\s*=>\s*c\.siteId\s*===\s*siteId\)\s*;?\s*if\s*\(idx\s*<\s*0\)\s*return null/)
+      expect(answer).not.toMatch(/<a\b|\bhref\s*=/)
+      expect(view).toMatch(new RegExp(`\\b${table}\\.map\\(\\(card,\\s*i\\)\\s*=>\\s*\\(\\s*<CitationCard\\b[^>]*\\bcard=\\{card\\}`))
+    }
+    expect(view).not.toMatch(/\bhref\s*=\s*\{[^}]*\bseg\b/)
     expect(view).not.toContain('dangerouslySetInnerHTML')
   })
 

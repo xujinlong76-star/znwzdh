@@ -51,9 +51,11 @@ const tagDetailPage = overlayFile("src/app/tags/[slug]/page.tsx");
 
 describe("/hot：榜单取不回来时要说出来", () => {
   it("页面壳把 HotView 挂上 SSR（壳不能空挂）", () => {
-    expect(hotPage).toContain("<HotView");
-    expect(hotPage).toContain("initialTrending={trending}");
-    expect(hotPage).toContain("initialFresh={fresh}");
+    const props = hotPage.match(/<HotView\b[^>]*>/)?.[0];
+    expect(props).toBeDefined();
+    expect(props).toMatch(/\binitialTrending\s*=\s*\{\s*projectHotSites\(\s*trending\s*\)\s*\}/);
+    expect(props).toMatch(/\binitialFresh\s*=\s*\{\s*projectHotSites\(\s*fresh\s*\)\s*\}/);
+    expect(props).toMatch(/\bdegraded\s*=\s*\{\s*degraded\s*\}/);
   });
 
   it("把降级原因接回页面（两个榜单都要挂回调）", () => {
@@ -105,8 +107,11 @@ describe("/tags：标签云的「0 个标签」不能说成事实", () => {
 
   it("空状态不再用「没匹配」掩盖取数失败（搜索框为空时尤其荒唐）", () => {
     expect(tags).toContain("notice ? '本次未能取回标签数据' : '暂无标签数据'");
-    // 分支顺序：先判「一个都没有」，再判「筛选后没有」
-    expect(tags.indexOf("tags.length === 0 ?")).toBeLessThan(tags.indexOf("filteredTags.length === 0 ?"));
+    // 首屏只带核心档，先看全量统计、再看筛选结果；两者都为空时不能误报没匹配。
+    expect(tags).toMatch(/\btotalTags\s*===\s*0\s*\?[\s\S]*?\bfilteredTags\.length\s*===\s*0\s*\?/);
+    const empty = renderToString(createElement(TagCloud, { initialTags: [] }));
+    expect(empty).toContain("暂无标签数据");
+    expect(empty).not.toContain("暂未找到与");
   });
 });
 

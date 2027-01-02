@@ -30,7 +30,7 @@ export const PREPAINT_SCRIPT_HASHES: readonly string[] = [
   // FONT_SIZE_PREPAINT_SCRIPT
   'sha256-/Lya/IBOK5vgffmH6hxKRBHsExhRquXl4pYtx/pkA1g=',
   // ELDER_MODE_PREPAINT_SCRIPT
-  'sha256-wAkr4USH/KVsk2YSnau54Fl20MFjN5Tn+nC41yaEPco=',
+  'sha256-H8k58cEmmO8XKEvatH4izqI8jk33ee5o0rcjuCVU/IA=',
   // HIGH_CONTRAST_PREPAINT_SCRIPT
   'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=',
   // PLUGIN_SHIELD_SCRIPT

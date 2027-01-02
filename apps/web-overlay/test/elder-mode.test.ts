@@ -284,6 +284,27 @@ describe("ELDER_MODE_PREPAINT_SCRIPT：真跑一遍水合前脚本（node:vm 沙
     }
   });
 
+  it("旧版布尔字符串 'true'：预绘与 loadElderMode 同判开启（落 20px + data-elder-mode）", async () => {
+    const { elderMode } = await loadModules();
+    const { root, sandbox } = execPrepaint("true");
+    runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, sandbox);
+    expect(root.style.fontSize).toBe("20px");
+    expect(root.getAttribute("data-elder-mode")).toBe("on");
+    const off = execPrepaint("false");
+    runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, off.sandbox);
+    expect(off.root.getAttribute("data-elder-mode")).toBeNull();
+  });
+
+  it("truthy 脏 on（\"yes\"/1）：预绘与 parseRecord 同判关闭，不假开启", async () => {
+    const { elderMode } = await loadModules();
+    for (const raw of [JSON.stringify({ on: "yes" }), JSON.stringify({ on: 1 })]) {
+      const { root, sandbox } = execPrepaint(raw);
+      runInNewContext(elderMode.ELDER_MODE_PREPAINT_SCRIPT as string, sandbox);
+      expect(root.style.fontSize).toBeUndefined();
+      expect(root.getAttribute("data-elder-mode")).toBeNull();
+    }
+  });
+
   it("脚本只含编译期常量：出现存储键与 xlarge，不含 fetch / eval / 外部输入", async () => {
     const { elderMode } = await loadModules();
     const script = elderMode.ELDER_MODE_PREPAINT_SCRIPT as string;

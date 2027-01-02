@@ -176,6 +176,9 @@ export async function sendHarvestWebhookNotification(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      // 不跟随重定向（与 alerts.ts SEC-22 同口径）：守卫只校验初始 URL，
+      // 自动跟随 302/307 可把 POST 带到 169.254/16 等被明令拒绝的目标。
+      redirect: 'manual',
       signal: AbortSignal.timeout(8000)
     })
 

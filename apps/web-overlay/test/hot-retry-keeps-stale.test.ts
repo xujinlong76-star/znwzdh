@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import ts from 'typescript'
 
 /**
  * /hot 重试失败不清空 SSR 旧榜（U-197）。
@@ -25,22 +26,44 @@ const api =
   readFileSync(join(import.meta.dirname, '..', 'src', 'lib', 'navhub-api', 'catalog.ts'), 'utf8') +
   readFileSync(join(import.meta.dirname, '..', 'src', 'lib', 'navhub-api', 'plugins.ts'), 'utf8')
 
-// 只取重试 effect（首帧 SSR 分支 reloadToken === 0 时直接 return，不动）
-const effect = view.slice(view.indexOf('if (reloadToken === 0) return'), view.indexOf('}, [reloadToken])'))
+// 只取重试 effect；任一锚点缺失都不能退化成对全文件的检查。
+const retry = /if\s*\(\s*reloadToken\s*===\s*0\s*\)\s*return[\s\S]*?\},\s*\[\s*reloadToken\s*\]\s*\)/.exec(view)
+if (!retry) throw new Error('未找到跳过 SSR 首帧的 reloadToken 重试 effect')
+const effect = retry[0]
+const effectStart = retry.index
+
+// 沿真实语法树核对 then 分支（包括无花括号的单语句），避免仅凭源码先后顺序
+// 放过已经移到守卫之后、else 内或注释里的写入。全文件计数，额外裸写也报错。
+const source = ts.createSourceFile(HOT_VIEW, view, ts.ScriptTarget.Latest, true)
+function expectGuardedWrite(setter: string, argument: string, guards: string[]) {
+  const calls: ts.CallExpression[] = []
+  function visit(node: ts.Node) {
+    if (ts.isCallExpression(node) && node.expression.getText() === setter) calls.push(node)
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  expect(calls, setter).toHaveLength(1)
+  const [call] = calls
+  expect(call.getStart()).toBeGreaterThan(effectStart)
+  expect(call.getEnd()).toBeLessThan(effectStart + effect.length)
+  expect(call.arguments.map((arg) => arg.getText().replace(/\s/g, ''))).toEqual([argument])
+  const conditions: string[] = []
+  for (let child: ts.Node = call; child.parent; child = child.parent) {
+    const parent = child.parent
+    if (ts.isIfStatement(parent) && parent.thenStatement === child) {
+      conditions.push(parent.expression.getText().replace(/\s/g, ''))
+    }
+  }
+  expect(conditions, setter).toEqual(guards)
+}
 
 describe('/hot 重试失败保留旧榜（U-197）', () => {
   it('热度榜：失败一路不覆盖，setTrending 在 failed.trending 守卫块内', () => {
-    expect(effect).toContain('if (!failed.trending)')
-    expect(effect).toContain('setTrending(t.sites)')
-    expect(effect.indexOf('if (!failed.trending)')).toBeLessThan(effect.indexOf('setTrending(t.sites)'))
-    // 守卫块闭合在 setFresh 之前：setTrending 只在该块内出现一次
-    expect(effect.split('setTrending(t.sites)').length - 1).toBe(1)
+    expectGuardedWrite('setTrending', 'projectHotSites(t.sites)', ['!failed.trending'])
   })
 
   it('新品榜：失败一路不覆盖，setFresh 在 failed.fresh 守卫块内', () => {
-    expect(effect).toContain('if (!failed.fresh)')
-    expect(effect).toContain('setFresh(f)')
-    expect(effect.indexOf('if (!failed.fresh)')).toBeLessThan(effect.indexOf('setFresh(f)'))
+    expectGuardedWrite('setFresh', 'projectHotSites(f)', ['!failed.fresh'])
   })
 
   it('插件四组：逐组守门，失败组取 prev、成功组取新 items', () => {
@@ -52,13 +75,7 @@ describe('/hot 重试失败保留旧榜（U-197）', () => {
   })
 
   it('时间戳：recomputedAt 为 null 时不覆盖旧戳，且无裸写', () => {
-    expect(effect).toContain('if (t.recomputedAt != null)')
-    expect(effect).toContain('setRecomputedAt(t.recomputedAt)')
-    expect(effect.indexOf('if (t.recomputedAt != null)')).toBeLessThan(
-      effect.indexOf('setRecomputedAt(t.recomputedAt)'),
-    )
-    // 全文件只此一处写时间戳，且在 null 守卫内——不存在无守卫的直写
-    expect(view.split('setRecomputedAt(t.recomputedAt)').length - 1).toBe(1)
+    expectGuardedWrite('setRecomputedAt', 't.recomputedAt', ['t.recomputedAt!=null', '!failed.trending'])
   })
 
   it('失败标记来源：每路取数配独立回调；API 层空兜底未动', () => {

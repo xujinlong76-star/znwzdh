@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ChevronDown, ExternalLink, LayoutGrid, X } from 'lucide-react'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
+import { useOverlayBehavior } from '@/components/ui/overlay'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import {
@@ -116,6 +117,11 @@ export function SiteSubLinks({
   const [query, setQuery] = useState('')
   const [brokenIcons, setBrokenIcons] = useState<ReadonlySet<string>>(new Set())
   const [popup, setPopup] = useState<ActivePopup | null>(null)
+  // 模态说明面板由公共浮层管理 Escape、Tab 循环和关闭后的焦点还原。
+  const { containerProps, scrimProps } = useOverlayBehavior({
+    open: popup?.mode === 'sheet' && links.length > 0,
+    onClose: () => setPopup(null),
+  })
 
   const sectionRef = useRef<HTMLElement | null>(null)
   const openTimerRef = useRef<number | null>(null)
@@ -139,7 +145,7 @@ export function SiteSubLinks({
   }, [])
 
   useEffect(() => {
-    if (!popup) return
+    if (popup?.mode !== 'popover') return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         clearTimers()
@@ -147,10 +153,8 @@ export function SiteSubLinks({
       }
     }
     const onScroll = () => {
-      if (popup.mode === 'popover') {
-        clearTimers()
-        setPopup(null)
-      }
+      clearTimers()
+      setPopup(null)
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('scroll', onScroll, { passive: true, capture: true })
@@ -486,19 +490,15 @@ export function SiteSubLinks({
       )}
 
       {popup && popup.mode === 'sheet' && (
-        <div
-          className="sl-backdrop"
-          onClick={() => setPopup(null)}
-        >
+        <div className="sl-backdrop">
+          <div {...scrimProps} className="absolute inset-0" />
           <div
+            {...containerProps}
             id={POPOVER_ID}
-            role="dialog"
-            aria-modal="true"
             aria-label={`${popup.link.label} 说明`}
             data-sub-links-popover
             data-mode="sheet"
-            className="sl-sheet"
-            onClick={(e) => e.stopPropagation()}
+            className="sl-sheet relative max-h-dvh overflow-y-auto"
           >
             <div className="flex items-start gap-3">
               <img

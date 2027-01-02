@@ -28,23 +28,24 @@ describe('/hot 热度重算时间戳接线', () => {
     // 类型与端点不变，recomputedAt 透传口径不变
     expect(page).toContain("hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0, 3000, 0)")
     expect(page).toContain('recomputedAt: trendingRes?.recomputedAt ?? null')
-    // P2-10 起 HotView 多了插件排行两个 prop，JSX 随之换行；U-239+U-240
-    // 又加 initialTab / initialFilterQuery 两个首帧初值 prop；透传本身不变。
-    // 后加 JsonLd 后 HotView 进了 fragment 包裹，缩进 6→8 空格，props 不变
-    expect(page).toContain(
-      `<HotView
-        initialTrending={trending}
-        initialFresh={fresh}
-        recomputedAt={recomputedAt}
-        degraded={degraded}
-        initialPluginRankings={pluginRankings}
-        pluginDegraded={pluginDegraded}
-        initialTab={initialTab}
-        initialFilterQuery={initialFilterQuery}
-        initialDomain={initialDomain}
-        categoryNames={categoryNames}
-      />`,
+    // 双榜做瘦身投影，其余首帧参数原样透传；只检查同一个 HotView，不限定属性顺序。
+    const tag = page.match(/<HotView\b[^>]*>/)?.[0]
+    if (!tag) throw new Error('服务端必须渲染 HotView')
+    const props = Object.fromEntries(
+      Array.from(tag.matchAll(/\b(\w+)\s*=\s*\{([^{}]+)\}/g), ([, name, value]) => [name, value.replace(/\s/g, '')]),
     )
+    expect(props).toMatchObject({
+      initialTrending: 'projectHotSites(trending)',
+      initialFresh: 'projectHotSites(fresh)',
+      recomputedAt: 'recomputedAt',
+      degraded: 'degraded',
+      initialPluginRankings: 'pluginRankings',
+      pluginDegraded: 'pluginDegraded',
+      initialTab: 'initialTab',
+      initialFilterQuery: 'initialFilterQuery',
+      initialDomain: 'initialDomain',
+      categoryNames: 'categoryNames',
+    })
   })
 
   it('HotView 声明 recomputedAt 可选 prop，null = 尚无重算记录', () => {
@@ -68,7 +69,8 @@ describe('/hot 热度重算时间戳接线', () => {
   it('客户端重试刷新走 fetchTrendingMeta，时间戳随之更新', () => {
     // U-197 起重试走逐路失败标记回调（markFailed），不再共用 onDegraded
     expect(view).toContain("fetchTrendingMeta(30, markFailed('trending'))")
-    expect(view).toContain('setRecomputedAt(t.recomputedAt)')
-    expect(view).toContain('setTrending(t.sites)')
+    const success = view.match(/if\s*\(\s*!failed\.trending\s*\)\s*\{([^}]*)\}/)?.[1]
+    expect(success).toMatch(/\bsetTrending\(\s*projectHotSites\(\s*t\.sites\s*\)\s*\)/)
+    expect(success).toMatch(/if\s*\(\s*t\.recomputedAt\s*!=\s*null\s*\)\s*\{?\s*setRecomputedAt\(\s*t\.recomputedAt\s*\)/)
   })
 })

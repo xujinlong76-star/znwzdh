@@ -55,17 +55,21 @@ describe("resume 壳：根布局不手写 <head>", () => {
 });
 
 describe("compose：web 内存限额与完整性健康检查", () => {
-  const compose = readFileSync(resolve(ROOT, "docker/docker-compose.yml"), "utf8");
+  const compose = readFileSync(resolve(ROOT, "docker/docker-compose.yml"), "utf8").replace(/\r\n/g, "\n");
+  // 只认 web 自身的有效配置，不借用 api 的限额或注释里的历史值。
+  const web = compose.match(/^  web:[ \t]*\n((?:    .*\n|\n)+)/m)?.[1].replace(/^ +#.*\n/gm, "");
+  if (!web) throw new Error("未找到 compose 的 web 服务配置");
 
-  it("web 服务限额 1024M + heap 上限显式（RSS 761MB 撞 768m 的教训）", () => {
-    expect(compose).toContain("memory: 1024M");
-    expect(compose).toContain("--max-old-space-size=512");
+  it("web 容器限额 1024M，2 GiB 主机默认 heap 封顶 384 MiB", () => {
+    // fb2d749c2：给 OS 页缓存留空间，收紧 heap 但保留 native/Buffer 的 RSS 余量。
+    expect(web).toMatch(/^    mem_limit:\s*1024m\b/im);
+    expect(web).toMatch(/^        limits:\s*\n          memory:\s*1024M\b/im);
+    const environment = web.match(/^    environment:\n((?:      .*\n|\n)+)/m)?.[1];
+    expect(environment).toMatch(/^      NODE_OPTIONS:\s*\$\{NAVHUB_WEB_NODE_OPTIONS:---max-old-space-size=384\}\s*$/m);
   });
 
   it("web healthcheck 断言 </html> 完整，不只看 200", () => {
-    const webAt = compose.indexOf("\n  web:");
-    const web = compose.slice(webAt, compose.indexOf("\n  mcp:", webAt));
-    expect(web).toContain("</html>");
-    expect(web).toContain("healthcheck:");
+    const healthcheck = web.match(/^    healthcheck:\n((?:      .*\n|\n)+)/m)?.[1];
+    expect(healthcheck).toMatch(/^      test:.*grep\s+-q\s+['"]<\/html>['"]/m);
   });
 });

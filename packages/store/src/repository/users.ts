@@ -36,9 +36,15 @@ export async function upsertOauthUser(repo: Repository, input: { id?: string; us
   //    新用户注册同名即可冒领其资料行（email/avatar 被覆盖）。
   //  - 不带 id 的旧式调用（存量测试 / 遗留客户端）：保持历史行为，按 username 认领。
   //    冒领攻击者必然持有自己的 provider id（即走带 id 分支），此放宽不构成新风险面。
+  // credentials 行同样是裸 UUID（createUserWithPassword 随机 UUID + source='local'
+  // + password_hash 非空），与「未绑定 provider 身份的历史行」在 id 形状上不可区分。
+  // username 是可自由设置的显示名（同步体 / better-auth user.name 均不与目标行绑定），
+  // 若认领命中 credentials 行，下方 UPDATE 会把其邮箱覆写为同步带来的邮箱并写入
+  // identity_aliases，攻击者再走忘记密码即可接管该账号。故认领必须排除有口令的
+  // 行与 source='local' 行；历史 OAuth 行 password_hash='' 仍可认领。
   const usernameClaimSql = input.id
-    ? "SELECT id FROM users WHERE username = ? AND id NOT LIKE '%:%' LIMIT 1"
-    : "SELECT id FROM users WHERE username = ? LIMIT 1";
+    ? "SELECT id FROM users WHERE username = ? AND id NOT LIKE '%:%' AND (password_hash IS NULL OR password_hash = '') AND (source IS NULL OR source <> 'local') LIMIT 1"
+    : "SELECT id FROM users WHERE username = ? AND (password_hash IS NULL OR password_hash = '') AND (source IS NULL OR source <> 'local') LIMIT 1";
   const byUsername = byId ? undefined
     : (await repo.raw(usernameClaimSql, [input.username]))[0];
   const row = byId ?? byUsername;

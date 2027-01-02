@@ -110,7 +110,7 @@ export function PluginReviewSection({
       } else {
         toast.error('作者回复发布失败', failureToastOptions(null, () => void sendAuthorReply(reviewId)))
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error('作者回复发布失败', failureToastOptions(err, () => void sendAuthorReply(reviewId)))
     } finally {
       setReplySubmitting(false)
@@ -231,7 +231,7 @@ export function PluginReviewSection({
       } else {
         toast.error('提交评价失败', failureToastOptions(null, () => void submitReview()))
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error('提交评价失败', failureToastOptions(err, () => void submitReview()))
     } finally {
       setSubmitting(false)
@@ -258,7 +258,7 @@ export function PluginReviewSection({
       toast.success(res.deduplicated ? '您已举报过该评价' : '举报已提交', { description: '管理员会结合举报计数人工复核，不会自动隐藏评价' })
       setReportingId(null)
       setReportReason('')
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error('举报失败', failureToastOptions(err, () => void handleReport(reviewId)))
     } finally {
       setReportSubmitting(false)

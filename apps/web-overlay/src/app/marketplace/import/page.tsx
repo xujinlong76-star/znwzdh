@@ -20,9 +20,26 @@ import { getIdentity } from '@/lib/identity'
 import { toRawGithubUrl } from '@/lib/safe-url'
 import { importPlugin, installPlugin } from '@/lib/navhub-api/plugins';
 import { formatImportError } from '@/lib/plugin-import-errors'
+import { THEME_ACCENTS } from '@/lib/plugins/plugin-manifest'
 import { setActiveTheme } from '@/lib/plugins/theme-runtime'
 import { stageWorkspacePreset } from '@/lib/plugins/preset-staging'
 import { ArrowLeft, FileUp, Loader2, Upload, Globe } from 'lucide-react'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isThemeTokens(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((token) => typeof token === 'string')
+}
+
+function isPresetPayload(value: unknown): value is Parameters<typeof stageWorkspacePreset>[2] {
+  if (!isRecord(value)) return false
+  return value.boards === undefined || (Array.isArray(value.boards) && value.boards.every((board: unknown) =>
+    isRecord(board) && (board.name === undefined || typeof board.name === 'string') &&
+    (board.widgets === undefined || (Array.isArray(board.widgets) && board.widgets.every(isRecord))),
+  ))
+}
 
 /**
  * 插件导入页：粘贴 JSON / 本地文件 / 远程 URL 上架插件，可选立即安装。
@@ -62,8 +79,9 @@ export default function MarketplaceImportPage() {
       setJsonText(text)
       setFileName(url.split('/').pop() || 'remote-plugin.json')
       toast({ title: '清单读取成功', description: '已成功获取远程清单并填入，请检查后上架' })
-    } catch (err: any) {
-      setError(err?.message || '无法从指定 URL 读取有效 JSON 清单')
+    } catch (err: unknown) {
+      const message = isRecord(err) && typeof err.message === 'string' ? err.message : undefined
+      setError(message || '无法从指定 URL 读取有效 JSON 清单')
     } finally {
       setFetchingUrl(false)
     }
@@ -96,27 +114,25 @@ export default function MarketplaceImportPage() {
     }
     setBusy(true)
     try {
-      const res = (await importPlugin(manifest, slug.trim() || undefined, identity)) as unknown as {
-        slug?: string
-        name?: string
-      }
-      const importedSlug = res?.slug ?? ''
-      const importedName = res?.name ?? '插件'
+      const res: unknown = await importPlugin(manifest, slug.trim() || undefined, identity)
+      const importedSlug = isRecord(res) && typeof res.slug === 'string' ? res.slug : ''
+      const importedName = isRecord(res) && typeof res.name === 'string' ? res.name : '插件'
       let installed = false
       if (installNow && importedSlug) {
         try {
           await installPlugin(importedSlug, identity)
           // 客户端消费（与详情页安装弹窗同语义）：theme 立即激活；
           // workspace-preset 暂存，由 /custom 工作台画布消费后自动落进布局
-          const meta = manifest as { kind?: string; payload?: any }
+          const meta = isRecord(manifest) ? manifest : null
           if (meta?.kind === 'theme') {
+            const payload = isRecord(meta.payload) ? meta.payload : null
             setActiveTheme({
               slug: importedSlug,
               name: importedName,
-              tokens: meta.payload?.tokens,
-              accent: meta.payload?.accent,
+              tokens: isThemeTokens(payload?.tokens) ? payload.tokens : undefined,
+              accent: THEME_ACCENTS.find((accent) => accent === payload?.accent),
             })
-          } else if (meta?.kind === 'workspace-preset' && meta.payload) {
+          } else if (meta?.kind === 'workspace-preset' && isPresetPayload(meta.payload)) {
             stageWorkspacePreset(importedSlug, importedName, meta.payload)
           }
           installed = true

@@ -21,7 +21,7 @@ import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX } from '@/lib/plugins/plugin-manifest'
 import { KIND_ICONS, KIND_TONES } from '@/lib/plugins/kind-meta'
 import { themeTokenEntries } from '@/lib/plugins/theme-tokens'
-import type { DetailTab } from './detail-shared'
+import type { BundleDetailTotals, DetailTab } from './detail-shared'
 
 /**
  * 引擎图标有两种合法形态：图片 URL（http(s)/站内绝对路径/data:image）或 emoji 短文本
@@ -76,9 +76,9 @@ import type { useCopyFeedback } from '@/hooks/use-copy-feedback'
 interface DetailTabPanelsProps {
   activeTab: DetailTab
   plugin: HubPluginItem
-  summary: any
-  bundleTotals: any
-  payload: any
+  summary: HubPluginItem['summary'] | null
+  bundleTotals: BundleDetailTotals | null
+  payload: HubPluginItem['manifest']['payload']
   rawCopy: ReturnType<typeof useCopyFeedback>
   handleCopyRaw: () => void
   /** 回滚/安装后刷新详情（B-1：时间轴回滚成功后重取详情，刷新已装版本与升级提示） */
@@ -164,7 +164,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {payload.sites.map((site: any, idx: number) => (
+                    {payload.sites.map((site, idx) => (
                       <div
                         key={idx}
                         className="rounded-xl border border-border/70 bg-card/60 p-3.5 space-y-2 hover:border-border transition-colors"
@@ -223,7 +223,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                     </span>
                   </div>
                   <div className="space-y-5">
-                    {payload.boards.map((b: any, bIdx: number) => (
+                    {payload.boards.map((b, bIdx) => (
                       <div
                         key={bIdx}
                         className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5 space-y-3"
@@ -237,7 +237,8 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
 
                         {/* 交互式 Mini Bento 沙箱网格 */}
                         <div className="grid grid-cols-12 gap-2.5 p-3.5 rounded-xl bg-muted/20 border border-border/50">
-                          {b.widgets?.map((w: any, wIdx: number) => {
+                          {b.widgets?.map((w, wIdx) => {
+                            const title = 'title' in w && typeof w.title === 'string' ? w.title : undefined
                             const colSpan = Math.min(12, Math.max(1, w.colSpan ?? 4))
                             const colClass =
                               colSpan >= 12
@@ -260,7 +261,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                               >
                                 <div className="flex items-center justify-between text-muted-foreground">
                                   <span className="font-semibold text-foreground truncate">
-                                    {w.title || w.type}
+                                    {title || w.type}
                                   </span>
                                   <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-muted">
                                     {w.type}
@@ -365,7 +366,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {payload.engines.map((eng: any) => (
+                    {payload.engines.map((eng) => (
                       <div
                         key={eng.prefix}
                         className="p-4 rounded-xl border border-border/70 bg-card/60 space-y-2 hover:border-border transition-all"

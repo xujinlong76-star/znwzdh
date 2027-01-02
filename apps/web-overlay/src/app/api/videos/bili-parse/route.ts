@@ -68,6 +68,22 @@ function denied(denial: 'rate_limited' | 'saturated'): NextResponse {
   )
 }
 
+// 只对已知引擎调整优先级；其他输入沿用默认解析顺序。
+function parsePreferredEngine(value: unknown): BilibiliHdParseInput['preferredEngine'] {
+  switch (value) {
+    case 'xingzhige':
+    case 'mir6':
+    case 'bilibili_wbi':
+    case 'bilibili_html5':
+    case 'bilibili_pc':
+    case 'bilibili_android':
+    case 'iframe_fallback':
+      return value
+    default:
+      return undefined
+  }
+}
+
 // 解析正整数，非法返回 fallback
 function parsePositiveInt(val: unknown, fallback: number = 1): number {
   if (typeof val === 'number' && Number.isFinite(val) && val >= 1) {
@@ -110,7 +126,7 @@ export async function GET(request: NextRequest) {
     const aid = searchParams.get('aid') || undefined
     const cid = searchParams.get('cid') || undefined
     const p = parsePositiveInt(searchParams.get('p'), 1)
-    const preferredEngine = (searchParams.get('engine') || searchParams.get('preferredEngine') || undefined) as any
+    const preferredEngine = parsePreferredEngine(searchParams.get('engine') || searchParams.get('preferredEngine'))
     const forceRefresh = searchParams.get('refresh') === '1' || searchParams.get('forceRefresh') === 'true'
 
     if (!url && !bvid && !aid) {
@@ -179,12 +195,9 @@ export async function POST(request: NextRequest) {
           : typeof body.accessKey === 'string'
             ? body.accessKey
             : undefined,
-      preferredEngine:
-        typeof body.preferredEngine === 'string'
-          ? (body.preferredEngine as any)
-          : typeof body.engine === 'string'
-            ? (body.engine as any)
-            : undefined,
+      preferredEngine: parsePreferredEngine(
+        typeof body.preferredEngine === 'string' ? body.preferredEngine : body.engine,
+      ),
       forceRefresh: Boolean(body.forceRefresh),
     }
 

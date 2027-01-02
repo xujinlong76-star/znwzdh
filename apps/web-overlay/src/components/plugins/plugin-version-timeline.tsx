@@ -206,7 +206,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
           toast.error('安装版本失败', failureToastOptions(null, () => void handleInstallVersion(targetVersion)))
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error(
         `安装版本 v${targetVersion} 失败`,
         failureToastOptions(err, () => void handleInstallVersion(targetVersion)),
@@ -258,7 +258,7 @@ export function PluginVersionTimeline({ slug, currentVersion, installedVersion, 
     try {
       const detail = await fetchPluginVersionDetail(slug, ver)
       setVersionDetail(detail)
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error('获取版本快照失败', failureToastOptions(err, () => void handleInspect(ver)))
     } finally {
       setLoadingDetail(false)

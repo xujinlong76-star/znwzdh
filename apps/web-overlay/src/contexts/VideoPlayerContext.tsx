@@ -84,7 +84,7 @@ export function VideoPlayerProvider({ children }: { children: React.ReactNode })
     return current?.id ?? null
   }, [playheadSec, chapters])
 
-  const pipWindowRef = useRef<any>(null)
+  const pipWindowRef = useRef<Window | null>(null)
 
   // Open video
   // 异步分段：先同步 setActiveVideo（播放器 UI 立即出现），再 await import()
@@ -241,9 +241,14 @@ export function VideoPlayerProvider({ children }: { children: React.ReactNode })
     if (typeof window === 'undefined') return false
 
     // Check Chrome / Edge Document Picture-in-Picture API
-    if ('documentPictureInPicture' in window && (window as any).documentPictureInPicture) {
+    const browser: Window & {
+      documentPictureInPicture?: {
+        requestWindow(options: { width: number; height: number }): Promise<Window>
+      }
+    } = window
+    if (browser.documentPictureInPicture) {
       try {
-        const pip = await (window as any).documentPictureInPicture.requestWindow({
+        const pip = await browser.documentPictureInPicture.requestWindow({
           width: 520,
           height: 340,
         })

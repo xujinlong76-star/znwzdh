@@ -35,6 +35,12 @@ interface PluginTapsModalProps {
   onSynced?: () => void
 }
 
+function tapExceptionMessage(err: unknown): string | undefined {
+  if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string') {
+    return err.message
+  }
+}
+
 // Phase 2 批 C：从 200 + ok:false 的响应体里取服务端原因（若有）；无则给通用文案。
 function tapErrorText(res: unknown): string {
   if (res && typeof res === 'object') {
@@ -86,7 +92,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
         setTaps(res.items || [])
         if (res.featuredTaps) setFeaturedTaps(res.featuredTaps)
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       // 降级：尝试拉取公开可读源及精选推荐列表
       try {
         const publicRes = await fetchPublicPluginTaps()
@@ -97,7 +103,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
       } catch {
         // ignore
       }
-      const msg = String(err?.message || err || '')
+      const msg = String(tapExceptionMessage(err) || err || '')
       if (
         msg.includes('401') ||
         msg.includes('403') ||
@@ -155,7 +161,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
         toast.error(`添加订阅源失败：${reason}`)
       }
     } catch (err) {
-      const reason = (err as Error)?.message || '添加订阅源失败'
+      const reason = tapExceptionMessage(err) || '添加订阅源失败'
       // Phase 2 批 C：400 等服务端拒因同样进弹窗内行内错误，不再只靠瞬态 toast。
       setAddError(reason)
       toast.error(reason)
@@ -198,8 +204,8 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
       }
       await loadTaps()
       onSynced?.()
-    } catch (err: any) {
-      toast.error('订阅推荐源失败: ' + (err?.message || String(err)))
+    } catch (err: unknown) {
+      toast.error('订阅推荐源失败: ' + (tapExceptionMessage(err) || String(err)))
     } finally {
       setSubscribingUrl(null)
     }
@@ -238,7 +244,7 @@ export function PluginTapsModal({ open, onOpenChange, onSynced }: PluginTapsModa
         toast.error(`同步订阅源失败：${reason}`)
       }
     } catch (err) {
-      const reason = (err as Error)?.message || '同步订阅源失败'
+      const reason = tapExceptionMessage(err) || '同步订阅源失败'
       setSyncError({ tapId: id, message: reason })
       toast.error(reason)
     } finally {

@@ -2,7 +2,7 @@
 
 import type { WidgetInstance } from '@/types/modular'
 import { STORAGE_KEY } from './layout-storage'
-import type { Board } from './use-modular-layout'
+import type { StoredWorkspaceState } from './use-modular-layout'
 import { FAVORITES_STORAGE_KEY } from '@/lib/favorites-storage'
 import { addFavoritesLocal, type LocalFavorite } from '@/hooks/useFavorites'
 import { browserWorkspaceSnapshotStorage } from './workspace-snapshots'
@@ -38,9 +38,11 @@ export function isSitePinnedToWorkbench(siteId: string): boolean {
   try {
     const raw = readRaw(FAVORITES_STORAGE_KEY)
     if (!raw) return false
-    const parsed = JSON.parse(raw)
+    const parsed: unknown = JSON.parse(raw)
     if (Array.isArray(parsed)) {
-      return parsed.some((item: any) => item.siteId === siteId)
+      return parsed.some((item: unknown) =>
+        item !== null && typeof item === 'object' && 'siteId' in item && item.siteId === siteId,
+      )
     }
   } catch {
     return false
@@ -101,13 +103,13 @@ export function pinSiteToWorkbench(site: PinSitePayload): {
     const boardRaw = readRaw(STORAGE_KEY)
     if (boardRaw) {
       try {
-        const workspace = JSON.parse(boardRaw)
+        const workspace: Partial<StoredWorkspaceState> | null = JSON.parse(boardRaw)
         if (workspace?.boards && Array.isArray(workspace.boards)) {
           const activeId = workspace.activeBoardId || workspace.boards[0]?.id
-          const activeBoardIndex = workspace.boards.findIndex((b: Board) => b.id === activeId)
+          const activeBoardIndex = workspace.boards.findIndex((b) => b.id === activeId)
           if (activeBoardIndex >= 0) {
             const board = workspace.boards[activeBoardIndex]
-            const hasDock = board.widgets?.some((w: any) => w.type === 'favorites-dock')
+            const hasDock = board.widgets?.some((w) => w.type === 'favorites-dock')
             if (!hasDock) {
               // B 线 Snapshot-Before-Write：只在「补 dock 改 boards」时快照，
               // 纯收藏写不快照。快照在改 boards 之前抓，失败不阻断固定、

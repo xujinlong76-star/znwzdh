@@ -18,6 +18,7 @@ import {
   decryptGenericPayloadV2,
   encryptGenericPayloadV2,
   type EncryptedGenericEnvelopeV2,
+  type EncryptedPayloadEnvelope,
 } from '@/lib/vault'
 import {
   backupHomeDiyShareConfig,
@@ -47,14 +48,15 @@ export interface HomeDiyImportResult {
 }
 
 // 汇总 DIY 配置的内容量：自定义分类数、站点条数、分类排序/显隐项数、首屏小组件数
-function summarizeDiyCounts(config: any): string {
+function summarizeDiyCounts(config: Partial<HomeDIYConfig>): string {
   const cats = Array.isArray(config?.customCategories) ? config.customCategories : []
   const siteCount = cats.reduce(
-    (n: number, c: any) => n + (Array.isArray(c?.items) ? c.items.length : 0),
+    (n, c) => n + (Array.isArray(c?.items) ? c.items.length : 0),
     0,
   )
-  const listCount = ['categoryOrder', 'pinnedCategoryIds', 'hiddenCategoryIds', 'collapsedCategoryIds'].reduce(
-    (n: number, k: string) => n + (Array.isArray(config?.[k]) ? config[k].length : 0),
+  const listKeys = ['categoryOrder', 'pinnedCategoryIds', 'hiddenCategoryIds', 'collapsedCategoryIds'] as const
+  const listCount = listKeys.reduce(
+    (n, k) => n + (Array.isArray(config?.[k]) ? config[k].length : 0),
     0,
   )
   const widgetCount = Array.isArray(config?.heroDeckWidgets) ? config.heroDeckWidgets.length : 0
@@ -94,7 +96,7 @@ function hubErrorStatus(error: unknown): number | null {
  * @param report 还原报告（丢弃数与提示）
  * @returns 还原报告文案
  */
-export function describeDiyRestoreReport(config: any, report: { dropped: number; notes: string[] }): string {
+export function describeDiyRestoreReport(config: Partial<HomeDIYConfig>, report: { dropped: number; notes: string[] }): string {
   const counts = summarizeDiyCounts(config)
   if (!report.notes.length) return `${counts}，未发现被丢弃的内容`
   const shown = report.notes.slice(0, 3).join('；')
@@ -415,7 +417,7 @@ export async function importEncryptedDIYConfig(
   passphrase: string,
   persist: HomeDiyPersist,
 ): Promise<HomeDiyImportResult> {
-  let parsed: any
+  let parsed: (EncryptedPayloadEnvelope & { version: 1 }) | EncryptedGenericEnvelopeV2 | null
   try {
     parsed = JSON.parse(encryptedJsonStr)
   } catch (e: unknown) {
@@ -429,17 +431,17 @@ export async function importEncryptedDIYConfig(
   }
   // v2 信封（当前导出/云端格式）与 v1 旧包双认：按信封 version 分流，
   // v1 兼容只为还原历史导出与旧云端包，导出端已不再产出 v1（安全审计 F3）。
-  const isV2 = parsed.version === 2
   if (
+    !parsed ||
     !parsed.cipherTextBase64 ||
     !parsed.ivHex ||
-    (isV2 ? !parsed.wrappedDek?.password : !parsed.saltHex)
+    (parsed.version === 2 ? !parsed.wrappedDek?.password : !parsed.saltHex)
   ) {
     return { ok: false, message: '无效的零知识金库密文包格式', dropped: 0, notes: [], code: 'invalid_cipher_package' }
   }
   try {
-    const decrypted = isV2
-      ? await decryptGenericPayloadV2<HomeDIYConfig>(parsed as EncryptedGenericEnvelopeV2, passphrase)
+    const decrypted = parsed.version === 2
+      ? await decryptGenericPayloadV2<HomeDIYConfig>(parsed, passphrase)
       : await decryptGenericPayload<HomeDIYConfig>(parsed, passphrase)
     // 与明文导入同一条管线：先 prepare（校验 + 清洗 + 携带字段），再
     // apply（自动备份 + 字段级合并），不再拿解密出的全量配置整表替换。

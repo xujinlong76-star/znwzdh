@@ -10,9 +10,16 @@
 
 import { Activity, AlertCircle, CheckCircle2, Eye, FileCode2, Loader2, Send } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import type { PluginKind, PluginSummary } from '@/lib/plugins/plugin-manifest'
+
+export interface PublishValidationResult {
+  ok: boolean
+  errors?: string[]
+  summary?: PluginSummary
+}
 
 interface PublishPayloadStepProps {
-  kind: string
+  kind: PluginKind
   name: string
   description: string
   editingSlug: string | null
@@ -22,8 +29,8 @@ interface PublishPayloadStepProps {
   setChangelog: (v: string) => void
   handleValidate: () => void
   validating: boolean
-  validationResult: { ok: boolean; errors?: string[]; summary?: any } | null
-  setValidationResult: (v: { ok: boolean; errors?: string[]; summary?: any } | null) => void
+  validationResult: PublishValidationResult | null
+  setValidationResult: (v: PublishValidationResult | null) => void
   handleCheckUrls: () => void
   checkingUrls: boolean
   urlCheckResults: {

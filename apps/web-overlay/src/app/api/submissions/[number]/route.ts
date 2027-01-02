@@ -5,6 +5,7 @@ import { getServerGithubToken } from '@/lib/auth'
 import { readServerSession } from '@/lib/auth-server-session'
 import { requireAdmin } from '@/lib/admin-guard'
 import { SUBMISSION_LABELS, parseSubmissionFromIssueBody } from '@/types/submission'
+import type { NavigationDataRaw } from '@/types/navigation'
 import { getFileContent, commitFile } from '@/lib/github'
 import { guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard'
 import { decodeBody, readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
@@ -194,7 +195,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             }
             // 服务端 token 保管：accessToken 不再下发到 session（防 XSS 窃取 repo scope），
             // 按用户 sub 从服务端内存取，取不到说明需要重新登录（JWT 回调未命中/进程重启）。
-            const serverToken = getServerGithubToken((session.user as unknown as { id?: string })?.id)
+            const serverToken = getServerGithubToken(session.user.id)
             if (!serverToken) {
                 return NextResponse.json(
                     { success: false, message: '缺少服务端访问令牌，请重新登录' },
@@ -205,8 +206,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             const filePath = 'src/navsphere/content/navigation.json'
 
             // 1. 使用 getFileContent 获取当前导航数据
-             
-            const navigationData: any = await getFileContent(filePath)
+            const navigationData = await getFileContent<NavigationDataRaw | null>(filePath)
 
             if (!navigationData || !navigationData.navigationItems) {
                 return NextResponse.json(
@@ -219,9 +219,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             const categoryId = submissionData.category
             const subcategoryId = submissionData.subcategory
 
-             
             let targetCategory = navigationData.navigationItems.find(
-                (item: any) => item.id === categoryId || item.title === categoryId
+                (item) => item.id === categoryId || item.title === categoryId
             )
 
             if (!targetCategory) {
@@ -240,9 +239,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             }
 
             if (subcategoryId && targetCategory.subCategories) {
-                 
                 const targetSubCategory = targetCategory.subCategories.find(
-                    (sub: any) => sub.id === subcategoryId || sub.title === subcategoryId
+                    (sub) => sub.id === subcategoryId || sub.title === subcategoryId
                 )
                 if (targetSubCategory) {
                     if (!targetSubCategory.items) {

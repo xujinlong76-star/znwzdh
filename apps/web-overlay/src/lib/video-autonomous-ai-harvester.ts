@@ -8,6 +8,7 @@ import type {
   NavigationData,
   NavigationSubItem,
   VideoChapter,
+  VideoPlatformType,
   VideoTranscriptItem,
   VideoStats,
 } from '@/types/navigation'
@@ -74,7 +75,7 @@ export interface AutonomousHarvestLogEntry {
   timestamp: number
   level: 'info' | 'ai_thought' | 'approved' | 'rejected' | 'success'
   message: string
-  details?: Record<string, any>
+  details?: Record<string, unknown>
 }
 
 interface AutonomousHarvestRunOptions {
@@ -381,7 +382,7 @@ export class AutonomousAIHarvesterController {
   }
 
   // 写一条采集日志：超 80 条时丢掉最旧的一条
-  private addLog(level: AutonomousHarvestLogEntry['level'], message: string, details?: Record<string, any>): void {
+  private addLog(level: AutonomousHarvestLogEntry['level'], message: string, details?: AutonomousHarvestLogEntry['details']): void {
     const entry: AutonomousHarvestLogEntry = {
       timestamp: Date.now(),
       level,
@@ -642,9 +643,9 @@ export class AutonomousAIHarvesterController {
         const kwList = policy?.keywords?.length
           ? policy.keywords.slice(0, 3)
           : [cat.title]
-        const platforms = policy?.platforms?.length
+        const platforms: VideoPlatformType[] = policy?.platforms?.length
           ? policy.platforms.filter((p) => p !== 'bilibili')
-          : (['dailymotion', 'ted', 'youtube'] as any)
+          : ['dailymotion', 'ted', 'youtube']
 
         for (const kw of kwList) {
           if (newCourses.length >= maxAdditions) break

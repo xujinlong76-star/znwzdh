@@ -52,6 +52,12 @@ type ReaderTheme = 'light' | 'sepia' | 'dark' | 'green'
 type FontSize = 'sm' | 'base' | 'lg'
 type FontFamily = 'sans' | 'serif' | 'mono'
 
+// 旧版离线缓存可能仍以 excerpt / byteSize 提供正文摘要与长度。
+interface ReaderArchive extends SiteOfflineArchive {
+  excerpt?: string
+  byteSize?: number
+}
+
 /**
  * 站点存档阅读器弹窗：展示 SingleFile 离线存档，支持主题 / 字号 / 字体切换与下载。
  * @param site 存档所属站点
@@ -65,7 +71,7 @@ export function SiteArchiveReaderModal({
   onOpenChange,
 }: SiteArchiveReaderModalProps) {
   const [loading, setLoading] = useState(false)
-  const [archive, setArchive] = useState<SiteOfflineArchive | null>(null)
+  const [archive, setArchive] = useState<ReaderArchive | null>(null)
   const [theme, setTheme] = useState<ReaderTheme>('light')
   const [fontSize, setFontSize] = useState<FontSize>('base')
   const [fontFamily, setFontFamily] = useState<FontFamily>('sans')
@@ -165,7 +171,7 @@ export function SiteArchiveReaderModal({
   // 复制 Markdown 格式文本（只有真的写入成功才报「已复制」）
   const handleCopyMarkdown = async () => {
     if (!archive) return
-    const bodyText = archive.plainText || (archive as any).excerpt || ''
+    const bodyText = archive.plainText || archive.excerpt || ''
     const md = `# ${archive.title}\n\n> 来源: ${archive.url}\n> 归档时间: ${new Date(
       archive.capturedAt || Date.now()
     ).toLocaleString(undefined, { timeZone: 'Asia/Shanghai' })}\n\n${bodyText}`
@@ -204,10 +210,10 @@ export function SiteArchiveReaderModal({
   }
 
   const resolvedLength =
-    archive?.contentLength ?? (archive as any)?.byteSize ?? archive?.plainText?.length ?? archive?.htmlContent?.length ?? 0
+    archive?.contentLength ?? archive?.byteSize ?? archive?.plainText?.length ?? archive?.htmlContent?.length ?? 0
   const resolvedPlainText =
     archive?.plainText ||
-    (archive as any)?.excerpt ||
+    archive?.excerpt ||
     (archive?.htmlContent ? archive.htmlContent.replace(/<[^>]+>/g, ' ').trim() : '')
 
   return (
@@ -394,9 +400,9 @@ export function SiteArchiveReaderModal({
                 <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                   {archive.title}
                 </h1>
-                {(archive.meta?.description || (archive as any)?.excerpt) && (
+                {(archive.meta?.description || archive.excerpt) && (
                   <p className="text-sm opacity-80 italic">
-                    {archive.meta?.description || (archive as any)?.excerpt}
+                    {archive.meta?.description || archive.excerpt}
                   </p>
                 )}
                 <div className="flex items-center gap-2 pt-2 text-xs opacity-60">

@@ -1,7 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { pageShareMetadata } from "../src/lib/seo/metadata";
+
+// 只隔离 Next 缓存上下文和配置 I/O；品牌规整、origin 判定和分享卡工厂走真实实现。
+vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
+vi.mock("@/lib/github", () => ({ getFileContent: async () => ({ basic: { title: "分享测试站" } }) }));
+vi.mock("@/lib/site-config-source", () => ({ readSiteSettings: async () => ({ basic: {} }) }));
+afterEach(() => vi.unstubAllEnvs());
+afterAll(() => vi.resetModules());
 
 /**
  * G1：分享卡元信息统一（2026-10-22）。
@@ -22,6 +31,7 @@ function overlayFile(rel: string): string {
 
 const MIGRATED = [
   "page.tsx",
+  "en/page.tsx",
   "graph/page.tsx",
   "hot/page.tsx",
   "videos/page.tsx",
@@ -101,7 +111,6 @@ const MIGRATED = [
   "offline/page.tsx",
   "pack/layout.tsx",
   "search/page.tsx",
-  // 2026-12-23 fixall：/changelog 新页已接入 pageShareMetadata，登记防漂移。
   "changelog/page.tsx",
 ];
 
@@ -114,6 +123,37 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+function propertyName(p: ts.ObjectLiteralElementLike) {
+  return p.name && (ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name)) ? p.name.text : undefined;
+}
+
+function literalField(input: ts.Expression | undefined, key: string) {
+  if (!input || !ts.isObjectLiteralExpression(input)) return;
+  const field = input.properties.find((p) => propertyName(p) === key);
+  if (field && ts.isPropertyAssignment(field) && ts.isStringLiteralLike(field.initializer)) return field.initializer.text;
+}
+
+// 只看语法节点：注释、文案、类型声明都不是调用或裸对象，换行不影响判定。
+function inspectMetadata(file: string) {
+  const src = readFileSync(file, "utf8");
+  const calls: ts.CallExpression[] = [];
+  const openGraphs: ts.ObjectLiteralExpression[] = [];
+  if (src.includes("pageShareMetadata") || src.includes("openGraph")) {
+    const tree = ts.createSourceFile(file, src, ts.ScriptTarget.Latest);
+    function visit(node: ts.Node) {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "pageShareMetadata") {
+        calls.push(node);
+      }
+      if (ts.isPropertyAssignment(node) && propertyName(node) === "openGraph" && ts.isObjectLiteralExpression(node.initializer)) {
+        openGraphs.push(node.initializer);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+  }
+  return { calls, openGraphs };
+}
+
 describe("分享元信息（G1）", () => {
   it("默认分享图真实存在，PNG 头宽高为 1200×630", () => {
     const p = resolve(OVERLAY, "public/og-default.png");
@@ -124,28 +164,48 @@ describe("分享元信息（G1）", () => {
     expect(buf.readUInt32BE(20)).toBe(630);
   });
 
-  it("helper 始终带 type/siteName/locale/images，并输出大图卡 twitter", () => {
-    const src = overlayFile("src/lib/seo/metadata.ts");
-    expect(src).toContain("type: 'website'");
-    expect(src).toContain("siteName,");
-    expect(src).toContain("locale: 'zh_CN'");
-    expect(src).toContain("images: [");
-    expect(src).toContain("card: 'summary_large_image'");
-    expect(src).toContain("/og-default.png");
+  it("工厂返回的 openGraph 显式接入 locale，英文页传 en_US", () => {
+    const helper = inspectMetadata(resolve(OVERLAY, "src/lib/seo/metadata.ts"));
+    expect(helper.openGraphs).toHaveLength(1);
+    expect(helper.openGraphs[0].properties.map(propertyName)).toEqual(expect.arrayContaining(["type", "siteName", "locale", "url"]));
+    const en = inspectMetadata(resolve(OVERLAY, "src/app/en/page.tsx"));
+    expect(en.calls.map((call) => literalField(call.arguments[0], "locale"))).toEqual(["en_US"]);
+  });
+
+  it.each([
+    [{ url: "/" }, "zh_CN"],
+    [{ url: "/en", locale: "en_US" }, "en_US"],
+  ] as const)("配置 origin 时工厂输出完整的分享卡：%j → %s", async (input, locale) => {
+    vi.stubEnv("NAVHUB_SITE_URL", "https://share.example.com");
+    const copy = { title: "示例标题", description: "示例描述" };
+    const { openGraph, twitter } = await pageShareMetadata({ ...input, ...copy });
+    const image = { url: "/og-default.png", alt: "分享测试站" };
+    expect(openGraph).toMatchObject({
+      ...copy, type: "website", siteName: "分享测试站", locale, url: input.url,
+      images: [{ ...image, width: 1200, height: 630 }],
+    });
+    expect(twitter).toMatchObject({ ...copy, card: "summary_large_image", images: [image] });
+  });
+
+  it("未配置 origin 时两种分享卡都省略图片，避免生成指向本机的地址", async () => {
+    vi.stubEnv("NAVHUB_SITE_URL", undefined);
+    const { openGraph, twitter } = await pageShareMetadata({ url: "/" });
+    expect(openGraph).not.toHaveProperty("images");
+    expect(twitter).not.toHaveProperty("images");
   });
 
   it("已迁移页面全部走 pageShareMetadata，不再裸写 openGraph 对象", () => {
     for (const rel of MIGRATED) {
-      const src = overlayFile("src/app/" + rel);
-      expect(src, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
-      expect(src, rel + " 仍有裸 openGraph 字面量").not.toMatch(/^\s*openGraph:\s*\{/m);
+      const { calls, openGraphs } = inspectMetadata(resolve(OVERLAY, "src/app", rel));
+      expect.soft(openGraphs.length, rel + " 仍有裸 openGraph 字面量").toBe(0);
+      expect.soft(calls.length, rel + " 未接入 pageShareMetadata").toBeGreaterThan(0);
     }
   });
 
   it("MIGRATED 清单覆盖全部 pageShareMetadata 使用者，不许再漂移", () => {
     const appDir = resolve(OVERLAY, "src/app");
     const users = walk(appDir)
-      .filter((f) => readFileSync(f, "utf8").includes("pageShareMetadata({"))
+      .filter((f) => inspectMetadata(f).calls.length > 0)
       .map((f) => f.slice(appDir.length + 1).split("\\").join("/"))
       .sort();
     const missing = users.filter((u) => !MIGRATED.includes(u));
@@ -175,10 +235,10 @@ describe("分享元信息（G1）", () => {
     const files = walk(resolve(OVERLAY, "src"));
     const offenders: string[] = [];
     for (const file of files) {
-      const src = readFileSync(file, "utf8");
-      for (const m of src.matchAll(/pageShareMetadata\(\{([\s\S]*?)\}\)/g)) {
-        const args = m[1];
-        if (!/\btitle\b/.test(args) || !/\bdescription\b/.test(args)) {
+      for (const call of inspectMetadata(file).calls) {
+        const input = call.arguments[0];
+        const keys = input && ts.isObjectLiteralExpression(input) ? input.properties.map(propertyName) : [];
+        if (!keys.includes("title") || !keys.includes("description")) {
           offenders.push(file.replace(OVERLAY, ""));
         }
       }
@@ -201,12 +261,9 @@ describe("favorites 四页分享卡 og:url 守卫（#844）", () => {
 
   it("四页都经工厂补分享卡且 og:url 自指本页", () => {
     for (const [rel, url] of PAGES) {
-      const src = overlayFile("src/app/" + rel);
-      expect(src, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
-      expect(src, rel + " og:url 未自指 " + url).toMatch(
-        new RegExp("pageShareMetadata\\(\\{ url: ['\"]" + url + "['\"]"),
-      );
-      expect(src, rel + " 不应裸写 openGraph 对象").not.toMatch(/^\s*openGraph:\s*\{/m);
+      const { calls, openGraphs } = inspectMetadata(resolve(OVERLAY, "src/app", rel));
+      expect(calls.map((call) => literalField(call.arguments[0], "url")), rel + " og:url 未自指 " + url).toEqual([url]);
+      expect(openGraphs, rel + " 不应裸写 openGraph 对象").toHaveLength(0);
     }
   });
 

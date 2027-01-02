@@ -5,6 +5,7 @@ import { History, Layers, Search } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { EmptyState } from '@/components/ui/empty-state'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import {
   changelogFilterHref,
   changelogHref,
@@ -50,16 +51,15 @@ const DESCRIPTION =
   '58q8 网址导航的全部开发记录：按天汇总的提交明细、五类变更（新增 / 修复 / 优化 / 安全 / 其他）与版本号，数据由 git 历史自动生成。'
 
 /** 更新日志页元数据（标题含「更新日志」，不用无条件 noindex）。 */
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  alternates: { canonical: CANONICAL },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  return {
     title: TITLE,
     description: DESCRIPTION,
-    url: CANONICAL,
-  },
+    alternates: { canonical: CANONICAL },
+    ...(await pageShareMetadata({ url: CANONICAL, title: TITLE, description: DESCRIPTION })),
+  }
 }
+
 /** 统计卡单项：标签 + 值（值可以是数字或日期跨度这类文本）。 */
 function StatCard({ label, value }: { label: string; value: string }) {
   return (

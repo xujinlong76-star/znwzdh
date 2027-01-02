@@ -39,6 +39,58 @@ function overlaySource(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
+/** 只去注释、保留字符串与 JSX 文本，防止注释常量假绿 */
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
+/** 提取箭头函数锚点之后首个配平 `{ ... }` 函数体（先锚定 `=>` 防参数对象类型误匹配） */
+function extractBraceBlock(code: string, anchor: string): string {
+  const start = code.indexOf(anchor)
+  expect(start, `未找到锚点 ${anchor}`).toBeGreaterThan(-1)
+  const arrow = code.indexOf('=>', start + anchor.length)
+  expect(arrow, `锚点 ${anchor} 后未找到箭头函数 =>`).toBeGreaterThan(-1)
+  const open = code.indexOf('{', arrow + 2)
+  expect(open, `锚点 ${anchor} 后未找到函数体左花括号`).toBeGreaterThan(-1)
+  let depth = 0
+  let quote = ''
+  for (let i = open; i < code.length; i++) {
+    const c = code[i]
+    if (quote) {
+      if (c === '\\') { i++; continue }
+      if (c === quote) quote = ''
+      continue
+    }
+    if (c === "'" || c === '"' || c === '`') { quote = c; continue }
+    if (c === '{') depth++
+    else if (c === '}') {
+      depth--
+      if (depth === 0) return code.slice(open, i + 1)
+    }
+  }
+  throw new Error(`锚点 ${anchor} 的花括号未配平`)
+}
+
 function guards(overrides: Partial<BatchKeyboardGuards> = {}): BatchKeyboardGuards {
   return {
     composing: false,
@@ -426,29 +478,36 @@ describe('源码守卫：只挂首页与收藏页，别处不动', () => {
 
   it('收藏页：剪枝、卡片 onKeyDown、移夹 Enter 确认、syncNote 可读、提示行与标题齐全', () => {
     const fav = overlaySource('src/app/favorites/page.tsx')
-    expect(fav).toContain('pruneSelected([...prev], visibleIds)')
-    expect(fav).toContain('handleFavoriteCardKeyDown')
-    // 卡片级只接 Space/Enter/Delete/Backspace：Esc 归 window 层，
+    const favCode = stripComments(fav)
+    expect(favCode).toContain('pruneSelected([...prev], visibleIds)')
+    expect(favCode).toContain('handleFavoriteCardKeyDown')
+    // 卡片级只接 Space/Enter/Delete/Backspace：Esc 必须提前 return 交给 window 层，
     // 否则卡片级 stopPropagation 会吞掉 Esc、window 层永远收不到（2026-11-14 E2E 实测）。
-    expect(fav).toContain('Esc 不归卡片管')
-    expect(fav).toContain('data-favorite-site-id={f.siteId}')
-    expect(fav).toContain("onKeyDown={\n                    batchMode ? (e) => handleFavoriteCardKeyDown(e, f.siteId) : undefined\n                  }")
+    const cardKeyBody = extractBraceBlock(favCode, 'const handleFavoriteCardKeyDown =')
+    expect(cardKeyBody).toMatch(
+      /if\s*\(\s*e\.key\s*!==\s*' '\s*&&\s*e\.code\s*!==\s*'Space'\s*&&\s*e\.key\s*!==\s*'Enter'\s*&&\s*e\.key\s*!==\s*'Delete'\s*&&\s*e\.key\s*!==\s*'Backspace'\s*\)\s*\{\s*return\s*\}/,
+    )
+    expect(cardKeyBody).not.toContain("'Escape'")
+    expect(cardKeyBody).not.toContain("'clear-selection'")
+    expect(cardKeyBody).not.toContain("'exit-mode'")
+    expect(favCode).toContain('data-favorite-site-id={f.siteId}')
+    expect(favCode).toContain("onKeyDown={\n                    batchMode ? (e) => handleFavoriteCardKeyDown(e, f.siteId) : undefined\n                  }")
     // 移夹 select：Enter=确认移动（不是原生打开下拉）
-    expect(fav).toContain("if (e.key === 'Enter') {")
-    expect(fav).toContain('void handleBatchMoveFolder()')
+    expect(favCode).toContain("if (e.key === 'Enter') {")
+    expect(favCode).toContain('void handleBatchMoveFolder()')
     // syncNote 播报区常驻挂载（不是条件渲染），读屏器才不会漏报；
     // 视觉提示框只负责样式，不再兼播报（避免双播报）
-    expect(fav).toContain('<div role="status" aria-live="polite" className="sr-only">{syncNote ?? \'\'}</div>')
+    expect(favCode).toContain('<div role="status" aria-live="polite" className="sr-only">{syncNote ?? \'\'}</div>')
     // 批量删除/移动后焦点有确定落点（设计 §3.3 / §7 风险 8）：落到批量栏首个按钮
-    expect(fav).toContain('ref={batchBarRef}')
-    const focusCalls = fav.match(/focusBatchBar\(\)/g) ?? []
+    expect(favCode).toContain('ref={batchBarRef}')
+    const focusCalls = favCode.match(/focusBatchBar\(\)/g) ?? []
     expect(focusCalls.length).toBe(2)
     // 常驻提示行与按钮标题（提示行 <p> 不带 aria-label：无 role 的 <p> 上读屏忽略它）
-    expect(fav).not.toContain('aria-label="批量管理键盘快捷键"')
-    expect(fav).toContain('M</kbd> 退出')
-    expect(fav).toContain('title="批量管理（快捷键 M）"')
-    expect(fav).toContain('title="全选当前已渲染的收藏（快捷键 Ctrl+A）"')
-    expect(fav).toContain('title="批量删除选中项（快捷键 Delete，可按 Ctrl+Z 撤销）"')
+    expect(favCode).not.toContain('aria-label="批量管理键盘快捷键"')
+    expect(favCode).toContain('M</kbd> 退出')
+    expect(favCode).toContain('title="批量管理（快捷键 M）"')
+    expect(favCode).toContain('title="全选当前已渲染的收藏（快捷键 Ctrl+A）"')
+    expect(favCode).toContain('title="批量删除选中项（快捷键 Delete，可按 Ctrl+Z 撤销）"')
   })
 
   it('帮助与发现：指南加「批量整理」分组，工具栏多选按钮补快捷键，坞收录按钮可聚焦', () => {

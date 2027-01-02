@@ -34,6 +34,31 @@ function overlayRoot(): string {
 const ROOT = overlayRoot()
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
+/** 只去注释、保留字符串与 JSX 文本，防止注释常量假绿 */
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
 const COMPONENT = 'src/components/half-screen-dock.tsx'
 const PREF_LIB = 'src/lib/half-screen-dock.ts'
 const NAV_CONTENT = 'src/components/navigation-content.tsx'
@@ -267,12 +292,13 @@ describe('底部契约：三段断点表逐字锁定', () => {
 })
 
 describe('已知局限（v1 接受，不擅自修）', () => {
-  it('1024–1280px 断层诚实标注在组件注释里，下沉栏不延到 1280', () => {
-    const src = read(COMPONENT)
-    expect(src).toContain('1024–1280px')
-    expect(src).toContain('max-[1024px]')
-    expect(src).not.toContain('max-[1279px]')
-    expect(src).not.toContain('max-[1280px]')
+  it('下沉栏显隐严格限定在 [640, 1024) 断点区间，不延到 1280 也不漏 1023', () => {
+    const code = stripComments(read(COMPONENT))
+    expect(code).toContain('hidden min-[640px]:max-[1024px]:flex')
+    expect(code).not.toContain('max-[1023px]')
+    expect(code).not.toContain('max-[1279px]')
+    expect(code).not.toContain('max-[1280px]')
+    expect(code).not.toMatch(/\bxl:(?:flex|block|inline-flex)\b/)
   })
 
   it('导航工具栏多选入口收进「更多」下拉（方案 C），可见文字与状态一致', () => {
@@ -343,10 +369,19 @@ describe('BLOCK 修复：640–1024px 两处遮挡源（2026-11-14 独立评审�
     expect(read(SETTINGS_PANEL)).toContain('场景、密度、视图、工具箱与热度榜')
   })
 
-  it('layout 注释按修复后真实行为重写，不再 blanket 宣称“平时零遮挡”', () => {
-    const layout = read(LAYOUT)
-    expect(layout).not.toContain('v7：平时零遮挡')
-    expect(layout).toContain('640–1024px 区间猫默认抬到半屏下沉栏之上')
-    expect(layout).toContain('拖动过的猫以用户自选位置为准')
+  it('layout 正确挂载右下浮坞与小猫挂件，640–1024px 抬升与拖动覆盖由真实代码执行', () => {
+    const rawLayout = read(LAYOUT)
+    const layoutCode = stripComments(rawLayout)
+    expect(rawLayout).not.toContain('v7：平时零遮挡')
+    // 根布局真实挂载底部浮坞与条件挂载小猫挂件，不直接挂载 HalfScreenDock
+    expect(layoutCode).toContain('<GlobalFloatingDock />')
+    expect(layoutCode).toContain('{settings.features.xiaomaomao ? <XiaomaomaoLoader /> : null}')
+    expect(layoutCode).not.toContain('<HalfScreenDock')
+    // 640–1024px 抬升高度与拖动后行内位置覆盖在可执行脚本内真实生效
+    const catCode = stripComments(read(XIAOMAOMAO))
+    const mediaRule =
+      '@media (min-width:640px) and (max-width:1023px){#xiaomaomao{bottom:calc(112px + env(safe-area-inset-bottom,0px))}}'
+    expect(catCode).toContain(mediaRule)
+    expect(catCode).toContain('root.style.bottom="auto"')
   })
 })

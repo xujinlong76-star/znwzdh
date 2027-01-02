@@ -86,45 +86,55 @@ function parseWithPyYaml(yamlText: string): any {
 describe("generate-gatus-config：字段映射与重名后缀", () => {
   it("同组重名加域名后缀、再重名加 #2；跨组同名不加后缀", async () => {
     const mod = await import("./generate-gatus-config.mjs");
-    const sites = mod.loadNavigation(writeNav(mkdtempSync(join(tmpdir(), "navhub-gatus-")), FIXTURE_NAV));
-    const eps = mod.buildEndpoints(sites);
-    expect(eps).toHaveLength(6);
-    const names = eps.map((e: any) => e.name);
-    expect(names).toContain("ChatGPT");
-    // 首个“同名站”保留原名；后续同名才加后缀（先到先得，后来者改名）。
-    expect(names).toContain("同名站");
-    // b.example.org 出现两次：第一次加域名后缀，第二次域名也相同，再加 #2
-    expect(names).toContain("同名站 (b.example.org)");
-    expect(names).toContain("同名站 (b.example.org) #2");
-    // 开发工具大类里的“同名站”是另一组，不加后缀
-    const dev = eps.find((e: any) => e.group === "开发工具");
-    expect(dev.name).toBe("同名站");
-    // group 取大类 title，不是子分类 title
-    expect(eps.every((e: any) => ["AI 工具", "开发工具"].includes(e.group))).toBe(true);
-    // url 原样
-    expect(eps.find((e: any) => e.name === "旧站").url).toBe("http://old.example.net");
+    const root = mkdtempSync(join(tmpdir(), "navhub-gatus-"));
+    try {
+      const sites = mod.loadNavigation(writeNav(root, FIXTURE_NAV));
+      const eps = mod.buildEndpoints(sites);
+      expect(eps).toHaveLength(6);
+      const names = eps.map((e: any) => e.name);
+      expect(names).toContain("ChatGPT");
+      // 首个“同名站”保留原名；后续同名才加后缀（先到先得，后来者改名）。
+      expect(names).toContain("同名站");
+      // b.example.org 出现两次：第一次加域名后缀，第二次域名也相同，再加 #2
+      expect(names).toContain("同名站 (b.example.org)");
+      expect(names).toContain("同名站 (b.example.org) #2");
+      // 开发工具大类里的“同名站”是另一组，不加后缀
+      const dev = eps.find((e: any) => e.group === "开发工具");
+      expect(dev.name).toBe("同名站");
+      // group 取大类 title，不是子分类 title
+      expect(eps.every((e: any) => ["AI 工具", "开发工具"].includes(e.group))).toBe(true);
+      // url 原样
+      expect(eps.find((e: any) => e.name === "旧站").url).toBe("http://old.example.net");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("严格组条件：https 四条、http 三条（无证书条件）；宽松组两条", async () => {
     const mod = await import("./generate-gatus-config.mjs");
-    const sites = mod.loadNavigation(writeNav(mkdtempSync(join(tmpdir(), "navhub-gatus-")), FIXTURE_NAV));
-    const eps = mod.buildEndpoints(sites, {
-      looseList: new Set(["https://chatgpt.com"]),
-      slowList: new Set(["https://a.example.com"]),
-    });
-    const chatgpt = eps.find((e: any) => e.name === "ChatGPT");
-    expect(chatgpt.conditions).toEqual(["[STATUS] == any(200, 401, 403, 429)", "[RESPONSE_TIME] < 10000"]);
-    const old = eps.find((e: any) => e.name === "旧站");
-    expect(old.conditions).toEqual(["[STATUS] < 400", "[RESPONSE_TIME] < 10000", "[DOMAIN_EXPIRATION] > 720h"]);
-    const https = eps.find((e: any) => e.url === "https://a.example.com");
-    expect(https.name).toBe("同名站");
-    expect(https.conditions).toEqual([
-      "[STATUS] < 400",
-      "[RESPONSE_TIME] < 10000",
-      "[CERTIFICATE_EXPIRATION] > 240h",
-      "[DOMAIN_EXPIRATION] > 720h",
-    ]);
-    expect(https.slow).toBe(true);
+    const root = mkdtempSync(join(tmpdir(), "navhub-gatus-"));
+    try {
+      const sites = mod.loadNavigation(writeNav(root, FIXTURE_NAV));
+      const eps = mod.buildEndpoints(sites, {
+        looseList: new Set(["https://chatgpt.com"]),
+        slowList: new Set(["https://a.example.com"]),
+      });
+      const chatgpt = eps.find((e: any) => e.name === "ChatGPT");
+      expect(chatgpt.conditions).toEqual(["[STATUS] == any(200, 401, 403, 429)", "[RESPONSE_TIME] < 10000"]);
+      const old = eps.find((e: any) => e.name === "旧站");
+      expect(old.conditions).toEqual(["[STATUS] < 400", "[RESPONSE_TIME] < 10000", "[DOMAIN_EXPIRATION] > 720h"]);
+      const https = eps.find((e: any) => e.url === "https://a.example.com");
+      expect(https.name).toBe("同名站");
+      expect(https.conditions).toEqual([
+        "[STATUS] < 400",
+        "[RESPONSE_TIME] < 10000",
+        "[CERTIFICATE_EXPIRATION] > 240h",
+        "[DOMAIN_EXPIRATION] > 720h",
+      ]);
+      expect(https.slow).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("非法 href / 缺失字段在 build 阶段抛错，不产出端点", async () => {
@@ -137,7 +147,8 @@ describe("generate-gatus-config：字段映射与重名后缀", () => {
 });
 
 describe("generate-gatus-config：CLI 端到端（fixture 导航）", () => {
-  it("生成 YAML：锚点 + merge、ui/concurrency/storage 断言", () => {
+  it("生成 YAML：锚点 + merge、ui/concurrency/storage 断言与结构校验", async () => {
+    const mod = await import("./generate-gatus-config.mjs");
     const root = mkdtempSync(join(tmpdir(), "navhub-gatus-cli-"));
     try {
       const input = writeNav(root, FIXTURE_NAV);
@@ -152,14 +163,23 @@ describe("generate-gatus-config：CLI 端到端（fixture 导航）", () => {
       expect(report.withDomainCondition).toBe(6);
       expect(report.slowListDataMissing).toBe(true);
       expect(report.looseListDataMissing).toBe(true);
-      const yaml = readFileSync(output, "utf8");
-      expect(yaml).toContain("&defaults");
-      expect(yaml).toContain("<<: *defaults");
-      expect(yaml).not.toMatch(/^storage:/m);
-      expect(yaml).toContain("default-sort-by: group");
-      expect(yaml).toContain("concurrency: 3");
-      expect(yaml).toContain("Chrome/126.0");
-      expect(yaml).toContain("interval: 1h");
+      const generatedYaml = readFileSync(output, "utf8");
+      // 锚点必须独占 `- &defaults` 行，且其余 4 个 https 严格端点均用 `  <<: *defaults` 继承
+      expect(generatedYaml).toMatch(/^- &defaults$/m);
+      const mergeRefs = generatedYaml.match(/^  <<: \*defaults$/gm) ?? [];
+      expect(mergeRefs).toHaveLength(report.https - 1);
+      expect(generatedYaml).not.toMatch(/^storage:/m);
+      expect(generatedYaml).toMatch(/^  default-sort-by: group$/m);
+      expect(generatedYaml).toMatch(/^concurrency: 3$/m);
+      expect(generatedYaml).toContain("Chrome/126.0");
+      expect(generatedYaml).toMatch(/^  interval: 1h$/m);
+      // 直接运行时校验：serializeConfig 产物与 CLI 落盘逐字节一致，且 validateYamlText 拦住缺失锚点
+      const eps = mod.buildEndpoints(mod.loadNavigation(input));
+      expect(mod.serializeConfig(eps)).toBe(generatedYaml);
+      expect(mod.validateYamlText(generatedYaml, eps)).toBe(true);
+      expect(() => mod.validateYamlText(generatedYaml.replace(/^- &defaults$/m, "- name: \"broken\""), eps)).toThrow(
+        "未定义的锚",
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

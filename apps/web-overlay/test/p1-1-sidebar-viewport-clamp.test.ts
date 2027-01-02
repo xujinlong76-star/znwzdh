@@ -15,7 +15,33 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const src = readFileSync(join(__dirname, '../src/components/sidebar.tsx'), 'utf8')
+const rawSrc = readFileSync(join(__dirname, '../src/components/sidebar.tsx'), 'utf8')
+
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
+const src = stripComments(rawSrc)
 
 describe('P1-1 残留：侧栏最大宽随视口钳制', () => {
   it('最大宽 = min(420, 视口宽 − 780)，下限 180', () => {
@@ -32,9 +58,21 @@ describe('P1-1 残留：侧栏最大宽随视口钳制', () => {
     expect(src).toContain('else if (e.key === \'End\') next = viewportMaxWidth')
   })
 
-  it('存量宽度读取时同样钳制（1024px 档存 420 读回 244）', () => {
-    expect(src).toContain('1024px 档存 420 会读回 244')
-    expect(src).toContain('parsed > max')
+  it('存量宽度读取时同样钳制（超限时按视口上限回钳）', () => {
+    const restoreAnchor = "const saved = readRaw('navhub_sidebar_width_px')"
+    const restoreAt = src.indexOf(restoreAnchor)
+    expect(restoreAt).toBeGreaterThan(-1)
+    const restoreEnd = src.indexOf('handleSidebarResizeStart', restoreAt)
+    expect(restoreEnd).toBeGreaterThan(restoreAt)
+    const restoreBlock = src.slice(restoreAt, restoreEnd)
+    expect(restoreBlock).toContain('const parsed = parseInt(saved, 10)')
+    expect(restoreBlock).toContain('Math.max(180, Math.min(420, window.innerWidth - 780))')
+    expect(restoreBlock).toMatch(
+      /if\s*\(\s*Number\.isFinite\(parsed\)\s*&&\s*parsed\s*>=\s*180\s*&&\s*parsed\s*<=\s*max\s*\)\s*\{\s*setSidebarWidth\(parsed\)\s*\}/,
+    )
+    expect(restoreBlock).toMatch(
+      /else\s+if\s*\(\s*Number\.isFinite\(parsed\)\s*&&\s*parsed\s*>\s*max\s*\)\s*\{\s*setSidebarWidth\(max\)\s*\}/,
+    )
   })
 
   it('窗口 resize 时重算上限并回钳超宽侧栏', () => {

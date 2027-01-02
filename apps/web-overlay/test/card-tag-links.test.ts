@@ -24,8 +24,33 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { tagSlug } from "../src/lib/seo/tag-slug";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+
+function stripComments(source: string): string {
+  let out = "";
+  let i = 0;
+  let st = "code";
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (st === "code") {
+      if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
+      if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
+      if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      if (c === "\\") { out += c + (n ?? ""); i += 2; continue; }
+      out += c; i++; continue;
+    }
+    if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }
+    if (st === "block") { if (c === "*" && n === "/") { out += "  "; i += 2; st = "code"; continue; } out += c === "\n" ? "\n" : " "; i++; continue; }
+    out += c;
+    if (c === "\\") { out += n ?? ""; i += 2; continue; }
+    if (c === st) st = "code";
+    i++;
+  }
+  return out;
+}
 
 function overlayFile(rel: string): string {
   const candidates = [resolve(HERE, "..", rel), resolve(HERE, "..", "..", "web-overlay", rel)];
@@ -145,9 +170,49 @@ describe("卡片 #tag 内链化（rich 模式，S4 迁移后双源口径）", ()
     expect(src.slice(0, richStart)).not.toContain("href={'/tags/'");
   });
 
-  it("tagSlug 助手存在且与 store slugify 同构的契约有测试", () => {
-    expect(slugHelper).toContain("export function tagSlug");
-    expect(slugHelper).toContain("packages/store/src/repository/dialect.ts");
+  it("tagSlug 助手存在且与 store slugify 同构的契约有真实运行时与可执行代码守卫", () => {
+    const slugCode = stripComments(slugHelper);
+    expect(slugCode).toContain("export function tagSlug");
+    // 运行时行为断言：trim / lowercase / 空白转连字符 / 保留中文 / 空串兜底 "tag"
+    expect(tagSlug("  AI 编程  ")).toBe("ai-编程");
+    expect(tagSlug("React / Next.js 16")).toBe("react--nextjs-16");
+    expect(tagSlug("天气")).toBe("天气");
+    expect(tagSlug("   !!!   ")).toBe("tag");
+    expect(tagSlug("")).toBe("tag");
+    // 跨包同构守卫：store 侧 dialect.ts 的 slugify 可执行代码与 tagSlug 保持同一归一链
+    const dialectPath = resolve(HERE, "..", "..", "..", "packages/store/src/repository/dialect.ts");
+    expect(existsSync(dialectPath)).toBe(true);
+    const dialectCode = stripComments(readFileSync(dialectPath, "utf8"));
+    const slugifyAt = dialectCode.indexOf("export function slugify");
+    expect(slugifyAt).toBeGreaterThan(-1);
+    const slugifyOpen = dialectCode.indexOf("{", slugifyAt);
+    expect(slugifyOpen).toBeGreaterThan(slugifyAt);
+    let depth = 0;
+    let quote = "";
+    let slugifyEnd = -1;
+    for (let i = slugifyOpen; i < dialectCode.length; i++) {
+      const c = dialectCode[i];
+      if (quote) {
+        if (c === "\\") { i++; continue; }
+        if (c === quote) quote = "";
+        continue;
+      }
+      if (c === "'" || c === '"' || c === "`") { quote = c; continue; }
+      if (c === "{") depth++;
+      else if (c === "}") {
+        depth--;
+        if (depth === 0) { slugifyEnd = i + 1; break; }
+      }
+    }
+    expect(slugifyEnd).toBeGreaterThan(slugifyOpen);
+    const slugifyBody = dialectCode.slice(slugifyOpen, slugifyEnd);
+    for (const body of [slugCode, slugifyBody]) {
+      expect(body).toContain(".trim()");
+      expect(body).toContain(".toLowerCase()");
+      expect(body).toMatch(/\.replace\(\/\\s\+\/g,\s*['"]-['"]\)/);
+      expect(body).toMatch(/\.replace\(\/\[\^a-z0-9\\u4e00-\\u9fff-\]\/g,\s*['"]{2}\)/);
+      expect(body).toMatch(/:\s*['"]tag['"]/);
+    }
     // Parity 测试在 scripts/ 层直接对跑两侧实现
     const parity = resolve(HERE, "..", "..", "..", "scripts/tag-slug-parity.test.ts");
     expect(existsSync(parity)).toBe(true);

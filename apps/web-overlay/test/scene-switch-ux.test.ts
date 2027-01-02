@@ -8,9 +8,60 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { matchScenePaletteActions } from '@/lib/modular/scene-palette-actions'
 import { sceneSwitchSuccessText } from '@/lib/modular/scene-apply'
+import { DEFAULT_CONFIG } from '@/lib/modular/home-diy-storage'
+import {
+  INCOMPLETE_SWITCH_KEY,
+  clearSceneSwitchFlag,
+  createUserScene,
+  emptyUserScenesDoc,
+  loadUserScenes,
+  markSceneSwitchStarted,
+  markSceneUsed,
+  readIncompleteSwitchFlag,
+  reconcileActiveSceneId,
+  saveUserScenes,
+  type UserSceneStorage,
+} from '@/lib/modular/user-scenes'
 
 function src(rel: string): string {
   return readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
+}
+
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
+function memorySceneStorage(): UserSceneStorage {
+  const map = new Map<string, string>()
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value)
+    },
+    removeItem: (key: string) => {
+      map.delete(key)
+    },
+  }
 }
 
 const SCENES = [
@@ -121,20 +172,50 @@ describe('一键存为场景与管理对话框', () => {
     expect(content.slice(at, at + 600)).toContain('activeWorkspace={activeWorkspace}')
   })
 
-  it('切换未完成旗标接线：切换开始前置、成功/回滚后清除；自检只比对 id，不做全值比对', () => {
-    const switcher = src('../src/components/scene-switcher.tsx')
+  it('切换未完成旗标接线与运行时行为：置标/单次消费/清 activeSceneId，自检只比对 id', () => {
+    const switcher = stripComments(src('../src/components/scene-switcher.tsx'))
     expect(switcher).toContain('markSceneSwitchStarted')
     expect(switcher).toContain('clearSceneSwitchFlag')
     expect(switcher).toContain('shouldClearSwitchFlag')
-    const userScenes = src('../src/lib/modular/user-scenes.ts')
+    const userScenes = stripComments(src('../src/lib/modular/user-scenes.ts'))
     expect(userScenes).toContain('INCOMPLETE_SWITCH_KEY')
     expect(userScenes).toContain('markSceneSwitchStarted')
     expect(userScenes).toContain('loadUserScenes')
-    // 自检注释写明不做全值比对的原因与旗标覆盖
-    expect(userScenes).toContain('全值比对会误清')
-    expect(userScenes).toContain('incomplete-switch')
+    // 运行时行为：切换中断留下的旗标在下次 loadUserScenes 时单次消费、置 incompleteSwitch 并清空 activeSceneId
+    expect(INCOMPLETE_SWITCH_KEY).toBe('navhub_user_scenes_incomplete_switch_v1')
+    const storage = memorySceneStorage()
+    const created = createUserScene(emptyUserScenesDoc(1_700_000_000_000), {
+      name: '工作',
+      state: {
+        pinnedSiteIds: ['a'],
+        theme: { skinSlug: null, skinName: null, mode: null },
+        layout: DEFAULT_CONFIG,
+      },
+    })
+    expect(created.ok && created.doc && created.scene).toBeTruthy()
+    const activeDoc = markSceneUsed(created.doc!, created.scene!.id)
+    expect(saveUserScenes(storage, activeDoc)).toBe(true)
+    expect(markSceneSwitchStarted(storage, created.scene!.id)).toBe(true)
+    expect(readIncompleteSwitchFlag(storage)?.sceneId).toBe(created.scene!.id)
+
+    const interrupted = loadUserScenes(storage)
+    expect(interrupted.incompleteSwitch).toBe(true)
+    expect(interrupted.doc.activeSceneId).toBeNull()
+    expect(interrupted.notes).toContain('上次切换未完成，已恢复切换前状态')
+    expect(readIncompleteSwitchFlag(storage)).toBeNull()
+    // 旗标单次消费：二次加载不再重复报中断
+    expect(loadUserScenes(storage).incompleteSwitch).toBe(false)
+    // 正常切换结束后 clearSceneSwitchFlag 清旗标，加载不再报中断
+    expect(markSceneSwitchStarted(storage, created.scene!.id)).toBe(true)
+    clearSceneSwitchFlag(storage)
+    expect(loadUserScenes(storage).incompleteSwitch).toBe(false)
+    // 自检 reconcileActiveSceneId 只比对 id 是否存在，不因布局改写误清；id 不存在才清 null
+    expect(reconcileActiveSceneId(activeDoc).cleared).toBe(false)
+    const missingActive = reconcileActiveSceneId({ ...activeDoc, activeSceneId: 'scene_deleted' })
+    expect(missingActive.cleared).toBe(true)
+    expect(missingActive.doc.activeSceneId).toBeNull()
     // 管理对话框的回落切换同样置旗标
-    const manager = src('../src/components/scene-manager-dialog.tsx')
+    const manager = stripComments(src('../src/components/scene-manager-dialog.tsx'))
     expect(manager).toContain('markSceneSwitchStarted')
     expect(manager).toContain('shouldClearSwitchFlag')
   })

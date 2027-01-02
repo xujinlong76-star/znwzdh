@@ -35,6 +35,30 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
+function stripComments(source: string): string {
+  let out = "";
+  let i = 0;
+  let st = "code";
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (st === "code") {
+      if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
+      if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
+      if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      if (c === "\\") { out += c + (n ?? ""); i += 2; continue; }
+      out += c; i++; continue;
+    }
+    if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }
+    if (st === "block") { if (c === "*" && n === "/") { out += "  "; i += 2; st = "code"; continue; } out += c === "\n" ? "\n" : " "; i++; continue; }
+    out += c;
+    if (c === "\\") { out += n ?? ""; i += 2; continue; }
+    if (c === st) st = "code";
+    i++;
+  }
+  return out;
+}
+
 describe("收录时刻时间戳 formatWaybackTimestamp", () => {
   it("毫秒 epoch 与 Date 都格式化成 YYYYMMDDHHMMSS（UTC）", () => {
     expect(formatWaybackTimestamp(Date.UTC(2026, 0, 15, 8, 30, 0))).toBe("20260115083000");
@@ -164,15 +188,16 @@ describe("isDeadLinkHealth 旧口径回归（03 §4.3：判定输入改为映射
 
 describe("接线守卫：卡片徽标已恢复（03 §4.1，2026-11-20 hubId 打通后恢复）", () => {
   it("卡片用 siteHealthState() 的分级画徽标，Wayback 入口一律用 * 回落（最新快照）", () => {
-    const src = overlayFile("src/components/navigation-card.tsx");
-    expect(src).toContain("siteHealthState(item.health)");
-    expect(src).toContain("CardHealthBadge");
+    const code = stripComments(overlayFile("src/components/navigation-card.tsx"));
+    expect(code).toContain("const healthState = siteHealthState(item.health)");
+    expect(code).toContain("function CardHealthBadge");
+    // 恢复后的徽标渲染受 showHealth 与 showHealthBadgeOnCard 双重门控
+    expect(code).toMatch(/healthState\s*&&\s*effectiveCardElements\.showHealth\s*&&\s*showHealthBadgeOnCard\(healthState\)/);
+    expect(code).toContain("<CardHealthBadge href={item.href} health={item.health} state={healthState} />");
     // 卡片没有 createdAt：看存档一律用 * 回落，title 写明“查看最近存档快照”，不编假时间戳
-    expect(src).toContain("buildDeadLinkWaybackUrl(href)");
-    expect(src).not.toContain("buildDeadLinkWaybackUrl(item.href, ");
-    expect(src).toContain('title="查看最近存档快照"');
-    // 2026-11-12 移除的历史引用保留一行
-    expect(src).toContain("2026-11-12 移除，hubId 打通后恢复");
+    expect(code).toContain("href={buildDeadLinkWaybackUrl(href)}");
+    expect(code).not.toContain("buildDeadLinkWaybackUrl(item.href, ");
+    expect(code).toContain('title="查看最近存档快照"');
   });
 
   it("卡片只在疑似失效 / 已失效时出现“看存档”", () => {

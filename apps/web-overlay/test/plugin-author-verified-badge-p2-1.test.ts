@@ -23,7 +23,32 @@ function overlayRead(rel: string): string {
   return readFileSync(resolve(OVERLAY, rel), 'utf8')
 }
 
+function stripComments(source: string): string {
+  let out = ''
+  let i = 0
+  let st = 'code'
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (st === 'code') {
+      if (c === '/' && n === '*') { out += '  '; i += 2; st = 'block'; continue }
+      if (c === '/' && n === '/') { out += '  '; i += 2; st = 'line'; continue }
+      if (c === "'" || c === '"' || c === '`') { out += c; i++; st = c; continue }
+      if (c === '\\') { out += c + (n ?? ''); i += 2; continue }
+      out += c; i++; continue
+    }
+    if (st === 'line') { if (c === '\n') { out += '\n'; st = 'code' } else out += ' '; i++; continue }
+    if (st === 'block') { if (c === '*' && n === '/') { out += '  '; i += 2; st = 'code'; continue } out += c === '\n' ? '\n' : ' '; i++; continue }
+    out += c
+    if (c === '\\') { out += n ?? ''; i += 2; continue }
+    if (c === st) st = 'code'
+    i++
+  }
+  return out
+}
+
 const CARD = overlayRead('src/components/plugins/plugin-card.tsx')
+const CARD_CODE = stripComments(CARD)
 const AUTHOR = overlayRead('src/app/marketplace/author/[key]/author-plugins-view.tsx')
 // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
 // 2026-12-08 navhub-api 第二阶段批 C 解环：HubPluginItem 等共享插件类型下沉 src/lib/navhub-api/types.ts，读取集补 types.ts，断言意图不变。
@@ -42,13 +67,20 @@ describe('P2-1 开发者认证徽章', () => {
     expect(CARD).toContain('<ShieldCheck className="w-3 h-3" />')
   })
 
-  it('认证规则写进代码注释：身份验证 + 无违规记录，对标 Established Publisher', () => {
-    expect(CARD).toContain('Established Publisher')
-    expect(CARD).toContain('身份验证')
-    expect(CARD).toContain('无违规记录')
-    // 诚实边界：字段由中枢/人工认证流程写入，站内无自助认证入口
-    expect(CARD).toContain('中枢/人工认证流程')
-    expect(CARD).toContain('无自助认证')
+  it('认证规则与诚实边界落进 AuthorVerifiedBadge 真实渲染的 title 属性', () => {
+    const badgeStart = CARD_CODE.indexOf('export function AuthorVerifiedBadge')
+    expect(badgeStart).toBeGreaterThan(-1)
+    const badgeEnd = CARD_CODE.indexOf('export function PluginCard', badgeStart)
+    expect(badgeEnd).toBeGreaterThan(badgeStart)
+    const badgeBlock = CARD_CODE.slice(badgeStart, badgeEnd)
+    expect(badgeBlock).toContain('data-testid="author-verified-badge"')
+    expect(badgeBlock).toContain(
+      'title="已认证开发者：身份已验证，且无违规记录。认证由站方核实后授予，站内无自助认证入口。"',
+    )
+    expect(badgeBlock).toContain('身份已验证')
+    expect(badgeBlock).toContain('无违规记录')
+    expect(badgeBlock).toContain('站方核实后授予')
+    expect(badgeBlock).toContain('无自助认证入口')
   })
 
   it('卡片：作者行展示作者名（有 ownerKey 链向作者页），徽章只在严格 true 时出现', () => {

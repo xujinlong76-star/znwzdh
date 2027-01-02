@@ -29,6 +29,30 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
+function stripComments(source: string): string {
+  let out = "";
+  let i = 0;
+  let st = "code";
+  while (i < source.length) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (st === "code") {
+      if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
+      if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
+      if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      if (c === "\\") { out += c + (n ?? ""); i += 2; continue; }
+      out += c; i++; continue;
+    }
+    if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }
+    if (st === "block") { if (c === "*" && n === "/") { out += "  "; i += 2; st = "code"; continue; } out += c === "\n" ? "\n" : " "; i++; continue; }
+    out += c;
+    if (c === "\\") { out += n ?? ""; i += 2; continue; }
+    if (c === st) st = "code";
+    i++;
+  }
+  return out;
+}
+
 vi.mock("@/components/ui/use-toast", () => ({
   useToast: () => ({ toast: () => {} }),
   toast: () => {},
@@ -243,12 +267,23 @@ describe("「只看失效」开关（§7）", () => {
     expect(onHtml).toContain('aria-checked="true"');
   });
 
-  it("源码守卫：开关状态不进 URL、不持久化", () => {
-    const src = overlayFile("src/components/navigation-card.tsx");
-    expect(src).toContain("showFailingOnly");
-    expect(src).toContain("不进 URL、不持久化");
+  it("源码守卫：开关状态纯受控，不进 URL、不持久化", () => {
+    const code = stripComments(overlayFile("src/components/navigation-card.tsx"));
+    expect(code).toContain("showFailingOnly = false");
+    expect(code).toContain("if (showFailingOnly && !isFailingHealthState(healthState)) return null");
+    // FailingOnlyToggle 是纯受控开关：点击只调 onChange(!checked)，不读写存储或地址栏
+    const toggleAt = code.indexOf("export function FailingOnlyToggle");
+    expect(toggleAt).toBeGreaterThan(-1);
+    const toggleEnd = code.indexOf("export const ALL_SITES_ACCESSIBLE_EMPTY_TEXT", toggleAt);
+    expect(toggleEnd).toBeGreaterThan(toggleAt);
+    const toggleBody = code.slice(toggleAt, toggleEnd);
+    expect(toggleBody).toContain("onClick={() => onChange(!checked)}");
+    expect(toggleBody).not.toMatch(/useState|useEffect|readRaw|writeRaw/);
     // 卡片文件里开关不读写 URL 参数与本地存储
-    expect(src).not.toContain("useSearchParams");
-    expect(src).not.toContain("localStorage");
+    expect(code).not.toContain("useSearchParams");
+    expect(code).not.toContain("history.replaceState");
+    expect(code).not.toContain("history.pushState");
+    expect(code).not.toContain("localStorage");
+    expect(code).not.toContain("sessionStorage");
   });
 });

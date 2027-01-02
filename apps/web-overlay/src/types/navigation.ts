@@ -73,9 +73,26 @@ export interface VideoChapter {
   keyPoints?: string[]
 }
 
-/** 章节起始秒的统一读取口径（timeSec 与 startTime 两套字段并存，见 VideoChapter） */
+/**
+ * 章节起始秒的统一读取口径（timeSec 与 startTime 两套字段并存，见 VideoChapter）。
+ * chapters 来自采集/AI 写入的 JSON，形状不可信：null/非对象元素、NaN/Infinity/
+ * 负数/字符串起始秒一律视为无有效值——timeSec 脏时回落 startTime，两者皆脏为 0，
+ * 不让一条脏章节炸掉详情页渲染与 JSON-LD 生成。
+ */
 export function chapterStartSec(chapter: VideoChapter): number {
-  return chapter.timeSec ?? chapter.startTime ?? 0
+  if (!chapter || typeof chapter !== 'object') return 0
+  for (const value of [chapter.timeSec, chapter.startTime]) {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
+  }
+  return 0
+}
+
+/** 章节是否有有效起始秒（区分合法 0 起点与脏值回落的 0，供 Clip 生成跳过脏章） */
+export function hasValidChapterStart(chapter: VideoChapter): boolean {
+  if (!chapter || typeof chapter !== 'object') return false
+  return [chapter.timeSec, chapter.startTime].some(
+    (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0,
+  )
 }
 
 export interface VideoMirrorSource {

@@ -1,12 +1,15 @@
 import type { NavigationSubItem, VideoChapter, VideoPlatformType } from '@/types/navigation'
-import { chapterStartSec } from '@/types/navigation'
+import { chapterStartSec, hasValidChapterStart } from '@/types/navigation'
 
 // 解析章节秒数：time 字段合法用它，否则用章节起始秒
 
 
 function resolveChapterSec(ch: VideoChapter & { time?: number }): number {
-  if (typeof ch.time === 'number' && Number.isFinite(ch.time)) return Math.max(0, Math.floor(ch.time))
-  return chapterStartSec(ch)
+  if (!ch || typeof ch !== 'object') return 0
+  if (typeof ch.time === 'number' && Number.isFinite(ch.time) && ch.time >= 0) {
+    return Math.floor(ch.time)
+  }
+  return Math.floor(chapterStartSec(ch))
 }
 
 interface VideoSeoAuditReport {
@@ -46,7 +49,7 @@ const TECH_KEYWORD_DICTIONARY = [
  * 时长缺失/非法时返回 undefined——结构化数据宁可缺字段，不编造 10 分钟。
  */
 export function formatIso8601Duration(durationSec?: number): string | undefined {
-  if (!durationSec || !Number.isFinite(durationSec) || durationSec <= 0) {
+  if (typeof durationSec !== 'number' || !Number.isFinite(durationSec) || durationSec <= 0) {
     return undefined
   }
   const total = Math.max(1, Math.floor(durationSec))
@@ -267,17 +270,37 @@ export function generateVideoObjectSchema(
 
   // 构建 Google Search Key Moments (Clip 结构化章节)，支持在搜索结果直接渲染视频进度节点
   const clips: Array<Record<string, unknown>> = []
-  const chapters: VideoChapter[] = config?.chapters || []
+  // chapters 形状不可信（采集/AI 写入的 JSON）：非数组、null/非对象元素、
+  // title 非非空字符串、无有效起始秒（time/timeSec/startTime 皆脏）的章节
+  // 直接跳过，不炸详情页 JSON-LD，也不拿 0 冒充脏起点产出假 Clip。
+  const rawChapters: unknown[] = Array.isArray(config?.chapters) ? config.chapters : []
+  const chapters = rawChapters.flatMap((raw) => {
+    if (!raw || typeof raw !== 'object') return []
+    const ch = raw as VideoChapter & { time?: number }
+    if (typeof ch.title !== 'string' || !ch.title.trim()) return []
+    const hasValidStart =
+      (typeof ch.time === 'number' && Number.isFinite(ch.time) && ch.time >= 0) ||
+      hasValidChapterStart(ch)
+    if (!hasValidStart) return []
+    const endTime =
+      typeof ch.endTime === 'number' && Number.isFinite(ch.endTime) && ch.endTime > 0
+        ? Math.floor(ch.endTime)
+        : undefined
+    return [{ title: ch.title.trim(), startOffset: resolveChapterSec(ch), endTime }]
+  })
+  const validDurationSec =
+    typeof config?.durationSec === 'number' &&
+    Number.isFinite(config.durationSec) &&
+    config.durationSec > 0
+      ? Math.floor(config.durationSec)
+      : undefined
   if (chapters.length > 0 && !config?.synthetic) {
     for (let i = 0; i < chapters.length; i++) {
       const ch = chapters[i]
-      const startOffset = resolveChapterSec(ch)
-      const nextChapter = chapters[i + 1]
-      // 终点只认真实数据（章节 endTime / 下一章起点 / 视频总时长）；
+      const startOffset = ch.startOffset
+      // 终点只认真实数据（章节 endTime / 下一合法章起点 / 视频总时长）；
       // 都没有就不产出这条 Clip，不编 startOffset+180 的假终点。
-      const endOffset =
-        ch.endTime ??
-        (nextChapter ? resolveChapterSec(nextChapter) : config?.durationSec)
+      const endOffset = ch.endTime ?? chapters[i + 1]?.startOffset ?? validDurationSec
       if (!endOffset || endOffset <= startOffset) continue
 
       clips.push({

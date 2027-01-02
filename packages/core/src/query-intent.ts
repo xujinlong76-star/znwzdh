@@ -59,9 +59,10 @@ const STRUCTURED_FACET_KEYS: Record<string, string> = {
 export const FACET_INTENT_RULES: FacetIntentRule[] = [
   // 计费分面 (Pricing)
   { pattern: /(?:开源|open[- ]?source)/i, facetKey: "pricing", facetValue: "open_source", label: "开源免费" },
+  // 长词优先：免费增值含「免费」子串，须排在 free 规则之前
+  { pattern: /(?:免费增值|\bfreemium\b)/i, facetKey: "pricing", facetValue: "freemium", label: "免费增值" },
   { pattern: /(?:完全免费|免费|\bfree\b)/i, facetKey: "pricing", facetValue: "free", label: "免费" },
   { pattern: /(?:商业付费|商业版|付费|收费|\bpaid\b)/i, facetKey: "pricing", facetValue: "paid", label: "商业付费" },
-  { pattern: /(?:免费增值|\bfreemium\b)/i, facetKey: "pricing", facetValue: "freemium", label: "免费增值" },
 
   // 运行平台分面 (Platform)
   { pattern: /(?:macOS|苹果端|\bmac\b)/i, facetKey: "platform", facetValue: "macos", label: "macOS" },

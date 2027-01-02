@@ -13,6 +13,15 @@ describe("Query Intent: parseFacetedQuery 分面修饰符提取", () => {
     expect(res2.inferredFacets).toEqual({ pricing: ["free"] });
   });
 
+  it("免费增值识别为 freemium，不被免费子串吞掉", () => {
+    const res = parseFacetedQuery("免费增值 AI绘画");
+    expect(res.cleanedQuery).toBe("AI绘画");
+    expect(res.inferredFacets).toEqual({ pricing: ["freemium"] });
+
+    const resEn = parseFacetedQuery("freemium AI绘画");
+    expect(resEn.inferredFacets).toEqual({ pricing: ["freemium"] });
+  });
+
   it("提取平台分面修饰符（mac / windows / web）", () => {
     const res1 = parseFacetedQuery("mac 剪贴板历史");
     expect(res1.cleanedQuery).toBe("剪贴板历史");

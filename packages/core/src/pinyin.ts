@@ -42,3 +42,9 @@ export function normalizeQueryPinyin(q: string): PinyinTraits {
 export function looksLikeLatinQuery(q: string): boolean {
   return /^[a-z0-9\s]+$/i.test(q.trim());
 }
+
+/** 拼音通道的最短门槛：2 字符拉丁缩写不做拼音列包含/前缀召回。 */
+export function isPinyinQueryEligible(q: string): boolean {
+  const normalized = q.trim();
+  return looksLikeLatinQuery(normalized) && Array.from(normalized).length >= 3;
+}

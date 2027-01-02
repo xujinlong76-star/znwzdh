@@ -10,7 +10,7 @@ import {
   fuse,
   type LinUCBModel,
   type RetrievalChannel,
-  looksLikeLatinQuery,
+  isPinyinQueryEligible,
   normalizeQueryPinyin,
   personalCandidates,
   ctrCandidates,
@@ -45,6 +45,29 @@ import { buildSpellingDictionary, enabledValue, ftsPhrase, pinyinMatchable, stri
 export { ftsPhrase, pinyinMatchable, trigramEligible } from "./search-terms.ts";
 const EXCLUDED_TERM_SQL = "NOT (lower(title) LIKE ? ESCAPE '!' OR lower(coalesce(description,'')) LIKE ? ESCAPE '!' OR lower(url) LIKE ? ESCAPE '!')";
 const hasSearchFilter = (opt: SearchQuery) => Boolean(opt.categoryId || opt.tag || opt.tags?.length || (opt.facets && Object.keys(opt.facets).length > 0) || opt.excludedTerms?.length || opt.statuses?.length);
+
+// 拉丁词边界只用双方言都支持的 LIKE 模式表达：词首/词尾或常见分隔符两侧
+// 命中为 Tier 1，Airbnb 这种中间无边界的 ai 子串不会进入该档。
+const WORD_BOUNDARY_DELIMITERS = [" ", "-", "_", "/", "(", ")", "[", "]", ":", ",", ".", "&", "+", "|", "#"];
+function wordBoundaryLikeSql(column: string): string {
+  const parts: string[] = [];
+  for (const _delimiter of WORD_BOUNDARY_DELIMITERS) {
+    parts.push(column + " LIKE ? ESCAPE '!'");
+    parts.push(column + " LIKE ? ESCAPE '!'");
+    parts.push(column + " LIKE ? ESCAPE '!'");
+  }
+  return "(" + parts.join(" OR ") + ")";
+}
+
+function wordBoundaryLikeParams(term: string): string[] {
+  const escaped = escapeLike(term);
+  const params: string[] = [];
+  for (const delimiter of WORD_BOUNDARY_DELIMITERS) {
+    const d = escapeLike(delimiter);
+    params.push(escaped + d + "%", "%" + d + escaped + d + "%", "%" + d + escaped);
+  }
+  return params;
+}
 
 /** 混合检索引擎：exact/fts/pinyin/semantic 四路召回 + RRF 融合 + 个性化 rerank；coverage 乘子奖励多路共识。 */
 
@@ -1217,6 +1240,13 @@ export class SearchEngine {
     if (pre.empty) return [];
     const extraWhere = pre.wheres.length > 0 ? " AND " + pre.wheres.join(" AND ") : "";
 
+    const latinBoundary = /^[a-z0-9]+$/i.test(lowered);
+    const titleTierOne = latinBoundary
+      ? wordBoundaryLikeSql("lower(title)")
+      : "lower(title) LIKE ? ESCAPE '!'";
+    const titleTierOneParams = latinBoundary
+      ? wordBoundaryLikeParams(lowered)
+      : [containsLike(lowered)];
     const rows = await this.rawRows(
       // 同分决胜键（CI 基线修复批）：weight/trend/sort 全等时先比 title/url
       // 内容键，id 只兜真重复。旧口径直接 id ASC——id 是随机 UUID，同分站
@@ -1238,11 +1268,11 @@ export class SearchEngine {
           ${extraWhere}
         ORDER BY
           CASE WHEN lower(title) = ? THEN 0
-               WHEN lower(title) LIKE ? ESCAPE '!' THEN 1
+               WHEN ${titleTierOne} THEN 1
                WHEN te.sid IS NOT NULL THEN 2
                WHEN tl.sid IS NOT NULL THEN 3
-               WHEN lower(title) LIKE ? ESCAPE '!' THEN 4
-               ELSE 5 END,
+               WHEN lower(title) LIKE ? ESCAPE '!' THEN 5
+               ELSE 6 END,
           popularity_score DESC, trend_score DESC, sort ASC, title ASC, url ASC, id ASC
         LIMIT ?`,
       [
@@ -1253,8 +1283,8 @@ export class SearchEngine {
         ...branches.flatMap((b) => b.params),
         ...pre.params,
         lowered,
+        ...titleTierOneParams,
         containsLike(lowered),
-        containsLike(tokens[0] || lowered),
         limit,
       ],
     );
@@ -1363,7 +1393,7 @@ export class SearchEngine {
         params: [like, like, like],
       });
     }
-    if (pinyinMatchable(term)) {
+    if (pinyinMatchable(term) && Array.from(term).length >= 3) {
       // 性能优化：短字母/拼音(<=2字符如 'jd'、'wx')坚决走前缀索引 prefixLike ('jd%')，
       // 命中 sites_pinyin_initials_idx 与 sites_pinyin_full_idx B-Tree 索引裁剪；
       // >=3 字符才放宽为 containsLike 兜底中段匹配，消灭海量短词前导通配 % 全表扫描。
@@ -1509,7 +1539,7 @@ export class SearchEngine {
    * 没有一条本来是对的命中（`代` 那种单字查询整批都是垃圾，跳过反而干净）。
    */
   private async channelPinyin(q: string, opt: SearchQuery, fuzzy = false, cache?: FilterCache, limit = this.perChannel): Promise<SearchCandidate[]> {
-    if (!looksLikeLatinQuery(q)) return [];
+    if (!isPinyinQueryEligible(q)) return [];
     const { full, initials } = normalizeQueryPinyin(q);
     if (!full) return [];
     const pattern = fuzzy ? containsLike(full) : prefixLike(full);

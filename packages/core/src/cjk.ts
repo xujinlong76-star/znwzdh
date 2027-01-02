@@ -62,7 +62,7 @@ export function buildFtsTokens(parts: Array<string | null | undefined>): string 
  *
  * 策略：
  *  - 中文：每个二元组/单字精确 OR（配合 rank 排序，命中越多分越高）
- *  - 拉丁词：前缀匹配 `term*`，让 "curs" 命中 "cursor"
+ *  - 拉丁词：长度 ≥3 时前缀匹配 `term*`，2 字符缩写保持整词边界
  *
  * 注意：FTS5 的 MATCH 表达式必须对每个 token 加引号，否则会被当成语法。
  */
@@ -79,7 +79,11 @@ export function buildFtsQuery(q: string): string | null {
     for (const g of grams) terms.push(quote(g));
   }
   const latin = q.match(/[A-Za-z0-9_+#.-]{2,}/g) ?? [];
-  for (const w of latin) terms.push(quote(w) + "*");
+  for (const w of latin) {
+    // 2 字符拉丁词通常是缩写/短查询（如 ai、go），前缀星号会把
+    // Airbnb、Gmail 之类的子串伪命中放大；长词才保留 FTS 前缀召回。
+    terms.push(quote(w) + (Array.from(w).length >= 3 ? "*" : ""));
+  }
 
   const unique = [...new Set(terms)];
   if (unique.length === 0) return null;
@@ -195,7 +199,9 @@ export function buildPgTsQuery(q: string): string | null {
     for (let i = 0; i < chars.length - 1; i++) terms.push(quotePg(chars[i]! + chars[i + 1]!));
   }
   const latin = q.match(/[A-Za-z0-9_+#.-]{2,}/g) ?? [];
-  for (const w of latin) terms.push(quotePg(w) + ":*");
+  for (const w of latin) {
+    terms.push(quotePg(w) + (Array.from(w).length >= 3 ? ":*" : ""));
+  }
 
   const unique = [...new Set(terms)];
   if (unique.length === 0) return null;

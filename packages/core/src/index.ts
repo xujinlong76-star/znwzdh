@@ -72,6 +72,7 @@ export * from "./backup-envelope.ts";
 export * from "./canonical-json.ts";
 export * from "./rest-responses.ts";
 export * from "./contracts/telemetry.ts";
+export * from "./contracts/navigation-root.ts";
 export * from "./copilot-frame.ts";
 export * from "./url-host.ts";
 export * from "./quicklink.ts";

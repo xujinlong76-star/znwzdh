@@ -5,6 +5,7 @@ import {
   isRobotsDisallowed,
   parseRobotsRules,
   resetRobotsRulesCacheForTests,
+  ROBOTS_CACHE_MAX_ENTRIES,
   setRobotsFetchForTests,
 } from "../src/crawl/robots-rules.ts";
 import { checkRobotsAllowed, resetSiteProbeRobotsCacheForTests } from "../src/site-probe.ts";
@@ -110,5 +111,22 @@ describe("robots 三态判定与缓存", () => {
     setRobotsFetchForTests(async () => ({ status: 200, body: "User-agent: *\nDisallow: /no/\n" }));
     expect(await checkRobotsAllowed("https://probe.example.com/no/a")).toBe(true);
     expect(await checkRobotsAllowed("https://probe.example.com/yes")).toBe(false);
+  });
+
+  it("缓存封顶：超上限淘汰最旧 origin，再次访问触发重抓", async () => {
+    const fetched = new Map<string, number>();
+    setRobotsFetchForTests(async (origin) => {
+      fetched.set(origin, (fetched.get(origin) ?? 0) + 1);
+      return { status: 404, body: "" };
+    });
+    for (let i = 0; i < ROBOTS_CACHE_MAX_ENTRIES; i += 1) {
+      await getRobotsVerdict(`https://h${i}.example.com/x`);
+    }
+    // 再写入一个新 origin：最旧的 h0 应被 FIFO 淘汰，h1 仍在缓存
+    await getRobotsVerdict("https://overflow.example.com/x");
+    await getRobotsVerdict("https://h1.example.com/x");
+    expect(fetched.get("https://h1.example.com")).toBe(1);
+    await getRobotsVerdict("https://h0.example.com/x");
+    expect(fetched.get("https://h0.example.com")).toBe(2);
   });
 });

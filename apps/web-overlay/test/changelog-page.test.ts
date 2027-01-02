@@ -142,10 +142,14 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
 
     it('metadata 含 title/description/canonical（§3.9）', () => {
       const code = stripComments(page)
-      expect(code).toContain('export const metadata')
-      expect(code).toMatch(/title\s*:/)
-      expect(code).toMatch(/description\s*:/)
-      expect(code).toContain('canonical')
+      const metadata = /^export async function generateMetadata\(\)[^{]*\{\s*return\s*\{([\s\S]*?)^\}/m.exec(code)?.[1]
+      expect(metadata, '缺少异步 generateMetadata 返回对象').toBeDefined()
+      expect(metadata).toMatch(/^\s*title\s*:\s*TITLE\b/m)
+      expect(metadata).toMatch(/^\s*description\s*:\s*DESCRIPTION\b/m)
+      expect(code).toMatch(/const CANONICAL\s*=\s*['"]\/changelog['"]/)
+      expect(metadata).toMatch(/alternates\s*:\s*\{\s*canonical\s*:\s*CANONICAL\b/)
+      expect(metadata).toMatch(/\.\.\.\(\s*await\s+pageShareMetadata\(\s*\{\s*url\s*:\s*CANONICAL\b/)
+      expect(metadata).not.toMatch(/\bnoindex\b|\bindex\s*:\s*false\b/i)
     })
   })
 
